@@ -21,7 +21,7 @@
  * also see; for PlatformIO enable it for the whole build, e.g.:
  *     build_flags = -DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_COAP_BLOCK=1
  *                   -DPROTOCORE_COAP_MAX_PAYLOAD=1024
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_COAP 1

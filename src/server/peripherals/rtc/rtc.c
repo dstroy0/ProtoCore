@@ -5,7 +5,7 @@
  * @file rtc.c
  * @brief DS1307/DS3231 RTC driver - implementation. See rtc.h.
  *
- * The date math is H. Hinnant's proleptic-Gregorian days<->civil algorithms, so it is exact
+ * The date math is H. Hinnant's proleptic-Gregorian days<->civil algorithms. Thus it is exact
  * for any date and needs no lookup tables or stdlib time functions.
  */
 
@@ -19,7 +19,7 @@
  turn the driver off - there is no software stand-in for a part on the other end of a bus."
 #endif
 
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/i2c/i2c.h"
 #include "server/peripherals/rtc/rtc.h"
 
@@ -37,8 +37,8 @@ static long days_from_civil(int y, int m, int d)
 {
     y -= m <= 2;
     long era = (y >= 0 ? y : y - 399) / 400;
-    // feeds year = 2000 + bcd2int(r[6]) (uint8_t, so
-    // bcd2int >= 0) minus at most 1 for m<=2, so y >= 1999
+    // feeds year = 2000 + bcd2int(r[6]) (uint8_t. Thus
+    // bcd2int >= 0) minus at most 1 for m<=2. Thus y >= 1999
     unsigned yoe = (unsigned)(y - era * 400);
     unsigned doy = (153u * (unsigned)(m + (m > 2 ? -3 : 9)) + 2u) / 5u + (unsigned)d - 1u;
     unsigned doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;
@@ -60,7 +60,7 @@ static void civil_from_days(long z, int *y, int *m, int *d)
     *y = (int)(yy + (*m <= 2));
 }
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -72,12 +72,17 @@ typedef struct
 } RtcOwnCtx;
 static RtcOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(rtc_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
+LocusCarcerum(rtc_span_site, MMGR_MINIMUM_SECURITY(rtc_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_rtc_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_I2C_DEVICE_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&rtc_span_site.rtc_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
@@ -118,7 +123,7 @@ embed_bool protocore_rtc_regs_to_epoch(const uint8_t *work, const uint8_t *regs,
     // int64: days*86400 exceeds a 32-bit long (Windows host and ESP32 both) past ~2038.
     int64_t t = (int64_t)days_from_civil(year, month, date) * 86400 + hour * 3600 + min * 60 + sec;
     if (t < 0 || t > 0xFFFFFFFFLL)
-    // is always >= 2000, so days_from_civil (and t) is always positive;
+    // is always >= 2000. Thus days_from_civil (and t) is always positive;
     // t > 0xFFFFFFFF (year rollover past 2106) is real and tested below
     {
         return EMBED_FALSE;
@@ -152,24 +157,24 @@ void protocore_rtc_epoch_to_regs(const uint8_t *work, uint32_t epoch, uint8_t *r
 // ---------------------------------------------------------------------------
 
 // All RTC I2C-binding state, owned by one instance (internal linkage): the bus frame, which is a
-// register-pointer byte followed by the seven time registers. It is a member rather than a local
+// register-pointer byte followed by the seven time registers. It is a member and not a local
 // because a transfer is composed in place, and eight bytes is the widest this part moves.
 typedef struct
 {
     uint8_t frame[1 + RTC_REG_COUNT];
 } RtcCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define RTC_OFF_CTX 0u
 static_assert(RTC_OFF_CTX + sizeof(RtcCtx) <= PROTOCORE_I2C_DEVICE_BORROW,
               "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(RTC_OFF_CTX % _Alignof(RtcCtx) == 0,
               "RTC_OFF_CTX is not a multiple of alignof(RtcCtx) - RTC_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");

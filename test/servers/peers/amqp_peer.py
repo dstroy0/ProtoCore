@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """AMQP 0-9-1 interop: drive the device as an AMQP client against a spec broker (stdlib).
 
-Role: the *device is the client* (an AMQP publisher, per amqp.h). This peer stands up a self-contained AMQP
-0-9-1 broker in a background thread - a spec-correct connection/channel handshake + method decoder written
-fresh, independent of the library - triggers the device (via the rig's GET /amqp/probe route) to connect out
-and run the full client dialogue, and confirms - as the authoritative receiver - that every frame the device's
-amqp.h codec put on the wire is well-formed and correctly encoded.
+Role: the *device is the client* (an AMQP publisher, per amqp.h). This peer starts its own AMQP 0-9-1 broker in a
+background thread. The broker has a connection and channel handshake and a method decoder, written from the spec and
+apart from the library. The peer tells the device to connect out and run the full client dialogue, through the GET
+/amqp/probe route of the rig. As the receiver, the peer then confirms that each frame of the amqp.h codec has the
+correct form and the correct encoding.
 
   1. the device sends the `AMQP\\0\\0\\9\\1` protocol header -> we send Connection.Start (PLAIN mechanism)
   2. the device sends Connection.Start-Ok -> we decode the SASL PLAIN response + verify the credentials
@@ -15,9 +15,9 @@ amqp.h codec put on the wire is well-formed and correctly encoded.
   5. the device sends Basic.Publish + a content header frame + a body frame -> we capture + validate the body
   6. trigger GET /amqp/probe on the device -> {connected, start, tune, openok, chanok, published}
 
-That closes the loop: the device's protocol-header + method-frame builder (StartOk/TuneOk/Open/Channel.Open/
-Basic.Publish) + frame parser (Start/Tune/OpenOk/Channel.OpenOk) interoperate with an independent AMQP 0-9-1
-implementation. Self-contained - no external broker needed (RabbitMQ is the production reference).
+That closes the loop. The device builds the protocol header and the method frames
+(StartOk/TuneOk/Open/Channel.Open/Basic.Publish). Its frame parser (Start/Tune/OpenOk/Channel.OpenOk) works with an
+independent AMQP 0-9-1 implementation. The peer needs no external broker, and RabbitMQ is the production reference.
 """
 
 from __future__ import annotations

@@ -14,7 +14,7 @@
 #if PROTOCORE_ENABLE_UDP
 
 #include "network_drivers/transport/udp/client/client.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 #include "config/platform/platform.h"                    // the stack's UDP, under our names
 #include "network_drivers/transport/diffserv/diffserv.h" // DSCP marking; compiles out when off
@@ -35,7 +35,7 @@ struct UdpClientStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define UDP_CLIENT_OFF_CTX 0u
 static_assert(UDP_CLIENT_OFF_CTX + sizeof(struct UdpClientStorage) <= PROTOCORE_UDP_CLIENT_BORROW,
@@ -96,7 +96,7 @@ static embed_bool wire_send(protocore_udp_pcb *pcb, const protocore_ip *a, uint1
 }
 
 // The send, on the stack's thread. The control block is created here on first use, in the thread
-// that owns it. The stack fixes this signature, so there is no borrow to take and the module's own
+// that owns it. The stack fixes this signature. Thus there is no borrow to take and the module's own
 // span is what it reads.
 static protocore_net_err send_do(protocore_net_call *c)
 {
@@ -130,12 +130,17 @@ typedef struct
 } UdpClientOwnCtx;
 static UdpClientOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(udp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UDP_CLIENT_BORROW));
+LocusCarcerum(udp_client_span_site, MMGR_MINIMUM_SECURITY(udp_client_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_udp_client_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_UDP_CLIENT_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&udp_client_span_site.udp_client_span_cells,
+                                                             PROTOCORE_UDP_CLIENT_BORROW);
     }
     return s_own.span;
 }
@@ -149,14 +154,14 @@ void protocore_udp_client_sendto(const uint8_t *work)
         UdpClientV.ok = EMBED_FALSE;
         return;
     }
-    // The marshal is synchronous, so this outlives the call and carries its answer back.
+    // The marshal is synchronous. Thus this outlives the call and carries its answer back.
     protocore_udp_send_call k = {{0},        UdpClientV.dst, UdpClientV.data, UdpClientV.len, UdpClientV.dst_port,
                                  EMBED_FALSE};
     (void)protocore_net_call_marshal(send_do, &k.base);
     UdpClientV.ok = k.ok;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 UdpClientVars UdpClientV;
 

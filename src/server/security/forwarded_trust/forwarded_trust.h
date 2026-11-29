@@ -5,13 +5,13 @@
  * @file forwarded_trust.h
  * @brief Trusted-reverse-proxy resolution of a forwarded client address (PROTOCORE_ENABLE_FORWARDED_TRUST).
  *
- * A `Forwarded` (RFC 7239) / `X-Forwarded-For` header is CLIENT-SPOOFABLE, so the client address it
+ * A `Forwarded` (RFC 7239) / `X-Forwarded-For` header is CLIENT-SPOOFABLE. Thus the client address it
  * carries may only be believed when the connection's real TCP peer is a reverse proxy the operator
  * trusts. This keeps a fixed BSS table of trusted-upstream CIDRs and resolves the effective client
  * address for the abuse-prevention layer: when the TCP peer matches a trusted CIDR and the forwarded
  * token is a valid, specified address, the forwarded client is used; otherwise the real TCP peer is
  * used. Fail-safe by construction - an empty table trusts no header, and a malformed / obfuscated /
- * unspecified token falls back to the TCP peer, so a direct (untrusted) client cannot spoof its way
+ * unspecified token falls back to the TCP peer. Thus a direct (untrusted) client cannot spoof its way
  * out of, or another peer into, the auth lockout. Pure (no sockets, no heap), host-tested.
  *
  * The table is a single owned instance reached only through this API (mirrors the source-IP allowlist
@@ -27,9 +27,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_FORWARDED_TRUST_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums it
-// into its arena. A caller takes them once and passes the pointer to every call. How they are
-// carved is this module's and is never named here.
+// PROTOCORE_FORWARDED_TRUST_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its
+// arena. A caller takes them once, and passes the pointer to every call. This module alone sets their layout,
+// and this file never names it.
 
 /** @brief protocore_ip, as the caller already knows it. */
 struct protocore_ip;
@@ -82,18 +82,18 @@ typedef struct
     void (*const effective_ip)(uint8_t *work);
 } ForwardedTrustNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in ForwardedTrustV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in ForwardedTrustV, or a region of the borrow at a fixed offset.
 void protocore_forwarded_trust_reset(uint8_t *work);
 void protocore_forwarded_trust_add(uint8_t *work);
 void protocore_forwarded_trust_add_cidr(uint8_t *work);
 void protocore_forwarded_trust_contains(uint8_t *work);
 void protocore_forwarded_trust_effective_ip(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `ForwardedTrust.reset(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `ForwardedTrust.reset(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const ForwardedTrustNs ForwardedTrust __attribute__((unused)) = {
     .reset = protocore_forwarded_trust_reset,
     .add = protocore_forwarded_trust_add,
@@ -105,9 +105,9 @@ static const ForwardedTrustNs ForwardedTrust __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_FORWARDED_TRUST_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

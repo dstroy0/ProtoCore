@@ -4,16 +4,15 @@
 // Host tests for base-16 conversion (shared/hex/hex.h).
 //
 // The digit tables are the load-bearing part: PROTOCORE_HEX.lower and .upper are indexed directly by
-// four call sites across the library (membuild, json, exc_decoder, ble_gatt, ip), so a wrong octet
+// four call sites across the library (membuild, json, exc_decoder, ble_gatt, ip). Thus a wrong octet
 // in either would corrupt every hex field the library emits. test_digit_tables_are_ascii asserts
-// them against the ASCII code points themselves rather than against the module's own lookup.
+// them against the ASCII code points themselves and not against the module's own lookup.
 //
-// The decoders report failure through a negative return rather than a sentinel digit, so the
+// The decoders report failure through a negative return and not a sentinel digit. Thus the
 // refusal cases matter as much as the conversions: a malformed byte that came back as 0 would be
 // indistinguishable from a valid zero.
 
 #include "shared/hex/hex.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -27,7 +26,7 @@ void tearDown(void)
 }
 
 // ASCII: '0'..'9' are 0x30..0x39, 'a'..'f' are 0x61..0x66, 'A'..'F' are 0x41..0x46. Asserted from
-// the code points, so the table cannot agree with a typo in itself.
+// the code points. Thus the table cannot agree with a typo in itself.
 void test_digit_tables_are_ascii(void)
 {
     for (int v = 0; v <= 9; v++)
@@ -56,7 +55,7 @@ void test_digit_of_nibble(void)
     TEST_ASSERT_EQUAL_CHAR('F', HexV.ch);
 }
 
-// Only the low four bits select the digit, so a caller cannot index past the table.
+// Only the low four bits select the digit. Thus a caller cannot index past the table.
 void test_digit_masks_to_four_bits(void)
 {
     HexV.args.upper = EMBED_FALSE;
@@ -65,7 +64,7 @@ void test_digit_masks_to_four_bits(void)
     TEST_ASSERT_EQUAL_CHAR('3', HexV.ch);
 }
 
-// One character in, either case; anything else is -1 rather than a digit value.
+// One character in, either case; anything else is -1 and not a digit value.
 void test_val_of_character(void)
 {
     static const char OK[] = "0123456789abcdefABCDEF";
@@ -113,7 +112,7 @@ void test_encode_decode_round_trip(void)
     TEST_ASSERT_EQUAL_MEMORY(IN, back, sizeof(IN));
 }
 
-// An odd-length run cannot be whole bytes, so it is refused before anything is written.
+// An odd-length run cannot be whole bytes. Thus it is refused before anything is written.
 void test_decode_refuses_odd_length(void)
 {
     uint8_t back[4] = {0xEE, 0xEE, 0xEE, 0xEE};

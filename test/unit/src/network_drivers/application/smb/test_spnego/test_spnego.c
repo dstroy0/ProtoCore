@@ -11,10 +11,10 @@
 //
 // test_first_token_is_an_rfc2743_initial_context_token is the load-bearing case: it checks the
 // whole first SESSION_SETUP security buffer octet for octet, including both OIDs encoded by X.690
-// clause 8.19's rules, which are derived by hand in the comment rather than copied from anywhere.
+// clause 8.19's rules, which are derived by hand in the comment and not copied from anywhere.
 
 #include "network_drivers/application/smb/spnego/spnego.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -38,6 +38,8 @@ static const uint8_t NTLM_OID_TLV[12] = {0x06, 0x0a, 0x2b, 0x06, 0x01, 0x04, 0x0
 
 // RFC 2743 sec 3.1's InitialContextToken over RFC 4178 sec 4.2.1's NegTokenInit, with a four-octet
 // mechToken standing in for the NTLMSSP NEGOTIATE. Sizes, innermost outward:
+//
+// ```
 //   OCTET STRING(4)                 04 04 <4>                          = 6
 //   [2] mechToken                   a2 06 <6>                          = 8
 //   SEQUENCE OF { NTLM OID }        30 0c <12>                         = 14
@@ -45,6 +47,7 @@ static const uint8_t NTLM_OID_TLV[12] = {0x06, 0x0a, 0x2b, 0x06, 0x01, 0x04, 0x0
 //   SEQUENCE (NegTokenInit)         30 18 <16+8=24>                    = 26
 //   [0] negTokenInit                a0 1a <26>                         = 28
 //   [APPLICATION 0]                 60 24 <8 (SPNEGO OID) + 28 = 36>   = 38
+// ```
 void test_first_token_is_an_rfc2743_initial_context_token(void)
 {
     static const uint8_t NTLM[4] = {0xDE, 0xAD, 0xBE, 0xEF};
@@ -67,10 +70,13 @@ void test_first_token_is_an_rfc2743_initial_context_token(void)
 }
 
 // RFC 4178 sec 4.2: "Subsequent tokens MUST NOT be encapsulated in this GSS-API generic token
-// framing", so the second client token is a bare negTokenResp [1] wrapping a SEQUENCE with only the
+// framing". Thus the second client token is a bare negTokenResp [1] wrapping a SEQUENCE with only the
 // responseToken [2] present. Sizes for a four-octet token:
+//
+// ```
 //   OCTET STRING(4)   04 04 <4>   = 6    SEQUENCE        30 08 <8>   = 10
 //   [2] responseToken a2 06 <6>   = 8    [1] NegTokenResp a1 0a <10> = 12
+// ```
 void test_second_token_is_a_bare_neg_token_resp(void)
 {
     static const uint8_t NTLM[4] = {0x01, 0x02, 0x03, 0x04};
@@ -88,12 +94,12 @@ void test_second_token_is_a_bare_neg_token_resp(void)
 
 // The server's reply is a NegTokenResp too, and RFC 4178 sec 4.2.2 makes negState [0] and
 // supportedMech [1] present before responseToken [2] in the first reply from the target. The walk
-// has to step over those to find the token rather than assuming it comes first.
+// has to step over those to find the token and not assuming it comes first.
 void test_response_token_is_found_after_negstate_and_supportedmech(void)
 {
     static const uint8_t NTLM[6] = {'N', 'T', 'L', 'M', 0x02, 0x00};
-    // SEQUENCE content: [0] negState 5 + [1] supportedMech 14 + [2] responseToken 10 = 29 octets,
-    // so the SEQUENCE is 31 octets and the [1] NegTokenResp wrapping it is 33.
+    // SEQUENCE content: [0] negState 5 + [1] supportedMech 14 + [2] responseToken 10 = 29 octets. Thus the SEQUENCE is
+    // 31 octets and the [1] NegTokenResp wrapping it is 33.
     static const uint8_t BLOB[33] = {0xa1, 0x1f,                   // [1] NegTokenResp, 31
                                      0x30, 0x1d,                   // SEQUENCE, 29
                                      0xa0, 0x03, 0x0a, 0x01, 0x01, // [0] ENUMERATED 1
@@ -142,7 +148,7 @@ void test_wrap_then_parse_round_trip(void)
 void test_der_length_forms(void)
 {
     uint8_t ntlm[400];
-    memset(ntlm, 0x5A, sizeof(ntlm));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ntlm), .val = (uint8_t)(0x5A), .bytes = (sizeof(ntlm)));
     uint8_t out[512];
 
     // 127-octet token: OCTET STRING 04 7f <127> = 129; [2] a2 81 81 <129> = 132;
@@ -262,7 +268,7 @@ void test_wrappers_fail_closed(void)
     TEST_ASSERT_EQUAL_size_t(0, spnego_n);
 }
 
-// The two OIDs are what tell the server which mechanism is being negotiated, so both must appear in
+// The two OIDs are what tell the server which mechanism is being negotiated. Thus both must appear in
 // the first token exactly as X.690 encodes them.
 void test_both_oids_appear_in_the_first_token(void)
 {

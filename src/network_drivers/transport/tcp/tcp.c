@@ -6,7 +6,7 @@
  * @brief The three sides of TCP, joined. See tcp.h.
  *
  * Nothing runs here. The file exists to hold the one table that names the pool, the listener and
- * the client, so a caller reaches all three through @ref Tcp and no half has to know the others
+ * the client. Thus a caller reaches all three through @ref Tcp and no half has to know the others
  * exist.
  */
 
@@ -22,7 +22,7 @@
 
 EMBED_BEGIN_DECLS
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 TcpNs Tcp = {
     .conn = &ConnPool,
     .listener = &TcpListener,

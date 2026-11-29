@@ -72,16 +72,16 @@ typedef struct
     void (*const pubkey)(const uint8_t *work);
 } SshAppClientNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SshAppClientV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SshAppClientV, or a region of the borrow at a fixed offset.
 void protocore_ssh_app_client_state_get(const uint8_t *work);
 void protocore_ssh_app_client_up(const uint8_t *work);
 void protocore_ssh_app_client_pubkey(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SshAppClient.state_get(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SshAppClient.state_get(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SshAppClientNs SshAppClient __attribute__((unused)) = {
     .state_get = protocore_ssh_app_client_state_get,
     .up = protocore_ssh_app_client_up,

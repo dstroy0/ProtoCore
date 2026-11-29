@@ -4,9 +4,9 @@
 
 ## What this example teaches
 
-The radio-plugin half of [RadioGateway](../RadioGateway/README.md): instead of a
-simulated feed, this drives an actual **Semtech SX127x / RFM95-96** over SPI and bridges
-its frames to the [gateway](../RadioGateway/README.md).
+The radio plugin half of [RadioGateway](../RadioGateway/README.md). In place of a simulated feed, this
+drives a real **Semtech SX127x / RFM95-96** over SPI. It sends its frames through the bridge to the
+[gateway](../RadioGateway/README.md).
 
 ```
 RFM95 RX --SPI--> protocore_lora_recv() --> protocore_lora_frame_parse() --> protocore_gateway_uplink()
@@ -16,13 +16,13 @@ RFM95 RX --SPI--> protocore_lora_recv() --> protocore_lora_frame_parse() --> pro
                                                      northbound publish (MQTT/HTTP/WS)
 ```
 
-The `services/lora` module has two layers, and only the first is hardware-specific:
+The `services/radio/lora` module has two layers, and only the first is for specific hardware:
 
-- **Driver** - the SX127x register protocol over a `protocore_lora_bus` (two callbacks that read /
+- **Driver** - the SX127x register protocol over a `protocore_lora_bus` (two callback functions that read /
   write a chip register). Here they are a few SPI transfers; that is the _only_ code tied
   to your board.
 - **Codec** - `protocore_lora_frame_parse` / `protocore_lora_frame_build` handle the RadioHead 4-byte header
-  (`to` / `from` / `id` / `flags`) that sits on top of the header-less LoRa PHY.
+  (`to` / `from` / `id` / `flags`) that sits on top of the LoRa PHY, which has no header.
 
 ```cpp
 protocore_lora_config cfg = {}; cfg.freq_hz = 915000000; cfg.spreading = 7; cfg.bandwidth = 7;
@@ -36,8 +36,8 @@ protocore_lora_frame_parse(buf, n, &h, &payload, &plen);
 protocore_gateway_uplink(0, h.from, payload, plen, rssi);      // bridge northbound
 ```
 
-A **downlink** (a northbound command) is the mirror: `protocore_lora_frame_build()` then
-`protocore_lora_send()`, driven by the gateway port's transmit callback.
+A **downlink** (a command from the network side) is the mirror: `protocore_lora_frame_build()` then
+`protocore_lora_send()`. The transmit callback of the gateway port drives it.
 
 ## Wiring (ESP32 <-> RFM95)
 
@@ -52,14 +52,14 @@ A **downlink** (a northbound command) is the mirror: `protocore_lora_frame_build
 | VCC   | 3V3     |
 | GND   | GND     |
 
-Change the `PIN_*` constants for your board. A production build triggers RX off the DIO0
-interrupt and rides the DMA + FORWARD-lane path (RadioGateway); this sketch polls to
-stay simple. It needs the module wired to actually receive - the codec and the register
-protocol are host-tested in `test/test_lora`.
+Change the `PIN_*` constants for your board. A production build starts RX from the DIO0
+interrupt, and uses the DMA and FORWARD lane path (RadioGateway). This sketch does a poll, to stay simple.
+It needs the module connected to actually receive. The host test `test/test_lora` covers the codec and the
+register protocol.
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

@@ -6,7 +6,7 @@
 // test_length_table_matches_rfc and test_distance_table_matches_rfc are the load-bearing cases:
 // RFC 1951 sec 3.2.5 prints the base length and extra-bit count for every length code 257..285 and
 // every distance code 0..29, and the arrays below are transcribed from that printed table rather
-// than from the implementation, so the tables are grounded in the standard and not in themselves.
+// than from the implementation. Thus the tables are grounded in the standard and not in themselves.
 // One wrong entry silently shifts every back-reference a compressor emits.
 //
 // The fixed-Huffman construction is checked against the sec 3.2.6 code lengths and against the four
@@ -14,7 +14,7 @@
 
 #include "bitorum_introitus_exitus/bitorum_introitus_exitus.h"
 #include "network_drivers/presentation/codec/deflate/rfc1951/rfc1951.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -42,7 +42,7 @@ void tearDown(void)
 
 static uint8_t rfc1951_work[16]; // the borrow an entry takes; Rfc1951 never reads it
 
-// Thin wrappers so a case reads as the operation it is checking rather than four assignments.
+// Thin wrappers so a case reads as the operation it is checking and not four assignments.
 static void build_fixed(uint16_t *ll_code, uint8_t *ll_len, uint16_t *d_code, uint8_t *d_len)
 {
     Rfc1951V.build_fixed_args.ll_code = ll_code;
@@ -121,12 +121,12 @@ void test_distance_spans_are_contiguous(void)
         const int span = 1 << Rfc1951V.dist_extra[i];
         TEST_ASSERT_EQUAL_INT16(Rfc1951V.dist_base[i] + span, Rfc1951V.dist_base[i + 1]);
     }
-    // Code 29's printed range is 24577-32768, so its last value is base + 2^extra - 1.
+    // Code 29's printed range is 24577-32768. Thus its last value is base + 2^extra - 1.
     TEST_ASSERT_EQUAL_INT32(32768, Rfc1951V.dist_base[29] + (1 << Rfc1951V.dist_extra[29]) - 1);
 }
 
 // One namespace holds all four tables, which is what lets the encoder and the decoder read the same
-// table rather than two copies that can drift. Four distinct arrays, every one of them bound.
+// table and not two copies that can drift. Four distinct arrays, every one of them bound.
 void test_namespace_holds_all_four_tables(void)
 {
     TEST_ASSERT_NOT_NULL(Rfc1951V.len_base);
@@ -191,7 +191,7 @@ void test_build_fixed_codes_are_the_rfc_codes_reversed(void)
     TEST_ASSERT_EQUAL_UINT16(rev(0xC0, 8), ll_code[280]);  // 11000000
     TEST_ASSERT_EQUAL_UINT16(rev(0xC7, 8), ll_code[287]);  // 11000111
 
-    // The whole 0-143 run is consecutive from 00110000, which is what "canonical" means here.
+    // The whole 0-143 run is consecutive from 00110000. Here, "canonical" means that.
     for (int s = 0; s < 144; s++)
     {
         TEST_ASSERT_EQUAL_UINT16(rev((uint16_t)(0x30 + s), 8), ll_code[s]);
@@ -203,7 +203,7 @@ void test_build_fixed_codes_are_the_rfc_codes_reversed(void)
     }
 }
 
-// Reversing the same width twice is the identity, so a code written out and read back is the code.
+// Reversing the same width twice is the identity. Thus a code written out and read back is the code.
 void test_reverse_bits_is_its_own_inverse(void)
 {
     TEST_ASSERT_EQUAL_UINT16(0x0C, rev(0x30, 8)); // 00110000 -> 00001100
@@ -216,7 +216,7 @@ void test_reverse_bits_is_its_own_inverse(void)
     }
 }
 
-// One literal through the fixed code, straight onto the wire. 'A' is 65, so sec 3.2.6 gives it the
+// One literal through the fixed code, straight onto the wire. 'A' is 65. Thus sec 3.2.6 gives it the
 // 8-bit code 00110000 + 65 = 01110001, and sec 3.1.1 puts those bits out MSB-first while the writer
 // packs LSB-first: bit0 = 0, bit1 = 1, bit2 = 1, bit3 = 1, bit4 = 0, bit5 = 0, bit6 = 0, bit7 = 1,
 // which is the octet 10001110 = 0x8E.
@@ -229,7 +229,7 @@ void test_emit_literal_puts_the_code_on_the_wire(void)
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     uint8_t out[4];
-    memset(out, 0, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
     mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
 
     emit_literal(&w, ll_code, ll_len, 'A');
@@ -242,7 +242,7 @@ void test_emit_literal_puts_the_code_on_the_wire(void)
 
 // One back-reference through the fixed codes. Length 3 is sec 3.2.5's code 257 with no extra bits,
 // which sec 3.2.6 gives the 7-bit code 0000001; distance 1 is code 0 with no extra bits, a 5-bit
-// 00000. Packed LSB-first that is bits 0..6 = 0,0,0,0,0,0,1 then bits 7..11 = 0, so octet 0 is
+// 00000. Packed LSB-first that is bits 0..6 = 0,0,0,0,0,0,1 then bits 7..11 = 0. Thus octet 0 is
 // 0x40 (bit 6 set) and octet 1 is 0x00 after the align.
 void test_emit_match_selects_the_code_for_the_span(void)
 {
@@ -253,7 +253,7 @@ void test_emit_match_selects_the_code_for_the_span(void)
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     uint8_t out[4];
-    memset(out, 0, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
     mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 3, 1);
@@ -265,7 +265,7 @@ void test_emit_match_selects_the_code_for_the_span(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, out[1]);
 }
 
-// The longest match, sec 3.2.5's code 285: length 258 carries no extra bits, so a length-258 match
+// The longest match, sec 3.2.5's code 285: length 258 carries no extra bits. Thus a length-258 match
 // costs exactly the 8-bit code 11000001 plus the distance code and nothing more. Written LSB-first
 // that is 10000011 = 0x83 for the first octet.
 void test_emit_match_uses_the_single_length_code_for_258(void)
@@ -277,26 +277,26 @@ void test_emit_match_uses_the_single_length_code_for_258(void)
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     uint8_t out[8];
-    memset(out, 0, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
     mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 258, 1);
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
 
     TEST_ASSERT_FALSE(w.overflow);
-    // Symbol 285 is 280 + 5, so its 8-bit code is 11000000 + 5 = 11000101; then the 5-bit distance
-    // code 00000. Thirteen bits, so two octets.
+    // Symbol 285 is 280 + 5. Thus its 8-bit code is 11000000 + 5 = 11000101; then the 5-bit distance
+    // code 00000. Thirteen bits. Thus two octets.
     TEST_ASSERT_EQUAL_size_t(2, w.bytes_written);
     TEST_ASSERT_EQUAL_UINT16(rev(0xC5, 8), ll_code[285]);
 }
 
 // A length that falls inside a printed range carries its offset in the extra bits: length 12 sits in
-// code 265's "11,12" span, so the code is 265 and the single extra bit is 12 - 11 = 1. Distance 5
-// sits in code 4's "5,6" span, so the extra bit is 5 - 5 = 0.
+// code 265's "11,12" span. Thus the code is 265 and the single extra bit is 12 - 11 = 1. Distance 5
+// sits in code 4's "5,6" span. Thus the extra bit is 5 - 5 = 0.
 void test_emit_match_writes_the_offset_in_the_extra_bits(void)
 {
 
-    // The table itself says which code a span belongs to, which is what the emitter walks.
+    // The table itself says which code a span belongs to, and the emitter walks the table.
     TEST_ASSERT_EQUAL_INT16(11, Rfc1951V.len_base[8]); // code 257 + 8 = 265
     TEST_ASSERT_EQUAL_INT16(1, Rfc1951V.len_extra[8]);
     TEST_ASSERT_EQUAL_INT16(5, Rfc1951V.dist_base[4]); // distance code 4
@@ -309,7 +309,7 @@ void test_emit_match_writes_the_offset_in_the_extra_bits(void)
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     uint8_t out[8];
-    memset(out, 0, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
     mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 12, 5);

@@ -6,7 +6,7 @@
  * @brief SSH RSA host-key layer: NVS/fixture host key, host-key signing, "ssh-rsa" blob (see ssh_rsa.h).
  *
  * The RSASSA-PKCS1-v1.5 math lives in crypto/rsa; this file owns the SSH host key and calls into it.
- * The accelerated arm of that math is the RSA/MPI HAL under test/core_setup/hal, so no arm is named here.
+ * The accelerated arm of that math is the RSA/MPI HAL under test/core_setup/hal. Thus no arm is named here.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -26,25 +26,25 @@ EMBED_BEGIN_DECLS
 SshRsaPubKey ssh_host_pubkey;
 
 // The private exponent, borrowed from the secure pool. n and e are public and live in
-// ssh_host_pubkey. Only d is secret, so only d comes from here. The persistent end is walked by no
-// mark and no release, so the key stays for the life of the program.
+// ssh_host_pubkey. Only d is secret. Thus only d comes from here. The persistent end is walked by no
+// mark and no release. Thus the key stays for the life of the program.
 typedef struct
 {
     mmgr_span d;      ///< private exponent, PROTOCORE_RSA_KEY_BYTES big-endian
     embed_bool ready; ///< d holds a parsed key
 } SshRsaCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_RSA_OFF_CTX 0u
 static_assert(SSH_RSA_OFF_CTX + sizeof(SshRsaCtx) <= PROTOCORE_SSH_RSA_BORROW,
               "PROTOCORE_SSH_RSA_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(SSH_RSA_OFF_CTX % _Alignof(SshRsaCtx) == 0,
               "SSH_RSA_OFF_CTX is not a multiple of alignof(SshRsaCtx) - SSH_RSA_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -65,12 +65,21 @@ typedef struct
 } SshRsaOwnCtx;
 static SshRsaOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_rsa_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_RSA_BORROW));
+LocusCarcerum(ssh_rsa_span_site, MMGR_MAXIMUM_SECURITY(ssh_rsa_span_cells));
+
+// The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_rsa_text_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RSA_KEY_BYTES));
+LocusCarcerum(ssh_rsa_text_site, MMGR_MAXIMUM_SECURITY(ssh_rsa_text_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ssh_rsa_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_SSH_RSA_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_secure_persist_from(&ssh_rsa_span_site.ssh_rsa_span_cells, PROTOCORE_SSH_RSA_BORROW);
     }
     return s_own.span;
 }
@@ -106,7 +115,7 @@ static embed_bool der_step(const uint8_t *der, size_t len, size_t *off, size_t *
             k -= 1;
         }
     }
-    // Against the bytes left rather than p + n, which wraps where size_t is 32 bits wide and a
+    // Against the bytes left and not p + n, which wraps where size_t is 32 bits wide and a
     // 4-byte length can reach the top of the range.
     if (n > len - p)
     {
@@ -208,9 +217,10 @@ void protocore_ssh_rsa_load_pubkey(uint8_t *work)
 {
     if (!EMBED_CALL(spat.has_storage, SpatiumCfg, .span = SSH_RSA_CTX(work)->d))
     {
-        SSH_RSA_CTX(work)->d =
-            EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_RSA_KEY_BYTES),
-                       .cap = PROTOCORE_RSA_KEY_BYTES);
+        SSH_RSA_CTX(work)->d = EMBED_CALL(spat.from, SpatiumCfg,
+                                          .buf = (uint8_t *)protocore_secure_persist_from(
+                                              &ssh_rsa_text_site.ssh_rsa_text_cells, PROTOCORE_RSA_KEY_BYTES),
+                                          .cap = PROTOCORE_RSA_KEY_BYTES);
     }
     if (!EMBED_CALL(spat.has_storage, SpatiumCfg, .span = SSH_RSA_CTX(work)->d))
     {

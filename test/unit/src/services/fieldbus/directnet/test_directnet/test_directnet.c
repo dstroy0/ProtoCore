@@ -7,10 +7,10 @@
 // control code, and every field it writes is an ASCII-hex digit. test_ascii_control_codes is the
 // load-bearing case, because those eight code points are published assignments and a codec that
 // spells SOH or ETB with any other octet cannot be framed by a peer. The frame cases carry their
-// LRC worked out octet by octet in the comment, so a wrong XOR span cannot be reproduced here.
+// LRC worked out octet by octet in the comment. Thus a wrong XOR span cannot be reproduced here.
 
 #include "services/fieldbus/directnet/directnet.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -39,13 +39,13 @@ void test_ascii_control_codes(void)
     TEST_ASSERT_EQUAL_HEX8((uint8_t)'8', DNET_WRITE);
 }
 
-// A longitudinal XOR is its own inverse, so appending the LRC makes the whole block XOR to zero.
+// A longitudinal XOR is its own inverse. Thus appending the LRC makes the whole block XOR to zero.
 // That property holds for any content and is what a receiver relies on.
 void test_lrc_block_xors_to_zero(void)
 {
     static const uint8_t BODY[] = {0x31, 0x32, 0x33, 0x17};
     uint8_t block[5];
-    memcpy(block, BODY, sizeof(BODY));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (block), .src = (BODY), .bytes = (sizeof(BODY)));
     DirectnetV.lrc_args.bytes = BODY;
     DirectnetV.lrc_args.len = sizeof(BODY);
     Directnet.lrc(directnet_work);
@@ -55,7 +55,7 @@ void test_lrc_block_xors_to_zero(void)
     Directnet.lrc(directnet_work);
     TEST_ASSERT_EQUAL_HEX8(0x00u, DirectnetV.value);
 
-    // An empty span has no octets to fold, so its LRC is the identity element.
+    // An empty span has no octets to fold. Thus its LRC is the identity element.
     DirectnetV.lrc_args.bytes = BODY;
     DirectnetV.lrc_args.len = 0;
     Directnet.lrc(directnet_work);
@@ -65,7 +65,11 @@ void test_lrc_block_xors_to_zero(void)
 // Read 2 blocks at V-memory address 0x0040 from station 1. The header layout is
 //   SOH [slave:2 hex][type:1][addr:4 hex][blocks:2 hex] ETB [LRC]
 // so slave 1 renders "01", type DNET_READ is '0', 0x0040 renders "0040" and 2 renders "02":
+//
+// ```
 //   01 | '0' '1' '0' '0' '0' '4' '0' '0' '2' | 17 | LRC
+// ```
+//
 // The LRC covers slave..ETB, i.e. 30 31 30 30 30 34 30 30 32 17. The six 0x30 octets pair off to
 // zero, leaving 0x31 ^ 0x34 ^ 0x32 ^ 0x17 = 0x05 ^ 0x32 ^ 0x17 = 0x37 ^ 0x17 = 0x20.
 void test_header_frame(void)
@@ -106,7 +110,10 @@ void test_header_hex_digits_are_uppercase(void)
 }
 
 // A data frame is STX + data + ETX + LRC, and the LRC covers data..ETX. For "ABCD":
+//
+// ```
 //   41 ^ 42 = 03, ^ 43 = 40, ^ 44 = 04, ^ 03 (ETX) = 07.
+// ```
 void test_data_frame(void)
 {
     static const uint8_t PAYLOAD[4] = {'A', 'B', 'C', 'D'};
@@ -187,7 +194,7 @@ void test_data_parse_optional_outputs(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, data, 4);
 }
 
-// A single-bit change anywhere inside the frame flips at least one LRC bit, so the parser refuses
+// A single-bit change anywhere inside the frame flips at least one LRC bit. Thus the parser refuses
 // it. This is the whole point of the check character.
 void test_single_octet_corruption_is_refused(void)
 {
@@ -202,7 +209,7 @@ void test_single_octet_corruption_is_refused(void)
     for (size_t i = 0; i < len; i++)
     {
         uint8_t bad[16];
-        memcpy(bad, frame, len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
         bad[i] ^= 0x01;
         const uint8_t *data;
         size_t data_len;
@@ -253,7 +260,7 @@ void test_data_parse_rejects_bad_framing(void)
     TEST_ASSERT_FALSE(DirectnetV.ok);
 }
 
-// A buffer that cannot hold the whole frame yields 0 rather than a truncated one: a short frame is
+// A buffer that cannot hold the whole frame yields 0 and not a truncated one: a short frame is
 // a different message, and a peer would accept it as one.
 void test_builders_refuse_a_short_buffer(void)
 {

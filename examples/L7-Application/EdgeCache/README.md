@@ -1,61 +1,59 @@
-# EdgeCache - cache an upstream origin at the edge (CDN reverse-proxy cache)
+# EdgeCache - hold an upstream origin in a cache at the edge (CDN reverse proxy cache)
 
-This sketch turns the board into a **caching reverse-proxy edge**: a `GET`/`HEAD`
-under a mapped path prefix is fetched from an upstream **origin** once, cached in
-RAM, and every subsequent hit is served straight from the board - honoring
-`Cache-Control` / `Expires` / `ETag` / `Last-Modified`, revalidating stale entries
-with a conditional request, and **never stalling the server** (the origin fetch
-runs asynchronously while the client request is suspended). It is the "be a CDN
-edge, not just an origin" pattern.
+This sketch makes the board a **caching reverse proxy edge**. For a `GET`/`HEAD` under a mapped path prefix,
+it gets the object from an upstream **origin** once, and holds it in RAM. It serves each later hit directly
+from the board.
 
-You can try it with no special hardware: Part 1 stands up a throwaway origin with
-one command.
+It obeys `Cache-Control` / `Expires` / `ETag` / `Last-Modified`. It validates each old entry again with a
+conditional request. It **never stops the server**: the origin fetch runs async, while the client request
+waits. It is the pattern "be a CDN edge, and not only an origin".
 
-## What is going on here? (the big picture)
+You can try it with no special hardware. Part 1 starts a temporary origin with one command.
 
-The board maps a **prefix** (say `/cdn/`) to an **origin** (say a web server on
-`192.168.1.60:8000`). When a client requests `GET /cdn/logo.png`:
+## What occurs here? (the big picture)
 
-- **Miss** - the board fetches `http://192.168.1.60:8000/cdn/logo.png` from the
-  origin (asynchronously), stores it if it is cacheable, and serves it with
-  `X-Cache: MISS`.
-- **Hit** - the next request for the same object is answered from RAM with
-  `X-Cache: HIT`, no origin round trip.
-- **Stale** - once the object's freshness lifetime passes, the board revalidates
-  it with the origin (`If-None-Match` / `If-Modified-Since`); a `304` refreshes it
-  in place (`X-Cache: REVALIDATED`), a `200` replaces it.
+The board maps a **prefix** (for example `/cdn/`) to an **origin** (for example a web server on
+`192.168.1.60:8000`). A client requests `GET /cdn/logo.png`:
 
-Wiring is two calls:
+- **Miss** - the board gets `http://192.168.1.60:8000/cdn/logo.png` from the origin (async). It stores the
+  object if the cache can hold it, and serves it with `X-Cache: MISS`.
+- **Hit** - the board answers the next request for the same object from RAM, with `X-Cache: HIT`, and no
+  origin round trip.
+- **Stale** - after the fresh life of the object ends, the board validates it again with the origin
+  (`If-None-Match` / `If-Modified-Since`). A `304` makes it fresh again in place (`X-Cache: REVALIDATED`),
+  and a `200` replaces it.
+
+The setup is two calls:
 
 ```cpp
-protocore_edge_cache_map("/cdn/", "http://192.168.1.60:8000"); // prefix -> origin
-protocore_edge_cache_enable(server);                            // install the cache
+EdgeProxy.map(protocore_edge_cache_proxy_span(), "/cdn/", ORIGIN); // prefix -> origin
+EdgeProxy.enable(protocore_edge_cache_proxy_span());              // install the cache
 ```
 
-The server's normal `handle()` loop drives the async origin fetch and the cached
-send - no extra task. Anything the cache cannot serve (a non-cacheable response,
-an origin error, an unmapped path) **fails open** to the origin or a `502`.
+The usual `handle()` loop of the server drives the async origin fetch and the send from the cache, with no
+extra task. For each request that the cache cannot serve, it **fails open** to the origin or to a `502`.
+That is a response that the cache cannot hold, an origin error, or a path with no map.
 
-> **Security.** The cache fetches from whatever origin you map and serves it to
-> anyone who can reach the board. Requests carrying `Authorization` are never
-> cached. Only map trusted origins, and keep the board off untrusted networks.
+**Security.** The cache gets objects from the origin that you map, and serves them to each client that can
+get to the board. The cache never holds a request with `Authorization`. Map only trusted origins, and keep
+the board away from networks that you do not trust.
 
-## What you will need
+## What you need
 
 - An ESP32 board.
-- Something to be the "origin" web server. Part 1 uses any PC / Raspberry Pi.
+- A computer for the "origin" web server. Part 1 uses a PC or a Raspberry Pi.
 
 ## Part 1 - Try it with no special hardware
 
-On a machine on your network (note its IP with `hostname -I` / `ipconfig`), serve
-a folder as the origin:
+On a machine on your network (find its IP with `hostname -I` / `ipconfig`), serve a directory as the
+origin:
 
 ```bash
 python3 -m http.server 8000      # serves the current folder on port 8000
 ```
 
-Point the sketch's `ORIGIN` at it (see Part 2: `http://<that-IP>:8000`). Flash the
-board, then request an object **through the board** twice and watch `X-Cache`:
+Point the `ORIGIN` of the sketch at it (see Part 2: `http://<that-IP>:8000`). Flash the board. Then request
+an object **through the board** two times, and look at `X-Cache`:
 
 ```bash
 curl -D - http://<BOARD_IP>/cdn/somefile.txt   # 1st: X-Cache: MISS (fetched from origin)
@@ -64,20 +62,20 @@ curl http://<BOARD_IP>/cache/stats             # {"hits":1,"misses":1,...}
 curl -X POST http://<BOARD_IP>/cache/purge     # {"purged":N}  -> next request misses again
 ```
 
-The second request never touches the origin (stop the Python server after the
-first and the second still succeeds from cache, until it expires).
+The second request never touches the origin. Stop the Python server after the first request. The second
+request still works from the cache, until the object becomes old.
 
 ## Part 2 - Configure the sketch
 
-Open `EdgeCache.ino` and edit the lines marked **CHANGE ME**:
+Open `EdgeCache.ino`, and change the lines marked **CHANGE ME**:
 
-| Line       | Set it to                                                    |
-| ---------- | ------------------------------------------------------------ |
-| `SSID`     | your WiFi network name                                       |
-| `PASSWORD` | your WiFi password                                           |
-| `ORIGIN`   | the upstream base URL, `http://<host>:<port>` (plaintext v1) |
+| Line       | Set it to                                                 |
+| ---------- | --------------------------------------------------------- |
+| `SSID`     | your WiFi network name                                    |
+| `PASSWORD` | your WiFi password                                        |
+| `ORIGIN`   | the upstream base URL, `http://<host>:<port>` (plaintext) |
 
-Flash and open Serial Monitor @ **115200**; you should see:
+Flash, and open the Serial Monitor at **115200**. You see:
 
 ```
 IP: 192.168.1.77
@@ -88,54 +86,55 @@ GET /cache/stats for counters; POST /cache/purge to invalidate /cdn/
 
 ## Troubleshooting
 
-- **Every request is a MISS.** The response is not cacheable - the origin sent
-  `Cache-Control: no-store`/`private`, `Vary: *`, a non-`200` status, or a body
-  larger than `PROTOCORE_EDGE_BODY_MAX`. Non-cacheable responses are proxied through
-  uncached.
-- **`502 Bad Gateway`.** The origin was unreachable or timed out
-  (`PROTOCORE_EDGE_FETCH_TIMEOUT_MS`), or the response exceeded the fetch buffer
-  (`PROTOCORE_EDGE_FETCH_BUF`). Check `ORIGIN` and that the origin is up.
-- **`protocore_edge_cache_map` returned false.** The map table is full
-  (`PROTOCORE_EDGE_MAP_MAX`), or you passed an `https://` origin (v1 is plaintext
-  only - TLS origins are a follow-up).
+- **Each request is a MISS.** The cache cannot hold the response. The origin sent
+  `Cache-Control: no-store`/`private`, `Vary: *`, a status that is not `200`, or a body larger than
+  `PROTOCORE_EDGE_BODY_MAX`. The proxy sends each such response through, and does not hold it.
+- **`502 Bad Gateway`.** The board could not get to the origin, or the origin had a timeout
+  (`PROTOCORE_EDGE_FETCH_TIMEOUT_MS`). Or the response was larger than the fetch buffer
+  (`PROTOCORE_EDGE_FETCH_BUF`). Check `ORIGIN`, and check that the origin runs.
+- **`EdgeProxy.map` returned false.** The map table is full (`PROTOCORE_EDGE_MAP_MAX`). Or you gave an
+  `https://` origin, and the cache accepts only plaintext origins.
 
 ## Going further
 
-- **Size the cache.** Defaults are conservative to fit a classic ESP32:
-  `PROTOCORE_EDGE_CACHE_SLOTS` entries of up to `PROTOCORE_EDGE_BODY_MAX` bytes each. On an
-  S3 / PSRAM board, bump both up for a bigger, more useful cache.
-- **`Vary`.** Responses that `Vary` on request headers (e.g. `Accept-Encoding`)
-  are cached as separate variants and matched per request; `Vary: *` is uncached.
-- **Origins are plaintext `http://`.** The library ships no client-side TLS engine, so an
-  `https://` origin cannot be fetched and is rejected rather than fetched in the clear.
-- **Range / `206`.** Build with `-DPROTOCORE_ENABLE_RANGE=1` and a cached object serves
-  a `Range: bytes=...` request as `206 Partial Content` with a `Content-Range`
-  header, streaming just the requested window. Every full hit then advertises
-  `Accept-Ranges: bytes`, and an unsatisfiable range answers `416`. Single-range
-  only (a multi-range request falls back to a full `200`, per RFC 7233 §3.1).
+- **The cache size.** The default values are small, to fit a classic ESP32: `PROTOCORE_EDGE_CACHE_SLOTS`
+  entries of up to `PROTOCORE_EDGE_BODY_MAX` bytes each. On an S3 / PSRAM board, increase both for a larger,
+  more useful cache.
+- **`Vary`.** The cache holds each response that does `Vary` on request headers (for example
+  `Accept-Encoding`) as a separate variant, and matches it for each request. It does not hold `Vary: *`.
+- **Origins are plaintext `http://`.** The library has no TLS engine for a client. Thus the cache cannot get
+  an `https://` origin, and it rejects it, and does not get it as plaintext.
+- **Range / `206`.** Build with `-DPROTOCORE_ENABLE_RANGE=1`. Then an object in the cache serves a
+  `Range: bytes=...` request as `206 Partial Content`, with a `Content-Range` header, and streams only the
+  requested window. Each full hit then sends `Accept-Ranges: bytes`. A range that the cache cannot satisfy
+  gets `416`. It supports only one range, and a request with more than one range gets a full `200`, as
+  RFC 7233 §3.1 allows.
 
     ```bash
     curl -r 10-40  http://<board>/cdn/test.txt   # -> 206, Content-Range: bytes 10-40/<len>
     curl -r 999999- http://<board>/cdn/test.txt  # -> 416 Range Not Satisfiable
     ```
 
-- **Persistence (SD).** Build with `-DPROTOCORE_ENABLE_DBM=1 -DPROTOCORE_ENABLE_WAL=1` and
-  the sketch mounts a WAL-backed dbm store on an SD card and binds it as an **L2
-  tier**: an entry evicted from the RAM (L1) tier spills to SD, and after a reboot
-  the log is replayed so the cached set survives. A persisted entry is served by
-  revalidating it once (a cheap conditional GET → `304`) rather than re-downloading,
-  because its freshness can't be trusted across a reboot. Only entries carrying a
-  validator (`ETag` / `Last-Modified`) are spilled - those are exactly the ones a
-  `304` can refresh. Raise `PROTOCORE_DBM_VAL_MAX` toward `PROTOCORE_EDGE_BODY_MAX + ~470`
-  so full-size bodies fit one SD record; larger entries just stay L1-only. Watch
-  `l2_spills` / `l2_promotes` in `GET /cache/stats`. The dbm index is fixed RAM
-  (`PROTOCORE_DBM_SLOTS` keys). On a classic ESP32 the default 256 will not fit
-  alongside the cache + SD driver, so lower it (e.g. `-DPROTOCORE_DBM_SLOTS=32`) or use
-  an S3 / PSRAM board.
+- **Persistence (SD).** Build with `-DPROTOCORE_ENABLE_DBM=1 -DPROTOCORE_ENABLE_WAL=1`. Then the sketch
+  mounts a dbm store with a WAL on an SD card, and binds it as an **L2 tier**. When the RAM (L1) tier
+  removes an entry, the entry goes to SD. After a reboot, the store reads its log again, and the set of entries
+  stays.
+
+    The cache serves a stored entry after one new validation (a low cost conditional GET → `304`), and does
+    not download it again. The reason is that its freshness is not reliable across a reboot. Only entries
+    with a validator (`ETag` / `Last-Modified`) go to SD. Those are exactly the entries that a `304` can make
+    fresh.
+
+    Increase `PROTOCORE_DBM_VAL_MAX` toward `PROTOCORE_EDGE_BODY_MAX + ~470`, and thus full size bodies fit in
+    one SD record. A larger entry stays only in L1. Watch `l2_spills` / `l2_promotes` in `GET /cache/stats`.
+
+    The dbm index is fixed RAM (`PROTOCORE_DBM_SLOTS` keys). On a classic ESP32, the default of 256 does not
+    fit with the cache and the SD driver. Make it smaller (for example `-DPROTOCORE_DBM_SLOTS=32`), or use an
+    S3 / PSRAM board.
 
 ## Build and run (PlatformIO)
 
-The cache lives inside the library, so the flags must reach the whole build:
+The cache is in the library. Thus the flags must get to the whole build:
 
 ```bash
 pio ci examples/L7-Application/EdgeCache \
@@ -144,21 +143,24 @@ pio ci examples/L7-Application/EdgeCache \
   --project-option="build_flags=-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_DBM=1 -DPROTOCORE_ENABLE_WAL=1 -DPROTOCORE_ENABLE_EDGE_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1"
 ```
 
-(The Arduino IDE reads the flags from `build_opt.h` beside the sketch automatically.)
+(The Arduino IDE reads the flags from the `build_opt.h` beside the sketch, by itself.)
 
 ---
 
-## How it works under the hood (for the curious)
+## How it works inside (for the curious)
 
-`protocore_edge_cache_enable()` registers a **middleware** that runs before route
-matching and installs an async-fetch **poll hook** in the HTTP slot pump. On a
-request under a mapped prefix the middleware computes a canonical cache key
-(method + host + path, SHA-256 digested) and looks it up. A fresh hit is served
-immediately with the constant-memory chunked send-pump. A miss or a stale entry
-opens a `protocore_client` connection to the origin, sends the (conditional) request,
-and **suspends** the client request - returning without a response. Each
-`server.handle()` tick the poll hook drains the origin response into a bounded
-buffer; when it is complete the entry is stored (or the 304 refreshes the stale
-copy) and the cached body is streamed to the waiting client. The freshness /
-validator / key / store logic is a pure engine unit-tested on the host
-(`native_edge_cache`); this glue binds its seams to the server and `protocore_client`.
+`EdgeProxy.enable()` registers a **middleware** step that runs before the route match. It also puts an
+async fetch **poll hook** in the HTTP slot pump.
+
+For a request under a mapped prefix, the middleware calculates a canonical cache key (method + host + path,
+as a SHA-256 digest), and looks for it. It serves a fresh hit immediately, with the chunked send pump of
+constant memory.
+
+A miss or an old entry opens a `protocore_client` connection to the origin, and sends the (conditional)
+request. Then it **holds** the client request, and returns with no response. On each `handle()` tick,
+the poll hook reads the origin response into a bounded buffer.
+
+When the response is complete, the cache stores the entry (or the 304 makes the old copy fresh again). It
+then streams the body from the cache to the client that waits. The freshness, validator, key and store logic is a
+pure engine, and the host test `native_edge_cache` covers it. This code binds its interfaces to the server
+and to `protocore_client`.

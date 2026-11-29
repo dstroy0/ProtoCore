@@ -6,8 +6,9 @@
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
 #include "server/web/web_terminal/web_terminal.h"
-#include <stdio.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "rx_feed.h"
 #include <unity.h>
@@ -17,7 +18,7 @@ static uint8_t g_cmd_client;
 
 static void on_cmd(const char *line, uint8_t client_id)
 {
-    snprintf(g_cmd, sizeof(g_cmd), "%s", line);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(g_cmd), .cap = (size_t)(sizeof(g_cmd)), .spec = (const mmgr_field[]){MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(line))}, .nvals = 1u));
     g_cmd_client = client_id;
 }
 
@@ -32,7 +33,7 @@ static size_t build_frame(uint8_t *dst, WsOpcode opcode, const uint8_t *payload,
     dst[pos++] = 0;
     if (payload && len)
     {
-        memcpy(dst + pos, payload, len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (dst + pos), .src = (payload), .bytes = (len));
         pos += len;
     }
     return pos;
@@ -96,10 +97,10 @@ void test_serves_terminal_page()
     HttpConn.parse(protocore_http_conn_span());
     handle();
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "text/html"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "PC Terminal"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "#080c08"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("text/html"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("PC Terminal"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("#080c08"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_ws_upgrade_tracks_client()
@@ -109,7 +110,7 @@ void test_ws_upgrade_tracks_client()
     uint8_t wid = do_handshake(0);
     TEST_ASSERT_NOT_EQUAL(0xFF, wid);
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "101 Switching Protocols"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("101 Switching Protocols"), .other_cap = MMGR_CARCER_MAX)));
     WebTerminal.client_count(protocore_web_terminal_span());
     TEST_ASSERT_EQUAL_UINT(1, WebTerminalV.value);
 }
@@ -125,7 +126,7 @@ void test_ws_upgrade_requires_connection_token()
     WsV.slot = 0;
     Ws.find(protocore_ws_span());
     TEST_ASSERT_NULL(WsV.found);
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "400"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("400"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_ws_upgrade_rejects_bad_key_length()
@@ -139,7 +140,7 @@ void test_ws_upgrade_rejects_bad_key_length()
     WsV.slot = 0;
     Ws.find(protocore_ws_span());
     TEST_ASSERT_NULL(WsV.found);
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "400"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("400"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_command_delivered_to_callback()
@@ -160,7 +161,7 @@ void test_broadcast_reaches_client()
     WebTerminalV.print_args.s = "hello browser";
     WebTerminal.print(protocore_web_terminal_span());
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "hello browser"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("hello browser"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_printf_broadcast()
@@ -173,7 +174,7 @@ void test_printf_broadcast()
                .vals = (const mmgr_fval[]){MMGR_VU32(7u)}, .nvals = 1);
     WebTerminalV.print_args.s = out;
     WebTerminal.print(protocore_web_terminal_span());
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "count=7"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("count=7"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_no_broadcast_without_clients()
@@ -184,7 +185,7 @@ void test_no_broadcast_without_clients()
     WebTerminal.print(protocore_web_terminal_span());
     WebTerminal.client_count(protocore_web_terminal_span());
     TEST_ASSERT_EQUAL_UINT(0, WebTerminalV.value);
-    TEST_ASSERT_NULL(strstr(tcp_captured(), "nobody home"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("nobody home"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_close_clears_client()
@@ -204,7 +205,7 @@ void test_close_clears_client()
 static const char *get_path(uint8_t slot, const char *path)
 {
     char req[128];
-    snprintf(req, sizeof(req), "GET %s HTTP/1.1\r\nHost: x\r\n\r\n", path);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET ") - 1u), "GET "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u), " HTTP/1.1\r\nHost: x\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
     push_str(slot, req);
     HttpConnV.slot = slot;
     HttpConn.parse(protocore_http_conn_span());
@@ -227,7 +228,7 @@ void test_api_inert_before_begin()
                .vals = (const mmgr_fval[]){MMGR_VU32(1u)}, .nvals = 1);
     WebTerminalV.print_args.s = out;
     WebTerminal.print(protocore_web_terminal_span());
-    TEST_ASSERT_EQUAL_size_t(0, strlen(tcp_captured()));
+    TEST_ASSERT_EQUAL_size_t(0, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP));
 }
 
 void test_println_appends_newline()
@@ -236,13 +237,13 @@ void test_println_appends_newline()
     tcp_capture_reset();
     WebTerminalV.println_args.s = "line one";
     WebTerminal.println(protocore_web_terminal_span());
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "line one\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("line one\n"), .other_cap = MMGR_CARCER_MAX)));
 
     tcp_capture_reset();
     WebTerminalV.println_args.s = NULL;
     WebTerminal.println(protocore_web_terminal_span());
     const char *r = tcp_captured();
-    size_t n = strlen(r);
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP);
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_HEX8('\n', (uint8_t)r[n - 1]);
 }
@@ -253,7 +254,7 @@ void test_print_null_is_ignored()
     tcp_capture_reset();
     WebTerminalV.print_args.s = NULL;
     WebTerminal.print(protocore_web_terminal_span());
-    TEST_ASSERT_EQUAL_size_t(0, strlen(tcp_captured()));
+    TEST_ASSERT_EQUAL_size_t(0, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP));
 }
 
 void test_begin_defaults_path_when_missing()
@@ -262,13 +263,15 @@ void test_begin_defaults_path_when_missing()
     WebTerminalV.begin_args.path = NULL;
     WebTerminal.begin(protocore_web_terminal_span());
     tcp_capture_reset();
-    TEST_ASSERT_NOT_NULL(strstr(get_path(0, "/terminal"), "PC Terminal"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (get_path(0, "/terminal")), .cap = MMGR_CARCER_MAX, .other = ("PC Terminal"), .other_cap = MMGR_CARCER_MAX)));
 
     protocore_server_reset();
+    // The reset aborted the connection that the slots share. Thus slot 1 takes a fresh one.
+    conn_pool[1].pcb = protocore_net_host_pcb();
     WebTerminalV.begin_args.path = "";
     WebTerminal.begin(protocore_web_terminal_span());
     tcp_capture_reset();
-    TEST_ASSERT_NOT_NULL(strstr(get_path(1, "/terminal"), "PC Terminal"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (get_path(1, "/terminal")), .cap = MMGR_CARCER_MAX, .other = ("PC Terminal"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_message_without_callback()
@@ -298,7 +301,7 @@ void test_stale_client_slot_is_skipped()
     tcp_capture_reset();
     WebTerminalV.print_args.s = "ghost";
     WebTerminal.print(protocore_web_terminal_span());
-    TEST_ASSERT_NULL(strstr(tcp_captured(), "ghost"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("ghost"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 int main()

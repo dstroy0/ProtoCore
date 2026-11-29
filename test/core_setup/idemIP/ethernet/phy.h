@@ -50,7 +50,7 @@ typedef struct
     size_t (*recv)(uint8_t *out, size_t cap);
     const uint8_t *(*mac)(void);
     // Clause 22 management: the driver owns the MDC/MDIO timing, this layer owns what the registers
-    // mean (mii.h). Both address fields are 5 bits on the wire, so both are bounded here.
+    // mean (mii.h). Both address fields are 5 bits on the wire. Thus both are bounded here.
     embed_bool (*mdio_read)(uint8_t phy_addr, uint8_t reg, uint16_t *out);
     embed_bool (*mdio_write)(uint8_t phy_addr, uint8_t reg, uint16_t val);
 } IdemIpPhyDriver;

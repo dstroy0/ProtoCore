@@ -1,8 +1,8 @@
-"""Self-test for goldenize.py: the doc prose it moves, and the two things it takes back out.
+"""Self-test for goldenize.py: the doc prose that it moves, and the two things that it takes back out.
 
-Each case here is a defect the tool shipped once: a module brief cut mid-clause and left with a
-dangling "...", a trailing comment stranded on a dead `return;`, and `(void)work;` announcing that
-an entry never touches the borrow in an entry that threads it into every helper it calls.
+Each case guards one rule. A module brief must not stop in the middle of a clause, with a "..." at
+the end. A comment after code must not stay on a dead `return;`. An entry that passes the borrow to
+every helper that it calls must not carry a `(void)work;` that says that it never uses the borrow.
 """
 
 import sys
@@ -138,9 +138,8 @@ check(
     "\n    // the last one to return wins\n    Mod.value = raw;\n",
 )
 
-# ptp.h publishes `enum protocore_ptp_msg_type { PROTOCORE_PTP_SYNC = 0x0, ... };` - a tagged enum,
-# not a typedef. The regenerated header dropped it and the .c that compares against those names
-# stopped compiling.
+# ptp.h publishes `enum protocore_ptp_msg_type { PROTOCORE_PTP_SYNC = 0x0, ... };`, a tagged enum,
+# and not a typedef. The new header must keep it, because the .c compares against those names.
 print("module_types: a tagged enum or struct is vocabulary too")
 check(
     "a tagged enum is kept",
@@ -232,14 +231,14 @@ check(
     [DEFINE_A_1],
 )
 
-# A vtable module is matched on the spelling the conversion emits, and a successful rewrite
-# restarts the scan at the top of the file. dtls_record's replay_init takes one parameter, so the
-# call just written was met again with one argument, staged again, and met again: `convert gen`
-# ran for ten minutes on a module with 173 call sites and never finished.
-# dtls_conn calls established() above its definition, so it carried
-# `static proto_bool protocore_dtls_conn_established(const DtlsConn *c);` near the top under a
-# comment explaining why. The definition became `static void dtls_server_established(uint8_t
-# *restrict work)`, leaving a declaration of a function that no longer exists.
+# The match of a vtable module uses the form that the conversion writes. A successful rewrite starts
+# the scan again at the top of the file. replay_init of dtls_record takes one parameter. The scan
+# must not match the call that it just wrote again, or `convert gen` never finishes.
+#
+# dtls_conn calls established() above its definition. Thus it carries a forward declaration,
+# `static proto_bool protocore_dtls_conn_established(const DtlsConn *c);`, near the top. The new
+# definition is `static void dtls_server_established(uint8_t *restrict work)`. The rewrite must
+# also remove the old declaration, because that function no longer exists.
 print("drop_flat_protos: a renamed entry leaves no forward declaration behind")
 check(
     "the declaration and the comment over it both go",
@@ -268,14 +267,14 @@ check(
     "static void protocore_x_up(C *c)\n{\n    return;\n}\n",
 )
 
-# http_route.h opens `#if PROTOCORE_ENABLE_WEBSOCKET` around ONE include and tcp.h opens
-# `#if PROTOCORE_NEED_CLIENT` around ONE declaration. Neither is the module's gate, and
-# regenerating the whole header under one would drop the module from every build without that
-# capability.
+# http_route.h opens `#if PROTOCORE_ENABLE_WEBSOCKET` around ONE include, and tcp.h opens
+# `#if PROTOCORE_NEED_CLIENT` around ONE declaration. Neither is the gate of the module. A new
+# header under one of them drops the module from every build without that capability.
+#
 # quic_tls.c has `#if PROTOCORE_ENABLE_PQC_KEX` arms through the middle of the file. `$` under
-# re.M matches the end of any line, so "an #endif with nothing but whitespace after it" matched the
-# first one followed by a blank line: the namespace initializer landed inside the PQC arm, and every
-# entry defined below it was bound by nothing.
+# re.M matches the end of each line. Thus "an #endif with only whitespace after it" can match the
+# first one before a blank line. The namespace initializer must not go inside the PQC arm, or no
+# table binds the entries below it.
 print("gate_endif: the #endif that closes the file, not an inner arm's")
 PQC = "#if PROTOCORE_ENABLE_HTTP3\nint a;\n#if PROTOCORE_ENABLE_PQC\nint b;\n#endif\n\nint c;\n#endif // gate\n"
 check("an inner arm's #endif with a blank line after it is not the end", PQC[gate_endif(PQC) :], "#endif // gate\n")
@@ -332,9 +331,9 @@ check(
 check("no arguments are not either", already_converted([], "dtls_record_work"), False)
 
 
-# A self-call is rewritten as `<module>_<entry>(work)`, so the function it sits in has to have one.
-# profibus's three telegram parsers are private helpers taking (frame, len, out), and the call
-# written into them named an identifier that was not declared.
+# The rewrite of a self-call is `<module>_<entry>(work)`. Thus the function around it must have one.
+# The three telegram parsers of profibus are private helpers that take (frame, len, out). A call
+# written into them must not name an identifier with no declaration.
 ENTRY = "static void profibus_build_sd1(uint8_t *restrict work)\n{\n    protocore_pb_fcs(body, 3);\n}\n"
 HELPER = "static proto_bool pb_parse_sd1(const uint8_t *frame, size_t len, PbTelegram *out)\n{\n    protocore_pb_fcs(body, 3);\n}\n"
 check("an entry has the borrow to pass on", enclosing_has_work(ENTRY, ENTRY.index("protocore_pb_fcs")), True)
@@ -351,8 +350,8 @@ check(
 )
 
 
-# A header's `static inline` helpers emit no external symbol, so the one-symbol rule holds and they
-# belong in the regenerated header. Six went missing out of cia402.h and only the linker noticed.
+# The `static inline` helpers of a header make no external symbol. Thus the one-symbol rule holds,
+# and they belong in the new header. If they go, only the linker sees it.
 INL = "/// true if bit 10 is set.\nstatic inline proto_bool ok(uint16_t sw)\n{\n    return (sw & 0x400) != 0;\n}\n"
 check("a static inline comes across with its comment", module_inlines(INL), [INL.strip()])
 check(
@@ -365,9 +364,9 @@ check(
     len(module_inlines(INL + INL.replace("ok(", "ok2("))),
     2,
 )
-# Asserting only the COUNT here is what let a truncation ship: each block ended at the next `;`
-# after its closing brace, so the first swallowed the second's head and thread.h came out with two
-# unterminated bodies nested inside each other. Assert the text.
+# An assert of only the COUNT here lets a truncation through. A block that ends at the next `;`
+# after its closing brace takes the head of the second block. The header then has two bodies with
+# no end, one inside the other. Assert the text.
 check(
     "each of two in a row is whole",
     module_inlines(INL + INL.replace("ok(", "ok2(")),
@@ -379,7 +378,8 @@ check(
     [INL.strip()],
 )
 
-# The catch-all: whatever the tool failed to carry across is named rather than silently lost.
+# The catch-all: the tool names each item that it did not carry across, and loses nothing with no
+# report.
 SPEC = {"entries": [{"flat": "protocore_x_build"}]}
 check(
     "a name the regenerated header lost is reported",
@@ -397,7 +397,7 @@ check(
     [],
 )
 
-# A bare tag declaration is neither a #define nor a function, so the catch-all above misses it, and
+# A bare tag declaration is neither a #define nor a function. Thus the catch-all above misses it, and
 # the tag survives in the new header as a pointer member's type - declared at member scope.
 check(
     "a dropped forward declaration the new header still names is reported",
@@ -420,8 +420,8 @@ check(
     [],
 )
 
-# A macro continued with a trailing backslash: the greedy line match swallowed the backslash, so the
-# continuation never matched and the macro came out as its first line - name intact, body gone.
+# A macro that continues with a backslash at the end. A greedy line match takes the backslash. The
+# continuation then does not match, and the macro keeps only its first line: its name, and no body.
 CONT = "#define FLAGS \\\n    (A | B | \\\n     C)\n"
 check("a continued macro is captured whole", module_macros(CONT, "")[0].count("\n"), 2)
 check("its body survives", "C)" in module_macros(CONT, "")[0], True)
@@ -441,15 +441,15 @@ check(
     [],
 )
 
-# A comment after `return X;` describes X, so it lands on the assignment, not on the bare return.
+# A comment after `return X;` describes X. Thus it goes on the assignment, and not on the bare return.
 check(
     "a returned value's comment travels with the value",
     land_returns("    if (a)\n    {\n        return ERR; // no octet\n    }\n    return OK;\n", "D", "frag"),
     "    if (a)\n    {\n        D.frag = ERR; // no octet\n        return;\n    }\n    D.frag = OK;\n",
 )
 
-# `return other_entry(...); // why` lands as the call and then Obj.n = Obj.n, which is dead. The
-# comment describes the call, so it moves onto it; enip carried two of these.
+# `return other_entry(...); // why` becomes the call, and then the dead Obj.n = Obj.n. The comment
+# describes the call. Thus it moves onto the call.
 check(
     "a self-assignment with a trailing comment goes, and the comment rides up",
     drop_self_assign("    enip_build(work);\n    Enip.n = Enip.n; // no command-specific data\n", "Enip"),
@@ -467,8 +467,8 @@ check(
 )
 
 
-# The handle rename shipped a defect twice, and both times it renamed a struct MEMBER spelled ctx
-# while every `->ctx` reader kept the old name, because `>` guarded them.
+# The handle rename must not rename a struct MEMBER with the name ctx while every `->ctx` reader
+# keeps the old name. A `>` guard on the readers causes that split.
 print("\nrename_handle: ctx is the handle where it is a parameter or an argument, nowhere else")
 check(
     "an entry's own parameter is the handle",
@@ -528,10 +528,10 @@ check(
     "#if X\nint a;\n#else\n// nothing here\n#endif\n",
 )
 
-# The borrow cannot be null: storage comes from the caller, the TU static_asserts that what it was
-# handed covers its regions, and the arena sums every borrow before the program is built. A short
-# pool is a BUILD failure, and the assert is what we want catching it - a run-time check would only
-# hide the thing the assert exists to report. 443 of these were removed from 106 files.
+# The borrow cannot be null. Storage comes from the caller. The TU static_asserts that the borrow
+# covers its regions. The arena sums every borrow before the build of the program. A short pool is
+# a BUILD failure, and the assert must catch it. A run-time check only hides what the assert
+# exists to report.
 print("\nguard_borrow: no entry checks the borrow, because it cannot be null")
 DIRECT = "static void a(uint8_t *restrict work)\n{\n    X.n = FS_CTX(work)->n;\n}\n"
 check("a written-out dereference gets no check", guard_borrow(DIRECT, "FS"), DIRECT)
@@ -540,7 +540,7 @@ check("nor does one that hands the borrow to a helper", guard_borrow(HELPER, "FS
 VOIDED = "static void a(uint8_t *restrict work)\n{\n    (void)work;\n    X.n = 1;\n}\n"
 check("an entry that ignores the borrow is left alone", guard_borrow(VOIDED, "FS"), VOIDED)
 
-print("\nns_owns_state: both shapes of held state")
+print("\nns_owns_state: both shapes of owned state")
 check(
     "a Storage on the internal handle is state",
     ns_owns_state("struct FooInternal { struct FooStorage *store; };\n"),
@@ -577,21 +577,24 @@ check(
     ["#define PROTOCORE_ACK 6"],
 )
 
-# The include guard is the outermost thing in a header. The guard was located with a pattern
-# requiring a trailing newline, and the text it was searched in had just been stripped of one, so a
-# header whose guard is the LAST thing before the gate did not match: json.h, tcp.h and four others
-# came out with `#include "protocore_config.h"` and `#if PROTOCORE_ENABLE_JSON` ABOVE the guard.
-# json.h spells its three accessors `PROTOCORE_INLINE`, which is `static inline` behind the
-# always_inline attribute. Matching only the spelled-out form dropped all three from the
-# regenerated header while eight call sites still used them.
-# rsa.h and bignum.h export const data beside their namespace, and regenerating dropped
-# tls13_msg's `extern const uint8_t protocore_tls13_hrr_random[32];` while the .c still defined it.
-# The namespace's OWN declaration is the generator's to write, and skipping only the unqualified
-# form carried `extern const HttpRouteNs HttpRoutes;` through as data - declared twice, once const.
-# wamp.c reaches Json only under `#if PROTOCORE_ENABLE_WAMP`, and the nominal borrow was placed
-# after the last include OUTSIDE every conditional - above that gate, so 16 bytes of BSS in every
-# build with WAMP off. It must not go the other way either: beside an include under an inner
-# `#if CAP` it vanishes when that capability is off.
+# The include guard is the outermost thing in a header. The pattern that finds the guard must not
+# need a newline at the end, because the search text has none. Thus a header whose guard is the
+# LAST thing before the gate still matches. The `#include "protocore_config.h"` and the
+# `#if PROTOCORE_ENABLE_JSON` must stay below the guard.
+#
+# json.h writes its three accessors as `PROTOCORE_INLINE`, which is `static inline` behind the
+# always_inline attribute. A match of only the full form drops all three from the new header, and
+# call sites still use them.
+#
+# rsa.h and bignum.h export const data beside their namespace. The new header must keep
+# `extern const uint8_t protocore_tls13_hrr_random[32];` of tls13_msg, because the .c still defines
+# it. The generator writes the OWN declaration of the namespace. A skip of only the unqualified
+# form carries `extern const HttpRouteNs HttpRoutes;` through as data, and declares it two times.
+#
+# wamp.c gets to Json only under `#if PROTOCORE_ENABLE_WAMP`. The nominal borrow must not go after
+# the last include OUTSIDE every conditional, above that gate. That costs 16 bytes of BSS in every
+# build with WAMP off. It must also not go the other way. Beside an include under an inner
+# `#if CAP`, it is absent when that capability is off.
 print("\nwork_decl_at: the borrow goes with the calls that pass it")
 WAMP = '#include "wamp.h"\n\n#if PROTOCORE_ENABLE_WAMP\n\n#include "json.h"\n\nvoid f(void)\n{\n    Json.init(w);\n}\n\n#endif\n'
 check(

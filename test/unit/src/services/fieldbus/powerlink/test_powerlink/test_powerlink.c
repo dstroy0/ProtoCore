@@ -11,7 +11,6 @@
 // managing node has to get right for a controlled node to answer it.
 
 #include "services/fieldbus/powerlink/powerlink.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -97,7 +96,7 @@ void test_preq_frame(void)
     TEST_ASSERT_EQUAL_PTR(out + 3, f.payload); // the payload points into the frame, not a copy
 }
 
-// EPSG DS 301 section 4.6.1.1.4: PRes is multicast from the CN, so its destination is the broadcast
+// EPSG DS 301 section 4.6.1.1.4: PRes is multicast from the CN. Thus its destination is the broadcast
 // node id and its source is the answering CN.
 void test_pres_frame(void)
 {
@@ -231,7 +230,7 @@ void test_build_parse_round_trip(void)
     }
 }
 
-// App. 3.1 ends with "ID values not listed by the table are reserved", so a frame carrying a
+// App. 3.1 ends with "ID values not listed by the table are reserved". Thus a frame carrying a
 // message type this profile does not define is not an EPL basic frame. 02h and 07h..0Dh sit either
 // side of the ids the codec implements.
 void test_parse_refuses_an_undefined_message_type(void)
@@ -249,7 +248,7 @@ void test_parse_refuses_an_undefined_message_type(void)
     }
 }
 
-// The three header octets are mandatory, so anything shorter is not a frame.
+// The three header octets are mandatory. Thus anything shorter is not a frame.
 void test_parse_refuses_a_short_frame(void)
 {
     static const uint8_t FRAME[3] = {EPL_MSG_SOC, EPL_NODE_BROADCAST, EPL_NODE_MN};
@@ -280,7 +279,7 @@ void test_parse_refuses_a_short_frame(void)
 }
 
 // A builder given less room than the 3-octet header plus the payload writes nothing and reports 0,
-// and a nonzero payload length with a null pointer is refused rather than dereferenced.
+// and a nonzero payload length with a null pointer is refused and not dereferenced.
 void test_build_refuses_bad_arguments(void)
 {
     static const uint8_t PDO[4] = {1, 2, 3, 4};

@@ -27,7 +27,7 @@
 EMBED_BEGIN_DECLS
 
 /** @brief UTMC data-quality flags. */
-// UTMC value-quality codes: wire values compared, so integer constants in a namespacing struct.
+// UTMC value-quality codes: wire values compared. Thus integer constants in a namespacing struct.
 #define UTMC_QUALITY_GOOD 0    ///< the value is good.
 #define UTMC_QUALITY_SUSPECT 1 ///< the value is suspect.
 #define UTMC_QUALITY_ABSENT 2  ///< no value available.

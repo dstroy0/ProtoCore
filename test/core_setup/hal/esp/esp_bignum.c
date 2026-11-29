@@ -39,7 +39,7 @@ static_assert(sizeof(BnExpmodBytes) <= PROTOCORE_WORK_BIGNUM_HW,
 void bn_expmod_group14(protocore_bignum *out, const protocore_bignum *base, const protocore_bignum *exp)
 {
     // Big-endian temporaries live in the shared crypto scratch, not on the stack: exp holds the DH private
-    // exponent and res the shared secret, so the whole region is wiped on exit (mmgr/secure.h).
+    // exponent and res the shared secret. Thus the whole region is wiped on exit (mmgr/secure.h).
     mmgr_span ws = EMBED_CALL(spat.from, SpatiumCfg,
                               .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(sizeof(BnExpmodBytes),
                                                                                               protocore_secure_owner()),

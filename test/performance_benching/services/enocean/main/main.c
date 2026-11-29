@@ -5,15 +5,19 @@
 // protocore_esp3_build() assembles a telegram (header + data + optional data + two CRC-8s),
 // protocore_esp3_parse() frames one back out of a byte stream, and protocore_esp3_crc8() is the CRC-8
 // (poly 0x07) both of those lean on. All three are pure (no UART, no radio) - this rig has no
-// EnOcean TCM/USB gateway attached, so the transport side (reading bytes off a real serial
+// EnOcean TCM/USB gateway attached. Thus the transport side (reading bytes off a real serial
 // port, driving a radio module) is out of scope everywhere; only the deterministic CPU-side
 // codec is ever benched, matching performance_benching/device/modbus (a pure protocol codec, no hardware
 // involved).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/enocean -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/radio/enocean/enocean.h"
 

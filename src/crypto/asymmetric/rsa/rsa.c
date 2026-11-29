@@ -12,7 +12,7 @@
  *
  * The context is this file's. The module's own borrow is split by offset into the region the SHA-256
  * runs in, the region the SHA-512 runs in, the region the bignum conversions run in, and the working
- * set the ladder runs on, so the private exponent and the encoded block never touch the stack.
+ * set the ladder runs on. Thus the private exponent and the encoded block never touch the stack.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -30,12 +30,12 @@ EMBED_BEGIN_DECLS
 
 // The one definition of RsaCtx - private to this TU, and the same members on both arms. The
 // accelerator multiplies two residues; it does not raise one to a power, encode a block, or hash a
-// message. Those are this file's, so the state an operation carries is the same either way and only
+// message. Those are this file's. Thus the state an operation carries is the same either way and only
 // the multiply below has two arms.
 //
-// An entry stages a multiply's operands here and the seam reads them, so the seam carries one
+// An entry stages a multiply's operands here and the seam reads them. Thus the seam carries one
 // parameter. Only what is not derivable: the context lives at a fixed offset in the caller's borrow,
-// so a macro computes it from the pointer rather than anything storing it.
+// so a macro computes it from the pointer and not anything storing it.
 typedef struct
 {
     const uint8_t *msg;                          ///< the message the digest covers
@@ -66,10 +66,10 @@ static_assert(RSA_OFF_CTX + sizeof(RsaCtx) <= PROTOCORE_RSA_BORROW,
               "PROTOCORE_RSA_BORROW is short of the two digest regions, the bignum region and the ladder's "
               "working set - raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(RSA_OFF_CTX % _Alignof(RsaCtx) == 0,
               "RSA_OFF_CTX is not a multiple of alignof(RsaCtx) - RSA_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -108,16 +108,16 @@ const uint8_t protocore_pkcs1_sha512_digestinfo[PROTOCORE_PKCS1_SHA512_DIGESTINF
 // ---------------------------------------------------------------------------
 // z = x*y mod n over the staged operands.
 //
-// The RSA MODMULT is modulus-generic and is what every 2048-bit exponentiation costs, so the arm is
+// The RSA MODMULT is modulus-generic and is what every 2048-bit exponentiation costs. Thus the arm is
 // drawn here and not around the ladder. PROTOCORE_RSA_MODMUL_HW is what the crypto HAL states per die,
 // exactly as crypto/asymmetric/ecdsa.c and crypto/asymmetric/fe25519.h do; a host build reaches the
-// same function through the HAL's host arm, so the accelerated path is compiled and run off target.
+// same function through the HAL's host arm. Thus the accelerated path is compiled and run off target.
 // ---------------------------------------------------------------------------
 
 #if PROTOCORE_RSA_MODMUL_HW
 // m' = -n^-1 mod 2^32 by Newton, and R^2 mod n by 4096 conditional doublings from 1. Both are
-// functions of the modulus alone, so a ladder derives them once and every multiply under it reuses
-// them. Newton doubles the correct low bits each round, and an odd seed starts with three, so five
+// functions of the modulus alone. Thus a ladder derives them once and every multiply under it reuses
+// them. Newton doubles the correct low bits each round, and an odd seed starts with three. Thus five
 // rounds reach ninety-six - past the thirty-two the word holds.
 static void rsa_mont(uint8_t *work)
 {
@@ -143,7 +143,7 @@ static void rsa_mont(uint8_t *work)
             t[k] = (t[k] << 1) | carry;
             carry = nc;
         }
-        // t was below n, so the double is below 2n and one subtract canonicalizes it. The bit that
+        // t was below n. Thus the double is below 2n and one subtract canonicalizes it. The bit that
         // left the top is the borrow that leaves it.
         if (carry || bn_cmp_raw(t, ctx->n.d, PROTOCORE_BN_LIMBS) >= 0)
         {
@@ -195,7 +195,7 @@ static void bn_mul_full(const uint32_t *a, const uint32_t *b, uint32_t *p)
             carry = cur >> 32;
         }
         int k = i + PROTOCORE_BN_LIMBS;
-        // a and b are both PROTOCORE_BN_LIMBS limbs, so their full product is bounded by
+        // a and b are both PROTOCORE_BN_LIMBS limbs. Thus their full product is bounded by
         // 2*PROTOCORE_BN_LIMBS limbs. Carry propagation out of the top half can never still be pending
         // when k reaches 2*PROTOCORE_BN_LIMBS. The "k < 2*PROTOCORE_BN_LIMBS" half of this guard is
         // defensive and provably unreachable.
@@ -273,7 +273,7 @@ static void rsa_modmul_end(const uint8_t *work)
 // --- the ladder and the encoding (one arm, both multiplies) ----------------
 
 // acc = base^exp mod n, square-and-multiply from the exponent's top set bit. Both operands are the
-// context's and so is the accumulator, so a round stages three pointers and nothing moves.
+// context's and so is the accumulator. Thus a round stages three pointers and nothing moves.
 static void rsa_modexp(uint8_t *work)
 {
     RsaCtx *ctx = RSA_CTX(work);
@@ -291,7 +291,7 @@ static void rsa_modexp(uint8_t *work)
         return; // exp == 0 -> the accumulator is already 1
     }
     int top_bit = 31;
-    // ctx->exp.d[top_limb] != 0 by the scan above, so this finds a set bit before top_bit passes 0;
+    // ctx->exp.d[top_limb] != 0 by the scan above. Thus this finds a set bit before top_bit passes 0;
     // the "top_bit >= 0" half of the guard is defensive, not reachable.
     while (top_bit >= 0 && !((ctx->exp.d[top_limb] >> top_bit) & 1u))
     {
@@ -321,7 +321,10 @@ static void rsa_modexp(uint8_t *work)
 }
 
 // Digest the staged message and lay it out as the PKCS#1 v1.5 block em (RFC 8017 sec 9.2):
+//
+// ```
 //   0x00 0x01 [0xFF x pad] 0x00 [DigestInfo] [digest]
+// ```
 static void rsa_encode(uint8_t *work)
 {
     RsaCtx *ctx = RSA_CTX(work);
@@ -376,7 +379,7 @@ static void mgf1_sha256(uint8_t *work, const uint8_t *seed, size_t seed_len, uin
 }
 
 // RFC 8017 sec 9.1.2 EMSA-PSS-VERIFY, with SHA-256, MGF1-SHA-256 and a salt as long as the digest -
-// which is what rsa_pss_rsae_sha256 names (RFC 8446 sec 4.2.3). emBits is modBits - 1 = 2047, so
+// which is what rsa_pss_rsae_sha256 names (RFC 8446 sec 4.2.3). emBits is modBits - 1 = 2047. Thus
 // emLen is the modulus length and exactly one leading bit must be zero.
 static embed_bool rsa_pss_consistent(uint8_t *work)
 {
@@ -402,7 +405,7 @@ static embed_bool rsa_pss_consistent(uint8_t *work)
     }
     const uint8_t *h = em + dblen;
 
-    // steps 7, 8 and 9: the PKCS#1 v1.5 block is unused on this path, so it is the data block here.
+    // steps 7, 8 and 9: the PKCS#1 v1.5 block is unused on this path. Thus it is the data block here.
     uint8_t *db = ctx->em;
     mgf1_sha256(work, h, hlen, db, dblen);
     for (size_t i = 0; i < dblen; i++)
@@ -483,7 +486,7 @@ void protocore_rsa_verify(uint8_t *work)
     ctx->msg_len = RsaV.verify_args.msg_len;
     ctx->hash = RsaV.verify_args.hash;
 
-    // PSS recovers a salt out of the block rather than rebuilding a deterministic one, so there is
+    // PSS recovers a salt out of the block and not rebuilding a deterministic one. Thus there is
     // nothing to compare the block against and the check is its own.
     if (ctx->hash == PROTOCORE_RSA_HASH_PSS_SHA256)
     {

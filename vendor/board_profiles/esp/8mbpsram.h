@@ -5,10 +5,10 @@
  * @file 8mbpsram.h
  * @brief 8 MB PSRAM profile - scale the RAM-backed pools up past the chip's internal SRAM.
  *
- * Included before the chip profile, so these win for the memory-bound sizes. Note: growing
+ * Included before the chip profile. Thus these win for the memory-bound sizes. Note: growing
  * the L1 slot count only pays off once the cache actually lives in PSRAM. Until an edge-cache
- * PSRAM-resident placement lands, the internal DRAM budget still bounds these, so the bumps
- * here stay conservative. `#ifndef`-guarded, so your -D overrides still win.
+ * PSRAM-resident placement lands, the internal DRAM budget still bounds these. Thus the bumps
+ * here stay conservative. `#ifndef`-guarded. Thus your -D overrides still win.
  */
 
 #ifndef PROTOCORE_8MBPSRAM_H

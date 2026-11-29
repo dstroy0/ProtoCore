@@ -8,6 +8,7 @@ protocore_add_module(services/net/http_client
     shared/log
     server/core/worker
     mmgr
+    network_drivers/application/dns/dial
     network_drivers/transport/tcp/client
     server/clock
     shared/mime

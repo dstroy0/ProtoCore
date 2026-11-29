@@ -7,18 +7,18 @@
 //
 // The prime and the generator are checked against RFC 3526 section 3 as printed, transcribed here and
 // nowhere else in this file. The modexp residues come from bignum_kat_data.inc, compiled from
-// test/vectors/rfc3526_group14_modexp.json - the RFC publishes no residues, so those were computed by
+// test/vectors/rfc3526_group14_modexp.json - the RFC publishes no residues. Thus those were computed by
 // CPython's pow() over the same transcribed prime, outside this tree.
 //
 // The same suite runs on both arms of the backend seam: native_bignum_group14 links the portable
 // software Montgomery backend, native_bignum_group14_hw links the accelerated one against the HAL's
 // host arm of the RSA/MPI MODMULT. bn_expmod_group14 has exactly one definition in a build and the
 // vectors are the same either way, which is what makes PROTOCORE_HAS_HW_BIGNUM a capability that runs
-// natively rather than one only silicon can answer.
+// natively and not one only silicon can answer.
 
 #include "crypto/asymmetric/bignum/bignum.h"
 #include "server/core/worker/worker.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -145,8 +145,8 @@ void test_from_bytes_handles_a_short_and_a_long_source(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(four, got + BN_BYTES - 4u, 4);
 
     uint8_t wide[BN_BYTES + 8];
-    memset(wide, 0xAA, sizeof(wide));
-    memset(wide + 8, 0x5A, BN_BYTES);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wide), .val = (uint8_t)(0xAA), .bytes = (sizeof(wide)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wide + 8), .val = (uint8_t)(0x5A), .bytes = (BN_BYTES));
     BignumV.from_bytes_args.out = &v;
     BignumV.from_bytes_args.bytes = wide;
     BignumV.from_bytes_args.len = sizeof(wide);
@@ -195,7 +195,7 @@ void test_cmp_orders_two_values_and_cmp_raw_spans_the_stated_limbs(void)
 void test_is_zero_finds_every_limb_zero(void)
 {
     protocore_bignum v;
-    memset(v.d, 0, sizeof(v.d));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v.d), .val = (uint8_t)(0), .bytes = (sizeof(v.d)));
     BignumV.is_zero_args.a = &v;
     Bignum.is_zero(g_work);
     TEST_ASSERT_TRUE(BignumV.ok);
@@ -204,7 +204,7 @@ void test_is_zero_finds_every_limb_zero(void)
     // one bit anywhere in the width is enough to make it non-zero
     for (int i = 0; i < PROTOCORE_BN_LIMBS; i++)
     {
-        memset(v.d, 0, sizeof(v.d));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (v.d), .val = (uint8_t)(0), .bytes = (sizeof(v.d)));
         v.d[i] = 1u;
         Bignum.is_zero(g_work);
         TEST_ASSERT_TRUE(BignumV.ok);
@@ -217,7 +217,7 @@ void test_is_zero_finds_every_limb_zero(void)
 void test_dh_validate_accepts_only_values_strictly_between_one_and_p_minus_one(void)
 {
     protocore_bignum v;
-    memset(v.d, 0, sizeof(v.d));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v.d), .val = (uint8_t)(0), .bytes = (sizeof(v.d)));
     BignumV.validate_args.v = &v;
 
     v.d[0] = 0u; // 0
@@ -274,7 +274,7 @@ void test_expmod_group14_matches_the_vectors(void)
     }
 }
 
-// The last two rows are the two halves of one exchange, so their results must be the same secret.
+// The last two rows are the two halves of one exchange. Thus their results must be the same secret.
 // A backend that is merely self-consistent still fails this if its ladder drops an exponent bit.
 void test_the_two_diffie_hellman_halves_agree(void)
 {
@@ -290,7 +290,7 @@ void test_the_two_diffie_hellman_halves_agree(void)
 void test_every_entry_refuses_a_null_operand(void)
 {
     protocore_bignum v;
-    memset(v.d, 0, sizeof(v.d));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v.d), .val = (uint8_t)(0), .bytes = (sizeof(v.d)));
     uint8_t bytes[BN_BYTES];
 
     BignumV.from_bytes_args.out = NULL;

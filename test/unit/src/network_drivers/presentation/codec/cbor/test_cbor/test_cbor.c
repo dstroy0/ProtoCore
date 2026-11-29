@@ -5,18 +5,18 @@
 //
 // test_rfc8949_appendix_a_vectors is the load-bearing case: RFC 8949 Appendix A Table 6 prints a
 // diagnostic value beside its encoding in hex, and every expected byte string below is copied from
-// that table rather than from what this encoder happens to emit. It covers each of the five head
+// that table and not from what this encoder happens to emit. It covers each of the five head
 // forms of sec 3 (immediate, 1, 2, 4 and 8 argument octets), both integer majors, byte and text
 // strings, arrays, maps and the three simple values.
 //
 // This encoder writes every float in the sec 3.3 single-precision form (0xfa) and the decoder reads
-// single and double precision, so only Table 6's 0xfa rows are in scope here; the half-precision
+// single and double precision. Thus only Table 6's 0xfa rows are in scope here; the half-precision
 // rows are not. Indefinite-length items (sec 3.2) and tags (major 6) are likewise outside what this
-// codec carries, and the cases below check that it refuses them rather than misreading them.
+// codec carries, and the cases below check that it refuses them and not misreading them.
 
 #include "network_drivers/presentation/codec/cbor/cbor.h"
 #include "spatium/spatium.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -25,7 +25,7 @@ static mmgr_span g_w;
 
 void setUp(void)
 {
-    memset(g_buf, 0, sizeof(g_buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0), .bytes = (sizeof(g_buf)));
     g_w = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_buf, .cap = sizeof(g_buf));
 }
 
@@ -299,7 +299,7 @@ void test_rfc8949_appendix_a_vectors(void)
     expect(V_MAP5, sizeof(V_MAP5));
 }
 
-// put_str_n writes the length it is given rather than scanning, so a string holding a NUL keeps its
+// put_str_n writes the length it is given and not scanning. Thus a string holding a NUL keeps its
 // declared length: sec 3 major 3 counts octets, not C terminators.
 void test_str_n_takes_its_length_from_the_caller(void)
 {
@@ -318,7 +318,7 @@ void test_null_string_is_the_empty_text_item(void)
 }
 
 // RFC 8428 Table 4 assigns the SenML base name the CBOR label -2, and sec 6 says the CBOR
-// representation uses those integers where JSON uses the string. RFC 8949 major 1 encodes -1-n, so
+// representation uses those integers where JSON uses the string. RFC 8949 major 1 encodes -1-n. Thus
 // -2 is 0x21.
 void test_put_label_writes_the_cbor_label_number(void)
 {
@@ -327,7 +327,7 @@ void test_put_label_writes_the_cbor_label_number(void)
     expect(WANT, sizeof(WANT));
 }
 
-// Every head form round-trips through the decoder, so the 1/2/4/8 argument widths of sec 3 are read
+// Every head form round-trips through the decoder. Thus the 1/2/4/8 argument widths of sec 3 are read
 // back at the same width they were written.
 void test_head_forms_round_trip(void)
 {
@@ -515,7 +515,7 @@ void test_float_forms_read_back(void)
 }
 
 // A write that does not fit sets the overflow flag and stops, while the cursor keeps counting what
-// the payload would have needed, so a caller can size the buffer from one failed attempt.
+// the payload would have needed. Thus a caller can size the buffer from one failed attempt.
 void test_overflow_reports_the_size_it_needed(void)
 {
     uint8_t small[2];
@@ -526,7 +526,7 @@ void test_overflow_reports_the_size_it_needed(void)
 }
 
 // sec 3: additional information 28 to 30 is reserved and 31 starts an indefinite-length item, and
-// neither is an item this codec carries, so both are refused rather than misread.
+// neither is an item this codec carries. Thus both are refused and not misread.
 void test_reserved_and_indefinite_heads_are_refused(void)
 {
     static const uint8_t RESERVED[] = {0x1c}; // major 0, additional info 28
@@ -543,7 +543,7 @@ void test_reserved_and_indefinite_heads_are_refused(void)
     TEST_ASSERT_FALSE(EMBED_CALL(spat.cok, SpatiumCfg, .cspan = r));
 }
 
-// Reading an item as the wrong type fails and marks the reader, so a decoder cannot walk on from a
+// Reading an item as the wrong type fails and marks the reader. Thus a decoder cannot walk on from a
 // misread head.
 void test_type_mismatch_fails_and_marks_the_reader(void)
 {
@@ -604,8 +604,8 @@ void test_declared_length_past_the_end_is_refused(void)
     TEST_ASSERT_FALSE(Cbor.get_float(&r, &f));
 }
 
-// The error is sticky: once a read failed, every later read fails on that flag alone rather than
-// re-reading the buffer, so a caller that ignores one return cannot resynchronize by accident.
+// The error is sticky: once a read failed, every later read fails on that flag alone and not
+// re-reading the buffer. Thus a caller that ignores one return cannot resynchronize by accident.
 void test_the_read_error_is_sticky(void)
 {
     static const uint8_t RESERVED[] = {0x1c};
@@ -634,7 +634,7 @@ void test_the_read_error_is_sticky(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_CODEC_INVALID, Cbor.peek(&r));
 }
 
-// A buffer that ends mid-item is refused rather than completed from whatever follows it.
+// A buffer that ends mid-item is refused and not completed from whatever follows it.
 void test_truncated_item_is_refused(void)
 {
     Cbor.put_uint(&g_w, 1000000); // five octets

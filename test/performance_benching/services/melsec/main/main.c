@@ -6,13 +6,17 @@
 // command 0x0401, 24-bit head device + device code) into a caller buffer, and Melsec.parse_response
 // validates a 0xD000 response subheader/length/end-code and returns a view onto the read payload - both
 // pure (no sockets, no heap). Like performance_benching/device/modbus, this is a pure protocol codec with no hardware
-// involved, so every call here exercises the real production code path. The TCP/UDP send half is the
+// involved. Thus every call here exercises the real production code path. The TCP/UDP send half is the
 // application's and is deliberately out of scope on this peripheral-less rig.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/melsec -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/melsec/melsec.h"
 

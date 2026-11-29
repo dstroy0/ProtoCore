@@ -16,9 +16,9 @@
 // Device facts, power domains and stored images
 // ---------------------------------------------------------------------------
 //
-// The core cannot name a vendor, so it asks here. Each seam sits under the capability that answers
-// whether the part carries the thing at all: a build whose capability is 0 gets no declaration, so
-// reaching for it is a compile error rather than a link-time surprise, and the owning module keys
+// The core cannot name a vendor. Thus it asks here. Each seam sits under the capability that answers
+// whether the part carries the thing at all: a build whose capability is 0 gets no declaration. Thus
+// reaching for it is a compile error and not a link-time surprise, and the owning module keys
 // its own refusing arm off the same macro.
 //
 // Every one is implemented once per arm - test/core_setup/hal/<vendor> on silicon,
@@ -58,7 +58,7 @@ int protocore_platform_bt_release(void);
 uint8_t protocore_platform_img_state(void); ///< the running image's state, PROTOCORE_PLATFORM_IMG_*
 void protocore_platform_img_commit(void);   ///< mark it valid and cancel the pending rollback
 void protocore_platform_img_rollback(void); ///< mark it invalid and reboot into the previous one
-int protocore_platform_ota_begin(void);     ///< open the next image slot for a write, 0 when it refused
+int protocore_platform_ota_begin(void);     ///< open the next image partition for a write, 0 when it refused
 /** @brief Append @p len bytes of the new image. 0 when the write failed. */
 int protocore_platform_ota_write(const uint8_t *data, size_t len);
 int protocore_platform_ota_end(void);    ///< close the image and boot it next, 0 when it is not valid
@@ -67,7 +67,7 @@ void protocore_platform_ota_abort(void); ///< drop the image that is open
 /** @brief Longest partition label a walk carries, terminator included. */
 #define PROTOCORE_PLATFORM_PARTITION_LABEL_MAX 17
 
-/** @brief One entry of the flash partition table, in the library's own shape rather than a vendor's. */
+/** @brief One entry of the flash partition table, in the library's own shape and not a vendor's. */
 typedef struct
 {
     char label[PROTOCORE_PLATFORM_PARTITION_LABEL_MAX]; ///< the name the table gives it
@@ -82,7 +82,7 @@ typedef struct
  * @brief Walk the partition table into @p out, at most @p max entries.
  *
  * The walk is the vendor's - only the SDK knows how the table is stored - so it lives beside the
- * vendor's other seams rather than in src/, which never includes a vendor header.
+ * vendor's other seams and not in src/, which never includes a vendor header.
  *
  * @return entries written. 0 where the part has no partition table to walk.
  */
@@ -97,10 +97,10 @@ uint8_t protocore_platform_partition_walk(protocore_platform_partition *out, uin
 #define PROTOCORE_PLATFORM_CRASH_TASK_MAX 32
 
 /**
- * @brief One crash, in the library's own shape rather than a vendor's.
+ * @brief One crash, in the library's own shape and not a vendor's.
  *
- * @ref frame_count is 0 where the part stores a stack dump rather than a walkable backtrace: those
- * need debug information that lives off the device, so the frames are absent, not invented.
+ * @ref frame_count is 0 where the part stores a stack dump and not a walkable backtrace: those
+ * need debug information that lives off the device. Thus the frames are absent, not invented.
  */
 typedef struct
 {
@@ -122,12 +122,12 @@ int protocore_platform_crashdump_erase(void);
 int protocore_platform_crashdump_summary(protocore_crash_summary *out);
 #endif
 #if PROTOCORE_HAS_VENDOR_CAN
-/** @brief One received CAN frame, in the library's own shape rather than a vendor's. */
+/** @brief One received CAN frame, in the library's own shape and not a vendor's. */
 typedef struct
 {
     uint32_t id;     ///< the identifier: 11-bit, or 29-bit when @ref ext is set
     uint8_t ext;     ///< the identifier is the 29-bit extended form
-    uint8_t rtr;     ///< remote transmission request, so the frame carries no data
+    uint8_t rtr;     ///< remote transmission request. Thus the frame carries no data
     uint8_t len;     ///< data bytes present, 0 to 8
     uint8_t data[8]; ///< the payload
 } protocore_can_frame;

@@ -3,19 +3,18 @@
 //
 // Host tests for the NTLMv2 response computation (network_drivers/application/smb/ntlm.h).
 //
-// MS-NLMP section 4.2 ("Cryptographic Values for Validation") publishes a complete worked NTLMv2
-// exchange for User "User", domain "Domain", password "Password", server challenge
-// 01 23 45 67 89 ab cd ef, client challenge aa x8 and a zero timestamp. Every expected byte below
-// is copied from that section, not from any implementation.
+// MS-NLMP section 4.2 ("Cryptographic Values for Validation") publishes a complete worked NTLMv2 exchange. Its inputs
+// are User "User", domain "Domain", password "Password", and server challenge 01 23 45 67 89 ab cd ef. The others are
+// client challenge aa x8 and a zero timestamp. Every expected byte below comes from that section, and from no
+// implementation.
 //
-// test_msnlmp_ntowfv2_worked_example is the load-bearing case: NTOWFv2 is the key everything else
-// hangs off, so 4.2.4.1.1's published 0c 86 8a 40 ... value simultaneously pins the MD4 of the
-// UTF-16LE password, the uppercasing rule for the user, the fact that the domain is NOT uppercased,
-// the concatenation order and the HMAC-MD5 keying. A wrong NTOWFv2 makes every later value wrong,
-// and a right one makes them checkable.
+// The main case is test_msnlmp_ntowfv2_worked_example. NTOWFv2 is the key that everything else hangs off. Thus the
+// published 0c 86 8a 40 ... value of 4.2.4.1.1 pins five things at once. They are the MD4 of the UTF-16LE password, the
+// uppercase rule for the user, and the domain with NO uppercase. The others are the concatenation order and the
+// HMAC-MD5 key. A wrong NTOWFv2 makes every later value wrong, and a right one makes them checkable.
 
 #include "network_drivers/application/smb/ntlm/ntlm.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -61,9 +60,12 @@ void test_msnlmp_ntowfv2_worked_example(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, owf, sizeof(WANT));
 }
 
-// MS-NLMP 3.3.1 defines NTOWFv1 as MD4(UNICODE(Passwd)), which is the NT hash this module computes.
-// 4.2.2.1.2 publishes it for "Password":
+// MS-NLMP 3.3.1 defines NTOWFv1 as MD4(UNICODE(Passwd)), the NT hash that this module computes. Sec 4.2.2.1.2 publishes
+// it for "Password":
+//
+// ```
 //   a4 f4 9c 40 65 10 bd ca b6 82 4e e7 c3 0f d8 52
+// ```
 void test_nt_hash_is_the_published_ntowfv1(void)
 {
     uint8_t nt_hash[16];
@@ -117,9 +119,8 @@ void test_msnlmp_ntlmv2_response_and_session_base_key(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_KEY, session_key, sizeof(WANT_KEY));
 }
 
-// MS-NLMP 3.3.2: NTOWFv2 hashes ConcatenationOf(Uppercase(User), UserDom). Only the user is
-// uppercased, so a lowercase user reaches the same key as the published one while a lowercase
-// domain does not.
+// MS-NLMP 3.3.2: NTOWFv2 hashes ConcatenationOf(Uppercase(User), UserDom). Only the user goes to uppercase. Thus a
+// lowercase user reaches the same key as the published one, and a lowercase domain does not.
 void test_only_the_user_is_uppercased(void)
 {
     uint8_t nt_hash[16];
@@ -138,22 +139,21 @@ void test_only_the_user_is_uppercased(void)
     TEST_ASSERT_TRUE(ntlm_ok);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, owf, sizeof(WANT));
 
-    // The domain is taken as given, so a different spelling is a different key.
+    // The call uses the domain as it is. Thus a different form of it is a different key.
     uint8_t lower_domain[16];
     ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "domain", lower_domain);
     TEST_ASSERT_TRUE(ntlm_ok);
-    TEST_ASSERT_TRUE(memcmp(WANT, lower_domain, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (WANT), .other = (lower_domain), .bytes = (16))) != 0);
 
     // An empty domain is legal and gives its own key.
     uint8_t no_domain[16];
     ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "", no_domain);
     TEST_ASSERT_TRUE(ntlm_ok);
-    TEST_ASSERT_TRUE(memcmp(WANT, no_domain, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (WANT), .other = (no_domain), .bytes = (16))) != 0);
 }
 
-// The password is widened to UTF-16LE before hashing, so the NT hash is case-sensitive and no two
-// spellings collide. MS-NLMP 4.2.1 shows Passwd as 50 00 61 00 73 00 ... - each ASCII octet
-// followed by a zero.
+// The call widens the password to UTF-16LE before the hash. Thus the NT hash is case-sensitive, and no two forms
+// collide. MS-NLMP 4.2.1 shows Passwd as 50 00 61 00 73 00 ... - each ASCII octet followed by a zero.
 void test_nt_hash_is_case_sensitive(void)
 {
     uint8_t a[16];
@@ -161,28 +161,28 @@ void test_nt_hash_is_case_sensitive(void)
     uint8_t empty[16];
     Ntlm.nt_hash(ntlm_work, "Password", a);
     Ntlm.nt_hash(ntlm_work, "password", b);
-    TEST_ASSERT_TRUE(memcmp(a, b, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
 
-    // MD4 of the empty string is a fixed value, so an empty password still yields a defined hash
+    // MD4 of the empty string is a fixed value. Thus an empty password still yields a defined hash
     // that differs from every non-empty one.
     Ntlm.nt_hash(ntlm_work, "", empty);
-    TEST_ASSERT_TRUE(memcmp(a, empty, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (empty), .bytes = (16))) != 0);
 }
 
-// The response length is 48 + the target-info length, from the temp layout in MS-NLMP 3.3.2:
-// 16 NTProofStr + 2 version octets + 6 zeros + 8 time + 8 client challenge + 4 zeros + 4 trailing
-// zeros = 48 fixed octets around the blob.
+// The response length is 48 + the target-info length, from the temp layout in MS-NLMP 3.3.2. That layout is 16
+// NTProofStr + 2 version octets + 6 zeros + 8 time + 8 client challenge + 4 zeros + 4 end zeros. Thus 48 octets of
+// constant size sit around the blob.
 void test_response_length_is_forty_eight_plus_target_info(void)
 {
     uint8_t owf[16];
-    memset(owf, 0x11, sizeof(owf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (owf), .val = (uint8_t)(0x11), .bytes = (sizeof(owf)));
     uint8_t out[256];
 
     static const size_t TI_LENS[] = {0, 4, 36, 100};
     for (size_t i = 0; i < sizeof(TI_LENS) / sizeof(TI_LENS[0]); i++)
     {
         uint8_t ti[100];
-        memset(ti, 0x5A, sizeof(ti));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (ti), .val = (uint8_t)(0x5A), .bytes = (sizeof(ti)));
         size_t ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, ti, TI_LENS[i],
                                          out, sizeof(out), NULL);
         size_t n = ntlm_n;
@@ -201,12 +201,12 @@ void test_response_length_is_forty_eight_plus_target_info(void)
     TEST_ASSERT_EQUAL_size_t(0, ntlm_n);
 }
 
-// The timestamp is carried through verbatim as an 8-octet little-endian FILETIME, and it changes
-// the NTProofStr: two responses that differ only in their time must not share a proof string.
+// The timestamp goes through verbatim as an 8-octet little-endian FILETIME, and it changes the NTProofStr. Two
+// responses that differ only in their time must not share a proof string.
 void test_timestamp_is_carried_and_bound_in(void)
 {
     uint8_t owf[16];
-    memset(owf, 0x22, sizeof(owf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (owf), .val = (uint8_t)(0x22), .bytes = (sizeof(owf)));
     static const uint8_t TIME[8] = {0x00, 0x80, 0x3e, 0xd5, 0xde, 0xb1, 0x9d, 0x01};
     uint8_t out[128];
     uint8_t other[128];
@@ -219,7 +219,7 @@ void test_timestamp_is_carried_and_bound_in(void)
     ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
                               sizeof(TARGET_INFO), other, sizeof(other), NULL);
     TEST_ASSERT_EQUAL_size_t(84, ntlm_n);
-    TEST_ASSERT_TRUE(memcmp(out, other, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out), .other = (other), .bytes = (16))) != 0);
 }
 
 // The server challenge is the replay defense. So it must be bound into the proof string: the same
@@ -239,13 +239,13 @@ void test_server_challenge_is_bound_into_the_proof(void)
                      sizeof(a), NULL);
     Ntlm.v2_response(ntlm_work, owf, OTHER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO, sizeof(TARGET_INFO), b,
                      sizeof(b), NULL);
-    TEST_ASSERT_TRUE(memcmp(a, b, 16) != 0);          // the proof strings differ
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);          // the proof strings differ
     TEST_ASSERT_EQUAL_HEX8_ARRAY(a + 16, b + 16, 68); // temp is identical: only the proof moved
 }
 
-// MS-NLMP 2.2.2.10: MsvAvFlags is AvId 6 with a 32-bit value, of which "0x00000002: indicates that
-// the client is providing message integrity in the MIC field". 2.2.2.1 requires MsvAvEOL (AvId 0)
-// to be last, so a new pair is spliced in just before it rather than appended after.
+// MS-NLMP 2.2.2.10: MsvAvFlags is AvId 6 with a 32-bit value. In it, 0x00000002 indicates that the client provides
+// message integrity in the MIC field. Sec 2.2.2.1 requires MsvAvEOL (AvId 0) to be last. Thus the call splices a new
+// pair in just before it, and does not append it after.
 void test_mic_flag_is_inserted_before_the_eol(void)
 {
     uint8_t out[64];
@@ -253,7 +253,7 @@ void test_mic_flag_is_inserted_before_the_eol(void)
     size_t n = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(sizeof(TARGET_INFO) + 8, n);
 
-    // The two original pairs are untouched.
+    // The two original pairs do not change.
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TARGET_INFO, out, 32);
     // The new pair: AvId 6, AvLen 4, value 0x00000002, all little-endian.
     static const uint8_t PAIR[8] = {0x06, 0x00, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00};
@@ -263,8 +263,8 @@ void test_mic_flag_is_inserted_before_the_eol(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(EOL, out + 40, sizeof(EOL));
 }
 
-// A list that already carries MsvAvFlags keeps its other bits: 0x00000001 ("account authentication
-// is constrained") OR 0x00000002 = 0x00000003, and the list does not grow.
+// A list that already carries MsvAvFlags keeps its other bits. Thus 0x00000001 (the account authentication constraint)
+// OR 0x00000002 = 0x00000003, and the list does not grow.
 void test_mic_flag_is_ored_into_an_existing_pair(void)
 {
     static const uint8_t WITH_FLAGS[20] = {
@@ -289,9 +289,8 @@ void test_mic_flag_is_ored_into_an_existing_pair(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(out, again, n);
 }
 
-// The blob the flag was set on is what the response must be computed over, so setting the flag has
-// to change the proof string. It also has to fail closed on a destination too small to hold either
-// the copy or the inserted pair.
+// The response must cover the blob with the flag in it. Thus the flag must change the proof string. The call must also
+// fail closed on a destination too small to hold either the copy or the inserted pair.
 void test_mic_flag_changes_the_response_and_fails_closed(void)
 {
     uint8_t nt_hash[16];
@@ -311,7 +310,7 @@ void test_mic_flag_changes_the_response_and_fails_closed(void)
                      plain_resp, sizeof(plain_resp), NULL);
     Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, flagged, fl, flagged_resp,
                      sizeof(flagged_resp), NULL);
-    TEST_ASSERT_TRUE(memcmp(plain_resp, flagged_resp, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (plain_resp), .other = (flagged_resp), .bytes = (16))) != 0);
 
     uint8_t small[40];
     ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), small, 35);
@@ -324,18 +323,22 @@ void test_mic_flag_changes_the_response_and_fails_closed(void)
     TEST_ASSERT_EQUAL_size_t(0, ntlm_n);
 }
 
-// MS-NLMP 3.1.5.1.2 defines the MIC as HMAC_MD5 over the three messages concatenated. The module
-// streams them instead of concatenating, so the check is that streaming a split message reaches the
-// digest a single-buffer HMAC-MD5 would. RFC 2202 sec 2 publishes those digests:
+// MS-NLMP 3.1.5.1.2 defines the MIC as HMAC_MD5 over the three messages, one after the other. The
+// module streams them, and does not join them. Thus the check is that a stream of a split message
+// reaches the digest of a single-buffer HMAC-MD5. RFC 2202 sec 2 publishes those digests:
+//
+// ```
 //   case 1: key = 0x0b x16, data = "Hi There"      -> 0x9294727a3638bb1c13f48ef8158bfc9d
 //   case 3: key = 0xaa x16, data = 0xdd x50        -> 0x56be34521d144c88dbb8c733f0e8b3f6
-// Both keys are 16 octets, which is exactly the ExportedSessionKey width this function takes.
+// ```
+//
+// Both keys are 16 octets, the ExportedSessionKey width that this function takes.
 void test_mic_matches_the_rfc2202_hmac_md5_vectors(void)
 {
     uint8_t key[16];
     uint8_t out[16];
 
-    memset(key, 0x0b, sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0x0b), .bytes = (sizeof(key)));
     Ntlm.mic(ntlm_work, key, (const uint8_t *)"Hi ", 3, (const uint8_t *)"Th", 2, (const uint8_t *)"ere", 3, out);
     static const uint8_t WANT1[16] = {0x92, 0x94, 0x72, 0x7a, 0x36, 0x38, 0xbb, 0x1c,
                                       0x13, 0xf4, 0x8e, 0xf8, 0x15, 0x8b, 0xfc, 0x9d};
@@ -346,45 +349,45 @@ void test_mic_matches_the_rfc2202_hmac_md5_vectors(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT1, out, sizeof(WANT1));
 
     uint8_t data[50];
-    memset(key, 0xaa, sizeof(key));
-    memset(data, 0xdd, sizeof(data));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0xaa), .bytes = (sizeof(key)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (uint8_t)(0xdd), .bytes = (sizeof(data)));
     Ntlm.mic(ntlm_work, key, data, 20, data, 20, data, 10, out);
     static const uint8_t WANT3[16] = {0x56, 0xbe, 0x34, 0x52, 0x1d, 0x14, 0x4c, 0x88,
                                       0xdb, 0xb8, 0xc7, 0x33, 0xf0, 0xe8, 0xb3, 0xf6};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT3, out, sizeof(WANT3));
 }
 
-// The MIC is keyed by the session key, so the same three messages under two keys must not share a
-// digest, and a changed AUTHENTICATE_MESSAGE must not keep its old MIC.
+// The session key is the key of the MIC. Thus the same three messages under two keys must not share a digest, and a
+// changed AUTHENTICATE_MESSAGE must not keep its old MIC.
 void test_mic_binds_the_key_and_every_message(void)
 {
     uint8_t k1[16];
     uint8_t k2[16];
-    memset(k1, 0x01, sizeof(k1));
-    memset(k2, 0x02, sizeof(k2));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (k1), .val = (uint8_t)(0x01), .bytes = (sizeof(k1)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (k2), .val = (uint8_t)(0x02), .bytes = (sizeof(k2)));
 
     uint8_t a[16];
     uint8_t b[16];
     Ntlm.mic(ntlm_work, k1, (const uint8_t *)"neg", 3, (const uint8_t *)"chal", 4, (const uint8_t *)"auth", 4, a);
     Ntlm.mic(ntlm_work, k2, (const uint8_t *)"neg", 3, (const uint8_t *)"chal", 4, (const uint8_t *)"auth", 4, b);
-    TEST_ASSERT_TRUE(memcmp(a, b, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
 
     Ntlm.mic(ntlm_work, k1, (const uint8_t *)"neg", 3, (const uint8_t *)"chal", 4, (const uint8_t *)"autH", 4, b);
-    TEST_ASSERT_TRUE(memcmp(a, b, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
 
     Ntlm.mic(ntlm_work, k1, (const uint8_t *)"Neg", 3, (const uint8_t *)"chal", 4, (const uint8_t *)"auth", 4, b);
-    TEST_ASSERT_TRUE(memcmp(a, b, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
 }
 
-// The scratch that widens Uppercase(User) + domain to UTF-16LE holds 256 characters, so a longer
-// pair is refused rather than silently truncated into a key both sides would compute differently.
+// The scratch that widens Uppercase(User) + domain to UTF-16LE holds 256 characters. Thus the call refuses a longer
+// pair. It does not silently truncate it into a key that the two sides would compute differently.
 void test_ntowfv2_refuses_an_oversized_name_pair(void)
 {
     uint8_t nt_hash[16];
     Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
 
     char long_user[300];
-    memset(long_user, 'a', sizeof(long_user) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_user), .val = (uint8_t)('a'), .bytes = (sizeof(long_user) - 1));
     long_user[sizeof(long_user) - 1] = '\0';
 
     uint8_t owf[16];
@@ -392,7 +395,7 @@ void test_ntowfv2_refuses_an_oversized_name_pair(void)
     TEST_ASSERT_FALSE(ntlm_ok);
 
     char at_limit[257];
-    memset(at_limit, 'a', 256);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (at_limit), .val = (uint8_t)('a'), .bytes = (256));
     at_limit[256] = '\0';
     ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, at_limit, "", owf);
     TEST_ASSERT_TRUE(ntlm_ok); // exactly 256 chars fits

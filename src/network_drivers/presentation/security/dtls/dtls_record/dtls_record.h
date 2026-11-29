@@ -32,17 +32,16 @@ EMBED_BEGIN_DECLS
  * Pure, zero heap, host-tested. Not the mbedTLS TCP-TLS engine (network_drivers/tls) - this is the
  * self-contained datagram record layer.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_DTLS_RECORD_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @name Record content types (RFC 8446 §5 / RFC 9147 §4).
  *  Shared by the DTLSPlaintext `type` field and the DTLSInnerPlaintext trailing content type. */
@@ -64,7 +63,7 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_DTLS_TAG_LEN 16
 
 /** @brief Largest connection id carried in a DTLSCiphertext header (RFC 9146 / RFC 9147 §9). The CID
- *         is not length-prefixed on the wire, so the receiver must know its length from negotiation; 8
+ *         is not length-prefixed on the wire. Thus the receiver must know its length from negotiation; 8
  *         bytes is ample routing entropy and bounds the fixed header-scratch buffers. */
 #define PROTOCORE_DTLS_CID_MAX 8
 
@@ -84,7 +83,7 @@ typedef struct
     uint8_t gcm[PROTOCORE_AES128GCM_BORROW]; ///< this epoch's AEAD borrow. Carries both keyed
                                              ///< contexts: the record AEAD and the
                                              ///< sequence-number-protection block. Replaces the raw
-                                             ///< keys, so neither stays resident.
+                                             ///< keys. Thus neither stays resident.
     uint8_t iv[12];                          ///< AEAD write IV (per-record nonce = iv XOR sequence_number)
 } DtlsRecordKeys;
 
@@ -115,7 +114,7 @@ typedef struct
     embed_bool seeded; ///< false until the first record is accepted
 } DtlsReplayWindow;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*keys_derive)(uint8_t *, DtlsRecordKeys *, DtlsCipher, uint16_t, const uint8_t *);
@@ -134,7 +133,7 @@ PROTOCORE_NS_LAYOUT(DtlsRecordNs, keys_derive, plaintext_build, plaintext_parse,
 
 /**
  * @brief Derive one direction's record keys from a 32-byte TLS 1.3 traffic .
- * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cipher Cipher
  * @param epoch Epoch
@@ -144,7 +143,7 @@ void protocore_dtls_record_keys_derive(uint8_t *work, DtlsRecordKeys *out, DtlsC
                                        const uint8_t *secret);
 /**
  * @brief A DTLSPlaintext record; bytes written (13 + frag_len), or 0 on .
- * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param content_type Content type
  * @param epoch Epoch
  * @param seq Seq
@@ -158,7 +157,7 @@ size_t protocore_dtls_record_plaintext_build(const uint8_t *work, uint8_t conten
                                              const uint8_t *fragment, size_t frag_len, uint8_t *out, size_t out_cap);
 /**
  * @brief The same record back, validating legacy_version and the length .
- * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param rec Rec
  * @param rec_len Rec len
  * @param out Out
@@ -168,7 +167,7 @@ size_t protocore_dtls_record_plaintext_parse(const uint8_t *work, const uint8_t 
                                              DtlsPlaintext *out);
 /**
  * @brief Seal one record (RFC 9147 sec 4.2): the unified header, the .
- * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param keys Keys
  * @param seq Seq
  * @param content_type Content type
@@ -185,7 +184,7 @@ size_t protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *keys, 
                                      const uint8_t *cid, size_t cid_len);
 /**
  * @brief Open one received record: decrypt the sequence number, rebuild the .
- * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param keys Keys
  * @param next_seq Next seq
  * @param rec Rec
@@ -202,13 +201,13 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
                                            DtlsCiphertext *info, const uint8_t *expected_cid, size_t expected_cid_len);
 /**
  * @brief Reset a replay window to empty.
- * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param w W
  */
 void protocore_dtls_record_replay_init(const uint8_t *work, DtlsReplayWindow *w);
 /**
- * @brief Whether seq is new and inside the window, rather than a replay or .
- * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. Not held past the call.
+ * @brief Whether seq is new and inside the window, and not a replay or .
+ * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param w W
  * @param seq Seq
  * @return EMBED_TRUE on success.
@@ -216,7 +215,7 @@ void protocore_dtls_record_replay_init(const uint8_t *work, DtlsReplayWindow *w)
 embed_bool protocore_dtls_record_replay_check(const uint8_t *work, const DtlsReplayWindow *w, uint64_t seq);
 /**
  * @brief Record seq as accepted and advance the window; only after a .
- * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param w W
  * @param seq Seq
  */

@@ -8,12 +8,13 @@
 // fixes the 9-octet frame header as Length(24) Type(8) Flags(8) Reserved(1) Stream Identifier(31).
 // test_rfc9113_preface_octets and test_rfc9113_frame_header_layout are the load-bearing pair: the
 // first is a byte string the RFC itself publishes, the second places every header field at the
-// offset the figure gives it, so a field written one byte over is a failure rather than a frame the
+// offset the figure gives it. Thus a field written one byte over is a failure and not a frame the
 // peer silently rejects. Every SETTINGS bound below is the initial value or the legal range that
 // sec 6.5.2 states in words.
 
 #include "network_drivers/presentation/http/http2/h2_frame/h2_frame.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -33,12 +34,12 @@ void test_rfc9113_preface_octets(void)
     static const uint8_t WANT[24] = {0x50, 0x52, 0x49, 0x20, 0x2a, 0x20, 0x48, 0x54, 0x54, 0x50, 0x2f, 0x32,
                                      0x2e, 0x30, 0x0d, 0x0a, 0x0d, 0x0a, 0x53, 0x4d, 0x0d, 0x0a, 0x0d, 0x0a};
     TEST_ASSERT_EQUAL_UINT(24u, (unsigned)H2_PREFACE_LEN);
-    TEST_ASSERT_EQUAL_UINT(24u, strlen(H2_PREFACE));
+    TEST_ASSERT_EQUAL_UINT(24u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (H2_PREFACE), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY(WANT, H2_PREFACE, 24);
 }
 
 // RFC 9113 sec 4.1: Length(24), Type(8), Flags(8), Reserved(1), Stream Identifier(31), in that order
-// and big-endian. The values chosen here make the nine header octets read 01..09, so a field at the
+// and big-endian. The values chosen here make the nine header octets read 01..09. Thus a field at the
 // wrong offset moves a byte that is easy to name.
 void test_rfc9113_frame_header_layout(void)
 {
@@ -59,7 +60,7 @@ void test_rfc9113_frame_header_layout(void)
 }
 
 // sec 4.1: the reserved bit "MUST remain unset (0x00) when sending and MUST be ignored when
-// receiving", so it is masked out of a written id and off a read one.
+// receiving". Thus it is masked out of a written id and off a read one.
 void test_rfc9113_reserved_bit(void)
 {
     static const uint8_t WITH_R[9] = {0, 0, 0, H2_DATA, 0, 0x80, 0x00, 0x00, 0x01};
@@ -76,7 +77,7 @@ void test_rfc9113_reserved_bit(void)
     TEST_ASSERT_EQUAL_HEX8(0x01, g_out[8]);
 }
 
-// sec 4.1: Length is 24 bits, so 2^24-1 is the largest it can carry and anything wider has no
+// sec 4.1: Length is 24 bits. Thus 2^24-1 is the largest it can carry and anything wider has no
 // representation. A destination shorter than the fixed header holds none of it.
 void test_rfc9113_length_is_24_bits(void)
 {
@@ -116,7 +117,7 @@ void test_rfc9113_settings_initial_values(void)
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, s.max_header_list_size);
 }
 
-// sec 6.5: a Setting is a 16-bit Identifier and a 32-bit Value, so a payload that is not a multiple
+// sec 6.5: a Setting is a 16-bit Identifier and a 32-bit Value. Thus a payload that is not a multiple
 // of six octets is malformed. An identifier this endpoint does not know is ignored, not refused.
 void test_rfc9113_settings_payload_shape(void)
 {
@@ -140,11 +141,14 @@ void test_rfc9113_settings_payload_shape(void)
 }
 
 // sec 6.5.2 draws three bounds in words, and each is tested at the value on either side of it:
+//
+// ```
 //   ENABLE_PUSH           "Any value other than 0 or 1 MUST be treated as a connection error"
 //   INITIAL_WINDOW_SIZE   "Values above the maximum flow-control window size of 2^31-1 MUST be
 //                          treated as a connection error"
 //   MAX_FRAME_SIZE        "MUST be between this initial value [2^14] and the maximum allowed frame
 //                          size (2^24-1 or 16,777,215 octets), inclusive"
+// ```
 void test_rfc9113_settings_bounds(void)
 {
     struct
@@ -218,7 +222,7 @@ void test_rfc9113_settings_ack_bytes(void)
 }
 
 // sec 6.9: WINDOW_UPDATE is type 0x08 with Length 0x04, and its payload is one reserved bit plus an
-// unsigned 31-bit Window Size Increment, so the top bit of the increment never reaches the wire.
+// unsigned 31-bit Window Size Increment. Thus the top bit of the increment never reaches the wire.
 void test_rfc9113_window_update_bytes(void)
 {
     static const uint8_t WANT[13] = {0x00, 0x00, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00, 0x01, 0x7F, 0xFF, 0xFF, 0xFF};
@@ -304,14 +308,14 @@ void test_rfc9113_headers_and_data(void)
     TEST_ASSERT_EQUAL_UINT32(2u, h.length);
     TEST_ASSERT_EQUAL_MEMORY("hi", g_out + 9, 2);
 
-    // an empty DATA frame is a header and nothing else
+    // an empty DATA frame is only a header
     n = (H2FrameV.data_args.buf = g_out, H2FrameV.data_args.cap = sizeof(g_out), H2FrameV.data_args.stream_id = 7u,
          H2FrameV.data_args.data = NULL, H2FrameV.data_args.data_len = 0, H2FrameV.data_args.end_stream = EMBED_TRUE,
          H2Frame.build_data(NULL), H2FrameV.n);
     TEST_ASSERT_EQUAL_UINT(9u, n);
 }
 
-// A destination that cannot hold the whole frame yields 0 rather than a partial one, since a
+// A destination that cannot hold the whole frame yields 0 and not a partial one, since a
 // truncated frame on the wire desynchronizes the peer's parser for the rest of the connection.
 void test_builders_refuse_a_short_destination(void)
 {
@@ -345,7 +349,7 @@ void test_builders_refuse_a_short_destination(void)
 }
 
 // RFC 9113 sec 6 assigns each frame type its octet and sec 7 each error condition its 32-bit code.
-// These are the numbers a peer compares against, so they are pinned here rather than left to a
+// These are the numbers a peer compares against. Thus they are pinned here and not left to a
 // header edit to change quietly.
 void test_rfc9113_registry_values(void)
 {

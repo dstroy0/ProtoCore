@@ -9,7 +9,7 @@
  * the `-sha256` methods (curve25519-sha256, ecdh-sha2-nistp256, dh-group14-sha256,
  * mlkem768x25519-sha256) use SHA-256; `-sha512` methods (sntrup761x25519-sha512@openssh.com) use
  * SHA-512. Rather than fork every hash site, the exchange hash and the KDF run through this one
- * namespace, so adding a KEX with a different hash is a one-line change and not a new code path.
+ * namespace. Thus adding a KEX with a different hash is a one-line change and not a new code path.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -51,8 +51,8 @@ typedef struct
  * @brief The SSH key-exchange digest (RFC 4253 sec 8), bound to the KEX method's hash.
  *
  * A caller sets the members a call takes, invokes it through ::SshKexHash with the bytes it runs out
- * of, and reads the outcome off the same handle. How those bytes are carved is this module's and is
- * never named here.
+ * of, and reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never
+ * names it.
  *
  * @code{.c}
  *   SshKexHash.init_args.is512 = is512;
@@ -83,10 +83,10 @@ typedef struct
  *                                 write @ref SshKexHashVars::len octets of digest
  *
  * @c work is PROTOCORE_SSH_KEXHASH_BORROW secure bytes the CALLER took, at an address it knows. It
- * is not held past the call, so nothing here aliases it. The caller releases
+ * is not held past the call. Thus nothing here aliases it. The caller releases
  * it, and the pool wipes on release; this module neither takes it, holds it, releases it, nor wipes
- * it. The exchange hash and every key the sec 7.2 chain derives pass through those bytes, so they die
- * with the release rather than on the stack. Two digests are two borrows and never collide.
+ * it. The exchange hash and every key the sec 7.2 chain derives pass through those bytes. Thus they die
+ * with the release and not on the stack. Two digests are two borrows and never collide.
  *
  * No storage member and no context: a caller sets operands and reads @ref SshKexHashVars::ok, and that
  * is all the surface there is.
@@ -111,16 +111,16 @@ typedef struct
     void (*const final)(uint8_t *work);
 } SshKexHashNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SshKexHashV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SshKexHashV, or a region of the borrow at a fixed offset.
 void protocore_ssh_kex_hash_init(uint8_t *work);
 void protocore_ssh_kex_hash_update(uint8_t *work);
 void protocore_ssh_kex_hash_final(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SshKexHash.init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SshKexHash.init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SshKexHashNs SshKexHash __attribute__((unused)) = {
     .init = protocore_ssh_kex_hash_init,
     .update = protocore_ssh_kex_hash_update,

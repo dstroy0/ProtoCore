@@ -8,6 +8,7 @@ protocore_add_module(services/net/smtp
     server/core/worker
     mmgr
     network_drivers/presentation/codec/base64
+    network_drivers/application/dns/dial
     network_drivers/transport/tcp/client
     server/clock
 )

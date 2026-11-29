@@ -9,12 +9,12 @@
  * touches no socket. Every other metric call renders its value into the client's scratch, formats
  * into the client's line storage, and hands those octets to the UDP sending side as one datagram.
  *
- * The value and the sample rate are rendered digit by digit, so nothing here needs the C runtime's
+ * The value and the sample rate are rendered digit by digit. Thus nothing here needs the C runtime's
  * 64-bit or floating-point conversion.
  */
 
 #include "services/iot/statsd/statsd.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 #if PROTOCORE_ENABLE_STATSD
 
@@ -41,7 +41,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The client's compile-time storage: the daemon, the stored tags, and the two scratches.
  *
- * All of it BSS, so a metric costs no heap.
+ * All of it BSS. Thus a metric costs no heap.
  */
 struct StatsdStorage
 {
@@ -54,7 +54,7 @@ struct StatsdStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define STATSD_OFF_CTX 0u
 static_assert(STATSD_OFF_CTX + sizeof(struct StatsdStorage) <= PROTOCORE_STATSD_BORROW,
@@ -100,7 +100,7 @@ static size_t i64_str(char *b, int64_t v)
     return u64_str(b, (uint64_t)v);
 }
 
-// Signed to "+N" or "-N", the signed gauge value that adjusts rather than assigns.
+// Signed to "+N" or "-N", the signed gauge value that adjusts and not assigns.
 static size_t i64_delta_str(char *b, int64_t v)
 {
     if (v >= 0)
@@ -141,7 +141,7 @@ static size_t rate_str(char *b, float r)
 }
 
 // Append len bytes at *pos while the line still leaves room for a trailing NUL. False the moment it
-// would not fit, so an over-long line reports 0 rather than a truncated metric.
+// would not fit. Thus an over-long line reports 0 and not a truncated metric.
 static inline embed_bool line_append(char *out, size_t cap, size_t *pos, const char *src, size_t len)
 {
     if (*pos + len >= cap)
@@ -163,12 +163,17 @@ typedef struct
 } StatsdOwnCtx;
 static StatsdOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(statsd_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_STATSD_BORROW));
+LocusCarcerum(statsd_span_site, MMGR_MINIMUM_SECURITY(statsd_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_statsd_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_STATSD_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&statsd_span_site.statsd_span_cells, PROTOCORE_STATSD_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         STATSD_CTX(s_own.span)->port = PROTOCORE_STATSD_PORT;
     }
@@ -281,7 +286,7 @@ static void statsd_emit(uint8_t *work)
     {
         return;
     }
-    // Nothing acknowledges a datagram, so ok reports only that the stack took the octets.
+    // Nothing acknowledges a datagram. Thus ok reports only that the stack took the octets.
     UdpClientV.dst = &STATSD_CTX(work)->server;
     UdpClientV.dst_port = STATSD_CTX(work)->port;
     UdpClientV.data = (const uint8_t *)STATSD_CTX(work)->buf;
@@ -309,7 +314,7 @@ void protocore_statsd_gauge(uint8_t *work)
     statsd_emit(work);
 }
 
-// Adjust the bucket by value.i64, the sign written so the daemon adds rather than assigns.
+// Adjust the bucket by value.i64, the sign written so the daemon adds and not assigns.
 void protocore_statsd_gauge_delta(uint8_t *work)
 {
     STATSD_CTX(work)->val[i64_delta_str(STATSD_CTX(work)->val, StatsdV.value.i64)] = '\0';
@@ -338,7 +343,7 @@ void protocore_statsd_set(uint8_t *work)
     statsd_emit(work);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 StatsdVars StatsdV;
 

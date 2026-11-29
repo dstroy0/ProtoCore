@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One entry point for the tools under tools/repotools, so a tool is findable without knowing where it sits.
+"""One entry point for the tools under tools/repotools. Thus a tool is findable without knowing where it sits.
 
     repotools sets      the tool sets under tools/repotools, and how many files each holds
     repotools list      every tool, by set, with the line its docstring opens with

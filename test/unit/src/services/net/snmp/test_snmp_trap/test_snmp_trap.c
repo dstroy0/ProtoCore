@@ -6,7 +6,7 @@
 // test_rfc3416_trap_variable_bindings is the load-bearing case. RFC 3416 sec 4.2.6 states that in
 // an SNMPv2-Trap-PDU "the first two variable bindings ... are sysUpTime.0 and snmpTrapOID.0
 // respectively", and RFC 3418 sec 2 assigns those two names. A receiver reads the notification's
-// identity out of the second binding, so a message whose first two bindings are absent, reordered,
+// identity out of the second binding. Thus a message whose first two bindings are absent, reordered,
 // or named by any other OID is not a notification at all.
 //
 // The OIDs, the PDU tags and the version field below all come from the registry assignments and
@@ -14,7 +14,9 @@
 
 #include "services/net/snmp/snmp_ber/snmp_ber.h"
 #include "services/net/snmp/snmp_notify/snmp_notify.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -33,7 +35,7 @@ static const uint32_t OID_SYSUPTIME_0[] = {1, 3, 6, 1, 2, 1, 1, 3, 0};
 
 // snmpTrapOID is { snmpTrap 1 }, snmpTrap is { snmpMIBObjects 4 }, snmpMIBObjects is { snmpMIB 1 },
 // snmpMIB is { snmpModules 1 }, snmpModules is { snmpV2 3 } and snmpV2 is { internet 6 }
-// (RFC 3418 sec 2 over RFC 2578), so the name is 1.3.6.1.6.3.1.1.4.1 and the instance is .0.
+// (RFC 3418 sec 2 over RFC 2578). Thus the name is 1.3.6.1.6.3.1.1.4.1 and the instance is .0.
 static const uint32_t OID_SNMPTRAPOID_0[] = {1, 3, 6, 1, 6, 3, 1, 1, 4, 1, 0};
 
 // An enterprise-specific notification under 1.3.6.1.4.1 (RFC 2578 sec 8.4 enterprises).
@@ -111,7 +113,7 @@ static uint8_t walk_to_varbinds(const uint8_t *msg, size_t len, const char *comm
     TEST_ASSERT_EQUAL_INT(1, SnmpBerV.ival);
     TEST_ASSERT_TRUE(read_header()); // community OCTET STRING
     TEST_ASSERT_EQUAL_HEX8((uint8_t)SNMP_TAG_BER_OCTET_STRING, SnmpBerV.tag);
-    TEST_ASSERT_EQUAL_size_t(strlen(community), SnmpBerV.vlen);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (community), .cap = MMGR_CARCER_MAX), SnmpBerV.vlen);
     TEST_ASSERT_EQUAL_MEMORY(community, g_dec.buf + g_dec.pos, SnmpBerV.vlen);
     skip_value(SnmpBerV.vlen);
 
@@ -134,7 +136,7 @@ void test_rfc3416_trap_variable_bindings(void)
 {
     static const uint32_t VB_OID[] = {1, 3, 6, 1, 4, 1, 9999, 3, 0};
     SnmpVarbind vb;
-    memset(&vb, 0, sizeof(vb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .val = (uint8_t)(0), .bytes = (sizeof(vb)));
     vb.oid = VB_OID;
     vb.oid_len = sizeof(VB_OID) / sizeof(VB_OID[0]);
     vb.type = (uint8_t)SNMP_VB_GAUGE32;
@@ -171,7 +173,7 @@ void test_rfc3416_trap_variable_bindings(void)
 }
 
 // The uptime a caller states is the TimeTicks value of the first binding, and RFC 2578 sec 7.1.8
-// makes that a non-negative 32-bit quantity: 0x80000000 takes a leading 0x00 sign octet, so the
+// makes that a non-negative 32-bit quantity: 0x80000000 takes a leading 0x00 sign octet. Thus the
 // value is five octets 00 80 00 00 00.
 void test_sysuptime_value_is_the_caller_uptime(void)
 {
@@ -205,7 +207,7 @@ void test_rfc3416_pdu_tags(void)
 }
 
 // RFC 3416 sec 4.1: an InformRequest-PDU is answered by a Response-PDU carrying the same
-// request-id, so the value the caller states is the value that goes on the wire.
+// request-id. Thus the value the caller states is the value that goes on the wire.
 void test_request_id_is_the_callers(void)
 {
     uint8_t msg[256];
@@ -224,7 +226,7 @@ void test_request_id_is_the_callers(void)
 }
 
 // RFC 1901 sec 3: the wrapper is SEQUENCE { version INTEGER {version(1)}, community OCTET STRING,
-// data }, so a community other than "public" is carried verbatim and the version stays 1.
+// data }. Thus a community other than "public" is carried verbatim and the version stays 1.
 void test_rfc1901_message_wrapper(void)
 {
     uint8_t msg[256];
@@ -242,7 +244,7 @@ void test_rfc2578_varbind_value_tags(void)
     static const uint32_t OID_VALUE[] = {1, 3, 6, 1, 2, 1};
     static const uint8_t IPV4[4] = {10, 0, 0, 1};
     SnmpVarbind vbs[6];
-    memset(vbs, 0, sizeof(vbs));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (vbs), .val = (uint8_t)(0), .bytes = (sizeof(vbs)));
     for (size_t i = 0; i < 6; i++)
     {
         vbs[i].oid = NAME;
@@ -291,14 +293,14 @@ void test_rfc2578_varbind_value_tags(void)
     }
 }
 
-// RFC 2578 sec 7.1.5: IpAddress is [APPLICATION 0] IMPLICIT OCTET STRING (SIZE (4)), so the four
+// RFC 2578 sec 7.1.5: IpAddress is [APPLICATION 0] IMPLICIT OCTET STRING (SIZE (4)). Thus the four
 // octets go on the wire in network byte order, unchanged.
 void test_rfc2578_ipaddress_is_four_octets(void)
 {
     static const uint32_t NAME[] = {1, 3, 6, 1, 4, 1, 1, 1};
     static const uint8_t IPV4[4] = {192, 0, 2, 1}; // RFC 5737 documentation address
     SnmpVarbind vb;
-    memset(&vb, 0, sizeof(vb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .val = (uint8_t)(0), .bytes = (sizeof(vb)));
     vb.oid = NAME;
     vb.oid_len = sizeof(NAME) / sizeof(NAME[0]);
     vb.type = (uint8_t)SNMP_VB_IPADDR;
@@ -356,7 +358,7 @@ void test_build_pdu_appends_to_an_open_encoder(void)
     expect_oid(OID_SYSUPTIME_0, sizeof(OID_SYSUPTIME_0) / sizeof(OID_SYSUPTIME_0[0]), "sysUpTime.0");
 }
 
-// A buffer too small for the whole message reports nothing written rather than a truncated
+// A buffer too small for the whole message reports nothing written and not a truncated
 // datagram: a partial BER encoding is not a shorter notification, it is garbage.
 void test_short_buffer_writes_nothing(void)
 {
@@ -366,13 +368,13 @@ void test_short_buffer_writes_nothing(void)
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
 }
 
-// A binding whose type is none of the ::SnmpVbType values has no encoding, so the whole build
-// fails rather than emitting a binding with a missing value.
+// A binding whose type is none of the ::SnmpVbType values has no encoding. Thus the whole build
+// fails and not emitting a binding with a missing value.
 void test_unknown_varbind_type_fails_closed(void)
 {
     static const uint32_t NAME[] = {1, 3, 6, 1};
     SnmpVarbind vb;
-    memset(&vb, 0, sizeof(vb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .val = (uint8_t)(0), .bytes = (sizeof(vb)));
     vb.oid = NAME;
     vb.oid_len = 4;
     vb.type = 99;
@@ -384,7 +386,7 @@ void test_unknown_varbind_type_fails_closed(void)
 }
 
 // A missing destination buffer, community, or notification name is refused before anything is
-// written; the notification name is what RFC 3418 sec 2 puts in the second binding, so there is no
+// written; the notification name is what RFC 3418 sec 2 puts in the second binding. Thus there is no
 // notification without it.
 void test_missing_arguments_are_refused(void)
 {
@@ -410,7 +412,7 @@ void test_missing_arguments_are_refused(void)
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
 }
 
-// RFC 3417 sec 3.1 carries a notification on a UDP datagram. This build has no transport, so the
+// RFC 3417 sec 3.1 carries a notification on a UDP datagram. This build has no transport. Thus the
 // two send calls report that nothing was transmitted instead of claiming success.
 void test_sends_report_no_transport(void)
 {

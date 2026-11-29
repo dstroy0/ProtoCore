@@ -12,13 +12,18 @@
 // separable codec, checksum, or packer worth timing. Per the performance_benching/device NOTE-4 policy we do NOT
 // fabricate a benchmark for such a service. This sketch exists only to compile-verify the real
 // production mdns_service.cpp on-device (built with -DPROTOCORE_ENABLE_MDNS=1) and prints an explanatory
-// banner. This rig has no network attached, so none of the protocore_mdns_* transport functions are ever
+// banner. This rig has no network attached. Thus none of the protocore_mdns_* transport functions are ever
 // called here.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/mdns_service -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include "device_bench.h"
 #include "network_drivers/application/mdns_service/mdns_service.h"
 
@@ -36,8 +41,7 @@ void dbench_run(void)
         // the file header for the full rationale. Calling protocore_mdns_begin()/protocore_mdns_txt()/
         // protocore_mdns_add_service() would start the real mDNS responder and transmit on the network,
         // which is out of scope for this peripheral-less bench rig.
-        printf("DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench"
-               "\n");
+        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n") - 1u), "DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n"}, MMGR_END}, NULL, 0u);
         DBENCH_DONE();
     }
 }

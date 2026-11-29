@@ -5,12 +5,12 @@
  * @file hkdf.c
  * @brief HKDF-SHA256 and TLS 1.3 HKDF-Expand-Label implementation (see hkdf.h).
  *
- * One arm: every entry is written in terms of the @ref HmacSha256Ns entries, so which arm compresses
+ * One arm: every entry is written in terms of the @ref HmacSha256Ns entries. Thus which arm compresses
  * the underlying SHA-256 is not visible here and this file is the same on every target.
  *
  * Nothing here owns storage or touches the pool. The caller hands over PROTOCORE_HKDF_BORROW bytes and
  * this file splits them by offset: the HMAC's own bytes, the T(i) block the expand loop chains through,
- * and the HkdfLabel the labelled forms compose. No region outlives the call that writes it, so there is
+ * and the HkdfLabel the labelled forms compose. No region outlives the call that writes it. Thus there is
  * no context to carry and none is declared.
  */
 
@@ -47,8 +47,8 @@ static embed_bool hkdf_derive(uint8_t *work, const uint8_t *prk, const uint8_t *
                               size_t out_len)
 {
     // RFC 5869 sec 2.3 bounds L at 255*HashLen because the block counter is a single octet. Past
-    // that the counter wraps and T(256) repeats T(1), so the output would silently reuse earlier
-    // key material. There is no defined answer, so give none.
+    // that the counter wraps and T(256) repeats T(1). Thus the output would silently reuse earlier
+    // key material. There is no defined answer. Thus give none.
     if (out_len > (size_t)255 * PROTOCORE_HKDF_HASH_LEN)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = out_len);
@@ -85,11 +85,11 @@ static embed_bool hkdf_label_derive(uint8_t *work, const uint8_t *secret, const 
 {
     // HkdfLabel (RFC 8446 sec 7.1): uint16 length | opaque label<..> = label_prefix + label | opaque context.
     // The prefix is "tls13 " for TLS/QUIC (RFC 8446) or "dtls13" for DTLS 1.3 (RFC 9147 sec 5.9); the
-    // caller supplies whichever applies, so this primitive stays protocol-agnostic. Label length maxes
+    // caller supplies whichever applies. Thus this primitive stays protocol-agnostic. Label length maxes
     // out well under 255 (longest is "tls13 client in" = 15); the context is a Transcript-Hash (<= 32)
     // for Derive-Secret and empty for packet-protection keys. The caller's HKDF_INFO_CAP region covers
     // every caller.
-    // Bound the scans: the combined label is opaque<7..255> (RFC 8446 sec 7.1), so cap prefix+label at
+    // Bound the scans: the combined label is opaque<7..255> (RFC 8446 sec 7.1). Thus cap prefix+label at
     // 255 - this both fits the reserved region below and keeps the single length byte from wrapping,
     // even if a caller ever passed a non-NUL-terminated string.
     size_t prefix_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = label_prefix, .cap = 255);
@@ -116,7 +116,7 @@ static embed_bool hkdf_label_derive(uint8_t *work, const uint8_t *secret, const 
 // --- the entries -----------------------------------------------------------
 
 // RFC 5869 sec 2.2: PRK = HMAC-Hash(salt, IKM). HmacSha256 pre-hashes keys > 64 bytes and zero-pads
-// shorter ones, which is exactly HMAC's own key handling, so the salt goes in as-is.
+// shorter ones, which is exactly HMAC's own key handling. Thus the salt goes in as-is.
 embed_bool protocore_hkdf_extract(uint8_t *work, const uint8_t *salt, size_t salt_len, const uint8_t *ikm,
                                   size_t ikm_len, uint8_t *prk)
 {

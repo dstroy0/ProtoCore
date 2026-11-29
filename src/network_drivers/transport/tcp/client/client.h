@@ -13,18 +13,18 @@
  * A small fixed pool of outbound connections so the application's clients
  * (services/net/http_client, services/iot/mqtt, services/net/ws_client) no longer each own a
  * private raw stack at L7. As with the server transport, every raw stack call is marshaled into
- * the stack's own context (see lower.h), so the main-loop/worker task never races it. All storage
+ * the stack's own context (see lower.h). Thus the main-loop/worker task never races it. All storage
  * is static (no heap).
  *
  * The receive ring carries **wire bytes**: for a plaintext connection those are
  * the application bytes; for a TLS connection they are ciphertext and the caller
- * carries plaintext octets: there is no client-side TLS engine in the library, so nothing
+ * carries plaintext octets: there is no client-side TLS engine in the library. Thus nothing
  * BIO at protocore_client_send() / protocore_client_read().
  *
- * Nothing here blocks. open() takes a slot, starts the resolve and returns a cid straight away. The
- * slot carries its own timer and steps from resolving to connected each time the caller asks
- * connected() or is_closed(). The caller drives that from its own loop, and the whole open - the
- * name lookup included - is bounded by the timeout_ms it passed.
+ * Nothing here blocks. open() takes a slot, sends the connect to the address, and returns a cid at once. The slot
+ * carries its own timer. The caller asks connected() or is_closed() from its own loop, and the timeout_ms that it
+ * passed bounds the connect. The transport dials an address, and never a name. A caller with a name resolves it first,
+ * through network_drivers/application/dns/dial.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -36,9 +36,9 @@ EMBED_BEGIN_DECLS
 /** @brief RFC 9293 sec 3.9.1.1 active OPEN: where a connection is dialled, and how long it may take. */
 typedef struct
 {
-    const char *host;    ///< the name it dials; read on every step until it resolves, so it must outlive the open
+    uint32_t ipv4;       ///< the IPv4 address it dials, in host order. Zero is no address
     uint16_t port;       ///< the port it dials
-    uint32_t timeout_ms; ///< what the whole open, resolve included, is given
+    uint32_t timeout_ms; ///< what the connect is given
 } TcpDialArgs;
 
 /** @brief The bytes a send or a read moves. Nothing a dial reads. */
@@ -69,7 +69,7 @@ typedef struct
  * @var TcpClientVars::n
  *                                 a byte count a call reports
  * @var TcpClientNs::open
- *                              take a slot and start resolving; cid >= 0, or < 0 when none is free
+ *                              take a slot and send the connect; cid >= 0, or < 0 when none is free
  * @var TcpClientNs::connected
  *                              step the open along, and report whether the handshake completed
  * @var TcpClientNs::is_closed
@@ -83,9 +83,8 @@ typedef struct
  * @var TcpClientNs::close
  *                              tear the connection down and free the slot
  *
- * open() returns before the connection exists. @ref TcpDialArgs::host is read on every step until the name
- * resolves, so it has to outlive the open. The caller polls connected() until it is true, or
- * is_closed() is, and closes the slot on either failure.
+ * open() returns before the connection exists. The caller polls connected() until it is true, or is_closed() is,
+ * and closes the slot on either failure.
  */
 typedef struct
 {
@@ -112,8 +111,8 @@ typedef struct
     void (*const close)(uint8_t *work);
 } TcpClientNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in TcpClientV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in TcpClientV, or a region of the borrow at a fixed offset.
 void protocore_tcp_client_open(uint8_t *work);
 void protocore_tcp_client_connected(uint8_t *work);
 void protocore_tcp_client_is_closed(uint8_t *work);
@@ -122,10 +121,10 @@ void protocore_tcp_client_available(uint8_t *work);
 void protocore_tcp_client_read(uint8_t *work);
 void protocore_tcp_client_close(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `TcpClient.open(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `TcpClient.open(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const TcpClientNs TcpClient __attribute__((unused)) = {
     .open = protocore_tcp_client_open,
     .connected = protocore_tcp_client_connected,
@@ -139,9 +138,9 @@ static const TcpClientNs TcpClient __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_TCP_CLIENT_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

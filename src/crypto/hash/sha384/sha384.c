@@ -28,11 +28,11 @@
 #include "proximus_operor/proximus_operor.h"
 
 // The one definition, both arms, private to this TU. The accelerator compresses a block; it does not
-// pad, buffer a partial block, or hold a digest a caller can keep feeding. Those are this file's, so
+// pad, buffer a partial block, or hold a digest a caller can keep feeding. Those are this file's. Thus
 // the state a context carries is the same either way and only the compression below has two arms.
 //
-// Only what is not derivable: the regions live at fixed offsets in the caller's borrow, so a helper
-// computes them from the pointer rather than the context storing them.
+// Only what is not derivable: the regions live at fixed offsets in the caller's borrow. Thus a helper
+// computes them from the pointer and not the context storing them.
 typedef struct
 {
     uint64_t s[8];  ///< Running hash words (H0..H7).
@@ -50,10 +50,10 @@ static_assert(SHA384_OFF_STATE + sizeof(uint64_t) * 8 <= PROTOCORE_SHA384_BORROW
               "PROTOCORE_SHA384_BORROW is short of the context, the two blocks and the state copy - "
               "raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(SHA384_OFF_CTX % _Alignof(Sha384Ctx) == 0,
               "SHA384_OFF_CTX is not a multiple of alignof(Sha384Ctx) - SHA384_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -109,13 +109,17 @@ static const uint64_t H0[8] = {
 };
 
 #if PROTOCORE_HAS_HW_SHA
-// Compress one block into @p h on the accelerator. The rounds are SHA-512's, so the accelerator runs
+// Compress one block into @p h on the accelerator. The rounds are SHA-512's. Thus the accelerator runs
 // in its 512 mode over the seeded state. State and block are twice SHA-256's, and the H and M banks
-// are addressed as 32-bit words, so the counts are 16 and 32.
+// are addressed as 32-bit words. Thus the counts are 16 and 32.
 static void sha384_block(uint64_t h[8], const uint8_t blk[PROTOCORE_SHA384_BLOCK_LEN])
 {
+    // Another user of the part may gate the clock of the accelerator between two blocks. Thus each block
+    // sets the accelerator up and tears it down.
+    protocore_sha_hw_setup();
     protocore_sha_hw_block(PROTOCORE_SHA_MODE_512, (uint32_t *)(void *)h, 16u, (const uint32_t *)(const void *)blk, 32u,
                            EMBED_FALSE);
+    protocore_sha_hw_teardown();
 }
 #endif
 
@@ -154,9 +158,9 @@ static inline uint64_t sha384_ssig1(uint64_t x)
 // Compress one 128-byte block into the running state h[0..7] (FIPS 180-4 §6.4.2).
 //
 // The same shape as SHA-256 at twice the width: the state's period is eight and the schedule's is
-// sixteen, and eighty rounds is five whole sixteens, so the compression is written once and run five
-// times with k stepping. Naming the register a round lands on IS the shift, so no word is ever moved
-// and the schedule stays sixteen words rather than eighty.
+// sixteen, and eighty rounds is five whole sixteens. Thus the compression is written once and run five
+// times with k stepping. Naming the register a round lands on IS the shift. Thus no word is ever moved
+// and the schedule stays sixteen words and not eighty.
 static void sha384_block(uint64_t h[8], const uint8_t blk[PROTOCORE_SHA384_BLOCK_LEN])
 {
     uint64_t m0 = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = blk, .width = MMGR_ENDIAN_64);
@@ -293,7 +297,7 @@ static void sha384_block(uint64_t h[8], const uint8_t blk[PROTOCORE_SHA384_BLOCK
         m15 += sha384_ssig0(m0) + m8 + sha384_ssig1(m13);
     }
 
-    // Feed-forward: eighty rounds is ten whole state periods, so v0..v7 are a..h again.
+    // Feed-forward: eighty rounds is ten whole state periods. Thus v0..v7 are a..h again.
     h[0] += v0;
     h[1] += v1;
     h[2] += v2;
@@ -331,7 +335,7 @@ static void sha384_absorb(uint8_t *work, const uint8_t *data, size_t len)
         {
             take = (uint32_t)len;
         }
-        // rx + rxlen carries no alignment, so this is the raw mover, not the aligned-span one.
+        // rx + rxlen carries no alignment. Thus this is the raw mover, not the aligned-span one.
         uint8_t *fill = rx + ctx->rxlen;
         EMBED_CALL(proxim.read, ProximusCfg, .dst = fill, .at = data, .size = take);
         ctx->rxlen += take;
@@ -352,22 +356,22 @@ static void sha384_finish(uint8_t *work, uint8_t digest[PROTOCORE_SHA384_DIGEST_
     uint8_t *tx = SHA384_TX(work);
     uint64_t *fs = SHA384_FS(work);
 
-    // 128-bit length in bits. Our byte count fits a uint64, so the high word is n >> 61 (bits above 64)
+    // 128-bit length in bits. Our byte count fits a uint64. Thus the high word is n >> 61 (bits above 64)
     // and the low word is n << 3.
     uint64_t len_hi = ctx->n >> 61;
     uint64_t len_lo = ctx->n << 3;
 
-    // The padded blocks compress into a copy of the state, so s, rx, rxlen and n all come out of this
+    // The padded blocks compress into a copy of the state. Thus s, rx, rxlen and n all come out of this
     // untouched and the hash can keep taking data afterwards.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fs, .src = ctx->s, .bytes = sizeof(ctx->s));
 
     // The last block is composed in tx, whole: what rx holds, the mark, zeros, and the length. rx is
-    // read and never written back, so nothing it still carries from an earlier block reaches the wire.
+    // read and never written back. Thus nothing it still carries from an earlier block reaches the wire.
     EMBED_CALL(memor.set, MemoriaCfg, .dst = tx, .val = 0, .bytes = PROTOCORE_SHA384_BLOCK_LEN);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tx, .src = rx, .bytes = ctx->rxlen);
     tx[ctx->rxlen] = 0x80;
 
-    // The 128-bit length occupies the block's last 16 bytes, so a mark at or past that offset takes
+    // The 128-bit length occupies the block's last 16 bytes. Thus a mark at or past that offset takes
     // its own block.
     if (ctx->rxlen >= SHA384_LEN_OFF)
     {

@@ -7,7 +7,7 @@
  *
  * The flash-size axis, independent of the chip and PSRAM. Define here any default that should
  * scale with available flash (on-flash asset/response cache, OTA staging, flash-backed store).
- * No library default keys on flash size yet, so this is a structural placeholder; keep any
+ * No library default keys on flash size yet. Thus this is a structural placeholder; keep any
  * default added here `#ifndef`-guarded so -D overrides win.
  */
 

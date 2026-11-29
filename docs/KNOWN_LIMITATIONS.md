@@ -1,6 +1,5 @@
 # Known limitations
 
-Deliberate constraints and caveats of ProtoCore. Most stem
-from the zero-heap / fixed-buffer / single-loop design and are intentional; where
-a limit is configurable, the relevant `*_SIZE` / `*_MAX` macro is named. Work to
-lift some of these is tracked in [ROADMAP.md](ROADMAP.md).
+The limits of ProtoCore that the design sets, and the warnings that go with them. Most come from the
+design: no heap, a fixed size for each buffer, and a single loop. Where you can configure a limit, the text names the
+matching `*_SIZE` / `*_MAX` macro. [ROADMAP.md](ROADMAP.md) has the plan to remove some of these limits.

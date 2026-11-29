@@ -8,10 +8,14 @@
 // so every call here exercises the real production code path. The OCIT-O BTPPL/TCP transport is
 // deliberately out of scope (this rig has no network peer attached).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ocit -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/transportation/ocit/ocit.h"
 
@@ -22,10 +26,16 @@
 void dbench_run(void)
 {
     // SET of a uint32 object value, straight out of test/test_ocit (known-good, spec-conformant):
+    //
+    // ```
     //   protocore_ocit_build(SET, object_type=0x0102, instance=0x0003, UINT32, value, 4)
+    // ```
     static const uint8_t val32[4] = {0x00, 0x00, 0x12, 0x34};
     // The 10-byte wire message that build produces, reused as the parse input:
+    //
+    // ```
     //   [02][01 02][00 03][04][00 00 12 34]
+    // ```
     static const uint8_t wire[] = {0x02, 0x01, 0x02, 0x00, 0x03, 0x04, 0x00, 0x00, 0x12, 0x34};
     static uint8_t out[32];
 

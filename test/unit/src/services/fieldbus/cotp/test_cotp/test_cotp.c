@@ -12,7 +12,7 @@
 // header would read 3 and the peer would resynchronize on garbage.
 
 #include "services/fieldbus/cotp/cotp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -42,12 +42,15 @@ void test_published_constants(void)
 }
 
 // RFC 1006's stated minimum packet length, built:
+//
+// ```
 //   03       vrsn, always 3
 //   00       reserved
 //   00 07    packet length 7, big-endian, counting these four octets
 //   02       LI = 2, the octets of TPDU header after LI
 //   F0       DT
 //   80       EOT set, TPDU-NR 0 (class 0 never numbers a TPDU)
+// ```
 void test_smallest_tpkt_is_seven_octets(void)
 {
     static const uint8_t WANT[7] = {0x03, 0x00, 0x00, 0x07, 0x02, 0xF0, 0x80};
@@ -63,7 +66,7 @@ void test_smallest_tpkt_is_seven_octets(void)
     TEST_ASSERT_EQUAL_size_t(3u, dlen);
 
     uint8_t frame[16];
-    memset(frame, 0xEE, sizeof(frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0xEE), .bytes = (sizeof(frame)));
     CotpV.tpkt_build_args.buf = frame;
     CotpV.tpkt_build_args.cap = sizeof(frame);
     CotpV.tpkt_build_args.payload = dt;
@@ -75,7 +78,7 @@ void test_smallest_tpkt_is_seven_octets(void)
     TEST_ASSERT_EQUAL_HEX8(0xEEu, frame[7]);
 }
 
-// The TPKT length counts its own header, so a 4-octet payload gives 8 and the parser hands the
+// The TPKT length counts its own header. Thus a 4-octet payload gives 8 and the parser hands the
 // payload back whole.
 void test_tpkt_length_includes_the_header(void)
 {
@@ -105,7 +108,7 @@ void test_tpkt_length_includes_the_header(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, slice, 4);
 }
 
-// TCP delivers a stream with no message boundaries, so two TPKTs can arrive in one read. The
+// TCP delivers a stream with no message boundaries. Thus two TPKTs can arrive in one read. The
 // consumed count is what advances the reader to the second one.
 void test_consumed_advances_past_one_packet_in_a_stream(void)
 {
@@ -151,7 +154,7 @@ void test_consumed_advances_past_one_packet_in_a_stream(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(B, slice, 5);
 }
 
-// A packet not yet fully buffered is refused rather than reported short: the reader must wait for
+// A packet not yet fully buffered is refused and not reported short: the reader must wait for
 // the rest instead of handing a truncated TPDU up.
 void test_tpkt_refusals(void)
 {
@@ -230,7 +233,7 @@ void test_tpkt_refusals(void)
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
 }
 
-// A DT TPDU: LI counts the octets after itself, so LI = 2 for the code plus the EOT/TPDU-NR octet,
+// A DT TPDU: LI counts the octets after itself. Thus LI = 2 for the code plus the EOT/TPDU-NR octet,
 // and the user data follows the 3-octet header.
 void test_data_tpdu_layout(void)
 {
@@ -299,7 +302,7 @@ void test_data_tpdu_layout(void)
 
 // A Connection Request: LI, code, destination reference (0 - unknown on a request), source
 // reference, class option (0), then the TPDU-size parameter as code / length / exponent. With no
-// extra parameters LI = 1 + 2 + 2 + 1 + 3 = 9, so the TPDU is 10 octets.
+// extra parameters LI = 1 + 2 + 2 + 1 + 3 = 9. Thus the TPDU is 10 octets.
 void test_connection_request_layout(void)
 {
     uint8_t buf[32];
@@ -328,7 +331,7 @@ void test_connection_request_layout(void)
     TEST_ASSERT_EQUAL_HEX16(0x0000u, h.dst_ref);
     TEST_ASSERT_EQUAL_HEX16(0x0001u, h.src_ref);
 
-    // The references are two-octet fields in network order, so 0x1234 lays down 12 34.
+    // The references are two-octet fields in network order. Thus 0x1234 lays down 12 34.
     CotpV.build_cr_args.buf = buf;
     CotpV.build_cr_args.cap = sizeof(buf);
     CotpV.build_cr_args.src_ref = 0x1234u;
@@ -398,7 +401,7 @@ void test_connection_request_with_tsap_parameters(void)
     TEST_ASSERT_EQUAL_HEX16(0x0001u, h.src_ref);
 }
 
-// The Connection Confirm echoes the peer's source reference as its destination reference, so a
+// The Connection Confirm echoes the peer's source reference as its destination reference. Thus a
 // server that swaps the two hands the client a connection it cannot match to its request.
 void test_connection_confirm_echoes_the_peer_reference(void)
 {
@@ -547,7 +550,7 @@ void test_type_is_the_high_nibble(void)
 }
 
 // An LI that does not fit the buffer, or that is too small for the TPDU it claims to be, is
-// refused rather than read past.
+// refused and not read past.
 void test_cotp_refusals(void)
 {
     CotpHeader h;

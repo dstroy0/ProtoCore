@@ -5,18 +5,22 @@
 // protocore_ntp_server_build_response() takes a received 48-octet client request plus the current
 // NTP-epoch time and writes the RFC 5905 mode-4 server reply - echoing the version, copying the
 // client's transmit timestamp into the origin field, and stamping reference/receive/transmit
-// times big-endian. It is pure (no clock, no sockets, zero heap), so every call here exercises
+// times big-endian. It is pure (no clock, no sockets, zero heap). Thus every call here exercises
 // the real production code path. Worked-example class: a pure protocol codec with no hardware
 // involved (contrast with performance_benching/device/ads1115, a peripheral driver where the bus is stubbed).
 //
 // The UDP-binding half (protocore_ntp_server_begin -> pc_udp_listen on port 123) is deliberately out of
 // scope: this rig has no network attached and the codec is what determines per-request CPU cost.
-// We never call it, so no transport transaction is ever issued.
+// We never call it. Thus no transport transaction is ever issued.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ntp_server -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "network_drivers/application/ntp_server/ntp_server.h"
 
@@ -42,7 +46,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("ntp_server");
         volatile size_t sink = 0;
-        // The operands do not vary across iterations, so they are staged once above each macro;
+        // The operands do not vary across iterations. Thus they are staged once above each macro;
         // only the call itself is inside the timed loop.
         NtpServerV.build_response_args.req = req;
         NtpServerV.build_response_args.req_len = sizeof(req);
@@ -59,7 +63,7 @@ void dbench_run(void)
         NtpServerV.build_response_args.stratum = 1;
         NtpServerV.build_response_args.refid = PROTOCORE_NTP_REFID_GPS;
         DBENCH_OP("build_response gps stratum1", 100000, sink += (NtpServer.build_response(work), NtpServerV.n));
-        // Throughput view: the reply is a fixed 48-octet packet, so report ns/byte + MB/s.
+        // Throughput view: the reply is a fixed 48-octet packet. Thus report ns/byte + MB/s.
         NtpServerV.build_response_args.stratum = 3;
         NtpServerV.build_response_args.refid = PROTOCORE_NTP_REFID_LOCL;
         DBENCH_BULK("build_response throughput", 100000, PROTOCORE_NTP_PACKET_LEN,

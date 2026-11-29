@@ -13,7 +13,7 @@
 // wrong pad is invisible.
 
 #include "crypto/hash/sha3/sha3.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -110,7 +110,7 @@ static const char *const S256_LONG_MSG =
 static const char *const S256_LONG_MD = "cb5648a1d61c6c5bdacd96f81c9591debc3950dcf658145b8d996570ba881a05";
 
 // The bytes the entries run out of. The borrow IS the sponge: a streaming absorb/squeeze run carries
-// its state here rather than in a context the caller names, which is why no KeccakCtx appears below.
+// its state here and not in a context the caller names, which is why no KeccakCtx appears below.
 static uint8_t g_ws[PROTOCORE_SHA3_BORROW] __attribute__((aligned(8)));
 
 // The namespace, called the way the vectors below read: operands in, one call, answer out.
@@ -240,17 +240,17 @@ void test_fips202_rates(void)
 }
 
 // SHA3-256 and SHAKE256 share the 136-octet rate and differ only in the domain-separation byte
-// (0x06 against 0x1F), so the same message must not produce the same first 32 octets.
+// (0x06 against 0x1F). Thus the same message must not produce the same first 32 octets.
 void test_domain_separation_splits_sha3_from_shake(void)
 {
     uint8_t sha3[32], shake[32];
     size_t n = unhex(K256_MSG[2], g_msg);
     sha3_256(sha3, g_msg, n);
     shake256(shake, 32, g_msg, n);
-    TEST_ASSERT_TRUE(memcmp(sha3, shake, 32) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sha3), .other = (shake), .bytes = (32))) != 0);
 }
 
-// The XOF squeezes an arbitrary run, so pulling it in pieces must give the same octets as pulling it
+// The XOF squeezes an arbitrary run. Thus pulling it in pieces must give the same octets as pulling it
 // whole - including across the rate boundary, which is where ML-KEM's rejection sampler lands when
 // it takes three octets at a time.
 void test_incremental_squeeze_matches_one_shot(void)
@@ -275,7 +275,7 @@ void test_incremental_squeeze_matches_one_shot(void)
 }
 
 // A SHAKE output of n octets is a prefix of any longer output of the same input: the sponge keeps
-// squeezing the same stream rather than restarting it.
+// squeezing the same stream and not restarting it.
 void test_shake_output_is_a_prefix_stream(void)
 {
     static const uint8_t MSG[3] = {'a', 'b', 'c'};
@@ -301,7 +301,7 @@ void test_every_message_octet_reaches_the_digest(void)
     {
         g_msg[POS[i]] ^= 0x01;
         sha3_256(moved, g_msg, n);
-        TEST_ASSERT_TRUE(memcmp(base, moved, 32) != 0);
+        TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (moved), .bytes = (32))) != 0);
         g_msg[POS[i]] ^= 0x01;
     }
 }

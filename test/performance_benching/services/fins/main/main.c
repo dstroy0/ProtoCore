@@ -3,16 +3,20 @@
 //
 // On-device CCOUNT microbenchmark for the Omron FINS frame codec (services/fieldbus/fins): the command
 // builder, the Memory Area Read convenience, and the command / response parsers - all pure (no
-// heap, no sockets). FINS/UDP carries this frame directly (UDP provides integrity, so there is no
+// heap, no sockets). FINS/UDP carries this frame directly (UDP provides integrity. Thus there is no
 // checksum to bench). The send itself is the app's concern and is out of scope here. Worked example
-// for performance_benching/device/<service>/: a pure protocol codec with no hardware involved, so every call here
+// for performance_benching/device/<service>/: a pure protocol codec with no hardware involved. Thus every call here
 // exercises the real production code path (contrast with performance_benching/device/ads1115, a peripheral driver
 // where the bus transaction itself is stubbed).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/fins -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/fins/fins.h"
 

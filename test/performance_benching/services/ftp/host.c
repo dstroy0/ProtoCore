@@ -1,22 +1,25 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the FTP client wire codec (RFC 959 + RFC 2428): protocore_ftp_build_command (the
-// device emits a control command), protocore_ftp_parse_reply (decode the possibly-multiline 3-digit reply - the
-// untrusted-input hot op), and protocore_ftp_parse_pasv (decode the 227 passive-mode data address). All pure (no
-// sockets, no heap), so they link standalone. The device number comes from the rig /bench endpoint; this
-// host ns/op + MB/s is a relative baseline. Build + run:
+// Host-side microbenchmark for the FTP client wire codec (RFC 959 + RFC 2428). It covers protocore_ftp_build_command,
+// where the device emits a control command. It covers protocore_ftp_parse_reply, which decodes the possibly-multiline
+// 3-digit reply and is the untrusted-input hot op. It also covers protocore_ftp_parse_pasv, which decodes the 227
+// passive-mode data address. All pure (no sockets, no heap). Thus they link standalone.
+//
+// The device number comes from the rig /bench endpoint; this host ns/op + MB/s is a relative baseline. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_FTP=1 test/performance_benching/services/ftp/host.c
 //   src/services/file_transfer/ftp/ftp.c src/memoria_operor/memoria_operor.h.c
 //   src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bf && /tmp/bf
+// ```
 
 #define PROTOCORE_ENABLE_FTP 1
 #include "services/file_transfer/ftp/ftp/ftp.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t ftp_work[16]; // the borrow an entry takes; Ftp never reads it
 
@@ -26,7 +29,7 @@ int main(void)
     const char feat[] = "211-Features:\r\n PASV\r\n SIZE\r\n MDTM\r\n211 End\r\n";
     const size_t featlen = sizeof(feat) - 1;
 
-    // A 227 passive-mode reply carrying the (h1,h2,h3,h4,p1,p2) data address.
+    // A 227 passive-mode reply with the (h1,h2,h3,h4,p1,p2) data address.
     const char pasv[] = "227 Entering Passive Mode (192,168,1,223,201,54).\r\n";
     const size_t pasvlen = sizeof(pasv) - 1;
 

@@ -8,7 +8,7 @@
 // into a Cyclone error_t. A "Socket" is just a heap-allocated struct wrapping an int fd plus the
 // currently configured timeout (0 => non-blocking). The CycloneSSH client runs the socket
 // non-blocking during the session and waits for readiness with socketPoll (a select() wrapper).
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -30,7 +30,7 @@
 const IpAddr IP_ADDR_ANY = {4, {0}};
 
 // The CycloneSSH client passes netGetDefaultContext() to socketOpenEx; the POSIX shim needs no
-// per-stack context, so this is a harmless NULL.
+// per-stack context. Thus this is a harmless NULL.
 NetContext *netGetDefaultContext(void)
 {
     return NULL;
@@ -130,7 +130,7 @@ error_t socketConnect(Socket *socket, const IpAddr *remoteIpAddr, uint16_t remot
         return ERROR_INVALID_PARAMETER;
     }
 
-    memset(&sa, 0, sizeof(sa));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sa), .val = (uint8_t)(0), .bytes = (sizeof(sa)));
     sa.sin_family = AF_INET;
     sa.sin_port = htons(remotePort);
     sa.sin_addr.s_addr = remoteIpAddr->ipv4Addr; // already network byte order

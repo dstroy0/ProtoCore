@@ -15,7 +15,7 @@
 # consumed offline by tools/crypto/gen_crypto_vectors.py. Selection is deterministic:
 # every vector whose result is "invalid" or that carries a Wycheproof flag (the
 # security-relevant edge cases) is kept up to CAP_FLAGGED, plus the first
-# CAP_PLAIN plain-"valid" vectors, so both outcomes are always represented.
+# CAP_PLAIN plain-"valid" vectors. Thus both outcomes are always represented.
 #
 # Usage:  python3 tools/crypto/curate_crypto_vectors.py [path-to-wycheproof-checkout]
 # If no path is given it shallow-clones a pinned commit into a temp dir.
@@ -116,11 +116,11 @@ def write(name, doc):
 
 # --- openssl-signed RSA vectors -------------------------------------------
 #
-# Wycheproof publishes public keys only, so its RSA files ground verify and nothing else. PKCS#1 v1.5
-# signing is deterministic in (n, d, message, digest), so the signature openssl produces over a
+# Wycheproof publishes public keys only. Thus its RSA files ground verify and nothing else. PKCS#1 v1.5
+# signing is deterministic in (n, d, message, digest). Thus the signature openssl produces over a
 # throwaway 2048-bit key is a byte-exact expected answer for the sign entry. The key's two primes are
-# published with the vectors, so re-running this rebuilds the same key and re-asks openssl for the
-# same signatures rather than trusting the committed file.
+# published with the vectors. Thus re-running this rebuilds the same key and re-asks openssl for the
+# same signatures and not trusting the committed file.
 
 RSA_SIGN_MSGS = [
     ("", "empty message"),
@@ -139,7 +139,7 @@ def _der_len(n):
 
 
 def _der_int(v):
-    # DER INTEGER: minimal big-endian two's complement, so a leading zero goes in front of a top bit.
+    # DER INTEGER: minimal big-endian two's complement. Thus a leading zero goes in front of a top bit.
     b = v.to_bytes((v.bit_length() + 8) // 8 or 1, "big")
     return b"\x02" + _der_len(len(b)) + b
 
@@ -202,7 +202,7 @@ def curate_openssl_rsa_sign(p_hex, q_hex, e=65537):
 #
 # The prime and the generator are transcribed from RFC 3526 section 3. The RFC publishes no residues,
 # so the expected answers come from CPython's pow(), an implementation outside this tree; re-running
-# recomputes them rather than copying the committed file. The cases are the identities a modexp must
+# recomputes them and not copying the committed file. The cases are the identities a modexp must
 # satisfy - a small power, Fermat's little theorem over a prime modulus, an exponent at the group's
 # full width, and the two halves of a Diffie-Hellman exchange whose shared secrets must agree.
 
@@ -225,7 +225,7 @@ def group14_vectors():
     def be(v):
         return v.to_bytes(256, "big").hex()
 
-    # Two deterministic full-width private scalars, so the pair below is a real exchange rather than
+    # Two deterministic full-width private scalars. Thus the pair below is a real exchange and not
     # two small numbers, and re-running this produces the same file.
     a = int.from_bytes(bytes((i * 7 + 3) & 0xFF for i in range(256)), "big") % (p - 2) + 1
     b = int.from_bytes(bytes((i * 251 + 17) & 0xFF for i in range(256)), "big") % (p - 2) + 1
@@ -481,7 +481,7 @@ def main():
         "wycheproof_rsa_2048_sha512.json",
         curate_wycheproof(checkout, "rsa_signature_2048_sha512_test.json", None, rsa_fields),
     )
-    # The sign key's primes come off the committed file, so this re-derives the same signatures
+    # The sign key's primes come off the committed file. Thus this re-derives the same signatures
     # instead of minting a new key and a new expected answer every run.
     with open(os.path.join(OUT_DIR, "openssl_rsa_2048_sign.json")) as f:
         prev = json.load(f)["vectors"][0]

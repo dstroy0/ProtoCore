@@ -11,7 +11,7 @@
 // directly (there is no socket-callback abstraction like CycloneSSL's tlsSetSocketCallbacks).
 // Rather than pull in the whole CycloneTCP stack, this header + socket.c provide exactly the
 // socket surface the CycloneSSH *client* path uses, backed by BSD sockets, returning Cyclone
-// error_t codes. ssh.h includes "core/net.h", so this file supplies the types and prototypes
+// error_t codes. ssh.h includes "core/net.h". Thus this file supplies the types and prototypes
 // it expects.
 
 #include "error.h"

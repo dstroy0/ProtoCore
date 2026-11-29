@@ -1,6 +1,10 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/presentation/presentation.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
@@ -11,12 +15,11 @@
 #endif
 #include "network_drivers/transport/tcp/tcp.h"
 #include "server/clock/clock.h"
-#include <string.h>
 #include <unity.h>
 
 // Move the virtual clock and take the pass stamp. service_once() reads the source once per pass,
 // before anything reads the time, and every module measures against that stamp; a case that drives
-// a module directly is standing in for the pass, so it takes the stamp the pass would have.
+// a module directly is standing in for the pass. Thus it takes the stamp the pass would have.
 static void set_now_ms(uint32_t ms)
 {
     set_millis(ms);
@@ -67,7 +70,7 @@ void test_fn_reset_sets_slot_id()
 
 void test_fn_reset_clears_method()
 {
-    memcpy(http_pool[0].method, "DELETE", 7);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (http_pool[0].method), .src = ("DELETE"), .bytes = (7));
     HttpConnV.slot = 0;
     HttpConn.reset(protocore_http_conn_span());
     TEST_ASSERT_EQUAL('\0', http_pool[0].method[0]);
@@ -75,7 +78,7 @@ void test_fn_reset_clears_method()
 
 void test_fn_reset_clears_path_and_idx()
 {
-    memcpy(http_pool[0].path, "/data", 6);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (http_pool[0].path), .src = ("/data"), .bytes = (6));
     http_pool[0].path_idx = 5;
     HttpConnV.slot = 0;
     HttpConn.reset(protocore_http_conn_span());
@@ -85,10 +88,10 @@ void test_fn_reset_clears_path_and_idx()
 
 void test_fn_reset_clears_query_raw_and_params()
 {
-    memcpy(http_pool[0].query, "a=1&b=2", 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (http_pool[0].query), .src = ("a=1&b=2"), .bytes = (8));
     http_pool[0].query_idx = 7;
     http_pool[0].query_count = 2;
-    memcpy(http_pool[0].query_params[0].key, "a", 2);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (http_pool[0].query_params[0].key), .src = ("a"), .bytes = (2));
     HttpConnV.slot = 0;
     HttpConn.reset(protocore_http_conn_span());
     TEST_ASSERT_EQUAL('\0', http_pool[0].query[0]);
@@ -100,8 +103,8 @@ void test_fn_reset_clears_query_raw_and_params()
 void test_fn_reset_clears_all_header_slots()
 {
     http_pool[0].header_count = 3;
-    memcpy(http_pool[0].headers[0].key, "Host", 5);
-    memcpy(http_pool[0].headers[2].val, "val", 4);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (http_pool[0].headers[0].key), .src = ("Host"), .bytes = (5));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (http_pool[0].headers[2].val), .src = ("val"), .bytes = (4));
     HttpConnV.slot = 0;
     HttpConn.reset(protocore_http_conn_span());
     TEST_ASSERT_EQUAL(0, http_pool[0].header_count);
@@ -400,7 +403,7 @@ void test_body_over_buf_size_is_413()
 
     char req[RX_BUF_SIZE];
     int big = BODY_BUF_SIZE + 10;
-    snprintf(req, sizeof(req), "POST /big HTTP/1.1\r\nContent-Length: %d\r\n\r\n", big);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST /big HTTP/1.1\r\nContent-Length: ") - 1u), "POST /big HTTP/1.1\r\nContent-Length: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(big))}, .nvals = 1u));
     push(0, req);
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -424,7 +427,7 @@ void test_overflow_path_sets_414()
         req[i] = 'x';
     }
     req[MAX_PATH_LEN + 10] = '\0';
-    strcat(req, " HTTP/1.1\r\n\r\n");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (req) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req), .cap = sizeof(req)), .src = (" HTTP/1.1\r\n\r\n"), .cap = sizeof(req) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req), .cap = sizeof(req)));
     push(0, req);
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -595,13 +598,13 @@ void stress_path_at_exact_limit_no_error()
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
     TEST_ASSERT_NOT_EQUAL(PARSE_ERROR, http_pool[0].parse_state);
-    TEST_ASSERT_EQUAL(MAX_PATH_LEN - 1, (int)strlen(http_pool[0].path));
+    TEST_ASSERT_EQUAL(MAX_PATH_LEN - 1, (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (http_pool[0].path), .cap = MMGR_CARCER_MAX));
 }
 
 void stress_body_exactly_buf_size_all_stored()
 {
     char hdr[128];
-    snprintf(hdr, sizeof(hdr), "POST /b HTTP/1.1\r\nContent-Length: %d\r\n\r\n", BODY_BUF_SIZE);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST /b HTTP/1.1\r\nContent-Length: ") - 1u), "POST /b HTTP/1.1\r\nContent-Length: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(BODY_BUF_SIZE))}, .nvals = 1u));
     push(0, hdr);
     TcpConn *s = &conn_pool[0];
     for (int i = 0; i < BODY_BUF_SIZE; i++)

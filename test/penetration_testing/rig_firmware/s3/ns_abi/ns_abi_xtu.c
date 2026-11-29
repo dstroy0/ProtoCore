@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The shape a real module has: the namespace struct is defined in the owning TU and reached from
-// another one, so the caller sees `extern const` and not the initializer. ns_abi.c measured the
+// another one. Thus the caller sees `extern const` and not the initializer. ns_abi.c measured the
 // same-TU case, where the initializer is visible and gcc folds it; this measures whether the fold
 // survives the TU boundary, which is the case every consumer is in.
 //

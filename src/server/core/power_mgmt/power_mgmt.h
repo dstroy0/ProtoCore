@@ -3,12 +3,12 @@
 
 /**
  * @file power_mgmt.h
- * @brief SoC power governor: frequency scaling, thermal throttle, brownout recovery, gating
+ * @brief SoC power governor: frequency scaling, thermal throttle, brownout recovery, power gates
  *        (PROTOCORE_ENABLE_POWER_MGMT).
  *
  * network_drivers/physical/radio_power owns the radio and server/sleep_sched decides how *long* to sleep. Neither
- * owns the SoC itself, which is where the rest of the power budget goes: the CPU clock, the die
- * temperature, and the peripherals nobody is using.
+ * owns the SoC itself, where the rest of the power budget goes. That is the CPU clock, the die
+ * temperature, and the peripherals that the firmware does not use.
  *
  * The governor answers one question - given the current load, die temperature, and how the board
  * last reset, what should the CPU clock be right now:
@@ -16,17 +16,18 @@
  *  - **Scaling.** Busy work runs at the ceiling; an idle server drops to the floor. Running a
  *    240 MHz core to poll an idle socket is the single easiest power win on this part.
  *  - **Thermal throttle.** Hot parts clock down, and the restore threshold is *lower* than the
- *    throttle threshold. Without that gap a device sitting exactly at the limit oscillates between
- *    full speed and floor forever, which is worse than either.
+ *    throttle threshold. Without that gap, a device exactly at the limit oscillates between full
+ *    speed and floor forever, which is worse than either.
  *  - **Brownout recovery.** A board that just browned out is on a supply that could not hold up the
- *    last load it saw, so slamming straight back to full speed invites the same collapse and a boot
+ *    last load it saw. Thus a jump straight back to full speed invites the same collapse and a boot
  *    loop. After a brownout reset it comes up at the floor and stays there for a settle window.
- *  - **Gating.** Blocks the firmware never uses still burn current; Bluetooth is the big one, since
- *    the controller draws power whether or not anything is connected.
+ *  - **Power gates.** Blocks that the firmware never uses still burn current. Bluetooth is the big
+ *    one, because the controller draws power with or without a connection.
  *
- * The decision is pure and takes every input explicitly - load, temperature, the brownout flag, the
- * time since boot, and the previous throttle state for the hysteresis - so the whole governor is
- * host-testable with no hardware. The binding only reads the sensors and applies the result.
+ * The decision is pure and takes every input explicitly. The inputs are load, temperature, the
+ * brownout flag, the time since boot, and the previous throttle state for the hysteresis. Thus the
+ * whole governor is host-testable with no hardware. The binding only reads the sensors and applies
+ * the result.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -45,8 +46,8 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     uint16_t mhz_max;    ///< clock when there is work to do.
-    uint16_t mhz_min;    ///< clock when idle, throttled, or recovering.
-    uint8_t busy_pct;    ///< load at/above which the ceiling is used.
+    uint16_t mhz_min;    ///< the clock when the part is idle, throttled, or in recovery.
+    uint8_t busy_pct;    ///< the load at or above which the governor uses the ceiling.
     int16_t temp_hot_c;  ///< throttle at/above this die temperature.
     int16_t temp_cool_c; ///< release the throttle at/below this one (must be < temp_hot_c).
     uint32_t recover_ms; ///< how long to stay at the floor after a brownout reset.
@@ -64,14 +65,14 @@ typedef struct
 typedef struct
 {
     const PowerCfg *cfg;      ///< the thresholds
-    uint8_t load_pct;         ///< how busy the loop has been
+    uint8_t load_pct;         ///< the load of the loop
     int16_t temp_c;           ///< the die temperature, or INT16_MIN when there is no sensor
     embed_bool brownout_boot; ///< this boot followed a brownout
-    uint32_t since_boot_ms;   ///< how long it has been running
-    embed_bool was_throttled; ///< the plan's own previous output, which is what gives it hysteresis
+    uint32_t since_boot_ms;   ///< the time since boot
+    embed_bool was_throttled; ///< the plan's own previous output, which gives it hysteresis
 } PowerPlanArgs;
 
-/** @brief The plan a call acts on, and where a report is written. */
+/** @brief The plan a call acts on, and the buffer for a report. */
 typedef struct
 {
     const PowerPlan *plan; ///< the plan an apply carries out, or a report describes
@@ -89,9 +90,9 @@ typedef struct
  * @var PowerVars::plan_args
  *                               what the pure plan reads
  * @var PowerVars::out_args
- *                               the plan a call acts on, and where a report is written
+ *                               the plan a call acts on, and the buffer for a report
  * @var PowerVars::cfg_out
- *                               where defaults are written
+ *                               where the defaults go
  * @var PowerVars::plan
  *                               the plan a decide produced
  * @var PowerVars::ok
@@ -109,7 +110,7 @@ typedef struct
  * @var PowerMgmtNs::json
  *                               serialize a plan
  * @var PowerMgmtNs::brownout
- *                               this boot followed a brownout; latched, so it stays true
+ *                               this boot followed a brownout; latched. Thus it stays true
  * @var PowerMgmtNs::die_temp
  *                               the die temperature, from the platform seam
  * @var PowerMgmtNs::cpu_mhz
@@ -119,9 +120,9 @@ typedef struct
  * @var PowerMgmtNs::gate_bt
  *                               release the radio controller's power domain
  *
- * decide takes its own previous output back in as @c plan_args.was_throttled: with one threshold a
- * part sitting at the limit would flap between ceiling and floor every tick, so once throttled it
- * holds until the die drops to the cool threshold.
+ * The call decide takes its own previous output back in as @c plan_args.was_throttled. With one
+ * threshold, a part at the limit would flap between ceiling and floor every tick. Thus once
+ * throttled, it holds until the die drops to the cool threshold.
  */
 typedef struct
 {
@@ -155,8 +156,8 @@ typedef struct
     void (*const gate_bt)(uint8_t *work);
 } PowerMgmtNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in PowerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in PowerV, or a region of the borrow at a fixed offset.
 void protocore_power_defaults(const uint8_t *work);
 void protocore_power_decide(const uint8_t *work);
 void protocore_power_json(const uint8_t *work);
@@ -170,10 +171,10 @@ void protocore_power_apply(const uint8_t *work);
 void protocore_power_gate_bt(uint8_t *work);
 #endif
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Power.defaults(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Power.defaults(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const PowerMgmtNs Power __attribute__((unused)) = {
     .defaults = protocore_power_defaults,
     .decide = protocore_power_decide,
@@ -199,9 +200,9 @@ static const PowerMgmtNs Power __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_POWER_MGMT_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

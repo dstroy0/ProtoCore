@@ -57,7 +57,7 @@ def run(args) -> bool:
     except Exception as exc:  # noqa: BLE001
         pr.check("HEAD completed", False, str(exc))
 
-    # Unknown path: a well-formed 404 (or 4xx) rather than a hang or malformed reply.
+    # Unknown path: a well-formed 404 (or 4xx) and not a hang or malformed reply.
     try:
         c = conn()
         c.request("GET", "/_interop_does_not_exist_42")

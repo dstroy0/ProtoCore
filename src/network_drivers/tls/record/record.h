@@ -6,7 +6,7 @@
  * @brief TLS 1.3 record layer over a reliable stream (RFC 8446 sec 5).
  *
  * The TCP counterpart to protocore_dtls_record: it protects and unprotects individual records on a byte
- * stream. TCP delivers them in order, exactly once, so this half of the protocol is the smaller
+ * stream. TCP delivers them in order, exactly once. Thus this half of the protocol is the smaller
  * one - there is no epoch, no sequence number on the wire, no anti-replay window and no fragment
  * reassembly. What remains is the header, the AEAD, and a record counter each side keeps itself.
  *
@@ -14,18 +14,18 @@
  *   - **TLSPlaintext** - the 5-byte header (type, legacy_record_version, length) followed by the
  *     fragment, sent unencrypted for the first handshake flight and for alerts before keys exist.
  *   - **TLSCiphertext** - the same header with opaque_type = application_data(23) over an AEAD-sealed
- *     body. The sealed plaintext is `content || real_type`, so the true content type travels inside
+ *     body. The sealed plaintext is `content || real_type`. Thus the true content type travels inside
  *     the encryption; the header's type is a constant that reveals nothing.
  *
  * The record sequence number is never transmitted. It starts at zero when a key is installed and
- * counts records under that key (sec 5.3), so both ends derive the same nonce from their own count.
+ * counts records under that key (sec 5.3). Thus both ends derive the same nonce from their own count.
  *
  * -- Reuse --
  *   The AEAD and the key/iv derivation follow the negotiated suite (@ref TlsCipher), and the
  *   derivation runs through ::Tls13Ks under the "tls13 " label prefix (@ref TLS13_KDF). Two suites:
  *   TLS_AES_128_GCM_SHA256 over AEAD_AES_128_GCM with a SHA-256 schedule, and TLS_AES_256_GCM_SHA384
  *   over AEAD_AES_256_GCM with a SHA-384 one. Which AEAD a record uses is read off the key it was
- *   derived into, so nothing below the key derivation branches on the suite.
+ *   derived into. Thus nothing below the key derivation branches on the suite.
  *
  * Pure, zero heap, host-tested. This is the portable record layer; a build whose vendor ships a TLS
  * compiles with PROTOCORE_ENABLE_TLS.
@@ -45,7 +45,7 @@
 
 EMBED_BEGIN_DECLS
 
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h" // the suite code points TlsCipher takes its values from
+#include "network_drivers/tls/tls13_msg/tls13_msg.h" // the suite code points TlsCipher takes its values from
 
 /** @name Record content types (RFC 8446 sec 5).
  *  Shared by the TLSPlaintext `type` field and the TLSInnerPlaintext trailing content type. */
@@ -71,21 +71,21 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Largest protected record body: the fragment, its inner content type, and the tag.
  *
- * RFC 8446 sec 5.2 allows up to 256 further bytes of padding. Nothing here pads, so a record this
+ * RFC 8446 sec 5.2 allows up to 256 further bytes of padding. Nothing here pads. Thus a record this
  * side builds never reaches that; a peer's may, and @ref TlsRecordNs::unprotect strips it.
  */
 #define PROTOCORE_TLS_MAX_CIPHERTEXT (PROTOCORE_TLS_MAX_PLAINTEXT + 1 + PROTOCORE_TLS_TAG_LEN)
 
 /** @brief Record-layer AEAD suites, as the two RFC 8446 sec B.4 mandatory-to-implement code points
  *  name them. The suite fixes both the AEAD and the hash the key schedule under it runs. Zero is the
- *  sec 9.1 mandatory-to-implement suite, so a zero-initialised config names it. */
+ *  sec 9.1 mandatory-to-implement suite. Thus a zero-initialised config names it. */
 EMBED_ENUM_BYTE(TlsCipher,
                 TLS_CIPHER_AES_128_GCM_SHA256 = 0, ///< 0x1301: AEAD_AES_128_GCM, 16-byte key, SHA-256 schedule
                 TLS_CIPHER_AES_256_GCM_SHA384 = 1  ///< 0x1302: AEAD_AES_256_GCM, 32-byte key, SHA-384 schedule
 );
 
 /** @brief Whether @p c runs its key schedule and Transcript-Hash on SHA-384 (RFC 8446 sec 7.1).
- *  The one statement of which hash a suite binds, so a driver reads it here instead of restating it. */
+ *  The one statement of which hash a suite binds. Thus a driver reads it here instead of restating it. */
 embed_bool protocore_tls_cipher_is384(TlsCipher c);
 
 /** @brief @p c as its IANA CipherSuite code point, the form a ClientHello or ServerHello carries. */
@@ -106,7 +106,7 @@ typedef struct
     TlsCipher cipher;                              ///< the AEAD this key is under
     uint8_t gcm[PROTOCORE_TLS_RECORD_AEAD_BORROW]; ///< the AEAD's borrow, keyed once per key.
                                                    ///< Replaces the raw key: the schedule is what
-                                                   ///< the AEAD needs, so no raw key stays resident.
+                                                   ///< the AEAD needs. Thus no raw key stays resident.
                                                    ///< Sized at the wider of the two suites.
     uint8_t iv[PROTOCORE_TLS_RECORD_IV_LEN];       ///< AEAD write IV (nonce = iv XOR seq)
     uint8_t nonce[PROTOCORE_TLS_RECORD_IV_LEN];    ///< this record's nonce, rebuilt from iv and seq
@@ -230,8 +230,8 @@ typedef struct
     void (*const keys_wipe)(const uint8_t *work);
 } TlsRecordNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in TlsRecordV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in TlsRecordV, or a region of the borrow at a fixed offset.
 void protocore_tls_record_keys_derive(uint8_t *work);
 void protocore_tls_record_plaintext_build(const uint8_t *work);
 void protocore_tls_record_plaintext_parse(const uint8_t *work);
@@ -239,10 +239,10 @@ void protocore_tls_record_protect(const uint8_t *work);
 void protocore_tls_record_unprotect(const uint8_t *work);
 void protocore_tls_record_keys_wipe(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `TlsRecord.keys_derive(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `TlsRecord.keys_derive(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const TlsRecordNs TlsRecord __attribute__((unused)) = {
     .keys_derive = protocore_tls_record_keys_derive,
     .plaintext_build = protocore_tls_record_plaintext_build,

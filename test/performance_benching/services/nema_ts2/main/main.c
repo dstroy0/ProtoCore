@@ -5,16 +5,20 @@
 // (services/transportation/nema_ts2): the CRC-16/X-25 frame check sequence, the frame build
 // ([address][control][frame-type][data...][FCS lo][FCS hi]) and the parse+FCS-validate path - all
 // pure (no heap, no I/O). Like performance_benching/device/modbus, this is a pure protocol codec with no hardware
-// involved, so every call here exercises the real production code path. The synchronous SDLC serial
+// involved. Thus every call here exercises the real production code path. The synchronous SDLC serial
 // PHY and the BIU/MMU/detector bus timing are the hardware-gated half of TS 2 and are deliberately
-// out of scope - this rig has no cabinet bus attached, so only the deterministic CPU-side codec is
+// out of scope - this rig has no cabinet bus attached. Thus only the deterministic CPU-side codec is
 // ever benched. Sample bytes are the known-good, spec-conformant vectors from
 // test/test_nema_ts2/test_nema_ts2.cpp (the CRC-16/X-25 check value 0x906E and a command frame).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/nema_ts2 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/transportation/nema_ts2/nema_ts2.h"
 

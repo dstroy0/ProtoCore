@@ -29,6 +29,7 @@
 EMBED_BEGIN_DECLS
 
 #if PROTOCORE_HAS_NET_STACK
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/transport/tcp/client/client.h" // TcpClient: the outbound transport (L4)
 #endif
 #ifdef PROTOCORE_WS_CLIENT_DEBUG
@@ -79,7 +80,7 @@ _Static_assert((PROTOCORE_WS_CLIENT_BUF_SIZE & (PROTOCORE_WS_CLIENT_BUF_SIZE - 1
 /**
  * @brief The one connection's compile-time storage: its transport slot, its ring and its buffers.
  *
- * All of it BSS, so a connection costs no heap and nothing lands on a task stack.
+ * All of it BSS. Thus a connection costs no heap and nothing lands on a task stack.
  */
 struct WsClientStorage
 {
@@ -104,7 +105,7 @@ struct WsClientStorage
 
 #if PROTOCORE_HAS_NET_STACK
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define WS_CLIENT_OFF_CTX 0u
 static_assert(WS_CLIENT_OFF_CTX + sizeof(struct WsClientStorage) <= PROTOCORE_WS_CLIENT_BORROW,
@@ -127,12 +128,17 @@ typedef struct
 } WsClientOwnCtx;
 static WsClientOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ws_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WS_CLIENT_BORROW));
+LocusCarcerum(ws_client_span_site, MMGR_MAXIMUM_SECURITY(ws_client_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ws_client_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_WS_CLIENT_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&ws_client_span_site.ws_client_span_cells,
+                                                              PROTOCORE_WS_CLIENT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         WS_CLIENT_CTX(s_own.span)->cid = -1;
     }
@@ -625,7 +631,7 @@ static void ws_process_rx(uint8_t *work)
         {
             return;
         }
-        // A frame header is at most WSC_FRAME_HDR_MAX octets, so peeking that many is enough to
+        // A frame header is at most WSC_FRAME_HDR_MAX octets. Thus peeking that many is enough to
         // parse one; the parse is handed the ring's real count to test the frame's completeness.
         uint8_t hdr[WSC_FRAME_HDR_MAX];
         const size_t hn = avail < sizeof(hdr) ? avail : sizeof(hdr);
@@ -687,11 +693,21 @@ void protocore_ws_client_connect(const uint8_t *work)
 
     const uint32_t deadline = Clock.ms + WSC_CONNECT_TIMEOUT_MS;
 
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = port;
-    TcpClientV.dial.timeout_ms = WSC_CONNECT_TIMEOUT_MS;
-    TcpClient.open(protocore_tcp_client_span());
-    WS_CLIENT_CTX(work)->cid = TcpClientV.i32;
+    // The name of the server resolves first, a step at a time, inside the same deadline. Then the dial opens the
+    // connection to the address.
+    for (;;)
+    {
+        DialV.dial.host = host;
+        DialV.dial.port = port;
+        DialV.dial.timeout_ms = WSC_CONNECT_TIMEOUT_MS;
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY || (int32_t)(deadline - Clock.ms) <= 0)
+        {
+            break;
+        }
+        pcdelay(WSC_POLL_MS);
+    }
+    WS_CLIENT_CTX(work)->cid = (DialV.state == PROTOCORE_DNS_BUSY) ? -1 : DialV.i32;
     if (WS_CLIENT_CTX(work)->cid < 0)
     {
         PROTOCORE_LOGD(WSC_LOG_OPEN, ((const mmgr_fval[]){MMGR_VI64(WS_CLIENT_CTX(work)->cid)}), 1);
@@ -883,7 +899,7 @@ void protocore_ws_client_close(const uint8_t *work)
 
 #endif // PROTOCORE_HAS_NET_STACK
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 WsClientVars WsClientV;
 

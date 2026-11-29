@@ -6,16 +6,20 @@
 // (Failsafe.feed), the fire-once-per-episode breach evaluation (Failsafe.check), and
 // the /health-style JSON serializer (Failsafe.json) - all pure (zero heap, a fixed-size
 // static registry, no hardware). Every call takes the clock as args.now, the same
-// host-testable surface test/test_failsafe/test_failsafe.cpp exercises, so nothing here depends on
+// host-testable surface test/test_failsafe/test_failsafe.cpp exercises. Thus nothing here depends on
 // a real millis() tick. Worked example match: a pure protocol/data-structure codec with no hardware
-// involved, so every call here exercises the real production code path (contrast with
+// involved. Thus every call here exercises the real production code path (contrast with
 // performance_benching/device/ads1115, a peripheral driver where the bus transaction itself is stubbed); out of
-// scope: Failsafe.on_breach, a one-time install rather than a hot path.
+// scope: Failsafe.on_breach, a one-time install and not a hot path.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/failsafe -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/core/failsafe/failsafe.h"
 
@@ -86,7 +90,7 @@ void dbench_run(void)
     }
 
     // Size the JSON buffer once up front (8 armed entries; digit widths are stable across the
-    // repeating loop below, so this length stays accurate for every DBENCH_BULK pass).
+    // repeating loop below. Thus this length stays accurate for every DBENCH_BULK pass).
     static char json[1024];
     size_t json_len = (size_t)failsafe_json(5000, json, sizeof(json));
 
@@ -105,7 +109,7 @@ void dbench_run(void)
         DBENCH_OP("Failsafe.feed", 200000, sinkf = failsafe_feed(0, 1700));
 
         // Full-registry evaluation (PROTOCORE_FAILSAFE_MAX_LIFELINES=8 lines); now=100000 keeps every
-        // lifeline solidly overdue without wraparound, so this exercises the fire-once-per-episode
+        // lifeline solidly overdue without wraparound. Thus this exercises the fire-once-per-episode
         // path (first call in the loop fires id 0's callback since feed_at above just cleared its
         // breach; the remaining iterations hit the already-breached fast path).
         DBENCH_OP("Failsafe.check", 50000, sinkm += failsafe_check(100000));

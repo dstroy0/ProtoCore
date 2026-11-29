@@ -6,11 +6,11 @@
  * @brief Layer 4 UDP, the receiving side: bound ports, their receive rings, and the drain.
  *
  * One slot per bound port, and one receive ring per slot. The stack's receive trampoline is its
- * sole producer; poll() is its sole consumer and calls the handler once per datagram, so the
+ * sole producer; poll() is its sole consumer and calls the handler once per datagram. Thus the
  * handler runs in the task that calls poll(), not in the stack's thread.
  *
  * The ring carries framed entries: address, port, and length ahead of the payload. A frame is
- * published once, whole, so the consumer never observes a partial one, and a datagram that does not
+ * published once, whole. Thus the consumer never observes a partial one, and a datagram that does not
  * fit the free space is dropped at the trampoline.
  *
  * Sending is not queued. reply() and sendto() carry the caller's buffer to the wire inside one
@@ -56,7 +56,7 @@ typedef struct
 {
     protocore_udp_handler handler; ///< what a received datagram is delivered to
     void *handler_ctx;             ///< the opaque context that handler is given back
-    const char *group_ip;          ///< the IPv4 group to join, as text
+    const char *group_ip;          ///< the group to join, as text: an IPv4 group joins by IGMP, an IPv6 one by MLD
 } UdpBindArgs;
 
 /** @brief RFC 768 "an operation that allows a datagram to be sent": where it goes and what it carries. */
@@ -99,7 +99,7 @@ typedef struct
  * @var UdpListenerNs::listen
  *                                       bind a port and route its datagrams to a handler
  * @var UdpListenerNs::listen_multicast
- *                                       bind a port and join an IPv4 group on every interface
+ *                                       bind a port and join an IPv4 or IPv6 group on every interface
  * @var UdpListenerNs::leave_multicast
  *                                       leave the group bound on a port and free its slot
  * @var UdpListenerNs::poll
@@ -147,8 +147,8 @@ typedef struct
     void (*const joined_group)(uint8_t *work);
 } UdpListenerNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in UdpListenerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in UdpListenerV, or a region of the borrow at a fixed offset.
 void protocore_udp_listener_listen(uint8_t *work);
 void protocore_udp_listener_listen_multicast(uint8_t *work);
 void protocore_udp_listener_leave_multicast(uint8_t *work);
@@ -159,10 +159,10 @@ void protocore_udp_listener_sendto(uint8_t *work);
 void protocore_udp_listener_close(uint8_t *work);
 void protocore_udp_listener_joined_group(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `UdpListener.listen(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `UdpListener.listen(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const UdpListenerNs UdpListener __attribute__((unused)) = {
     .listen = protocore_udp_listener_listen,
     .listen_multicast = protocore_udp_listener_listen_multicast,
@@ -178,9 +178,9 @@ static const UdpListenerNs UdpListener __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_UDP_LISTENER_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

@@ -9,10 +9,10 @@
  * preceding fields end - RFC 826 puts a 32-bit protocol address at offset 14, RFC 791 puts one at
  * 12 inside a header that itself starts 14 bytes into the frame. Neither is aligned for its width.
  *
- * So a field is assembled from its bytes with shifts and masks rather than read through a cast. A
+ * So a field is assembled from its bytes with shifts and masks and not read through a cast. A
  * cast to a wider type at an odd address is a fault on the parts in the target list that require
  * natural alignment, and a silent penalty on the ones that only prefer it. Byte reads are always
- * aligned, so this is the only form that is correct everywhere and it is what every accessor here
+ * aligned. Thus this is the only form that is correct everywhere and it is what every accessor here
  * compiles to.
  */
 

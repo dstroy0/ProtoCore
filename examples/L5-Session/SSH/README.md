@@ -1,80 +1,83 @@
-# SSH - a zero-heap SSH server
+# SSH - an SSH server with no heap
 
 **Layer:** L5 Session · **Build flags:** `PROTOCORE_ENABLE_SSH`
 
 ## What this example teaches
 
-This stands up a real SSH 2.0 server (RFC 4253/4252/4254) on port 22: it loads
-an RSA host key from NVS, authenticates clients by password and/or public key,
-and echoes channel data back. The crypto runs on the ESP32 hardware accelerator
-and no connection state touches the heap.
+This starts a real SSH 2.0 server (RFC 4253/4252/4254) on port 22. It reads an RSA host key from NVS, and
+does the authentication of each client by password or public key, or both. It sends the channel data back
+to the client. On a part with the hardware crypto flags (`PROTOCORE_HAS_HW_AES`, `_HW_SHA`, `_HW_BIGNUM`),
+the crypto uses the accelerators. No connection state uses the heap.
 
-**Listening on a non-HTTP protocol.** The same `PC` can host other L5
-protocols. You open an SSH listener with `server.listen(port, PROTO_SSH)` and
-then `begin()` (no port argument needed when you have explicitly added
-listeners):
+**Listen on a protocol that is not HTTP.** The same server can have other L5 protocols. Open an SSH
+listener with `listen(port, PROTO_SSH)`, and then call `proto_begin()`:
 
 ```cpp
-server.listen(22, ProtoConn::PROTO_SSH);
-int32_t result = server.begin();
-protocore_ssh_conn_setup();   // one-time wiring of the SSH dispatcher's outbound path (after begin)
+listen(22, PROTO_SSH);
+int32_t result = proto_begin(NULL);
 ```
 
-**The host key lives in NVS, not in RAM.** `protocore_ssh_rsa_load_pubkey()` loads only the
-public half at startup. The private key is read per-signature into a stack buffer
-and wiped, so it is never held in static RAM. You must provision the DER key once
-per device (namespace `ssh_host_key`, key `priv_der`) - see `docs/SSH.md`:
+**The host key is in NVS.** `SshRsa.load_pubkey()` reads the DER key from NVS once, at startup. It reads
+the DER into a borrow from the secure pool, and the release of that borrow sets it to zero. It holds the
+private exponent in the secure pool, and not in a static buffer. Store the DER key one time on each device
+(namespace `ssh_host_key`, key `priv_der`). See `docs/SSH.md`:
 
 ```cpp
-if (protocore_ssh_rsa_load_pubkey() != 0) {
+SshRsa.load_pubkey(protocore_ssh_rsa_span());
+if (SshRsaV.n != 0)
+{
     Serial.println("No SSH host key in NVS - see docs/SSH.md (Host key provisioning)");
     return;
 }
 ```
 
-**Auth via callbacks.** You decide who gets in. A password callback and a
-public-key callback are installed before `begin()`; the server verifies the
-client's signature itself once your pubkey callback accepts the key:
+**Auth through callback functions.** You decide who gets in. Set a password callback and a public key
+callback before `proto_begin()`. The server verifies the signature of the client itself, after your public
+key callback accepts the key:
 
 ```cpp
-protocore_ssh_auth_set_password_cb(ssh_password_auth);  // return true to accept user/pass
-protocore_ssh_auth_set_pubkey_cb(ssh_pubkey_auth);      // return true to accept (user, key blob)
-protocore_ssh_channel_set_data_cb(ssh_on_data);         // bytes from the client
+SshAuthV.cbs.password_cb = ssh_password_auth; // return true to accept user/pass
+SshAuth.set_password_cb(protocore_ssh_auth_span());
+SshAuthV.cbs.pubkey_cb = ssh_pubkey_auth;     // return true to accept (user, key blob)
+SshAuth.set_pubkey_cb(protocore_ssh_auth_span());
+SshConnectionV.data_cb = ssh_on_data;         // bytes from the client
+SshConnection.set_data_cb(protocore_ssh_connection_span());
 ```
 
-**Channel echo.** The data callback receives the channel id the bytes arrived on
-and sends them back with `protocore_ssh_conn_send(slot, channel, data, len)` - the skeleton
-for a remote console. With `PROTOCORE_SSH_MAX_CHANNELS > 1` the client can open several
-channels over one connection and each is tagged by id.
+**Channel echo.** The data callback receives the id of the channel that the bytes arrived on. It sends
+them back with `SshConnection.channel_send_data()`. That is the base of a remote console. With
+`PROTOCORE_SSH_MAX_CHANNELS > 1`, the client can open several channels over one connection, and each
+channel has its id.
 
-**TCP port forwarding (`ssh -L`).** Define `PROTOCORE_SSH_PORT_FORWARD` (and give it
-channel + client-pool room) to let the board act as a local-forward tunnel: when a
-client opens a `direct-tcpip` channel, the `ssh_forward` owner opens the outbound
-TCP connection through the client transport and bridges bytes both ways. It is
-opt-in twice over - compiled out by default, and inert until you call
-`protocore_ssh_forward_begin()` - because any authenticated client could otherwise make the
-board connect anywhere (an open proxy). Restrict the reachable targets with a
-policy callback:
+**TCP port forwarding (`ssh -L`, `ssh -R`).** Define `PROTOCORE_SSH_PORT_FORWARD`, and give it space in
+the channel pool and the client pool. Then the board can be a tunnel. When a client opens a `direct-tcpip`
+channel, the `ssh_forward` owner opens the outbound TCP connection through the client transport. It then
+sends the bytes in the two directions.
+
+Two steps turn it on. The build has no forward code by default, and the code does nothing until you call
+`SshForward.begin()`. Else each authenticated client could make the board connect to each
+host, as an open proxy. Put a limit on the targets with a policy callback:
 
 ```cpp
-static bool protocore_ssh_forward_policy(const char *host, uint16_t port) {
-    return port == 80 || port == 443;   // allow only outbound web
+static bool protocore_ssh_forward_policy(const char *host, uint16_t port)
+{
+    return port == 80 || port == 443; // allow only outbound web
 }
-protocore_ssh_forward_set_policy_cb(protocore_ssh_forward_policy);
-protocore_ssh_forward_begin();                     // after protocore_ssh_conn_setup()
+SshConnectionV.forward_policy_cb = protocore_ssh_forward_policy;
+SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
+SshForward.begin(NULL);
 ```
 
-Then `ssh -L 8080:example.com:80 admin@<ip>` and `curl localhost:8080` reaches
-`example.com` through the board.
+Then `ssh -L 8080:example.com:80 admin@<ip>` and `curl localhost:8080` get to `example.com` through the
+board.
 
-**Hardening.** Define `PROTOCORE_SSH_ALLOW_PASSWORD 0` to compile password auth out
-entirely (publickey-only), and failed attempts are bounded by
-`SSH_MAX_AUTH_ATTEMPTS`. Use a constant-time compare and real credential storage
-in production - the demo's `strcmp` is illustrative only.
+**Hardening.** Define `PROTOCORE_SSH_ALLOW_PASSWORD 0` to remove password auth from the build (public key
+only). `SSH_MAX_AUTH_ATTEMPTS` is the limit of failed attempts. In production, use a constant time compare
+and real credential storage. The `strcmp` of this example only shows the shape.
 
 ## Build and run
 
-`PROTOCORE_ENABLE_SSH` must reach the library build, so pass it as a build flag:
+`PROTOCORE_ENABLE_SSH` must reach the library build. Thus pass it as a build flag:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
@@ -102,12 +105,39 @@ curl http://localhost:8080/             # reaches example.com:80 through the boa
 
 ## Annotated source
 
-The complete sketch ([SSH.ino](SSH.ino)), reproduced verbatim with added
-explanatory comments:
+The complete sketch ([`SSH.ino`](SSH.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file SSH.ino
+ * @brief SSH server example: host key from NVS, auth callbacks, channel echo.
+ *
+ * Demonstrates the SSH server stack (RFC 4253/4252/4254):
+ *   - Enabling SSH (PROTOCORE_ENABLE_SSH) and listening on ProtoConn::PROTO_SSH
+ *   - Loading the RSA-2048 host key from NVS (see docs/SSH.md "Host key
+ *     provisioning" - you must store a DER key under namespace "ssh_host_key",
+ *     key "priv_der" once per device before this runs)
+ *   - Password auth (protocore_ssh_auth_set_password_cb) and publickey auth
+ *     (protocore_ssh_auth_set_pubkey_cb)
+ *   - A channel data callback that echoes received bytes back to the client
+ *     with protocore_ssh_conn_send()
+ *   - Optional TCP port forwarding via the ssh_forward owner, gated by
+ *     PROTOCORE_SSH_PORT_FORWARD (off here; see the block below to enable it):
+ *     local (ssh -L, outbound) AND remote (ssh -R, a listener on the device that
+ *     tunnels back to the client) - protocore_ssh_forward_begin() enables both.
+ *
+ * Hardening: define PROTOCORE_SSH_ALLOW_PASSWORD 0 to compile password auth out and
+ * accept publickey only. Failed attempts are bounded by SSH_MAX_AUTH_ATTEMPTS.
+ *
+ * Connect with:  ssh -p 22 admin@<ip>      (password below)
+ * Then type; the server echoes each line back over the channel.
+ * ssh -L (local):   ssh -L 8080:example.com:80 admin@<ip>   then curl localhost:8080
+ * ssh -R (remote):  ssh -R 8080:localhost:9000 admin@<ip>   then a connection to
+ *                   <ip>:8080 tunnels back to your local :9000.
+ */
 
 // Enable the SSH stack for this sketch (overrides the default-off config).
 #define PROTOCORE_ENABLE_SSH 1
@@ -122,16 +152,13 @@ explanatory comments:
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
-#include "network_drivers/presentation/ssh/auth/ssh_auth.h"    // protocore_ssh_auth_set_*_cb
-#include "network_drivers/presentation/ssh/connection/ssh_channel.h" // protocore_ssh_channel_set_data_cb
-#include "network_drivers/presentation/ssh/connection/ssh_conn.h"    // protocore_ssh_conn_send / protocore_ssh_conn_setup
-#include "network_drivers/presentation/ssh/connection/ssh_forward.h" // protocore_ssh_forward_begin (ssh -L)
-#include "network_drivers/tls/ssh_rsa.h"     // protocore_ssh_rsa_load_pubkey
+#include "network_drivers/presentation/ssh/auth/auth.h"
+#include "network_drivers/presentation/ssh/connection/connection.h"
+#include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 // --- Authentication callbacks ----------------------------------------------
 
@@ -157,12 +184,17 @@ static bool ssh_pubkey_auth(const char *user, const uint8_t *blob, size_t blob_l
 
 static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
 {
-    protocore_ssh_conn_send(slot, channel, data, len); // echo
+    SshConnectionV.chan.slot = slot; // echo back on the same channel
+    SshConnectionV.chan.channel = channel;
+    SshConnectionV.chan.data = data;
+    SshConnectionV.chan.len = len;
+    SshConnection.channel_send_data(protocore_ssh_connection_span());
 }
 
 #if PROTOCORE_SSH_PORT_FORWARD
-// Forward policy: which ssh -L targets are allowed (else an open proxy for any
-// authenticated client). Return true to permit a target.
+// --- Forward policy: which ssh -L targets are allowed --------------------------
+// Any authenticated client can otherwise ask the board to connect anywhere (an
+// open proxy). Return true to permit a target; restrict it to what you intend.
 static bool protocore_ssh_forward_policy(const char *host, uint16_t port)
 {
     return port == 80 || port == 443; // demo: allow only outbound web
@@ -183,39 +215,44 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    // Load the RSA host key's public half from NVS (the private key is read
-    // per-signature into a stack buffer and wiped; never held in static RAM).
-    if (protocore_ssh_rsa_load_pubkey() != 0)
+    // Load the RSA host key from NVS once. The DER goes into a borrow from the secure pool, and the
+    // release sets it to zero. The private exponent stays in the secure pool.
+    SshRsa.load_pubkey(protocore_ssh_rsa_span());
+    if (SshRsaV.n != 0)
     {
         Serial.println("No SSH host key in NVS - see docs/SSH.md (Host key provisioning)");
         return;
     }
 
     // Install SSH callbacks before begin().
-    protocore_ssh_auth_set_password_cb(ssh_password_auth);
-    protocore_ssh_auth_set_pubkey_cb(ssh_pubkey_auth);
-    protocore_ssh_channel_set_data_cb(ssh_on_data);
+    SshAuthV.cbs.password_cb = ssh_password_auth;
+    SshAuth.set_password_cb(protocore_ssh_auth_span());
+    SshAuthV.cbs.pubkey_cb = ssh_pubkey_auth;
+    SshAuth.set_pubkey_cb(protocore_ssh_auth_span());
+    SshConnectionV.data_cb = ssh_on_data;
+    SshConnection.set_data_cb(protocore_ssh_connection_span());
 
     // Listen for SSH on port 22 (and, optionally, HTTP on 80 alongside it).
-    server.listen(22, ProtoConn::PROTO_SSH);
-    int32_t result = server.begin();
+    listen(22, PROTO_SSH);
+    int32_t result = proto_begin(NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
         return;
     }
 
-    // One-time wiring of the SSH dispatcher's outbound path. Call after begin().
-    protocore_ssh_conn_setup();
-
 #if PROTOCORE_SSH_PORT_FORWARD
-    // Enable ssh -L forwarding (opt-in; nothing is forwarded until this runs).
-    protocore_ssh_forward_set_policy_cb(protocore_ssh_forward_policy);
-    protocore_ssh_forward_begin();
-    Serial.println("SSH port forwarding enabled (ssh -L to ports 80/443)");
+    // Enable forwarding (opt-in; nothing is forwarded until this runs). This turns on
+    // BOTH local (ssh -L, gated by the policy below) and remote (ssh -R, a listener the
+    // client asks the device to open). For ssh -R also raise PROTOCORE_SSH_MAX_CHANNELS and,
+    // if you expect concurrent tunnels, PROTOCORE_SSH_RFWD_MAX / PROTOCORE_SSH_RFWD_BRIDGE_MAX.
+    SshConnectionV.forward_policy_cb = protocore_ssh_forward_policy;
+    SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
+    SshForward.begin(NULL);
+    Serial.println("SSH port forwarding enabled (ssh -L to 80/443; ssh -R listeners)");
 #endif
 
     Serial.println("SSH server started on port 22");
@@ -223,8 +260,8 @@ void setup()
 
 void loop()
 {
-    // Drives accept/rx for every listener, including the PROTO_SSH handshake,
+    // Drives accept/rx for every listener, including the ProtoConn::PROTO_SSH handshake,
     // user-auth, and channel data pumping.
-    server.handle();
+    handle();
 }
 ```

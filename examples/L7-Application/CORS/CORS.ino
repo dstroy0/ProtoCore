@@ -6,7 +6,7 @@
  * @brief Cross-Origin Resource Sharing headers via set_cors().
  *
  * set_cors(origin) builds an Access-Control-Allow-* block once and injects it
- * into every response (and answers CORS preflight OPTIONS requests), so a web
+ * into every response (and answers CORS preflight OPTIONS requests). Thus a web
  * app served from another origin can call this device's JSON API from the
  * browser. Use a specific origin in production rather than "*".
  *

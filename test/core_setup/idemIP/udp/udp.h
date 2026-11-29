@@ -42,8 +42,8 @@ EMBED_BEGIN_DECLS
  * @brief RFC 768: "If the computed checksum is zero, it is transmitted as all ones (the equivalent
  * in one's complement arithmetic)."
  *
- * Zero already means "no checksum", so a real result of zero is sent as its other representation
- * rather than being mistaken for an absent one.
+ * Zero already means "no checksum". Thus a real result of zero is sent as its other representation
+ * and not being mistaken for an absent one.
  */
 #define IDEMIP_UDP_CKSUM_ZERO_AS 0xFFFFu
 
@@ -78,7 +78,7 @@ EMBED_INLINE uint16_t idemip_udp_cksum(const uint8_t *h)
  * destination address, the protocol, and the UDP length. This information gives protection against
  * misrouted datagrams." It is a zero octet, the protocol, and the length, after the two addresses.
  *
- * Not part of the datagram. It is summed, never sent, so this accumulates into a running sum the
+ * Not part of the datagram. It is summed, never sent. Thus this accumulates into a running sum the
  * caller then carries over the header and data.
  */
 EMBED_INLINE uint32_t idemip_udp_pseudo_accum(uint32_t sum, uint32_t src, uint32_t dst, uint16_t udp_len)

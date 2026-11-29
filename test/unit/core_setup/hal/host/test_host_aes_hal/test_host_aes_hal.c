@@ -3,17 +3,17 @@
 //
 // Host tests for the AES accelerator's host arm (test/core_setup/hal/host/host_aes_hal.h).
 //
-// This arm stands in for a peripheral, so what is asserted is that it answers with the bytes the
+// This arm stands in for a peripheral. Thus what is asserted is that it answers with the bytes the
 // peripheral would: the FIPS 197 appendix C ECB vectors, at all three key lengths. Every mode built
 // on the block - CTR, GCM's GCTR, CCM's CBC-MAC, CMAC's subkeys - is software above this and is
 // tested in its own suite.
 //
-// The key bank is state the peripheral holds across blocks, so the ordering cases matter as much as
+// The key bank is state the peripheral holds across blocks. Thus the ordering cases matter as much as
 // the vectors: a block encrypt before any key load must not answer with something a caller could
-// mistake for ciphertext, and a second setkey must replace the first rather than accumulate.
+// mistake for ciphertext, and a second setkey must replace the first and not accumulate.
 
 #include "test/core_setup/hal/host/host_aes_hal.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -72,7 +72,7 @@ void test_aes256_fips197_c3(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 16);
 }
 
-// The key bank persists across blocks, so a second block under one setkey must repeat the first.
+// The key bank persists across blocks. Thus a second block under one setkey must repeat the first.
 void test_key_persists_across_blocks(void)
 {
     static const uint8_t KEY[16] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
@@ -115,7 +115,7 @@ void test_in_and_out_may_alias(void)
     static const uint8_t WANT[16] = {0x69, 0xc4, 0xe0, 0xd8, 0x6a, 0x7b, 0x04, 0x30,
                                      0xd8, 0xcd, 0xb7, 0x80, 0x70, 0xb4, 0xc5, 0x5a};
     uint8_t buf[16];
-    memcpy(buf, PT, 16);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (PT), .bytes = (16));
     protocore_aes_hw_acquire();
     protocore_aes_hw_setkey(KEY, 16u);
     protocore_aes_hw_block(buf, buf);
@@ -124,12 +124,12 @@ void test_in_and_out_may_alias(void)
 }
 
 // A key length the cipher does not have must leave the bank unkeyed, and a block under an unkeyed
-// bank must answer zero rather than something a caller could mistake for ciphertext.
+// bank must answer zero and not something a caller could mistake for ciphertext.
 void test_bad_key_length_leaves_the_bank_unkeyed(void)
 {
     static const uint8_t KEY[20] = {0};
     uint8_t got[16];
-    memset(got, 0xA5, sizeof(got));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (uint8_t)(0xA5), .bytes = (sizeof(got)));
     protocore_aes_hw_acquire();
     protocore_aes_hw_setkey(KEY, 20u);
     protocore_aes_hw_block(PT, got);

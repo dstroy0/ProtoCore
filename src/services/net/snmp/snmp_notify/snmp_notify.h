@@ -12,11 +12,11 @@
  * the same two mandatory first variable-bindings: sysUpTime.0 and snmpTrapOID.0 (RFC 3418 sec 2),
  * followed by whatever bindings the caller adds. The two differ in confirmation, not in shape: a
  * trap is unacknowledged, while an InformRequest-PDU is answered by a Response-PDU that echoes its
- * request-id, so its sender owns the retransmission.
+ * request-id. Thus its sender owns the retransmission.
  *
  * RFC 3417 sec 3.2 suggests notification receivers listen on UDP port 162.
  *
- * The build calls are pure: message octets in a caller buffer, no socket and no clock, so they are
+ * The build calls are pure: message octets in a caller buffer, no socket and no clock. Thus they are
  * unit-tested with no network stack under them. The send calls add the address parse and the
  * datagram. SNMPv3 USM notifications are the v3 layer's, reached through ::SnmpV3.
  *
@@ -132,17 +132,17 @@ typedef struct
     void (*const inform_v2c)(uint8_t *work);
 } SnmpNotifyNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SnmpNotifyV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SnmpNotifyV, or a region of the borrow at a fixed offset.
 void protocore_snmp_notify_build_pdu(const uint8_t *work);
 void protocore_snmp_notify_build_v2c(const uint8_t *work);
 void protocore_snmp_notify_trap_v2c(uint8_t *work);
 void protocore_snmp_notify_inform_v2c(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SnmpNotify.build_pdu(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SnmpNotify.build_pdu(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SnmpNotifyNs SnmpNotify __attribute__((unused)) = {
     .build_pdu = protocore_snmp_notify_build_pdu,
     .build_v2c = protocore_snmp_notify_build_v2c,
@@ -153,9 +153,9 @@ static const SnmpNotifyNs SnmpNotify __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_SNMP_NOTIFY_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

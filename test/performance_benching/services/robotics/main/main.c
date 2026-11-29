@@ -6,6 +6,7 @@
 // address space. Pure model-walk over an in-RAM device system; the OPC UA transport is elsewhere.
 //
 // Build/flash:  idf.py -C test/performance_benching/robotics -t upload --upload-port COM7
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/opcua/models/robotics/robotics.h"
 #include "services/opcua/opcua.h"
@@ -18,7 +19,7 @@ static RoboticsMotionDeviceSystem g_mds;
 
 void dbench_run(void)
 {
-    memset(&g_mds, 0, sizeof(g_mds));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mds), .val = (uint8_t)(0), .bytes = (sizeof(g_mds)));
     g_mds.name = "Robot-1";
     g_mds.device.manufacturer = "Acme Robotics";
     g_mds.device.model = "AR-6";

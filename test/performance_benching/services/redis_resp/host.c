@@ -1,20 +1,24 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the Redis RESP2/RESP3 codec: Resp.encode_command (the device builds an
-// outbound command) and Resp.parse_reply (the device decodes a server reply - the untrusted-input hot op).
-// Both are pure (no sockets, no heap), so they link standalone. The device number comes from the rig
-// /bench endpoint; this host ns/op + MB/s is a relative baseline. Build + run:
+// Host-side microbenchmark for the Redis RESP2/RESP3 codec. It covers Resp.encode_command, where the device builds an
+// outbound command. It also covers Resp.parse_reply, where the device decodes a server reply (the untrusted-input hot
+// op). Both are pure (no sockets, no heap). Thus they link standalone. The device number comes from the rig /bench
+// endpoint; this host ns/op + MB/s is a relative baseline.
+//
+// Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_REDIS=1 test/performance_benching/services/redis_resp/host.c
 //   src/services/iot/redis_resp/redis_resp.c -o /tmp/br && /tmp/br
+// ```
 
 #define PROTOCORE_ENABLE_REDIS 1
 #include "services/iot/redis_resp/redis_resp.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t redis_resp_work[16]; // the borrow an entry takes; Resp never reads it
 

@@ -75,7 +75,7 @@ def main() -> int:
     flags = set(re.findall(r"#\s*(?:define|ifndef)\s+(PROTOCORE_ENABLE_[A-Z0-9_]+)", cfg))
 
     # Group by the SAME taxonomy the configurator and FEATURES.md use - OSI layer for
-    # non-application features, functional category for L7 - rather than by src/
+    # non-application features, functional category for L7 - and not by src/
     # directory. The directories are a code layout. The taxonomy is how the project
     # talks about its features everywhere else, and two competing groupings would be
     # a worse answer than either alone. Bridged flag -> feature name -> group.
@@ -101,7 +101,7 @@ def main() -> int:
             text = "".join(read(os.path.join(d, f)) for f in sorted(os.listdir(d)))
             # Signatures come from the module's own HEADERS only. Scanning .cpp too
             # picked up call SITES with real arguments (protocore_presence_core_init(c, ...))
-            # and, for I2C parts, the shared protocore_i2c_begin() bus call rather than the
+            # and, for I2C parts, the shared protocore_i2c_begin() bus call and not the
             # module's own entry point.
             hdrs = "".join(read(os.path.join(d, f)) for f in sorted(os.listdir(d)) if f.endswith(".h"))
             # A bring-up call, not a frame builder: `protocore_canopen_build_sdo_download_init`
@@ -128,7 +128,7 @@ def main() -> int:
             # A directory is NOT one feature. `gnss/` holds ntrip_caster + rtcm3 +
             # gnss_survey, and `ntp_service/` is gated by PROTOCORE_ENABLE_NTP. So take the
             # flags the module's own sources actually reference and prefer one the
-            # taxonomy knows, rather than assuming PROTOCORE_ENABLE_<DIRNAME>.
+            # taxonomy knows, and not assuming PROTOCORE_ENABLE_<DIRNAME>.
             guess = f"PROTOCORE_ENABLE_{mod.upper()}"
             used = sorted(set(re.findall(r"\bPROTOCORE_ENABLE_[A-Z0-9_]+\b", text)))
             cands = (
@@ -139,9 +139,9 @@ def main() -> int:
             flag = cands[0] if cands else (guess if guess in flags else "")
             group = flag_to_group.get(flag)
             if group is None:
-                # FEATURES.md is the source of truth for the feature grid, so a module
+                # FEATURES.md is the source of truth for the feature grid. Thus a module
                 # that cannot be placed means its entry there is absent or malformed.
-                # Report it rather than hiding it behind a directory-name fallback.
+                # Report it and not hiding it behind a directory-name fallback.
                 unplaced.append((f"{parent}/{grp}/{mod}", flag or f"(no PROTOCORE_ENABLE_* found; expected {guess})"))
                 group = grp.replace("_", " ")
             rows.append((group, mod, classify(text, sig), sig, flag))
@@ -154,9 +154,10 @@ def main() -> int:
     out = []
     out.extend(
         [
-            f"**{len(rows)} modules** attach to something physical. Every one takes its wiring **through the API** -",
-            "an I2C address, explicit pins, or a caller-supplied bus struct - so the library never dictates a",
-            "pinout and none is documented here. Pure codecs have no bring-up call at all: you own the link.",
+            f"**{len(rows)} modules** attach to something physical. Each one takes its connections **through the",
+            "API**: an I2C address, explicit pins, or a bus structure that the caller gives. Thus the library never",
+            "sets a pin map, and this document gives none. A pure codec has no start call at all, and you own the",
+            "link.",
             "",
         ]
     )

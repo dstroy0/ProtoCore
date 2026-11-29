@@ -4,7 +4,7 @@
 // Render the mock's UDP send log as a libpcap capture.
 //
 // protocore_net_host.h records what the core handed to the stack: destination, ports, TOS, payload. That
-// is a datagram without its headers, so this file synthesizes the IPv4 or IPv6 header and the UDP
+// is a datagram without its headers. Thus this file synthesizes the IPv4 or IPv6 header and the UDP
 // header around each one and frames the result with shared/pcap/pcap.h at DLT_RAW, whose
 // records start at the IP header. What comes out is a .pcap Wireshark opens and a test parses.
 //
@@ -14,7 +14,7 @@
 //
 // The source address is 0.0.0.0 / :: because the mock has no interface address to claim.
 //
-// test/ is exempt from the src/ style rules, so this reads as plain host C.
+// test/ is exempt from the src/ style rules. Thus this reads as plain host C.
 
 #ifndef PROTOCORE_PROTOCORE_NET_PCAP_H
 #define PROTOCORE_PROTOCORE_NET_PCAP_H
@@ -22,7 +22,7 @@
 #include "protocore_config.h" // must be complete before pcap.h is reached
 #include "shared/pcap/pcap.h" // PROTOCORE_DLT_RAW, the global and record headers
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include "protocore_net_host.h" // the log this renders
 
@@ -93,7 +93,7 @@ static inline size_t protocore_net_pcap_packet(const protocore_net_host_dgram *d
     {
         return 0;
     }
-    memset(out, 0, total);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (total));
 
     const uint8_t *src = out + (v6 ? 8 : 12); // the zeroed source, for the pseudo-header
     if (v6)
@@ -103,7 +103,7 @@ static inline size_t protocore_net_pcap_packet(const protocore_net_host_dgram *d
         protocore_net_pcap_put16(out + 4, (uint16_t)udp_len);
         out[6] = PROTOCORE_NET_PCAP_PROTO_UDP;
         out[7] = PROTOCORE_NET_PCAP_TTL;
-        memcpy(out + 24, d->addr, 16);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 24), .src = (d->addr), .bytes = (16));
     }
     else
     {
@@ -112,7 +112,7 @@ static inline size_t protocore_net_pcap_packet(const protocore_net_host_dgram *d
         protocore_net_pcap_put16(out + 2, (uint16_t)total);
         out[8] = PROTOCORE_NET_PCAP_TTL;
         out[9] = PROTOCORE_NET_PCAP_PROTO_UDP;
-        memcpy(out + 16, d->addr, 4);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 16), .src = (d->addr), .bytes = (4));
         protocore_net_pcap_put16(out + 10,
                                  protocore_net_pcap_fold(protocore_net_pcap_sum(0, out, PROTOCORE_NET_PCAP_IP4_HDR)));
     }
@@ -121,7 +121,7 @@ static inline size_t protocore_net_pcap_packet(const protocore_net_host_dgram *d
     protocore_net_pcap_put16(udp + 0, d->src_port);
     protocore_net_pcap_put16(udp + 2, d->dst_port);
     protocore_net_pcap_put16(udp + 4, (uint16_t)udp_len);
-    memcpy(udp + PROTOCORE_NET_PCAP_UDP_HDR, d->data, d->len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (udp + PROTOCORE_NET_PCAP_UDP_HDR), .src = (d->data), .bytes = (d->len));
 
     size_t addr_len = v6 ? 16u : 4u;
     uint32_t acc = protocore_net_pcap_sum(0, src, addr_len);

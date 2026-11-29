@@ -7,7 +7,7 @@
  *
  * IEEE 2030.5 (SEP 2.0) is the RESTful smart-grid protocol: a device is a set of HTTP resources encoded
  * as XML in the `urn:ieee:std:2030.5:ns` namespace. This builds the core resource documents into a
- * caller buffer, so the web server is a 2030.5 server / client over the existing HTTP stack:
+ * caller buffer. Thus the web server is a 2030.5 server / client over the existing HTTP stack:
  *
  *  - **DeviceCapability** - the root: hrefs to the function-set list resources the device offers.
  *  - **EndDevice** - a device registration (its sFDI/lFDI identity).

@@ -7,12 +7,12 @@ on the rig) and serves the same routes over the encrypted channel. This peer use
 run a genuine TLS handshake against it and asserts the server side works end to end:
 
   1. the TLS handshake completes (ClientHello -> ... -> Finished) against the device's cert
-  2. a modern protocol is negotiated (TLS 1.2 or 1.3) with a real cipher suite
+  2. the two ends agree on a modern protocol (TLS 1.2 or 1.3) with a real cipher suite
   3. the leaf certificate is the device's (CN=esp32-pc)
   4. an HTTP GET over the encrypted record returns 200 (the request rode inside TLS, not plaintext)
 
-The device cert is self-signed (a throwaway ECDSA P-256), so verification is disabled - the check is that
-the handshake + encrypted request/response cycle works, not the PKI trust chain.
+The device signs its own cert (a throwaway ECDSA P-256). Thus the peer does not verify it, and the check is that the
+handshake and the encrypted request/response cycle work. The check is not the PKI trust chain.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def run(args) -> bool:
         pr.check("modern protocol negotiated (TLS 1.2/1.3)", version in ("TLSv1.2", "TLSv1.3"), str(version))
         pr.check("a real cipher suite was chosen", bool(cipher and cipher[2] and cipher[2] >= 128), str(cipher))
 
-        # The device cert (self-signed) - getpeercert() returns {} with CERT_NONE, so read the DER + parse CN.
+        # The device cert (self-signed) - getpeercert() returns {} with CERT_NONE. Thus read the DER + parse CN.
         der = tls.getpeercert(binary_form=True)
         pr.check("device presented a certificate", bool(der), f"{len(der) if der else 0}B DER")
         if der:

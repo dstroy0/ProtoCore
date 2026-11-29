@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """SMB2 client interop: drive the device as an SMB2 client against a real samba (stdlib + smbclient).
 
-Role: the *device is the client*. This peer needs a real SMB2 server reachable on the LAN (e.g. the RPi
-test samba, dperson/samba, share `programs`, user `cnc`). It first reads the target file with a genuine
-third-party SMB client (`smbclient`) to get the authoritative bytes, then triggers the device (via the
-rig's GET /smb/probe route) to run the full SMB2 dialogue - NEGOTIATE -> NTLMv2 SESSION_SETUP ->
-TREE_CONNECT -> CREATE -> READ -> CLOSE - and confirms the device read the *same content* (FNV-1a match).
-That closes the loop: the device's SMB2 + NTLMv2 + SPNEGO wire encoders/parsers interoperate with a real
-Windows-compatible server, byte-for-byte.
+Role: the *device is the client*. This peer needs a real SMB2 server on the LAN, such as the RPi test samba
+(dperson/samba, share `programs`, user `cnc`). First, it reads the target file with a real third-party SMB client
+(`smbclient`) to get the true bytes. Then, through the GET /smb/probe route of the rig, it tells the device to run the
+full SMB2 dialogue. The dialogue is NEGOTIATE -> NTLMv2 SESSION_SETUP -> TREE_CONNECT -> CREATE -> READ -> CLOSE.
+
+The peer confirms that the device read the *same content* (FNV-1a match). That closes the loop. The SMB2, NTLMv2 and
+SPNEGO wire encoders and parsers of the device work byte for byte with a real Windows server.
 
   1. smbclient reads //server/share/path  -> authoritative bytes + FNV
   2. trigger GET /smb/probe on the device  -> {connected, open, read, size, fnv, close}

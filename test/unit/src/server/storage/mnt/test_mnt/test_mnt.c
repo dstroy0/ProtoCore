@@ -1,10 +1,12 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "numeros_scribo/numeros_scribo.h"
 #include "server/storage/filesystem/filesystem.h"
 #include "server/storage/mnt_ram/mnt_ram.h"
-#include <stdio.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -33,7 +35,7 @@ void test_write_then_read_file()
     Fs.path.dir = "/a.txt";
     Fs.path.name = "";
     Fs.io.wbuf = msg;
-    Fs.io.n = strlen(msg);
+    Fs.io.n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX);
     Fs.write_file(protocore_filesystem_span());
     TEST_ASSERT_TRUE(Fs.ok);
     Fs.path.root = s_root;
@@ -45,7 +47,7 @@ void test_write_then_read_file()
     Fs.path.dir = "/a.txt";
     Fs.path.name = "";
     Fs.size(protocore_filesystem_span());
-    TEST_ASSERT_EQUAL_INT32((long)strlen(msg), Fs.len);
+    TEST_ASSERT_EQUAL_INT32((long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX), Fs.len);
 
     char buf[32];
     Fs.path.root = s_root;
@@ -55,7 +57,7 @@ void test_write_then_read_file()
     Fs.io.n = sizeof(buf);
     Fs.read_file(protocore_filesystem_span());
     long n = Fs.len;
-    TEST_ASSERT_EQUAL_INT32((long)strlen(msg), n);
+    TEST_ASSERT_EQUAL_INT32((long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX), n);
     buf[n] = '\0';
     TEST_ASSERT_EQUAL_STRING(msg, buf);
 }
@@ -350,7 +352,7 @@ void test_file_full_is_bounded()
     int h = Fs.i32;
     TEST_ASSERT_TRUE(h >= 0);
     static uint8_t chunk[256];
-    memset(chunk, 'x', sizeof(chunk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (uint8_t)('x'), .bytes = (sizeof(chunk)));
     size_t written = 0;
     for (int i = 0; i < 100; i++)
     {
@@ -381,7 +383,7 @@ void test_file_pool_exhaustion()
     char name[16];
     for (int i = 0; i < PROTOCORE_MNT_RAM_FILES; i++)
     {
-        snprintf(name, sizeof(name), "/f%d", i);
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(name), .cap = (size_t)(sizeof(name)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/f") - 1u), "/f"}, MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         Fs.path.root = s_root;
         Fs.path.dir = name;
         Fs.path.name = "";
@@ -652,7 +654,7 @@ void test_rename_argument_guards()
     Fs.write_file(protocore_filesystem_span());
     TEST_ASSERT_TRUE(Fs.ok);
     char longname[PROTOCORE_MNT_NAME_MAX + 8];
-    memset(longname, 'a', sizeof(longname) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (uint8_t)('a'), .bytes = (sizeof(longname) - 1));
     longname[sizeof(longname) - 1] = '\0';
     Fs.path.root = s_root;
     Fs.path.dir = NULL;
@@ -783,7 +785,7 @@ void test_read_file_handle_exhaustion()
 void test_write_file_larger_than_capacity()
 {
     static uint8_t big[PROTOCORE_MNT_RAM_FILE_SIZE + 16];
-    memset(big, 'z', sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('z'), .bytes = (sizeof(big)));
     Fs.path.root = s_root;
     Fs.path.dir = "/cap";
     Fs.path.name = "";
@@ -1292,7 +1294,7 @@ void test_status_separates_the_reasons()
 
     Fs.clear(protocore_filesystem_span());
     static uint8_t big[PROTOCORE_MNT_RAM_FILE_SIZE + 16];
-    memset(big, 'z', sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('z'), .bytes = (sizeof(big)));
     Fs.path.root = s_root;
     Fs.path.dir = "/toobig";
     Fs.path.name = "";

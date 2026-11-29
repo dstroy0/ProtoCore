@@ -9,7 +9,7 @@
  * core-dump save. The failure is nasty because it is quiet: the driver keeps handing back a mounted
  * volume, every write reports an error nobody checks, and the code carries on believing it has
  * storage. What should happen instead is that the medium is declared unusable, stale handles are
- * dropped, and callers are told to stop rather than write into nothing.
+ * dropped, and callers are told to stop and not write into nothing.
  *
  * That is what this owns. One state machine per volume:
  *
@@ -18,14 +18,14 @@
  *     FAULTED --probe interval elapses, remount succeeds-->  READY
  *
  * The threshold matters: a single failed write is not proof a card left (a transient bus error, a
- * full volume), so one error does not tear down a working volume. A run of them is proof enough.
- * Any success resets the run, so intermittent noise never accumulates into a false removal.
+ * full volume). Thus one error does not tear down a working volume. A run of them is proof enough.
+ * Any success resets the run. Thus intermittent noise never accumulates into a false removal.
  *
  * Callers gate on `protocore_hotswap_ready()` and report every filesystem outcome through
- * `protocore_hotswap_io()`. It is deliberately **fail-closed**: while not READY, ready() is false, so a
- * caller that honors it writes nothing rather than writing into a stale mount.
+ * `protocore_hotswap_io()`. It is deliberately **fail-closed**: while not READY, ready() is false. Thus a
+ * caller that honors it writes nothing and not writing into a stale mount.
  *
- * The core is pure and takes an explicit `now`, so the whole state machine is host-testable with a
+ * The core is pure and takes an explicit `now`. Thus the whole state machine is host-testable with a
  * synthetic clock; the device binding is three app callbacks (mount / unmount / optional
  * card-detect), because how a volume is mounted is the application's business, not this owner's.
  *
@@ -42,9 +42,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_HOTSWAP_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_HOTSWAP_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its arena. A
+// caller takes them once, and passes the pointer to every call. This module alone sets their layout, and this
+// file never names it.
 
 /** @brief Where a removable volume currently stands. */
 EMBED_ENUM_BYTE(StorageState,
@@ -74,7 +74,7 @@ typedef void (*protocore_hotswap_unmount)(void *ctx);
 /** @brief Optional card-detect probe. nullptr means "assume present and let the mount decide". */
 typedef embed_bool (*protocore_hotswap_present)(void *ctx);
 
-/** @brief Fired on every state change, so an app can log it or light an LED. */
+/** @brief Fired on every state change. Thus an app can log it or light an LED. */
 typedef void (*protocore_hotswap_event)(StorageState from, StorageState to, void *ctx);
 
 /** @brief What core_init takes: c, fail_threshold, probe_interval_ms, ... */
@@ -106,7 +106,7 @@ typedef struct
 {
     HotswapCore *c;
     embed_bool present; ///< true if a medium appears to be there (card-detect, or "assume yes" without one)
-    embed_bool mounted; ///< true if the mount actually succeeded. Present-but-unmountable stays ABSENT rather than ...
+    embed_bool mounted; ///< true if the mount actually succeeded. Present-but-unmountable stays ABSENT and not ...
     uint32_t now;
 } HotswapCoreProbeArgs;
 
@@ -219,8 +219,8 @@ typedef struct
  * @var HotswapNs::json
  *                       serialize as `{"storage":"ready","mounts":N,"faults":N}` for a ...
  *
- * @c work is PROTOCORE_HOTSWAP_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_HOTSWAP_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
+ * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  */
 typedef struct
 {
@@ -261,8 +261,8 @@ typedef struct
     void (*const json)(uint8_t *work);
 } HotswapNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in HotswapV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in HotswapV, or a region of the borrow at a fixed offset.
 void protocore_hotswap_core_init(const uint8_t *work);
 void protocore_hotswap_core_io(const uint8_t *work);
 void protocore_hotswap_core_due(const uint8_t *work);
@@ -277,10 +277,10 @@ void protocore_hotswap_state(uint8_t *work);
 void protocore_hotswap_state_name(const uint8_t *work);
 void protocore_hotswap_json(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Hotswap.core_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Hotswap.core_init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const HotswapNs Hotswap __attribute__((unused)) = {
     .core_init = protocore_hotswap_core_init,
     .core_io = protocore_hotswap_core_io,
@@ -300,9 +300,9 @@ static const HotswapNs Hotswap __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_HOTSWAP_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

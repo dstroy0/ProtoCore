@@ -1,39 +1,43 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the chunked send-pump framing (docs/FEATURE_PERFORMANCE.md section 3):
-// the per-chunk HTTP/1.1 transfer-coding framing the pump adds around each body piece
-// ("<hexlen>\r\n<body>\r\n", src/server/io/response.c chunk_send_pump). Isolates the framing overhead
-// (the ChunkSource that fills the body is measured elsewhere - file I/O in section 1, template render
-// in the request path). Compares the current snprintf("%x\r\n") size line against a hand-rolled hex
-// writer, since snprintf's format-string parsing dominates such a tiny write. A deterministic host
-// ns/op baseline that complements the on-device ESP32-S3 numbers (the host figure is a fast RPi core,
-// a relative baseline, not the device cost). Build + run:
+// Host-side microbenchmark for the chunked send-pump framing (docs/FEATURE_PERFORMANCE.md section 3). That is the
+// per-chunk HTTP/1.1 `transfer-coding` frame around each body piece ("<hexlen>\r\n<body>\r\n"). The pump adds it in
+// src/server/io/response.c chunk_send_pump. It isolates the framing overhead. Other benches measure the ChunkSource
+// that fills the body: file I/O in section 1, and template render in the request path.
+//
+// It compares the current snprintf("%x\r\n") size line against a hand-rolled hex writer. The parse of the format
+// string dominates such a tiny write. It is a deterministic host ns/op baseline beside the on-device ESP32-S3
+// numbers. The host figure is a fast RPi core, a relative baseline, and not the device cost. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -Itest/performance_benching/common
 //   test/performance_benching/server/send_pump/host.c -o /tmp/sp && /tmp/sp
+// ```
 
+#include "numeros_scribo/numeros_scribo.h"
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #define RESERVE 8
 #define CHUNK 1440 // CHUNK_BUF_SIZE (one TCP MSS)
 
-// The current framing (mirrors response.c chunk_send_pump exactly): snprintf the size line just
-// before the body, set the trailing CRLF. `body` points CHUNK_HDR_RESERVE into a framing buffer.
+// The current framing (mirrors response.c chunk_send_pump exactly): snprintf the size line just before the body, and
+// set the CRLF after it. `body` points CHUNK_HDR_RESERVE into a framing buffer.
 static size_t frame_snprintf(uint8_t *framed, uint8_t *body, size_t n)
 {
     char sz[8];
-    int sn = snprintf(sz, sizeof(sz), "%x\r\n", (unsigned)n);
+    int sn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (size_t)(sizeof(sz)), .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)n))}, .nvals = 1u));
     uint8_t *start = body - sn;
-    memcpy(start, sz, (size_t)sn);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (start), .src = (sz), .bytes = ((size_t)sn));
     body[n] = '\r';
     body[n + 1] = '\n';
     (void)framed;
     return (size_t)sn + n + 2;
 }
 
-// A hand-rolled hex size line: write the hex digits directly (no format-string parse), then CRLF.
+// A hand-rolled hex size line: write the hex digits directly (no parse of a format string), then CRLF.
 static size_t frame_handrolled(uint8_t *framed, uint8_t *body, size_t n)
 {
     char tmp[6];
@@ -72,7 +76,7 @@ int main(void)
 
     static uint8_t framed[RESERVE + CHUNK + 2];
     uint8_t *body = framed + RESERVE;
-    memset(body, 'x', CHUNK);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (uint8_t)('x'), .bytes = (CHUNK));
 
     volatile size_t sink = 0;
     double ns = 0.0;

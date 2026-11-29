@@ -120,10 +120,10 @@ typedef struct
  *
  * A caller sets the members a call takes, invokes it through ::Amqp, and reads the outcome off the
  * same handle. A build reads @c out and writes @c n; a parse reads @c in and writes @c frame,
- * @c payload and @c consumed. @c payload carries a build's payload in and a parse's payload out, so
+ * @c payload and @c consumed. @c payload carries a build's payload in and a parse's payload out. Thus
  * a parse_frame of a METHOD frame hands parse_method its payload with nothing to move.
  *
- * No slot member: the codec holds no rows, so no call names one.
+ * No slot member: the codec holds no rows. Thus no call names one.
  *
  * @var AmqpVars::out
  *                          the buffer a build writes its frame into
@@ -187,8 +187,8 @@ typedef struct
     void (*const parse_method)(const uint8_t *work);
 } AmqpNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in AmqpV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in AmqpV, or a region of the borrow at a fixed offset.
 void protocore_amqp_protocol_header(const uint8_t *work);
 void protocore_amqp_build_frame(const uint8_t *work);
 void protocore_amqp_build_method(const uint8_t *work);
@@ -197,10 +197,10 @@ void protocore_amqp_build_heartbeat(const uint8_t *work);
 void protocore_amqp_parse_frame(const uint8_t *work);
 void protocore_amqp_parse_method(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Amqp.protocol_header(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Amqp.protocol_header(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const AmqpNs Amqp __attribute__((unused)) = {
     .protocol_header = protocore_amqp_protocol_header,
     .build_frame = protocore_amqp_build_frame,

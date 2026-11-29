@@ -6,15 +6,15 @@
  * @brief RFC 5280 certificates: reading one out of the caller's DER (PROTOCORE_ENABLE_X509).
  *
  * A parse is a view, not a copy. Every field this reports is a pointer into the caller's own bytes
- * and a length, so a certificate costs nothing but the struct below and the encoding it points at,
+ * and a length. Thus a certificate costs nothing but the struct below and the encoding it points at,
  * and the encoding has to outlive the view.
  *
  * The TBSCertificate's own bytes are reported too, because that is what the signature covers
- * (sec 4.1.1.2): a verifier hashes exactly those octets, so they are handed back exactly as they
- * arrived rather than re-encoded from the parsed fields.
+ * (sec 4.1.1.2): a verifier hashes exactly those octets. Thus they are handed back exactly as they
+ * arrived and not re-encoded from the parsed fields.
  *
  * This module reads and matches. It verifies nothing: a signature needs the key algorithms, and a
- * chain needs a trust anchor and a clock, so both sit above this. What a certificate SAYS - the
+ * chain needs a trust anchor and a clock. Thus both sit above this. What a certificate SAYS - the
  * algorithm identifiers and @ref X509Cert itself - is crypto/x509/x509_types, because a build
  * that authenticates by raw public key needs those words without needing this parser.
  *
@@ -64,7 +64,7 @@ typedef struct
  *                            a call's true/false outcome
  * @var X509Ns::parse
  *                          read one Certificate (sec 4.1). Refuses anything it cannot represent
- *                          rather than reporting a partial view
+ *                          and not reporting a partial view
  * @var X509Ns::name_match
  *                          whether the certificate speaks for @c match_args.host, by RFC 6125
  *                          sec 6.4: the subjectAltName dNSName entries only, never the subject
@@ -90,15 +90,15 @@ typedef struct
     void (*const name_match)(const uint8_t *work);
 } X509Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in X509V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in X509V, or a region of the borrow at a fixed offset.
 void protocore_x509_parse(uint8_t *work);
 void protocore_x509_name_match(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `X509.parse(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `X509.parse(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const X509Ns X509 __attribute__((unused)) = {
     .parse = protocore_x509_parse,
     .name_match = protocore_x509_name_match,

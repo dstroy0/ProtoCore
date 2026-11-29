@@ -9,10 +9,14 @@
 // standalone HTTP parser. Feeding the request bytes happens once outside the timed loop so the
 // benched call is CloudEvents.read_binary() itself, not the unrelated byte-at-a-time parser.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/cloudevents -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 #include "services/iot/cloudevents/cloudevents.h"

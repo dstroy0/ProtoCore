@@ -7,7 +7,7 @@
  *
  * PREVIEW: the target exists in ESP-IDF `master` but not a stable release yet - re-verify specs at
  * release. Brings Bluetooth Classic back (BT 5.4 LE+Classic) alongside Wi-Fi 6, 802.15.4, and a
- * Gigabit-Ethernet MAC; an HMI/multiprotocol part. 512 KB SRAM, dual core, so a modest bump like
+ * Gigabit-Ethernet MAC; an HMI/multiprotocol part. 512 KB SRAM, dual core. Thus a modest bump like
  * the S3. Full crypto HW: AES, SHA, RSA/MPI (4096-bit), ECC, ECDSA, HMAC, DS. Supports PSRAM.
  * classic_defaults.h is the sizing floor; every macro is `#ifndef`-guarded.
  */

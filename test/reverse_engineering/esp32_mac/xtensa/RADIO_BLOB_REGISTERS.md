@@ -5,9 +5,9 @@ function that touches it and listed in the order the accesses happen. Read out o
 instruction stream with `xtensa-esp32-elf-objdump -dr`; nothing here is decompiled.
 
 Xtensa reaches an absolute address by loading a 32-bit literal with `l32r` and then
-displacing off it, so a register shows up as `literal + offset`. A function whose base
-register is computed rather than loaded is listed with whatever accesses could be
-followed, so absence of a register here is not proof the function leaves it alone.
+displacing off it. Thus a register shows up as `literal + offset`. A function whose base
+register is computed and not loaded is listed with whatever accesses could be
+followed. Thus absence of a register here is not proof the function leaves it alone.
 
 `wr` and `rd` carry the access width in bits.
 

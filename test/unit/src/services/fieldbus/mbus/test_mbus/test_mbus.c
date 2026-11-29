@@ -11,7 +11,7 @@
 // unit table all have to be right simultaneously for it to pass.
 
 #include "services/fieldbus/mbus/mbus.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -183,7 +183,7 @@ void test_single_character_ack(void)
 }
 
 // MBDOC48 fig. 13 + table 1: SND_NKE is a short frame 10 C A CS 16 with C = 40h; the check sum is
-// the arithmetic sum of C and A without carry, so 40h + 05h = 45h.
+// the arithmetic sum of C and A without carry. Thus 40h + 05h = 45h.
 void test_snd_nke_short_frame(void)
 {
     uint8_t buf[8];
@@ -208,7 +208,7 @@ void test_snd_nke_short_frame(void)
 }
 
 // MBDOC48 table 1: REQ_UD2 is 5Bh with FCB = 0 and 7Bh with FCB = 1; REQ_UD1 is 5Ah / 7Ah. The FCB
-// is bit 5 of the C field, so the two spellings differ by exactly 20h.
+// is bit 5 of the C field. Thus the two spellings differ by exactly 20h.
 void test_req_ud_fcb_toggles_bit5(void)
 {
     uint8_t a[8], b[8];
@@ -245,7 +245,7 @@ void test_req_ud_fcb_toggles_bit5(void)
 }
 
 // MBDOC48 5.2: the control frame is a long frame with no user data and an L field of 3, and its
-// check sum covers C, A and CI. 53h + FDh + 52h = 1A2h, so the low octet is A2h.
+// check sum covers C, A and CI. 53h + FDh + 52h = 1A2h. Thus the low octet is A2h.
 void test_control_frame_is_a_long_frame_with_l_three(void)
 {
     uint8_t buf[16];
@@ -295,14 +295,14 @@ void test_build_long_reproduces_the_published_telegram(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_UD, buf, sizeof(RSP_UD));
 }
 
-// A corrupted octet anywhere under the check sum changes the sum, so the frame is refused. Both the
+// A corrupted octet anywhere under the check sum changes the sum. Thus the frame is refused. Both the
 // short and the long forms are covered, plus a broken stop octet and a mismatched doubled length.
 void test_parse_refuses_a_damaged_frame(void)
 {
     uint8_t f[sizeof(RSP_UD)];
     MbusFrame out;
 
-    memcpy(f, RSP_UD, sizeof(RSP_UD));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f), .src = (RSP_UD), .bytes = (sizeof(RSP_UD)));
     f[10] ^= 0x01; // an id octet, covered by the check sum
     MbusV.parse_args.buf = f;
     MbusV.parse_args.len = sizeof(RSP_UD);
@@ -311,7 +311,7 @@ void test_parse_refuses_a_damaged_frame(void)
     Mbus.parse(mbus_work);
     TEST_ASSERT_FALSE(MbusV.ok);
 
-    memcpy(f, RSP_UD, sizeof(RSP_UD));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f), .src = (RSP_UD), .bytes = (sizeof(RSP_UD)));
     f[2] = 0x1E; // the doubled L field disagrees
     MbusV.parse_args.buf = f;
     MbusV.parse_args.len = sizeof(RSP_UD);
@@ -320,7 +320,7 @@ void test_parse_refuses_a_damaged_frame(void)
     Mbus.parse(mbus_work);
     TEST_ASSERT_FALSE(MbusV.ok);
 
-    memcpy(f, RSP_UD, sizeof(RSP_UD));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f), .src = (RSP_UD), .bytes = (sizeof(RSP_UD)));
     f[sizeof(RSP_UD) - 1] = 0x17; // the stop octet is not 16h
     MbusV.parse_args.buf = f;
     MbusV.parse_args.len = sizeof(RSP_UD);
@@ -362,7 +362,7 @@ void test_parse_refuses_a_truncated_frame(void)
 }
 
 // MBDOC48 8.4.2 "Data Field Codes": the length each DIF low nibble names, in octets. 0101b is a
-// 32-bit real and 1101b is variable (an LVAR octet carries the length), so both report 0 here.
+// 32-bit real and 1101b is variable (an LVAR octet carries the length). Thus both report 0 here.
 void test_dif_data_field_lengths(void)
 {
     MbusV.dif_data_len_args.coding = MBUS_DIF_NONE;
@@ -456,7 +456,7 @@ void test_vif_unit_table(void)
         TEST_ASSERT_EQUAL_INT(CASES[i].unit, u);
         TEST_ASSERT_EQUAL_INT8(CASES[i].exp10, e);
 
-        // the extension bit is bit 7 and carries no unit information, so setting it changes nothing
+        // the extension bit is bit 7 and carries no unit information. Thus setting it changes nothing
         MbusUnit u2 = MBUS_UNIT_UNKNOWN;
         int8_t e2 = 127;
         MbusV.vif_decode_args.vif = (uint8_t)(CASES[i].vif | 0x80u);
@@ -547,7 +547,7 @@ void test_integer_decoding_is_little_endian_and_signed(void)
 
 // A REAL32 record is IEEE-754 little-endian, and only that coding answers the real accessor.
 // 1.0f is 3F800000 by the IEEE-754 single format's own definition (sign 0, biased exponent 127,
-// zero mantissa), so its octets little-endian are 00 00 80 3F.
+// zero mantissa). Thus its octets little-endian are 00 00 80 3F.
 void test_real32_record(void)
 {
     static const uint8_t ONE[4] = {0x00, 0x00, 0x80, 0x3F};
@@ -608,7 +608,7 @@ void test_variable_length_record(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(BODY), pos);
 }
 
-// A record whose declared data runs past the end of the body is refused rather than read out of it.
+// A record whose declared data runs past the end of the body is refused and not read out of it.
 void test_record_walk_refuses_an_overrun(void)
 {
     static const uint8_t SHORT_BODY[] = {0x04, 0x13, 0x01, 0x02}; // 32-bit coding, only 2 octets left
@@ -658,8 +658,8 @@ void test_manufacturer_code_packing(void)
     TEST_ASSERT_EQUAL_UINT32(0u, h.id);
 }
 
-// The fixed header is exactly twelve octets, so anything shorter cannot be decoded, and a non-BCD
-// nibble in the identification number is a decode failure rather than a wrong number.
+// The fixed header is exactly twelve octets. Thus anything shorter cannot be decoded, and a non-BCD
+// nibble in the identification number is a decode failure and not a wrong number.
 void test_var_header_bounds_and_bcd_validation(void)
 {
     MbusVarHeader h;
@@ -709,7 +709,7 @@ void test_builders_refuse_a_short_buffer(void)
 
     // MBDOC48 5.2: user data is 0..252 octets, since L is one octet and counts C + A + CI as well
     static uint8_t big[MBUS_MAX_DATA];
-    // L = 3 + 252 = 255 and the frame is 6 + L octets, so the largest M-Bus frame is 261 octets
+    // L = 3 + 252 = 255 and the frame is 6 + L octets. Thus the largest M-Bus frame is 261 octets
     MbusV.build_long_args.buf = buf;
     MbusV.build_long_args.cap = sizeof(buf);
     MbusV.build_long_args.c = 0x53;

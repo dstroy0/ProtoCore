@@ -5,8 +5,8 @@
 
 The tables are what each script under tools/ actually is: the flags it reads, whether it holds a
 write primitive, and the external commands it names. tools/harness.py owns that scan, because the
-same data is what `harness.py list` prints - one reader, so the doc and the console cannot
-disagree. This file is that call under the name CI knows it by, so the region is gated the way
+same data is what `harness.py list` prints - one reader. Thus the doc and the console cannot
+disagree. This file is that call under the name CI knows it by. Thus the region is gated the way
 every other generated region is: `ci.py gen --check tools_inventory`.
 
 Usage:  python -m tools.ci_tooling.generate.gen_tools_inventory [--check]

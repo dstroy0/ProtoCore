@@ -16,7 +16,7 @@
 
 EMBED_BEGIN_DECLS
 
-// The one definition of MdCtx - private to this TU. It sits at MD_OFF_CTX in the caller's borrow, so
+// The one definition of MdCtx - private to this TU. It sits at MD_OFF_CTX in the caller's borrow. Thus
 // its size never leaves this file and no consumer can name it.
 typedef struct MdCtx
 {
@@ -29,7 +29,7 @@ typedef struct MdCtx
 
 // The caller's borrow, split by offset: the running digest state, then the regions HMAC-MD5 needs -
 // the key block, its two pads, the inner digest, and the state a key longer than the block is hashed
-// down in. Everything here is NTLM password and session-key material, so none of it touches the stack.
+// down in. Everything here is NTLM password and session-key material. Thus none of it touches the stack.
 #define MD_OFF_CTX 0u
 #define MD_OFF_KEY (MD_OFF_CTX + sizeof(struct MdCtx))
 #define MD_OFF_IPAD (MD_OFF_KEY + 64u)
@@ -270,7 +270,7 @@ static void md_finish(struct MdCtx *c, uint8_t out[16], md_compress_fn compress)
         const uint8_t *: (const struct MdCtx *)(const void *)((w) + MD_OFF_KCTX),                                      \
         default: (struct MdCtx *)(void *)((w) + MD_OFF_KCTX))
 
-// Which compression the state was seeded for. It rides in the borrow with the state, so a running
+// Which compression the state was seeded for. It rides in the borrow with the state. Thus a running
 // digest carries it and nothing survives the call here.
 static md_compress_fn md_bound(const uint8_t *work)
 {

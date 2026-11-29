@@ -3,19 +3,22 @@
 //
 // Host tests for the tamper-evident hash-chained audit log (server/security/audit_log/audit_log.h).
 //
-// No standard governs this record layout, so the expectations below are properties the construction
-// must hold whatever the implementation: a chain over SHA-256 (FIPS 180-4) is tamper-evident only if
-// EVERY covered field is actually covered. test_chain_hash_is_sha256_over_the_documented_fields is
-// the load-bearing case - it rebuilds the first record's hash from `prev || seq_le || ts_le ||
-// category || msg_len || msg` with the SHA-256 primitive directly, so the serialization is pinned to
-// the documented one rather than to whatever this module happens to feed the hash. The tamper cases
-// then walk one field at a time; a field left out of the hash would pass verify() after being
-// altered, and each of those cases would fail. The JSON string escaping is RFC 8259 sec 7.
+// No standard governs this record layout. Thus the expectations below are properties that the construction must hold,
+// for each implementation. A chain over SHA-256 (FIPS 180-4) shows a change only if the hash really covers EVERY
+// covered field.
+//
+// The main case is test_chain_hash_is_sha256_over_the_documented_fields. It builds the hash of the first record again
+// from `prev || seq_le || ts_le || category || msg_len || msg`, with the SHA-256 primitive directly. Thus the
+// serialization must be the documented one, and not the bytes that this module gives to the hash. The tamper cases then
+// walk one field at a time. A field that the hash omits passes verify() after a change, and each of those cases fails.
+// The JSON string escape rules are RFC 8259 sec 7.
 
 #include "crypto/hash/sha256/sha256.h"
 #include "server/clock/clock.h" // Clock.millis(): refresh the stamp a record carries
 #include "server/security/audit_log/audit_log.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -34,7 +37,7 @@ void tearDown(void)
 {
 }
 
-// The ring is the test's own storage, so a tamper case writes through the const view.
+// The ring is the test's own storage. Thus a tamper case writes through the const view.
 static protocore_audit_entry *mutable_at(uint16_t i)
 {
     AuditLogV.at_args.i = i;
@@ -65,14 +68,14 @@ static void chain_hash(const uint8_t prev[PROTOCORE_AUDIT_HASH_LEN], const proto
     Sha256.update(c, le, 4);
     const uint8_t cat = (uint8_t)e->category;
     Sha256.update(c, &cat, 1);
-    const uint8_t mlen = (uint8_t)strlen(e->msg);
+    const uint8_t mlen = (uint8_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (e->msg), .cap = MMGR_CARCER_MAX);
     Sha256.update(c, &mlen, 1);
     Sha256.update(c, (const uint8_t *)e->msg, mlen);
     Sha256.final(c, out);
 }
 
-// The chain starts from a genesis anchor of 32 zero octets, and the first record's stored hash is
-// the SHA-256 of that anchor followed by the record's own fields in the documented order.
+// The chain starts from a genesis anchor of 32 zero octets. The stored hash of the first record is the SHA-256 of that
+// anchor, then the own fields of the record in the documented order.
 void test_chain_hash_is_sha256_over_the_documented_fields(void)
 {
     static const uint8_t GENESIS[PROTOCORE_AUDIT_HASH_LEN] = {0};
@@ -96,7 +99,7 @@ void test_chain_hash_is_sha256_over_the_documented_fields(void)
     chain_hash(GENESIS, e, want);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(want, e->hash, PROTOCORE_AUDIT_HASH_LEN);
 
-    // The second record chains the first's hash, not the genesis anchor.
+    // The second record chains the hash of the first record, and not the genesis anchor.
     set_millis(0x55667788u);
     Clock.millis(Clock.internal); // refresh the stamp audit_log records with
     AuditLogV.append_args.category = PROTOCORE_AUDIT_CONFIG;
@@ -110,7 +113,7 @@ void test_chain_hash_is_sha256_over_the_documented_fields(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(want, f->hash, PROTOCORE_AUDIT_HASH_LEN);
 }
 
-// Sequence numbers are 1-based, monotonic, and each record keeps the message it was appended with.
+// Sequence numbers start at 1 and are monotonic. Each record keeps the message of its append.
 void test_seq_is_monotonic_from_one(void)
 {
     AuditLogV.append_args.category = PROTOCORE_AUDIT_AUTH;
@@ -141,7 +144,7 @@ void test_seq_is_monotonic_from_one(void)
     TEST_ASSERT_NULL(AuditLogV.ptr);
 }
 
-// An untouched chain verifies, and the out-parameter is left alone when it does.
+// An unchanged chain verifies, and the call does not touch the out-parameter when it does.
 void test_untouched_chain_verifies(void)
 {
     for (int i = 0; i < 10; i++)
@@ -161,7 +164,7 @@ void test_untouched_chain_verifies(void)
     TEST_ASSERT_TRUE(AuditLogV.ok); // the out-parameter is optional
 }
 
-// An empty log is a complete chain of nothing, so it verifies.
+// An empty log is a complete chain of nothing. Thus it verifies.
 void test_empty_log_verifies(void)
 {
     AuditLog.count(protocore_audit_log_span());
@@ -171,8 +174,8 @@ void test_empty_log_verifies(void)
     TEST_ASSERT_TRUE(AuditLogV.ok);
 }
 
-// Every field the hash covers, altered one at a time: each must break the chain and each must be
-// reported at the seq of the record that was altered.
+// Every field that the hash covers, changed one at a time. Each must break the chain. The verify must report each at
+// the seq of the changed record.
 void test_every_covered_field_is_tamper_evident(void)
 {
     for (int i = 0; i < 6; i++)
@@ -184,16 +187,16 @@ void test_every_covered_field_is_tamper_evident(void)
     }
 
     // the message
-    strcpy(mutable_at(3)->msg, "EVIL");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (mutable_at(3)->msg), .src = ("EVIL"), .cap = MMGR_CARCER_MAX);
     uint32_t broken = 0;
     AuditLogV.verify_args.first_broken_seq = &broken;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_FALSE(AuditLogV.ok);
     TEST_ASSERT_EQUAL_UINT32(4u, broken);
-    strcpy(mutable_at(3)->msg, "tick");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (mutable_at(3)->msg), .src = ("tick"), .cap = MMGR_CARCER_MAX);
     AuditLogV.verify_args.first_broken_seq = NULL;
     AuditLog.verify(protocore_audit_log_span());
-    TEST_ASSERT_TRUE(AuditLogV.ok); // restoring it restores the chain
+    TEST_ASSERT_TRUE(AuditLogV.ok); // A restore of it restores the chain.
 
     // the category
     mutable_at(1)->category = PROTOCORE_AUDIT_ADMIN;
@@ -234,8 +237,8 @@ void test_every_covered_field_is_tamper_evident(void)
     TEST_ASSERT_TRUE(AuditLogV.ok);
 }
 
-// Reordering two records breaks the chain even though every record is individually genuine: the
-// hash of each covers its predecessor's, so the order is part of what is signed.
+// A change of the order of two records breaks the chain, though each record is genuine by itself. The hash of each
+// covers the hash of its predecessor. Thus the order is part of the signed data.
 void test_reordering_breaks_the_chain(void)
 {
     for (int i = 0; i < 5; i++)
@@ -261,8 +264,8 @@ void test_reordering_breaks_the_chain(void)
     TEST_ASSERT_FALSE(AuditLogV.ok);
 }
 
-// A record whose message repeats an earlier one still hashes differently, because the seq is
-// covered - otherwise two identical events would be interchangeable.
+// A record whose message repeats an earlier one still has a different hash, because the hash covers the seq. If not,
+// two identical events can change places.
 void test_identical_messages_hash_differently(void)
 {
     AuditLogV.append_args.category = PROTOCORE_AUDIT_SYSTEM;
@@ -273,18 +276,18 @@ void test_identical_messages_hash_differently(void)
     AuditLogV.append_args.msg = "same";
     AuditLog.append(protocore_audit_log_span());
     (void)AuditLogV.ms;
-    // One result member, so the first record is copied out before the second call overwrites it.
+    // One result member. Thus the case copies the first record out before the second call overwrites it.
     AuditLogV.at_args.i = 0;
     AuditLog.at(protocore_audit_log_span());
     protocore_audit_entry first = *AuditLogV.ptr;
     AuditLogV.at_args.i = 1;
     AuditLog.at(protocore_audit_log_span());
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(first.hash, AuditLogV.ptr->hash, PROTOCORE_AUDIT_HASH_LEN));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (first.hash), .other = (AuditLogV.ptr->hash), .bytes = (PROTOCORE_AUDIT_HASH_LEN))));
 }
 
-// The ring is fixed: past its depth the oldest record is evicted, the retained window is capped, and
-// the surviving sequence numbers are the newest ones. The moving anchor keeps that window a
-// complete chain, so it still verifies end to end.
+// The ring has a fixed size. Past its depth, the oldest record goes, and the kept window has a cap. The sequence
+// numbers that stay are the newest ones. The moving anchor keeps that window a complete chain. Thus it still verifies
+// end to end.
 void test_the_retained_window_verifies_after_the_ring_wraps(void)
 {
     const int extra = 8;
@@ -309,8 +312,8 @@ void test_the_retained_window_verifies_after_the_ring_wraps(void)
     TEST_ASSERT_TRUE(AuditLogV.ok);
 }
 
-// The anchor is what makes eviction safe: after a wrap the OLDEST retained record is still checked
-// against it, so altering the record an attacker would expect to be unanchored is still caught.
+// The anchor makes eviction safe. After a wrap, the verify still checks the OLDEST kept record against it. Thus the
+// verify still catches a change to the record that an attacker expects to have no anchor.
 void test_the_oldest_retained_record_is_still_anchored(void)
 {
     for (int i = 0; i < PROTOCORE_AUDIT_LOG_ENTRIES + 5; i++)
@@ -330,11 +333,11 @@ void test_the_oldest_retained_record_is_still_anchored(void)
     TEST_ASSERT_EQUAL_UINT32(seq, broken);
 }
 
-// A message longer than the record truncates rather than overrunning, and stays null-terminated.
+// A message longer than the record truncates, does not overrun, and stays null-terminated.
 void test_a_long_message_is_truncated(void)
 {
     char big[PROTOCORE_AUDIT_MSG_LEN * 2];
-    memset(big, 'A', sizeof(big) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('A'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
 
     AuditLogV.append_args.category = PROTOCORE_AUDIT_SYSTEM;
@@ -344,7 +347,7 @@ void test_a_long_message_is_truncated(void)
     AuditLogV.at_args.i = 0;
     AuditLog.at(protocore_audit_log_span());
     const protocore_audit_entry *e = AuditLogV.ptr;
-    TEST_ASSERT_EQUAL_UINT(PROTOCORE_AUDIT_MSG_LEN - 1u, (unsigned)strlen(e->msg));
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_AUDIT_MSG_LEN - 1u, (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (e->msg), .cap = MMGR_CARCER_MAX));
     AuditLogV.verify_args.first_broken_seq = NULL;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.ok);
@@ -362,8 +365,8 @@ void test_a_long_message_is_truncated(void)
     TEST_ASSERT_TRUE(AuditLogV.ok);
 }
 
-// Reset empties the ring, restarts the sequence at 1, and returns the anchor to genesis - so the
-// record appended after it hashes exactly as the very first one did.
+// Reset empties the ring, starts the sequence again at 1, and returns the anchor to genesis. Thus the record after it
+// has exactly the hash of the first record.
 void test_reset_returns_the_chain_to_genesis(void)
 {
     set_millis(7u);
@@ -375,7 +378,7 @@ void test_reset_returns_the_chain_to_genesis(void)
     uint8_t before[PROTOCORE_AUDIT_HASH_LEN];
     AuditLogV.at_args.i = 0;
     AuditLog.at(protocore_audit_log_span());
-    memcpy(before, AuditLogV.ptr->hash, PROTOCORE_AUDIT_HASH_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (before), .src = (AuditLogV.ptr->hash), .bytes = (PROTOCORE_AUDIT_HASH_LEN));
 
     for (int i = 0; i < 4; i++)
     {
@@ -399,8 +402,8 @@ void test_reset_returns_the_chain_to_genesis(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(before, AuditLogV.ptr->hash, PROTOCORE_AUDIT_HASH_LEN);
 }
 
-// The sink sees each record once, at append time, with the hash already set - which is what lets a
-// durable store hold the same chain the RAM window does.
+// The sink sees each record once, at append time, with the hash already set. Thus a durable store can hold the same
+// chain as the RAM window.
 static uint16_t g_sink_calls;
 static protocore_audit_entry g_sink_last;
 
@@ -413,7 +416,7 @@ static void capture(const protocore_audit_entry *e)
 void test_the_sink_receives_the_complete_record(void)
 {
     g_sink_calls = 0;
-    memset(&g_sink_last, 0, sizeof(g_sink_last));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_sink_last), .val = (uint8_t)(0), .bytes = (sizeof(g_sink_last)));
     AuditLogV.set_sink_args.sink = capture;
     AuditLog.set_sink(protocore_audit_log_span());
 
@@ -463,8 +466,8 @@ void test_category_names(void)
     TEST_ASSERT_EQUAL_STRING("system", AuditLogV.text);
 }
 
-// One record renders as a JSON object carrying seq, ts, the category name, the message, and the
-// hash as 64 lowercase hex characters.
+// One record renders as a JSON object with seq, ts, the category name, the message, and the hash as 64 lowercase hex
+// characters.
 void test_format_renders_one_record(void)
 {
     set_millis(4242u);
@@ -485,13 +488,13 @@ void test_format_renders_one_record(void)
     AuditLog.format(protocore_audit_log_span());
     int n = AuditLogV.n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_EQUAL_INT(n, (int)strlen(out));
+    TEST_ASSERT_EQUAL_INT(n, (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_STRING_LEN(HEAD, out, sizeof(HEAD) - 1);
     TEST_ASSERT_EQUAL_CHAR('}', out[n - 1]);
     TEST_ASSERT_EQUAL_CHAR('"', out[n - 2]);
 
     // the hash is 64 hex characters, lowercase
-    const char *h = strstr(out, "\"hash\":\"");
+    const char *h = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\"hash\":\""), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(h);
     h += 8;
     for (int i = 0; i < PROTOCORE_AUDIT_HASH_LEN * 2; i++)
@@ -502,8 +505,8 @@ void test_format_renders_one_record(void)
     TEST_ASSERT_EQUAL_CHAR('"', h[PROTOCORE_AUDIT_HASH_LEN * 2]);
 }
 
-// RFC 8259 sec 7: a quotation mark, a reverse solidus and the control characters must be escaped
-// inside a JSON string, or the message closes the string and the document becomes attacker-shaped.
+// RFC 8259 sec 7: a quotation mark, a reverse solidus and the control characters need an escape inside a JSON string.
+// If not, the message closes the string, and the attacker controls the shape of the document.
 void test_format_escapes_the_message(void)
 {
     AuditLogV.append_args.category = PROTOCORE_AUDIT_SYSTEM;
@@ -519,18 +522,18 @@ void test_format_escapes_the_message(void)
     AuditLogV.format_args.cap = sizeof(out);
     AuditLog.format(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.n > 0);
-    TEST_ASSERT_NOT_NULL(strstr(out, "\\\"")); // "
-    TEST_ASSERT_NOT_NULL(strstr(out, "\\\\")); // backslash
-    TEST_ASSERT_NOT_NULL(strstr(out, "\\n"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\\r"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\\t"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\\u0001")); // sec 7: below U+0020 goes to \u00XX
-    // exactly two unescaped quotes surround the message, so the string is still one string
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"msg\":\"a\\\"b"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\\\""), .other_cap = MMGR_CARCER_MAX))); // "
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\\\\"), .other_cap = MMGR_CARCER_MAX))); // backslash
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\\r"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\\t"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\\u0001"), .other_cap = MMGR_CARCER_MAX))); // sec 7: below U+0020 goes to \u00XX
+    // exactly two unescaped quotes surround the message. Thus the string is still one string
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\"msg\":\"a\\\"b"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// Every capacity short of what the record needs yields 0 and never a partial object: a truncated
-// JSON line in a durable store is a record nothing can parse.
+// Every capacity short of what the record needs gives 0, and never a partial object. A truncated JSON line in a durable
+// store is a record that nothing can parse.
 void test_format_fails_closed_at_every_short_capacity(void)
 {
     AuditLogV.append_args.category = PROTOCORE_AUDIT_ACCESS;
@@ -550,7 +553,7 @@ void test_format_fails_closed_at_every_short_capacity(void)
     char small[512];
     for (int cap = 0; cap <= need; cap++)
     {
-        memset(small, '#', sizeof(small));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('#'), .bytes = (sizeof(small)));
         AuditLogV.at_args.i = 0;
         AuditLog.at(protocore_audit_log_span());
         AuditLogV.format_args.entry = AuditLogV.ptr;
@@ -601,11 +604,11 @@ void test_dump_reports_integrity(void)
     AuditLog.dump_json(protocore_audit_log_span());
     int n = AuditLogV.n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_EQUAL_INT(n, (int)strlen(out));
+    TEST_ASSERT_EQUAL_INT(n, (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_STRING_LEN(HEAD, out, sizeof(HEAD) - 1);
     TEST_ASSERT_EQUAL_CHAR('}', out[n - 1]);
     TEST_ASSERT_EQUAL_CHAR(']', out[n - 2]);
-    TEST_ASSERT_NULL(strstr(out, "first_broken"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("first_broken"), .other_cap = MMGR_CARCER_MAX)));
 
     mutable_at(1)->msg[0] = 'Z';
     AuditLogV.dump_json_args.out = out;
@@ -613,12 +616,12 @@ void test_dump_reports_integrity(void)
     AuditLog.dump_json(protocore_audit_log_span());
     n = AuditLogV.n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"intact\":false"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"first_broken\":2"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\"intact\":false"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\"first_broken\":2"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// The dump fails closed at every capacity short of what it needs, rather than emitting a document
-// that misses its closing bracket.
+// The dump fails closed at every capacity short of what it needs. It does not write a document without its closing
+// bracket.
 void test_dump_fails_closed_at_every_short_capacity(void)
 {
     for (int i = 0; i < 3; i++)

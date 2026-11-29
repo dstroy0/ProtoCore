@@ -7,7 +7,7 @@
  *
  * Connects to a remote WebSocket endpoint, sends a text message once a second,
  * and prints whatever the server sends back (this demo points at a public echo
- * service, so it receives its own messages). Point HOST/PORT/PATH at your own
+ * service. Thus it receives its own messages). Point HOST/PORT/PATH at your own
  * dashboard / control plane.
  *
  * Flash, open Serial @ 115200. Client frames are masked per RFC 6455;
@@ -16,13 +16,14 @@
  * The client speaks ws://. Optional services are gated by a compile flag the *library*
  * sources must also see; for PlatformIO enable it for the whole build:
  *     build_flags = -DPROTOCORE_ENABLE_WS_CLIENT=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds
  * as-is.)
  */
 
 #define PROTOCORE_ENABLE_WS_CLIENT 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/net/ws_client/ws_client.h"
 
@@ -83,7 +84,7 @@ void loop()
     {
         last = millis();
         char msg[48];
-        snprintf(msg, sizeof(msg), "hello from esp32 #%lu", (unsigned long)n++);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hello from esp32 #") - 1u), "hello from esp32 #"}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         WsClientV.msg.text = msg;
         WsClient.send_text(protocore_ws_client_span());
     }

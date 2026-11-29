@@ -6,23 +6,21 @@
  * @brief The filesystem accessor: it owns the mount root, it owns the resolved path, and it is the
  *        only way a request reaches storage.
  *
- * A wire protocol (SFTP, SCP, WebDAV) knows a *request* path - the bytes a client sent. It does not
- * know where the mount lives, and it must not be able to escape it. So it never builds a path and
- * never holds one: it hands the request path to an operation here, and this file joins it onto the
- * root, rejects `..`, and dispatches to the mounted backend (mnt.h, alongside this file).
+ * A wire protocol (SFTP, SCP, WebDAV) knows a *request* path: the bytes that a client sent. It does not know where the
+ * mount lives, and it must not be able to escape it. Thus it never builds a path and never keeps one. It gives the
+ * request path to an operation here. This file joins it onto the root, refuses `..`, and dispatches to the mounted
+ * backend (mnt.h, beside this file).
  *
- * That is why the operations take a request path rather than returning one. An accessor that
- * returned a resolved string would put a path buffer, its capacity, and its overflow check into
- * every caller - which is exactly the duplication that had nine identical `char disk[]` arrays and
- * two copies of the `..` guard spread across the SFTP and SCP servers. There is one buffer here,
- * and callers do not size it, see it, or carry it.
+ * Thus the operations take a request path, and do not return one. An accessor that returned a resolved string would put
+ * a path buffer, its capacity, and its overflow check into every caller. Each wire server would then carry its own path
+ * array and its own `..` guard. There is one buffer here, and callers do not size it, see it, or carry it.
  *
  * protocore_fs_path() is the single exception, for the one caller that genuinely needs the text: SFTP
  * REALPATH answers with a path string. It hands back a pointer into this file's storage, or
  * nullptr when it cannot - there is no out/capacity pair to get wrong.
  *
  * The `..` guard is a rejection, not realpath/symlink resolution: the on-flash filesystems
- * (the small embedded ones) have no symlinks, so a `..`-free joined path cannot leave the root.
+ * (the small embedded ones) have no symlinks. Thus a `..`-free joined path cannot leave the root.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -38,38 +36,37 @@
 
 EMBED_BEGIN_DECLS
 
-// root, dir, name. A whole path is these three pieces, so it is ONE build: a caller that assembled
-// dir+name itself and handed the result over would frame the same bytes twice, into two buffers,
-// for the same result. A mount root ends with '/', and a dir that carries a name ends with '/', so
-// both separators are already in the strings and the spec needs no literal between the fields.
+// The root, the dir, and the name. A whole path is these three pieces. Thus it is ONE build. A caller that joined
+// dir+name itself would frame the same bytes twice, into two buffers, for the same result. A mount root ends with '/',
+// and a dir that carries a name ends with '/'. Thus both separators are already in the strings, and the spec needs no
+// literal between the fields.
 static const mmgr_field FILESYSTEM_JOIN[] = {MMGR_STR, MMGR_STR, MMGR_STR, MMGR_END};
 
-// The mount root, copied in so its trailing '/' is owned rather than assumed (see protocore_fs_begin).
+// The mount root, as a copy. Thus this file owns the '/' at its end, and does not assume it (refer to
+// protocore_fs_begin).
 static const mmgr_field FILESYSTEM_ROOT[] = {MMGR_STR, MMGR_END};
 
 /**
  * @brief Roots that can be bound at once (see protocore_fs_begin).
  *
- * One per service that wants its own storage - "mnt/scp", "mnt/sftp", a local region held for temp
- * files - and more can be bound by raising this. Two services naming the same root share it and
- * cost one entry.
+ * One for each service that wants its own storage: "mnt/scp", "mnt/sftp", or a local region for temp files. A larger
+ * value binds more. Two services that name the same root share it, and cost one entry.
  */
 #ifndef PROTOCORE_FS_MAX_ROOTS
 #define PROTOCORE_FS_MAX_ROOTS 4
 #endif
 
-/** @brief Longest root name (e.g. "mnt/sftp"), including the terminator. */
+/** @brief Longest root name (e.g. "mnt/sftp"), with the terminator. */
 #ifndef PROTOCORE_FS_ROOT_NAME_MAX
 #define PROTOCORE_FS_ROOT_NAME_MAX 24
 #endif
 
 /**
- * @brief How deep protocore_fs_remove() / protocore_fs_copy() descend before refusing a tree.
+ * @brief How deep protocore_fs_remove() / protocore_fs_copy() descend before they refuse a tree.
  *
- * The bound is what turns a tree walk into a fixed cost: one level of path storage per level, all of
- * it in this file's context, and no call recursion - the walks are loops over that array, so the
- * depth a request can force is the array's extent rather than however many stack frames it takes to
- * exhaust RAM.
+ * The bound makes a tree walk a fixed cost. There is one level of path storage for each level, all of it in this file's
+ * context. There is no call recursion, because the walks are loops over that array. Thus the depth that a request can
+ * force is the extent of the array. It is not the count of stack frames that it takes to exhaust RAM.
  */
 #ifndef PROTOCORE_FS_MAX_DEPTH
 #define PROTOCORE_FS_MAX_DEPTH 8
@@ -78,15 +75,14 @@ static const mmgr_field FILESYSTEM_ROOT[] = {MMGR_STR, MMGR_END};
 /**
  * @brief The storage block this file aligns its transfers to.
  *
- * Block alignment is ours, not the caller's and not the store's. Flash and SD both erase and program
- * in blocks: a transfer that is not a whole block makes the store read the block, merge, and write
- * it back, so an unaligned copy costs a read-modify-write per block and burns an erase cycle to move
- * bytes that were already there. 512 is the SD sector and the common flash program page, so one
- * block is one operation on both.
+ * Block alignment is ours, not the caller's and not the store's. Flash and SD both erase and program in blocks. A
+ * transfer that is not a whole block makes the store read the block, merge, and write it back. Thus an unaligned copy
+ * costs a read-modify-write per block, and burns an erase cycle to move bytes that were already there.
  *
- * This is why protocore_fs_copy() moves a block at a time rather than "some convenient buffer size", and
- * why the number lives here instead of at each call site - a caller cannot know what the mounted
- * store erases in, and should not have to.
+ * 512 is the SD sector and the common flash program page. Thus one block is one operation on both.
+ *
+ * Thus protocore_fs_copy() moves a block at a time, and not some convenient buffer size. The number lives here and not
+ * at each call site. A caller cannot know the erase unit of the mounted store, and must not have to.
  */
 #ifndef PROTOCORE_FS_BLOCK
 #define PROTOCORE_FS_BLOCK 512
@@ -96,13 +92,14 @@ static const mmgr_field FILESYSTEM_ROOT[] = {MMGR_STR, MMGR_END};
  *
  * @param root the mount root.
  * @param dir  the directory of the request.
- * @param name the leaf, or "" when @p dir is the whole path. When @p name is given, @p dir must end
- *             with '/' - that is what a directory destination means. It is known at the call
- *             site rather than tested here.
+ * @param name the leaf, or "" when @p dir is the whole path. With a @p name, @p dir must end
+ *             with '/', because a directory destination requires it. The call site knows it,
+ *             and this call does not test it.
  * @param out  the destination buffer.
  * @param cap  the capacity of @p out, in bytes.
- * @return bytes written, or 0 on overflow - the engine already knows the length, so it is handed
- *         back rather than left for the caller to rediscover with a scan. */
+ * @return bytes written, or 0 on overflow. The engine already knows the length. Thus it gives the
+ *         length back, and the caller does not scan for it again. */
+
 // C only, with protocore_fs_resolve below: the join's values are an array compound literal, which C++
 // has no form of, and no C++ file calls either.
 #ifndef __cplusplus
@@ -132,8 +129,8 @@ EMBED_INLINE embed_bool protocore_fs_has_dotdot(const char *s)
 }
 
 /**
- * @brief Resolve a mount @p root + a request @p dir + a leaf @p name to an on-disk path in @p out:
- *        reject any `..` traversal, join onto the root, and drop a trailing '/'.
+ * @brief Resolve a mount @p root + a request @p dir + a leaf @p name to an on-disk path in @p out. Refuse any `..`
+ *        traversal, join onto the root, and drop a '/' at the end.
  * @param root the mount root.
  * @param dir  the directory of the request.
  * @param name the leaf, or "" when @p dir is the whole path.
@@ -144,10 +141,10 @@ EMBED_INLINE embed_bool protocore_fs_has_dotdot(const char *s)
  */
 EMBED_INLINE int protocore_fs_resolve(const char *root, const char *dir, const char *name, char *out, size_t cap)
 {
-    // Both request-supplied pieces are checked; the root is ours.
+    // The call checks both pieces from the request; the root is ours.
     if (protocore_fs_has_dotdot(dir) || protocore_fs_has_dotdot(name))
     {
-        return -1; // path traversal - refuse before touching the filesystem
+        return -1; // path traversal - refuse before any access to the filesystem
     }
     size_t fpl = protocore_fs_join(root, dir, name, out, cap);
     if (fpl == 0)
@@ -164,18 +161,17 @@ EMBED_INLINE int protocore_fs_resolve(const char *root, const char *dir, const c
 
 // --- status ---------------------------------------------------------------------------------
 //
-// Every operation here fails closed: 0, false, or -1. That is the right answer, but on its own it
-// throws away WHY, and the two reasons a caller cares about are not the same thing - "the path you
-// asked for is wrong" and "there is no storage behind this filesystem" want different handling.
+// Every operation here fails closed: 0, false, or -1. That is the right answer, but on its own it throws away WHY. The
+// two reasons that a caller cares about are not the same. One is a wrong path in the request. The other is no storage
+// behind this filesystem. They need different handling.
 //
-// A null store is a legitimate, intentional configuration, not an error. protocore_fs_begin() binds a root
-// and protocore_fs_path() resolves against it with nothing mounted, so an application can hold a filesystem
-// and do local-only path work before (or without) ever attaching a store. What it must not do is
-// look identical to a fault.
+// A null store is a legitimate, intentional configuration, and not an error. The call protocore_fs_begin() binds a
+// root, and protocore_fs_path() resolves against it with nothing mounted. Thus an application can keep a filesystem and
+// do local-only path work before it attaches a store, or with no store. That state must not look identical to a fault.
 //
-// So the reason is a sticky mask, the same way mmgr_cspan carries a sticky err: bits accumulate as
-// operations fail and a caller tests once, at whatever granularity suits it, instead of branching on
-// every call. Mask it for the bit you care about.
+// Thus the reason is a sticky mask, the same way mmgr_cspan carries a sticky err. Bits accumulate as operations fail,
+// and a caller tests once, at the granularity that suits it. It does not branch on every call. Mask it for the bit you
+// care about.
 //
 //     protocore_fs_clear_status();
 //     protocore_fs_write_file(root, "/a", "", buf, n);
@@ -185,13 +181,13 @@ EMBED_INLINE int protocore_fs_resolve(const char *root, const char *dir, const c
 #define PROTOCORE_FS_OK 0u
 #define PROTOCORE_FS_STORAGE_EXHAUSTED (1u << 0) ///< nothing mounted, or the store could not take the write.
 #define PROTOCORE_FS_BAD_ROOT (1u << 1)          ///< the root handle was never bound (see protocore_fs_begin).
-#define PROTOCORE_FS_TRAVERSAL (1u << 2)         ///< the request path contained `..` and was refused.
+#define PROTOCORE_FS_TRAVERSAL (1u << 2)         ///< the request path contained `..`, and the call refused it.
 #define PROTOCORE_FS_TOO_LONG (1u << 3)          ///< the resolved path did not fit.
 
 /** @brief The file one call names: which mount, which directory, which entry. */
 typedef struct
 {
-    int root;         ///< the mount point the path is resolved against
+    int root;         ///< the mount point that the path resolves against
     const char *dir;  ///< the directory within it
     const char *name; ///< the entry within that
 } FsPathArgs;
@@ -220,8 +216,8 @@ typedef struct
 /**
  * @brief The path-safe filesystem surface over a mount.
  *
- * A caller sets the members a call takes, invokes it through ::Fs, and reads the outcome off the
- * same handle. Every path is joined and bounds-checked here before it reaches a backend.
+ * A caller sets the members a call takes, invokes it through ::Fs, and reads the outcome off the same handle. This file
+ * joins and bounds-checks every path before it reaches a backend.
  *
  * @var FilesystemNs::path
  *                              the file one call names
@@ -246,11 +242,11 @@ typedef struct
  * @var FilesystemNs::clear
  *                              drop them
  * @var FilesystemNs::present
- *                              storage is mounted and answering
+ *                              a store is in the mount and it answers
  * @var FilesystemNs::begin
  *                              open the named mount
  * @var FilesystemNs::resolve
- *                              join and bounds-check a path without touching storage
+ *                              join and bounds-check a path, with no access to storage
  * @var FilesystemNs::open
  *                              open a file
  * @var FilesystemNs::read
@@ -287,7 +283,7 @@ typedef struct
  *                               write one buffer as a whole file
  *
  * The joined path is `..`-free by construction, and the small embedded filesystems have no
- * symlinks, so a resolved path cannot leave its root.
+ * symlinks. Thus a resolved path cannot leave its root.
  */
 typedef struct
 {
@@ -332,9 +328,9 @@ extern FilesystemNs Fs;
 /**
  * @brief The PROTOCORE_FILESYSTEM_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

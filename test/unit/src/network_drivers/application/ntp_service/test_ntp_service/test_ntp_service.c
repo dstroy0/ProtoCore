@@ -20,7 +20,7 @@
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore_net_host.h"
 #include <Arduino.h> // set_millis: the host virtual clock this module's epoch advances off
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -76,7 +76,7 @@ static const protocore_net_host_dgram *ask(const char *server)
 static void reply_with(uint8_t li, uint8_t mode, uint8_t stratum, uint32_t origin_sec, uint32_t unix_epoch)
 {
     uint8_t r[PROTOCORE_NTP_PACKET_LEN];
-    memset(r, 0, sizeof r);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (r), .val = (uint8_t)(0), .bytes = (sizeof r));
     r[PROTOCORE_NTP_OFF_LI_VN_MODE] = PROTOCORE_NTP_LI_VN_MODE(li, PROTOCORE_NTP_VERSION, mode);
     r[PROTOCORE_NTP_OFF_STRATUM] = stratum;
     wr_be32(r + PROTOCORE_NTP_OFF_ORIGIN_SEC, origin_sec);
@@ -238,13 +238,13 @@ void test_an_implausible_clock_is_ignored(void)
     TEST_ASSERT_EQUAL_UINT32(1609459201u, (uint32_t)NtpServiceV.value);
 }
 
-// A datagram shorter than the 48-octet packet cannot carry the fields the checks read, so it is
+// A datagram shorter than the 48-octet packet cannot carry the fields the checks read. Thus it is
 // dropped before any of them run.
 void test_a_reply_short_of_48_octets_is_ignored(void)
 {
     (void)ask(SERVER_IP);
     uint8_t runt[PROTOCORE_NTP_PACKET_LEN - 1];
-    memset(runt, 0, sizeof runt);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (runt), .val = (uint8_t)(0), .bytes = (sizeof runt));
     runt[PROTOCORE_NTP_OFF_LI_VN_MODE] =
         PROTOCORE_NTP_LI_VN_MODE(PROTOCORE_NTP_LI_NONE, PROTOCORE_NTP_VERSION, PROTOCORE_NTP_MODE_SERVER);
     protocore_net_host_udp_deliver(PROTOCORE_NTP_CLIENT_PORT, SERVER_IP, PROTOCORE_NTP_PORT, runt, sizeof runt);
@@ -253,7 +253,7 @@ void test_a_reply_short_of_48_octets_is_ignored(void)
     TEST_ASSERT_FALSE(NtpServiceV.ok);
 }
 
-// One reply fixes one instant; the monotonic clock carries the epoch forward from there, so the time
+// One reply fixes one instant; the monotonic clock carries the epoch forward from there. Thus the time
 // advances between syncs without another round trip.
 void test_the_epoch_advances_off_the_monotonic_clock(void)
 {
@@ -275,7 +275,7 @@ void test_the_epoch_advances_off_the_monotonic_clock(void)
     TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH + 6u, (uint32_t)NtpServiceV.value);
 }
 
-// This client has no resolver of its own, so a server given as a name is refused rather than sent to
+// This client has no resolver of its own. Thus a server given as a name is refused and not sent to
 // an address parsed out of nothing.
 void test_a_server_name_is_refused(void)
 {

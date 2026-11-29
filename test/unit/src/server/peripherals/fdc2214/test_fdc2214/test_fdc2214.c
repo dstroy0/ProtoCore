@@ -9,11 +9,11 @@
 // equation (9) gives fSENSORx = CHx_FIN_SEL * fREFx * DATAx / 2^28 for the 28-bit parts.
 //
 // test_snoscz5_data_register_pair_is_a_28_bit_result is the load-bearing case: the top nibble of
-// the MSB register is status, not data, so a combine that forgot to mask it would read a valid
+// the MSB register is status, not data. Thus a combine that forgot to mask it would read a valid
 // conversion as a wildly out-of-range one exactly when an error flag is set.
 
 // The bus cases at the bottom drive a datasheet model of the part (test/core_setup/hal/host/devices/
-// fdc2214_device.h) rather than a primed byte queue: a suite puts a conversion result on channel 0
+// fdc2214_device.h) and not a primed byte queue: a suite puts a conversion result on channel 0
 // and the driver's own two reads bring it back, in the order section 7.6.3 requires.
 
 #include "server/peripherals/fdc2214/fdc2214.h"
@@ -124,9 +124,12 @@ void test_snoscz5_status_flags_come_from_the_top_nibble(void)
 
 // SNOSCZ5B equation (9), fSENSOR = FIN_SEL * fREF * DATA / 2^28, at FIN_SEL = 1. Each expectation
 // is that division worked out:
+//
+// ```
 //   DATA = 2^27 (half scale), fREF = 40 MHz -> 40e6 / 2 = 20 MHz
 //   DATA = 2^26 (quarter),    fREF = 40 MHz -> 10 MHz
 //   DATA = 2^28 - 1 (full),   fREF = 2^28   -> 2^28 - 1 = 268435455 Hz
+// ```
 void test_snoscz5_sensor_frequency_scales_data_over_two_to_the_28(void)
 {
     Fdc2214V.sensor_freq_hz_args.data28 = 0x08000000u;
@@ -156,7 +159,7 @@ void test_snoscz5_sensor_frequency_scales_data_over_two_to_the_28(void)
     TEST_ASSERT_EQUAL_UINT64(39999999ULL, Fdc2214V.hz);
 }
 
-// The scale is proportional, so a larger conversion result is never a lower frequency.
+// The scale is proportional. Thus a larger conversion result is never a lower frequency.
 void test_sensor_frequency_is_monotone_in_the_data(void)
 {
     uint64_t prev = 0u;
@@ -333,7 +336,7 @@ void test_snoscz5_begin_refuses_a_part_that_is_not_an_fdc(void)
     TEST_ASSERT_TRUE(Fdc2214V.ok);
 }
 
-// begin() replays the bring-up sequence, so every register in it holds what build_config laid down
+// begin() replays the bring-up sequence. Thus every register in it holds what build_config laid down
 // and 7.4.1's Sleep Mode is left behind - CONFIG is written last because it starts the conversion.
 void test_snoscz5_begin_leaves_the_part_configured_and_converting(void)
 {
@@ -399,9 +402,9 @@ void test_snoscz5_the_error_flags_do_not_leak_into_the_result(void)
     TEST_ASSERT_EQUAL_HEX8(0x3u, Fdc2214V.flags);
 }
 
-// SNOSCZ5B 7.6.3: DATA_LSB_CH0 "must be read after Register address 0x00", so the low half is
+// SNOSCZ5B 7.6.3: DATA_LSB_CH0 "must be read after Register address 0x00". Thus the low half is
 // latched by the read of the high half. read_ch0 does them in that order, which is why a result
-// that changes between the two still reads back as one coherent moment rather than a mix.
+// that changes between the two still reads back as one coherent moment and not a mix.
 void test_snoscz5_the_low_half_is_latched_by_reading_the_high_half(void)
 {
     Fdc2214V.begin_args.addr = (uint8_t)PROTOCORE_FDC2214_I2C_ADDR;
@@ -424,7 +427,7 @@ void test_snoscz5_the_low_half_is_latched_by_reading_the_high_half(void)
     TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
     TEST_ASSERT_EQUAL_HEX16(0x1234u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
 
-    // the channel moves, but nothing read the high half since, so the low half still holds the
+    // the channel moves, but nothing read the high half since. Thus the low half still holds the
     // moment that was latched
     s_part.ch0 = 0x01115678u;
     reg = 0x01u;
@@ -432,8 +435,8 @@ void test_snoscz5_the_low_half_is_latched_by_reading_the_high_half(void)
     TEST_ASSERT_EQUAL_HEX16(0x1234u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
 }
 
-// SNOSCZ5B 7.4.1: the part powers up in Sleep Mode and waits for configuration, so a channel read
-// before begin() reports nothing rather than a stale or invented conversion.
+// SNOSCZ5B 7.4.1: the part powers up in Sleep Mode and waits for configuration. Thus a channel read
+// before begin() reports nothing and not a stale or invented conversion.
 void test_snoscz5_nothing_converts_while_the_part_is_asleep(void)
 {
     s_part.ch0 = 0x0ABC1234u;
@@ -463,7 +466,7 @@ void test_begin_sends_later_transfers_to_the_address_it_was_given(void)
     TEST_ASSERT_EQUAL_HEX16(PROTOCORE_FDC2214_I2C_ADDR, protocore_bus_host_log[protocore_bus_host_log_len - 1u].target);
 }
 
-// A refused transfer is reported rather than passed off as a configured part.
+// A refused transfer is reported and not passed off as a configured part.
 void test_a_refused_transfer_fails_begin(void)
 {
     protocore_bus_host_fail = 1u;

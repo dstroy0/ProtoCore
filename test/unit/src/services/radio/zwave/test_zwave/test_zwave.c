@@ -6,12 +6,12 @@
 // The Silicon Labs Serial API (INS12350) fixes the data frame as SOF | LEN | Type | Command | Data |
 // Checksum, where LEN counts Type through Checksum and the checksum is 0xFF XOR-folded over LEN
 // through the last data octet. test_ins12350_getversion_frame is the load-bearing case: the
-// FUNC_ID_ZW_GET_VERSION request is the shortest legal frame there is, so its five octets pin LEN's
+// FUNC_ID_ZW_GET_VERSION request is the shortest legal frame there is. Thus its five octets pin LEN's
 // meaning and the checksum's span at once, and the checksum octet is derived here from the XOR
-// definition rather than copied from this codec.
+// definition and not copied from this codec.
 
 #include "services/radio/zwave/zwave.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -51,14 +51,14 @@ void test_ins12350_getversion_frame(void)
     TEST_ASSERT_EQUAL_UINT8(0, data_len);
 }
 
-// LEN counts Type + Command + Data + Checksum, so a frame with n data octets is n + 5 long and its
+// LEN counts Type + Command + Data + Checksum. Thus a frame with n data octets is n + 5 long and its
 // LEN field reads n + 3.
 void test_len_field_counts_type_through_checksum(void)
 {
     for (uint8_t n = 0; n <= 8; n++)
     {
         uint8_t data[8];
-        memset(data, 0xA5, sizeof(data));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (uint8_t)(0xA5), .bytes = (sizeof(data)));
         uint8_t out[32];
         uint16_t zwave_value = Zwave.build_frame(zwave_work, ZWAVE_RES, 0x04, data, n, out, sizeof(out));
         const uint16_t total = zwave_value;
@@ -119,7 +119,7 @@ void test_parse_rejects_a_corrupted_frame(void)
     for (uint16_t i = 2; i < n; i++) // Type, Command, Data, Checksum
     {
         uint8_t bad[32];
-        memcpy(bad, frame, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (n));
         bad[i] = (uint8_t)(bad[i] ^ 0x01);
         int zwave_n = Zwave.parse_frame(zwave_work, bad, n, NULL, NULL, NULL, NULL);
         TEST_ASSERT_EQUAL_INT(-1, zwave_n);
@@ -139,7 +139,7 @@ void test_parse_rejects_a_non_sof_start(void)
     TEST_ASSERT_EQUAL_INT(-1, zwave_n);
 }
 
-// A frame that has not fully arrived asks for more octets rather than failing.
+// A frame that has not fully arrived asks for more octets and not failing.
 void test_parse_waits_for_the_rest(void)
 {
     static const uint8_t FRAME[5] = {ZWAVE_SOF, 0x03, 0x00, 0x15, 0xE9};
@@ -212,7 +212,7 @@ void test_control_octets(void)
 void test_build_bounds(void)
 {
     uint8_t data[PROTOCORE_ZWAVE_MAX_DATA + 1];
-    memset(data, 0x5A, sizeof(data));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (uint8_t)(0x5A), .bytes = (sizeof(data)));
     uint8_t out[PROTOCORE_ZWAVE_MAX_DATA + 8];
 
     uint16_t zwave_value =

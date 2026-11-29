@@ -1,23 +1,28 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for JWT HS256 bearer-auth verification: pc_jwt_verify_hs256() splits the compact
-// token, enforces alg==HS256 (rejecting alg=none / RS256 / HS384), HMAC-SHA256s the signing input,
-// base64url-encodes the MAC, and constant-time compares it - the per-request auth hot op. Pure (no socket),
-// but it pulls in base64 + HMAC-SHA256 + SHA-256, so link those. The device figure comes from the rig /bench
-// pc_jwt_verify_hs256 op; this host ns/op is a relative baseline. Build + run:
+// Host-side microbenchmark for JWT HS256 bearer-auth verification, the per-request auth hot op. The call
+// pc_jwt_verify_hs256() splits the compact token, and enforces alg==HS256 (it refuses alg=none / RS256 / HS384). It
+// computes HMAC-SHA256 over the signing input, base64url-encodes the MAC, and compares it in constant time. Pure (no
+// socket), but it pulls in base64 + HMAC-SHA256 + SHA-256. Thus link those.
+//
+// The device figure comes from the rig /bench pc_jwt_verify_hs256 op; this host ns/op is a relative baseline. Build +
+// run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_JWT=1 test/performance_benching/services/jwt/host.c
 //   src/services/security/jwt/jwt.c src/network_drivers/presentation/codec/base64/base64.c
 //   src/crypto/mac/hmac_sha256.c src/crypto/hash/sha256.c src/mmgr/secure.c src/mmgr/arena.c
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 //   src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bjwt && /tmp/bjwt
+// ```
 
 #define PROTOCORE_ENABLE_JWT 1
 #include "services/security/jwt/jwt.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 int main(void)
 {
@@ -26,7 +31,7 @@ int main(void)
     const char *tok = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
                       "eyJzdWIiOiJyaWciLCJyb2xlIjoiYWRtaW4iLCJleHAiOjE5MDAwMDAwMDB9."
                       "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-    const size_t tlen = strlen(tok);
+    const size_t tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tok), .cap = MMGR_CARCER_MAX);
     const uint8_t secret[] = "pc-rig-jwt-secret-2026";
 
     hbench_header();

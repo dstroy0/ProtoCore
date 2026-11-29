@@ -5,15 +5,15 @@
  * @file startup_cortex_m.c
  * @brief The cortex-M vector table and the entry the hardware jumps to.
  *
- * On reset this core reads word 0 of the table into sp and word 1 into pc, so the table is placed
+ * On reset this core reads word 0 of the table into sp and word 1 into pc. Thus the table is placed
  * at the start of FLASH by cortex_m.ld.in and both words are the linker's. The stack pointer is set
  * before the first instruction runs, which is why there is no assembly here.
  *
  * The table holds the sixteen architectural entries only. Device interrupts follow them and their
- * count is a part fact, so a profile extends the table rather than this file guessing at a length.
+ * count is a part fact. Thus a profile extends the table and not this file guessing at a length.
  *
  * Every handler but the entry is weak: a build that defines one by name overrides it, and a build
- * that does not gets a stop, so a fault is a halt at a known address instead of a silent return
+ * that does not gets a stop. Thus a fault is a halt at a known address instead of a silent return
  * into a corrupted frame.
  */
 
@@ -32,7 +32,7 @@ void protocore_default_handler(void)
 
 /**
  * @name Architectural exceptions
- * Weak, aliased to the stop, so a build overrides any of them by defining the name.
+ * Weak, aliased to the stop. Thus a build overrides any of them by defining the name.
  * @{
  */
 void protocore_nmi(void) __attribute__((weak, alias("protocore_default_handler")));
@@ -46,7 +46,7 @@ void protocore_pendsv(void) __attribute__((weak, alias("protocore_default_handle
 void protocore_systick(void) __attribute__((weak, alias("protocore_default_handler")));
 /** @} */
 
-/** @brief Word 1 of the table. sp is already set, so this is the shared reset path directly. */
+/** @brief Word 1 of the table. sp is already set. Thus this is the shared reset path directly. */
 void protocore_reset(void)
 {
     protocore_boot_start();

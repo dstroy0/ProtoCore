@@ -8,7 +8,7 @@
  * The MPR121 turns twelve wires (or copper pads, or pieces of foil / fruit) into touch buttons.
  * This sketch brings it up over I2C and prints which electrode you touch or release, lighting
  * the onboard LED while any pad is held. A great first soldering / wiring project - and the
- * decode + bring-up sequence are unit-tested on a PC, so only the I2C wiring is yours to get
+ * decode + bring-up sequence are unit-tested on a PC. Thus only the I2C wiring is yours to get
  * right.
  *
  * Wiring (I2C): module SDA -> GPIO 21, SCL -> GPIO 22, VCC -> 3V3, GND -> GND, ADDR -> GND

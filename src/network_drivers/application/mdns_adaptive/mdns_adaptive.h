@@ -7,7 +7,7 @@
  *        (PROTOCORE_ENABLE_MDNS_ADAPTIVE).
  *
  * The mDNS service (shipped) announces records with a TTL; caches on the network evict a record when its
- * TTL lapses, so a device must re-announce to stay discoverable. Two pressures shape *when* to announce:
+ * TTL lapses. Thus a device must re-announce to stay discoverable. Two pressures shape *when* to announce:
  *
  *  - **Crowded RF**: on a busy 2.4 GHz channel, hammering announces just adds collisions. So back the
  *    announce interval off (toward a ceiling) when contention is high, and recover it toward the nominal
@@ -30,9 +30,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_MDNS_ADAPTIVE_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_MDNS_ADAPTIVE_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its
+// arena. A caller takes them once, and passes the pointer to every call. This module alone sets their layout,
+// and this file never names it.
 
 /** @brief Adaptive beacon state. */
 typedef struct
@@ -47,9 +47,9 @@ typedef struct
  * @brief Turns a free-running frame counter into a per-window contention value.
  *
  * The RF-contention signal is "how many 802.11 frames went by in the last window". A promiscuous
- * capture only offers a monotonic running total, so this converts that total into a delta over a
+ * capture only offers a monotonic running total. Thus this converts that total into a delta over a
  * fixed window and clamps it to the uint16 the adapt step takes. Pure and wrap-safe (the counter and
- * the clock both wrap), so the whole sampling policy is host-testable with synthetic inputs.
+ * the clock both wrap). Thus the whole sampling policy is host-testable with synthetic inputs.
  */
 typedef struct
 {
@@ -143,7 +143,7 @@ typedef struct
  * @code{.c}
  *   MdnsAdaptive.refresh_interval_args.ttl_s = ...;
  *   MdnsAdaptive.refresh_interval(work);
- *   // MdnsAdaptive.ms is what the call reports
+ *   // Result: MdnsAdaptive.ms
  * @endcode
  *
  * @var MdnsAdaptiveVars::refresh_interval_args
@@ -196,7 +196,7 @@ typedef struct
  *                                 total announces sent since begin()
  *
  * @c work is PROTOCORE_MDNS_ADAPTIVE_BORROW bytes the CALLER took, at an address it knows. It is not held past the
- * call, so nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * call. Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  */
 typedef struct
 {
@@ -234,8 +234,8 @@ typedef struct
     void (*const announces)(uint8_t *work);
 } MdnsAdaptiveNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in MdnsAdaptiveV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in MdnsAdaptiveV, or a region of the borrow at a fixed offset.
 void protocore_mdns_adaptive_refresh_interval(const uint8_t *work);
 void protocore_mdns_adaptive_beacon_init(const uint8_t *work);
 void protocore_mdns_adaptive_beacon_adapt(const uint8_t *work);
@@ -250,10 +250,10 @@ void protocore_mdns_adaptive_interval_ms(uint8_t *work);
 void protocore_mdns_adaptive_contention(uint8_t *work);
 void protocore_mdns_adaptive_announces(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `MdnsAdaptive.refresh_interval(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `MdnsAdaptive.refresh_interval(work)` resolves to a
+// named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const MdnsAdaptiveNs MdnsAdaptive __attribute__((unused)) = {
     .refresh_interval = protocore_mdns_adaptive_refresh_interval,
     .beacon_init = protocore_mdns_adaptive_beacon_init,
@@ -273,9 +273,9 @@ static const MdnsAdaptiveNs MdnsAdaptive __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_MDNS_ADAPTIVE_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

@@ -169,7 +169,7 @@ static embed_bool read_head(mmgr_cspan *r, uint8_t *major, uint64_t *val)
         r->err = EMBED_TRUE; // 28-31: reserved / indefinite-length, unsupported
         return EMBED_FALSE;
     }
-    // The argument is the `need` big-endian bytes after this head byte, so step over the head first.
+    // The argument is the `need` big-endian bytes after this head byte. Thus step over the head first.
     r->pos += 1;
     return EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = r, .bytes = need, .out = val);
 }

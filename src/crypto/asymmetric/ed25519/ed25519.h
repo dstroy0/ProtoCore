@@ -14,14 +14,14 @@ EMBED_BEGIN_DECLS
  *
  * PureEdDSA over edwards25519. Deterministic signing (RFC 8032 §5.1.6) - no RNG - and
  * verification, built on the shared Curve25519 field arithmetic (protocore_curve25519) and the
- * @ref Sha512Ns entries, so which arm hashes is not visible here. Correctness is pinned to the
+ * @ref Sha512Ns entries. Thus which arm hashes is not visible here. Correctness is pinned to the
  * RFC 8032 §7.1 vectors and to a reference implementation (test_ed25519).
  *
  * The server signs the KEX exchange hash with its ssh-ed25519 host key, and verifies a
  * client's ed25519 public-key authentication signature.
  *
  * @c work is PROTOCORE_ED25519_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the
- * call, so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
+ * call. Thus nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
  * it, holds it, releases it, nor wipes it. That is what keeps the expanded seed, the nonce and the challenge from
  * outliving the caller.
  *
@@ -38,7 +38,7 @@ EMBED_BEGIN_DECLS
 /** @brief Ed25519 signature length (R || S). */
 #define PROTOCORE_ED25519_SIG_LEN 64
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*pubkey)(uint8_t *, const uint8_t *, uint8_t *);
@@ -49,7 +49,7 @@ PROTOCORE_NS_LAYOUT(Ed25519Ns, pubkey, sign, verify);
 
 /**
  * @brief Derive the 32-byte public key A from the seed.
- * @param work PROTOCORE_ED25519_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ED25519_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param seed PROTOCORE_ED25519_SEED_LEN bytes
  * @param pub PROTOCORE_ED25519_PUBKEY_LEN bytes
  * @return EMBED_TRUE on success.
@@ -57,7 +57,7 @@ PROTOCORE_NS_LAYOUT(Ed25519Ns, pubkey, sign, verify);
 embed_bool protocore_ed25519_pubkey(uint8_t *work, const uint8_t *seed, uint8_t *pub);
 /**
  * @brief Sign deterministically (RFC 8032 §5.1.6), writing R || S.
- * @param work PROTOCORE_ED25519_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ED25519_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param seed PROTOCORE_ED25519_SEED_LEN bytes
  * @param msg the message
  * @param msg_len its length
@@ -67,7 +67,7 @@ embed_bool protocore_ed25519_pubkey(uint8_t *work, const uint8_t *seed, uint8_t 
 embed_bool protocore_ed25519_sign(uint8_t *work, const uint8_t *seed, const uint8_t *msg, size_t msg_len, uint8_t *sig);
 /**
  * @brief Check a signature (RFC 8032 §5.1.7); the answer is Ed25519Ns::ok.
- * @param work PROTOCORE_ED25519_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ED25519_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param pub PROTOCORE_ED25519_PUBKEY_LEN bytes
  * @param msg the message
  * @param msg_len its length

@@ -31,7 +31,7 @@
  *     |                     Transmit Timestamp (64)                   |
  *     +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
  *
- * A timestamp is 32 bits of seconds since the prime epoch then 32 bits of fraction, so each one
+ * A timestamp is 32 bits of seconds since the prime epoch then 32 bits of fraction. Thus each one
  * takes two offsets here. Every multi-octet field is big-endian.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -113,7 +113,7 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_NTP_VERSION 4u
 
 // Modes, RFC 5905 sec 7.3. Only client and server are exchanged here; the rest are named so a
-// packet carrying one is recognised rather than silently treated as a reply.
+// packet carrying one is recognised and not silently treated as a reply.
 #define PROTOCORE_NTP_MODE_RESERVED 0u
 #define PROTOCORE_NTP_MODE_SYM_ACTIVE 1u
 #define PROTOCORE_NTP_MODE_SYM_PASSIVE 2u

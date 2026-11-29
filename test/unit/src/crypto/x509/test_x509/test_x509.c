@@ -13,7 +13,7 @@
 
 #include "crypto/x509/x509/x509.h"
 #include "x509_fixture.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -90,8 +90,8 @@ void test_an_rsa_leaf_reads_its_key(void)
 {
     TEST_ASSERT_TRUE(parse(X509_RSA_DER, sizeof(X509_RSA_DER)));
     TEST_ASSERT_EQUAL(PROTOCORE_X509_KEY_RSA, X509V.cert.key_alg);
-    // A 2048-bit RSAPublicKey SEQUENCE is a little over 256 octets once the modulus and exponent
-    // are wrapped; what matters is that it is the key's own bytes and not empty.
+    // A 2048-bit RSAPublicKey SEQUENCE is a little over 256 octets once the modulus and exponent are wrapped; the test
+    // checks that it is the bytes of the key, and not empty.
     TEST_ASSERT_TRUE(X509V.cert.key.len > 256);
     TEST_ASSERT_EQUAL_HEX8(0x30, X509V.cert.key.p[0]); // RFC 8017 A.1.1: RSAPublicKey ::= SEQUENCE
 }
@@ -108,7 +108,7 @@ void test_a_ca_reports_its_constraints_and_usage(void)
     TEST_ASSERT_TRUE(X509V.cert.has_ku);
     TEST_ASSERT_TRUE((X509V.cert.key_usage & PROTOCORE_X509_KU_KEY_CERT_SIGN) != 0);
     TEST_ASSERT_TRUE((X509V.cert.key_usage & PROTOCORE_X509_KU_CRL_SIGN) != 0);
-    // It was not given digitalSignature, so it must not report one.
+    // It was not given digitalSignature. Thus it must not report one.
     TEST_ASSERT_FALSE((X509V.cert.key_usage & PROTOCORE_X509_KU_DIGITAL_SIGNATURE) != 0);
 }
 
@@ -121,18 +121,18 @@ void test_a_leaf_is_not_a_ca(void)
 }
 
 // The issuer of a leaf is the subject of the CA, byte for byte. That equality is what a chain walk
-// is built on, which is why the Name is kept encoded rather than decoded and re-compared.
+// is built on, which is why the Name is kept encoded and not decoded and re-compared.
 void test_the_leaf_issuer_is_the_ca_subject_byte_for_byte(void)
 {
     TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
     static uint8_t issuer[256];
     const size_t issuer_len = X509V.cert.issuer.len;
     TEST_ASSERT_TRUE(issuer_len <= sizeof(issuer));
-    memcpy(issuer, X509V.cert.issuer.p, issuer_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (issuer), .src = (X509V.cert.issuer.p), .bytes = (issuer_len));
 
     TEST_ASSERT_TRUE(parse(X509_CA_DER, sizeof(X509_CA_DER)));
     TEST_ASSERT_EQUAL_UINT(issuer_len, X509V.cert.subject.len);
-    TEST_ASSERT_EQUAL_INT(0, memcmp(issuer, X509V.cert.subject.p, issuer_len));
+    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (issuer), .other = (X509V.cert.subject.p), .bytes = (issuer_len))));
 }
 
 // ---------------------------------------------------------------------------
@@ -160,13 +160,13 @@ void test_a_truncated_certificate_is_refused(void)
 
 // A single flipped bit anywhere in the encoding either changes a field or breaks the structure. The
 // point of this case is that it never yields a certificate whose length fields disagree with the
-// buffer - the parser is walked over every byte position rather than the happy path only.
+// buffer - the parser is walked over every byte position and not the happy path only.
 void test_a_flipped_length_octet_does_not_run_off_the_buffer(void)
 {
     static uint8_t buf[sizeof(X509_ED25519_DER)];
     for (size_t i = 0; i < sizeof(buf); i += 7)
     {
-        memcpy(buf, X509_ED25519_DER, sizeof(buf));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (X509_ED25519_DER), .bytes = (sizeof(buf)));
         buf[i] ^= 0x80u; // set the high bit: on a length octet this means "long form"
         (void)parse(buf, sizeof(buf));
         // No assertion on the verdict: a parse may legitimately still succeed. What must hold is
@@ -228,7 +228,7 @@ void test_a_wildcard_does_not_span_a_dot_or_match_the_bare_domain(void)
 
 // A certificate with no subjectAltName speaks for no name. sec 6.4.4 forbids falling back to the
 // subject common name when a DNS-ID is available, and this reads only DNS-IDs - so the fallback
-// does not exist at all rather than existing and being skipped.
+// does not exist at all and not existing and being skipped.
 void test_a_certificate_without_a_san_matches_nothing(void)
 {
     TEST_ASSERT_TRUE(parse(X509_CA_DER, sizeof(X509_CA_DER))); // CN=Test Root CA, no SAN

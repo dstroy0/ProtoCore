@@ -23,10 +23,10 @@
 
 // Poly1305 is a hot, pure-integer MAC (the other half of chacha20-poly1305). Like ChaCha it has no vector
 // path on the S3 and runs materially faster than the framework -Os. It is constant-time by structure
-// (the final reduction is branchless), so a higher level for this TU is side-channel safe. Byte-exact.
+// (the final reduction is branchless). Thus a higher level for this TU is side-channel safe. Byte-exact.
 // See the ChaCha note in protocore_chacha20.cpp.
 // Only what is not derivable: the buffer the padded final block is composed in lives at a fixed offset
-// in the caller's borrow, so a helper computes it from the pointer rather than the context storing it.
+// in the caller's borrow. Thus a helper computes it from the pointer and not the context storing it.
 typedef struct
 {
     uint32_t r[5];  ///< Clamped key part r, five 26-bit limbs.
@@ -41,10 +41,10 @@ static_assert(POLY1305_OFF_BUF + 16u <= PROTOCORE_POLY1305_BORROW,
               "PROTOCORE_POLY1305_BORROW is short of the limbs and the padded final block - raise it in "
               "protocore_config.h, which sums it into the secure arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(POLY1305_OFF_CTX % _Alignof(Poly1305Ctx) == 0,
               "POLY1305_OFF_CTX is not a multiple of alignof(Poly1305Ctx) - POLY1305_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");

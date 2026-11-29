@@ -2,7 +2,7 @@
 """covplan.py - partition the branch-coverage backlog into independent work units.
 
 Sources and envs form a bipartite graph (env compiles source). Two work units that
-share an env would also share that env's test files and its build dir, so they
+share an env would also share that env's test files and its build dir. Thus they
 cannot be worked in parallel. The connected components of that graph are therefore
 the natural unit of parallel work: each one owns its sources, its envs, and its
 test suites outright.

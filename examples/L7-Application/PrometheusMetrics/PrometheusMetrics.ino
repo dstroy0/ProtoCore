@@ -5,8 +5,8 @@
  * @file PrometheusMetrics.ino
  * @brief Prometheus `/metrics` endpoint (text exposition format 0.0.4).
  *
- * Exposes the server's runtime counters as Prometheus metrics so a Prometheus
- * server can scrape the device directly - uptime, total requests, responses by
+ * Gives the run time counters of the server as Prometheus metrics. Thus a
+ * Prometheus server can scrape the device directly - uptime, total requests, responses by
  * status class, active connections, slot capacity, and free heap. The counters
  * come from the built-in stats subsystem (PROTOCORE_ENABLE_STATS); metrics() just
  * renders them in Prometheus format.
@@ -18,7 +18,7 @@
  * NOTE: optional features are gated by a compile flag the *library* sources must
  * also see; for PlatformIO enable them for the whole build, e.g.:
  *     build_flags = -DPROTOCORE_ENABLE_STATS=1 -DPROTOCORE_ENABLE_METRICS=1 -DPROTOCORE_ENABLE_WEB_ASSETS=1
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_STATS 1

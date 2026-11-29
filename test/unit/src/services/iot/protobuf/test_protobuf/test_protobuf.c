@@ -3,18 +3,17 @@
 //
 // Host tests for the Protocol Buffers wire codec (services/iot/protobuf/protobuf.h).
 //
-// The governing document is Google's Protocol Buffers "Encoding" page
-// (https://protobuf.dev/programming-guides/encoding/), not an IETF RFC. It prints the worked
-// examples used here verbatim: Test1 with `a = 150` is `08 96 01`, Test2 with `b = "testing"` is
-// `12 07 74 65 73 74 69 6e 67`, Test3 embedding that Test1 is `1a 03 08 96 01`, and its ZigZag table
-// maps 0 -> 0, -1 -> 1, 1 -> 2, -2 -> 3, 0x7fffffff -> 0xfffffffe and -0x80000000 -> 0xffffffff.
+// The standard is Google's Protocol Buffers "Encoding" page (https://protobuf.dev/programming-guides/encoding/), and
+// not an IETF RFC. It prints the worked examples of this file verbatim. Test1 with `a = 150` is `08 96 01`, and Test2
+// with `b = "testing"` is `12 07 74 65 73 74 69 6e 67`. Test3, with that Test1 inside it, is `1a 03 08 96 01`. Its
+// ZigZag table maps 0 -> 0, -1 -> 1, 1 -> 2, -2 -> 3, 0x7fffffff -> 0xfffffffe and -0x80000000 -> 0xffffffff.
 //
-// test_encoding_document_worked_examples is load-bearing: those three byte strings exercise the tag
-// formula `(field_number << 3) | wire_type`, the Base 128 varint, the LEN length prefix and the
-// nesting of one message inside another, which is every mechanism the format is made of.
+// The main case is test_encoding_document_worked_examples. Those three byte strings exercise the tag formula
+// `(field_number << 3) | wire_type`, the Base 128 varint, and the LEN length prefix. They also exercise one message
+// inside another. That is every mechanism of the format.
 
 #include "services/iot/protobuf/protobuf.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -97,11 +96,11 @@ void test_encoding_document_worked_examples(void)
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PROTOBUF_WT_LEN, ProtobufV.record.wire_type);
     TEST_ASSERT_EQUAL_UINT(7u, ProtobufV.record.len);
     TEST_ASSERT_EQUAL_MEMORY("testing", ProtobufV.record.data, 7);
-    // The payload is pointed at where it lies, not copied out.
+    // The decode points at the payload where it lies, and does not copy it out.
     TEST_ASSERT_EQUAL_PTR(TEST2 + 2, ProtobufV.record.data);
 
-    // "Embedded Messages": `message Test3 { optional Test1 c = 3; }` with c.a = 150 is
-    // `1a 03 08 96 01`. The inner message is encoded into its own row and added as a LEN payload.
+    // "Embedded Messages": `message Test3 { optional Test1 c = 3; }` with c.a = 150 is `1a 03 08 96 01`. The case
+    // encodes the inner message into its own row, and adds it as a LEN payload.
     static const uint8_t TEST3[5] = {0x1a, 0x03, 0x08, 0x96, 0x01};
     writer_open(1, g_inner, sizeof(g_inner));
     ProtobufV.slot = 1;
@@ -172,9 +171,8 @@ void test_base_128_varint(void)
     TEST_ASSERT_EQUAL_INT(10, PROTOCORE_PROTOBUF_VARINT_MAX);
 }
 
-// The tag "is encoded as a varint formed from the field number and the wire type via the formula
-// (field_number << 3) | wire_type", and the wire type table gives VARINT 0, I64 1, LEN 2, SGROUP 3,
-// EGROUP 4, I32 5.
+// The tag is a varint from the field number and the wire type, by the formula `(field_number << 3) | wire_type`. The
+// wire type table gives VARINT 0, I64 1, LEN 2, SGROUP 3, EGROUP 4, I32 5.
 void test_tag_formula_and_wire_type_ids(void)
 {
     TEST_ASSERT_EQUAL_INT(0, PROTOCORE_PROTOBUF_WT_VARINT);
@@ -197,7 +195,7 @@ void test_tag_formula_and_wire_type_ids(void)
         {1, PROTOCORE_PROTOBUF_WT_I64, 1, {0x09}},          // (1 << 3) | 1
         {1, PROTOCORE_PROTOBUF_WT_I32, 1, {0x0d}},          // (1 << 3) | 5
         {15, PROTOCORE_PROTOBUF_WT_VARINT, 1, {0x78}},      // the widest one-octet tag
-        {16, PROTOCORE_PROTOBUF_WT_VARINT, 2, {0x80, 0x01}} // (16 << 3) = 128, so two octets
+        {16, PROTOCORE_PROTOBUF_WT_VARINT, 2, {0x80, 0x01}} // (16 << 3) = 128. Thus two octets
     };
     for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
@@ -211,8 +209,8 @@ void test_tag_formula_and_wire_type_ids(void)
     }
 }
 
-// The document's ZigZag table: 0 -> 0, -1 -> 1, 1 -> 2, -2 -> 3, 0x7fffffff -> 0xfffffffe and
-// -0x80000000 -> 0xffffffff, with sint64 following the same rule at 64 bits.
+// The document's ZigZag table: 0 -> 0, -1 -> 1, 1 -> 2, -2 -> 3, 0x7fffffff -> 0xfffffffe and -0x80000000 ->
+// 0xffffffff. The sint64 type follows the same rule at 64 bits.
 void test_zigzag_table(void)
 {
     struct
@@ -284,7 +282,7 @@ void test_int64_is_two_s_complement_and_sint64_is_zigzag(void)
     static const uint8_t MINUS_ONE[10] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(MINUS_ONE, g_buf + 1, 10);
 
-    // The same -1 as sint64 is the ZigZag 1, so two octets whole.
+    // The same -1 as sint64 is the ZigZag 1. Thus two octets whole.
     writer_open(0, g_buf, sizeof(g_buf));
     ProtobufV.value.i64 = -1;
     Protobuf.write_sint64(protocore_protobuf_span());
@@ -332,7 +330,7 @@ void test_fixed_width_and_bool_payloads(void)
 }
 
 // float is an I32 record of the IEEE 754 binary32 bits and double an I64 record of the binary64 bits.
-// 1.0f is sign 0, exponent 127 = 0x7F, mantissa 0, so 0x3F800000; 1.0 is 0x3FF0000000000000.
+// 1.0f is sign 0, exponent 127 = 0x7F, mantissa 0. Thus 0x3F800000; 1.0 is 0x3FF0000000000000.
 void test_float_and_double_bit_patterns(void)
 {
     writer_open(0, g_buf, sizeof(g_buf));
@@ -356,7 +354,7 @@ void test_float_and_double_bit_patterns(void)
     TEST_ASSERT_TRUE(ProtobufV.ok);
     uint32_t f32_bits = 0;
     const float got_f = ProtobufV.f32;
-    memcpy(&f32_bits, &got_f, sizeof(f32_bits));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&f32_bits), .src = (&got_f), .bytes = (sizeof(f32_bits)));
     TEST_ASSERT_EQUAL_HEX32(0x3F800000u, f32_bits);
 
     ProtobufV.value.u64 = 0x3FF0000000000000ull;
@@ -364,19 +362,22 @@ void test_float_and_double_bit_patterns(void)
     TEST_ASSERT_TRUE(ProtobufV.ok);
     uint64_t f64_bits = 0;
     const double got_d = ProtobufV.f64;
-    memcpy(&f64_bits, &got_d, sizeof(f64_bits));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&f64_bits), .src = (&got_d), .bytes = (sizeof(f64_bits)));
     TEST_ASSERT_EQUAL_HEX64(0x3FF0000000000000ull, f64_bits);
 }
 
-// "Packed repeated fields ... are encoded as a single LEN record that contains each element
-// concatenated": three int32 values 3, 270 and 86942 pack into `22 06 03 8E 02 9E A7 05`, where 0x22
-// is (4 << 3) | 2 and 6 is the length of the concatenated varints.
+// The encoding of packed repeated fields is a single LEN record that contains each element, one after the other. The
+// three int32 values 3, 270 and 86942 pack into `22 06 03 8E 02 9E A7 05`. In it, 0x22 is (4 << 3) | 2, and 6 is the
+// length of the varints together.
 void test_packed_repeated_field(void)
 {
     // Each element's varint, from the Base 128 definition:
+    //
+    // ```
     //   3     = 0x03
     //   270   = 14 + 2*128           -> 0x8E 0x02
     //   86942 = 30 + 39*128 + 5*16384 -> 0x9E 0xA7 0x05
+    // ```
     writer_open(1, g_inner, sizeof(g_inner));
     ProtobufV.slot = 1;
     ProtobufV.value.u64 = 3;
@@ -400,7 +401,7 @@ void test_packed_repeated_field(void)
     static const uint8_t PACKED[8] = {0x22, 0x06, 0x03, 0x8E, 0x02, 0x9E, 0xA7, 0x05};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(PACKED, g_buf, 8);
 
-    // Unpacking walks the LEN payload as bare varints on a second decoder row.
+    // The unpack walks the LEN payload as bare varints on a second decoder row.
     reader_open(0, PACKED, sizeof(PACKED), 0);
     TEST_ASSERT_TRUE(read_record(0));
     TEST_ASSERT_EQUAL_UINT32(4u, ProtobufV.record.field_number);
@@ -416,8 +417,8 @@ void test_packed_repeated_field(void)
     }
 }
 
-// "Groups are a deprecated feature that should not be used", and the wire type table names no 6 or 7,
-// so a record carrying any of the four is refused rather than skipped by guesswork.
+// Groups are a deprecated feature that a writer must not use, and the wire type table names no 6 or 7. Thus the decoder
+// refuses a record with any of the four, and does not guess to skip it.
 void test_group_and_unassigned_wire_types_are_refused(void)
 {
     static const uint8_t WT[] = {PROTOCORE_PROTOBUF_WT_SGROUP, PROTOCORE_PROTOBUF_WT_EGROUP, 6, 7};
@@ -429,10 +430,10 @@ void test_group_and_unassigned_wire_types_are_refused(void)
     }
 }
 
-// A payload the buffer does not carry to the end is refused, so a decode never points past the source.
+// The decoder refuses a payload that the buffer does not carry to the end. Thus a decode never points past the source.
 void test_truncated_records_are_refused(void)
 {
-    // A LEN record claiming five octets with three behind it.
+    // A LEN record that claims five octets, with three behind it.
     static const uint8_t SHORT_LEN[5] = {0x12, 0x05, 'a', 'b', 'c'};
     reader_open(0, SHORT_LEN, sizeof(SHORT_LEN), 0);
     TEST_ASSERT_FALSE(read_record(0));
@@ -447,7 +448,7 @@ void test_truncated_records_are_refused(void)
     reader_open(0, SHORT_I32, sizeof(SHORT_I32), 0);
     TEST_ASSERT_FALSE(read_record(0));
 
-    // A varint whose continuation bit is set on the last buffered octet.
+    // A varint whose continuation bit is 1 on the last buffered octet.
     static const uint8_t OPEN_VARINT[3] = {0x08, 0x96, 0x80};
     reader_open(0, OPEN_VARINT, sizeof(OPEN_VARINT), 0);
     TEST_ASSERT_FALSE(read_record(0));
@@ -465,8 +466,8 @@ void test_truncated_records_are_refused(void)
     TEST_ASSERT_FALSE(read_record(0));
 }
 
-// The row's error flag is sticky: the first append that will not fit poisons it, and the finish
-// reports 0 rather than a message a peer would parse as a shorter but valid one.
+// The row's error flag is sticky. The first append that will not fit poisons it. The finish reports 0, and not a
+// message that a peer would parse as a shorter but valid one.
 void test_writer_fails_closed(void)
 {
     uint8_t small[4];
@@ -479,7 +480,7 @@ void test_writer_fails_closed(void)
     Protobuf.write_uint64(protocore_protobuf_span()); // another 3, does not
     TEST_ASSERT_FALSE(ProtobufV.ok);
     ProtobufV.value.u64 = 0;
-    Protobuf.write_varint(protocore_protobuf_span()); // one octet would fit, but the row is poisoned
+    Protobuf.write_varint(protocore_protobuf_span()); // one octet would fit, but the row has the poison flag
     TEST_ASSERT_FALSE(ProtobufV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, writer_finish(0));
 
@@ -500,7 +501,7 @@ void test_writer_fails_closed(void)
     TEST_ASSERT_FALSE(ProtobufV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, writer_finish(0));
 
-    // A slot past the pool touches nothing.
+    // An entry index past the pool touches nothing.
     ProtobufV.slot = PROTOCORE_PROTOBUF_SLOTS;
     ProtobufV.writer.buf = g_buf;
     ProtobufV.writer.cap = sizeof(g_buf);
@@ -511,7 +512,7 @@ void test_writer_fails_closed(void)
     ProtobufV.slot = 0;
 }
 
-// A message of several records walks record by record, each leaving the cursor where the next begins.
+// A message of several records walks record by record. Each record leaves the cursor where the next begins.
 void test_a_message_walks_record_by_record(void)
 {
     writer_open(0, g_buf, sizeof(g_buf));

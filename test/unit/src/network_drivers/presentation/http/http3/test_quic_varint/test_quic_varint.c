@@ -11,7 +11,7 @@
 // encoder must step from 1 to 2 to 4 to 8 bytes.
 
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -34,7 +34,7 @@ static void vector(uint64_t value, const uint8_t *bytes, size_t n)
     size_t quic_varint_n = QuicVarint.len(quic_varint_work, value);
     TEST_ASSERT_EQUAL_UINT(n, quic_varint_n);
 
-    memset(out, 0xAA, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
     quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), value);
     TEST_ASSERT_EQUAL_UINT(n, quic_varint_n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(bytes, out, n);
@@ -62,7 +62,7 @@ void test_rfc9000_appendix_a1_vectors(void)
 }
 
 // Appendix A.1's last clause: 37 is also spelled 0x4025. Sec 16 permits a non-minimal encoding for
-// every field but a frame type, so the decoder must take it and report two bytes consumed.
+// every field but a frame type. Thus the decoder must take it and report two bytes consumed.
 void test_non_minimal_encoding_decodes(void)
 {
     static const uint8_t NM[2] = {0x40, 0x25};
@@ -137,7 +137,7 @@ void test_boundary_encodings_carry_their_prefix(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANTMAX, out, 8);
 }
 
-// Table 4 stops at 2^62-1, so anything above it has no encoding at all.
+// Table 4 stops at 2^62-1. Thus anything above it has no encoding at all.
 void test_above_the_62_bit_range_is_refused(void)
 {
     uint8_t out[8];
@@ -149,11 +149,11 @@ void test_above_the_62_bit_range_is_refused(void)
     TEST_ASSERT_EQUAL_UINT(0u, quic_varint_n);
 }
 
-// A buffer shorter than the encoding writes nothing rather than a truncated integer.
+// A buffer shorter than the encoding writes nothing and not a truncated integer.
 void test_encode_refuses_a_short_buffer(void)
 {
     uint8_t out[8];
-    memset(out, 0xAA, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
     size_t quic_varint_n = QuicVarint.encode(quic_varint_work, out, 1, 16384u);
     TEST_ASSERT_EQUAL_UINT(0u, quic_varint_n);
     TEST_ASSERT_EQUAL_HEX8(0xAA, out[0]);
@@ -169,8 +169,8 @@ void test_encode_refuses_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(4u, quic_varint_n);
 }
 
-// The first byte announces the total length, so a buffer holding fewer bytes than that is refused
-// rather than read past its end.
+// The first byte announces the total length. Thus a buffer holding fewer bytes than that is refused
+// and not read past its end.
 void test_decode_refuses_a_truncated_input(void)
 {
     static const uint8_t TRUNC4[2] = {0x9d, 0x7f}; // prefix 10 -> 4 bytes, only 2 present

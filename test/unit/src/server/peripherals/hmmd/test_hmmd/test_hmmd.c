@@ -3,7 +3,7 @@
 //
 // Host tests for the Waveshare HMMD mmWave radar codec (server/peripherals/hmmd/hmmd.h).
 //
-// No vendor protocol document for the S3KM1110 is obtainable, so the report path here is PROPERTIES
+// No vendor protocol document for the S3KM1110 is obtainable. Thus the report path here is PROPERTIES
 // against the layout the module's own header states: header F4 F3 F2 F1, a little-endian
 // intra-frame length of 35, detect(1) + distance(2) + 16 gate energies(2 each), footer F8 F7 F6 F5.
 //
@@ -11,11 +11,11 @@
 // LD2410's framing exactly, and Hi-Link's "HLK-LD2410 Serial communication protocol" V1.02 prints
 // that envelope in Tables 2 and 3 and prints the open- and close-command frames octet for octet in
 // sec 2.2.1 and 2.2.2. test_ld2410_v102_published_command_envelope is therefore the load-bearing
-// case: those exact octets are what a module of this family accepts, so an encoder that got the
+// case: those exact octets are what a module of this family accepts. Thus an encoder that got the
 // little-endian length or the word order wrong could not produce them.
 
 #include "server/peripherals/hmmd/hmmd.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -32,7 +32,7 @@ static void build_report(uint8_t *out, uint8_t detected, uint16_t distance_cm, c
 {
     static const uint8_t HDR[4] = {0xF4, 0xF3, 0xF2, 0xF1};
     static const uint8_t FTR[4] = {0xF8, 0xF7, 0xF6, 0xF5};
-    memcpy(out, HDR, 4u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (HDR), .bytes = (4u));
     out[4] = (uint8_t)(PROTOCORE_HMMD_REPORT_LEN & 0xFFu);
     out[5] = (uint8_t)(PROTOCORE_HMMD_REPORT_LEN >> 8);
     out[6] = detected;
@@ -43,7 +43,7 @@ static void build_report(uint8_t *out, uint8_t detected, uint16_t distance_cm, c
         out[9 + 2 * i] = (uint8_t)(gates[i] & 0xFFu);
         out[10 + 2 * i] = (uint8_t)(gates[i] >> 8);
     }
-    memcpy(out + 41, FTR, 4u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 41), .src = (FTR), .bytes = (4u));
 }
 
 static const uint16_t GATES[PROTOCORE_HMMD_GATES] = {0x0000, 0x0001, 0x0102, 0x00FF, 0x0100, 0x1234, 0xFFFF, 0x00AA,
@@ -65,7 +65,7 @@ void test_report_fields_round_trip(void)
     build_report(frame, 0x01u, 0x0123u, GATES);
 
     HmmdReport r;
-    memset(&r, 0xEE, sizeof(r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (uint8_t)(0xEE), .bytes = (sizeof(r)));
     Hmmd.parse_report_args.frame = frame;
     Hmmd.parse_report_args.len = sizeof(frame);
     Hmmd.parse_report_args.out = &r;
@@ -80,7 +80,7 @@ void test_report_fields_round_trip(void)
 
     // The distance is little-endian: swapping its two octets reads a different distance.
     uint8_t swapped[PROTOCORE_HMMD_FRAME_MAX];
-    memcpy(swapped, frame, sizeof(frame));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (swapped), .src = (frame), .bytes = (sizeof(frame)));
     swapped[7] = frame[8];
     swapped[8] = frame[7];
     Hmmd.parse_report_args.frame = swapped;
@@ -91,8 +91,8 @@ void test_report_fields_round_trip(void)
     TEST_ASSERT_EQUAL_UINT16(0x2301u, r.distance_cm);
 }
 
-// Header: the detection flag is a flag, so only the set value reports a target; anything else is
-// "no target" rather than a truthy count.
+// Header: the detection flag is a flag. Thus only the set value reports a target; anything else is
+// "no target" and not a truthy count.
 void test_detection_flag_is_exactly_one(void)
 {
     uint8_t frame[PROTOCORE_HMMD_FRAME_MAX];
@@ -170,7 +170,7 @@ void test_malformed_report_frames_are_refused(void)
     Hmmd.parse_report_args.out = NULL;
     Hmmd.parse_report(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
-    // this module emits exactly one report length, so a shorter or longer buffer is not one
+    // this module emits exactly one report length. Thus a shorter or longer buffer is not one
     Hmmd.parse_report_args.frame = good;
     Hmmd.parse_report_args.len = PROTOCORE_HMMD_FRAME_MAX - 1u;
     Hmmd.parse_report_args.out = &r;
@@ -184,7 +184,7 @@ void test_malformed_report_frames_are_refused(void)
 
     for (size_t k = 0; k < 4u; k++)
     {
-        memcpy(bad, good, sizeof(good));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
         bad[k] ^= 0xFFu; // header octet
         Hmmd.parse_report_args.frame = bad;
         Hmmd.parse_report_args.len = sizeof(bad);
@@ -192,7 +192,7 @@ void test_malformed_report_frames_are_refused(void)
         Hmmd.parse_report(protocore_hmmd_span());
         TEST_ASSERT_FALSE(Hmmd.ok);
 
-        memcpy(bad, good, sizeof(good));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
         bad[41u + k] ^= 0xFFu; // footer octet
         Hmmd.parse_report_args.frame = bad;
         Hmmd.parse_report_args.len = sizeof(bad);
@@ -201,7 +201,7 @@ void test_malformed_report_frames_are_refused(void)
         TEST_ASSERT_FALSE(Hmmd.ok);
     }
 
-    memcpy(bad, good, sizeof(good));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
     bad[4] = 34u; // an intra-frame length other than 35
     Hmmd.parse_report_args.frame = bad;
     Hmmd.parse_report_args.len = sizeof(bad);
@@ -209,7 +209,7 @@ void test_malformed_report_frames_are_refused(void)
     Hmmd.parse_report(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
 
-    memcpy(bad, good, sizeof(good));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
     bad[5] = 0x01u; // 35 in the low octet plus 0x0100 in the high one
     Hmmd.parse_report_args.frame = bad;
     Hmmd.parse_report_args.len = sizeof(bad);
@@ -258,7 +258,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
     }
 }
 
-// The header octets are distinct, so a false start restarts the match at most at the first octet
+// The header octets are distinct. Thus a false start restarts the match at most at the first octet
 // and the real frame right behind it is still found.
 void test_stream_handles_a_partial_header_before_the_real_one(void)
 {
@@ -294,7 +294,7 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
     TEST_ASSERT_EQUAL_UINT16(77u, r.distance_cm);
 }
 
-// A length field wider than the fixed buffer is dropped rather than overrunning it, and the stream
+// A length field wider than the fixed buffer is dropped and not overrunning it, and the stream
 // recovers to decode the next real frame.
 void test_stream_drops_an_absurd_length_and_recovers(void)
 {
@@ -333,7 +333,7 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
     TEST_ASSERT_EQUAL_UINT16(42u, r.distance_cm);
 }
 
-// A frame whose body fails validation is dropped and the reassembler resyncs rather than wedging.
+// A frame whose body fails validation is dropped and the reassembler resyncs and not wedging.
 void test_stream_drops_a_bad_frame_and_keeps_going(void)
 {
     uint8_t good[PROTOCORE_HMMD_FRAME_MAX];
@@ -341,7 +341,7 @@ void test_stream_drops_a_bad_frame_and_keeps_going(void)
     HmmdStream s;
     HmmdReport r;
     build_report(good, 1u, 55u, GATES);
-    memcpy(bad, good, sizeof(good));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
     bad[44] = 0x00u; // broken footer
 
     Hmmd.stream_reset_args.s = &s;
@@ -398,7 +398,7 @@ void test_ld2410_v102_published_command_envelope(void)
 {
     uint8_t buf[32];
 
-    // 2.2.1: word 0x00FF, value 0x0001, so the frame data length is 4
+    // 2.2.1: word 0x00FF, value 0x0001. Thus the frame data length is 4
     static const uint8_t OPEN[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xFF,
                                      0x00, 0x01, 0x00, 0x04, 0x03, 0x02, 0x01};
     Hmmd.cmd_open_args.buf = buf;
@@ -407,7 +407,7 @@ void test_ld2410_v102_published_command_envelope(void)
     TEST_ASSERT_EQUAL_size_t(14u, Hmmd.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(OPEN, buf, 14u);
 
-    // 2.2.2: word 0x00FE, no value, so the frame data length is 2
+    // 2.2.2: word 0x00FE, no value. Thus the frame data length is 2
     static const uint8_t CLOSE[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0xFE, 0x00, 0x04, 0x03, 0x02, 0x01};
     Hmmd.cmd_close_args.buf = buf;
     Hmmd.cmd_close_args.cap = sizeof(buf);
@@ -546,7 +546,7 @@ void test_command_builder_fails_closed(void)
     TEST_ASSERT_EQUAL_size_t(0u, Hmmd.n);
 }
 
-// An ACK rides the same envelope, so a frame this codec built is a frame this codec parses: the
+// An ACK rides the same envelope. Thus a frame this codec built is a frame this codec parses: the
 // command word comes back and everything after it is the payload.
 void test_ack_decodes_the_command_word_and_payload(void)
 {
@@ -582,7 +582,7 @@ void test_ack_decodes_the_command_word_and_payload(void)
     TEST_ASSERT_EQUAL_size_t(0u, a.payload_len);
     TEST_ASSERT_NULL(a.payload);
 
-    // Header: the reply matches on the low octet, so this family's convention of setting bit 8 in
+    // Header: the reply matches on the low octet. Thus this family's convention of setting bit 8 in
     // the reply still matches the request it answers.
     Hmmd.ack_matches_args.ack = &a;
     Hmmd.ack_matches_args.word = 0x00FEu;
@@ -642,7 +642,7 @@ void test_malformed_ack_frames_are_refused(void)
 
     for (size_t k = 0; k < 4u; k++)
     {
-        memcpy(bad, good, sizeof(good));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
         bad[k] ^= 0xFFu;
         Hmmd.parse_ack_args.frame = bad;
         Hmmd.parse_ack_args.len = sizeof(bad);
@@ -650,7 +650,7 @@ void test_malformed_ack_frames_are_refused(void)
         Hmmd.parse_ack(protocore_hmmd_span());
         TEST_ASSERT_FALSE(Hmmd.ok);
 
-        memcpy(bad, good, sizeof(good));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
         bad[10u + k] ^= 0xFFu;
         Hmmd.parse_ack_args.frame = bad;
         Hmmd.parse_ack_args.len = sizeof(bad);
@@ -659,7 +659,7 @@ void test_malformed_ack_frames_are_refused(void)
         TEST_ASSERT_FALSE(Hmmd.ok);
     }
 
-    memcpy(bad, good, sizeof(good));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
     bad[4] = 0x01u; // below the two octets of the command word
     Hmmd.parse_ack_args.frame = bad;
     Hmmd.parse_ack_args.len = sizeof(bad);
@@ -667,7 +667,7 @@ void test_malformed_ack_frames_are_refused(void)
     Hmmd.parse_ack(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
 
-    memcpy(bad, good, sizeof(good));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
     bad[4] = 0x06u; // a length the buffer cannot hold
     Hmmd.parse_ack_args.frame = bad;
     Hmmd.parse_ack_args.len = sizeof(bad);

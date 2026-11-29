@@ -1,24 +1,30 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the permessage-deflate codec (RFC 7692): Deflate.raw() + Inflate.raw(),
-// the compress/decompress hot ops on every WebSocket data frame when permessage-deflate is negotiated
-// (also the SSH zlib@openssh path). Both are pure (no sockets, no heap - a caller scratch), so they link
-// standalone. The device number comes from the rig /bench endpoint; this host ns/op + MB/s is a relative
-// baseline. Build + run:
+// Host-side microbenchmark for the permessage-deflate codec (RFC 7692): Deflate.raw() + Inflate.raw(). They are the
+// compress/decompress hot ops on every WebSocket data frame, after the peers negotiate permessage-deflate. The SSH
+// zlib@openssh path uses them too. Both are pure (no sockets, no heap - a caller scratch). Thus they link standalone.
+// The device number comes from the rig /bench endpoint; this host ns/op + MB/s is a relative baseline.
+//
+// Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_WS_DEFLATE=1
 //   test/performance_benching/network_drivers/presentation/deflate/host.c
 //   src/network_drivers/presentation/codec/deflate/deflate.c
 //   src/network_drivers/presentation/codec/inflate/inflate.c src/memoria_operor/memoria_operor.h.c -o /tmp/bd &&
 //   /tmp/bd
+// ```
 
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include "network_drivers/presentation/codec/deflate/deflate/deflate.h"
 #include "network_drivers/presentation/codec/inflate/inflate.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 static uint8_t inflate_work[16]; // the borrow an entry takes; Inflate never reads it
 
@@ -34,14 +40,14 @@ int main(void)
 {
     static uint8_t dscratch[DEFLATE_SCRATCH_SIZE];
     static uint8_t iscratch[INFLATE_SCRATCH_SIZE];
-    const size_t n = strlen(MSG);
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX);
     uint8_t comp[512];
     uint8_t plain[512];
     size_t clen = 0, plen = 0;
 
     Deflate.raw(deflate_work, (const uint8_t *)MSG, n, comp, sizeof(comp), &clen, dscratch, DEFLATE_SCRATCH_SIZE);
-    // permessage-deflate (RFC 7692) strips the 00 00 FF FF sync-flush trailer on send; the receiver
-    // appends it back before inflating (Inflate.raw is called with comp_len + 4).
+    // The permessage-deflate extension (RFC 7692) strips the 00 00 FF FF sync-flush trailer on send. The receiver
+    // appends it back before the inflate, and calls Inflate.raw with comp_len + 4.
     comp[clen] = 0x00;
     comp[clen + 1] = 0x00;
     comp[clen + 2] = 0xFF;
@@ -88,7 +94,6 @@ int main(void)
         (void)sink;
     }
 
-    printf("compressed %zu -> %zu bytes (%.0f%%); round-trip %s\n", n, clen, 100.0 * (double)clen / (double)n,
-           (plen == n && memcmp(plain, MSG, n) == 0) ? "OK" : "MISMATCH");
+    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("compressed ") - 1u), "compressed "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" -> ") - 1u), " -> "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes (") - 1u), " bytes ("}, {MMGR_FK_FIX, 0u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("%); round-trip ") - 1u), "%); round-trip "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VU64((uint64_t)(n)), MMGR_VU64((uint64_t)(clen)), MMGR_VFIX((double)(100.0 * (double)clen / (double)n)), MMGR_VSTR((const char *)((plen == n && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (plain), .other = (MSG), .bytes = (n))) == 0) ? "OK" : "MISMATCH"))}, 4u);
     return 0;
 }

@@ -6,8 +6,11 @@
 // years). The I2C register read/write (protocore_rtc_begin/read_epoch/set_epoch) is real-hardware and out
 // of scope here; only the deterministic conversion math is benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/rtc -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "server/peripherals/rtc/rtc.h"
 

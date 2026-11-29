@@ -13,12 +13,13 @@
  * NOTE: enable the helpers for the whole build (a .ino #define does not reach the
  * separately compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_TELEMETRY=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_TELEMETRY 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/iot/telemetry/telemetry.h"
 
@@ -74,10 +75,7 @@ void setup()
         Telemetry.totalizer_total(telemetry_work);
         const double total = TelemetryV.f64;
         char body[192];
-        snprintf(body, sizeof(body),
-                 "{\"samples\":%u,\"mean\":%.3f,\"stddev\":%.3f,\"min\":%.3f,\"max\":%.3f,"
-                 "\"rate_per_s\":%.3f,\"total\":%.3f}",
-                 samples, mean, stddev, min, max, g_last_rate, total);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"samples\":") - 1u), "{\"samples\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"mean\":") - 1u), ",\"mean\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stddev\":") - 1u), ",\"stddev\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"min\":") - 1u), ",\"min\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"max\":") - 1u), ",\"max\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rate_per_s\":") - 1u), ",\"rate_per_s\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"total\":") - 1u), ",\"total\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(samples)), MMGR_VFIX((double)(mean)), MMGR_VFIX((double)(stddev)), MMGR_VFIX((double)(min)), MMGR_VFIX((double)(max)), MMGR_VFIX((double)(g_last_rate)), MMGR_VFIX((double)(total))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 7u); }());
         send_text(id, 200, "application/json", body);
     });
 

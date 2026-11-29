@@ -21,7 +21,7 @@ EMBED_BEGIN_DECLS
 
 /**
  * @brief Protocol address space (ar$pro). RFC 826: "For Ethernet hardware, this is from the set of
- * type fields ether_typ$<protocol>", so IPv4 carries the Ethernet type value.
+ * type fields ether_typ$<protocol>". Thus IPv4 carries the Ethernet type value.
  */
 #define IDEMIP_ARP_PRO_IPV4 IDEMIP_ETHERTYPE_IPV4
 
@@ -55,8 +55,8 @@ EMBED_ENUM_BYTE(IdemIpArpOp, IDEMIP_ARP_OP_REQUEST = 1, IDEMIP_ARP_OP_REPLY = 2,
 static_assert(IDEMIP_ARP_OFF_TPA + IDEMIP_ARP_PLN_IPV4 == IDEMIP_ARP_LEN,
               "the RFC 826 field offsets must sum to the Ethernet/IPv4 payload length");
 
-// RFC 894 pads a short frame to 46 octets, and an ARP payload is 28, so an ARP frame is always
-// padded on the wire. The pad is not part of the packet, so a parser reads the fields at their
+// RFC 894 pads a short frame to 46 octets, and an ARP payload is 28. Thus an ARP frame is always
+// padded on the wire. The pad is not part of the packet. Thus a parser reads the fields at their
 // offsets and never takes a length from the frame.
 static_assert(IDEMIP_ARP_LEN < IDEMIP_ETH_MIN_PAYLOAD,
               "an ARP payload is shorter than the RFC 894 minimum data field and is padded to it");

@@ -10,6 +10,8 @@ protocore_add_module(services/opcua
     network_drivers/transport/tcp/common
     network_drivers/transport/tcp/protocol
     server/core/proto_handler
+    network_drivers/application/ntp_service
+    server/clock/time_source
 )
 
 add_subdirectory(models)

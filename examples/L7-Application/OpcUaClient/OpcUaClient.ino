@@ -6,7 +6,7 @@
  * @brief OPC UA Binary client - drive a server over TCP (PROTOCORE_ENABLE_OPCUA_CLIENT).
  *
  * services/protocore_opcua_client builds OPC UA requests and parses responses; it is
- * transport-agnostic, so the app owns the socket. This sketch runs the OPC UA
+ * transport-agnostic. Thus the app owns the socket. This sketch runs the OPC UA
  * server (services/fieldbus/opcua) on :4840 AND, once connected, opens the library's
  * outbound TCP client (protocore_client) to its own address and walks the full client
  * sequence against it:
@@ -28,8 +28,11 @@
 #define PROTOCORE_ENABLE_DNS_RESOLVER 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "services/opcua/opcua.h"
 #include "services/opcua/opcua_client/opcua_client.h"
 
@@ -163,13 +166,20 @@ static size_t exchange(int cid, size_t reqlen)
 static void run_client(uint32_t ip)
 {
     char host[16];
-    snprintf(host, sizeof(host), "%u.%u.%u.%u", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-             (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = 4840;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)(ip & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 8) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 16) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 24) & 0xFF)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(host), .cap = (size_t)(sizeof(host)), .spec = spec, .vals = values, .nvals = 4u); }());
+    DialV.dial.host = host;
+    DialV.dial.port = 4840;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    int cid = DialV.i32;
     if (cid < 0)
     {
         Serial.println("[opcua-client] connect failed");
@@ -232,7 +242,7 @@ static void run_client(uint32_t ip)
 
     // Write the setpoint (ns=1;i=3) then read it back.
     OpcUaWriteItem wi[1];
-    memset(wi, 0, sizeof(wi));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wi), .bytes = (sizeof(wi)), .val = (uint8_t)(0));
     wi[0].ns = 1;
     wi[0].id = 3;
     wi[0].numeric = true;
@@ -277,8 +287,7 @@ void setup()
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
     static char url[48];
-    snprintf(url, sizeof(url), "opc.tcp://%u.%u.%u.%u:4840", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-             (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("opc.tcp://") - 1u), "opc.tcp://"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":4840") - 1u), ":4840"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)(ip & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 8) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 16) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 24) & 0xFF)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(url), .cap = (size_t)(sizeof(url)), .spec = spec, .vals = values, .nvals = 4u); }());
     protocore_opcua_set_endpoint_url(url); // advertised in GetEndpoints / CreateSession
     protocore_opcua_set_read_handler(srv_read);
     protocore_opcua_set_write_handler(srv_write);

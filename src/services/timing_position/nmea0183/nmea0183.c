@@ -137,10 +137,10 @@ embed_bool protocore_nmea0183_parse(const char *s, size_t len, Nmea0183 *out)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out->type, .val = 0, .bytes = sizeof(out->type));
     if (fc > 0)
     // point) guarantees star >= 1 (it is only ever set inside the search loop, which
-    // starts at i = 1), so the split loop's `i <= star` bound guarantees an i == star
+    // starts at i = 1). Thus the split loop's `i <= star` bound guarantees an i == star
     // iteration, whose `i == star || ...` test is true unconditionally. PROTOCORE_NMEA0183_
     // MAX_FIELDS is a positive compile-time constant (26, not overridden by any build
-    // in this tree), so the *first* field-boundary event the split loop reaches --
+    // in this tree). Thus the *first* field-boundary event the split loop reaches --
     // whether an earlier comma or i == star itself -- always satisfies
     // `fc < PROTOCORE_NMEA0183_MAX_FIELDS` and increments fc from 0. Hence fc >= 1 whenever
     // this line runs.
@@ -166,7 +166,7 @@ embed_bool protocore_nmea0183_field_float(const Nmea0183 *m, uint8_t idx, float 
         return EMBED_FALSE;
     }
     const char *end = m->fields[idx];
-    // The field is delimited by a ',' or '*' in the source, so cellul.to_float stops at the field end.
+    // The field is delimited by a ',' or '*' in the source. Thus cellul.to_float stops at the field end.
     float v = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = m->fields[idx], .end = &end);
     if (end == m->fields[idx])
     {

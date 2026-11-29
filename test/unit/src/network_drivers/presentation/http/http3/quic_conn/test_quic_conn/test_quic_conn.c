@@ -5,7 +5,7 @@
 #include "crypto/hash/sha256/sha256.h"
 // This suite asserts on the engine's own state - the packet-number spaces, the stream table, the
 // Probe Timeout - which the golden shape keeps private to quic_conn.c. It compiles that translation
-// unit into itself rather than widening the header, so quic_conn.h stays the public contract and
+// unit into itself and not widening the header. Thus quic_conn.h stays the public contract and
 // every assertion below reads the real thing. The env's src list drops quic_conn.c to match.
 #include "network_drivers/presentation/http/http3/quic_conn/quic_conn.c"
 #include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
@@ -13,9 +13,9 @@
 #include "network_drivers/presentation/http/http3/quic_packet/quic_packet.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -43,7 +43,7 @@ static uint8_t g_qc2_b[PROTOCORE_QUIC_CONN_BORROW];
 #define g_qc2 (*QUIC_CTX(g_qc2_ctx))
 
 // The byte span that goes with a connection's context span. A helper is handed the context and has
-// to bind both, so the pairing lives here rather than at every call.
+// to bind both. Thus the pairing lives here and not at every call.
 static uint8_t *qc_span(const QuicConnCtx *qc)
 {
     return (qc == QUIC_CTX(g_qc2_ctx)) ? g_qc2_b : g_qc_b;
@@ -106,7 +106,7 @@ static void on_stream_data(void *, uint8_t *, uint64_t id, const uint8_t *data, 
     g_stream_id = id;
     if (len && g_stream_len + len <= sizeof(g_stream_data))
     {
-        memcpy(g_stream_data + g_stream_len, data, len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_stream_data + g_stream_len), .src = (data), .bytes = (len));
         g_stream_len += len;
     }
     g_stream_fin = fin;
@@ -153,23 +153,23 @@ static size_t build_client_hello(uint8_t *out, const uint8_t client_pub[32], con
     static const uint8_t sa[] = {0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07};
     static const uint8_t ks[] = {0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1d, 0x00, 0x20};
     static const uint8_t al[] = {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x02, 'h', '3'};
-    memcpy(out + p, sv, sizeof(sv));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sv), .bytes = (sizeof(sv)));
     p += sizeof(sv);
-    memcpy(out + p, sg, sizeof(sg));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sg), .bytes = (sizeof(sg)));
     p += sizeof(sg);
-    memcpy(out + p, sa, sizeof(sa));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sa), .bytes = (sizeof(sa)));
     p += sizeof(sa);
-    memcpy(out + p, ks, sizeof(ks));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (ks), .bytes = (sizeof(ks)));
     p += sizeof(ks);
-    memcpy(out + p, client_pub, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (client_pub), .bytes = (32));
     p += 32;
-    memcpy(out + p, al, sizeof(al));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (al), .bytes = (sizeof(al)));
     p += sizeof(al);
     out[p++] = 0x00;
     out[p++] = 0x39;
     out[p++] = (uint8_t)(tp_len >> 8);
     out[p++] = (uint8_t)tp_len;
-    memcpy(out + p, tp, tp_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (tp), .bytes = (tp_len));
     p += tp_len;
     uint16_t el = (uint16_t)(p - ext_at - 2);
     out[ext_at] = (uint8_t)(el >> 8);
@@ -208,7 +208,7 @@ static size_t build_long(uint8_t *out, size_t cap, uint8_t type, const uint8_t *
     size_t pn_off = p;
     wr_pn(out + p, pn, pn_len);
     p += pn_len;
-    memcpy(out + p, frames, frame_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (frames), .bytes = (frame_len));
     size_t quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, out, cap, pn_off, pn_len, pn, frame_len, keys, EMBED_TRUE);
     return quic_crypto_n;
@@ -220,10 +220,10 @@ static size_t build_short(uint8_t *out, size_t cap, const uint8_t *dcid, uint8_t
     uint8_t quic_packet_u8 = QuicPacket.pn_length(quic_packet_work, pn, -1);
     uint8_t pn_len = quic_packet_u8;
     out[0] = (uint8_t)(0x40 | (pn_len - 1));
-    memcpy(out + 1, dcid, dcl);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 1), .src = (dcid), .bytes = (dcl));
     size_t pn_off = 1 + dcl;
     wr_pn(out + pn_off, pn, pn_len);
-    memcpy(out + pn_off + pn_len, frames, frame_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + pn_off + pn_len), .src = (frames), .bytes = (frame_len));
     size_t quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, out, cap, pn_off, pn_len, pn, frame_len, keys, EMBED_FALSE);
     return quic_crypto_n;
@@ -250,7 +250,7 @@ static size_t open_long(const uint8_t *dg, size_t len, QuicPacketKeys *keys, uin
     off += c;
     *wire_len = off + (size_t)length;
     static uint8_t work[2048];
-    memcpy(work, dg, *wire_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work), .src = (dg), .bytes = (*wire_len));
     uint64_t pn = 0;
     size_t quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, work, off, (size_t)length, 0, keys, EMBED_TRUE, plain, &pn);
@@ -260,7 +260,7 @@ static size_t open_long(const uint8_t *dg, size_t len, QuicPacketKeys *keys, uin
 static size_t open_short(const uint8_t *dg, size_t len, uint8_t dcl, QuicPacketKeys *keys, uint8_t *plain)
 {
     static uint8_t work[2048];
-    memcpy(work, dg, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work), .src = (dg), .bytes = (len));
     uint64_t pn = 0;
     size_t quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, work, 1 + dcl, len - (1 + dcl), 0, keys, EMBED_FALSE, plain, &pn);
@@ -287,7 +287,7 @@ static size_t extract_crypto(const uint8_t *p, size_t len, uint8_t *out)
         off += n;
         if (f.type == QUIC_FT_CRYPTO)
         {
-            memcpy(out + got, f.crypto.data, (size_t)f.crypto.length);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data), .bytes = ((size_t)f.crypto.length));
             got += (size_t)f.crypto.length;
         }
     }
@@ -322,12 +322,12 @@ static embed_bool has_frame(const uint8_t *p, size_t len, uint64_t want)
 
 static void make_cfg(QuicTlsConfig *cfg)
 {
-    memset(cfg, 0, sizeof(*cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cfg), .val = (uint8_t)(0), .bytes = (sizeof(*cfg)));
     cfg->cert_der = CERT;
     cfg->cert_len = sizeof(CERT);
-    memcpy(cfg->ed25519_seed, SERVER_SEED, 32);
-    memcpy(cfg->ephemeral_priv, SERVER_PRIV, 32);
-    memcpy(cfg->random, SERVER_RANDOM, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cfg->ed25519_seed), .src = (SERVER_SEED), .bytes = (32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cfg->ephemeral_priv), .src = (SERVER_PRIV), .bytes = (32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cfg->random), .src = (SERVER_RANDOM), .bytes = (32));
     QuicTp.defaults(quic_tp_work, &cfg->params);
     cfg->params.initial_max_data = 1048576;
     cfg->params.initial_max_sd_bidi_remote = 262144;
@@ -371,7 +371,7 @@ void test_full_handshake_and_stream()
     uint8_t frames[1200];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, ch_len);
     size_t fl = quic_frame_n;
-    memset(frames + fl, 0, 1100 - fl);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
     fl = 1100;
     uint8_t dg[1500];
     size_t dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0,
@@ -626,7 +626,7 @@ void test_full_handshake_and_stream()
             }
             fo += n;
             if (f.type >= QUIC_FT_STREAM && f.type <= QUIC_FT_STREAM + 7 && f.stream.id == 0 && f.stream.length == 2 &&
-                memcmp(f.stream.data, "OK", 2) == 0)
+                ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (f.stream.data), .other = ("OK"), .bytes = (2))) == 0)
             {
                 resent = EMBED_TRUE;
             }
@@ -670,7 +670,7 @@ void test_pto_retransmits_flight()
     uint8_t frames[1200];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, ch_len);
     size_t fl = quic_frame_n;
-    memset(frames + fl, 0, 1100 - fl);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
     fl = 1100;
     uint8_t dg[1500];
     size_t dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0,
@@ -772,7 +772,7 @@ static void feed_client_initial(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicInit
     uint8_t frames[1200];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, *ch_len);
     size_t fl = quic_frame_n;
-    memset(frames + fl, 0, 1100 - fl);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
     fl = 1100;
     uint8_t dg[1500];
     size_t dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0,
@@ -1245,7 +1245,7 @@ void test_quic_recv_malformed_initial_headers()
     dg[hn] = 0x00;
     size_t quic_varint_n = QuicVarint.encode(quic_varint_work, dg + hn + 1, sizeof(dg) - hn - 1, 1400);
     size_t c = quic_varint_n;
-    memset(dg + hn + 1 + c, 0, 1450 - (hn + 1 + c));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (dg + hn + 1 + c), .val = (uint8_t)(0), .bytes = (1450 - (hn + 1 + c)));
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = dg;
     QuicConnV.recv_args.len = 1450;
@@ -1263,7 +1263,7 @@ void test_quic_recv_handshake_done_frame()
     uint8_t hd[32];
     size_t quic_frame_n = QuicFrame.build_handshake_done(quic_frame_work, hd, sizeof hd);
     size_t hdl = quic_frame_n;
-    memset(hd + hdl, 0, 20);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (hd + hdl), .val = (uint8_t)(0), .bytes = (20));
     hdl += 20;
     uint8_t dg[256];
     size_t dl = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0,
@@ -1350,7 +1350,7 @@ void test_quic_conn_crypto_window_clamp()
     chunk[1] = 0x00;
     chunk[2] = 0xFF;
     chunk[3] = 0xFF;
-    memset(chunk + 4, 0, sizeof(chunk) - 4);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk + 4), .val = (uint8_t)(0), .bytes = (sizeof(chunk) - 4));
     uint8_t fr[1300];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, fr, sizeof fr, 0, chunk, sizeof chunk);
     size_t fl = quic_frame_n;
@@ -1513,7 +1513,7 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     uint8_t frames[1200];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, ch_len);
     size_t fl = quic_frame_n;
-    memset(frames + fl, 0, 1100 - fl);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
     fl = 1100;
     uint8_t dg[1500];
     size_t dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0,
@@ -1916,7 +1916,7 @@ void test_quic_recv_short_header_decrypt_failure()
     uint8_t fr[32];
     size_t quic_frame_n = QuicFrame.build_ping(quic_frame_work, fr, sizeof fr);
     size_t fl = quic_frame_n;
-    memset(fr + fl, 0, 20);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (fr + fl), .val = (uint8_t)(0), .bytes = (20));
     fl += 20;
     uint8_t dg[256];
     size_t dl = build_short(dg, sizeof dg, SERVER_SCID, sizeof(SERVER_SCID), 0, &apc, fr, fl);
@@ -1950,7 +1950,7 @@ void test_quic_conn_crypto_after_handshake_done()
     uint8_t fr[64];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, fr, sizeof fr, off, frag, sizeof frag);
     size_t fl = quic_frame_n;
-    memset(fr + fl, 0, 20);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (fr + fl), .val = (uint8_t)(0), .bytes = (20));
     fl += 20;
     uint8_t dg[256];
     size_t dl = build_long(dg, sizeof dg, QUIC_LP_HANDSHAKE, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 7,
@@ -1972,7 +1972,7 @@ void test_quic_conn_crypto_after_handshake_done()
     TEST_ASSERT_TRUE(off > 0);
     quic_frame_n = QuicFrame.build_crypto(quic_frame_work, fr, sizeof fr, off, frag, sizeof frag);
     fl = quic_frame_n;
-    memset(fr + fl, 0, 20);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (fr + fl), .val = (uint8_t)(0), .bytes = (20));
     fl += 20;
     dl = build_long(dg, sizeof dg, QUIC_LP_HANDSHAKE, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 8,
                     &hs_client_keys, fr, fl);
@@ -2151,7 +2151,7 @@ void test_quic_conn_crypto_flight_fragmented()
 {
     fill();
     static uint8_t big_cert[1500];
-    memset(big_cert, 0x30, sizeof(big_cert));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_cert), .val = (uint8_t)(0x30), .bytes = (sizeof(big_cert)));
     QuicTlsConfig cfg;
     make_cfg(&cfg);
     cfg.cert_der = big_cert;
@@ -2185,7 +2185,7 @@ void test_quic_conn_crypto_flight_fragmented()
     uint8_t frames[1200];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, chb, ch_len);
     size_t fl = quic_frame_n;
-    memset(frames + fl, 0, 1100 - fl);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
     fl = 1100;
     uint8_t dg[1500];
     size_t dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0,
@@ -2257,7 +2257,7 @@ void test_quic_conn_stream_tx_partitioning()
     (void)QuicConnV.n;
 
     static uint8_t big[PROTOCORE_QUIC_STREAM_TX - 64];
-    memset(big, 0x5A, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x5A), .bytes = (sizeof(big)));
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = 0;
     QuicConnV.stream_send_args.data = big;
@@ -2387,7 +2387,7 @@ void test_quic_conn_stream_tx_datagram_full()
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
 
     static uint8_t payload[500];
-    memset(payload, 0x77, sizeof(payload));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0x77), .bytes = (sizeof(payload)));
     uint64_t ids[PROTOCORE_QUIC_MAX_STREAMS];
     for (size_t i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
@@ -2462,7 +2462,7 @@ void test_quic_conn_stream_send_clamped()
     init_conn(&g_qc, &cb);
 
     static uint8_t huge[PROTOCORE_QUIC_STREAM_TX + 512];
-    memset(huge, 0x2B, sizeof(huge));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (huge), .val = (uint8_t)(0x2B), .bytes = (sizeof(huge)));
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = 0;
     QuicConnV.stream_send_args.data = huge;

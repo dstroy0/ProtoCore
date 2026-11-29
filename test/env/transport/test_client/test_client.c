@@ -1,15 +1,17 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-#include "network_drivers/network/dns/dns_resolver/dns_resolver.h"
-#include "network_drivers/network/network.h"
+#include "network_drivers/application/dns/dial/dial.h"
+#include "network_drivers/application/dns/dns/dns.h"
+#include "network_drivers/application/dns/dns_resolver/dns_resolver.h"
 #include "network_drivers/transport/tcp/client/client.h"
 #include "network_drivers/transport/tcp/tcp.h"
 #include "server/clock/clock.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 #define HOST "192.168.1.10"
+#define HOST_IPV4 0xC0A8010Au // HOST, in host order
 
 // Moves the virtual clock and takes the reading the library compares against: Clock.ms is a stamp
 // Clock.millis leaves behind, not a read of the source.
@@ -29,42 +31,38 @@ void tearDown()
 {
 }
 
+// The block of the stack for the connection that the client dialed to @p port of the peer, or NULL. The pump lets
+// the handshake finish first.
 static protocore_pcb *dialed(uint16_t port)
 {
-    for (int i = 0; i < PROTOCORE_NET_HOST_PCBS; i++)
-    {
-        if (protocore_net_host_pcbs[i].in_use && protocore_net_host_pcbs[i].remote_port == port)
-        {
-            return &protocore_net_host_pcbs[i];
-        }
-    }
-    return NULL;
+    host_peer_pump();
+    return host_peer_stack_pcb(host_peer_conn_to(port));
 }
 
 void test_the_dial_resolves_a_literal()
 {
-    TEST_ASSERT_NOT_NULL(networkV.dns);
-    TEST_ASSERT_NOT_NULL(networkV.dns->resolver);
+    TEST_ASSERT_NOT_NULL(Dns.resolver);
 
-    // The wiring is checked by what the stored resolver DOES, not by its address. A namespace table
-    // is `static const` in its header, so every translation unit that takes its address gets its
-    // own copy of an identical object: `&Resolver` here is not the pointer dns.c stored, and
-    // comparing the two asserts an identity the shape deliberately does not provide. Calling
-    // through the stored pointer proves the same wiring and survives the difference.
+    // The test checks the wiring by what the stored resolver DOES, and not by its address. A namespace table is `static
+    // const` in its header. Thus every translation unit that takes its address gets its own copy of an identical
+    // object: `&Resolver` here is not the pointer dns.c stored, and comparing the two asserts an identity the shape
+    // deliberately does not provide. Calling through the stored pointer proves the same wiring and survives the
+    // difference.
     ResolverV.query.host = HOST;
-    networkV.dns->resolver->resolve(protocore_dns_resolver_span());
+    Dns.resolver->resolve(protocore_dns_resolver_span());
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_READY, ResolverV.state);
     TEST_ASSERT_EQUAL_HEX32(0xC0A8010Au, ResolverV.u32);
 }
 
 void test_open_connects_and_reports_the_slot()
 {
-    TcpClientV.dial.host = HOST;
+    TcpClientV.dial.ipv4 = HOST_IPV4;
     TcpClientV.dial.port = 80;
     TcpClientV.dial.timeout_ms = 1000;
     TcpClient.open(protocore_tcp_client_span());
     int cid = TcpClientV.i32;
     TEST_ASSERT_EQUAL_INT(0, cid);
+    host_peer_pump();
     TcpClientV.cid = cid;
     TcpClient.connected(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
@@ -80,37 +78,67 @@ void test_open_connects_and_reports_the_slot()
     TcpClient.close(protocore_tcp_client_span());
 }
 
-void test_open_refuses_a_bad_host_and_a_refused_connect()
+// A dotted quad needs no query. Thus the dial resolves it and opens the TCP client in the same call.
+void test_the_dial_opens_a_literal_in_one_call()
 {
-    TcpClientV.dial.host = NULL;
+    DialV.dial.host = HOST;
+    DialV.dial.port = 80;
+    DialV.dial.timeout_ms = 1000;
+    Dial.open(protocore_tcp_client_span());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_READY, DialV.state);
+    const int cid = DialV.i32;
+    TEST_ASSERT_TRUE(cid >= 0);
+    host_peer_pump();
+    TcpClientV.cid = cid;
+    TcpClient.connected(protocore_tcp_client_span());
+    TEST_ASSERT_TRUE(TcpClientV.ok);
+    TEST_ASSERT_NOT_NULL(dialed(80));
+    TcpClientV.cid = cid;
+    TcpClient.close(protocore_tcp_client_span());
+}
+
+// No host is a fail. A name with no answer takes no connection entry while its query is out, and the timeout of the
+// resolver ends the query.
+void test_the_dial_takes_no_slot_until_a_name_resolves()
+{
+    DialV.dial.host = NULL;
+    Dial.open(protocore_tcp_client_span());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_FAILED, DialV.state);
+    TEST_ASSERT_TRUE(DialV.i32 < 0);
+
+    DialV.dial.host = "no.such.host";
+    DialV.dial.port = 80;
+    DialV.dial.timeout_ms = 1000;
+    Dial.open(protocore_tcp_client_span());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, DialV.state);
+    TEST_ASSERT_TRUE(DialV.i32 < 0);
+    TEST_ASSERT_NULL(dialed(80));
+
+    advance_ms(PROTOCORE_DNS_TIMEOUT_MS);
+    Dial.open(protocore_tcp_client_span());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_FAILED, DialV.state);
+    TEST_ASSERT_TRUE(DialV.i32 < 0);
+    TEST_ASSERT_NULL(dialed(80));
+}
+
+// Zero is no address, and a refused connect settles the connection entry as closed.
+void test_open_refuses_a_zero_address_and_a_refused_connect()
+{
+    TcpClientV.dial.ipv4 = 0u;
     TcpClientV.dial.port = 80;
     TcpClientV.dial.timeout_ms = 1000;
     TcpClient.open(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.i32 < 0);
 
-    TcpClientV.dial.host = "no.such.host";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 10;
-    TcpClient.open(protocore_tcp_client_span());
-    int bad = TcpClientV.i32;
-    TEST_ASSERT_TRUE(bad >= 0);
-    TcpClientV.cid = bad;
-    TcpClient.connected(protocore_tcp_client_span());
-    TEST_ASSERT_FALSE(TcpClientV.ok);
-    advance_ms(11);
-    TcpClientV.cid = bad;
-    TcpClient.is_closed(protocore_tcp_client_span());
-    TEST_ASSERT_TRUE(TcpClientV.ok);
-    TcpClientV.cid = bad;
-    TcpClient.close(protocore_tcp_client_span());
-
-    mock_connect_fail_once();
-    TcpClientV.dial.host = HOST;
+    // The peer answers the SYN with a reset: nothing listens on the port.
+    host_peer_syn_answer(80u, HOST_PEER_SYN_REFUSE);
+    TcpClientV.dial.ipv4 = HOST_IPV4;
     TcpClientV.dial.port = 80;
     TcpClientV.dial.timeout_ms = 100;
     TcpClient.open(protocore_tcp_client_span());
     int refused = TcpClientV.i32;
     TEST_ASSERT_TRUE(refused >= 0);
+    host_peer_pump();
     TcpClientV.cid = refused;
     TcpClient.connected(protocore_tcp_client_span());
     TEST_ASSERT_FALSE(TcpClientV.ok);
@@ -119,13 +147,15 @@ void test_open_refuses_a_bad_host_and_a_refused_connect()
     TEST_ASSERT_TRUE(TcpClientV.ok);
     TcpClientV.cid = refused;
     TcpClient.close(protocore_tcp_client_span());
+    host_peer_syn_answer(80u, HOST_PEER_SYN_ACCEPT);
 
-    TcpClientV.dial.host = HOST;
+    TcpClientV.dial.ipv4 = HOST_IPV4;
     TcpClientV.dial.port = 80;
     TcpClientV.dial.timeout_ms = 1000;
     TcpClient.open(protocore_tcp_client_span());
     int cid = TcpClientV.i32;
     TEST_ASSERT_TRUE(cid >= 0);
+    host_peer_pump();
     TcpClientV.cid = cid;
     TcpClient.connected(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
@@ -135,7 +165,7 @@ void test_open_refuses_a_bad_host_and_a_refused_connect()
 
 void test_send_reaches_the_wire()
 {
-    TcpClientV.dial.host = HOST;
+    TcpClientV.dial.ipv4 = HOST_IPV4;
     TcpClientV.dial.port = 80;
     TcpClientV.dial.timeout_ms = 1000;
     TcpClient.open(protocore_tcp_client_span());
@@ -150,7 +180,7 @@ void test_send_reaches_the_wire()
     size_t n = 0;
     const uint8_t *sent = protocore_net_host_sent(&n);
     TEST_ASSERT_EQUAL_size_t(16, n);
-    TEST_ASSERT_EQUAL_INT(0, memcmp("GET / HTTP/1.1\r\n", sent, 16));
+    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("GET / HTTP/1.1\r\n"), .other = (sent), .bytes = (16))));
 
     TcpClientV.cid = -1;
     TcpClientV.io.data = "x";
@@ -171,7 +201,7 @@ void test_send_reaches_the_wire()
 
 void test_received_bytes_buffer_and_drain()
 {
-    TcpClientV.dial.host = HOST;
+    TcpClientV.dial.ipv4 = HOST_IPV4;
     TcpClientV.dial.port = 80;
     TcpClientV.dial.timeout_ms = 1000;
     TcpClient.open(protocore_tcp_client_span());
@@ -196,7 +226,7 @@ void test_received_bytes_buffer_and_drain()
     TcpClient.read(protocore_tcp_client_span());
     size_t got = TcpClientV.n;
     TEST_ASSERT_EQUAL_size_t(sizeof(body) - 1, got);
-    TEST_ASSERT_EQUAL_INT(0, memcmp(body, buf, got));
+    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (body), .other = (buf), .bytes = (got))));
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);
@@ -207,7 +237,7 @@ void test_received_bytes_buffer_and_drain()
 
 void test_a_peer_fin_closes_the_slot()
 {
-    TcpClientV.dial.host = HOST;
+    TcpClientV.dial.ipv4 = HOST_IPV4;
     TcpClientV.dial.port = 80;
     TcpClientV.dial.timeout_ms = 1000;
     TcpClient.open(protocore_tcp_client_span());
@@ -267,14 +297,14 @@ void test_pool_exhaustion_refuses_a_further_open()
     int open_ids[PROTOCORE_CLIENT_CONNS];
     for (int i = 0; i < PROTOCORE_CLIENT_CONNS; i++)
     {
-        TcpClientV.dial.host = HOST;
+        TcpClientV.dial.ipv4 = HOST_IPV4;
         TcpClientV.dial.port = (uint16_t)(9000 + i);
         TcpClientV.dial.timeout_ms = 1000;
         TcpClient.open(protocore_tcp_client_span());
         open_ids[i] = TcpClientV.i32;
         TEST_ASSERT_TRUE(open_ids[i] >= 0);
     }
-    TcpClientV.dial.host = HOST;
+    TcpClientV.dial.ipv4 = HOST_IPV4;
     TcpClientV.dial.port = 9999;
     TcpClientV.dial.timeout_ms = 1000;
     TcpClient.open(protocore_tcp_client_span());
@@ -282,7 +312,7 @@ void test_pool_exhaustion_refuses_a_further_open()
 
     TcpClientV.cid = open_ids[0];
     TcpClient.close(protocore_tcp_client_span());
-    TcpClientV.dial.host = HOST;
+    TcpClientV.dial.ipv4 = HOST_IPV4;
     TcpClientV.dial.port = 9999;
     TcpClientV.dial.timeout_ms = 1000;
     TcpClient.open(protocore_tcp_client_span());

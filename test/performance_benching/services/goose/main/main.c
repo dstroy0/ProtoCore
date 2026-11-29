@@ -8,14 +8,18 @@
 // heap, no sockets, no stdlib. GOOSE is publish-only here so there is no parser/subscriber to bench,
 // and the actual raw-L2 transmit (esp_eth_transmit) is a device transport step that is deliberately
 // OUT OF SCOPE on this rig - only the deterministic CPU-side codec is timed. A pure protocol codec
-// with no hardware involved (like performance_benching/device/modbus), so every call exercises the real production
+// with no hardware involved (like performance_benching/device/modbus). Thus every call exercises the real production
 // path with no stubbing required. Sample data is a protection-trip control block copied verbatim
 // from the known-good performance_benching/bench_goose.cpp / test/test_goose.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/goose -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/energy/goose/goose.h"
 

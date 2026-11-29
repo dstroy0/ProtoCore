@@ -6,7 +6,7 @@
  * @brief ESP32-C3 die profile - single RISC-V, 400 KB SRAM, Wi-Fi 4 + BLE 5.0, no PSRAM.
  *
  * The mainstream single-core RISC-V drop-in for the classic ESP32. 400 KB SRAM with a roomier
- * usable-DRAM map than the classic die, so a small bump over the floor; single core keeps the
+ * usable-DRAM map than the classic die. Thus a small bump over the floor; single core keeps the
  * concurrency-bound pools modest. Crypto HW: AES, SHA, RSA/MPI, HMAC, DS (no ECC/ECDSA). No PSRAM.
  * classic_defaults.h is the sizing floor; every macro is `#ifndef`-guarded.
  */
@@ -37,9 +37,8 @@
 #define PROTOCORE_HW_DS 1
 #endif
 
-// --- SHA accelerator register map ---
-// The die is identified here, so the values are stated here and crypto/ reads only these names. Reset
-// holds SHA while the sibling DS and HMAC resets are set, so both clear.
+// --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and crypto/ reads only
+// these names. Reset holds SHA while the reset bits of the sibling DS and HMAC are on. Thus both clear.
 #ifndef PROTOCORE_SHA_BASE
 #define PROTOCORE_SHA_BASE 0x6003B000u
 #endif

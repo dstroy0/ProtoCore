@@ -6,6 +6,7 @@
 // The governing document is the MPR121 data sheet, cached at docs/learn/datasheets/mpr121.pdf.
 // Every constant below carries the section it came from:
 //
+// ```
 //   Table 2  the register map: touch status 00h..01h, electrode filtered data 04h..1Dh,
 //            baseline 1Eh..2Ah, filter configuration 2Bh..35h, thresholds 41h..5Ah,
 //            debounce 5Bh, CONFIG1 5Ch, CONFIG2 5Dh, ECR 5Eh, soft reset 80h
@@ -18,9 +19,10 @@
 //            above it, read only, and a multibyte read walks them in order
 //   5.11     ECR 5Eh, reset 00h: CL 7:6, ELEPROX_EN 5:4, ELE_EN 3:0. Non-zero enables are Run Mode.
 //   5.13     soft reset 80h: writing 63h resets everything but the I2C module, the same as POR
+// ```
 //
 // The discarded write is the one worth having a model for. A driver that configures the filter
-// constants without stopping the part first still puts the right bytes on the wire, so a capture
+// constants without stopping the part first still puts the right bytes on the wire. Thus a capture
 // assertion passes and the part keeps its old configuration. Here the registers simply do not take.
 //
 // test/ style: plain host C, like the rest of the host HAL.
@@ -87,7 +89,7 @@ static inline uint8_t protocore_mpr121_dev_enabled(const protocore_mpr121_dev *d
     return n > 12u ? 12u : n;
 }
 
-// 5.2 / 5.3: the registers that are measurements rather than settings. They are recomputed per read
+// 5.2 / 5.3: the registers that are measurements and not settings. They are recomputed per read
 // because the part scans continuously in Run Mode, and read as zero in Stop Mode, where nothing is
 // measured at all.
 static inline void protocore_mpr121_dev_measure(protocore_mpr121_dev *d)

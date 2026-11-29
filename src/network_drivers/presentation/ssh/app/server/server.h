@@ -8,7 +8,7 @@
  * SFTP (draft-ietf-secsh-filexfer) and SCP (rcp) are not components of SSH; they are programs the
  * connection protocol starts through a "subsystem" or "exec" request. The classifier that decides a
  * request names one of them is declared by the connection layer it hooks into
- * (ssh_classify_file_transfer_request, connection.h) and implemented here, so the dependency runs
+ * (ssh_classify_file_transfer_request, connection.h) and implemented here. Thus the dependency runs
  * upward only.
  */
 
@@ -63,14 +63,14 @@ typedef struct
     void (*const classify)(const uint8_t *work);
 } SshAppServerNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SshAppServerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SshAppServerV, or a region of the borrow at a fixed offset.
 void protocore_ssh_app_server_classify(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SshAppServer.classify(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SshAppServer.classify(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SshAppServerNs SshAppServer __attribute__((unused)) = {
     .classify = protocore_ssh_app_server_classify,
 };

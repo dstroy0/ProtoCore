@@ -117,7 +117,7 @@ EMBED_INLINE uint16_t idemip_icmp6_cksum(const uint8_t *m)
     return idemip_rd16(m + IDEMIP_ICMP6_OFF_CKSUM);
 }
 
-/** @brief True for types 128 through 255, which are informational rather than errors. */
+/** @brief True for types 128 through 255, which are informational and not errors. */
 EMBED_INLINE embed_bool idemip_icmp6_is_informational(const uint8_t *m)
 {
     return (m[IDEMIP_ICMP6_OFF_TYPE] & IDEMIP_ICMP6_INFORMATIONAL) != 0u;

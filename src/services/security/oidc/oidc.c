@@ -54,7 +54,7 @@ static const char *mem_find(const char *hs, const char *he, const char *needle)
 static embed_bool find_field(const char *s, const char *e, const char *name, const char **vstart, size_t *vlen,
                              char *type)
 {
-    // Set before the first guard, so every failure path leaves the out-params defined.
+    // Set before the first guard. Thus every failure path leaves the out-params defined.
     *vstart = NULL;
     *vlen = 0;
     *type = '\0';
@@ -152,7 +152,7 @@ static embed_bool get_str(const char *s, const char *e, const char *name, char *
     {
         return EMBED_FALSE;
     }
-    // A while loop, so an escape consumes its second char without mutating a for-loop counter.
+    // A while loop. Thus an escape consumes its second char without mutating a for-loop counter.
     size_t o = 0;
     size_t i = 0;
     while (i < vl)
@@ -276,7 +276,7 @@ static embed_bool split_compact(const char *tok, size_t len, const char **seg, s
 }
 
 // Right-align @p len decoded bytes into a fixed @p width big-endian field. A Base64urlUInt (RFC 7518
-// sec 2) omits leading zero octets and some encoders emit one, so both a short value and a single
+// sec 2) omits leading zero octets and some encoders emit one. Thus both a short value and a single
 // leading zero fit. False if the value does not.
 static embed_bool right_align(const uint8_t *src, size_t len, uint8_t *dst, size_t width)
 {
@@ -337,7 +337,7 @@ static embed_bool parse_rsa_jwk(const uint8_t *work, const char *s, const char *
     return EMBED_TRUE;
 }
 
-// Empty every Claim, so a failed validation never leaves the previous token's subject readable.
+// Empty every Claim. Thus a failed validation never leaves the previous token's subject readable.
 static void claims_clear(protocore_oidc_claims *claims)
 {
     claims->sub[0] = '\0';
@@ -641,7 +641,7 @@ void protocore_oidc_verify(uint8_t *work)
     protocore_oidc_verify_with_key(work);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 OidcVars OidcV;
 

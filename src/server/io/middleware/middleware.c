@@ -24,7 +24,7 @@ static const mmgr_field RETRY_AFTER[] = {MMGR_U32, MMGR_END};
 
 // Both live here (internal linkage) because nothing outside this file reads either one: the
 // dispatcher calls run_middleware() and rate_limit_check() and takes the answer. They share a
-// context rather than getting one each because they are the same thing to a caller - the work that
+// context and not getting one each because they are the same thing to a caller - the work that
 // runs before a request is allowed to reach a route - and splitting them would be two owners for
 // one decision point.
 typedef struct
@@ -106,10 +106,10 @@ embed_bool rate_limit_check(uint8_t slot_id)
     uint32_t elapsed = (now - s_mw.rl_window_start);
     // The ":0" arm is unreachable: the check above either just reset s_mw.rl_window_start to `now`
     // (elapsed == 0) or left it in place because elapsed was already < s_mw.rl_window_ms - either way
-    // elapsed < s_mw.rl_window_ms always holds here, so the ">" arm always taken.
+    // elapsed < s_mw.rl_window_ms always holds here. Thus the ">" arm always taken.
     uint32_t remain_ms = (s_mw.rl_window_ms > elapsed) ? (s_mw.rl_window_ms - elapsed) : 0;
     char secs[12];
-    // Fails closed to an empty string on its own, so there is no failure arm to write here.
+    // Fails closed to an empty string on its own. Thus there is no failure arm to write here.
     EMBED_CALL(numer.build, NumerosCfg, .out = secs, .cap = sizeof(secs), .spec = RETRY_AFTER,
                .vals = (const mmgr_fval[]){MMGR_VU32((uint32_t)((remain_ms + 999) / 1000))}, .nvals = 1);
     proto_add_response_header(slot_id, "Retry-After", secs);

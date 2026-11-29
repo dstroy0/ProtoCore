@@ -16,7 +16,7 @@ EMBED_BEGIN_DECLS
  *
  * The shared software AES primitive for the whole library: the key expansion of FIPS 197 sec 5.2 and
  * the SubBytes/ShiftRows/MixColumns/AddRoundKey block of sec 5.1, parameterized on @c nk (key words: 4
- * for AES-128, 8 for AES-256) and @c nr (rounds: 10 or 14), so one implementation serves both key
+ * for AES-128, 8 for AES-256) and @c nr (rounds: 10 or 14). Thus one implementation serves both key
  * sizes. The software arms of AES-256-CTR, AES-256-GCM, AES-CCM and AES-CMAC run on it.
  *
  * Only the S-box (@c PROTOCORE_AES_SBOX from aes_sbox.h) and the GF(2^8) @c xtime are used, no large
@@ -26,7 +26,7 @@ EMBED_BEGIN_DECLS
  *
  * The round-key schedule and the block are the CALLER's: both entries write into the buffers its args
  * name and hold neither past the call. @c work arrives goes unread: nothing is carried
- * from one call to the next, so this module states no borrow and neither takes those bytes, holds
+ * from one call to the next. Thus this module states no borrow and neither takes those bytes, holds
  * them, releases them, nor wipes them.
  *
  * The five functions above are the same key expansion and the same block plus the three one-liners
@@ -172,7 +172,7 @@ EMBED_INLINE void protocore_aes_encrypt_block(const uint32_t *rk, int nr, const 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s, .bytes = 16);
 }
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*key_expand)(const uint8_t *, const uint8_t *, int, uint32_t *);
@@ -182,7 +182,7 @@ PROTOCORE_NS_LAYOUT(AesBlockNs, key_expand, encrypt_block);
 
 /**
  * @brief Expand a key into 4 * (nk + 7) round-key words.
- * @param work PROTOCORE_AES_BLOCK_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_AES_BLOCK_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param key 4 * nk key bytes
  * @param nk key words: 4 for AES-128, 8 for AES-256
  * @param rk 4 * (nk + 7) round-key words
@@ -191,7 +191,7 @@ PROTOCORE_NS_LAYOUT(AesBlockNs, key_expand, encrypt_block);
 embed_bool protocore_aes_block_key_expand(const uint8_t *work, const uint8_t *key, int nk, uint32_t *rk);
 /**
  * @brief Encrypt one 16-byte block under that schedule.
- * @param work PROTOCORE_AES_BLOCK_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_AES_BLOCK_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param rk the schedule AesBlockNs::key_expand wrote
  * @param nr rounds: 10 for AES-128, 14 for AES-256
  * @param in 16 input bytes

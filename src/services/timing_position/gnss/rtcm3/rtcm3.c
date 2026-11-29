@@ -62,7 +62,7 @@ void protocore_rtcm_bw_u(RtcmBitWriter *w, uint64_t val, uint8_t nbits)
     }
     for (int i = (int)nbits - 1; i >= 0; i--)
     {
-        if ((val >> i) & 1u) // buffer is pre-zeroed, so only set the 1 bits
+        if ((val >> i) & 1u) // buffer is pre-zeroed. Thus only set the 1 bits
         {
             size_t bp = w->pos;
             w->buf[bp >> 3] |= (uint8_t)(0x80u >> (bp & 7u));

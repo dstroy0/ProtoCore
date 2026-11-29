@@ -11,6 +11,8 @@
  * close releases either.
  */
 
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "test/core_setup/hal/esp/esp_mnt_fs.h"
 
 #if PROTOCORE_ENABLE_MNT && defined(ARDUINO)
@@ -20,7 +22,7 @@
 #include "proximus_operor/proximus_operor.h" // proxim.read
 
 // The bound filesystem plus the open-handle pool, owned by one instance (internal linkage). The FS
-// ops are fixed-signature vtable entries, so they reach this single owner directly.
+// ops are fixed-signature vtable entries. Thus they reach this single owner directly.
 typedef struct
 {
     fs::FS *fs = NULL;
@@ -49,7 +51,7 @@ static embed_bool slot_ok(int h)
 // The framework reports an entry's whole path; a directory listing wants the entry's own name.
 static const char *base_name(const char *path)
 {
-    const char *slash = strrchr(path, '/');
+    const char *slash = ((char *)(size_t)EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('/')));
     return (slash != NULL) ? slash + 1 : path;
 }
 

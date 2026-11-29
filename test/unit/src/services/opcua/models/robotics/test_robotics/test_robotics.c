@@ -13,21 +13,21 @@
 // axis carries ActualPosition, ActualSpeed, ActualAcceleration and MotionProfile.
 //
 // test_axis_variables_read_their_own_axis is the load-bearing case. Every other node id in this
-// model is a constant; the axis ids are computed (AXIS_BASE + k*10 + sub), so an arithmetic slip
+// model is a constant; the axis ids are computed (AXIS_BASE + k*10 + sub). Thus an arithmetic slip
 // there does not fail loudly - it silently reports axis 2's position as axis 3's, which is a robot
 // telling a monitoring client the wrong joint is where it is.
 //
 // The MotionDeviceCategory / MotionProfile / OperationalMode numeric enumerations of OPC 40010-1
 // were NOT obtainable (the document is behind registration and the published NodeIds file names the
-// enums without their values), so those are covered as a round-trip property rather than as
+// enums without their values). Thus those are covered as a round-trip property and not as
 // published numbers.
 
-// The .c, so the Read and Browse resolvers are reachable: they answer the OPC UA server's
+// The .c. Thus the Read and Browse resolvers are reachable: they answer the OPC UA server's
 // handler contract (Part 4 sec 5.9.2 / sec 5.11.2). So they are internal to the module and the
 // env does not build this .c itself.
 #include "services/opcua/models/robotics/robotics.c"
 #include "services/opcua/opcua.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -44,8 +44,8 @@ static OpcUaReference g_ref[REF_MAX];
 
 void setUp(void)
 {
-    memset(&g_mds, 0, sizeof(g_mds));
-    memset(g_ref, 0, sizeof(g_ref));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mds), .val = (uint8_t)(0), .bytes = (sizeof(g_mds)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ref), .val = (uint8_t)(0), .bytes = (sizeof(g_ref)));
     g_mds.name = "Cell-1";
     g_mds.device.manufacturer = "Acme Robotics";
     g_mds.device.model = "AR-6";
@@ -89,7 +89,7 @@ static int32_t browse(uint32_t id, int32_t want)
 }
 
 // Unity's double assertions are off in this build; every value here is exactly representable in
-// float, so the comparison is exact.
+// float. Thus the comparison is exact.
 static void assert_f64(double want, double got)
 {
     TEST_ASSERT_EQUAL_FLOAT((float)want, (float)got);
@@ -98,7 +98,7 @@ static void assert_f64(double want, double got)
 static OpcUaVariant read_ok(uint32_t id)
 {
     OpcUaVariant v;
-    memset(&v, 0, sizeof(v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
     TEST_ASSERT_TRUE(robotics_read(model_ns(), id, OPCUA_ATTR_VALUE, &v));
     return v;
 }
@@ -426,7 +426,7 @@ void test_every_reference_resolves(void)
         int32_t n = robotics_browse(model_ns(), id, g_ref, REF_MAX);
         TEST_ASSERT_TRUE(n > 0);
         OpcUaReference kids[REF_MAX];
-        memcpy(kids, g_ref, sizeof(kids));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (kids), .src = (g_ref), .bytes = (sizeof(kids)));
         for (int32_t i = 0; i < n; i++)
         {
             if (kids[i].node_class == OPCUA_NODECLASS_VARIABLE)

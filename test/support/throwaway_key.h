@@ -6,9 +6,9 @@
 // private key: generate a fresh one each run so no test silently relies on a
 // specific key, and so no private bytes live in the repo.
 //
-// This borrows the discipline from fuzzing rather than fixed-fixture unit tests:
+// This borrows the discipline from fuzzing and not fixed-fixture unit tests:
 // the seed is fresh-random per run BUT is logged and can be pinned via the
-// PROTOCORE_TEST_KEY_SEED environment variable (64 hex chars), so any failure
+// PROTOCORE_TEST_KEY_SEED environment variable (64 hex chars). Thus any failure
 // reproduces exactly - which keeps a randomized input honest in a suite that is
 // otherwise deterministic. Known-answer vectors (test_crypto_kat, RFC vectors)
 // stay fixed and must never use this.
@@ -21,9 +21,11 @@
 #ifndef PROTOCORE_TEST_THROWAWAY_KEY_H
 #define PROTOCORE_TEST_THROWAWAY_KEY_H
 
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 // Value of one hex digit, or -1 if the character is not one.
 static inline int throwaway_nib(char c)
@@ -48,9 +50,10 @@ static inline int throwaway_nib(char c)
 // drawn. Either way the seed is logged with the exact re-pin command.
 static inline void throwaway_ed25519_seed(uint8_t out[32])
 {
-    const char *pin = getenv("PROTOCORE_TEST_KEY_SEED");
+    char pin[80];
     embed_bool pinned = EMBED_FALSE;
-    if (pin && strlen(pin) >= 64)
+    if (protocore_platform_env_get("PROTOCORE_TEST_KEY_SEED", pin, sizeof(pin)) &&
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (pin), .cap = sizeof(pin)) >= 64)
     {
         uint8_t tmp[32]; // parse into a scratch buffer; only commit to out[] once fully valid
         pinned = EMBED_TRUE;
@@ -68,30 +71,31 @@ static inline void throwaway_ed25519_seed(uint8_t out[32])
         }
         if (pinned)
         {
-            memcpy(out, tmp, 32);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (tmp), .bytes = (32));
         }
     }
     if (pinned)
     {
-        // Reproduced from the caller-supplied seed - it is already known to them, so do not echo it
+        // Reproduced from the caller-supplied seed - it is already known to them. Thus do not echo it
         // back (echoing getenv-sourced bytes to stdout is what a taint scan flags, and adds nothing).
-        printf("[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n");
+        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n") - 1u), "[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n"}, MMGR_END}, NULL, 0u);
         return;
     }
 
-    // OS entropy on the host. A seed the kernel did not supply is not a throwaway key, so a read
-    // that comes up short aborts the run rather than handing back a partly-filled buffer.
-    FILE *urandom = fopen("/dev/urandom", "rb");
-    if (!urandom || fread(out, 1, 32, urandom) != 32)
+    // OS entropy on the host. A seed the kernel did not supply is not a throwaway key. Thus a read
+    // that comes up short aborts the run and not handing back a partly-filled buffer.
+    const intptr_t urandom = protocore_platform_file_open("/dev/urandom", PROTOCORE_FILE_READ);
+    if (urandom == -1 || protocore_platform_file_read(urandom, out, 32u) != 32)
     {
-        printf("[throwaway-key] no OS entropy: /dev/urandom unreadable\n");
-        if (urandom)
+        static const char fail[] = "[throwaway-key] no OS entropy: /dev/urandom unreadable\n";
+        protocore_console_write(PROTOCORE_CONSOLE_OUT, fail, sizeof(fail) - 1u);
+        if (urandom != -1)
         {
-            fclose(urandom);
+            protocore_platform_file_close(urandom);
         }
-        abort();
+        protocore_platform_exit(134);
     }
-    fclose(urandom);
+    protocore_platform_file_close(urandom);
 
     char hex[65];
     static const char *H = "0123456789abcdef";
@@ -101,7 +105,7 @@ static inline void throwaway_ed25519_seed(uint8_t out[32])
         hex[2 * i + 1] = H[out[i] & 0x0f];
     }
     hex[64] = '\0';
-    printf("[throwaway-key] ed25519 seed=%s (re-pin: PROTOCORE_TEST_KEY_SEED=%s)\n", hex, hex);
+    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[throwaway-key] ed25519 seed=") - 1u), "[throwaway-key] ed25519 seed="}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (re-pin: PROTOCORE_TEST_KEY_SEED=") - 1u), " (re-pin: PROTOCORE_TEST_KEY_SEED="}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(")\n") - 1u), ")\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(hex)), MMGR_VSTR((const char *)(hex))}, 2u);
 }
 
 #endif // PROTOCORE_TEST_THROWAWAY_KEY_H

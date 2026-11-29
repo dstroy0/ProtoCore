@@ -3,19 +3,19 @@
 //
 // Host tests for the SCPI / IEEE 488.2 codec (services/instrumentation/scpi/scpi.h).
 //
-// The load-bearing case is test_scpi99_exact_short_or_long_form_only. SCPI-99 Volume 1 sec 6.2.1
-// states it in one sentence: "A SCPI instrument shall accept only the exact short and the exact
-// long forms. Sending a header that is not the short form, nor the complete long form to a SCPI
-// instrument shall cause it to generate an error." Every other truncation is a different command,
-// and an instrument that accepts one has silently agreed to do something the controller did not
-// ask for. The case walks a pattern's short form, its long form and every truncation between them.
+// The main case is test_scpi99_exact_short_or_long_form_only. SCPI-99 Volume 1 sec 6.2.1 states the rule: a SCPI
+// instrument accepts only the exact short and the exact long forms. A header that is neither of them causes an error.
+// Every other truncation is a different command. An instrument that accepts one agrees, with no report, to do a thing
+// that the controller did not ask for. The case walks the short form of a pattern, its long form, and every truncation
+// between them.
 //
-// The status model is anchored on SCPI-99 Volume 2 sec 21.8: sec 21.8.1 gives the queue's overflow
-// rule and its empty response verbatim, and sec 21.8.9 through 21.8.12 give the number ranges and
-// the ESR bit each class sets. The special numeric values are Volume 1 sec 7.2.1.4 and 7.2.1.5.
+// The status model comes from SCPI-99 Volume 2 sec 21.8. Sec 21.8.1 gives the overflow rule of the queue and its empty
+// response verbatim. Sec 21.8.9 through 21.8.12 give the number ranges, and the ESR bit that each class sets. The
+// special numeric values are Volume 1 sec 7.2.1.4 and 7.2.1.5.
 
 #include "services/instrumentation/scpi/scpi.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -26,33 +26,34 @@ void tearDown(void)
 {
 }
 
-// SCPI-99 Vol 1 sec 6.2.1. "SYSTem" has short form "SYST" and long form "SYSTEM"; nothing between
-// them is accepted, and neither is anything past the long form.
+// SCPI-99 Vol 1 sec 6.2.1. "SYSTem" has short form "SYST" and long form "SYSTEM". The parser accepts no form between
+// them, and no form past the long form.
 void test_scpi99_exact_short_or_long_form_only(void)
 {
     static const char *const ACCEPT[] = {"SYST:ERR?", "SYSTEM:ERROR?", "SYST:ERROR?", "SYSTEM:ERR?",
                                          "syst:err?", "SySt:ErR?"}; // sec 6.2.1: matching is case-insensitive
     for (size_t i = 0; i < sizeof(ACCEPT) / sizeof(ACCEPT[0]); i++)
     {
-        TEST_ASSERT_TRUE_MESSAGE(protocore_scpi_match(ACCEPT[i], strlen(ACCEPT[i]), "SYSTem:ERRor?"), ACCEPT[i]);
+        TEST_ASSERT_TRUE_MESSAGE(protocore_scpi_match(ACCEPT[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ACCEPT[i]), .cap = MMGR_CARCER_MAX), "SYSTem:ERRor?"), ACCEPT[i]);
     }
 
     static const char *const REJECT[] = {
-        "SY:ERR?",      // shorter than the short form
-        "SYS:ERR?",     // one character short of the short form
-        "SYSTE:ERR?",   // between the short and the long form
-        "SYSTEMS:ERR?", // past the long form
-        "SYST:ER?",     // the second node truncated below its short form
-        "SYST:ERRO?",   // the second node between its forms
-        "SYST:ERRORS?", // past the second node's long form
+        "SY:ERR?",      // Shorter than the short form.
+        "SYS:ERR?",     // One character short of the short form.
+        "SYSTE:ERR?",   // Between the short and the long form.
+        "SYSTEMS:ERR?", // Past the long form.
+
+        "SYST:ER?",     // The second node, truncated below its short form.
+        "SYST:ERRO?",   // The second node, between its forms.
+        "SYST:ERRORS?", // Past the long form of the second node.
     };
     for (size_t i = 0; i < sizeof(REJECT) / sizeof(REJECT[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_match(REJECT[i], strlen(REJECT[i]), "SYSTem:ERRor?"), REJECT[i]);
+        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_match(REJECT[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (REJECT[i]), .cap = MMGR_CARCER_MAX), "SYSTem:ERRor?"), REJECT[i]);
     }
 }
 
-// A query is a distinct command from the setting of the same name, so the '?' must agree on both
+// A query is a distinct command from the setting of the same name. Thus the '?' must agree on both
 // sides, and the node depth must agree too.
 void test_query_marker_and_depth_must_agree(void)
 {
@@ -65,7 +66,7 @@ void test_query_marker_and_depth_must_agree(void)
     TEST_ASSERT_TRUE(protocore_scpi_match("SOUR:VOLT:LEV:IMM:AMPL", 22, "SOURce:VOLTage:LEVel:IMMediate:AMPLitude"));
 }
 
-// SCPI-99 Vol 1 sec 6.2.5: an omitted numeric suffix means the same node as suffix 1, so OUTP and
+// SCPI-99 Vol 1 sec 6.2.5: an omitted numeric suffix means the same node as suffix 1. Thus OUTP and
 // OUTPut1 are one command and OUTPut2 is another.
 void test_numeric_suffix_defaults_to_one(void)
 {
@@ -80,7 +81,7 @@ void test_numeric_suffix_defaults_to_one(void)
 }
 
 // SCPI-99 Vol 1 sec 6.2.3: a leading colon anchors the header at the root of the tree, and the
-// header ends at the first space, so the parameters that follow do not take part in the match.
+// header ends at the first space. Thus the parameters that follow do not take part in the match.
 void test_leading_colon_and_parameters_are_ignored(void)
 {
     TEST_ASSERT_TRUE(protocore_scpi_match(":SYST:ERR?", 10, "SYSTem:ERRor?"));
@@ -88,8 +89,8 @@ void test_leading_colon_and_parameters_are_ignored(void)
     TEST_ASSERT_TRUE(protocore_scpi_match(":SOUR:VOLT 1.5,2.5", 18, "SOURce:VOLTage"));
 }
 
-// IEEE 488.2 sec 10: the mandatory common commands are matched whole, and a common-command pattern
-// never matches a hierarchy header.
+// IEEE 488.2 sec 10: the parser matches the mandatory common commands whole. A common-command pattern never matches a
+// hierarchy header.
 void test_common_commands(void)
 {
     TEST_ASSERT_EQUAL_STRING("*CLS", protocore_scpi_common(SCPI_CLS));
@@ -129,7 +130,7 @@ void test_command_line_form(void)
     TEST_ASSERT_EQUAL_STRING("APPL 1.5,MAX,DEF\n", buf);
 }
 
-// The builder refuses rather than truncating: a half-written command line is a different command.
+// The builder refuses and not truncating: a half-written command line is a different command.
 void test_build_refuses_bad_arguments(void)
 {
     static const char *const ONE[] = {"1.5"};
@@ -146,8 +147,8 @@ void test_build_refuses_bad_arguments(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 9, "SOUR:VOLT", ONE, 1));
 }
 
-// SCPI-99 Vol 1 sec 7.2.1: a response number may arrive in NR1, NR2 or NR3 form, and all three name
-// the same value. Each expectation below is the decimal the digits themselves spell.
+// SCPI-99 Vol 1 sec 7.2.1: a response number can arrive in NR1, NR2 or NR3 form, and all three name the same value.
+// Each expectation below is the decimal value of the digits themselves.
 void test_numeric_response_forms(void)
 {
     static const struct
@@ -163,14 +164,14 @@ void test_numeric_response_forms(void)
     for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         double v = 12345.0;
-        TEST_ASSERT_TRUE_MESSAGE(protocore_scpi_parse_number(CASES[i].s, strlen(CASES[i].s), &v), CASES[i].s);
+        TEST_ASSERT_TRUE_MESSAGE(protocore_scpi_parse_number(CASES[i].s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].s), .cap = MMGR_CARCER_MAX), &v), CASES[i].s);
         TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(1e-9, CASES[i].want, v, CASES[i].s);
     }
 }
 
-// SCPI-99 Vol 1 sec 7.2.1.4: "Positive infinity is represented as 9.9 E 37. Negative infinity is
-// -9.9 E 37." Sec 7.2.1.5: "Not a number is represented as 9.91 E 37." Those three published
-// constants must parse to their published magnitudes and stay distinguishable from each other.
+// SCPI-99 Vol 1 sec 7.2.1.4: positive infinity is 9.9 E 37, and negative infinity is -9.9 E 37. Sec 7.2.1.5: not a
+// number is 9.91 E 37. Those three published constants must parse to their published magnitudes, and stay different
+// from each other.
 void test_scpi99_special_numeric_values(void)
 {
     double inf = 0.0;
@@ -183,18 +184,18 @@ void test_scpi99_special_numeric_values(void)
     TEST_ASSERT_DOUBLE_WITHIN(1e30, 9.9e37, inf);
     TEST_ASSERT_DOUBLE_WITHIN(1e30, -9.9e37, ninf);
     TEST_ASSERT_DOUBLE_WITHIN(1e30, 9.91e37, nan);
-    TEST_ASSERT_TRUE(nan > inf); // 9.91E37 is the larger, which is what tells NAN from INFinity
+    TEST_ASSERT_TRUE(nan > inf); // 9.91E37 is the larger value, and that tells NAN from INFinity.
 }
 
-// A field that is not wholly a number is refused: a partial parse would silently accept a units
-// suffix or a stray character as a reading.
+// The parser refuses a field that is not fully a number. A partial parse accepts a units suffix or a stray character as
+// a reading, with no report.
 void test_malformed_numbers_are_refused(void)
 {
     static const char *const BAD[] = {"", "-", "+", ".", "E3", "1E", "1E+", "abc", "1.2.3", "1 2", "1V", "0x10", "--1"};
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         double v = 0.0;
-        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_number(BAD[i], strlen(BAD[i]), &v), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_number(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &v), BAD[i]);
     }
     double v = 0.0;
     TEST_ASSERT_FALSE(protocore_scpi_parse_number(NULL, 3, &v));
@@ -239,14 +240,14 @@ void test_boolean_responses(void)
     static const char *const BAD[] = {"", "2", "01", "TRUE", "FALSE", "ONN", "O"};
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_bool(BAD[i], strlen(BAD[i]), &b), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_bool(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &b), BAD[i]);
     }
     TEST_ASSERT_FALSE(protocore_scpi_parse_bool(NULL, 1, &b));
     TEST_ASSERT_FALSE(protocore_scpi_parse_bool("1", 1, NULL));
 }
 
-// IEEE 488.2 sec 7.7.5 / SCPI-99 Vol 1 sec 7.7.1: a string response is quoted, and a quote inside
-// it is doubled. Both the single and the double quote forms are legal.
+// IEEE 488.2 sec 7.7.5 / SCPI-99 Vol 1 sec 7.7.1: a string response has quotes around it, and a quote inside it occurs
+// two times. Both the single and the double quote forms are legal.
 void test_string_responses(void)
 {
     char out[64];
@@ -275,19 +276,19 @@ void test_string_responses(void)
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, protocore_scpi_parse_string(BAD[i], strlen(BAD[i]), out, sizeof(out)),
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, protocore_scpi_parse_string(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), out, sizeof(out)),
                                        BAD[i]);
     }
-    // a destination too small refuses rather than truncating the reading
+    // a destination too small refuses and not truncating the reading
     char small[3];
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"HELLO\"", 7, small, sizeof(small)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string(NULL, 7, out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"A\"", 3, NULL, 4));
 }
 
-// IEEE 488.2 sec 8.7.9: an arbitrary block is '#', one non-zero digit giving how many length digits
-// follow, those digits, then exactly that many data octets. "#800000010" therefore introduces ten
-// octets: 8 length digits spelling 00000010.
+// IEEE 488.2 sec 8.7.9: an arbitrary block is '#', then one non-zero digit that gives the count of length digits. Then
+// those digits, then exactly that many data octets. Thus "#800000010" starts ten octets: 8 length digits that write
+// 00000010.
 void test_ieee4882_definite_length_block(void)
 {
     static const uint8_t BLOCK[] = "#210ABCDEFGHIJ";
@@ -305,22 +306,21 @@ void test_ieee4882_definite_length_block(void)
     TEST_ASSERT_EQUAL_UINT(20u, consumed);
     TEST_ASSERT_EQUAL_MEMORY("ABCDEFGHIJ", data, 10);
 
-    // a block carrying binary octets, which is the whole point of the form
+    // a block with binary octets, because the form exists for binary data
     static const uint8_t BIN[] = {'#', '1', '4', 0x00, 0xFF, '\n', 0x1B};
     TEST_ASSERT_TRUE(protocore_scpi_parse_block(BIN, sizeof(BIN), &data, &dlen, &consumed));
     TEST_ASSERT_EQUAL_UINT(4u, dlen);
     TEST_ASSERT_EQUAL_HEX8(0x00, data[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFF, data[1]);
 
-    // trailing octets past the counted data are the next response, not part of this block
+    // Octets past the counted data are the next response, and not part of this block.
     static const uint8_t TRAIL[] = "#12AB\n";
     TEST_ASSERT_TRUE(protocore_scpi_parse_block(TRAIL, sizeof(TRAIL) - 1, &data, &dlen, &consumed));
     TEST_ASSERT_EQUAL_UINT(2u, dlen);
     TEST_ASSERT_EQUAL_UINT(5u, consumed);
 }
 
-// IEEE 488.2 sec 8.7.9: the indefinite form is "#0" followed by the data and terminated by
-// NL with END.
+// IEEE 488.2 sec 8.7.9: the indefinite form is "#0", then the data, then NL with END as the terminator.
 void test_ieee4882_indefinite_length_block(void)
 {
     static const uint8_t BLOCK[] = "#0ABCDE\n";
@@ -336,8 +336,8 @@ void test_ieee4882_indefinite_length_block(void)
     TEST_ASSERT_FALSE(protocore_scpi_parse_block(BLOCK, sizeof(BLOCK) - 2, &data, &dlen, &consumed));
 }
 
-// A block whose counted data is not fully buffered, or whose header is malformed, is refused: a
-// short read must not be handed up as a shorter waveform.
+// The parser refuses a block whose counted data is not fully in the buffer, or whose header is malformed. A short read
+// must not go up as a shorter waveform.
 void test_block_refuses_malformed_and_truncated(void)
 {
     const uint8_t *data = NULL;
@@ -389,9 +389,9 @@ void test_ieee4882_register_bit_positions(void)
     TEST_ASSERT_EQUAL_INT(5025, PROTOCORE_SCPI_PORT);
 }
 
-// SCPI-99 Vol 2 sec 21.8.9 through 21.8.12: [-199,-100] sets the command error bit (bit 5),
-// [-299,-200] the execution error bit (bit 4), [-399,-300] and [1,32767] the device-specific error
-// bit (bit 3), and [-499,-400] the query error bit (bit 2).
+// SCPI-99 Vol 2 sec 21.8.9 through 21.8.12: [-199,-100] sets the command error bit (bit 5), and [-299,-200] the
+// execution error bit (bit 4). The ranges [-399,-300] and [1,32767] set the device-specific error bit (bit 3), and
+// [-499,-400] the query error bit (bit 2).
 void test_scpi99_error_class_sets_its_esr_bit(void)
 {
     static const struct
@@ -411,7 +411,7 @@ void test_scpi99_error_class_sets_its_esr_bit(void)
         TEST_ASSERT_EQUAL_HEX8(CASES[i].bit, s.esr);
     }
 
-    // sec 21.8: "The value, zero, is also reserved to indicate that no error or event occurred"
+    // Sec 21.8: the standard also reserves the value zero to tell that no error or event occurred.
     ScpiStatus s;
     protocore_scpi_status_init(&s);
     protocore_scpi_push_error(&s, 0, "ignored");
@@ -419,8 +419,8 @@ void test_scpi99_error_class_sets_its_esr_bit(void)
     TEST_ASSERT_EQUAL_UINT8(0, s.count);
 }
 
-// SCPI-99 Vol 2 sec 21.8.1: the queue "is first in, first out", and "When all errors/events have
-// been read from the queue, further error/event queries shall return 0, "No error"".
+// SCPI-99 Vol 2 sec 21.8.1: the queue is first in, first out. When a reader read all errors/events from the queue, more
+// error/event queries return 0, "No error".
 void test_scpi99_error_queue_is_fifo_and_empties_to_no_error(void)
 {
     ScpiStatus s;
@@ -444,9 +444,8 @@ void test_scpi99_error_queue_is_fifo_and_empties_to_no_error(void)
     TEST_ASSERT_EQUAL_STRING("No error", e.msg);
 }
 
-// SCPI-99 Vol 2 sec 21.8.1: "If the queue overflows, the last error/event in the queue is replaced
-// with error -350,"Queue overflow" ... the least recent errors/events remain in the queue, and the
-// most recent error/event is discarded."
+// SCPI-99 Vol 2 sec 21.8.1: if the queue overflows, error -350,"Queue overflow" replaces the last error/event in the
+// queue. The least recent errors/events stay in the queue, and the queue discards the most recent error/event.
 void test_scpi99_queue_overflow_rule(void)
 {
     ScpiStatus s;
@@ -475,8 +474,8 @@ void test_scpi99_queue_overflow_rule(void)
     TEST_ASSERT_FALSE(protocore_scpi_pop_error(&s, &e));
 }
 
-// SCPI-99 Vol 2 sec 21.8: "For standard defined error/event codes, the <Error/event_description>
-// shall be sent exactly as indicated in this document including case."
+// SCPI-99 Vol 2 sec 21.8: for standard defined error/event codes, the instrument sends the <Error/event_description>
+// exactly as the document shows it, case and all.
 void test_scpi99_standard_error_messages(void)
 {
     TEST_ASSERT_EQUAL_STRING("No error", protocore_scpi_std_error(0));
@@ -496,8 +495,8 @@ void test_scpi99_standard_error_messages(void)
     TEST_ASSERT_EQUAL_STRING("", protocore_scpi_std_error(-101 - 1000));
 }
 
-// IEEE 488.2 sec 11.2: EAV reports a non-empty queue, ESB is the ESR masked by the ESE, and MSS is
-// the OR of the remaining STB bits masked by the SRE. Bit 6 cannot summarize itself.
+// IEEE 488.2 sec 11.2: EAV reports a non-empty queue, and ESB is the ESR masked by the ESE. MSS is the OR of the other
+// STB bits masked by the SRE. Bit 6 cannot summarize itself.
 void test_status_byte_summary_bits(void)
 {
     ScpiStatus s;
@@ -505,7 +504,7 @@ void test_status_byte_summary_bits(void)
     protocore_scpi_status_init(&s);
     TEST_ASSERT_EQUAL_HEX8(0, protocore_scpi_stb(&s));
 
-    // a queued error raises EAV, and popping it lowers it again
+    // A queued error raises EAV, and a pop of it lowers it again.
     protocore_scpi_push_error(&s, -113, NULL);
     TEST_ASSERT_EQUAL_HEX8(SCPI_STB_EAV, protocore_scpi_stb(&s));
     protocore_scpi_pop_error(&s, &e);
@@ -563,8 +562,8 @@ void test_cls_clears_events_not_enables(void)
     TEST_ASSERT_EQUAL_UINT8(0, s.count);
 }
 
-// A caller-supplied message overrides the standard text, and null arguments are refused rather than
-// written through.
+// A message from the caller overrides the standard text. The call refuses null arguments, and does not write through
+// them.
 void test_status_calls_tolerate_null(void)
 {
     ScpiStatus s;

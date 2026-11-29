@@ -18,27 +18,26 @@ EMBED_BEGIN_DECLS
  *
  * This codec is static-table-only and needs no per-connection state: the encoder emits indexed /
  * literal representations against the static table (never inserting into a dynamic table), and it
- * advertises SETTINGS_QPACK_MAX_TABLE_CAPACITY = 0, so a conformant peer's encoder never sends a
+ * advertises SETTINGS_QPACK_MAX_TABLE_CAPACITY = 0. Thus a conformant peer's encoder never sends a
  * dynamic-table reference. The decoder therefore rejects (returns false) any representation that
  * references the dynamic table or a non-zero Required Insert Count. Pure, zero heap, host-tested
  * against the RFC 9204 Appendix B.1 worked example.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_QPACK_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Callback invoked for each decoded header; return false to abort the decode. */
 typedef embed_bool (*QpackEmitFn)(void *ctx, const char *name, size_t name_len, const char *value, size_t value_len);
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*encode_prefix)(const uint8_t *, uint8_t *, size_t);
@@ -50,17 +49,18 @@ PROTOCORE_NS_LAYOUT(QpackNs, encode_prefix, encode_header, decode);
 /**
  * @brief Write the encoded field-section prefix for a static-only section.
  * Required Insert Count = 0, Base = 0 -> the two bytes {0x00, 0x00} (RFC 9204 sec 4.5.1).
- * @param work PROTOCORE_QPACK_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QPACK_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @return bytes written (2), or 0 if @p cap < 2.
  */
 size_t protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, size_t cap);
 /**
- * @brief Encode one header field (server side): a full static match -> Indexed Field Line; a name
- * match -> Literal Field Line with (static) Name Reference; otherwise Literal Field Line with
- * Literal Name. Strings are Huffman-coded when that is not longer.
- * @param work PROTOCORE_QPACK_BORROW bytes the caller took. Not held past the call.
+ * @brief Encode one header field (server side). A full static match gives an Indexed Field Line. A
+ * name match gives a Literal Field Line with a (static) Name Reference. Each other field gives a
+ * Literal Field Line with a Literal Name. The call uses Huffman code for a string when that is not
+ * longer.
+ * @param work PROTOCORE_QPACK_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param name Name
@@ -73,8 +73,8 @@ size_t protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, size_t c
 size_t protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, size_t cap, const char *name, size_t name_len,
                                      const char *value, size_t value_len);
 /**
- * @brief Decode a whole QPACK field section (prefix + representations), emitting each header.
- * @param work PROTOCORE_QPACK_BORROW bytes the caller took. Not held past the call.
+ * @brief Decode a whole QPACK field section (prefix + representations), and give out each header.
+ * @param work PROTOCORE_QPACK_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param block Block
  * @param len Len
  * @param scratch caller buffer holding one header's name+value during each emit call

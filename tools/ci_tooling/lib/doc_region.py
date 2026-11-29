@@ -8,7 +8,7 @@ locate a marked region, replace it, and support --check. The reimplementations d
 not agree, and the disagreements were the bugs:
 
 * Two incompatible answers to the prettier collision. prettier reformats markdown
-  AFTER a generator runs, so a byte comparison in --check reports STALE forever.
+  AFTER a generator runs. Thus a byte comparison in --check reports STALE forever.
   Three generators solved it by wrapping output in prettier-ignore fences (exact
   compare, still detects real drift). Three others collapsed whitespace before
   comparing, which makes --check blind to the drift it exists to catch. Fences win,
@@ -17,13 +17,13 @@ not agree, and the disagreements were the bugs:
 * Repo root by counting dirname levels. Nesting a script one directory deeper
   silently retargets it, which is how an asset generator once aimed above the repo
   root, and it broke six scripts again during the ci_tooling move. `repo_root()`
-  searches for a marker instead, so depth stops mattering.
+  searches for a marker instead. Thus depth stops mattering.
 
 * CRLF handling present in nine files and absent in five.
 
 `sub_once` is here for a different lesson: a `str.replace` that matches nothing
-returns the original string, so a generator "succeeds" while shipping the stale
-text it meant to fix. That happened to a README tagline, so the assertion is the
+returns the original string. Thus a generator "succeeds" while shipping the stale
+text it meant to fix. That happened to a README tagline. Thus the assertion is the
 primitive, not the convention.
 """
 
@@ -44,7 +44,7 @@ def repo_root(start=None):
 def tool_id(script_path):
     """Repo-relative path of a generator, for embedding in its own markers.
 
-    Derived rather than hardcoded so a marker cannot outlive a move: the
+    Derived and not hardcoded so a marker cannot outlive a move: the
     ci_tooling reorg had to rewrite these strings in six documents by hand.
     """
     return os.path.relpath(os.path.abspath(script_path), repo_root(script_path)).replace(os.sep, "/")
@@ -66,7 +66,7 @@ def re_sub_once(text, pattern, repl, what, flags=0):
 
     Generators often patch a sentence outside their region ("ships N runnable
     examples"). `re.sub(..., count=1)` returns the text unchanged when the
-    surrounding wording drifts, so the number quietly stops being maintained while
+    surrounding wording drifts. Thus the number quietly stops being maintained while
     the generator still reports success.
     """
     new, n = re.subn(pattern, repl, text, count=1, flags=flags)
@@ -79,8 +79,8 @@ def fenced_code(md, lang=None):
     """Yield (language, code, start_line) for each fenced block in `md`.
 
     Needed by the checkers that read example READMEs: their annotated-source
-    blocks are hand-rolled on purpose, so the code inside them has to be
-    validated where it sits rather than regenerated.
+    blocks are hand-rolled on purpose. Thus the code inside them has to be
+    validated where it sits and not regenerated.
     """
     for m in re.finditer(r"^([ \t]*)```([^\n`]*)\n(.*?)^\1```[ \t]*$", md, re.S | re.M):
         info = m.group(2).strip()
@@ -91,7 +91,7 @@ def fenced_code(md, lang=None):
 class Region:
     """One generated region inside one document.
 
-    The marker text embeds `tool`, so the document always names the file that
+    The marker text embeds `tool`. Thus the document always names the file that
     owns the region, and `prettier` is asked to leave the body alone so --check
     can compare bytes.
     """

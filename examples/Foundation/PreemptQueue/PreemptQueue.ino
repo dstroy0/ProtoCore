@@ -5,7 +5,11 @@
 // reading off the interrupt. Zero heap (static queue), fail-closed when full.
 //
 // Build flag (must be set for the whole build, not just this sketch):
+//
+// ```
 //   PROTOCORE_ENABLE_PREEMPT_QUEUE=1
+// ```
+//
 // Optional sizing: PROTOCORE_PQ_DEPTH, PROTOCORE_PQ_ITEM_SIZE, PROTOCORE_PQ_STACK.
 
 #include "protocore.h" // discovers the library (adds src/ to the include path)

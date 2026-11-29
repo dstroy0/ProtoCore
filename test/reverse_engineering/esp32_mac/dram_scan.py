@@ -11,7 +11,7 @@ Take the dump with the board's built-in JTAG, which needs no flashing and no pan
     openocd -s <scripts> -f board/esp32s3-builtin.cfg \\
         -c "init; halt; dump_image dram.bin 0x3FC88000 0x80000; resume; exit"
 
-Attaching halts the cores, so resume (or `reset run`) afterwards or the board stays stopped.
+Attaching halts the cores. Thus resume (or `reset run`) afterwards or the board stays stopped.
 
 Usage:  python reverse_engineering/esp32_mac/dram_scan.py <dump> [base-address-hex]
 """

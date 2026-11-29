@@ -8,6 +8,6 @@ protocore_add_module(server/io/http_clock
     server/core/worker
     mmgr
     network_drivers/application/ntp_service
-    services/timing_position/time_source
+    server/clock/time_source
     shared/http_date
 )

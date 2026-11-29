@@ -3,7 +3,8 @@
 //
 #include "network_drivers/transport/tcp/common/common.h"
 #include "protocore.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
@@ -56,9 +57,9 @@ void test_http11_default_keeps_alive()
 {
     feed_and_handle(0, "GET /res HTTP/1.1\r\n\r\n");
     const char *resp = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(resp, "200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(resp, "Connection: keep-alive"));
-    TEST_ASSERT_NULL(strstr(resp, "Connection: close"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: keep-alive"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: close"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
@@ -70,8 +71,8 @@ void test_http11_explicit_close()
 {
     feed_and_handle(0, "GET /res HTTP/1.1\r\nConnection: close\r\n\r\n");
     const char *resp = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(resp, "Connection: close"));
-    TEST_ASSERT_NULL(strstr(resp, "keep-alive"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: close"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("keep-alive"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
     TEST_ASSERT_NULL(conn_pool[0].pcb);
@@ -81,7 +82,7 @@ void test_http10_default_closes()
 {
     feed_and_handle(0, "GET /res HTTP/1.0\r\n\r\n");
     const char *resp = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(resp, "Connection: close"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: close"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 }
@@ -90,7 +91,7 @@ void test_http10_explicit_keepalive()
 {
     feed_and_handle(0, "GET /res HTTP/1.0\r\nConnection: keep-alive\r\n\r\n");
     const char *resp = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(resp, "Connection: keep-alive"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: keep-alive"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
 }
@@ -100,7 +101,7 @@ void test_connection_token_list_close()
 
     feed_and_handle(0, "GET /res HTTP/1.1\r\nConnection: keep-alive, close\r\n\r\n");
     const char *resp = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(resp, "Connection: close"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: close"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 }
@@ -115,7 +116,7 @@ void test_two_sequential_requests_same_slot()
     tcp_capture_reset();
     feed_and_handle(0, "GET /res HTTP/1.1\r\n\r\n");
     TEST_ASSERT_EQUAL(2, handler_calls);
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "200 OK"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
 }
@@ -140,8 +141,8 @@ void test_404_still_keeps_alive()
 
     feed_and_handle(0, "GET /nope HTTP/1.1\r\n\r\n");
     const char *resp = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(resp, "404"));
-    TEST_ASSERT_NOT_NULL(strstr(resp, "Connection: keep-alive"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("404"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: keep-alive"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
 }
@@ -160,7 +161,7 @@ void test_max_requests_cap_closes()
 
     tcp_capture_reset();
     feed_and_handle(0, "GET /res HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Connection: close"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: close"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
     TEST_ASSERT_EQUAL(3, handler_calls);
@@ -174,6 +175,8 @@ void test_fresh_connection_resets_count()
         tcp_capture_reset();
         feed_and_handle(0, "GET /res HTTP/1.1\r\n\r\n");
     }
+    // The close finishes on the ACK of the last octet, which the peer sends when the wire runs.
+    host_peer_pump();
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 
@@ -185,7 +188,7 @@ void test_fresh_connection_resets_count()
 
     tcp_capture_reset();
     feed_and_handle(0, "GET /res HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Connection: keep-alive"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: keep-alive"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
 }
@@ -193,11 +196,13 @@ void test_fresh_connection_resets_count()
 void test_conn_token_ws_and_bare_keepalive()
 {
     feed_and_handle(0, "GET /res HTTP/1.1\r\nConnection: keep-alive , close\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Connection: close"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: close"), .other_cap = MMGR_CARCER_MAX)));
 
+    // Slot 0 closed the connection that slot 1 shares with it. Thus slot 1 takes a fresh one.
+    conn_pool[1].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     feed_and_handle(1, "GET /res HTTP/1.1\r\nConnection: keep-alive\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Connection: keep-alive"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: keep-alive"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[1].state));
 }
@@ -206,19 +211,19 @@ void test_conn_token_delimiter_runs_and_trailing_ows()
 {
 
     feed_and_handle(0, "GET /res HTTP/1.1\r\nConnection: , \tkeep-alive\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Connection: keep-alive"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: keep-alive"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
 
     tcp_capture_reset();
     feed_and_handle(1, "GET /res HTTP/1.1\r\nConnection: keep-alive \t, \r\n\r\n");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Connection: keep-alive"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: keep-alive"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[1].state));
 
     tcp_capture_reset();
     feed_and_handle(2, "GET /res HTTP/1.1\r\nConnection: xlose\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Connection: keep-alive"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: keep-alive"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[2].state));
 }

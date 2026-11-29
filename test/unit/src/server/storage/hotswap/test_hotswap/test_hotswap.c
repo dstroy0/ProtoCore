@@ -3,7 +3,6 @@
 //
 #include "server/clock/clock.h"
 #include "server/storage/hotswap/hotswap.h"
-#include <stdio.h>
 
 #include <unity.h>
 

@@ -37,9 +37,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief Longest selector address (IPv6). IPv4 uses the low 4 bytes. */
 #define PROTOCORE_IPSEC_ADDR_MAX 16
@@ -259,9 +258,8 @@ typedef struct
  * @var IpsecDbNs::protocore_ipsec_sad_next_seq
  *                                               allocate the next outbound sequence number for sa (RFC 4303 §3.3.3, ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -298,8 +296,8 @@ typedef struct
     void (*const protocore_ipsec_sad_next_seq)(const uint8_t *work);
 } IpsecDbNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in IpsecDbV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in IpsecDbV, or a region of the borrow at a fixed offset.
 void protocore_ipsec_db_protocore_ipsec_spd_init(const uint8_t *work);
 void protocore_ipsec_db_protocore_ipsec_spd_add(const uint8_t *work);
 void protocore_ipsec_db_protocore_ipsec_spd_lookup(const uint8_t *work);
@@ -311,10 +309,10 @@ void protocore_ipsec_db_protocore_ipsec_sad_find(const uint8_t *work);
 void protocore_ipsec_db_protocore_ipsec_sad_remove(const uint8_t *work);
 void protocore_ipsec_db_protocore_ipsec_sad_next_seq(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `IpsecDb.protocore_ipsec_spd_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `IpsecDb.protocore_ipsec_spd_init(work)` resolves
+// to a named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const IpsecDbNs IpsecDb __attribute__((unused)) = {
     .protocore_ipsec_spd_init = protocore_ipsec_db_protocore_ipsec_spd_init,
     .protocore_ipsec_spd_add = protocore_ipsec_db_protocore_ipsec_spd_add,

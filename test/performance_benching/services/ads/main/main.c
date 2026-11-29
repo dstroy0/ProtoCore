@@ -12,10 +12,17 @@
 // Sample bytes (request frame, Read response, DeviceNotification payload) are copied verbatim from
 // test/test_ads/test_ads.cpp - already known-good, spec-conformant fixtures.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ads -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "services/fieldbus/ads/ads.h"
 
@@ -41,9 +48,9 @@ static AdsRequest make_req()
     AdsRequest r;
     const uint8_t tgt[ADS_NET_ID_LEN] = {5, 18, 30, 40, 1, 1};
     const uint8_t src[ADS_NET_ID_LEN] = {192, 168, 1, 100, 1, 1};
-    memcpy(r.target.net_id, tgt, ADS_NET_ID_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (r.target.net_id), .src = (tgt), .bytes = (ADS_NET_ID_LEN));
     r.target.port = 851;
-    memcpy(r.source.net_id, src, ADS_NET_ID_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (r.source.net_id), .src = (src), .bytes = (ADS_NET_ID_LEN));
     r.source.port = 32768;
     r.invoke_id = 42;
     return r;
@@ -55,7 +62,7 @@ void dbench_run(void)
     static uint8_t buf[128];
     const uint8_t val[] = {0x01, 0x00, 0x00, 0x00};
     const char *name = "MAIN.counter";
-    size_t name_len = strlen(name);
+    size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
 
     // ADS Read response (Read of 4 octets): AMS/TCP + AMS header + Result(0) + Length(4) + Data.
     static const uint8_t read_resp[] = {

@@ -20,16 +20,16 @@ printf '{"args":["--no-sandbox","--disable-gpu"]}' >"$PPTR"
 
 # maxTextSize / maxEdges cannot be raised from an %%{init}%% directive - mermaid treats them as
 # secured options and silently renders "Maximum text size in diagram exceeded" instead. They have to
-# come from a config file, so every diagram here gets one.
+# come from a config file. Thus every diagram here gets one.
 MMCFG="$(mktemp)"
 printf '{"maxTextSize":500000,"maxEdges":2000}' >"$MMCFG"
 
 trap 'rm -f "$PPTR" "$MMCFG"' EXIT
 shopt -s nullglob
 
-# Skip re-rendering an unchanged diagram: rasterization is not byte-deterministic, so re-rendering an
+# Skip re-rendering an unchanged diagram: rasterization is not byte-deterministic. Thus re-rendering an
 # unchanged source would emit phantom PNG churn every CI run - a needless commit that also makes the
-# auto-commit race for main. The sources ARE deterministic (Python), so "source unchanged vs git AND the
+# auto-commit race for main. The sources ARE deterministic (Python). Thus "source unchanged vs git AND the
 # PNG(s) exist" means the committed PNGs are already current.
 for mmd in "$DIR"/*.mmd; do
     name="$(basename "$mmd" .mmd)"
@@ -44,13 +44,13 @@ for mmd in "$DIR"/*.mmd; do
     fi
     width=1100
 
-    # ONE theme, dark, with the background baked in rather than transparent. A transparent dark
+    # ONE theme, dark, with the background baked in and not transparent. A transparent dark
     # diagram is unreadable the moment it lands on a light page, and a light/dark <picture> pair
     # means maintaining two of everything to serve a theme nobody wants. A self-contained dark card
     # reads the same on GitHub light, GitHub dark, the mobile app, and Doxygen.
     #
     # SVG is what the docs and README embed: the labels are native <text> (htmlLabels:false in the
-    # source), so GitHub's sanitizer leaves them alone - the foreignObject problem that forced
+    # source). Thus GitHub's sanitizer leaves them alone - the foreignObject problem that forced
     # rasters here originally. Vector keeps the type selectable and sharp at any zoom, and cannot be
     # clipped by a font mismatch between measuring and drawing. The PNG stays for anywhere a raster
     # is still required.
@@ -58,7 +58,7 @@ for mmd in "$DIR"/*.mmd; do
     mmdc -c "$MMCFG" -p "$PPTR" -i "$mmd" -o "$DIR/$name.svg" -t dark -b "#0d1117" -w "$width"
 
     # Mermaid writes a click's tooltip as a title ATTRIBUTE, which SVG ignores - the tooltip only
-    # appears if it is a <title> CHILD. This adds them, so hovering a node in the finished picture
+    # appears if it is a <title> CHILD. This adds them. Thus hovering a node in the finished picture
     # actually says something.
     python3 "$(dirname "$0")/svg_tooltips.py" "$DIR/$name.svg" >/dev/null
 
@@ -67,7 +67,7 @@ for mmd in "$DIR"/*.mmd; do
 done
 
 # Graphviz: to SVG, not PNG. dot turns a node's URL= and tooltip= into a real <a xlink:href> and a
-# <title> child, so the dependency graph is navigable and hover says what a flag needs - natively,
+# <title> child. Thus the dependency graph is navigable and hover says what a flag needs - natively,
 # with none of the post-processing mermaid's tooltips require. The forest layout is why this one
 # stays Graphviz: it guarantees the crossing-free, left-aligned single-parent tree dagre cannot.
 for src in "$DIR"/*.dot; do

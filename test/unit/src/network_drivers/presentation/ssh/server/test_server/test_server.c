@@ -6,10 +6,12 @@
 // on.
 //
 // "When used over TCP/IP, the server normally listens for connections on port 22." Listening is
-// this role's. Which bindings exist is the connection protocol's decision, so the socket comes from
+// this role's. Which bindings exist is the connection protocol's decision. Thus the socket comes from
 // here and the binding asks for it by port.
 
+#include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/server/server.h"
+#include "network_drivers/transport/tcp/common/common.h"
 #include "server/core/proto_handler/proto_handler.h"
 #include <stdint.h>
 
@@ -55,7 +57,7 @@ static void test_sec4_1_the_ssh_handler_is_published(void)
     TEST_ASSERT_NOT_NULL(h);
 }
 
-// An accepted connection has to be able to start, carry bytes, and be torn down, so the three
+// An accepted connection has to be able to start, carry bytes, and be torn down. Thus the three
 // events the session loop raises all have somewhere to go.
 static void test_sec4_1_the_handler_covers_accept_data_and_close(void)
 {
@@ -79,13 +81,54 @@ static void test_sec4_1_the_handler_is_one_instance(void)
     TEST_ASSERT_EQUAL_PTR(ssh_handler(), ssh_handler());
 }
 
+#if PROTOCORE_ENABLE_SSH_SCP || PROTOCORE_ENABLE_SSH_SFTP
+static uint8_t s_closed_ssh_slot;
+static uint8_t s_closed_count;
+static void record_close(uint8_t slot)
+{
+    s_closed_ssh_slot = slot;
+    s_closed_count++;
+}
+
+// The close of a connection ends each file transfer on its SSH index. The index then goes back to the pool. Thus each
+// transfer must close its file before a new connection takes the index.
+static void test_sec4_1_the_close_tells_each_transfer_its_ssh_index(void)
+{
+    const ProtoHandler *h = ssh_handler();
+#if PROTOCORE_ENABLE_SSH_SCP
+    SshConnectionV.scp_close_cb = record_close;
+    SshConnection.set_scp_close_cb(protocore_ssh_connection_span());
+#endif
+#if PROTOCORE_ENABLE_SSH_SFTP
+    SshConnectionV.sftp_close_cb = record_close;
+    SshConnection.set_sftp_close_cb(protocore_ssh_connection_span());
+#endif
+    s_closed_ssh_slot = 0xFFu;
+    s_closed_count = 0u;
+    conn_pool[0].proto_slot = (uint8_t)(MAX_SSH_CONNS - 1);
+
+    h->on_close(0);
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)(MAX_SSH_CONNS - 1), s_closed_ssh_slot);
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)(PROTOCORE_ENABLE_SSH_SCP + PROTOCORE_ENABLE_SSH_SFTP), s_closed_count);
+
+#if PROTOCORE_ENABLE_SSH_SCP
+    SshConnectionV.scp_close_cb = NULL;
+    SshConnection.set_scp_close_cb(protocore_ssh_connection_span());
+#endif
+#if PROTOCORE_ENABLE_SSH_SFTP
+    SshConnectionV.sftp_close_cb = NULL;
+    SshConnection.set_sftp_close_cb(protocore_ssh_connection_span());
+#endif
+}
+#endif
+
 #if PROTOCORE_SSH_PORT_FORWARD
 // ---------------------------------------------------------------------------
 // RFC 4254 sec 7.2  sockets accepted on a forwarded port
 // ---------------------------------------------------------------------------
 
 // A connection arriving on a bound port is not an SSH connection - it is the thing being forwarded -
-// so it gets its own handler rather than the one above.
+// so it gets its own handler and not the one above.
 static void test_sec7_2_the_forward_handler_is_published_and_distinct(void)
 {
     const ProtoHandler *rf = ssh_protocore_rfwd_handler();
@@ -120,7 +163,7 @@ static void test_sec7_1_a_binding_gets_a_listener(void)
     rfwd_listener_close(h);
 }
 
-// Closing gives the listener back, so the next binding can have one.
+// Closing gives the listener back. Thus the next binding can have one.
 static void test_sec7_1_closing_returns_the_listener(void)
 {
     const int a = rfwd_listener_open(48081);
@@ -146,7 +189,7 @@ static void test_sec7_1_two_bindings_get_two_listeners(void)
     rfwd_listener_close(a);
 }
 
-// A handle that was never opened, or one outside the pool, closes nothing rather than stopping
+// A handle that was never opened, or one outside the pool, closes nothing and not stopping
 // somebody else's listener.
 static void test_sec7_1_closing_a_bad_handle_is_inert(void)
 {
@@ -167,6 +210,9 @@ int main(void)
     RUN_TEST(test_sec4_1_the_handler_covers_accept_data_and_close);
     RUN_TEST(test_sec4_1_the_handler_takes_the_poll);
     RUN_TEST(test_sec4_1_the_handler_is_one_instance);
+#if PROTOCORE_ENABLE_SSH_SCP || PROTOCORE_ENABLE_SSH_SFTP
+    RUN_TEST(test_sec4_1_the_close_tells_each_transfer_its_ssh_index);
+#endif
 #if PROTOCORE_SSH_PORT_FORWARD
     RUN_TEST(test_sec7_2_the_forward_handler_is_published_and_distinct);
     RUN_TEST(test_sec7_2_the_forward_handler_covers_its_events);

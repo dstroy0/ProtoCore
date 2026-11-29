@@ -301,7 +301,7 @@ void protocore_h2_frame_build_data(const uint8_t *work)
                                    H2FrameV.data_args.data, H2FrameV.data_args.data_len, H2FrameV.data_args.end_stream);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 H2FrameVars H2FrameV;
 

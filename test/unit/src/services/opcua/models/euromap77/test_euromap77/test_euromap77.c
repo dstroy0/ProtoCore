@@ -6,6 +6,8 @@
 //
 // Every model expectation here is read out of the companion specification's own NodeSet, downloaded
 // in this session from OPCFoundation/UA-Nodeset:
+//
+// ```
 //   PlasticsRubber/IMM2MES/1.01/Opc.Ua.PlasticsRubber.IMM2MES.NodeSet2.xml
 //     (Model ModelUri="http://opcfoundation.org/UA/PlasticsRubber/IMM2MES/" Version="1.01"
 //      PublicationDate="2020-06-01", line 38; IMM_MES_InterfaceType ns=1;i=1007, line 861)
@@ -15,6 +17,8 @@
 //     HasProperty 46, HasComponent 47, BaseObjectType 58, BaseDataVariableType 63, PropertyType 68,
 //     and the DataType ids Boolean 1, Int32 6, UInt32 7, UInt64 9, Double 11, String 12,
 //     LocalizedText 21, Enumeration 29, Duration 290)
+// ```
+//
 // plus OPC UA Part 3 sec 8.13 ("This Simple DataType is a Double that defines an interval of time in
 // milliseconds") and Part 6 sec 5.2.4 ("Enumerations are encoded as Int32 values"), both quoted from
 // reference.opcfoundation.org in this session.
@@ -22,18 +26,20 @@
 // Two of these cases were written red and named a defect each; both are fixed, and the cases now
 // hold the source to the NodeSet:
 //
+// ```
 //   test_the_namespace_uris_are_the_published_model_uris - the two URIs were
 //   http://www.euromap.org/euromap77/ and .../euromap83/. The namespaces moved to the OPC Foundation
 //   when the recommendation was published as OPC 40077 / OPC 40083. The NodeSet ModelUri values
 //   above are the ones a client resolves, and a grep for "euromap" over both NodeSets returns 0
-//   hits. A server advertising the old URI lands in a different namespace index, so a conforming
+//   hits. A server advertising the old URI lands in a different namespace index. Thus a conforming
 //   client never matches the model.
+// ```
 //
 //   test_each_leaf_carries_the_reference_type_the_nodeset_publishes - the NodeSet models the
 //   MachineInformation, MachineStatus and ActiveJob leaves, and ActiveJobValues.JobStatus, as
 //   HasProperty (46) references to PropertyType (68) nodes. Only the other seven ActiveJobValues
 //   leaves are HasComponent (47) / BaseDataVariableType (63). Every leaf used to be emitted as
-//   HasComponent / BaseDataVariableType, so a client browsing HasProperty found nothing.
+//   HasComponent / BaseDataVariableType. Thus a client browsing HasProperty found nothing.
 //
 // Three published facts are NOT asserted, because the shared Variant cannot carry them:
 // MachineInformation.Manufacturer (ns=1;i=6004) and .Model (ns=1;i=6005) are LocalizedText and
@@ -41,19 +47,21 @@
 // while opcua.h:303-311 defines scalar built-ins only, with no LocalizedText and no array form.
 // euromap77.h:95 discloses the first ("all String"). Separately, euromap77.h:123 describes
 // ExpectedCycleTime as "Duration, seconds -> Double", where Part 3 sec 8.13 makes a Duration
-// milliseconds; the module only carries the caller's double, so no case can see the unit.
+// milliseconds; the module only carries the caller's double. Thus no case can see the unit.
 //
 // The remaining cases are properties of the resolver - the value a Read returns is the one bound,
 // the full published width survives, a node outside the model is refused, a Browse stops at the
 // caller's bound, and an unbound model serves nothing.
 
-// The .c, so the Read and Browse resolvers are reachable: they answer the OPC UA server's handler
+// The .c. Thus the Read and Browse resolvers are reachable: they answer the OPC UA server's handler
 // contract (Part 4 sec 5.9.2 / sec 5.11.2). So they are internal to the module and the env does not
 // build this .c itself.
 #include "services/opcua/models/euromap77/euromap77.c"
 #include "services/opcua/opcua.h"
 
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include <unity.h>
 
 void setUp(void)
@@ -80,7 +88,7 @@ static OpcUaReference g_refs[16];
 
 static void bind_machine(void)
 {
-    memset(&g_imm, 0, sizeof(g_imm));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_imm), .val = (uint8_t)(0), .bytes = (sizeof(g_imm)));
     g_imm.name = "IMM_MES_Interface";
     g_imm.info.manufacturer = "ACME Machines";
     g_imm.info.model = "IMM-250";
@@ -116,7 +124,7 @@ static const OpcUaReference *child(const OpcUaReference *refs, int32_t n, const 
 {
     for (int32_t i = 0; i < n; i++)
     {
-        if (refs[i].browse_name && strcmp(refs[i].browse_name, name) == 0)
+        if (refs[i].browse_name && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (refs[i].browse_name), .other = (name), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             return &refs[i];
         }
@@ -153,7 +161,7 @@ static uint32_t node_at(const char *a, const char *b)
 
 static embed_bool read_value(uint32_t id, OpcUaVariant *out)
 {
-    memset(out, 0, sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(*out)));
     return em77_read(Euromap77V.ns, id, OPCUA_ATTR_VALUE, out);
 }
 
@@ -228,15 +236,15 @@ void test_the_namespace_uris_are_the_published_model_uris(void)
     TEST_ASSERT_EQUAL_STRING("http://opcfoundation.org/UA/PlasticsRubber/GeneralTypes/", EUROMAP83_NS_URI);
 }
 
-// The two URIs name different models, so nothing may collapse them into one.
+// The two URIs name different models. Thus nothing may collapse them into one.
 void test_the_two_namespace_uris_differ(void)
 {
-    TEST_ASSERT_TRUE(strcmp(EUROMAP77_NS_URI, EUROMAP83_NS_URI) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (EUROMAP77_NS_URI), .other = (EUROMAP83_NS_URI), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
 }
 
 // GeneralTypes MachineModeEnumeration (ns=1;i=3011, gt.xml:1162): the Definition publishes six
 // Fields - OTHER 0, AUTOMATIC 1, SEMI_AUTOMATIC 2, MANUAL 3, SETUP 4, SLEEP 5 - and its EnumValues
-// Property (i=6181) carries ArrayDimensions="6", so five is the largest value the type defines.
+// Property (i=6181) carries ArrayDimensions="6". Thus five is the largest value the type defines.
 void test_the_machine_mode_enumeration_is_the_published_one(void)
 {
     TEST_ASSERT_EQUAL_INT(0, EM_MODE_OTHER);
@@ -392,7 +400,7 @@ void test_every_value_comes_from_the_bound_model(void)
         TEST_ASSERT_NOT_NULL_MESSAGE(r, STR[i].name);
         OpcUaVariant v;
         TEST_ASSERT_TRUE_MESSAGE(read_value(r->target_id, &v), STR[i].name);
-        TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)strlen(STR[i].want), v.str_len, STR[i].name);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (STR[i].want), .cap = MMGR_CARCER_MAX), v.str_len, STR[i].name);
         TEST_ASSERT_EQUAL_MEMORY_MESSAGE(STR[i].want, v.str, (size_t)v.str_len, STR[i].name);
     }
 
@@ -455,7 +463,7 @@ void test_every_value_comes_from_the_bound_model(void)
     TEST_ASSERT_EQUAL_INT32((int32_t)EM_JOB_IN_PRODUCTION, v.i32);
 }
 
-// The counters are UInt64, so every one of the 64 bits has to survive the read: 2^64-1 truncated to
+// The counters are UInt64. Thus every one of the 64 bits has to survive the read: 2^64-1 truncated to
 // 32 bits reads 4294967295, and 2^32 reads 0.
 void test_the_counters_keep_the_full_published_uint64_width(void)
 {
@@ -477,7 +485,7 @@ void test_the_counters_keep_the_full_published_uint64_width(void)
     }
 }
 
-// euromap77.h:142-145: the resolvers read straight out of the caller's struct, so a value changed
+// euromap77.h:142-145: the resolvers read straight out of the caller's struct. Thus a value changed
 // after the bind is the value the next Read returns, with no rebind.
 void test_a_read_follows_the_model_without_a_rebind(void)
 {
@@ -515,7 +523,7 @@ void test_absent_strings_read_as_empty(void)
     TEST_ASSERT_NOT_NULL(v.str);
 }
 
-// euromap77.h:148: name is the "IMM_MES_Interface BrowseName / DisplayName", so the bound name is
+// euromap77.h:148: name is the "IMM_MES_Interface BrowseName / DisplayName". Thus the bound name is
 // what a Browse of the Objects folder reports, and a null one falls back to the type's own name.
 void test_the_interface_name_comes_from_the_bound_model(void)
 {
@@ -565,7 +573,7 @@ void test_every_reference_is_forward_and_in_the_models_namespace(void)
     }
 }
 
-// euromap77.h:161-166: a node outside the model returns false, so the server answers
+// euromap77.h:161-166: a node outside the model returns false. Thus the server answers
 // BadNodeIdUnknown instead of a value that belongs to something else.
 void test_reads_outside_the_model_are_refused(void)
 {
@@ -595,7 +603,7 @@ void test_browse_outside_the_model_is_refused(void)
     TEST_ASSERT_EQUAL_INT32(-1, browse((uint16_t)(Euromap77V.ns + 1u), root));
 }
 
-// euromap77.c:64-66: a Read or Browse before the bind is a clean miss, so the server never
+// euromap77.c:64-66: a Read or Browse before the bind is a clean miss. Thus the server never
 // dereferences a model that is not there.
 void test_an_unbound_model_serves_nothing(void)
 {
@@ -616,7 +624,7 @@ void test_browse_respects_the_caller_bound(void)
     const uint32_t info = node_at("MachineInformation", NULL);
 
     OpcUaReference few[3];
-    memset(few, 0, sizeof(few));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (few), .val = (uint8_t)(0), .bytes = (sizeof(few)));
     const int32_t n = em77_browse(Euromap77V.ns, info, few, 3u);
     TEST_ASSERT_EQUAL_INT32(3, n);
     for (int32_t i = 0; i < n; i++)
@@ -625,7 +633,7 @@ void test_browse_respects_the_caller_bound(void)
     }
 
     OpcUaReference one[1];
-    memset(one, 0, sizeof(one));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (one), .val = (uint8_t)(0), .bytes = (sizeof(one)));
     TEST_ASSERT_EQUAL_INT32(0, em77_browse(Euromap77V.ns, info, one, 0u));
     TEST_ASSERT_NULL(one[0].browse_name);
 }

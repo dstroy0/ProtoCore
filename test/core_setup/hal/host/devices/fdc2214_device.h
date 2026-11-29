@@ -6,6 +6,7 @@
 // The governing document is SNOSCZ5B (June 2015, revised October 2024), cached at
 // docs/learn/datasheets/fdc2214.pdf. Every constant below carries the section it came from:
 //
+// ```
 //   7.6.1   the register list: DATA_CH0 00h, DATA_LSB_CH0 01h, RCOUNT_CH0..3 08h..0Bh,
 //           OFFSET 0Ch..0Fh, SETTLECOUNT 10h..13h, CLOCK_DIVIDERS 14h..17h, STATUS 18h,
 //           STATUS_CONFIG 19h, CONFIG 1Ah, MUX_CONFIG 1Bh, RESET_DEV 1Ch,
@@ -20,14 +21,15 @@
 //   7.6.36  DEVICE_ID = 3055h on the FDC2212 / FDC2214 (3054h on the 12-bit FDC2112 / FDC2114)
 //   7.4.1   "When the FDC powers up, the FDC enters into Sleep Mode and waits for configuration.
 //           When the device is configured, exit Sleep Mode by setting CONFIG.SLEEP_MODE_EN to b0."
+// ```
 //
 // The read-after rule is the one worth having a model for. 7.6.3 makes DATA_LSB_CH0 coherent only
-// when it follows a read of DATA_CH0, so the low half is latched when the high half is read. A
+// when it follows a read of DATA_CH0. Thus the low half is latched when the high half is read. A
 // driver that reads them the other way round still puts two valid register addresses on the wire,
 // and only a model that latches shows it reading a stale low half.
 //
 // Unlike the PCA9685 and the MPR121, nothing here is discarded outside a mode: 7.4.1 recommends
-// configuring in Sleep Mode but does not say a write is dropped otherwise, so this model takes
+// configuring in Sleep Mode but does not say a write is dropped otherwise. Thus this model takes
 // every write. What Sleep Mode gates is the conversion, not the register.
 //
 // test/ style: plain host C, like the rest of the host HAL.

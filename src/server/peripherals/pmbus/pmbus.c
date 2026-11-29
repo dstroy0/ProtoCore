@@ -5,7 +5,7 @@
  * @file pmbus.c
  * @brief PMBus 1.3 command set - implementation. See pmbus.h.
  *
- * The exponent in every PMBus encoding is a power of two, so each decode is a shift in one
+ * The exponent in every PMBus encoding is a power of two. Thus each decode is a shift in one
  * direction or the other and never a divide. The intermediate is 64-bit because a mantissa scaled
  * to micro-units and then shifted up leaves the 32-bit range a positive exponent can reach.
  */
@@ -15,8 +15,8 @@
 #if PROTOCORE_ENABLE_PMBUS
 
 // A bus owner, through Smbus: every transaction below is an Smbus call. smbus.c refuses the same
-// way, so PMBUS on a vendor with no bus master is not a configuration - it is two requirements
-// that cannot both hold, and the failure belongs here rather than three includes deep.
+// way. Thus PMBUS on a vendor with no bus master is not a configuration - it is two requirements
+// that cannot both hold, and the failure belongs here and not three includes deep.
 #if !PROTOCORE_HAS_BUS
 #error                                                                                                                 \
     "ProtoCore: PROTOCORE_ENABLE_PMBUS needs a bus master (an I2C master). Provide one in test/core_setup/hal/<vendor>, or\
@@ -41,7 +41,7 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 static void pmbus_l11_exponent(const uint8_t *work);
 static void pmbus_l11_mantissa(const uint8_t *work);
 static void pmbus_linear11_micro(const uint8_t *work);
@@ -104,7 +104,7 @@ static int32_t scale_micro(int64_t mantissa, int8_t exponent)
         {
             return PROTOCORE_PMBUS_INVALID;
         }
-        // Refuse rather than wrap: the shift would carry the value out of the returned range.
+        // Refuse and not wrap: the shift would carry the value out of the returned range.
         int64_t limit = PROTOCORE_PMBUS_MAX_MICRO >> exponent;
         if (v > limit || v < (PROTOCORE_PMBUS_MIN_MICRO >> exponent))
         {
@@ -124,7 +124,7 @@ static void pmbus_linear11_micro(const uint8_t *work)
     (void)work;
     uint16_t word = Pmbus.linear11_micro_args.word;
 
-    // Each half is captured before the other runs: both report through the one namespace, so
+    // Each half is captured before the other runs: both report through the one namespace. Thus
     // reading them in a single expression would read the second twice.
     Pmbus.l11_mantissa_args.word = word;
     pmbus_l11_mantissa(work);

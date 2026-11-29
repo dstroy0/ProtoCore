@@ -7,13 +7,12 @@
 // CAN Identifier Fields table assigns each message group a contiguous slice of the 11-bit
 // identifier space, and publishes the slice boundaries: Group 1 0x000-0x3FF, Group 2 0x400-0x5FF,
 // Group 3 0x600-0x7BF, Group 4 0x7C0-0x7EF, and 0x7F0-0x7FF invalid. Those boundaries are what the
-// bit packing has to reproduce, so the encoder is checked at the first and last identifier of every
+// bit packing has to reproduce. Thus the encoder is checked at the first and last identifier of every
 // group and the decoder must hand each one back to the group it came from. An encoder that emits
 // outside its own group collides with another group's traffic on a live segment.
 
 #include "services/fieldbus/devicenet/devicenet.h"
 #include "shared/can/can.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -54,10 +53,13 @@ void test_published_constants(void)
 }
 
 // Each group's first and last identifier, computed from the bit layout:
+//
+// ```
 //   Group 1  0 MsgID(4) MAC(6)  -> lowest (0,0) = 0x000, highest (15,63) = (15<<6)|63 = 0x3FF
 //   Group 2  10 MAC(6) MsgID(3) -> lowest (0,0) = 0x400, highest (7,63)  = 0x400|(63<<3)|7 = 0x5FF
 //   Group 3  11 MsgID(3) MAC(6) -> lowest (0,0) = 0x600, highest (6,63)  = 0x600|(6<<6)|63 = 0x7BF
 //   Group 4  11111 MsgID(6)     -> lowest 0     = 0x7C0, highest 0x2F    = 0x7EF
+// ```
 void test_group_ranges_match_the_identifier_allocation(void)
 {
     struct
@@ -96,7 +98,7 @@ void test_group_ranges_match_the_identifier_allocation(void)
     }
 }
 
-// Group 3's published range ends at 0x7BF, so message id 7 has no identifier: 0x600 | (7 << 6) is
+// Group 3's published range ends at 0x7BF. Thus message id 7 has no identifier: 0x600 | (7 << 6) is
 // 0x7C0, which the allocation gives to Group 4. Encoding it would put the frame in another group's
 // range, where a Group 4 receiver would answer it.
 void test_group_three_message_id_seven_has_no_identifier(void)
@@ -467,7 +469,7 @@ void test_single_frame_explicit_message(void)
 }
 
 // A fragment frame is header octet + fragmentation octet + up to 6 data octets: the two overhead
-// octets are what cap the payload at 6 rather than 7.
+// octets are what cap the payload at 6 and not 7.
 void test_fragment_frame_layout(void)
 {
     static const uint8_t SIX[6] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
@@ -715,7 +717,7 @@ void test_reassembly_refusals(void)
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_ERR, DevicenetV.frag);
 
-    // A skipped count aborts the message rather than splicing the wrong octets in.
+    // A skipped count aborts the message and not splicing the wrong octets in.
     DevicenetV.frag_reset_args.rx = &rx;
     Devicenet.frag_reset(devicenet_work);
     DevicenetV.frag_feed_args.rx = &rx;
@@ -766,7 +768,7 @@ void test_reassembly_refusals(void)
 }
 
 // A new first fragment restarts the message: whatever the previous, abandoned one accumulated
-// is discarded rather than prefixed onto the new body.
+// is discarded and not prefixed onto the new body.
 void test_a_new_first_fragment_restarts_the_message(void)
 {
     static const uint8_t FIRST[8] = {0x85, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
@@ -801,7 +803,7 @@ void test_a_new_first_fragment_restarts_the_message(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, rx.buf, 4);
 }
 
-// The count is modulo 64, so a long message wraps 63 -> 0 rather than stalling.
+// The count is modulo 64. Thus a long message wraps 63 -> 0 and not stalling.
 void test_fragment_count_wraps_at_sixty_four(void)
 {
     static const uint8_t FIRST_63[4] = {0x85, 0x3F, 0x11, 0x22}; // FIRST with count 63

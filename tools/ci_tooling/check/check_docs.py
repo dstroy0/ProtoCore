@@ -13,7 +13,7 @@ mechanically verified:
   4. ``src/`` paths cited inline (outside a link) that no longer exist
   5. ``native_*`` test envs cited that platformio.ini no longer defines
 
-Deliberately NOT checked, because they produce false positives rather than findings:
+Deliberately NOT checked, because they produce false positives and not findings:
 Doxygen ``@ref`` targets (resolved by Doxygen against parsed source, not the filesystem),
 C++ lambdas ``[](args)`` which are syntactically identical to a markdown link, and URLs.
 
@@ -47,7 +47,7 @@ ENV = re.compile(r"`(native_[a-z0-9_]+)`")
 #
 # Both were found by hand, not by this file. protocore_senml_cbor_build and protocore_crc were
 # cited in the first form and named nothing in the tree; ThreadGateway's README cites eight
-# pre-rename spinel entries the same way, and its sketch calls them, so the checker could not see
+# pre-rename spinel entries the same way, and its sketch calls them. Thus the checker could not see
 # an example that does not compile.
 #
 # They are NOT in the default scan, because turning them on adds a large number of findings at once
@@ -68,9 +68,9 @@ def read(p):
 
 
 def main() -> int:
-    # The per-file listing is capped below, so the printed report is a LOWER BOUND on what was
+    # The per-file listing is capped below. Thus the printed report is a LOWER BOUND on what was
     # found. --all lifts the cap. The flag was named in the usage line from the start and never
-    # read, so the one escape hatch from the cap did nothing and said nothing.
+    # read. Thus the one escape hatch from the cap did nothing and said nothing.
     show_all = "--all" in sys.argv[1:]
 
     # Widen the function scan to the two spellings FUNC cannot see. Off by default so the gate CI
@@ -114,13 +114,13 @@ def main() -> int:
 
     # Symbol and env checks apply to docs written in the PRESENT tense - those describing
     # the library as it is now. Two other kinds legitimately name things absent from the
-    # current tree, and checking them produces noise rather than findings:
+    # current tree, and checking them produces noise and not findings:
     #
     #   forward - ROADMAP.md names PROTOCORE_ENABLE_* flags for features not yet built.
     #   historical - BUGS.md and AUDIT.md record what happened. An entry citing a
     #                function since removed, or a test env since merged away, is accurate
     #                history; "fixing" it would falsify the record.
-    #   illustrative - SYMBOLS.md documents the naming rules, so its examples are chosen to
+    #   illustrative - SYMBOLS.md documents the naming rules. Thus its examples are chosen to
     #                  SHOW a shape, not to name a real symbol. PROTOCORE_HTTP_PARSER_H is introduced
     #                  as "a plausible name for ANOTHER library's guard"; making it resolve
     #                  would defeat the point it is making.
@@ -139,7 +139,7 @@ def main() -> int:
     # built on is naming a native_stack_* entry, which is an env key like any other.
     #
     # THE MATRIX IS THE SOURCE, NOT platformio.ini. 892088df stopped rendering the native envs into
-    # the ini, so reading it here matched nothing and every env a document named became an unknown
+    # the ini. Thus reading it here matched nothing and every env a document named became an unknown
     # env: 411 of the 602 findings this check reported came from that one lookup.
     known_envs = set(re.findall(r'"(native\w*)"\s*:\s*\{', read("test/test_matrix.json")))
 
@@ -196,7 +196,7 @@ def main() -> int:
                 print(f"      [{kind}] {what}", file=sys.stderr)
             if len(entries) > len(shown):
                 print(f"      ... and {len(entries) - len(shown)} more, --all prints them", file=sys.stderr)
-        # The listing above is deduplicated per file and this count was not, so a reader adding up
+        # The listing above is deduplicated per file and this count was not. Thus a reader adding up
         # the entries never reached the headline number. Both are reported, each named.
         distinct = sum(len(set(v)) for v in by_file.values())
         print(

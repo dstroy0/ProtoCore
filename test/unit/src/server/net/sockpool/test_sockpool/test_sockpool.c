@@ -1,13 +1,13 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the LRU connection-slot pool (server/net/sockpool/sockpool.h).
+// Host tests for the LRU pool of connection entries (server/net/sockpool/sockpool.h).
 //
-// No standard governs a slot pool, so every expectation here is PROPERTIES. The load-bearing case
-// is test_saturated_pool_evicts_in_last_used_order: it drives a full pool through a scripted
-// sequence of touches and acquires and, at each acquire, computes the least-recently-used slot from
-// the table itself and requires that to be the one recycled. A pool that recycles a live slot hands
-// a new peer a socket another connection is still using.
+// No standard governs a pool of entries. Thus every expectation here is PROPERTIES. The main case is
+// test_saturated_pool_evicts_in_last_used_order. It drives a full pool through a scripted sequence of touches and
+// acquires. At each acquire, it computes the least recently used entry from the table itself, and requires that entry
+// to be the recycled one. A pool that recycles a live entry gives a new peer a socket that another connection still
+// uses.
 
 #include "server/net/sockpool/sockpool.h"
 
@@ -35,7 +35,7 @@ static void fresh(void)
     Sockpool.init(sockpool_work);
 }
 
-// Fill every slot, one connection per slot, at increasing ticks.
+// Fill every entry, one connection for each entry, at ticks that increase.
 static void fill(uint32_t first_id, uint32_t first_tick)
 {
     for (size_t i = 0; i < POOL_N; i++)
@@ -71,7 +71,7 @@ void test_init_leaves_every_slot_free(void)
     }
 }
 
-// A free slot is preferred over a recycle, and the slots fill in index order.
+// The pool prefers a free entry to a recycle, and the entries fill in index order.
 void test_acquire_takes_free_slots_first(void)
 {
     fresh();
@@ -87,21 +87,21 @@ void test_acquire_takes_free_slots_first(void)
         Sockpool.acquire(sockpool_work);
         TEST_ASSERT_EQUAL_INT(SOCK_ACQ_FREE, SockpoolV.acq);
         TEST_ASSERT_EQUAL_size_t(i, idx);
-        TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, evicted); // untouched: nothing was evicted
+        TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, evicted); // Unchanged: the pool evicted nothing.
         SockpoolV.in_use_args.p = &g_pool;
         Sockpool.in_use(sockpool_work);
         TEST_ASSERT_EQUAL_size_t(i + 1u, SockpoolV.n);
     }
 }
 
-// The slot with the smallest last_used is the one recycled, and its id is reported so the caller
-// can close that socket. Recomputed from the table at every step rather than assumed.
+// The pool recycles the entry with the smallest last_used, and reports its id. Thus the caller can close that socket.
+// The test computes it again from the table at every step, and does not assume it.
 void test_saturated_pool_evicts_in_last_used_order(void)
 {
     fresh();
     fill(100u, 10u); // ids 100..103 at ticks 10..13
 
-    // A scripted mix of refreshes and new connections, driving the LRU choice around the table.
+    // A scripted mix of refreshes and new connections, which drives the LRU choice around the table.
     static const struct
     {
         uint32_t touch_idx; // POOL_N means "no touch this round"
@@ -111,7 +111,7 @@ void test_saturated_pool_evicts_in_last_used_order(void)
         {POOL_N, 20u, 200u}, {2u, 21u, 201u}, {POOL_N, 22u, 202u}, {0u, 23u, 203u},
         {3u, 24u, 204u},     {3u, 25u, 205u}, {POOL_N, 26u, 206u},
     };
-    // Every step leaves exactly one oldest slot, so the expectation never rests on a tie-break rule.
+    // Every step leaves exactly one oldest entry. Thus the expectation never needs a tie-break rule.
 
     for (size_t s = 0; s < sizeof(STEP) / sizeof(STEP[0]); s++)
     {
@@ -123,7 +123,7 @@ void test_saturated_pool_evicts_in_last_used_order(void)
             Sockpool.touch(sockpool_work);
         }
 
-        // The least-recently-used slot, read straight out of the table.
+        // The least recently used entry, read directly out of the table.
         size_t want = 0;
         for (size_t i = 1; i < POOL_N; i++)
         {
@@ -153,12 +153,11 @@ void test_saturated_pool_evicts_in_last_used_order(void)
     }
 }
 
-// Touching a slot moves it out of the eviction path: the previously oldest slot survives and the
-// next-oldest goes instead.
+// A touch of an entry moves it out of the eviction path. The previous oldest entry stays, and the next oldest goes.
 void test_touch_refreshes_the_lru_position(void)
 {
     fresh();
-    fill(100u, 10u); // slot 0 is the oldest at tick 10
+    fill(100u, 10u); // Entry 0 is the oldest at tick 10.
 
     SockpoolV.touch_args.p = &g_pool;
     SockpoolV.touch_args.idx = 0u;
@@ -174,11 +173,11 @@ void test_touch_refreshes_the_lru_position(void)
     SockpoolV.acquire_args.evicted_id = &evicted;
     Sockpool.acquire(sockpool_work);
     TEST_ASSERT_EQUAL_INT(SOCK_ACQ_RECYCLED, SockpoolV.acq);
-    TEST_ASSERT_EQUAL_size_t(1u, idx); // slot 1, tick 11, is now the oldest
+    TEST_ASSERT_EQUAL_size_t(1u, idx); // Entry 1, tick 11, is now the oldest.
     TEST_ASSERT_EQUAL_UINT32(101u, evicted);
 }
 
-// A free slot has no LRU position to refresh, so touching it does not make it look live.
+// A free entry has no LRU position to refresh. Thus a touch of it does not make it look live.
 void test_touch_of_a_free_slot_is_ignored(void)
 {
     fresh();
@@ -193,7 +192,7 @@ void test_touch_of_a_free_slot_is_ignored(void)
     TEST_ASSERT_EQUAL_size_t(0u, SockpoolV.n);
 }
 
-// A released slot is the free slot the next acquire takes, ahead of any recycle.
+// The next acquire takes a released entry as its free entry, before each recycle.
 void test_release_returns_a_slot_to_the_free_list(void)
 {
     fresh();
@@ -220,7 +219,7 @@ void test_release_returns_a_slot_to_the_free_list(void)
     TEST_ASSERT_EQUAL_size_t(POOL_N, SockpoolV.n);
 }
 
-// Releasing twice, or out of range, reports false rather than corrupting the count.
+// A second release, or a release out of range, reports false, and does not corrupt the count.
 void test_release_refuses_a_free_or_out_of_range_slot(void)
 {
     fresh();
@@ -246,7 +245,7 @@ void test_release_refuses_a_free_or_out_of_range_slot(void)
     TEST_ASSERT_EQUAL_size_t(POOL_N - 1u, SockpoolV.n);
 }
 
-// find locates a live connection by id and stops locating it once the slot is released.
+// The call find locates a live connection by id, and stops when the pool releases the entry.
 void test_find_tracks_the_live_ids(void)
 {
     fresh();
@@ -280,10 +279,10 @@ void test_find_tracks_the_live_ids(void)
     SockpoolV.find_args.id = 102u;
     SockpoolV.find_args.idx = NULL;
     Sockpool.find(sockpool_work);
-    TEST_ASSERT_TRUE(SockpoolV.ok); // the others are unaffected
+    TEST_ASSERT_TRUE(SockpoolV.ok); // The others do not change.
 }
 
-// A recycled connection is found at the slot it took over, and the evicted id is gone.
+// The pool finds a recycled connection at the entry that it took over, and the evicted id is absent.
 void test_find_follows_a_recycle(void)
 {
     fresh();
@@ -329,7 +328,7 @@ void test_out_parameters_are_optional(void)
     TEST_ASSERT_TRUE(SockpoolV.ok);
 }
 
-// A pool with no storage cannot serve anyone, and says so rather than writing through a null.
+// A pool with no storage cannot serve anyone, and says so and not writing through a null.
 void test_a_pool_with_no_slots_fails_closed(void)
 {
     SockPool empty;
@@ -391,7 +390,7 @@ void test_a_pool_with_no_slots_fails_closed(void)
     Sockpool.touch(sockpool_work);
 }
 
-// The number of live slots never exceeds the table, whatever the mix of operations.
+// The number of live entries never exceeds the table, for each mix of operations.
 void test_in_use_never_exceeds_the_table(void)
 {
     fresh();

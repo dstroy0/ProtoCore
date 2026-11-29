@@ -29,7 +29,7 @@ static size_t protocore_ftp_emit(char *buf, size_t cap, size_t n, const char *s,
         return FTP_SENT; // caller passes n from 0 or a prior emit's return,
                          // which the invariant above keeps <= cap
     }
-    // The guard above proves n + slen <= cap, so this write stays inside buf[0, cap). S3519 can't link
+    // The guard above proves n + slen <= cap. Thus this write stays inside buf[0, cap). S3519 can't link
     // buf's size to the separate cap parameter and follows an infeasible path (same FP as mms.cpp).
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = s,
                .bytes = slen); // NOSONAR - bound proven above; analyzer follows an infeasible path

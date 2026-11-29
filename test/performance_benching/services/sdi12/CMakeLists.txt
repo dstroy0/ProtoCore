@@ -5,8 +5,8 @@
 #   idf.py -C test/performance_benching/services/sdi12 -p COM7 flash monitor
 cmake_minimum_required(VERSION 3.16)
 
-# This bench's feature switches, applied to the whole build so they reach the separately-compiled
-# library and not just this translation unit. Must precede project().
+# The whole build gets the feature switches of this bench. Thus they get to the library, and not only to this
+# translation unit. Must precede project().
 add_compile_definitions(
     PROTOCORE_ENABLE_SDI12=1
 )

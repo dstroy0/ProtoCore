@@ -26,6 +26,7 @@
 #define PROTOCORE_ENABLE_IKEV2 1
 
 #include "protocore.h" // library entry header (pulls in Arduino + sets the src/ include root)
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "services/security/ikev2/ikev2/ikev2.h"
@@ -44,7 +45,7 @@ static uint8_t msg[512];
 // KE + Nonce. The KE data and nonce are placeholders (the DH math is a later tier).
 static size_t build_sa_init(uint8_t *buf, size_t cap)
 {
-    memset(&IkeV.hdr, 0, sizeof(IkeV.hdr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&IkeV.hdr), .bytes = (sizeof(IkeV.hdr)), .val = (uint8_t)(0));
     for (int i = 0; i < 8; i++)
     {
         IkeV.hdr.init_spi[i] = (uint8_t)(0xA0 + i); // a fixed demo SPI (a real one is random)
@@ -80,7 +81,7 @@ static size_t build_sa_init(uint8_t *buf, size_t cap)
 
     // placeholder DH public value + nonce (a real client fills these from the crypto tier)
     uint8_t ke_data[32], nonce[16];
-    memset(ke_data, 0xAB, sizeof(ke_data));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ke_data), .bytes = (sizeof(ke_data)), .val = (uint8_t)(0xAB));
     for (size_t i = 0; i < sizeof(nonce); i++)
     {
         nonce[i] = (uint8_t)(0x5A ^ i);

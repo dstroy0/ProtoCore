@@ -7,7 +7,7 @@
  *
  * A read's PEC covers two spans that are not next to each other in any buffer: the command going
  * out and the data coming back, with an address byte in front of each. The CRC engine's
- * begin / update / final form walks them in place, so nothing is copied to checksum it.
+ * begin / update / final form walks them in place. Thus nothing is copied to checksum it.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -20,7 +20,7 @@
  turn the driver off - there is no software stand-in for a part on the other end of a bus."
 #endif
 
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/i2c/i2c.h"
 #include "server/peripherals/smbus/smbus.h"
 #include "shared/crc/crc.h" // PROTOCORE_CRC8_SMBUS: the PEC polynomial, host-tested in test_crc
@@ -30,7 +30,7 @@
 #define PROTOCORE_SMBUS_FRAME_MAX (3u + 1u + PROTOCORE_SMBUS_BLOCK_MAX + 1u)
 
 // All SMBus state, owned by one instance (internal linkage): whether the Packet Error Code is on,
-// and the bus frame. The frame is a member rather than a local because a transaction is composed
+// and the bus frame. The frame is a member and not a local because a transaction is composed
 // in place, and a block write is the widest thing this puts on the wire.
 typedef struct
 {
@@ -38,17 +38,17 @@ typedef struct
     uint8_t frame[PROTOCORE_SMBUS_FRAME_MAX];
 } SmbusCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SMBUS_OFF_CTX 0u
 static_assert(SMBUS_OFF_CTX + sizeof(SmbusCtx) <= PROTOCORE_SMBUS_BORROW,
               "PROTOCORE_SMBUS_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(SMBUS_OFF_CTX % _Alignof(SmbusCtx) == 0,
               "SMBUS_OFF_CTX is not a multiple of alignof(SmbusCtx) - SMBUS_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -59,7 +59,7 @@ static_assert(SMBUS_OFF_CTX % _Alignof(SmbusCtx) == 0,
         const uint8_t *: (const SmbusCtx *)(const void *)((w) + SMBUS_OFF_CTX),                                        \
         default: (SmbusCtx *)(void *)((w) + SMBUS_OFF_CTX))
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -71,12 +71,16 @@ typedef struct
 } SmbusOwnCtx;
 static SmbusOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(smbus_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SMBUS_BORROW));
+LocusCarcerum(smbus_span_site, MMGR_MINIMUM_SECURITY(smbus_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_smbus_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_SMBUS_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&smbus_span_site.smbus_span_cells, PROTOCORE_SMBUS_BORROW);
     }
     return s_own.span;
 }
@@ -209,7 +213,7 @@ static embed_bool take(uint8_t *work, uint8_t addr, size_t slen, size_t n)
 embed_bool protocore_smbus_quick(uint8_t *work, uint8_t addr, uint8_t rw)
 {
 
-    // The direction bit is the whole payload, so this is an address cycle and nothing else. A
+    // The direction bit is the whole payload. Thus this is an address cycle and nothing else. A
     // quick command carries no PEC: there are no data bytes for one to cover.
     return (rw & 1u) != 0 ? protocore_i2c_read(addr, SMBUS_CTX(work)->frame, 0) : protocore_i2c_probe(addr);
 }
@@ -227,7 +231,7 @@ embed_bool protocore_smbus_receive_byte(uint8_t *work, uint8_t addr, uint8_t *ou
     {
         return EMBED_FALSE;
     }
-    // No command goes out, so the PEC covers the read address byte and the data alone.
+    // No command goes out. Thus the PEC covers the read address byte and the data alone.
     size_t want = SMBUS_CTX(work)->pec ? 2u : 1u;
     if (!protocore_i2c_read(addr, SMBUS_CTX(work)->frame, want))
     {
@@ -317,7 +321,7 @@ embed_bool protocore_smbus_read_block(uint8_t *work, uint8_t addr, uint8_t cmd, 
     }
     *len = 0;
     SMBUS_CTX(work)->frame[0] = cmd;
-    // The count arrives before the payload, so the length is read first and the payload after it.
+    // The count arrives before the payload. Thus the length is read first and the payload after it.
     if (!protocore_i2c_write_read(addr, SMBUS_CTX(work)->frame, 1, &SMBUS_CTX(work)->frame[1], 1))
     {
         return EMBED_FALSE;
@@ -372,7 +376,7 @@ embed_bool protocore_smbus_block_process_call(uint8_t *work, uint8_t addr, uint8
         SMBUS_CTX(work)->frame[2 + i] = buf[i];
     }
     size_t slen = 2 + len;
-    // The reply opens with its own count byte, so one is read before the payload it sizes.
+    // The reply opens with its own count byte. Thus one is read before the payload it sizes.
     if (!protocore_i2c_write_read(addr, SMBUS_CTX(work)->frame, slen, &SMBUS_CTX(work)->frame[slen], 1))
     {
         return EMBED_FALSE;

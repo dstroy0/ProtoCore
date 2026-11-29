@@ -7,6 +7,7 @@
 // which is not in this tree. Every published value below therefore comes from a secondary source
 // that prints the field layout, named in the case that uses it:
 //
+// ```
 //   [PBM]  PBMaster wiki, "profibus-fdl" - the FC octet bit table:
 //          b7 Res (sender sets 0), b6 Frame Type (1 request / send-request, 0 acknowledgement /
 //          response), b5 FCB, b4 FCV when b6 is 1, b3..b0 Function.
@@ -23,6 +24,7 @@
 //          "The value ranges from 4 to 249, so that no more than 246 bytes can be transferred to the
 //          PDU"; "No value <4 is allowed, because a telegram must comprise at least one DA, SA, FC
 //          and a data byte"; "The longest telegram therefore comprises 255 bytes overall".
+// ```
 //
 // Every golden telegram passes its FC as a literal derived in-comment from [PBM] + [FC], not as the
 // module's own macro, and every FCS is added up in the comment beside it.
@@ -34,7 +36,7 @@
 // all printing LE 4..249 over a 1..246 octet PDU.
 
 #include "services/fieldbus/profibus/profibus.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -58,7 +60,7 @@ static int popcount8(uint8_t v)
 }
 
 // Flip each bit of each octet in turn; a telegram with one corrupted bit must never parse. PROFIBUS
-// FDL is specified for a Hamming distance of 4 [TF], so a single-bit error is always detectable.
+// FDL is specified for a Hamming distance of 4 [TF]. Thus a single-bit error is always detectable.
 static void every_single_bit_flip_is_refused(const uint8_t *frame, size_t len)
 {
     uint8_t f[16];
@@ -67,7 +69,7 @@ static void every_single_bit_flip_is_refused(const uint8_t *frame, size_t len)
     {
         for (int b = 0; b < 8; b++)
         {
-            memcpy(f, frame, len);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f), .src = (frame), .bytes = (len));
             f[i] ^= (uint8_t)(1u << b);
             ProfibusV.parse_args.frame = f;
             ProfibusV.parse_args.len = len;
@@ -102,11 +104,13 @@ void test_delimiters_and_their_hamming_distance(void)
 // [PBM] splits the FC octet into b7 Res = 0, b6 Frame Type = 1 for a request, b5 FCB, b4 FCV,
 // b3..b0 Function. [FC] numbers the functions this module names:
 //
+// ```
 //   Request FDL Status = 9  -> b3..b0 = 0x9
 //   SRD low            = 12 -> b3..b0 = 0xC
 //   SRD high           = 13 -> b3..b0 = 0xD
+// ```
 //
-// FCB and FCV are per-transaction state, so only the reserved bit, the frame-type bit and the
+// FCB and FCV are per-transaction state. Thus only the reserved bit, the frame-type bit and the
 // function nibble are fixed.
 void test_frame_control_function_codes(void)
 {
@@ -341,7 +345,7 @@ void test_frame_control_macros_build_the_derived_telegrams(void)
 
 // [LI]: LE counts DA + SA + FC + PDU, its range is 4 to 249, the PDU carries at most 246 octets, and
 // "The longest telegram therefore comprises 255 bytes overall" - 4 header + 249 + FCS + ED = 255.
-// LEr repeats LE. A PDU of 247 would make LE 250, past the range, so no telegram can carry it.
+// LEr repeats LE. A PDU of 247 would make LE 250, past the range. Thus no telegram can carry it.
 void test_sd2_length_field_across_the_range(void)
 {
     static uint8_t data[246];
@@ -398,7 +402,7 @@ void test_sd2_length_field_across_the_range(void)
 }
 
 // [LI]: "No value <4 is allowed, because a telegram must comprise at least one DA, SA, FC and a data
-// byte." An SD2 with an empty data unit has LE = 3, so it must neither be built nor accepted; SD1 is
+// byte." An SD2 with an empty data unit has LE = 3. Thus it must neither be built nor accepted; SD1 is
 // the format [TF] gives for a telegram without a data field.
 void test_sd2_length_field_minimum_is_four(void)
 {
@@ -432,7 +436,7 @@ void test_parse_refuses_a_malformed_frame(void)
     uint8_t f[16];
     static const uint8_t SD2[13] = {0x68, 0x07, 0x07, 0x68, 0x05, 0x02, 0x6C, 0x11, 0x22, 0x33, 0x44, 0x1D, 0x16};
 
-    memcpy(f, SD2, sizeof(SD2));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f), .src = (SD2), .bytes = (sizeof(SD2)));
     f[2] = 0x08; // LEr no longer repeats LE
     ProfibusV.parse_args.frame = f;
     ProfibusV.parse_args.len = sizeof(SD2);
@@ -440,7 +444,7 @@ void test_parse_refuses_a_malformed_frame(void)
     Profibus.parse(profibus_work);
     TEST_ASSERT_FALSE(ProfibusV.ok);
 
-    memcpy(f, SD2, sizeof(SD2));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f), .src = (SD2), .bytes = (sizeof(SD2)));
     f[3] = 0x10; // the repeated start delimiter is not SD2
     ProfibusV.parse_args.frame = f;
     ProfibusV.parse_args.len = sizeof(SD2);
@@ -463,7 +467,7 @@ void test_parse_refuses_a_malformed_frame(void)
     TEST_ASSERT_FALSE(ProfibusV.ok);
 }
 
-// A telegram is only a telegram once its end delimiter arrived, so every prefix is refused.
+// A telegram is only a telegram once its end delimiter arrived. Thus every prefix is refused.
 void test_parse_refuses_a_truncated_telegram(void)
 {
     PbTelegram t;
@@ -497,8 +501,8 @@ void test_parse_refuses_a_truncated_telegram(void)
     TEST_ASSERT_FALSE(ProfibusV.ok);
 }
 
-// The three formats [TF] are 6, 9 + PDU and 14 octets long, so one octet short of each writes
-// nothing rather than a headless telegram.
+// The three formats [TF] are 6, 9 + PDU and 14 octets long. Thus one octet short of each writes
+// nothing and not a headless telegram.
 void test_builders_refuse_a_short_buffer(void)
 {
     uint8_t out[32];
@@ -565,7 +569,7 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, ProfibusV.n);
 }
 
-// DA and SA are single octets [TF], so every one of the 256 values must survive a build and parse
+// DA and SA are single octets [TF]. Thus every one of the 256 values must survive a build and parse
 // unchanged, whatever FCS it produces.
 void test_address_octets_round_trip(void)
 {

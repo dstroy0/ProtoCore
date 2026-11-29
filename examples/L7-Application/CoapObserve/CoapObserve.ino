@@ -16,13 +16,14 @@
  * NOTE: optional services are gated by a compile flag the *library* sources must
  * also see; for PlatformIO enable it for the whole build, e.g.:
  *     build_flags = -DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_COAP_OBSERVE=1
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_COAP 1
 #define PROTOCORE_ENABLE_COAP_OBSERVE 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/iot/coap/coap/coap.h"
 
@@ -34,7 +35,7 @@ static uint32_t g_count = 0;
 void h_count(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    int n = snprintf((char *)resp->payload, resp->payload_cap, "%lu", (unsigned long)g_count);
+    int n = ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)g_count))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (size_t)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 1u); }());
     resp->payload_len = (n > 0) ? (size_t)n : 0;
     resp->content_format = COAP_CF_TEXT;
     resp->code = (uint8_t)COAP_RSP_CONTENT;

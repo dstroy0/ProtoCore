@@ -11,7 +11,7 @@
 # WHY A SUITE IS AN INTERFACE LIBRARY AND NOT AN OBJECT ONE. The matrix compiles the same suite
 # under more than one flag set - 59 of them are run by several envs, and test_connection by five -
 # and 296 distinct define sets exist across the matrix as a whole. An OBJECT library is compiled
-# once, so it could serve at most one of those. INTERFACE_SOURCES propagate to the consumer and are
+# once. Thus it could serve at most one of those. INTERFACE_SOURCES propagate to the consumer and are
 # compiled AS the consumer, with the consumer's defines: the declaration is shared and the
 # compilation is not, which is exactly the shape the matrix needs.
 #
@@ -23,7 +23,7 @@
 # quietly wrong that way: the file is named here, and it is missing or it is not.
 
 # The target that carries suite <path>: its path with the separators flattened. `pcs_` and not
-# `pc_`, so a suite and a module can never collide - unit/src/mmgr/test_span and mmgr/span would
+# `pc_`. Thus a suite and a module can never collide - unit/src/mmgr/test_span and mmgr/span would
 # otherwise both want the tail of the same name.
 function(protocore_suite_target path out)
   string(REPLACE "/" "_" _t "${path}")
@@ -43,7 +43,7 @@ function(protocore_add_suite path)
     target_sources(${target} INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/${s}")
   endforeach()
 
-  # Unity's runner - the file that calls RUN_TEST once per test - is GENERATED, not committed, so a
+  # Unity's runner - the file that calls RUN_TEST once per test - is GENERATED, not committed. Thus a
   # fresh checkout has none of them. 354 of the 376 suites need one; the 22 that write their own
   # main() say OWN_MAIN. Stopping here names the suite and the fix; without it the suite links with
   # no main() and the error is a linker's, pointing at nothing.

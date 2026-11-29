@@ -8,16 +8,20 @@
 //     small-hot + DMA -> DRAM, always leaving a DRAM reserve). Benched across its large-cold, small-hot,
 //     and DMA-forced branches since each takes a different arm of the policy.
 //   - protocore_pingpong_swap()/fill/drain index: the classic double-buffer role flip the CPU does every DMA
-//     swap. A single xor + read, so it is benched as a tight bookkeeping loop.
+//     swap. A single xor + read. Thus it is benched as a tight bookkeeping loop.
 // Both are pure integer policy - no heap_caps_calloc, no PSRAM chip, no DMA engine is touched here
 // (that allocation/transfer is the application's job and out of scope for this rig, which has no
 // external PSRAM guaranteed and no peripheral attached). Every call exercises the real production code
 // path, like the modbus worked example.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/psram_pool -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "memoria_externa/memoria_externa.h"
 

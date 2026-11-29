@@ -13,7 +13,7 @@
  * NOTE: enable it for the whole build (a .ino #define does not reach the
  * separately compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_CBOR=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  *
  * Try: curl -s http://<ip>/telemetry.cbor | xxd
  */
@@ -21,6 +21,7 @@
 #define PROTOCORE_ENABLE_CBOR 1
 
 #include "protocore.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/codec/cbor/cbor.h"
 
@@ -48,7 +49,7 @@ static size_t protocore_cbor_source(uint8_t *out, size_t cap, void *vctx)
     {
         n = cap;
     }
-    memcpy(out, c->buf + c->off, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (c->buf + c->off), .bytes = (n));
     c->off += n;
     return n;
 }

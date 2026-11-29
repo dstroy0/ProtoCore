@@ -5,12 +5,12 @@
  * @file pmbus.h
  * @brief PMBus 1.3 power-management command set over SMBus.
  *
- * PMBus is SMBus with the command codes fixed and the numbers given an encoding, so a digital
+ * PMBus is SMBus with the command codes fixed and the numbers given an encoding. Thus a digital
  * point-of-load converter, a hot-swap controller or a power supply reports its input voltage,
  * output current, temperature and faults through one set of commands instead of a register map
  * per part.
  *
- * Three encodings carry the numbers, and all three are decoded here rather than in a driver:
+ * Three encodings carry the numbers, and all three are decoded here and not in a driver:
  *
  *   - **LINEAR11** for most telemetry: one word holding a 5-bit signed exponent in bits 15:11 and
  *     an 11-bit signed mantissa in bits 10:0. The value is mantissa * 2^exponent.
@@ -23,7 +23,7 @@
  * milli-degrees Celsius, which is what the other sensor drivers here report in. No float is
  * involved: the exponent is a shift.
  *
- * The encodings are pure and host-tested. The commands ride the SMBus shapes, so a build with no
+ * The encodings are pure and host-tested. The commands ride the SMBus shapes. Thus a build with no
  * bus seam refuses them.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -39,9 +39,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define PROTOCORE_PMBUS_PAGE 0x00u
 
@@ -269,7 +268,7 @@ typedef struct
  * @code{.c}
  *   Pmbus.vout_mode_kind_args.vout_mode = ...;
  *   Pmbus.vout_mode_kind(work);
- *   // Pmbus.kind is what the call reports
+ *   // Result: Pmbus.kind
  * @endcode
  *
  * @var PmbusNs::vout_mode_kind_args
@@ -359,9 +358,8 @@ typedef struct
  * @var PmbusNs::read_mfr_string
  *                                read one of the block-encoded manufacturer strings (MFR_ID, ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {

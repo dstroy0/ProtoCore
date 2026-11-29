@@ -3,30 +3,28 @@
 //
 // Host tests for the SoC power governor (server/core/power_mgmt.h).
 //
-// No published standard governs a clock governor, so the decision cases take their expectations from
-// exactly two places and nowhere else. The thresholds come from the published contract in
-// power_mgmt.h - temp_hot_c "throttle at/above this die temperature", temp_cool_c "release the
-// throttle at/below this one", busy_pct "load at/above which the ceiling is used", mhz_min "clock
-// when idle, throttled, or recovering" - and from protocore_config.h, which enforces
-// temp_cool_c < temp_hot_c, mhz_min <= mhz_max and busy_pct in 0..100 with #error at lines
-// 3639-3649. Everything else is a property that holds whatever the governor does: the band between
-// the two thresholds retains state, a feedback ramp crosses once per direction, decide is a pure
-// function of its arguments, and a percentage saturates at 100.
+// No published standard governs a clock governor. Thus the decision cases take their expectations from exactly two
+// places and nowhere else.
 //
-// The report cases are anchored on RFC 8259. The document is walked with the sec 2 / 4 / 6 / 7
-// grammar transcribed into json_ok() below rather than compared to a golden string, because the
-// field names are the module's own and nothing publishes them; what RFC 8259 does publish is the
-// literal spelling (sec 3 lines 301-314: false, null, true, "MUST be lowercase") and the number form
-// (sec 6: no leading zeros, no plus sign), and those are what the cases assert.
+// The thresholds come from the published contract in power_mgmt.h. The governor throttles at or above temp_hot_c,
+// and releases the throttle at or below temp_cool_c. It uses the ceiling at or above busy_pct, and mhz_min is the
+// clock when the part is idle, throttled, or in recovery. The other place is src/config/features/feature_en_error.h.
+// Its #error guards enforce temp_cool_c < temp_hot_c, mhz_min <= mhz_max and busy_pct in 0..100.
 //
-// test_no_sensor_holds_a_throttle_already_held IS EXPECTED TO FAIL. power_mgmt.c line 81 publishes
-// the rule for the sentinel - "INT16_MIN means 'no sensor on this part', which must not read as
-// ice-cold and un-throttle" - and lines 87-90 do exactly that, clearing the throttle unconditionally
-// when there is no sensor. The case asserts the documented rule, not the code.
+// Everything else is a property that holds whatever the governor does. The band between the two thresholds keeps the
+// state, and a feedback ramp crosses once per direction. The call decide is a pure function of its arguments, and a
+// percentage saturates at 100.
+//
+// The report cases use RFC 8259. The cases walk the document with the sec 2 / 4 / 6 / 7 grammar, which json_ok() below
+// transcribes. They do not compare it to a golden string, because the field names are the module's own and nothing
+// publishes them. RFC 8259 publishes the literal forms (sec 3: false, null, true, "MUST be lowercase") and the number
+// form (sec 6: no leading zeros, no plus sign). The cases assert those.
 
 #include "server/core/power_mgmt/power_mgmt.h"
 
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include <unity.h>
 
 void setUp(void)
@@ -69,7 +67,7 @@ static PowerPlan decide(uint8_t load_pct, int16_t temp_c, embed_bool brownout, u
 // The decision
 // ---------------------------------------------------------------------------
 
-// power_mgmt.h: temp_hot_c is "throttle at/above this die temperature", so hot-1 does not and hot
+// power_mgmt.h: temp_hot_c is "throttle at/above this die temperature". Thus hot-1 does not and hot
 // does, from a cold start.
 void test_the_throttle_engages_at_the_hot_threshold(void)
 {
@@ -78,7 +76,7 @@ void test_the_throttle_engages_at_the_hot_threshold(void)
     TEST_ASSERT_TRUE(decide(100, (int16_t)(CFG.temp_hot_c + 50), EMBED_FALSE, 60000u, EMBED_FALSE).throttled);
 }
 
-// power_mgmt.h: temp_cool_c is "release the throttle at/below this one", so cool+1 holds and cool
+// power_mgmt.h: temp_cool_c is "release the throttle at/below this one". Thus cool+1 holds and cool
 // releases, from a throttled start.
 void test_the_throttle_releases_at_the_cool_threshold(void)
 {
@@ -87,8 +85,8 @@ void test_the_throttle_releases_at_the_cool_threshold(void)
     TEST_ASSERT_FALSE(decide(100, (int16_t)(CFG.temp_cool_c - 50), EMBED_FALSE, 60000u, EMBED_TRUE).throttled);
 }
 
-// Between the two thresholds neither rule applies - the temperature is below hot and above cool - so
-// the only answer the pair defines is the state that was already held.
+// Between the two thresholds neither rule applies, because the temperature is below hot and above cool. Thus the only
+// answer that the pair defines is the earlier state.
 void test_the_band_between_the_thresholds_retains_state(void)
 {
     for (int16_t t = (int16_t)(CFG.temp_cool_c + 1); t < CFG.temp_hot_c; t++)
@@ -130,18 +128,16 @@ void test_a_feedback_ramp_crosses_once_per_direction(void)
     TEST_ASSERT_EQUAL_INT(1, down);
 }
 
-// power_mgmt.c: "INT16_MIN means 'no sensor on this part', which must not read as ice-cold and
-// un-throttle." A part with no sensor therefore keeps a throttle it was already holding, which is
-// what separates the sentinel from the coldest reading an int16 can carry - INT16_MIN+1 is a
-// temperature, is at/below cool, and does release.
+// The rule in power_mgmt.c: INT16_MIN means no sensor on this part, and it must not read as ice-cold and release the
+// throttle. Thus a part with no sensor keeps a throttle that it already has. That rule separates the sentinel from the
+// coldest reading that an int16 can carry. INT16_MIN+1 is a temperature, is at or below cool, and does release.
 void test_no_sensor_holds_a_throttle_already_held(void)
 {
     TEST_ASSERT_FALSE(decide(100, (int16_t)(INT16_MIN + 1), EMBED_FALSE, 60000u, EMBED_TRUE).throttled);
     TEST_ASSERT_TRUE(decide(100, INT16_MIN, EMBED_FALSE, 60000u, EMBED_TRUE).throttled);
 }
 
-// A threshold cannot be crossed by a reading that does not exist, so an absent sensor never starts a
-// throttle on its own.
+// A reading that does not exist cannot cross a threshold. Thus an absent sensor never starts a throttle on its own.
 void test_no_sensor_never_engages_a_throttle(void)
 {
     TEST_ASSERT_FALSE(decide(0, INT16_MIN, EMBED_FALSE, 60000u, EMBED_FALSE).throttled);
@@ -149,9 +145,10 @@ void test_no_sensor_never_engages_a_throttle(void)
     TEST_ASSERT_FALSE(decide(255, INT16_MIN, EMBED_TRUE, 0u, EMBED_FALSE).throttled);
 }
 
-// power_mgmt.h: busy_pct is "load at/above which the ceiling is used", mhz_max the "clock when there
-// is work to do" and mhz_min the one "when idle". Swept over every busy_pct the config contract
-// admits (protocore_config.h line 3647 rejects above 100) and every uint8_t a caller can report.
+// The contract in power_mgmt.h: the governor uses the ceiling at or above busy_pct. The clock mhz_max applies when
+// there is work to do, and mhz_min applies when the part is idle. The sweep covers every busy_pct that the config
+// contract admits, and every uint8_t that a caller can report. The guard in feature_en_error.h refuses a busy_pct above
+// 100.
 void test_the_load_picks_the_rail(void)
 {
     static const uint8_t BUSY[] = {0u, 1u, 40u, 99u, 100u};
@@ -169,7 +166,7 @@ void test_the_load_picks_the_rail(void)
     }
 }
 
-// load_pct is a percentage, so anything a caller reports above 100 decides exactly as 100 does.
+// load_pct is a percentage. Thus anything a caller reports above 100 decides exactly as 100 does.
 void test_a_load_over_a_hundred_decides_as_a_hundred(void)
 {
     const PowerPlan at_full = decide(100, 25, EMBED_FALSE, 60000u, EMBED_FALSE);
@@ -182,7 +179,7 @@ void test_a_load_over_a_hundred_decides_as_a_hundred(void)
 }
 
 // power_mgmt.h: recover_ms is "how long to stay at the floor after a brownout reset". A window of
-// recover_ms milliseconds opened at since_boot_ms 0 covers 0 .. recover_ms-1, so recover_ms itself
+// recover_ms milliseconds opened at since_boot_ms 0 covers 0 .. recover_ms-1. Thus recover_ms itself
 // is the first instant outside it.
 void test_a_brownout_boot_holds_the_floor_for_its_window(void)
 {
@@ -201,8 +198,8 @@ void test_a_clean_boot_never_recovers(void)
     }
 }
 
-// power_mgmt.h: mhz_min is the "clock when idle, throttled, or recovering", so either hold takes the
-// floor away from a load that would otherwise buy the ceiling, and both together do the same.
+// The contract in power_mgmt.h: mhz_min is the clock when the part is idle, throttled, or in recovery. Thus either hold
+// takes the floor away from a load that would otherwise buy the ceiling, and both together do the same.
 void test_either_hold_forces_the_floor(void)
 {
     TEST_ASSERT_EQUAL_UINT16(CFG.mhz_max, decide(100, 25, EMBED_FALSE, 60000u, EMBED_FALSE).cpu_mhz);
@@ -223,7 +220,7 @@ void test_either_hold_forces_the_floor(void)
     TEST_ASSERT_EQUAL_UINT16(CFG.mhz_min, both.cpu_mhz);
 }
 
-// power_mgmt.h: decide chooses "reading nothing outside plan_args", so the same arguments decide the
+// power_mgmt.h: decide chooses "reading nothing outside plan_args". Thus the same arguments decide the
 // same way however many other decisions ran in between.
 void test_the_decision_is_a_pure_function_of_its_arguments(void)
 {
@@ -237,7 +234,7 @@ void test_the_decision_is_a_pure_function_of_its_arguments(void)
     TEST_ASSERT_EQUAL_INT(first.recovering, again.recovering);
 }
 
-// With no thresholds there is nothing to compare against, so the plan names no clock at all: 0 is
+// With no thresholds there is nothing to compare against. Thus the plan names no clock at all: 0 is
 // neither rail, and a caller that applied it would be setting the part to no frequency.
 void test_a_null_config_decides_nothing(void)
 {
@@ -247,12 +244,12 @@ void test_a_null_config_decides_nothing(void)
     TEST_ASSERT_FALSE(p.recovering);
 }
 
-// Each field takes its own build flag, and the three invariants protocore_config.h enforces at
-// lines 3639-3649 (#error on cool >= hot, on min > max, on busy_pct > 100) hold in the result.
+// Each field takes its own build flag. The three invariants that feature_en_error.h enforces hold in the result: #error
+// on cool >= hot, on min > max, and on busy_pct > 100.
 void test_the_defaults_carry_each_build_flag(void)
 {
     PowerCfg cfg;
-    memset(&cfg, 0xA5, sizeof(cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (uint8_t)(0xA5), .bytes = (sizeof(cfg)));
     PowerV.cfg_out = &cfg;
     Power.defaults(protocore_power_mgmt_span());
 
@@ -268,14 +265,14 @@ void test_the_defaults_carry_each_build_flag(void)
     TEST_ASSERT_TRUE(cfg.busy_pct <= 100u);
 }
 
-// A null destination is refused rather than written through: the next fill still lands.
+// The call refuses a null destination, and does not write through it. The next fill still lands.
 void test_defaults_refuse_a_null_destination(void)
 {
     PowerCfg cfg;
     PowerV.cfg_out = NULL;
     Power.defaults(protocore_power_mgmt_span());
 
-    memset(&cfg, 0xA5, sizeof(cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (uint8_t)(0xA5), .bytes = (sizeof(cfg)));
     PowerV.cfg_out = &cfg;
     Power.defaults(protocore_power_mgmt_span());
     TEST_ASSERT_EQUAL_UINT16(PROTOCORE_POWER_MHZ_MAX, cfg.mhz_max);
@@ -364,8 +361,8 @@ static int parse_string(const char *s, int i)
     }
 }
 
-// number = [ minus ] int [ frac ] [ exp ], int = zero / ( digit1-9 *DIGIT ), sec 6. A leading zero
-// or a leading plus is refused here, which is what makes the reading cases mean something.
+// Sec 6 gives number = [ minus ] int [ frac ] [ exp ], and int = zero / ( digit1-9 *DIGIT ). The walker refuses a
+// leading zero or a leading plus. Without that refusal, the reading cases prove nothing.
 static int parse_number(const char *s, int i)
 {
     if (s[i] == '-')
@@ -421,8 +418,8 @@ static int parse_number(const char *s, int i)
 // false = %x66.61.6c.73.65, null = %x6e.75.6c.6c, true = %x74.72.75.65, sec 3. Lowercase only.
 static int parse_literal(const char *s, int i, const char *lit)
 {
-    const size_t n = strlen(lit);
-    return strncmp(s + i, lit, n) == 0 ? i + (int)n : -1;
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (lit), .cap = MMGR_CARCER_MAX);
+    return (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (s + i), .other = (lit), .cap = (n), .ci = EMBED_FALSE) < (size_t)(n)) == 0 ? i + (int)n : -1;
 }
 
 static int keep(const char *s, int from, int to)
@@ -430,7 +427,7 @@ static int keep(const char *s, int from, int to)
     const int n = to - from;
     if (g_ntok < MAX_TOK && n < (int)sizeof(g_tok[0]))
     {
-        memcpy(g_tok[g_ntok], s + from, (size_t)n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_tok[g_ntok]), .src = (s + from), .bytes = ((size_t)n));
         g_tok[g_ntok][n] = '\0';
         g_ntok++;
     }
@@ -595,7 +592,7 @@ static int has_literal(const char *lit)
 {
     for (int i = 0; i < g_ntok; i++)
     {
-        if (strcmp(g_tok[i], lit) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_tok[i]), .other = (lit), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             return 1;
         }
@@ -603,8 +600,8 @@ static int has_literal(const char *lit)
     return 0;
 }
 
-// Every report is a JSON-text by the sec 2 grammar, across the whole space of plans the decision can
-// produce and the range of readings an int16 can carry.
+// Every report is a JSON-text by the sec 2 grammar. That holds across the whole space of plans that the decision can
+// produce, and the range of readings that an int16 can carry.
 void test_every_report_is_a_json_text(void)
 {
     static const int16_t TEMP[] = {INT16_MIN, (int16_t)(INT16_MIN + 1), -100, -40, -1, 0, 1, 25, 85, 32767};
@@ -619,14 +616,14 @@ void test_every_report_is_a_json_text(void)
                 p.throttled = thr ? EMBED_TRUE : EMBED_FALSE;
                 p.recovering = rec ? EMBED_TRUE : EMBED_FALSE;
                 TEST_ASSERT_TRUE_MESSAGE(json_ok(report(&p, TEMP[t], sizeof(g_json))), g_json);
-                TEST_ASSERT_EQUAL_UINT((unsigned)strlen(g_json), (unsigned)PowerV.n);
+                TEST_ASSERT_EQUAL_UINT((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_json), .cap = MMGR_CARCER_MAX), (unsigned)PowerV.n);
             }
         }
     }
 }
 
-// RFC 8259 sec 3: the three literal names are false, null and true, and "MUST be lowercase. No other
-// literal names are allowed" - so a report carrying both flags spells them exactly those ways.
+// RFC 8259 sec 3: the three literal names are false, null and true, and they MUST be lowercase. The RFC allows no other
+// literal names. Thus a report with both flags writes them exactly in those forms.
 void test_the_flags_use_the_literal_names_the_rfc_publishes(void)
 {
     PowerPlan p;
@@ -644,9 +641,8 @@ void test_the_flags_use_the_literal_names_the_rfc_publishes(void)
     TEST_ASSERT_TRUE(has_literal("false"));
 }
 
-// A reading crosses the report unchanged and in the sec 6 number form. The grammar walker refuses a
-// leading zero and a leading plus, so recovering the same integer out of the document is what shows
-// the sign and the digits both survived.
+// A reading crosses the report unchanged and in the sec 6 number form. The grammar walker refuses a leading zero and a
+// leading plus. Thus the same integer back out of the document shows that the sign and the digits both survived.
 void test_a_reading_survives_the_report(void)
 {
     static const int16_t TEMP[] = {(int16_t)(INT16_MIN + 1), -1000, -100, -40, -1, 0, 1, 25, 85, 1000, 32767};
@@ -676,9 +672,9 @@ void test_the_clock_survives_the_report(void)
     }
 }
 
-// power_mgmt.h: temp_c is "the die temperature, or INT16_MIN when there is no sensor". A sentinel is
-// not a reading, so it must not appear as a number - RFC 8259 sec 3 publishes null for exactly this,
-// and a consumer that saw -32768 would take it for the coldest reading in the range.
+// The contract in power_mgmt.h: temp_c is "the die temperature, or INT16_MIN when there is no sensor". A sentinel is
+// not a reading. Thus it must not appear as a number. RFC 8259 sec 3 publishes null for exactly this case. A consumer
+// that saw -32768 would take it for the coldest reading in the range.
 void test_the_sentinel_is_never_reported_as_a_reading(void)
 {
     PowerPlan p;
@@ -694,8 +690,8 @@ void test_the_sentinel_is_never_reported_as_a_reading(void)
     TEST_ASSERT_TRUE(has_number(-32767L));
 }
 
-// Half a JSON-text is not a JSON-text. At every capacity below the one the document needs, the
-// result is the empty string with n == 0 - never a prefix a consumer would try to parse.
+// Half a JSON-text is not a JSON-text. At every capacity below the need of the document, the result is the empty string
+// with n == 0. It is never a prefix that a consumer would try to parse.
 void test_a_short_buffer_yields_nothing_not_a_prefix(void)
 {
     PowerPlan p;
@@ -718,7 +714,7 @@ void test_a_short_buffer_yields_nothing_not_a_prefix(void)
     TEST_ASSERT_TRUE(json_ok(g_json));
 }
 
-// Nothing to describe, nowhere to write it, or no room at all: each is reported as zero bytes.
+// Nothing to describe, nowhere to write it, or no room at all: each reports zero bytes.
 void test_the_report_refuses_what_it_cannot_write(void)
 {
     PowerPlan p;

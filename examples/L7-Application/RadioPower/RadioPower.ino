@@ -9,15 +9,16 @@
  * up, to lower average power on a battery device at the cost of some latency.
  * GET /radio reports the mode read back from the radio.
  *
- * NOTE: set the mode via build flags so it reaches the separately-compiled library:
+ * NOTE: set the mode via build flags so it reaches the separately compiled library:
  *     build_flags = -DPROTOCORE_ENABLE_RADIO_POWER=1 -DPROTOCORE_RADIO_WIFI_PS=1
  *   (0 = none, 1 = min modem, 2 = max modem; + optional -DPROTOCORE_RADIO_MAX_TX_DBM=11)
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_RADIO_POWER 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/physical/radio_power/radio_power.h"
 
@@ -52,7 +53,7 @@ void setup()
         Radio.ps_mode(protocore_radio_power_span());
         Radio.ps.mode = Radio.mode;
         Radio.ps_name(protocore_radio_power_span());
-        snprintf(b, sizeof(b), "{\"modem_sleep\":\"%s\"}", Radio.text);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"modem_sleep\":\"") - 1u), "{\"modem_sleep\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(Radio.text))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "application/json", b);
     });
     begin_http(80, NULL);

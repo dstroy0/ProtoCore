@@ -6,15 +6,19 @@
 // two running checksums (LCS over LEN, DCS over TFI+PData), and the 6-byte ACK detect/build - all
 // pure (protocore_pn532_build_frame / parse_frame / is_ack / build_ack carry no I2C/SPI/HSU of their own;
 // the caller moves the bytes over the bus). Like performance_benching/device/modbus, this is a pure protocol codec
-// with no hardware involved, so every call here exercises the real production code path - the actual
+// with no hardware involved. Thus every call here exercises the real production code path - the actual
 // PN532 reader on I2C/SPI/UART is out of scope everywhere on this peripheral-less rig. Sample frames
 // are the documented GetFirmwareVersion command + response KATs copied verbatim from
 // test/test_pn532/test_pn532.cpp (already known-good, spec-conformant).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/pn532 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/peripherals/pn532/pn532.h"
 

@@ -3,7 +3,7 @@
 //
 // Host tests for the PID control law (services/system/control/control.h).
 //
-// No standards body publishes test vectors for a PID controller, so every expectation here is
+// No standards body publishes test vectors for a PID controller. Thus every expectation here is
 // PROPERTIES plus arithmetic derived from the difference equations control.h states, with the
 // derivation written out beside each case. Gains, sample periods and signals are chosen to be exact
 // in binary32 so the arithmetic is exact too. test_anti_windup_freezes_and_releases is the
@@ -11,7 +11,7 @@
 // read off the parallel form, and it is what keeps a saturated actuator from winding up.
 
 #include "services/system/control/control.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -34,7 +34,7 @@ static void close_to(float want, float got)
     TEST_ASSERT_TRUE(absf(want - got) <= 1e-3f * (1.0f + absf(want)));
 }
 
-// u = kp * error with every other term zeroed: error = 10 - 4 = 6, so out = 2 * 6 = 12.
+// u = kp * error with every other term zeroed: error = 10 - 4 = 6. Thus out = 2 * 6 = 12.
 void test_proportional_term(void)
 {
     Pid p;
@@ -51,7 +51,7 @@ void test_proportional_term(void)
 }
 
 // The integral accumulates ki * error * dt each step: with ki = 4, error = 2 and dt = 0.25 each
-// step adds 4 * 2 * 0.25 = 2, so the output walks 2, 4, 6.
+// step adds 4 * 2 * 0.25 = 2. Thus the output walks 2, 4, 6.
 void test_integral_term_accumulates(void)
 {
     Pid p;
@@ -68,7 +68,7 @@ void test_integral_term_accumulates(void)
 }
 
 // Derivative on measurement: d = -(measurement - previous) / dt. The first step has no previous
-// measurement, so it contributes nothing; the second sees (3 - 1) / 0.5 = 4, negated, times kd = 2.
+// measurement. Thus it contributes nothing; the second sees (3 - 1) / 0.5 = 4, negated, times kd = 2.
 void test_derivative_acts_on_the_measurement(void)
 {
     Pid p;
@@ -79,7 +79,7 @@ void test_derivative_acts_on_the_measurement(void)
     Control.pid_init(control_work);
     TEST_ASSERT_TRUE(pid_update(&p, 0.0f, 1.0f, 0.5f) == 0.0f);
     TEST_ASSERT_TRUE(pid_update(&p, 0.0f, 3.0f, 0.5f) == -8.0f);
-    // A held measurement has no derivative.
+    // A measurement that does not change has no derivative.
     TEST_ASSERT_TRUE(pid_update(&p, 0.0f, 3.0f, 0.5f) == 0.0f);
     // Falling measurement gives the opposite sign.
     TEST_ASSERT_TRUE(pid_update(&p, 0.0f, 1.0f, 0.5f) == 8.0f);
@@ -163,9 +163,9 @@ void test_output_clamping(void)
 }
 
 // The load-bearing case. With ki = 1, dt = 1 and out_max = 5 the integrator adds the error each
-// step. Step 1: 0 + 3 = 3, output 3, not saturated, so the accumulator commits. Step 2 would make
+// step. Step 1: 0 + 3 = 3, output 3, not saturated. Thus the accumulator commits. Step 2 would make
 // it 6 and the output 6 > 5 with the error still positive - integrating further only pushes deeper
-// into the rail, so the accumulator is frozen at 3 and the output clamps to 5. Once the error
+// into the rail. Thus the accumulator is frozen at 3 and the output clamps to 5. Once the error
 // reverses, integrating moves the output back toward the range and the accumulator commits again:
 // 3 + (-1) = 2.
 void test_anti_windup_freezes_and_releases(void)
@@ -245,7 +245,7 @@ void test_all_four_terms_together(void)
     TEST_ASSERT_TRUE(pid_update(&p, 8.0f, 2.0f, 0.5f) == 40.0f);
 }
 
-// A non-positive sample period is not a step: the law divides by dt, so it returns 0 and leaves the
+// A non-positive sample period is not a step: the law divides by dt. Thus it returns 0 and leaves the
 // controller untouched.
 void test_non_positive_dt_is_not_a_step(void)
 {
@@ -300,7 +300,7 @@ void test_fixed_rate_matches_the_variable_rate_law(void)
     TEST_ASSERT_TRUE(pid_update_fixed(NULL, 1.0f, 0.0f) == 0.0f);
 }
 
-// A reset clears the integrator, the derivative memory and the prime flag, so the next step behaves
+// A reset clears the integrator, the derivative memory and the prime flag. Thus the next step behaves
 // exactly like a first step. The gains and limits survive it.
 void test_reset_clears_only_the_runtime_state(void)
 {
@@ -341,7 +341,7 @@ void test_reset_clears_only_the_runtime_state(void)
     TEST_ASSERT_TRUE(pid_update(&p, 8.0f, 0.0f, 0.5f) == pid_update(&fresh, 8.0f, 0.0f, 0.5f));
 }
 
-// pid_init leaves the loop unbounded, so nothing clamps until limits are set.
+// pid_init leaves the loop unbounded. Thus nothing clamps until limits are set.
 void test_init_defaults(void)
 {
     Pid p;
@@ -400,7 +400,7 @@ void test_batched_update_matches_the_single_loop(void)
             meas[i] += 0.5f;
         }
     }
-    // A null array is a no-op rather than a write through it.
+    // A null array does nothing, and the call does not write through it.
     out[0] = 42.0f;
     ControlV.pid_update_n_args.p = NULL;
     ControlV.pid_update_n_args.setpoint = SP;
@@ -477,12 +477,12 @@ void test_slew_reaches_the_target_without_overshoot(void)
     TEST_ASSERT_TRUE(control_slew(10.0f, v, 2.0f) == 10.0f); // idempotent at the target
 }
 
-// Little-endian float readback, so the log assertions can be stated in the values that were logged.
+// Little-endian float readback. Thus the log assertions can be stated in the values that were logged.
 static float f32le(const uint8_t *p)
 {
     uint32_t u = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
     float f;
-    memcpy(&f, &u, 4);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&f), .src = (&u), .bytes = (4));
     return f;
 }
 
@@ -511,7 +511,7 @@ void test_log_header_layout(void)
     Control.pid_set_output_limits(control_work);
 
     uint8_t buf[PID_LOG_HEADER_LEN + 4];
-    memset(buf, 0xAA, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(buf)));
     ControlV.pid_log_header_args.buf = buf;
     ControlV.pid_log_header_args.cap = sizeof(buf);
     ControlV.pid_log_header_args.p = &p;
@@ -535,14 +535,14 @@ void test_log_header_layout(void)
     TEST_ASSERT_TRUE(f32le(buf + 32) == 8.0f);
     TEST_ASSERT_EQUAL_UINT8(0xAA, buf[36]); // nothing written past the header
 
-    // 0.5f is IEEE-754 0x3F000000, so a little-endian float ends with 0x3F.
+    // 0.5f is IEEE-754 0x3F000000. Thus a little-endian float ends with 0x3F.
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[8]);
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[9]);
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[10]);
     TEST_ASSERT_EQUAL_HEX8(0x3F, buf[11]);
 
     // A buffer one octet short of the fixed width writes nothing.
-    memset(buf, 0xAA, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(buf)));
     ControlV.pid_log_header_args.buf = buf;
     ControlV.pid_log_header_args.cap = PID_LOG_HEADER_LEN - 1;
     ControlV.pid_log_header_args.p = &p;
@@ -569,7 +569,7 @@ void test_log_header_layout(void)
 void test_log_record_layout(void)
 {
     uint8_t buf[PID_LOG_RECORD_LEN + 4];
-    memset(buf, 0xAA, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(buf)));
     ControlV.pid_log_record_args.buf = buf;
     ControlV.pid_log_record_args.cap = sizeof(buf);
     ControlV.pid_log_record_args.setpoint = 4.0f;
@@ -596,7 +596,7 @@ void test_log_record_layout(void)
     TEST_ASSERT_EQUAL_UINT32(PID_LOG_RECORD_LEN, (uint32_t)ControlV.n);
     TEST_ASSERT_EQUAL_HEX32(0u, u32le(buf + 12));
 
-    memset(buf, 0xAA, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(buf)));
     ControlV.pid_log_record_args.buf = buf;
     ControlV.pid_log_record_args.cap = PID_LOG_RECORD_LEN - 1;
     ControlV.pid_log_record_args.setpoint = 0.0f;

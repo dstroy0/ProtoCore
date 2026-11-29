@@ -25,6 +25,7 @@
 #define PROTOCORE_ENABLE_PACKML 1
 
 #include "protocore.h" // library entry header (also sets the src/ include root)
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/machine_tool/packml/packml.h"
 
@@ -41,13 +42,7 @@ static void handle_status(uint8_t slot, HttpReq *req)
     PackMlStatus st;
     protocore_packml_svc_status(&st);
     char body[256];
-    int n = snprintf(body, sizeof(body),
-                     "{\"stateCurrent\":%u,\"state\":\"%s\",\"unitMode\":%u,\"machSpeedActual\":%.1f,"
-                     "\"prodProcessedCount\":%lu,\"prodDefectiveCount\":%lu,\"stateCurrentTimeMs\":%lu,"
-                     "\"accTimeSinceResetMs\":%lu}",
-                     (unsigned)st.state_current, protocore_packml_state_name(st.state_current), (unsigned)st.unit_mode_current,
-                     (double)st.mach_speed_actual, (unsigned long)st.prod_processed, (unsigned long)st.prod_defective,
-                     (unsigned long)st.state_current_ms, (unsigned long)st.acc_time_since_reset_ms);
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"stateCurrent\":") - 1u), "{\"stateCurrent\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"state\":\"") - 1u), ",\"state\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"unitMode\":") - 1u), "\",\"unitMode\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"machSpeedActual\":") - 1u), ",\"machSpeedActual\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"prodProcessedCount\":") - 1u), ",\"prodProcessedCount\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"prodDefectiveCount\":") - 1u), ",\"prodDefectiveCount\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stateCurrentTimeMs\":") - 1u), ",\"stateCurrentTimeMs\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"accTimeSinceResetMs\":") - 1u), ",\"accTimeSinceResetMs\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)st.state_current)), MMGR_VSTR((const char *)(protocore_packml_state_name(st.state_current))), MMGR_VU64((uint64_t)((unsigned)st.unit_mode_current)), MMGR_VFIX((double)((double)st.mach_speed_actual)), MMGR_VU64((uint64_t)((unsigned long)st.prod_processed)), MMGR_VU64((uint64_t)((unsigned long)st.prod_defective)), MMGR_VU64((uint64_t)((unsigned long)st.state_current_ms)), MMGR_VU64((uint64_t)((unsigned long)st.acc_time_since_reset_ms))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 8u); }());
     if (n < 0)
     {
         n = 0;
@@ -60,8 +55,7 @@ static void apply(uint8_t slot, PackMlCommand cmd)
 {
     bool ok = protocore_packml_svc_command(cmd);
     char body[96];
-    int n = snprintf(body, sizeof(body), "{\"accepted\":%s,\"state\":\"%s\"}", ok ? "true" : "false",
-                     protocore_packml_state_name(protocore_packml_svc_state()));
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"accepted\":") - 1u), "{\"accepted\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"state\":\"") - 1u), ",\"state\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(ok ? "true" : "false")), MMGR_VSTR((const char *)(protocore_packml_state_name(protocore_packml_svc_state())))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
     send_bin(slot, ok ? 200 : 409, "application/json", (const uint8_t *)body, (size_t)(n < 0 ? 0 : n));
 }
 
@@ -117,8 +111,7 @@ static void h_complete(uint8_t s, HttpReq *r)
     (void)r;
     bool ok = protocore_packml_svc_complete_run();
     char body[96];
-    int n = snprintf(body, sizeof(body), "{\"accepted\":%s,\"state\":\"%s\"}", ok ? "true" : "false",
-                     protocore_packml_state_name(protocore_packml_svc_state()));
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"accepted\":") - 1u), "{\"accepted\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"state\":\"") - 1u), ",\"state\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(ok ? "true" : "false")), MMGR_VSTR((const char *)(protocore_packml_state_name(protocore_packml_svc_state())))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
     send_bin(s, ok ? 200 : 409, "application/json", (const uint8_t *)body, (size_t)(n < 0 ? 0 : n));
 }
 

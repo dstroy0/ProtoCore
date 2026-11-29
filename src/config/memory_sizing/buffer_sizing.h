@@ -3,11 +3,10 @@
 
 /**
  * @file buffer_sizing.h
- * @brief Every capacity, buffer extent and pool borrow the enabled features are sized on.
+ * @brief Every capacity, buffer extent and pool borrow that sets the size of the enabled features.
  *
- * Reached from protocore_config.h, which is the single entry point and states the feature flags
- * every block here is gated on. Including this file on its own would read those flags before they
- * are settled.
+ * protocore_config.h includes this file. That header is the single entry point, and it states the feature flags that
+ * gate each block here. An include of this file alone reads those flags before they have their final values.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -25,15 +24,16 @@
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Maximum simultaneous TCP connections (fixed static pool; ~3.95 KB of internal RAM per slot).
+ * @brief Maximum simultaneous TCP connections (fixed static pool; ~3.95 KB of internal RAM for each connection).
  *
- * Default 8: a keep-alive/concurrency server needs headroom above its peak concurrent client count,
- * because a connection closed by the keep-alive fairness cap (PROTOCORE_KEEPALIVE_MAX_REQUESTS) briefly
- * holds its slot in CONN_CLOSING while it drains, and a reconnecting client needs a free slot mean-
- * while - if concurrency equals the pool size there is none, and the overflow connection is refused
- * (correct backpressure, but it caps clean throughput at concurrency == MAX_CONNS - 1). Set lower
- * (e.g. -DMAX_CONNS=4, ~16 KB less RAM) on a RAM-constrained target, or higher (16/32) for a
- * connection-heavy HTTP server. The event queue tracks it automatically (EVT_QUEUE_DEPTH below).
+ * Default 8. A keep-alive server needs headroom above its peak count of concurrent clients. The keep-alive fairness cap
+ * (PROTOCORE_KEEPALIVE_MAX_REQUESTS) closes a connection, and that connection stays in CONN_CLOSING for a short time
+ * while it drains. A client that connects again needs a free connection in that time. If the concurrency equals the
+ * pool size, no connection is free, and the server refuses the overflow connection. That is correct backpressure, but
+ * it caps clean throughput at concurrency == MAX_CONNS - 1.
+ *
+ * Set it lower (e.g. -DMAX_CONNS=4, ~16 KB less RAM) on a RAM-constrained target, or higher (16/32) for an HTTP server
+ * with many connections. The event queue follows it automatically (EVT_QUEUE_DEPTH below).
  */
 #ifndef MAX_CONNS
 #define MAX_CONNS 8
@@ -42,11 +42,13 @@
 /**
  * @brief Disable Nagle's algorithm (set TCP_NODELAY) on every accepted connection.
  *
- * A request/response server is latency-first: the response is buffered whole (`tcp_write`) and pushed with a
- * single `tcp_output`, so Nagle only ever delays the final sub-MSS segment of a multi-segment response (or a
- * streamed chunk) - it waits for the peer's ACK of the prior segment, costing a ~40-200 ms delayed-ACK stall
- * for no bandwidth benefit here. Disabling it lets that tail go out immediately. Set to 0 only if the device
- * mainly streams bulk data and you prefer Nagle's segment coalescing over per-response latency.
+ * A request/response server puts latency first. The server buffers the whole response (`tcp_write`) and pushes it with
+ * a single `tcp_output`. Thus Nagle delays only the final sub-MSS segment of a multi-segment response, or of a streamed
+ * chunk. Nagle waits for the ACK of the prior segment from the peer. That costs a ~40-200 ms delayed-ACK stall, and
+ * here it gives no bandwidth benefit.
+ *
+ * With Nagle off, that tail goes out immediately. Set it to 0 only if the device mainly streams bulk data, and you
+ * prefer the segment coalescence of Nagle to per-response latency.
  */
 #ifndef PROTOCORE_TCP_NODELAY
 #define PROTOCORE_TCP_NODELAY 1
@@ -55,23 +57,25 @@
 /**
  * @brief Use the SWAR base64 decoder (classify 4 characters per 32-bit word). Default on.
  *
- * base64 decode is the one base64 path that touches a secret (the Basic-auth credential, RFC 7617, and the
- * JWT / JWS segments, RFC 7515), so it must be **constant-time** - the character -> value mapping evaluated
- * with branchless arithmetic masks, no data-dependent branch or table. Two constant-time implementations are
- * available: a scalar one that classifies a character at a time, and this SWAR one that packs 4 characters
- * into a word and classifies all four lanes in parallel with guard-bit range masks (every base64 character
- * is < 0x80, so borrows never cross lanes). Both are byte-identical (`test_base64` runs against each) and
- * both are constant-time; measured on the ESP32-S3, SWAR is ~1.9x faster than the scalar path and 5.36x
- * faster than mbedTLS (882 vs 1639 vs 4728 cyc on a credential), at 0.00-cycle input-dependent variance.
- * SWAR is the default; set to 0 for the smaller, simpler scalar decoder if code size matters more than the
- * ~1.9x once-per-request decode win. Portable (any 32-bit target); encode is unaffected (always software).
+ * The base64 decode is the only base64 path that touches a secret: the Basic-auth credential (RFC 7617), and the JWT /
+ * JWS segments (RFC 7515). Thus it must be **constant-time**. Branchless arithmetic masks map each character to its
+ * value, with no data-dependent branch or table. There are two constant-time implementations. The scalar one classifies
+ * one character at a time. This SWAR one packs 4 characters into a word, and classifies all four lanes in parallel with
+ * guard-bit range masks.
+ *
+ * Every base64 character is < 0x80, and thus borrows never cross lanes. Both give the same bytes (`test_base64` runs
+ * against each), and both are constant-time. On the ESP32-S3, SWAR is ~1.9x faster than the scalar path, and 5.36x
+ * faster than mbedTLS. The counts are 882, 1639 and 4728 cycles on a credential, with no input-dependent variance.
+ *
+ * SWAR is the default. Set it to 0 for the smaller, simpler scalar decoder, if code size is more important than the
+ * ~1.9x decode gain on each request. Portable (any 32-bit target). The encode does not change, and is always software.
  */
 #ifndef PROTOCORE_BASE64_SWAR
 #define PROTOCORE_BASE64_SWAR 1
 #endif
 
-/** @brief Ring-buffer capacity in bytes per connection slot (feature floors enforced last, in
- *  derived_sizing.h - a value below what an enabled feature needs is raised there). */
+/** @brief Ring-buffer capacity in bytes for each connection. The header derived_sizing.h enforces the
+ *  feature floors last, and raises a value below the need of an enabled feature. */
 #ifndef RX_BUF_SIZE
 #define RX_BUF_SIZE 1024
 #endif
@@ -79,9 +83,8 @@
 /**
  * @brief Compile-time default for connection idle timeout in milliseconds.
  *
- * The actual runtime value is stored in `WebServerConfig::conn_timeout_ms`,
- * loaded by `Tcp.conn->init()` and read back with
- * `Tcp.conn->timeout_ms()`.
+ * `WebServerConfig::conn_timeout_ms` holds the runtime value. `Tcp.conn->init()` loads it, and `Tcp.conn->timeout_ms()`
+ * reads it back.
  */
 #ifndef CONN_TIMEOUT_MS
 #define CONN_TIMEOUT_MS 5000
@@ -90,28 +93,29 @@
 /**
  * @brief Request-header read deadline in milliseconds (slow-loris defense). Default 10 s; 0 disables.
  *
- * The idle timeout (CONN_TIMEOUT_MS) refreshes on every accepted byte, so a slow-loris that trickles one
- * header byte just under the idle window holds a connection slot forever and, with a few connections, denies
- * the whole fixed pool to legitimate clients (a connection-slot DoS - verified on HW). This is an ABSOLUTE
- * deadline from the first byte of a request to the end of its HEADERS that a trickle cannot reset: a connection
- * whose request headers are not complete within PROTOCORE_REQUEST_TIMEOUT_MS is answered 408 and closed, freeing the
- * slot (the nginx client_header_timeout semantic). It is scoped to the header phase. So it never reaps a
- * legitimate slow body: a large streaming upload (PARSE_BODY) is governed by the streaming handler + idle
- * timer, not this deadline. It also does not touch WebSocket / SSE slots (long-lived by design). Lower it to
- * tighten the window on a trusted LAN; 0 turns the defense off.
+ * The idle timeout (CONN_TIMEOUT_MS) starts again on every accepted byte. Thus a slow-loris that sends one header byte
+ * just under the idle window keeps a connection forever. With a few such connections, it denies the whole fixed pool to
+ * legitimate clients, and hardware tests show this DoS.
+ *
+ * This is an ABSOLUTE deadline from the first byte of a request to the end of its HEADERS, and a trickle cannot reset
+ * it. If the request headers are not complete within PROTOCORE_REQUEST_TIMEOUT_MS, the server answers 408 and closes
+ * the connection. That is the semantic of nginx client_header_timeout.
+ *
+ * The deadline applies only to the header phase. Thus it never stops a legitimate slow body. The streaming handler and
+ * the idle timer control a large streaming upload (PARSE_BODY). The deadline also does not touch WebSocket / SSE
+ * connections, which have a long life by design. Lower it to make the window smaller on a trusted LAN, and 0 turns the
+ * defense off.
  */
 #ifndef PROTOCORE_REQUEST_TIMEOUT_MS
 #define PROTOCORE_REQUEST_TIMEOUT_MS 10000
 #endif
 
 /**
- * @brief Upper bound (ms) a slot may dwell in CONN_CLOSING after a graceful close
- *        before the idle sweep force-aborts it.
+ * @brief Upper bound (ms) for a connection in CONN_CLOSING after a graceful close, before the idle sweep aborts it.
  *
- * On a graceful (local) close the slot stays in CONN_CLOSING - keeping its PCB and
- * callbacks - until the peer ACKs the response (then it frees itself in the sent
- * callback). If the peer never ACKs (dead/black-holed), this bound lets the
- * timeout sweep reclaim the slot so the fixed pool cannot leak.
+ * On a graceful (local) close, the connection stays in CONN_CLOSING with its PCB and callbacks, until the peer ACKs the
+ * response. It then frees itself in the sent callback. If the peer never ACKs (dead or black-holed), this bound lets
+ * the timeout sweep get the connection back. Thus the fixed pool cannot leak.
  */
 #ifndef PROTOCORE_CLOSING_TIMEOUT_MS
 #define PROTOCORE_CLOSING_TIMEOUT_MS 2000
@@ -121,26 +125,24 @@
 // Worker model (server task concurrency)
 // ---------------------------------------------------------------------------
 //
-// The server pipeline (drain events -> dispatch -> send) runs in one or more
-// dedicated worker tasks instead of the user's loop(). Each worker owns a
-// disjoint partition of conn_pool slots (slot i -> worker i % PROTOCORE_WORKER_COUNT)
-// and its own pool slot, so no two workers ever touch the same slot:
-// shared-nothing, no hot-path locks, latency stays bounded (determinism
-// preserved) while cores run disjoint connections in parallel.
+// The server pipeline (drain events -> dispatch -> send) runs in one or more dedicated worker tasks, and not in the
+// loop() of the user. Each worker owns a disjoint partition of the conn_pool connections (connection i -> worker i %
+// PROTOCORE_WORKER_COUNT), and its own pool partition. Thus no two workers ever touch the same connection. The workers
+// share nothing, and the hot path has no locks. Latency stays bounded and deterministic, while the cores run disjoint
+// connections in parallel.
 //
-// PROTOCORE_WORKER_COUNT == 1 (default) is byte-for-byte the single-pipeline model:
-// one worker owns every slot, the existing single event queue. N > 1 is opt-in.
-// Each pool costs its arena size once per slot, and every worker gets a slot.
+// PROTOCORE_WORKER_COUNT == 1 (default) is byte-for-byte the single-pipeline model: one worker owns every connection,
+// with the single event queue. N > 1 is opt-in. Each pool costs its arena size one time for each partition, and every
+// worker gets a partition.
 
-/** @brief Number of server worker tasks (slots partitioned i % N). Default 1. */
+/** @brief Number of server worker tasks (connections partitioned i % N). Default 1. */
 #ifndef PROTOCORE_WORKER_COUNT
 #define PROTOCORE_WORKER_COUNT 1
 #endif
 
-// The library's own worker slot, one past the server workers. Each independent task borrows from
-// its own slot, which is what makes a borrow lock-free; a library task prefers the ghost and falls
-// back to the rest. How many slots that implies is each pool's own business - see
-// the cellblock each slot binds in server/core/worker.
+// The pool partition of the library, one past the server workers. Each independent task borrows from its own partition,
+// and thus a borrow needs no lock. A library task prefers the ghost partition, and uses the rest when it must. Each
+// pool decides how many partitions that gives. See the cellblock that each partition binds in server/core/worker.
 #define PROTOCORE_GHOST_WORKER_SLOT (PROTOCORE_WORKER_COUNT)
 
 /**
@@ -150,19 +152,20 @@
  *   - RSA-2048 verification (OIDC / SSH host key / JWKS via the mbedTLS bignum
  *     modexp) uses ~7 KB (measured on a DevKitV1).
  *   - SSH modern crypto (curve25519-sha256 KEX + ssh-ed25519, software field
- *     arithmetic in radix-2^16) peaks at ~10.5 KB (measured on an ESP32-S3): the
- *     deep protocore_gf call chain plus the on-accelerator field inversion nests deeper
+ *     arithmetic in radix-2^16) peaks at ~10.5 KB on an ESP32-S3. The deep
+ *     protocore_gf call chain and the field inversion on the accelerator go deeper
  *     than the RSA path.
- * So the default adapts: 12 KB when SSH is enabled (curve/ed25519 can be
- * negotiated), 8 KB otherwise. Do NOT lower it below the matching floor
+ *
+ * Thus the default changes with the build: 12 KB when SSH is on (the peer can
+ * choose curve/ed25519), and 8 KB if not. Do NOT lower it below the matching floor
  * (::PROTOCORE_WORKER_STACK_CURVE_MIN for SSH, ::PROTOCORE_WORKER_STACK_RSA_MIN for
- * OIDC) or the first handshake overflows the task stack - a build-time guard
- * (bottom of this file) enforces the floor so a lowered stack is caught at
- * compile time.
+ * OIDC). If you do, the first handshake overflows the task stack. A build-time guard
+ * at the bottom of this file enforces the floor. Thus the compiler stops a stack that
+ * is too low.
  */
-// True when any feature that runs the SSH-class handshake is built. Derived, not configurable, and
-// defined unconditionally: a predicate that exists only inside one #ifndef is a trap for the next
-// person who tests it further down, where it would silently read 0.
+// True when the build has a feature that runs the SSH-class handshake. It comes from other flags, it is not
+// configurable, and it has a definition on each path. A predicate that is only inside one #ifndef is a trap for a later
+// test of it. Lower in the file, it then reads 0 with no message.
 #if (defined(PROTOCORE_ENABLE_SSH) && PROTOCORE_ENABLE_SSH) ||                                                         \
     (defined(PROTOCORE_ENABLE_SSH_CLIENT) && PROTOCORE_ENABLE_SSH_CLIENT) ||                                           \
     (defined(PROTOCORE_ENABLE_HTTP3) && PROTOCORE_ENABLE_HTTP3)
@@ -172,18 +175,20 @@
 #endif
 
 #ifndef PROTOCORE_WORKER_TASK_STACK
-// SSH (curve25519 + ssh-ed25519, server OR the reverse-SSH client) and HTTP/3 (the QUIC TLS-1.3
-// handshake reuses the same protocore_ed25519 signer for CertificateVerify) all peak at ~10.5 KB on the
-// worker task; the PQ/T hybrid (PROTOCORE_ENABLE_PQC_KEX) runs ML-KEM-768 on top, ~7 KB more. The default
-// tracks the matching floor so a hybrid build is provisioned, not starved. The guard at the bottom of
-// this file is the backstop when the stack is set by hand. (A flag set only in the config block below,
-// not via -D, is still undefined here and reads as 0 - the guard then catches any shortfall.)
-// sntrup761x25519-sha512 (on by default with the PQC hybrid, but a standalone -D can enable it without
-// ML-KEM) is the heavy case: the reverse-SSH CLIENT runs KeyGen+Decaps whose FO re-encrypt peaks ~32 KB,
-// the SERVER runs Encaps only (~22 KB). ML-KEM alone stays at 16 KB, so a build that explicitly drops
-// sntrup761 keeps the lighter floor. This default block only sees -D flags (the config defaults below
-// have not run yet), so sntrup761's default-tracks-PQC is assumed here and the guard at the bottom is
-// the backstop when it is toggled in the config block instead of via -D.
+// SSH (curve25519 + ssh-ed25519, server OR the reverse-SSH client) and HTTP/3 all peak at ~10.5 KB on the worker task.
+// The QUIC TLS-1.3 handshake uses the same protocore_ed25519 signer for CertificateVerify. The PQ/T hybrid
+// (PROTOCORE_ENABLE_PQC_KEX) runs ML-KEM-768 on top, ~7 KB more. The default follows the matching floor, and thus a
+// hybrid build gets enough stack. The guard at the bottom of this file is the backstop for a stack that a person sets
+// by hand.
+//
+// A flag that only the config block below sets, and not -D, is still undefined here, and reads as 0. The guard then
+// catches a shortfall. sntrup761x25519-sha512 is the heavy case. It is on by default with the PQC hybrid, but a
+// standalone -D can enable it without ML-KEM. The reverse-SSH CLIENT runs KeyGen+Decaps, whose FO re-encrypt peaks at
+// ~32 KB, and the SERVER runs only Encaps (~22 KB).
+//
+// ML-KEM alone stays at 16 KB. Thus a build that drops sntrup761 keeps the lighter floor. This default block sees only
+// -D flags, because the config defaults below have not run yet. Thus this block assumes that sntrup761 follows PQC. The
+// guard at the bottom is the backstop when the config block, and not -D, changes it.
 #if (PROTOCORE_ENABLE_PQC_KEX || (defined(PROTOCORE_ENABLE_SSH_SNTRUP761) && PROTOCORE_ENABLE_SSH_SNTRUP761)) &&       \
     PROTOCORE_SSH_ANY
 #if defined(PROTOCORE_ENABLE_SSH_SNTRUP761) && !PROTOCORE_ENABLE_SSH_SNTRUP761
@@ -201,28 +206,24 @@
 #endif
 
 /**
- * @brief Minimum worker-task stack (bytes) required once an RSA-2048 verifier is
- *        compiled in (OIDC / SSH).
+ * @brief Minimum worker-task stack (bytes) for a build with an RSA-2048 verifier (OIDC / SSH).
  *
- * The mbedTLS bignum modexp alone consumes ~7 KB; 8 KB leaves room for the rest
- * of the request call chain. Overridable only for an advanced build that marshals
- * every RSA verify onto a dedicated larger-stack task (then the worker itself never
- * runs one) - otherwise leave it at the default.
+ * The mbedTLS bignum modexp alone uses ~7 KB, and 8 KB leaves room for the rest of the request call chain. Change it
+ * only for an advanced build that moves every RSA verify onto a dedicated task with a larger stack. Then the worker
+ * never runs one. If not, keep the default.
  */
 #ifndef PROTOCORE_WORKER_STACK_RSA_MIN
 #define PROTOCORE_WORKER_STACK_RSA_MIN 8192
 #endif
 
 /**
- * @brief Minimum worker-task stack (bytes) required once SSH is compiled in.
+ * @brief Minimum worker-task stack (bytes) for a build with SSH.
  *
- * SSH can negotiate curve25519-sha256 + ssh-ed25519, whose software field
- * arithmetic peaks at ~10.5 KB of worker stack; 12 KB leaves ~1.8 KB of margin
- * for the rest of the handshake call chain (comparable to the RSA floor's
- * margin). Raise both this and ::PROTOCORE_WORKER_TASK_STACK together if you extend
- * the handshake, or force RSA/DH only (ssh_kex_set_prefer_rsa) on a very tight
- * build - but the server still advertises the modern suite, so a modern-only
- * client would still exercise it.
+ * SSH can negotiate curve25519-sha256 + ssh-ed25519, and their software field arithmetic peaks at ~10.5 KB of worker
+ * stack. 12 KB leaves ~1.8 KB of margin for the rest of the handshake call chain, near the margin of the RSA floor. If
+ * you extend the handshake, raise both this and ::PROTOCORE_WORKER_TASK_STACK. On a very tight build, you can force
+ * only RSA/DH (ssh_kex_set_prefer_rsa). But the server still advertises the modern suite, and a modern-only client
+ * still uses it.
  */
 #ifndef PROTOCORE_WORKER_STACK_CURVE_MIN
 #define PROTOCORE_WORKER_STACK_CURVE_MIN 12288
@@ -235,8 +236,8 @@
 
 /**
  * @brief Core that worker 0 pins to (ESP32). Worker k pins to (PROTOCORE_WORKER_CORE
- * + k) % portNUM_PROCESSORS. Default 1 (APP_CPU), keeping Core 0 lean for the
- * WiFi/lwIP stack and offloading the user's loop().
+ * + k) % portNUM_PROCESSORS. Default 1 (APP_CPU). Thus Core 0 stays free for the
+ * WiFi/lwIP stack, and the loop() of the user moves off it.
  */
 #ifndef PROTOCORE_WORKER_CORE
 #define PROTOCORE_WORKER_CORE 1
@@ -245,10 +246,10 @@
 /**
  * @brief Depth of each worker's deferred-callback queue.
  *
- * App code on loop() or another task submits work to a slot's owning worker via
- * Session.workers->defer() / protocore_defer_slot(); the worker runs it in its own single-thread
- * context, so an async push (ws_send / protocore_sse_send from a timer) is race-free. Each
- * worker has one queue of this depth (entries are a {fn, arg} pair, ~8 bytes).
+ * App code on loop() or on another task gives work to the worker that owns a connection, through
+ * Session.workers->defer() / protocore_defer_slot(). The worker runs it in its own single-thread context. Thus an async
+ * push (ws_send / protocore_sse_send from a timer) has no race. Each worker has one queue of this depth, and each entry
+ * is a {fn, arg} pair of ~8 bytes.
  */
 #ifndef PROTOCORE_DEFER_QUEUE_DEPTH
 #define PROTOCORE_DEFER_QUEUE_DEPTH 8
@@ -258,18 +259,15 @@
  * @brief Idle-sweep timeout, in FreeRTOS ticks, that a worker blocks between
  *        service iterations when no events are pending.
  *
- * The worker no longer free-runs a poll: it blocks on a task notification and a
- * producer (a new connection event or a deferred submission) wakes it the moment
- * work arrives, so event latency is independent of this value. The block still
- * times out after this many ticks so the idle timeout sweep (check_timeouts) keeps
- * reaping stale connections when nothing is in flight.
+ * The worker does not poll in a free loop. It blocks on a task notification, and a producer wakes it when work arrives.
+ * A producer is a new connection event or a deferred submission. Thus event latency does not depend on this value. The
+ * block still times out after this many ticks. Thus the idle timeout sweep (check_timeouts) continues to remove stale
+ * connections when nothing is in flight.
  *
- * Default 1 (1 tick at the Arduino 1 kHz FreeRTOS config) preserves the original
- * idle cadence byte-for-byte. Because events now wake the worker immediately,
- * raising it lowers idle wakeups (CPU/power on a battery device) WITHOUT the
- * latency penalty the old poll-based knob carried - e.g. 100 -> a ~10 Hz idle
- * sweep, still far below any connection timeout. The internal time base stays
- * 1000 Hz regardless (see server/clock/clock.h).
+ * Default 1, which is 1 tick at the Arduino 1 kHz FreeRTOS config. Events wake the worker immediately. Thus a higher
+ * value lowers idle wakeups (CPU/power on a battery device), WITHOUT a latency penalty. For example, 100 gives a ~10 Hz
+ * idle sweep, still far below any connection timeout. The internal time base stays 1000 Hz for each value (see
+ * server/clock/clock.h).
  */
 #ifndef PROTOCORE_WORKER_POLL_TICKS
 #define PROTOCORE_WORKER_POLL_TICKS 1
@@ -279,13 +277,12 @@
 // Preempting work queue (PROTOCORE_ENABLE_PREEMPT_QUEUE) - v5 real-time ingest
 // ---------------------------------------------------------------------------
 //
-// Fixed-capacity queues, each feeding one core-pinned processing task: a producer
-// posts a fixed-size item (from a task or an ISR) and the scheduler preempts straight
-// to the task. There are named lanes - one USER lane exposed to the app, and internal
-// DMA / forwarding / device-access lanes that run at a higher priority so internal
-// ingest always preempts user work. Queue storage is static (zero heap), so depth +
-// item size are compile-time; a task's stack is created only when its lane starts.
-// The no-lane protocore_pq_* API drives the USER lane. See preempt_queue.h.
+// Fixed-capacity queues, and each one feeds one core-pinned task. A producer posts a fixed-size item, from a task or an
+// ISR, and the scheduler preempts directly to the task. Each lane has a name. The app gets one USER lane. The internal
+// DMA, forward and device-access lanes run at a higher priority, and thus internal ingest always preempts user work.
+//
+// Queue storage is static (zero heap). Thus the depth and the item size are compile-time, and a task gets its stack
+// only when its lane starts. The no-lane protocore_pq_* API drives the USER lane. See preempt_queue.h.
 
 /** @brief Capacity of the preempting queue in items (static-allocated). */
 #ifndef PROTOCORE_PQ_DEPTH
@@ -297,16 +294,15 @@
 #define PROTOCORE_PQ_ITEM_SIZE 32
 #endif
 
-/** @brief Stack (bytes) for each preempting-queue processing task (ESP32). */
+/** @brief Stack (bytes) for each task of the preempt queue (ESP32). */
 #ifndef PROTOCORE_PQ_STACK
 #define PROTOCORE_PQ_STACK 4096
 #endif
 
 /**
- * @brief Base FreeRTOS priority for the internal preempting lanes (DMA / forwarding /
- *        device access). They run at this and just above, so internal ingest preempts
- *        the user lane; keep it above the user lane's priority and below the lwIP tcpip
- *        (18) / WiFi tasks so networking is never starved. See preempt_queue.h.
+ * @brief Base FreeRTOS priority for the internal preempt lanes (DMA / forward / device access). They run at this and
+ *        just above. Thus internal ingest preempts the user lane. Keep it above the priority of the user lane, and
+ *        below the lwIP tcpip (18) / WiFi tasks. Thus the network tasks always get CPU time. See preempt_queue.h.
  */
 #ifndef PROTOCORE_PQ_INTERNAL_PRIORITY
 #define PROTOCORE_PQ_INTERNAL_PRIORITY 8
@@ -316,26 +312,24 @@
 // DMA peripheral ingest / egress (PROTOCORE_ENABLE_DMA) - v5 hardware ingest
 // ---------------------------------------------------------------------------
 //
-// Move peripheral bytes (UART / I2C / SPI) between the wire and a static buffer
-// with the CPU free during the transfer; a DMA-complete event carries the bytes
-// to a user callback, which typically posts a descriptor into the preempting work
-// queue (PROTOCORE_ENABLE_PREEMPT_QUEUE) so the heavy processing runs off the ISR. RX
-// is double-buffered (ping-pong): the completed buffer is handed up while the DMA
-// engine fills the other. Storage is static (zero heap) - channel count and buffer
-// size are compile-time. See mmgr/dma.h.
+// Move peripheral bytes (UART / I2C / SPI) between the wire and a static buffer, with the CPU free during the transfer.
+// A DMA-complete event carries the bytes to a user callback. That callback usually posts a descriptor into the preempt
+// work queue (PROTOCORE_ENABLE_PREEMPT_QUEUE). Thus the heavy work runs off the ISR.
 //
-// PROTOCORE_DMA_SIMULATE routes the transfers through an in-memory ingress/egress
-// simulator (feed bytes in, capture bytes out, optional TX->RX loopback) so the
-// whole pipeline is exercised with no physical loopback wire - on the host test
-// bench and, with the flag set, on the device itself. It is the shipped, tested
-// engine; a real silicon backend plugs into mmgr_praet_hw_* when PROTOCORE_DMA_SIMULATE=0.
+// RX has two buffers (ping-pong): the step gives the complete buffer up while the DMA engine fills the other. Storage
+// is static (zero heap), and the channel count and buffer size are compile-time. See mmgr/dma.h.
+//
+// PROTOCORE_DMA_SIMULATE routes the transfers through an in-memory ingress/egress simulator. It feeds bytes in,
+// captures bytes out, and has an optional TX->RX loopback. Thus the whole pipeline runs with no physical loopback wire.
+// It runs on the host test bench, and with the flag set, on the device itself. It is the shipped, tested engine. A real
+// silicon backend plugs into mmgr_praet_hw_* when PROTOCORE_DMA_SIMULATE=0.
 
 /** @brief Number of DMA channels (static-allocated; each is one peripheral link). */
 #ifndef PROTOCORE_DMA_CHANNELS
 #define PROTOCORE_DMA_CHANNELS 2
 #endif
 
-/** @brief Bytes per DMA transfer buffer (RX is double-buffered at this size). */
+/** @brief Bytes in each DMA transfer buffer. RX has two buffers of this size. */
 #ifndef PROTOCORE_DMA_BUF_SIZE
 #define PROTOCORE_DMA_BUF_SIZE 256
 #endif
@@ -349,15 +343,14 @@
 // Trace capture: pre/post-trigger window assembler (PROTOCORE_ENABLE_TRACE_CAPTURE)
 // ---------------------------------------------------------------------------
 //
-// Sits downstream of PROTOCORE_ENABLE_DMA (or any other sample source) on a high-rate
-// acquisition front end: protocore_tc_feed() is called with every batch of arriving samples
-// and a continuously-running pre-trigger ring always holds the most recent samples;
-// protocore_tc_trigger() freezes that ring as the pre-trigger half of a window and the next
-// arriving samples fill the post-trigger half, so the emitted window straddles the
-// trigger instant like a benchtop oscilloscope's pretrigger/posttrigger split. One
-// capture in flight at a time, fail-closed. Storage is static (zero heap) - the sum of
-// the configured pretrigger + posttrigger sample counts must fit PROTOCORE_TC_MAX_WINDOW_SAMPLES.
-// See server/signaling/trace_capture.h.
+// It is downstream of PROTOCORE_ENABLE_DMA, or of another sample source, on a high-rate acquisition front end. The
+// front end calls protocore_tc_feed() with each batch of new samples. A pre-trigger ring runs continuously, and always
+// holds the most recent samples. The call protocore_tc_trigger() freezes that ring as the pre-trigger half of a window,
+// and the next samples fill the post-trigger half. Thus the window spans the trigger instant, as the
+// pretrigger/posttrigger split of a benchtop oscilloscope does.
+//
+// One capture in flight at a time, fail-closed. Storage is static (zero heap). The sum of the pretrigger and
+// posttrigger sample counts must fit PROTOCORE_TC_MAX_WINDOW_SAMPLES. See `server/signaling/trace_capture.h`.
 
 /** @brief Max samples a window may hold (pretrigger_samples + posttrigger_samples), static-allocated. */
 #ifndef PROTOCORE_TC_MAX_WINDOW_SAMPLES
@@ -368,25 +361,25 @@
 // AD9238 SPI configuration-port codec (PROTOCORE_ENABLE_AD9238)
 // ---------------------------------------------------------------------------
 //
-// A pure codec for the AD9238 dual ADC's low-speed SPI CONFIGURATION port (power-down,
-// output format, output test patterns, offset trim) - NOT its parallel sample-data bus,
-// which is out of an MCU's reach at this part's sample rates. See server/peripherals/ad9238/ad9238.h
-// for the hardware-verification caveat: the per-register bit fields are transcribed from
-// the datasheet, not yet confirmed against physical silicon.
+// A pure codec for the low-speed SPI CONFIGURATION port of the AD9238 dual ADC: power-down, output format, output test
+// patterns and offset trim. It is NOT for the parallel sample-data bus, because an MCU cannot read it at the sample
+// rates of this part. See server/peripherals/ad9238/ad9238.h for the hardware-verification caveat. The per-register bit
+// fields come from the datasheet, and no test on physical silicon confirms them yet.
 
 // ---------------------------------------------------------------------------
 // Interface forwarding plane (PROTOCORE_ENABLE_FORWARD) - v5 hardware ingest
 // ---------------------------------------------------------------------------
 //
-// A forwarding plane over the ingest pipeline: register interfaces (Wi-Fi STA / AP,
-// Ethernet, a peripheral bus, a radio), each with an egress send callback, then add
-// per-pair allow / deny rules with an optional rate cap. A frame arriving on one
-// interface (set Forward.src_if and Forward.frame.data / .len, then call Forward.ingress,
-// typically from a DMA-complete event posted onto the FORWARD lane) is forwarded to every
-// allowed destination, so the device bridges / routes between its interfaces instead of only
-// terminating traffic. Forward.n reports how many next hops the frame reached. Default-deny and
-// fail-closed (a full destination or an exceeded rate cap drops, never blocks). Static tables
-// (zero heap). See network_drivers/network/forward/forward.h.
+// A forward plane over the ingest pipeline. Register interfaces (Wi-Fi STA / AP, Ethernet, a peripheral bus, a radio),
+// each with an egress send callback. Then add allow / deny rules for each pair, with an optional rate cap.
+//
+// A frame that arrives on one interface goes to every allowed destination. Set Forward.src_if and Forward.frame.data /
+// .len, and then call Forward.ingress, usually from a DMA-complete event on the FORWARD lane. Thus the device bridges
+// and routes between its interfaces, and is not only an end point of traffic. Forward.n reports how many next hops the
+// frame reached.
+//
+// Default-deny and fail-closed: a full destination or an exceeded rate cap drops, and never blocks. Static tables (zero
+// heap). See network_drivers/network/forward/forward.h.
 
 /** @brief Interfaces layer 1 can carry: wifi station and softAP, ethernet, a bridged bus, a radio.
  *  The registry is L1's because an interface is a physical thing; the forwarding plane reads it. */
@@ -410,15 +403,15 @@
 #endif
 
 /** @brief Max policy routes (byte-pattern -> egress interface; static). Policy routes take
- *         precedence over the src->dst rules, so tagged traffic leaves a chosen interface. */
+ *         precedence over the src->dst rules. Thus tagged traffic leaves a chosen interface. */
 #ifndef PROTOCORE_FWD_MAX_ROUTES
 #define PROTOCORE_FWD_MAX_ROUTES 8
 #endif
 
-/** @brief Build-time toggle for the forwarding-path inspection hook (default off, for cost +
- *         privacy). When 1, Forward.inspect.fn + Forward.set_inspector install a runtime callback
- *         that observes / filters each ingress frame before it is forwarded. When 0 the hook is
- *         compiled out entirely (no call site). Runtime toggle: register or clear (null) the
+/** @brief Build-time toggle for the inspection hook of the forward path (default off, for cost +
+ *         privacy). When 1, Forward.inspect.fn + Forward.set_inspector install a runtime callback.
+ *         That callback observes or filters each ingress frame before the forward. When 0, the
+ *         build has no hook and no call site. Runtime toggle: register or clear (null) the
  *         inspector. */
 #ifndef PROTOCORE_FWD_INSPECT
 #define PROTOCORE_FWD_INSPECT 0
@@ -428,15 +421,15 @@
 // Radio / wireless gateway (PROTOCORE_ENABLE_GATEWAY) - v5 southbound-to-northbound bridge
 // ---------------------------------------------------------------------------
 //
-// The generic gateway pattern: a southbound radio (LoRa / nRF24 / Zigbee / ... reached
-// over SPI / I2C / UART) is a "port"; a frame it receives (data-ready ISR -> DMA -> the
-// FORWARD lane -> a per-radio codec) is handed to protocore_gateway_uplink(), which envelopes it with
-// its source node address / port / RSSI and publishes it northbound through the uplink
-// callback (wire it to MQTT / HTTP / WebSocket / UDP). A northbound command goes the other
-// way through protocore_gateway_downlink() to the port's transmit callback. The radio TX + the
-// northbound publish are callbacks (the seam a real radio driver / protocol binding plugs
-// into), so the bridge is host- and device-testable with no radio. Static tables (zero
-// heap). See server/net/gateway/gateway.h.
+// The generic gateway pattern. A southbound radio (LoRa / nRF24 / Zigbee / ..., over SPI / I2C / UART) is a "port". A
+// frame that it receives goes through the data-ready ISR, DMA, the FORWARD lane and a per-radio codec to
+// protocore_gateway_uplink(). That call wraps it with its source node address, port and RSSI. It then publishes it
+// northbound through the uplink callback, which you wire to MQTT / HTTP / WebSocket / UDP.
+//
+// A northbound command goes the other way, through protocore_gateway_downlink() to the transmit callback of the port.
+// The radio TX and the northbound publish are callbacks, the seam for a real radio driver or protocol binding. Thus the
+// bridge has tests on the host and on the device with no radio. Static tables (zero heap). See
+// server/net/gateway/gateway.h.
 
 /** @brief Max southbound gateway ports (radios / buses; static-allocated). */
 #ifndef PROTOCORE_GW_MAX_PORTS
@@ -452,12 +445,13 @@
 // LoRa radio (PROTOCORE_ENABLE_LORA) - Semtech SX127x / RFM95-96 codec + driver
 // ---------------------------------------------------------------------------
 //
-// A per-radio codec + driver that plugs into the gateway (PROTOCORE_ENABLE_GATEWAY): the
-// RadioHead-compatible 4-byte frame header (to / from / id / flags) codec, and an SX127x
-// register driver over a caller-supplied register-access bus (so the SPI + chip-select
-// wiring is the integration's, and the register protocol is host-testable with a mock
-// bus). Bridge received frames northbound with protocore_gateway_uplink(); the actual RF link needs
-// the module to verify. See services/radio/lora/lora.h.
+// A per-radio codec + driver that plugs into the gateway (PROTOCORE_ENABLE_GATEWAY). It has the codec of the
+// RadioHead-compatible 4-byte frame header (to / from / id / flags). It also has an SX127x register driver over a
+// register-access bus from the caller. Thus the integration owns the SPI + chip-select wiring, and a mock bus tests the
+// register protocol on the host.
+//
+// Bridge received frames northbound with protocore_gateway_uplink(). A check of the real RF link needs the module. See
+// services/radio/lora/lora.h.
 
 /** @brief Max LoRa payload bytes (SX127x FIFO is 256; RadioHead uses 251 + 4 header). */
 #ifndef PROTOCORE_LORA_MAX_PAYLOAD
@@ -468,13 +462,13 @@
 // nRF24 radio (PROTOCORE_ENABLE_NRF24) - Nordic nRF24L01+ 2.4 GHz driver
 // ---------------------------------------------------------------------------
 //
-// A radio driver that plugs into the gateway (PROTOCORE_ENABLE_GATEWAY). The nRF24L01+ speaks
-// an SPI command protocol (not plain register r/w) and needs a separate CE pin, so the
-// driver runs over a caller-supplied SPI transfer + CE bus (nrf_bus). Its hardware pipe
-// addressing means the "source address" of a received frame is the pipe number - no
-// in-payload header, so there is no separate codec. Bridge received payloads northbound
-// with protocore_gateway_uplink(port, pipe, ...); the RF link needs the module to verify.
-// See services/radio/nrf24/nrf24.h.
+// A radio driver that plugs into the gateway (PROTOCORE_ENABLE_GATEWAY). The nRF24L01+ speaks an SPI command protocol
+// (not plain register r/w) and needs a separate CE pin. Thus the driver runs over a caller-supplied SPI transfer + CE
+// bus (nrf_bus). Its hardware pipes mean that the "source address" of a received frame is the pipe number, with no
+// header in the payload. Thus there is no separate codec. Bridge received payloads northbound with
+// protocore_gateway_uplink(port, pipe, ...).
+//
+// A check of the RF link needs the module. See services/radio/nrf24/nrf24.h.
 
 /** @brief nRF24 fixed payload width in bytes (1..32; the chip's static payload size). */
 #ifndef PROTOCORE_NRF24_PAYLOAD
@@ -482,15 +476,16 @@
 #endif
 
 // ---------------------------------------------------------------------------
-// EnOcean ESP3 (PROTOCORE_ENABLE_ENOCEAN) - energy-harvesting 868 MHz serial codec
+// EnOcean ESP3 (PROTOCORE_ENABLE_ENOCEAN) - serial codec for the 868 MHz energy-harvest radio
 // ---------------------------------------------------------------------------
 //
-// A UART telegram codec for EnOcean's ESP3 (EnOcean Serial Protocol 3), the framing used
-// by USB/serial EnOcean gateways (TCM 310 / USB 300): sync 0x55, a 4-byte header (data
-// length, optional length, packet type) protected by CRC8, then data + optional data
-// protected by a second CRC8. protocore_esp3_parse() frames one telegram out of a byte stream and
-// verifies both CRCs; protocore_esp3_build() assembles one. Pure (no UART code - you feed it the
-// serial bytes), so it is fully host-testable. See services/radio/enocean/enocean.h.
+// A UART telegram codec for ESP3 (EnOcean Serial Protocol 3), the frame format of USB/serial EnOcean gateways (TCM 310
+// / USB 300). A telegram has sync 0x55 and a 4-byte header (data length, optional length, packet type) with a CRC8.
+// Then it has the data and the optional data, with a second CRC8.
+//
+// The call protocore_esp3_parse() frames one telegram out of a byte stream, and verifies both CRCs. The call
+// protocore_esp3_build() assembles one. Pure: it has no UART code, and you feed it the serial bytes. Thus it has full
+// tests on the host. See services/radio/enocean/enocean.h.
 
 /** @brief Reject an ESP3 telegram whose declared data length exceeds this (framing sanity). */
 #ifndef PROTOCORE_ENOCEAN_MAX_DATA
@@ -501,13 +496,12 @@
 // PN532 NFC (PROTOCORE_ENABLE_PN532) - NXP PN532 NFC/RFID controller frame codec
 // ---------------------------------------------------------------------------
 //
-// The NXP PN532 (I2C / SPI / HSU) command-frame protocol - a tag read/write bridged to an
-// HTTP / MQTT event. The chip is driven by "normal information frames" (00 00 FF | LEN |
-// LCS | TFI | PData | DCS | 00) with a length checksum and a data checksum, plus a 6-byte
-// ACK frame. protocore_pn532_build_frame() / protocore_pn532_parse_frame() assemble and verify those frames
-// (the per-command PData is the application's), and protocore_pn532_is_ack() detects the ACK. Pure -
-// you carry the frame bytes over your I2C / SPI / UART - so it is fully host-testable.
-// See server/peripherals/pn532/pn532.h.
+// The NXP PN532 (I2C / SPI / HSU) command-frame protocol - a tag read/write bridged to an HTTP / MQTT event. The host
+// drives the chip with "normal information frames": 00 00 FF | LEN | LCS | TFI | PData | DCS | 00. They have a length
+// checksum and a data checksum. There is also a 6-byte ACK frame. protocore_pn532_build_frame() /
+// protocore_pn532_parse_frame() assemble and verify those frames (the per-command PData is the application's), and
+// protocore_pn532_is_ack() detects the ACK. Pure - you carry the frame bytes over your I2C / SPI / UART - so it is
+// fully host-testable. See server/peripherals/pn532/pn532.h.
 
 /** @brief Reject a PN532 normal frame whose declared length exceeds this (framing sanity). */
 #ifndef PROTOCORE_PN532_MAX_DATA
@@ -518,11 +512,10 @@
 // Sigfox (PROTOCORE_ENABLE_SIGFOX) - Wisol / Murata Sigfox modem AT-command codec
 // ---------------------------------------------------------------------------
 //
-// Tiny low-power uplinks over the Sigfox 0G network. A Wisol / Murata Sigfox modem is
-// driven by AT commands over UART: protocore_sigfox_build_uplink() formats an `AT$SF=<hex>` frame
-// for a <= 12-byte payload, and protocore_sigfox_parse_response() classifies the modem's reply
-// (OK / ERROR / still pending). Pure text-command codec - you carry it over your UART - so
-// it is fully host-testable. See services/radio/sigfox/sigfox.h.
+// Tiny low-power uplinks over the Sigfox 0G network. The host drives a Wisol / Murata Sigfox modem with AT commands
+// over UART. The call protocore_sigfox_build_uplink() formats an `AT$SF=<hex>` frame for a <= 12-byte payload, and
+// protocore_sigfox_parse_response() classifies the modem's reply (OK / ERROR / still pending). Pure text-command codec:
+// you carry it over your UART. Thus it has full tests on the host. See services/radio/sigfox/sigfox.h.
 
 /** @brief Maximum Sigfox uplink payload (the network caps a message at 12 bytes). */
 #ifndef PROTOCORE_SIGFOX_MAX_PAYLOAD
@@ -533,13 +526,12 @@
 // Z-Wave (PROTOCORE_ENABLE_ZWAVE) - Silicon Labs Z-Wave Serial API frame codec
 // ---------------------------------------------------------------------------
 //
-// The host-side Serial API of a Silicon Labs 500 / 700-series Z-Wave controller over UART:
-// a Z-Wave mesh bridged to the web. Data frames are SOF (0x01) | LEN | Type | Command |
-// Data | Checksum, where the checksum is 0xFF XOR-folded over LEN..last-data; single-byte
-// ACK (0x06) / NAK (0x15) / CAN (0x18) frames flow-control them. protocore_zwave_build_frame() /
-// protocore_zwave_parse_frame() assemble and verify a data frame; the per-command payload is the
-// application's. Pure - you carry the bytes over your UART - so it is fully host-testable.
-// See services/radio/zwave/zwave.h.
+// The host-side Serial API of a Silicon Labs 500 / 700-series Z-Wave controller over UART: a Z-Wave mesh bridged to the
+// web. Data frames are SOF (0x01) | LEN | Type | Command | Data | Checksum. The checksum is 0xFF, XOR-folded over
+// LEN..last-data. Single-byte ACK (0x06) / NAK (0x15) / CAN (0x18) frames control their flow.
+// protocore_zwave_build_frame() / protocore_zwave_parse_frame() assemble and verify a data frame; the per-command
+// payload is the application's. Pure - you carry the bytes over your UART - so it is fully host-testable. See
+// services/radio/zwave/zwave.h.
 
 /** @brief Reject a Z-Wave frame whose declared length exceeds this data cap (sanity). */
 #ifndef PROTOCORE_ZWAVE_MAX_DATA
@@ -550,14 +542,14 @@
 // Zigbee (PROTOCORE_ENABLE_ZIGBEE) - Silicon Labs EZSP / ASH serial framing codec
 // ---------------------------------------------------------------------------
 //
-// The ASH (Asynchronous Serial Host) data-link layer that carries EZSP frames to a Silicon
-// Labs EmberZNet NCP over UART - a Zigbee network bridged to the web. ASH delimits frames
-// with a Flag byte (0x7E), byte-stuffs the reserved control bytes, and protects each frame
-// with a CRC-16/CCITT. protocore_ash_frame_encode() wraps a control byte + payload into a stuffed,
-// CRC'd frame; protocore_ash_frame_decode() unstuffs + verifies one. The EZSP command payload the
-// frame carries (version, stack status, an incoming APS message, ...) is the application's.
-// protocore_ash_frame_decode() removes the stuffing and verifies the CRC. Pure - you carry the bytes
-// over your UART - so it is fully host-testable. See services/radio/zigbee/zigbee.h.
+// The ASH (Asynchronous Serial Host) data-link layer, which carries EZSP frames to a Silicon Labs EmberZNet NCP over
+// UART. Thus a Zigbee network has a bridge to the web. ASH delimits frames with a Flag byte (0x7E). It byte-stuffs the
+// reserved control bytes. It protects each frame with a CRC-16/CCITT.
+//
+// The call protocore_ash_frame_encode() wraps a control byte + payload into a stuffed frame with a CRC. The call
+// protocore_ash_frame_decode() removes the stuffs and verifies the CRC. The application owns the EZSP command payload
+// of the frame (version, stack status, a received APS message, ...). Pure: you carry the bytes over your UART. Thus it
+// has full tests on the host. See services/radio/zigbee/zigbee.h.
 
 /** @brief Max ASH payload bytes (an EZSP frame; the ASH data field caps near 128). */
 #ifndef PROTOCORE_ZIGBEE_MAX_DATA
@@ -568,13 +560,13 @@
 // Thread (PROTOCORE_ENABLE_THREAD) - OpenThread spinel over HDLC-lite framing codec
 // ---------------------------------------------------------------------------
 //
-// The HDLC-lite framing that carries spinel frames to an OpenThread radio co-processor
-// (RCP: an nRF52840 / EFR32) over UART - an 802.15.4 / Thread mesh bridged to IP / the web.
-// Each spinel frame is wrapped by HDLC-lite: an FCS (CRC-16/X-25) is appended, the reserved
-// bytes are byte-stuffed, and a Flag byte (0x7E) terminates it. protocore_spinel_frame_encode() /
-// protocore_spinel_frame_decode() do the framing + FCS; the spinel command inside (a property
-// get/set/insert, a stream frame) is the application's. Pure - you carry the bytes over your
-// UART - so it is fully host-testable. See services/radio/thread/thread.h.
+// The HDLC-lite frame format that carries spinel frames to an OpenThread radio co-processor (RCP: an nRF52840 / EFR32)
+// over UART. Thus an 802.15.4 / Thread mesh has a bridge to IP and the web. HDLC-lite wraps each spinel frame. It
+// appends an FCS (CRC-16/X-25), and byte-stuffs the reserved bytes. A Flag byte (0x7E) ends the frame.
+//
+// The calls protocore_spinel_frame_encode() / protocore_spinel_frame_decode() do the frame format + FCS. The
+// application owns the spinel command inside, such as a property get/set/insert or a stream frame. Pure: you carry the
+// bytes over your UART. Thus it has full tests on the host. See services/radio/thread/thread.h.
 
 /** @brief Max spinel payload bytes carried in one HDLC-lite frame. */
 #ifndef PROTOCORE_THREAD_MAX_DATA
@@ -585,17 +577,17 @@
 // Wired Ethernet PHY (PROTOCORE_ENABLE_ETHERNET) - run the server over an RMII PHY
 // ---------------------------------------------------------------------------
 //
-// Bring up a wired Ethernet link (an RMII PHY: LAN8720 / TLK110 / RTL8201 / DP83848) so the
-// server runs over Ethernet instead of (or alongside) Wi-Fi. Physical.eth_init is a thin
-// wrapper over the Arduino ETH library. The PHY pins / type / clock come from the standard
-// ETH_PHY_* build flags for your board (see example Ethernet). The egress reporting
-// (Physical.egress -> Physical.if_kind == PROTOCORE_IF_ETH) and the per-route interface classifier
-// already handle a wired route, so once the link has an IP the server accepts on it with no other
-// change. Default off (zero cost / the ETH library is not linked). ESP32-only.
+// Bring up a wired Ethernet link (an RMII PHY: LAN8720 / TLK110 / RTL8201 / DP83848) so the server runs over Ethernet
+// instead of (or alongside) Wi-Fi. Physical.eth_init is a thin wrapper over the Arduino ETH library. The PHY pins, type
+// and clock come from the standard ETH_PHY_* build flags for your board (see example Ethernet).
+//
+// The egress report (Physical.egress -> Physical.if_kind == PROTOCORE_IF_ETH) and the per-route interface classifier
+// already handle a wired route. Thus, when the link has an IP, the server accepts on it with no other change. Default
+// off: zero cost, and the build does not link the ETH library. ESP32-only.
 
-// W5500 SPI Ethernet (arduino-esp32 3.x only). Set PROTOCORE_ETH_W5500=1 to select the SPI PHY over the RMII
-// default; the pins below are the ESP32-S3-DevKitC wiring (HSPI / SPI3). The 2.x ETH library has no W5500,
-// so Physical.eth_init falls back to the RMII ETH.begin() when the core is older.
+// W5500 SPI Ethernet (arduino-esp32 3.x only). Set PROTOCORE_ETH_W5500=1 to select the SPI PHY over the RMII default;
+// the pins below are the ESP32-S3-DevKitC wiring (HSPI / SPI3). The 2.x ETH library has no W5500. Thus, on an older
+// core, Physical.eth_init uses the RMII ETH.begin().
 #ifndef PROTOCORE_ETH_W5500
 #define PROTOCORE_ETH_W5500 0
 #endif
@@ -624,16 +616,16 @@
 #define PROTOCORE_ETH_W5500_SPI_MHZ 20 ///< W5500 SPI clock (MHz); raise for throughput on clean wiring
 #endif
 
-// Feature / service / codec tuning knobs are consolidated at the END of this file,
-// under "Feature tuning knobs (grouped and gated by feature)" - placed there so every
-// PROTOCORE_ENABLE_* flag is already resolved and each group can gate on its own feature.
+// The feature, service and codec knobs are at the END of config/features/feature_en_error.h, in the section "Feature
+// knobs (grouped and gated by feature)". There, each PROTOCORE_ENABLE_* flag already has its value. Thus each group can
+// gate on its own feature.
 
 /** @brief Maximum HTTP headers stored per request. */
 #ifndef MAX_HEADERS
 #define MAX_HEADERS 8
 #endif
 
-/** @brief Maximum URL path length (including leading `/`). */
+/** @brief Maximum URL path length, with the leading `/`. */
 #ifndef MAX_PATH_LEN
 #define MAX_PATH_LEN 64
 #endif
@@ -641,10 +633,9 @@
 /**
  * @brief Maximum header field-name length (e.g. `"Content-Type"`).
  *
- * Must accommodate the longest header name the app needs to read by key.
- * Standard names reach 30+ chars (`Sec-WebSocket-Extensions` = 24,
- * `Access-Control-Request-Headers` = 30), so the default leaves margin; an
- * over-long key is truncated (not rejected) by the parser.
+ * Must accommodate the longest header name the app needs to read by key. Standard names reach 30+ chars
+ * (`Sec-WebSocket-Extensions` = 24, `Access-Control-Request-Headers` = 30). Thus the default leaves margin. The parser
+ * truncates an over-long key, and does not reject it.
  */
 #ifndef MAX_KEY_LEN
 #define MAX_KEY_LEN 32
@@ -655,12 +646,12 @@
 #define MAX_VAL_LEN 48
 #endif
 
-/** @brief Maximum raw query-string length (everything after `?`). */
+/** @brief Maximum raw length of the query (all text after `?`). */
 #ifndef MAX_QUERY_LEN
 #define MAX_QUERY_LEN 128
 #endif
 
-/** @brief Maximum number of parsed query-string parameters. */
+/** @brief Maximum number of parsed query parameters. */
 #ifndef MAX_QUERY_PARAMS
 #define MAX_QUERY_PARAMS 8
 #endif
@@ -673,9 +664,8 @@
 /**
  * @brief Capacity for the full `Authorization` header value (Digest auth).
  *
- * A Digest `Authorization` header (username, realm, nonce, uri, response,
- * qop, nc, cnonce) is far longer than MAX_VAL_LEN, so when PROTOCORE_ENABLE_AUTH
- * is set the parser captures it whole into a dedicated per-request buffer.
+ * A Digest `Authorization` header (username, `realm`, nonce, uri, response, qop, nc, cnonce) is far longer than
+ * MAX_VAL_LEN. Thus, with PROTOCORE_ENABLE_AUTH on, the parser captures it whole into a dedicated per-request buffer.
  */
 #ifndef DIGEST_AUTH_HDR_MAX
 #define DIGEST_AUTH_HDR_MAX 384
@@ -684,14 +674,13 @@
 /**
  * @brief Lifetime of a Digest `nonce`, in milliseconds (default 5 minutes).
  *
- * The server mints a stateless, keyed, timestamped nonce (RFC 7616 3.3) rather
- * than a fixed one: each challenge carries the issue time plus a MAC over the
- * server secret, so no per-nonce table is needed. A client `Authorization` whose
- * nonce is older than this window is treated as @c stale - the credentials are
- * re-checked and, if correct, the server reissues a fresh challenge with
- * `stale=true` so the client retries transparently (no re-prompt). This bounds
- * how long a captured Digest response can be replayed without any server-side
- * state, which the shared-nothing worker model could not hold safely.
+ * The server makes a stateless, keyed nonce with a timestamp (RFC 7616 3.3), and not a fixed one. Each challenge
+ * carries the issue time and a MAC over the server secret. Thus the server needs no per-nonce table.
+ *
+ * The server treats a client `Authorization` whose nonce is older than this window as @c stale. It checks the
+ * credentials again. If they are correct, the server sends a new challenge with `stale=true`, and the client tries
+ * again with no prompt. This bounds the time in which an attacker can replay a captured Digest response, with no
+ * server-side state. The worker model shares nothing, and it cannot hold such state safely.
  */
 #ifndef PROTOCORE_DIGEST_NONCE_LIFETIME_MS
 #define PROTOCORE_DIGEST_NONCE_LIFETIME_MS (5u * 60u * 1000u)
@@ -710,9 +699,8 @@
 /**
  * @brief Maximum request body bytes stored in `HttpReq::body`.
  *
- * Bodies larger than this trigger a 413 Payload Too Large response -
- * the parser detects the overflow via `Content-Length` before any body
- * bytes arrive, so no data is read or stored for oversized requests.
+ * Bodies larger than this trigger a 413 Payload Too Large response - the parser detects the overflow via
+ * `Content-Length` before any body bytes arrive. Thus the server reads and stores no data for an oversized request.
  */
 #ifndef BODY_BUF_SIZE
 #define BODY_BUF_SIZE 256
@@ -739,12 +727,12 @@
  * @brief Per-chunk staging buffer for send_chunked()'s ChunkSource (max bytes a
  *        source produces per call, hence the largest single chunk on the wire).
  *
- * Allocated on the worker stack only while a chunk is being framed - no persistent
- * RAM cost. The pump asks the source for at most this many bytes (or fewer when the
- * send window is smaller). So it bounds the chunk size, not the total body.
+ * It is on the worker stack only while the pump frames a chunk, and has no persistent RAM cost. The pump asks the
+ * source for at most this many bytes, or fewer when the send window is smaller. Thus it bounds the chunk size, and not
+ * the total body.
  *
  * Sized to one TCP segment (~MSS): the pump frames + sends each chunk in a single
- * tcpip_thread round-trip (~23 us on-device), so a bigger chunk = fewer round-trips per
+ * tcpip_thread round-trip (~23 us on-device). Thus a bigger chunk = fewer round-trips per
  * byte. 1440 keeps the framed chunk within one segment. Raise it (up to the send window)
  * to cut the round-trip count further on a fast transport (e.g. Ethernet), at more stack.
  */
@@ -753,11 +741,10 @@
 #endif
 
 /**
- * @brief Maximum object/array nesting depth for the JsonWriter (see json.h).
+ * @brief Maximum object/array depth for the JsonWriter (see json.h).
  *
- * Bounds the writer's per-level comma-tracking stack (one bool per level);
- * begin_object()/begin_array() beyond this fail the writer instead of
- * overflowing. No heap; ~JSON_MAX_DEPTH bytes of stack inside the writer object.
+ * Bounds the per-level comma stack of the writer (one bool for each level). A begin_object()/begin_array() beyond this
+ * fails the writer, and does not overflow. No heap. The writer object holds ~JSON_MAX_DEPTH bytes of stack.
  */
 #ifndef JSON_MAX_DEPTH
 #define JSON_MAX_DEPTH 8
@@ -766,10 +753,9 @@
 /**
  * @brief Step budget for the regex route matcher (see on_regex()).
  *
- * The matcher is a bounded backtracker. It counts match steps and fails closed
- * (no match) once this budget is exhausted, so a pathological pattern can never
- * backtrack unboundedly. Keeps regex routing deterministic. Routing patterns hit
- * only a handful of steps; the default leaves wide margin.
+ * The matcher is a bounded backtracker. It counts match steps, and fails closed (no match) when it uses all of this
+ * budget. Thus a pathological pattern can never backtrack unboundedly. Keeps regex routing deterministic. Routing
+ * patterns hit only a handful of steps; the default leaves wide margin.
  */
 #ifndef RE_MAX_STEPS
 #define RE_MAX_STEPS 2000
@@ -782,8 +768,8 @@
 /**
  * @brief Maximum simultaneous WebSocket connections.
  *
- * Each connection occupies one TCP slot from MAX_CONNS and one entry in
- * ws_pool[].  MAX_WS_CONNS + MAX_SSE_CONNS must not exceed MAX_CONNS.
+ * Each connection uses one TCP connection from MAX_CONNS, and one entry in ws_pool[]. MAX_WS_CONNS + MAX_SSE_CONNS must
+ * not exceed MAX_CONNS.
  */
 #ifndef MAX_WS_CONNS
 #define MAX_WS_CONNS 2
@@ -792,8 +778,8 @@
 /**
  * @brief Maximum WebSocket frame payload in bytes.
  *
- * Frames larger than this are rejected with Close code 1009 (Message Too Big).
- * Fragmented messages are not supported; each message must fit in one frame.
+ * The server rejects a frame larger than this with Close code 1009 (Message Too Big). The server does not support
+ * fragmented messages, and each message must fit in one frame.
  */
 #ifndef WS_FRAME_SIZE
 #define WS_FRAME_SIZE 512
@@ -802,15 +788,15 @@
 /**
  * @brief Largest outbound payload permessage-deflate will compress, in bytes.
  *
- * The compressor borrows `len + len/8 + 16` from the scratch arena, so an unbounded outbound length
- * would leave the arena with no worst case - `Ws.frame.len` is a `uint16_t`, and neither
- * WS_FRAME_SIZE (which bounds the *inbound* reassembled message) nor PROTOCORE_WS_FRAG_SIZE (off by
- * default, and a runtime setter besides) constrains it. This is that bound, and it is what makes
- * PROTOCORE_PLAINTEXT_WORK_WS_SEND a compile-time constant.
+ * The compressor borrows `len + len/8 + 16` from the scratch arena. Thus, with no bound on the outbound length, the
+ * arena has no worst case. `Ws.frame.len` is a `uint16_t`. WS_FRAME_SIZE bounds only the *inbound* reassembled message.
+ * PROTOCORE_WS_FRAG_SIZE is off by default, and it is also a runtime setter. Thus neither bounds it.
  *
- * A larger message is still sent, uncompressed, as the per-message RSV1 flag makes legal - the same
- * outcome as before this was declared, except chosen rather than reached by an allocation failure.
- * Raising it costs arena: the term grows by roughly 1.125x the increase.
+ * This is that bound, and it makes PROTOCORE_PLAINTEXT_WORK_WS_SEND a compile-time constant.
+ *
+ * The server still sends a larger message, with no compression, and the per-message RSV1 flag makes that legal. That is
+ * a choice, and not the result of an allocation failure. A higher value costs arena: the term grows by about 1.125x the
+ * increase.
  */
 #ifndef PROTOCORE_WS_DEFLATE_MAX
 #define PROTOCORE_WS_DEFLATE_MAX WS_FRAME_SIZE
@@ -823,8 +809,8 @@
 /**
  * @brief Maximum simultaneous SSE connections.
  *
- * Each connection occupies one TCP slot from MAX_CONNS and one entry in
- * protocore_sse_pool[].  MAX_WS_CONNS + MAX_SSE_CONNS must not exceed MAX_CONNS.
+ * Each connection uses one TCP connection from MAX_CONNS, and one entry in protocore_sse_pool[]. MAX_WS_CONNS +
+ * MAX_SSE_CONNS must not exceed MAX_CONNS.
  */
 #ifndef MAX_SSE_CONNS
 #define MAX_SSE_CONNS 2
@@ -833,24 +819,23 @@
 /**
  * @brief Output buffer size in bytes for a single SSE event.
  *
- * An event larger than this is silently truncated.  The buffer holds the
- * formatted `data: ...\n\n` line before it is handed to tcp_write().
+ * An event larger than this is silently truncated. The buffer holds the formatted `data: ...\n\n` line before
+ * tcp_write() gets it.
  */
 #ifndef SSE_BUF_SIZE
 #define SSE_BUF_SIZE 256
 #endif
 
 // ---------------------------------------------------------------------------
-// Static file serving sizing constants
+// Size constants of the static file server
 // ---------------------------------------------------------------------------
 
 /**
  * @brief Bytes read from the filesystem and passed to tcp_write() per loop().
  *
- * Each read+send is one tcpip_thread round-trip (~23 us on-device), so a larger chunk =
- * fewer round-trips per byte (better throughput on a fast transport), at more peak stack.
- * Must be <= RX_BUF_SIZE to avoid stalling the TCP send window; 1024 tracks the default
- * RX_BUF_SIZE. Lower it (e.g. -DFILE_CHUNK_SIZE=512) on a stack-constrained target.
+ * Each read+send is one tcpip_thread round-trip (~23 us on-device). Thus a larger chunk = fewer round-trips per byte
+ * (better throughput on a fast transport), at more peak stack. It must be <= RX_BUF_SIZE, or the TCP send window
+ * stalls. 1024 follows the default RX_BUF_SIZE. Lower it (e.g. -DFILE_CHUNK_SIZE=512) on a stack-constrained target.
  */
 #ifndef FILE_CHUNK_SIZE
 #define FILE_CHUNK_SIZE 1024
@@ -863,8 +848,8 @@
 /**
  * @brief Maximum username or password length for HTTP Basic Authentication.
  *
- * Both username and password must fit in this many bytes including the
- * null terminator.  Longer credentials are silently rejected with 401.
+ * Both the username and the password must fit in this many bytes, with the null terminator. Longer credentials are
+ * silently rejected with 401.
  */
 #ifndef MAX_AUTH_LEN
 #define MAX_AUTH_LEN 32
@@ -877,7 +862,7 @@
 /**
  * @brief Maximum simultaneously parsed multipart parts per request.
  *
- * Parts beyond this limit are silently ignored.  A typical upload form
+ * Parts beyond this limit are silently ignored. A typical upload form
  * has 1-4 fields; increase this for forms with more.
  */
 #ifndef MAX_MULTIPART_PARTS
@@ -899,8 +884,7 @@
  * @brief Depth of the FreeRTOS event queue shared between lwIP callbacks and
  *        the main-loop task.
  *
- * Each slot holds one TcpEvt (8 bytes).  The queue is the only heap
- * allocation the library makes at begin() time:
+ * Each entry holds one TcpEvt (8 bytes). The queue is the only heap allocation the library makes at begin() time:
  *
  * @code{.c}
  *   heap = sizeof(StaticQueue_t) + EVT_QUEUE_DEPTH * sizeof(TcpEvt)
@@ -923,8 +907,8 @@
  *        send_unauth() / serve_file().
  *
  * Must be large enough to hold the status line, Content-Type, Content-Length,
- * Connection, and any CORS headers.  The CORS block alone can reach
- * CORS_HDR_BUF_SIZE bytes, so this value should be at least
+ * Connection, and any CORS headers. The CORS block alone can reach
+ * CORS_HDR_BUF_SIZE bytes. Thus this value should be at least
  * CORS_HDR_BUF_SIZE + 96.
  */
 #ifndef RESP_HDR_BUF_SIZE
@@ -949,7 +933,7 @@
  *        the WebSocket handshake.
  *
  * Must hold: status line + Upgrade + Connection + Sec-WebSocket-Accept (28
- * base64 chars) + CRLF pairs.  Minimum is ~120 bytes; default leaves margin.
+ * base64 chars) + CRLF pairs. Minimum is ~120 bytes; default leaves margin.
  */
 #ifndef WS_HDR_BUF_SIZE
 #define WS_HDR_BUF_SIZE 256
@@ -958,7 +942,7 @@
 /**
  * @brief Size of the pre-built CORS header block stored in PC.
  *
- * Built once by set_cors() and injected into every response.  Must hold
+ * Built once by set_cors() and injected into every response. Must hold
  * Access-Control-Allow-Origin, Access-Control-Allow-Methods, and
  * Access-Control-Allow-Headers lines for the configured origin.
  */
@@ -979,13 +963,14 @@
 /**
  * @brief WebSocket outbound fragmentation size (RFC 6455 sec 5.4), in payload bytes. 0 = off.
  *
- * When >0, an outbound data message (text/binary) longer than this many payload bytes is split into
- * that-sized WebSocket frames - the first carrying the opcode (and the RFC 7692 RSV1 bit if the message
- * is compressed), the rest CONTINUATION, the last with FIN - instead of one large frame. Sizing it near
- * the TCP MSS (e.g. 1400) keeps each frame within whole segments (MTU-aligned) and lets a peer with a
- * bounded per-frame reassembly buffer receive an arbitrarily long message. The runtime override is
- * Ws.set_frag_size. Compression applies to the whole message first, then the compressed bytes are
- * split. Default 0 (one frame per message, unchanged).
+ * When >0, the server splits an outbound data message (text/binary) that is longer than this many payload bytes. It
+ * sends WebSocket frames of this size, and not one large frame. The first frame has the opcode, and the RFC 7692 RSV1
+ * bit for a compressed message. The rest are CONTINUATION, and the last has FIN.
+ *
+ * A value near the TCP MSS (e.g. 1400) keeps each frame within whole segments (MTU-aligned). Then a peer with a bounded
+ * per-frame reassembly buffer can receive a message of any length. The runtime override is Ws.set_frag_size.
+ * Compression applies to the whole message first, and the split then applies to the compressed bytes. Default 0 (one
+ * frame for each message).
  */
 #ifndef PROTOCORE_WS_FRAG_SIZE
 #define PROTOCORE_WS_FRAG_SIZE 0
@@ -1002,12 +987,10 @@
 #endif
 
 /**
- * @brief Deepest tree a WebDAV DELETE / COPY walks before refusing (see PROTOCORE_ENABLE_WEBDAV).
+ * @brief Deepest tree that a WebDAV DELETE / COPY walks before it refuses (see PROTOCORE_ENABLE_WEBDAV).
  *
- * The recursive walkers carry one path and one child name per level, so this is what turns their
- * working storage into a fixed number instead of one that grows with the tree being walked. It was
- * a bare 8 in the walk's own test, which bounded the recursion but sized nothing, because the paths
- * were stack arrays the footprint could not see.
+ * The recursive walkers carry one path and one child name for each level. Thus this bound gives their work storage a
+ * fixed size, and not a size that grows with the tree.
  */
 #ifndef PROTOCORE_DAV_MAX_DEPTH
 #define PROTOCORE_DAV_MAX_DEPTH 8
@@ -1019,10 +1002,10 @@
 #endif
 
 /**
- * @brief HTTP method-token buffer size (bytes, including the NUL).
+ * @brief HTTP method-token buffer size (bytes, with the NUL).
  *
- * Sized for the longest method the server must recognize: 8 normally (OPTIONS),
- * grown to fit the WebDAV methods (PROPPATCH is 9 chars) when WebDAV is enabled.
+ * Its size fits the longest method that the server must recognize. That is 8 usually (OPTIONS). With WebDAV on, it
+ * grows to fit the WebDAV methods (PROPPATCH is 9 chars).
  */
 #ifndef PROTOCORE_METHOD_BUF_SIZE
 #if PROTOCORE_ENABLE_WEBDAV
@@ -1032,7 +1015,7 @@
 #endif
 #endif
 
-/** @brief Max header lines parsed per STOMP frame (extras beyond this are ignored). */
+/** @brief Max header lines parsed for each STOMP frame. The parser ignores the extra lines. */
 #ifndef PROTOCORE_STOMP_MAX_HEADERS
 #define PROTOCORE_STOMP_MAX_HEADERS 16
 #endif
@@ -1048,7 +1031,7 @@
 #define PROTOCORE_SIMATIC_QVZ_MS 2000
 #endif
 
-/** @brief 3964R ZVZ (Zeichenverzugszeit): inter-character timeout while receiving a block, ms.
+/** @brief 3964R ZVZ (Zeichenverzugszeit): inter-character timeout in the receipt of a block, ms.
  *         Siemens CharacterDelayTime, default 16#00DC. */
 #ifndef PROTOCORE_SIMATIC_ZVZ_MS
 #define PROTOCORE_SIMATIC_ZVZ_MS 220
@@ -1079,14 +1062,29 @@
 #define PROTOCORE_MODBUS_INPUT_REGS 64
 #endif
 
-/** @brief Maximum simultaneous TLS connections (each holds mbedTLS record buffers). */
+/** @brief The maximum number of TLS connections at the same time. */
 #ifndef MAX_TLS_CONNS
 #define MAX_TLS_CONNS 1
 #endif
 
-/** @brief Session-ticket lifetime / key-rotation period in seconds (see PROTOCORE_ENABLE_TLS_RESUMPTION). */
+/**
+ * @brief The ticket_lifetime of a session ticket in seconds, and the time between two ticket keys.
+ *
+ * A ticket opens under the current key or the key before it. Thus a ticket stays valid for at most
+ * two periods, and the server refuses it when its lifetime ends.
+ */
 #ifndef PROTOCORE_TLS_TICKET_LIFETIME_S
-#define PROTOCORE_TLS_TICKET_LIFETIME_S 86400
+#define PROTOCORE_TLS_TICKET_LIFETIME_S 86400u
+#endif
+
+/**
+ * @brief The largest session ticket that a client keeps, in bytes (RFC 8446 sec 4.6.1).
+ *
+ * A ticket of this server takes 87 bytes. A client refuses a longer ticket from a peer, and the
+ * connection then keeps no ticket.
+ */
+#ifndef PROTOCORE_TLS_TICKET_MAX
+#define PROTOCORE_TLS_TICKET_MAX 256u
 #endif
 
 /** @brief Maximum length of a verified mTLS peer subject DN string (incl. NUL). */
@@ -1112,9 +1110,9 @@
 /**
  * @brief Maximum registered MIB objects (the agent's fixed OID table).
  *
- * Each entry holds its OID, a value descriptor, and optional get/set callbacks
- * (see src/services/net/snmp/snmp_agent.h). The table lives in BSS; entries are
- * scanned linearly (small table) and need not be registered in OID order.
+ * Each entry holds its OID, a value descriptor, and optional get/set callbacks (see
+ * src/services/net/snmp/snmp_agent.h). The table is in BSS. The agent scans the entries linearly (small table), and you
+ * can register them in any OID order.
  */
 #ifndef SNMP_MAX_MIB_ENTRIES
 #define SNMP_MAX_MIB_ENTRIES 16
@@ -1123,8 +1121,8 @@
 /**
  * @brief Maximum variable bindings the agent will emit in one response.
  *
- * Bounds GetBulk expansion (max-repetitions is clamped so the total response
- * varbind count never exceeds this) and the per-request decode scratch.
+ * Bounds the GetBulk expansion and the per-request decode scratch. The agent clamps max-repetitions, and thus the
+ * varbind count of a response never goes above this.
  */
 #ifndef SNMP_MAX_VARBINDS
 #define SNMP_MAX_VARBINDS 16
@@ -1141,7 +1139,7 @@
 #define SNMP_MSG_BUF_SIZE 1472
 #endif
 
-/** @brief Maximum SNMP community-string length (including null terminator). */
+/** @brief Maximum length of the SNMP community name, with the null terminator. */
 #ifndef SNMP_COMMUNITY_MAX
 #define SNMP_COMMUNITY_MAX 32
 #endif
@@ -1153,7 +1151,7 @@
 #define PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY "public"
 #endif
 
-/** @brief Maximum SNMPv3 USM user-name length (including null terminator). */
+/** @brief Maximum length of the SNMPv3 USM user name, with the null terminator. */
 #ifndef SNMP_V3_USER_MAX
 #define SNMP_V3_USER_MAX 32
 #endif
@@ -1167,29 +1165,30 @@
 // CoAP server sizing constants  (PROTOCORE_ENABLE_COAP must be 1)
 // ---------------------------------------------------------------------------
 
-/** @brief Maximum simultaneous CoAP observers (one slot per observed resource per client). */
+/** @brief Maximum simultaneous CoAP observers (one entry for each observed resource of each client). */
 #ifndef PROTOCORE_COAP_MAX_OBSERVERS
 #define PROTOCORE_COAP_MAX_OBSERVERS 4
 #endif
 
 /**
- * @brief CoAP message de-duplication cache size (RFC 7252 sec 4.5). A Confirmable request the server has
- *        already answered is recognized by its (source endpoint, Message-ID) and re-answered with the
- *        cached response WITHOUT re-running the handler - so a client's CON retransmission cannot execute
- *        a non-idempotent request (POST/PUT/DELETE) twice. Set to 0 to compile the dedup cache out.
+ * @brief CoAP message de-duplication cache size (RFC 7252 sec 4.5). The server knows a Confirmable request that it
+ *        already answered by its (source endpoint, Message-ID). It answers again with the cached response, and does NOT
+ *        run the handler again. Thus a CON retransmission of a client cannot do a non-idempotent request
+ *        (POST/PUT/DELETE) two times. Set to 0 to compile the dedup cache out.
  */
 #ifndef PROTOCORE_COAP_DEDUP_ENTRIES
 #define PROTOCORE_COAP_DEDUP_ENTRIES 4
 #endif
 
-/** @brief Largest cached response the dedup cache retains per entry; a bigger response is not cached (a
- *  retransmission re-processes it, fine for the idempotent GET whose block-wise reply exceeds this). */
+/** @brief Largest response that the dedup cache keeps for each entry. The cache does not keep a bigger
+ *  response, and a retransmission runs it again. That is correct for the idempotent GET whose block-wise
+ *  reply is bigger than this. */
 #ifndef PROTOCORE_COAP_DEDUP_RESP_MAX
 #define PROTOCORE_COAP_DEDUP_RESP_MAX 256
 #endif
 
-/** @brief How long (ms) a dedup entry stays fresh - RFC 7252 EXCHANGE_LIFETIME (~247 s) by default, past
- *  which a repeat Message-ID is treated as a new exchange. */
+/** @brief How long (ms) a dedup entry stays fresh, by default RFC 7252 EXCHANGE_LIFETIME (~247 s). After
+ *  that time, the server treats a repeat Message-ID as a new exchange. */
 #ifndef PROTOCORE_COAP_DEDUP_LIFETIME_MS
 #define PROTOCORE_COAP_DEDUP_LIFETIME_MS 247000u
 #endif
@@ -1202,8 +1201,8 @@
 /**
  * @brief Reassembly buffer for a block-wise (Block1) request upload, in bytes.
  *
- * One buffer of this size lives in BSS only when PROTOCORE_ENABLE_COAP_BLOCK is set.
- * It bounds the largest payload a chunked POST/PUT can deliver to a handler.
+ * One buffer of this size is in BSS, only when PROTOCORE_ENABLE_COAP_BLOCK is on. It bounds the largest payload a
+ * chunked POST/PUT can deliver to a handler.
  */
 #ifndef PROTOCORE_COAP_BLOCK1_MAX
 #define PROTOCORE_COAP_BLOCK1_MAX 1024
@@ -1212,14 +1211,14 @@
 /**
  * @brief Maximum registered CoAP resources (the server's fixed routing table).
  *
- * Each entry holds a path pointer, an allowed-methods bitmask, and a handler.
- * The table lives in BSS and is scanned linearly (small table).
+ * Each entry holds a path pointer, an allowed-methods bitmask, and a handler. The table is in BSS, and the server scans
+ * it linearly (small table).
  */
 #ifndef PROTOCORE_COAP_MAX_RESOURCES
 #define PROTOCORE_COAP_MAX_RESOURCES 8
 #endif
 
-/** @brief Maximum reconstructed Uri-Path length, including separators and the leading '/'. */
+/** @brief Maximum length of the reconstructed Uri-Path, with the separators and the leading '/'. */
 #ifndef PROTOCORE_COAP_MAX_PATH
 #define PROTOCORE_COAP_MAX_PATH 64
 #endif
@@ -1242,11 +1241,11 @@
 /**
  * @brief Static response-datagram buffer for the CoAP UDP server.
  *
- * One buffer of this size lives in BSS (the request is transport-owned). Must
- * hold a 4-byte header + token (<=8) + the Content-Format option + a 0xFF marker
- * + PROTOCORE_COAP_MAX_PAYLOAD bytes. When block-wise transfer is enabled it must
+ * One buffer of this size is in BSS, and the transport owns the request. It must
+ * hold a 4-byte header + token (<=8) + the Content-Format option + a 0xFF marker,
+ * plus PROTOCORE_COAP_MAX_PAYLOAD bytes. With block-wise transfer on, it must
  * also hold one full block (2^(PROTOCORE_COAP_BLOCK_SZX_MAX+4) bytes) + option
- * overhead, so the default grows accordingly.
+ * overhead. Thus the default grows accordingly.
  */
 #ifndef PROTOCORE_COAP_MSG_BUF_SIZE
 #if PROTOCORE_ENABLE_COAP_BLOCK
@@ -1262,40 +1261,30 @@
 #endif
 
 /**
- * @brief Bytes of the static BSS arena mbedTLS allocates from (PROTOCORE_ENABLE_TLS).
+ * @brief Bytes of the static BSS arena for a vendor TLS backend (PROTOCORE_ENABLE_TLS).
  *
- * All mbedTLS allocations (per-connection record buffers, handshake temporaries,
- * cert/key parsing) are served from this fixed arena via a custom allocator
- * installed with mbedtls_platform_set_calloc_free() - never the system heap. Must
- * cover the worst-case handshake peak for MAX_TLS_CONNS; if undersized the
- * handshake fails cleanly (no corruption). Measured peak for ONE ECDSA P-256
- * connection on Arduino-esp32 (16 KB IN + 16 KB OUT records) is ~41.5 KB, so the
- * default leaves a small margin. An RSA cert/larger chain needs more; query the
- * live peak via protocore_tls_arena_peak(). NOTE: a second concurrent TLS connection
- * roughly doubles the record-buffer cost (~32 KB more), which overflows the
- * static DRAM budget - keep MAX_TLS_CONNS at 1 unless you shrink the IDF record
- * sizes (CONFIG_MBEDTLS_SSL_IN/OUT_CONTENT_LEN, needs an ESP-IDF build).
+ * The TLS 1.3 engine of the library takes its state from the secure pool, and does not use this arena.
+ * A vendor backend that allocates through a platform allocator takes each allocation from this fixed
+ * arena, and never from the system heap. The arena must cover the worst case handshake peak for
+ * MAX_TLS_CONNS. If it is too small, the handshake fails cleanly, with no corruption.
  */
 #ifndef PROTOCORE_TLS_ARENA_SIZE
-// The arena is SHARED across all TLS connections, so it must cover the peak for MAX_TLS_CONNS: ~48 KB
-// for the first handshake (ECDSA P-256, 16 KB IN + 16 KB OUT records + temporaries) plus ~32 KB of
-// record buffers per additional concurrent connection. Auto-derive so a profile that raises
-// MAX_TLS_CONNS (a PSRAM board, via PROTOCORE_TLS_ARENA_IN_PSRAM) grows the arena to match instead of
-// silently starving the second handshake. MAX_TLS_CONNS == 1 keeps the historical 49152.
+// All TLS connections share the arena. Thus it must cover the peak for MAX_TLS_CONNS: 48 KB for the
+// first handshake, and 32 KB more for each additional connection at the same time. The value follows
+// MAX_TLS_CONNS. Thus a profile that raises MAX_TLS_CONNS also makes the arena larger.
 #define PROTOCORE_TLS_ARENA_SIZE (49152 + (MAX_TLS_CONNS - 1) * 32768)
 #endif
 
 /**
  * @brief Place the TLS arena in external PSRAM instead of internal DRAM (ESP32).
  *
- * The internal static-DRAM ceiling (`dram0_0_seg`) is only ~122 KB, so a single
- * ~48 KB arena already uses a large slice and a second concurrent connection
- * (MAX_TLS_CONNS > 1) overflows it. On a board with PSRAM, set this to 1 to move
- * the arena to external RAM via `EXT_RAM_BSS_ATTR` / `EXT_RAM_ATTR`, freeing the
- * whole `PROTOCORE_TLS_ARENA_SIZE` back to internal DRAM so many connections fit.
- * Requires `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY` (and PSRAM enabled) in the
- * ESP-IDF/PlatformIO config; without it the attribute is a no-op and the arena
- * stays in DRAM (safe fallback). No effect on the native host build.
+ * The internal static-DRAM ceiling (`dram0_0_seg`) is only ~122 KB. Thus a single ~48 KB arena already uses a large
+ * slice, and a second concurrent connection (MAX_TLS_CONNS > 1) overflows it. On a board with PSRAM, set this to 1. The
+ * arena then moves to external RAM through `EXT_RAM_BSS_ATTR` / `EXT_RAM_ATTR`. Thus the whole
+ * `PROTOCORE_TLS_ARENA_SIZE` goes back to internal DRAM, and many connections fit.
+ *
+ * It requires `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY`, and PSRAM on, in the ESP-IDF/PlatformIO config. Without
+ * it, the attribute is a no-op, and the arena stays in DRAM (safe fallback). No effect on the native host build.
  */
 #ifndef PROTOCORE_TLS_ARENA_IN_PSRAM
 #define PROTOCORE_TLS_ARENA_IN_PSRAM 0
@@ -1304,13 +1293,13 @@
 /**
  * @brief Cap TLS records via the Maximum Fragment Length extension (RFC 6066).
  *
- * 0 (default) leaves the 16 KB TLS record ceiling. Set to 512, 1024, 2048, or 4096
- * to negotiate a smaller maximum record. On a mbedTLS build with variable-length
- * record buffers this shrinks the per-connection arena footprint (so more concurrent
- * connections fit); on a fixed-buffer build it still bounds the on-wire record size
- * (bandwidth / latency on a constrained link) and honors a client's MFL request.
- * Applied to both the server and the outbound client config. Needs an mbedTLS build
- * with `MBEDTLS_SSL_MAX_FRAGMENT_LENGTH` (else it is a no-op).
+ * 0 (default) leaves the 16 KB TLS record ceiling. Set to 512, 1024, 2048, or 4096 to negotiate a smaller maximum
+ * record. On a mbedTLS build with variable-length record buffers, this makes the per-connection arena smaller, and more
+ * concurrent connections fit. On a fixed-buffer build, it still bounds the on-wire record size, for bandwidth and
+ * latency on a constrained link. It also honors the MFL request of a client.
+ *
+ * It applies to both the server and the outbound client config. Needs an mbedTLS build with
+ * `MBEDTLS_SSL_MAX_FRAGMENT_LENGTH` (else it is a no-op).
  */
 #ifndef PROTOCORE_TLS_MAX_FRAG_LEN
 #define PROTOCORE_TLS_MAX_FRAG_LEN 0
@@ -1319,34 +1308,35 @@
 /**
  * @brief Lead the ECDHE curve/group preference with secp256r1 (P-256) instead of x25519.
  *
- * PER-VARIANT by default, because the ECC silicon differs wildly between dies. On a chip with a
- * hardware NIST-ECC accelerator (`PROTOCORE_HW_ECC` = 1: ESP32-P4/C5/C6/C61/H2/H4/... where mbedTLS routes
- * P-256 through the HW via `ecc_alt`), P-256 is dramatically faster than x25519, which stays software
- * (measured on an ESP32-P4: P-256 ECDHE ~10 ms vs x25519 ~132 ms, and the full TLS handshake ~29 ms
- * vs ~160 ms - a 5.5x win). On a chip WITHOUT ECC HW (`PROTOCORE_HW_ECC` = 0: ESP32-S3/S2/classic), both
- * curves are software and near-identical in the full handshake, so x25519 (the security-preferred
- * modern default) leads and this stays 0 (the S3 order is unchanged).
+ * PER-VARIANT by default, because the ECC silicon differs wildly between dies. A chip can have a hardware NIST-ECC
+ * accelerator (`PROTOCORE_HW_ECC` = 1: ESP32-P4/C5/C6/C61/H2/H4/...). There, mbedTLS routes P-256 through the HW via
+ * `ecc_alt`. P-256 is then much faster than x25519, which stays software. On an ESP32-P4, P-256 ECDHE takes ~10 ms and
+ * x25519 ~132 ms. The full TLS handshake takes ~29 ms and ~160 ms, a 5.5x gain.
  *
- * So the default tracks `PROTOCORE_HW_ECC` - the profile's assertion that the die has NIST-ECC HW - and is
- * overridable: force `-DPROTOCORE_TLS_ECDHE_PREFER_P256=0` to mandate x25519-first even on an ECC-HW chip
- * (a deployment policy choice), or `=1` to prefer P-256 on a chip whose profile has not flagged HW ECC.
- * This only reorders PREFERENCE; every curve stays enabled, so a peer that offers just one still
- * connects. Applied to both the server and outbound-client configs (tls.cpp `tls_apply_curve_pref`).
+ * On a chip WITHOUT ECC HW (`PROTOCORE_HW_ECC` = 0: ESP32-S3/S2/classic), both curves are software, and nearly the same
+ * in the full handshake. Thus x25519, the modern default that security prefers, comes first, and this stays 0. The S3
+ * order does not change.
+ *
+ * Thus the default follows `PROTOCORE_HW_ECC`, the assertion of the profile that the die has NIST-ECC HW. You can
+ * override it. Force `-DPROTOCORE_TLS_ECDHE_PREFER_P256=0` to put x25519 first also on an ECC-HW chip, as a deployment
+ * policy. Or set `=1` to prefer P-256 on a chip whose profile does not flag HW ECC.
+ *
+ * This changes only the order of PREFERENCE, and every curve stays on. Thus a peer that offers only one curve still
+ * connects. It applies to both the server and the outbound-client configs (tls.cpp `tls_apply_curve_pref`).
  */
 #ifndef PROTOCORE_TLS_ECDHE_PREFER_P256
 #define PROTOCORE_TLS_ECDHE_PREFER_P256 PROTOCORE_HW_ECC
 #endif
 
 /**
- * @brief Acknowledge that a MAX_TLS_CONNS > 1 build has been sized to fit.
+ * @brief Acknowledge that a MAX_TLS_CONNS > 1 build has a size that fits.
  *
- * The whole TLS arena is static `.bss` and the internal `dram0_0_seg` ceiling is only
- * ~122 KB, so a second concurrent connection's arena overflows it on a stock build.
- * A validation guard (bottom of this file) therefore rejects MAX_TLS_CONNS > 1 unless
- * you have taken one of the paths in docs/KNOWN_LIMITATIONS.md - move the arena to
- * PSRAM (`PROTOCORE_TLS_ARENA_IN_PSRAM`, which satisfies the guard on its own), shrink the
- * mbedTLS records in a custom ESP-IDF build, or reclaim internal DRAM - and then set
- * this to 1 to confirm the build was sized deliberately.
+ * The whole TLS arena is static `.bss` and the internal `dram0_0_seg` ceiling is only ~122 KB. Thus a second concurrent
+ * connection's arena overflows it on a stock build. Thus a validation guard at the bottom of this file rejects
+ * MAX_TLS_CONNS > 1, unless you take one of the paths in docs/KNOWN_LIMITATIONS.md. One path moves the arena to PSRAM
+ * (`PROTOCORE_TLS_ARENA_IN_PSRAM`), and that alone satisfies the guard. The other paths make the mbedTLS records
+ * smaller in a custom ESP-IDF build, or free internal DRAM. After such a path, set this to 1 to confirm that you chose
+ * the size of the build.
  */
 #ifndef PROTOCORE_TLS_ACK_MULTI_CONN_DRAM
 #define PROTOCORE_TLS_ACK_MULTI_CONN_DRAM 0
@@ -1375,8 +1365,8 @@
 /**
  * @brief Response datagram the responder composes.
  *
- * One answer set is an A plus, per service, two PTRs, an SRV and a TXT, so this bounds how many
- * services fit one packet rather than how many may be registered.
+ * One answer set is an A plus, per service, two PTRs, an SRV and a TXT. Thus this bounds how many services fit one
+ * packet, and not how many you can register.
  */
 #ifndef PROTOCORE_MDNS_TX_MAX
 #define PROTOCORE_MDNS_TX_MAX 512
@@ -1417,18 +1407,18 @@
  *        time is available.
  *
  * Default off: a clock-less device must not emit a wrong `Date`, and most embedded
- * responses do not need one, so it stays off the hot path. When set, every dynamic
+ * responses do not need one. Thus it stays off the hot path. When set, every dynamic
  * response carries `Date: <IMF-fixdate>` - but only once a real time exists. Before a
  * source has valid time it is silently omitted (still correct for a clock-less boot).
  *
- * The time is taken from the multi-source registry (any enabled NTP / GPS / RTC / ...
- * by priority) when PROTOCORE_ENABLE_TIME_SOURCE is set - register your sources with
- * protocore_time_source_add() (protocore_rtc_time_source, protocore_ntp_time_source, ...). Otherwise it comes
- * straight from the NTP client. Needs at least one such time source to emit.
+ * With PROTOCORE_ENABLE_TIME_SOURCE on, the time comes from the multi-source registry: each enabled NTP / GPS / RTC /
+ * ... source, by priority. Register your sources with protocore_time_source_add() (protocore_rtc_time_source,
+ * protocore_ntp_time_source, ...). If not, the time comes directly from the NTP client. Needs at least one such time
+ * source to emit.
  *
- * Which of the two a build has is ::HttpClock's decision, made once in server/io/http_clock rather
- * than by each caller: this flag is what compiles that module in, and it takes
- * ::PROTOCORE_HTTP_CLOCK_BORROW from the plaintext arena to hold the rendered value.
+ * ::HttpClock decides which of the two a build has, one time, in server/io/http_clock, and each caller does not decide.
+ * This flag compiles that module in. That module takes ::PROTOCORE_HTTP_CLOCK_BORROW from the plaintext arena, to hold
+ * the rendered value.
  */
 #ifndef PROTOCORE_ENABLE_HTTP_CLOCK
 #define PROTOCORE_ENABLE_HTTP_CLOCK 0
@@ -1441,14 +1431,18 @@
 
 /**
  * @brief Shared I2C bus pins for the sensor / peripheral drivers (RTC, SHT3x, MPR121, ADS1115,
- * INA219, PCA9685). All of them share one bus via protocore_i2c_begin() (server/peripherals/i2c.h), so
- * this is the single place to move it. The default -1 uses the platform's default pins (GPIO 21
- * SDA / 22 SCL on the classic ESP32). Set both to free GPIOs when those pins are taken - most
- * importantly a **wired-Ethernet PHY**: the LAN8720 RMII uses GPIO 21 (TX_EN) and GPIO 22
- * (TXD1) on the classic ESP32 (WROOM/WROVER) and the ESP32-P4 (which have the RMII EMAC), so
- * with that Ethernet on, move the I2C bus off them (e.g. 32 / 33). The ESP32-S3/C3 have no RMII
- * MAC and use an SPI Ethernet (W5500) instead - relocate the bus off whatever SPI pins that
- * uses. UART peripherals (LD2410) take their RX/TX pins at protocore_ld2410_begin(), so remap those too.
+ * INA219, PCA9685). All of them share one bus through protocore_i2c_begin()
+ * (server/peripherals/i2c.h). Thus this is the single place to move it. The default -1 uses the
+ * default pins of the platform (GPIO 21 SDA / 22 SCL on the classic ESP32).
+ *
+ * Set both to free GPIOs when another part uses those pins. The most important case is a
+ * **wired-Ethernet PHY**. The LAN8720 RMII uses GPIO 21 (TX_EN) and GPIO 22 (TXD1) on the classic
+ * ESP32 (WROOM/WROVER) and the ESP32-P4, which have the RMII EMAC. Thus, with that Ethernet on, move
+ * the I2C bus off them (e.g. 32 / 33).
+ *
+ * The ESP32-S3/C3 have no RMII MAC, and use an SPI Ethernet (W5500). There, move the bus off the SPI
+ * pins of that part. UART peripherals (LD2410) take their RX/TX pins at protocore_ld2410_begin(). Thus
+ * remap those too.
  */
 #ifndef PROTOCORE_I2C_SDA_PIN
 #define PROTOCORE_I2C_SDA_PIN -1
@@ -1458,10 +1452,10 @@
 #endif
 
 /**
- * @brief Shared SPI bus pins for the peripheral drivers, the same way the I2C pins above are
- * shared. The default -1 uses the platform's default pins for its VSPI/HSPI host. Set them when
- * those pins are taken, most often by a W5500 SPI Ethernet on a part with no RMII MAC (the
- * ESP32-S3 / C3), which drives this same bus.
+ * @brief Shared SPI bus pins for the peripheral drivers, as the drivers share the I2C pins above.
+ * The default -1 uses the default pins of the platform for its VSPI/HSPI host. Set them when another
+ * part uses those pins. Usually that part is a W5500 SPI Ethernet on a chip with no RMII MAC (the
+ * ESP32-S3 / C3), and it drives this same bus.
  */
 #ifndef PROTOCORE_SPI_MOSI_PIN
 #define PROTOCORE_SPI_MOSI_PIN -1
@@ -1473,7 +1467,7 @@
 #define PROTOCORE_SPI_SCLK_PIN -1
 #endif
 
-/** @brief I2C address of the RTC (DS1307/DS3231 are fixed at 0x68). */
+/** @brief I2C address of the RTC (the DS1307/DS3231 address is always 0x68). */
 #ifndef PROTOCORE_RTC_I2C_ADDR
 #define PROTOCORE_RTC_I2C_ADDR 0x68
 #endif
@@ -1483,7 +1477,7 @@
 #define PROTOCORE_HMMD_BAUD 115200
 #endif
 
-/** @brief UART unit the HMMD is wired to. Unit 2 is the one free of the console on most boards. */
+/** @brief UART unit of the HMMD wires. On most boards, only unit 2 is free of the console. */
 #ifndef PROTOCORE_HMMD_UART
 #define PROTOCORE_HMMD_UART 2
 #endif
@@ -1493,17 +1487,17 @@
 #define PROTOCORE_LD2410_BAUD 256000
 #endif
 
-/** @brief UART unit the LD2410 is wired to. Unit 2 is the one free of the console on most boards. */
+/** @brief UART unit of the LD2410 wires. On most boards, only unit 2 is free of the console. */
 #ifndef PROTOCORE_LD2410_UART
 #define PROTOCORE_LD2410_UART 2
 #endif
 
-/** @brief GPIO the SEN0192 OUT line is wired to. */
+/** @brief GPIO of the SEN0192 OUT line. */
 #ifndef PROTOCORE_SEN0192_PIN
 #define PROTOCORE_SEN0192_PIN 4
 #endif
 
-/** @brief Presence is held this many ms after the last active (motion) sample before it clears. */
+/** @brief Presence stays on for this many ms after the last active (motion) sample, and then clears. */
 #ifndef PROTOCORE_SEN0192_HOLD_MS
 #define PROTOCORE_SEN0192_HOLD_MS 2000
 #endif
@@ -1573,13 +1567,13 @@
 #endif
 
 /** @brief Default INA219 current LSB in microamps per bit (calibration input). The fallback when
- *         Ina219.begin is passed 0. 100 uA/bit with a 100 mohm shunt -> a 2 A full-scale range. */
+ *         Ina219.begin gets 0. 100 uA/bit with a 100 mohm shunt -> a 2 A full-scale range. */
 #ifndef PROTOCORE_INA219_CURRENT_LSB_UA
 #define PROTOCORE_INA219_CURRENT_LSB_UA 100
 #endif
 
 /** @brief Default INA219 shunt resistance in milliohms (calibration input). The fallback when
- *         Ina219.begin is passed 0. 100 mohm is the common breakout value. */
+ *         Ina219.begin gets 0. 100 mohm is the common breakout value. */
 #ifndef PROTOCORE_INA219_SHUNT_MOHM
 #define PROTOCORE_INA219_SHUNT_MOHM 100
 #endif
@@ -1597,8 +1591,8 @@
 /**
  * @brief Max value bytes per entry in the host (test) config backend.
  *
- * Holds the largest blob the seam carries, which is the SSH host key's PKCS#8 DER
- * (SSH_RSA_KEY_DER_MAX, 1700). A power of two keeps the row stride a shift.
+ * Holds the largest blob of the seam: the PKCS#8 DER of the SSH host key (SSH_RSA_KEY_DER_MAX, 1700). A power of two
+ * keeps the row stride a shift.
  */
 #ifndef PROTOCORE_CONFIG_VAL_MAX
 #define PROTOCORE_CONFIG_VAL_MAX 2048
@@ -1607,10 +1601,10 @@
 /**
  * @brief Include the trademark-named themes in the embedded set (default on / open-source).
  *
- * A few themes are named after a company or product (Darcula, Windows XP, Discord, Spotify, ...). The
- * palette is just colors, but a commercial product should not ship the branded name, so a commercial
- * build sets this to 0 to drop those blobs from the registry (the list is `RESTRICTED` in
- * `src/web_assets/wizard/gen_themes.py`). The open-source (AGPL) build keeps them.
+ * A few themes have the name of a company or product (Darcula, Windows XP, Discord, Spotify, ...). The palette is just
+ * colors, but a commercial product should not ship the branded name. Thus a commercial build sets this to 0 to drop
+ * those blobs from the registry (the list is `RESTRICTED` in `src/web_assets/wizard/gen_themes.py`). The open-source
+ * (AGPL) build keeps them.
  */
 #ifndef PROTOCORE_THEMES_INCLUDE_TRADEMARKED
 #define PROTOCORE_THEMES_INCLUDE_TRADEMARKED 1
@@ -1686,38 +1680,38 @@
 #define PROTOCORE_POWER_MHZ_MAX 240
 #endif
 
-/** @brief CPU clock (MHz) when idle, thermally throttled, or recovering from a brownout. */
+/** @brief CPU clock (MHz) when idle, under a thermal throttle, or in recovery from a brownout. */
 #ifndef PROTOCORE_POWER_MHZ_MIN
 #define PROTOCORE_POWER_MHZ_MIN 80
 #endif
 
-/** @brief Load percentage at/above which the ceiling clock is used. */
+/** @brief Load percentage at/above which the governor uses the ceiling clock. */
 #ifndef PROTOCORE_POWER_BUSY_PCT
 #define PROTOCORE_POWER_BUSY_PCT 40
 #endif
 
-/** @brief Die temperature (C) at/above which the clock is throttled. */
+/** @brief Die temperature (C) at/above which the governor throttles the clock. */
 #ifndef PROTOCORE_POWER_TEMP_HOT_C
 #define PROTOCORE_POWER_TEMP_HOT_C 80
 #endif
 
 /**
- * @brief Die temperature (C) at/below which the throttle is released.
+ * @brief Die temperature (C) at/below which the governor releases the throttle.
  *
- * Deliberately below PROTOCORE_POWER_TEMP_HOT_C: with a single threshold a part sitting exactly at the
- * limit would flap between ceiling and floor every tick, which is worse than either state.
+ * Deliberately below PROTOCORE_POWER_TEMP_HOT_C. With a single threshold, a part exactly at the limit flaps between
+ * ceiling and floor on each tick. That is worse than each of the two states.
  *
- * The gap has to be wider than the temperature swing the clock change *itself* causes, or the
- * governor oscillates no matter how correct the hysteresis is. Measured on an ESP32-S3: dropping
- * 240 -> 80 MHz cools the die about 2 C within one 500 ms tick, and going back up reheats it by the
- * same amount. A band narrower than that swing is self-sustaining - the throttle's own effect
- * carries the die back across the release threshold. The 10 C default clears it with room to spare.
+ * The gap must be wider than the temperature swing that the clock change *itself* causes. If not, the governor
+ * oscillates, also with correct hysteresis. On an ESP32-S3, a drop from 240 to 80 MHz cools the die about 2 C within
+ * one 500 ms tick. The change back up heats it by the same amount. A band narrower than that swing keeps itself in
+ * motion, because the effect of the throttle carries the die back across the release threshold. The 10 C default clears
+ * it with room to spare.
  */
 #ifndef PROTOCORE_POWER_TEMP_COOL_C
 #define PROTOCORE_POWER_TEMP_COOL_C 70
 #endif
 
-/** @brief How long (ms) to hold the floor clock after a brownout reset before ramping back up. */
+/** @brief How long (ms) to keep the floor clock after a brownout reset, before the clock goes back up. */
 #ifndef PROTOCORE_POWER_RECOVER_MS
 #define PROTOCORE_POWER_RECOVER_MS 10000
 #endif
@@ -1725,8 +1719,8 @@
 /**
  * @brief Consecutive I/O failures that declare a removable volume gone.
  *
- * Not 1: a single failed write is not proof a card left (a transient bus error, a full volume), and
- * tearing down a working mount over one error would be its own bug. Any success resets the run.
+ * Not 1. A single failed write is not proof that a card left, because a transient bus error or a full volume also fails
+ * a write. A teardown of a working mount for one error is a bug. Each success resets the run.
  */
 #ifndef PROTOCORE_HOTSWAP_FAIL_THRESHOLD
 #define PROTOCORE_HOTSWAP_FAIL_THRESHOLD 3
@@ -1738,15 +1732,16 @@
 #endif
 
 /**
- * @brief MTConnect rolling sample buffer sizing (PROTOCORE_ENABLE_MTCONNECT).
+ * @brief MTConnect sample ring size (PROTOCORE_ENABLE_MTCONNECT).
  *
- * The agent retains the most recent ::PROTOCORE_MTC_SAMPLE_BUFFER observations in a fixed ring so a
- * subscriber can replay them with the `sample` from/count long-poll cursor (MTC1.4 §6.7): a request
- * asks for observations starting at a sequence number, and the response header reports firstSequence /
- * lastSequence / nextSequence so the client knows what it received and where to resume. Each retained
- * observation stores its type / dataItemId / timestamp / value in fixed char fields; when the ring is
- * full the oldest is evicted and firstSequence advances. Zero-heap, compile-time sized; the buffer costs
- * ~PROTOCORE_MTC_SAMPLE_BUFFER * (48 + the four string caps) bytes only where a protocore_mtc_sample_buffer is used.
+ * The agent keeps the most recent ::PROTOCORE_MTC_SAMPLE_BUFFER observations in a fixed ring. Thus a subscriber can
+ * replay them with the `sample` from/count long-poll cursor (MTC1.4 §6.7). A request asks for observations from a
+ * sequence number. The response header reports firstSequence / lastSequence / nextSequence. Thus the client knows what
+ * it received, and where to continue.
+ *
+ * Each kept observation stores its type / dataItemId / timestamp / value in fixed char fields. When the ring is full,
+ * the oldest goes out, and firstSequence advances. Zero heap, and a compile-time size. The buffer costs
+ * ~PROTOCORE_MTC_SAMPLE_BUFFER * (48 + the four string caps) bytes, only where a protocore_mtc_sample_buffer is in use.
  */
 #ifndef PROTOCORE_MTC_SAMPLE_BUFFER
 #define PROTOCORE_MTC_SAMPLE_BUFFER 32 // observations retained for `sample` replay
@@ -1765,10 +1760,9 @@
 /**
  * @brief The bytes an MTConnect document runs out of: the running context and the observation ring.
  *
- * One retained observation is its four strings, its sequence and its category, and the slack covers
- * the padding the compiler puts between them plus the context in front of the ring. The exact layout
- * is mtconnect.c's, and that translation unit includes both and proves this covers it - the same
- * arrangement PROTOCORE_SSH_SLOT_BYTES has with the SSH offsets.
+ * One kept observation is its four strings, its sequence and its category. The slack covers the compiler padding
+ * between them, and the context in front of the ring. mtconnect.c owns the exact layout. That translation unit includes
+ * both, and proves that this covers it. PROTOCORE_SSH_SLOT_BYTES has the same arrangement with the SSH offsets.
  */
 #ifndef PROTOCORE_MTCONNECT_BORROW
 #define PROTOCORE_MTCONNECT_BORROW                                                                                     \
@@ -1777,19 +1771,12 @@
      128u)
 #endif
 
-// The agent is a gated module, so a build without it reserves nothing for the ring.
-#if PROTOCORE_ENABLE_MTCONNECT
-#define PROTOCORE_PLAINTEXT_WORK_MTCONNECT PROTOCORE_MTCONNECT_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_MTCONNECT 0
-#endif
-
 /**
  * @brief Largest G-code block (one line) the DNC decoder reassembles (PROTOCORE_ENABLE_DNC).
  *
- * A block longer than this overflows the decoder's fixed line buffer and is dropped whole
- * (::DNC_EV_OVERFLOW) rather than truncated. Sized for a normal G-code line; raise it only for
- * unusually long blocks (many parameters). Zero heap - this is the static per-decoder buffer.
+ * A block longer than this overflows the fixed line buffer of the decoder. The decoder drops the whole block
+ * (::DNC_EV_OVERFLOW), and does not truncate it. The size fits a normal G-code line. Raise it only for unusually long
+ * blocks (many parameters). Zero heap - this is the static per-decoder buffer.
  */
 #ifndef PROTOCORE_DNC_LINE_MAX
 #define PROTOCORE_DNC_LINE_MAX 128
@@ -1807,12 +1794,12 @@
 #endif
 
 /**
- * @brief Safety cap on how many times the DNC stream engine polls the reverse channel while paused
- *        by an XOFF, before giving up with an I/O error (PROTOCORE_ENABLE_DNC).
+ * @brief Safety cap on the polls of the reverse channel while an XOFF pauses the DNC stream engine. After the cap, the
+ *        engine stops with an I/O error (PROTOCORE_ENABLE_DNC).
  *
- * `dnc_stream` pauses on XOFF and polls `recv` for the XON that resumes it; a well-behaved transport
- * paces `recv` (blocks briefly when idle) so this cap is only a backstop against a `recv` that spins
- * returning no data forever. Raise it if a slow controller legitimately holds XOFF for a long time.
+ * `dnc_stream` pauses on XOFF, and polls `recv` for the XON that resumes it. A correct transport paces `recv`, and
+ * blocks for a short time when idle. Thus this cap is only a backstop against a `recv` that returns no data forever.
+ * Raise it if a slow controller legitimately holds XOFF for a long time.
  */
 #ifndef PROTOCORE_DNC_XOFF_MAX_POLLS
 #define PROTOCORE_DNC_XOFF_MAX_POLLS 200000
@@ -1826,10 +1813,10 @@
 /**
  * @brief Max write / read payload (bytes) per TRANSACTION frame (server/net/iface_bridge).
  *
- * Bounds the per-transaction stack scratch used to clock an SPI/I2C write-then-read, and rejects a frame
- * whose write_len or read_len exceeds it. Device-server transactions are small register accesses, so the
- * default is modest; a frame over the cap closes the connection (protocol error). Keep it comfortably
- * under the transport RX ring so a whole frame can buffer before it is parsed.
+ * Bounds the per-transaction stack scratch used to clock an SPI/I2C write-then-read, and rejects a frame whose
+ * write_len or read_len exceeds it. Device-server transactions are small register accesses. Thus the default is modest;
+ * a frame over the cap closes the connection (protocol error). Keep it well under the transport RX ring. Thus a whole
+ * frame can buffer before the parse.
  */
 #ifndef PROTOCORE_BRIDGE_TXN_MAX
 #define PROTOCORE_BRIDGE_TXN_MAX 256
@@ -1840,7 +1827,7 @@
 #define PROTOCORE_BRIDGE_STREAM_CHUNK 256
 #endif
 
-/** @brief Chunks a STREAM target moves per poll before yielding, bounding the UART drain loop. */
+/** @brief Chunks that a STREAM target moves on each poll before it yields. This bounds the UART drain loop. */
 #ifndef PROTOCORE_BRIDGE_MAX_DRAIN
 #define PROTOCORE_BRIDGE_MAX_DRAIN 8
 #endif
@@ -1855,7 +1842,7 @@
 #define PROTOCORE_NTRIP_MAX_ROVERS 4
 #endif
 
-// The base surveys in from the receiver's GGA fixes, so the NTRIP caster needs the NMEA 0183 codec.
+// The base surveys in from the receiver's GGA fixes. Thus the NTRIP caster needs the NMEA 0183 codec.
 #define PROTOCORE_ENABLE_NTRIP_CASTER_NEEDS_NMEA0183 PROTOCORE_ENABLE_NMEA0183
 #if PROTOCORE_ENABLE_NTRIP_CASTER && !PROTOCORE_ENABLE_NTRIP_CASTER_NEEDS_NMEA0183
 #error "ProtoCore: PROTOCORE_ENABLE_NTRIP_CASTER needs PROTOCORE_ENABLE_NMEA0183"
@@ -1877,21 +1864,21 @@
 #endif
 
 /**
- * @brief Per-direction relay buffer size (bytes) for server/net/relay (PROTOCORE_ENABLE_RELAY).
+ * @brief Per-direction buffer size (bytes) of the port forward in `server/net/relay` (PROTOCORE_ENABLE_RELAY).
  *
- * Each active relay holds two buffers of this size (one per direction) for bytes read from one peer
- * but not yet accepted by the other (backpressure carry). Larger buffers raise throughput per step
- * (fewer cross-thread Tcp.conn->send marshals per KB) at the cost of RAM per concurrent relay
- * (2 * PROTOCORE_RELAY_BUF * PROTOCORE_RELAY_MAX_CONNS bytes).
+ * Each active forward holds two buffers of this size, one for each direction. They hold the bytes from one peer that
+ * the other peer did not accept yet (backpressure carry). Larger buffers raise the throughput of each step, with
+ * fewer cross-thread Tcp.conn->send marshals for each KB. They cost RAM for each concurrent forward: 2 *
+ * PROTOCORE_RELAY_BUF * PROTOCORE_RELAY_MAX_CONNS bytes.
  */
 #ifndef PROTOCORE_RELAY_BUF
 #define PROTOCORE_RELAY_BUF 2048
 #endif
 
 /**
- * @brief Max protocore_relay_step passes per poll for the relay listener (PROTOCORE_ENABLE_RELAY).
+ * @brief Max protocore_relay_step passes on each poll of the forward listener (PROTOCORE_ENABLE_RELAY).
  *
- * One poll drains up to this many PROTOCORE_RELAY_BUF chunks per direction, so a single event forwards the
+ * One poll drains up to this many PROTOCORE_RELAY_BUF chunks per direction. Thus a single event forwards the
  * whole buffered origin RX ring (PROTOCORE_CLIENT_RX_BUF) instead of one chunk - the difference between a
  * ~0.4 Mbps and a multi-Mbps port-forward. Bounded so one busy bridge cannot starve the others.
  */
@@ -1900,7 +1887,7 @@
 #endif
 
 /**
- * @brief Max published relay ports (bind table size) for the relay listener (PROTOCORE_ENABLE_RELAY).
+ * @brief Max published forward ports (bind table size) of the forward listener (PROTOCORE_ENABLE_RELAY).
  *
  * Each protocore_relay_publish() call binds one listener port to one origin `host:port`. This caps how
  * many distinct ports the device can front at once.
@@ -1910,19 +1897,19 @@
 #endif
 
 /**
- * @brief Max concurrent relayed connections (bridge table size) for the relay listener
- *        (PROTOCORE_ENABLE_RELAY). Each holds a protocore_relay (two PROTOCORE_RELAY_BUF buffers) + an origin slot.
+ * @brief Max concurrent forward connections (bridge table size) of the forward listener (PROTOCORE_ENABLE_RELAY). Each
+ *        holds a `protocore_relay` (two PROTOCORE_RELAY_BUF buffers) + an origin connection.
  */
 #ifndef PROTOCORE_RELAY_MAX_CONNS
 #define PROTOCORE_RELAY_MAX_CONNS 4
 #endif
 
-/** @brief Max origin hostname length (bytes, incl. NUL) stored per published relay port. */
+/** @brief Max origin hostname length (bytes, incl. NUL) for each published forward port. */
 #ifndef PROTOCORE_RELAY_HOST_MAX
 #define PROTOCORE_RELAY_HOST_MAX 64
 #endif
 
-/** @brief Blocking connect timeout (ms) when the relay listener dials the origin on a new inbound. */
+/** @brief Connect timeout (ms) of the blocking dial to the origin, when the forward listener gets a new inbound. */
 #ifndef PROTOCORE_RELAY_CONNECT_MS
 #define PROTOCORE_RELAY_CONNECT_MS 5000
 #endif
@@ -1931,7 +1918,7 @@
  * @brief Suggested FTP control-command buffer size (PROTOCORE_ENABLE_FTP).
  *
  * A convenience cap for callers sizing the buffer they hand `protocore_ftp_build_command`; the builders
- * are all length-checked against the caller's `cap`, so this is only a sensible default. Large
+ * are all length-checked against the caller's `cap`. Thus this is only a sensible default. Large
  * enough for a RETR / STOR with a long path.
  */
 #ifndef PROTOCORE_FTP_CMD_MAX
@@ -1941,9 +1928,9 @@
 /**
  * @brief Control-reply accumulator for the FTP session driver (PROTOCORE_ENABLE_FTP_SESSION).
  *
- * services/ftp_session buffers a whole control reply here before parsing it. Multiline greetings
- * and FEAT listings are the large cases; a reply that will not fit is treated as malformed rather
- * than waited on forever.
+ * The module services/ftp_session buffers a whole control reply here, before the parse. Multiline greetings and FEAT
+ * lists are the large cases. The client treats a reply that does not fit as malformed, and does not wait for it
+ * forever.
  */
 #ifndef PROTOCORE_FTP_REPLY_BUF
 #define PROTOCORE_FTP_REPLY_BUF 512
@@ -1977,9 +1964,9 @@
 /** @brief Worst-case mesh request frame (bounded request-header snapshot for Vary matching). */
 #define PROTOCORE_EDGE_MESH_REQ_MAX (2 + 1 + 1 + 32 + 2 + PROTOCORE_EDGE_KEY_MAX + 2 + PROTOCORE_MESH_HDRS_MAX)
 
-/* A fetch slot reuses its origin buffer for the mesh query (the two phases never overlap),
- * so with the mesh on the buffer must also hold a mesh response. Deriving the floor here is
- * what makes PROTOCORE_ENABLE_EDGE_MESH work out of the box instead of failing to compile. */
+/* A fetch entry uses its origin buffer again for the mesh query, because the two phases never overlap. Thus, with the
+ * mesh on, the buffer must also hold a mesh response. This file derives the floor here. Thus PROTOCORE_ENABLE_EDGE_MESH
+ * works with no other change, and compiles. */
 #if PROTOCORE_ENABLE_EDGE_MESH
 #define PROTOCORE_EDGE_FETCH_BUF_MIN ((PROTOCORE_EDGE_MESH_RESP_MAX) > 2560 ? (PROTOCORE_EDGE_MESH_RESP_MAX) : 2560)
 #else
@@ -2030,17 +2017,17 @@
 #ifndef PROTOCORE_EDGE_DEFAULT_TTL_S
 #define PROTOCORE_EDGE_DEFAULT_TTL_S 60 // fallback freshness when no directive and no wall clock
 #endif
-// L2 (SD) tier: when PROTOCORE_ENABLE_DBM is also set, the edge cache spills evicted entries to a dbm store
-// (edge_cache_sd) so the cached set survives a reboot. Each entry serializes to ~ its body plus ~470 B of
-// response metadata; for a full-body spill, PROTOCORE_DBM_VAL_MAX must be >= that size (>= PROTOCORE_EDGE_BODY_MAX
-// + ~470). Entries that do not fit simply stay L1-only, so a small PROTOCORE_DBM_VAL_MAX is safe but persists
-// less. The L2 key is the 32-byte cache-key digest, so PROTOCORE_DBM_KEY_MAX must be >= 32 (its default).
+// L2 (SD) tier: with PROTOCORE_ENABLE_DBM also on, the edge cache spills evicted entries to a dbm store
+// (edge_cache_sd). Thus the cached set survives a reboot. Each entry serializes to ~ its body plus ~470 B of response
+// metadata; for a full-body spill, PROTOCORE_DBM_VAL_MAX must be >= that size (>= PROTOCORE_EDGE_BODY_MAX
+// + ~470). Entries that do not fit simply stay L1-only. Thus a small PROTOCORE_DBM_VAL_MAX is safe but persists
+// less. The L2 key is the 32-byte cache-key digest. Thus PROTOCORE_DBM_KEY_MAX must be >= 32 (its default).
 
 /**
  * @brief SMB2 client work-buffer size (bytes) for smb_client's request/response framing.
  *
  * Two buffers of this size live on the stack during a call, plus a few half-size scratch buffers for
- * the NTLM auth tokens, so the engine needs roughly 4x this in stack. 1024 covers the NEGOTIATE ->
+ * the NTLM auth tokens. Thus the engine needs roughly 4x this in stack. 1024 covers the NEGOTIATE ->
  * SESSION_SETUP -> TREE_CONNECT -> CREATE handshake; raise it if a server's SPNEGO/target-info token
  * or your share path is unusually large.
  */
@@ -2049,10 +2036,10 @@
 #endif
 
 /**
- * @brief Chunk the core-dump image is streamed out of flash in (PROTOCORE_EXC_COREDUMP_CHUNK).
+ * @brief Chunk size of the core-dump stream out of flash (PROTOCORE_EXC_COREDUMP_CHUNK).
  *
  * protocore_exc_coredump_save() copies the partition to a file this many bytes at a time from a stack
- * buffer, so a dump of any size costs no heap and never has to fit RAM.
+ * buffer. Thus a dump of any size costs no heap and never has to fit RAM.
  */
 #ifndef PROTOCORE_EXC_COREDUMP_CHUNK
 #define PROTOCORE_EXC_COREDUMP_CHUNK 512
@@ -2066,10 +2053,10 @@
 #endif
 
 /**
- * @brief Buffer the precache manifest JSON is built into (PROTOCORE_DELIVERY_MANIFEST_BUF).
+ * @brief Buffer for the build of the precache manifest JSON (PROTOCORE_DELIVERY_MANIFEST_BUF).
  *
  * Must hold `{"version":"..","precache":[..]}` for PROTOCORE_DELIVERY_PRECACHE_MAX paths; the manifest
- * route answers 500 rather than truncating if it does not fit.
+ * route answers 500 and not truncating if it does not fit.
  */
 #ifndef PROTOCORE_DELIVERY_MANIFEST_BUF
 #define PROTOCORE_DELIVERY_MANIFEST_BUF 512
@@ -2095,8 +2082,8 @@
 #define PROTOCORE_LDC1614_I2C_ADDR 0x2A
 #endif
 
-/** @brief I2C address of the VL53L0X. DS11555 gives the device address as 0x52, which is the 8-bit
- *         form with the R/W bit in it. On a 7-bit API that is 0x29. */
+/** @brief I2C address of the VL53L0X. DS11555 gives the device address as 0x52, the 8-bit form with
+ *         the R/W bit in it. On a 7-bit API that is 0x29. */
 #ifndef PROTOCORE_VL53L0X_I2C_ADDR
 #define PROTOCORE_VL53L0X_I2C_ADDR 0x29
 #endif
@@ -2106,7 +2093,7 @@
 #define PROTOCORE_LOG_LINES 32
 #endif
 
-/** @brief Maximum length of one stored log line (bytes, including null). */
+/** @brief Maximum length of one stored log line (bytes, with the null). */
 #ifndef PROTOCORE_LOG_LINE_LEN
 #define PROTOCORE_LOG_LINE_LEN 96
 #endif
@@ -2114,9 +2101,9 @@
 /**
  * @brief Compile-time severity floor for the PROTOCORE_LOG* macros (shared/log/log.h).
  *
- * The values are ordered low -> high and match protocore_log_level's, so a level is usable both in the
- * preprocessor (which cannot see a constexpr) and as the runtime argument. PROTOCORE_NONE sits above ERROR
- * so that the default discards everything.
+ * The values go from low to high, and match those of protocore_log_level. Thus a level is usable both in the
+ * preprocessor (which cannot see a constexpr) and as the runtime argument. PROTOCORE_NONE sits above ERROR so that the
+ * default discards everything.
  */
 #define PROTOCORE_LOG_LEVEL_DEBUG 0
 #define PROTOCORE_LOG_LEVEL_INFO 1
@@ -2127,10 +2114,10 @@
 /**
  * @brief Lowest severity the PROTOCORE_LOG* macros emit code for.
  *
- * A call below this floor is discarded by the preprocessor: no call, no formatting, and no format
- * string left in flash, because the discarded form only names its arguments inside `sizeof` - an
- * unevaluated context that still type-checks them. So instrumentation can be left in the source
- * permanently and costs exactly nothing in a build that does not want it, which is the point.
+ * The preprocessor discards a call below this floor. The build then has no call and no format work. Flash also has no
+ * format string. The discarded form names its arguments only inside `sizeof`, an unevaluated context that still checks
+ * their types. Thus instrumentation can stay in the source permanently, and it costs nothing in a build that does not
+ * want it.
  *
  * Defaults to PROTOCORE_NONE: opt in per build (e.g. -DPROTOCORE_LOG_LEVEL=PROTOCORE_LOG_LEVEL_WARN).
  */
@@ -2155,11 +2142,10 @@
 
 /** @brief DNS resolve timeout in milliseconds. */
 /**
- * @brief Nameserver the portable resolver asks when nothing told it otherwise.
+ * @brief Nameserver the portable resolver asks when the stack holds none.
  *
- * The vendor backend takes its servers from the stack (DHCP), so this is the portable one's only
- * starting point. A device that learns a server from DHCP or provisioning should hand it over with
- * Resolver.server.ip + Resolver.set_server rather than query this one.
+ * The stack holds the first server of each DHCPACK (RFC 2132 sec 3.8), and the last address that Resolver.server.ip
+ * and Resolver.set_server gave. The resolver asks this one only before either of them.
  */
 #ifndef PROTOCORE_DNS_SERVER
 #define PROTOCORE_DNS_SERVER "9.9.9.9"
@@ -2204,16 +2190,16 @@
 #define PROTOCORE_EM77_NS 1
 #endif
 
-// The RX-ring feature floors (streaming needs a full TCP window, SSH/TLS a full first flight) are
-// resolved by derived_sizing.h, included at the end of this file once every feature
-// flag is known - that is the sizing layer's job, not this file's.
+// The header derived_sizing.h sets the RX-ring feature floors: a stream needs a full TCP window, and SSH/TLS a full
+// first flight. The header protocore_config.h includes it after this file, when each feature flag has its value. That
+// is the job of the size layer, and not of this file.
 
 /** @brief Maximum formatted syslog datagram length in bytes (RFC 5424 line). */
 #ifndef PROTOCORE_SYSLOG_MSG_MAX
 #define PROTOCORE_SYSLOG_MSG_MAX 256
 #endif
 
-/** @brief Maximum syslog HOSTNAME / APP-NAME field length (including NUL). */
+/** @brief Maximum syslog HOSTNAME / APP-NAME field length (with the NUL). */
 #ifndef PROTOCORE_SYSLOG_FIELD_MAX
 #define PROTOCORE_SYSLOG_FIELD_MAX 32
 #endif
@@ -2249,7 +2235,7 @@
 #define PROTOCORE_SMTP_MSG_MAX 2048
 #endif
 
-/** @brief Max size of one (possibly multi-line) server reply held while parsing, bytes. */
+/** @brief Max size of one server reply, which can have more than one line, during the parse, in bytes. */
 #ifndef PROTOCORE_SMTP_REPLY_MAX
 #define PROTOCORE_SMTP_REPLY_MAX 512
 #endif
@@ -2259,29 +2245,29 @@
 #define PROTOCORE_SMTP_TIMEOUT_MS 10000
 #endif
 
-/** @brief Ciphertext receive-ring size for SMTPS, bytes (only used when the message is TLS). */
+/** @brief Ciphertext receive ring size for SMTPS, in bytes, only for a TLS message. */
 #ifndef PROTOCORE_SMTP_CT_BUF_SIZE
 #define PROTOCORE_SMTP_CT_BUF_SIZE 4096
 #endif
 
 /**
- * @brief MQTT packet buffer size in bytes (bounds one outgoing/incoming packet).
+ * @brief MQTT packet buffer size in bytes (bounds one outbound or inbound packet).
  *
- * The client borrows twice this from the secure pool's persistent end and splits it: one half is
- * the payload the codec assembles into and the receive reassembly, the other is the wire. Must hold
- * the largest CONNECT/PUBLISH the client sends and the largest incoming PUBLISH it accepts
- * (topic + payload + a few header bytes). Larger incoming packets are dropped.
+ * The client borrows two times this from the persistent end of the secure pool, and splits it. One half is the payload
+ * of the codec and the receive reassembly. The other half is the wire. It must hold the largest CONNECT/PUBLISH that
+ * the client sends. It must also hold the largest inbound PUBLISH that it accepts (topic + payload + a few header
+ * bytes). The client drops a larger inbound packet.
  */
 #ifndef PROTOCORE_MQTT_BUF_SIZE
 #define PROTOCORE_MQTT_BUF_SIZE 1024
 #endif
 
 /**
- * @brief What the whole MQTT connect is given, in milliseconds.
+ * @brief The time for the whole MQTT connect, in milliseconds.
  *
- * Covers the transport coming up, the TLS handshake for mqtts, and the CONNACK: Mqtt.connect
- * returns immediately and Mqtt.loop gives the Network Connection up once this passes. One budget
- * rather than one per stage, because a Server slow in any of them is slow to the caller either way.
+ * Covers the transport start, the TLS handshake for mqtts, and the CONNACK. Mqtt.connect returns immediately, and
+ * Mqtt.loop stops the Network Connection after this time. One budget and not one per stage, because a Server slow in
+ * any of them is slow to the caller either way.
  */
 #ifndef PROTOCORE_MQTT_CONNECT_MS
 #define PROTOCORE_MQTT_CONNECT_MS 8000
@@ -2292,23 +2278,23 @@
 #define PROTOCORE_MQTT_KEEPALIVE_S 30
 #endif
 
-/** @brief Ciphertext receive-ring size for MQTTS (draining ring; must exceed one TCP_MSS). */
+/** @brief Ciphertext receive ring size for MQTTS. The ring drains, and must be larger than one TCP_MSS. */
 #ifndef PROTOCORE_MQTT_CT_BUF_SIZE
 #define PROTOCORE_MQTT_CT_BUF_SIZE 4096
 #endif
 
-/** @brief Maximum inbound MQTT topic length (including NUL) delivered to the callback. */
+/** @brief Maximum inbound MQTT topic length (with the NUL) for the callback. */
 #ifndef PROTOCORE_MQTT_MAX_TOPIC
 #define PROTOCORE_MQTT_MAX_TOPIC 128
 #endif
 
 /**
- * @brief Outbound QoS 1/2 in-flight slots (unacknowledged exchanges awaiting their acknowledgement).
+ * @brief Outbound QoS 1/2 in-flight entries: exchanges that wait for their acknowledgement.
  *
- * A slot records the packet identifier, how far the exchange has got and when it was last sent - not
- * the packet, which stays in the client's wire buffer where a retransmit marks DUP and rewinds the
- * worker to the start of it. A publish is refused when all slots are busy. Each slot costs a
- * handful of bytes.
+ * An entry records the packet identifier, the progress of the exchange, and the time of the last send. It does not hold
+ * the packet. The packet stays in the wire buffer of the client. There, a retransmit marks DUP, and moves the worker
+ * back to the start of the packet. The client refuses a publish when all entries are busy. Each entry costs a few
+ * bytes.
  */
 #ifndef PROTOCORE_MQTT_MAX_INFLIGHT
 #define PROTOCORE_MQTT_MAX_INFLIGHT 4
@@ -2319,7 +2305,7 @@
 #define PROTOCORE_MQTT_RETRANSMIT_MS 5000
 #endif
 
-/** @brief Inbound QoS 2 packet-id de-duplication ring depth (PUBREC-acknowledged, awaiting PUBREL). */
+/** @brief Inbound QoS 2 packet-id de-duplication ring depth: PUBREC sent, and the wait for PUBREL. */
 #ifndef PROTOCORE_MQTT_RX_QOS2_SLOTS
 #define PROTOCORE_MQTT_RX_QOS2_SLOTS 8
 #endif
@@ -2329,15 +2315,13 @@
 #define PROTOCORE_WS_CLIENT_BUF_SIZE 1024
 #endif
 
-/** @brief Ciphertext receive-ring size for wss:// (draining ring; must exceed one TCP_MSS). */
+/** @brief Ciphertext receive ring size for wss://. The ring drains, and must be larger than one TCP_MSS. */
 #ifndef PROTOCORE_WS_CLIENT_CT_BUF_SIZE
 #define PROTOCORE_WS_CLIENT_CT_BUF_SIZE 4096
 #endif
 
-// Everything that dials out goes through the one TCP client rather than carrying a private
-// copy of the connect-and-drain pattern, so each of these needs it compiled in. This was an
-// OR-list that set PROTOCORE_NEED_CLIENT, and a feature missing from the list got a stub
-// whose open() returns -1 - a build that compiled, linked, and never connected.
+// Each feature that dials out goes through the single TCP client, and has no private copy of the connect-and-drain
+// pattern. Thus each of these features needs that client in the build.
 
 #define PROTOCORE_ENABLE_HTTP_CLIENT_NEEDS_TCP_CLIENT PROTOCORE_ENABLE_TCP_CLIENT
 #if PROTOCORE_ENABLE_HTTP_CLIENT && !PROTOCORE_ENABLE_HTTP_CLIENT_NEEDS_TCP_CLIENT
@@ -2384,11 +2368,11 @@
 #error "ProtoCore: PROTOCORE_ENABLE_SSH_CLIENT needs PROTOCORE_ENABLE_TCP_CLIENT"
 #endif
 
-// The client dials by name, so it needs the resolver: one owner of the hostname marshal
+// The client dials by name. Thus it needs the resolver: one owner of the hostname marshal
 // instead of a private copy per client.
 
-// SSH port forwarding dials the forwarded destination, so it is on the same list. Spelled without
-// the ENABLE_ infix, which is why it is stated here rather than generated with the rest.
+// The SSH port forward dials the forwarded destination. Thus it is on the same list. Its flag has no ENABLE_ infix.
+// Thus this file states it here, and the generator does not make it with the rest.
 #define PROTOCORE_SSH_PORT_FORWARD_NEEDS_TCP_CLIENT PROTOCORE_ENABLE_TCP_CLIENT
 #if PROTOCORE_SSH_PORT_FORWARD && !PROTOCORE_SSH_PORT_FORWARD_NEEDS_TCP_CLIENT
 #error "ProtoCore: PROTOCORE_SSH_PORT_FORWARD needs PROTOCORE_ENABLE_TCP_CLIENT"
@@ -2399,10 +2383,8 @@
 #error "ProtoCore: PROTOCORE_ENABLE_TCP_CLIENT needs PROTOCORE_ENABLE_DNS_RESOLVER"
 #endif
 
-// The datagram transport's rings only move when Session.tick() drains them, so a feature that
-// binds a UDP port or sends a datagram needs the transport in the image. This was an OR-list
-// that set PROTOCORE_NEED_UDP, and a feature missing from it filled its rings and stopped,
-// with nothing on the wire.
+// The rings of the datagram transport move only when Session.tick() drains them. Thus a feature that binds a UDP port
+// or sends a datagram needs the transport in the image.
 
 #define PROTOCORE_ENABLE_COAP_NEEDS_UDP PROTOCORE_ENABLE_UDP
 #if PROTOCORE_ENABLE_COAP && !PROTOCORE_ENABLE_COAP_NEEDS_UDP
@@ -2485,8 +2467,8 @@
 // Full Authorization-header capture (internal)
 // ---------------------------------------------------------------------------
 // Digest auth and JWT bearer tokens both carry an Authorization value far longer
-// than MAX_VAL_LEN, so the parser captures the whole header into a dedicated
-// per-request buffer (HttpReq::authorization) when either feature is enabled.
+// than MAX_VAL_LEN. Thus the parser captures the whole header into a dedicated
+// per-request buffer (HttpReq::authorization) when one of the two features is on.
 
 /** @brief True when the parser must capture the full Authorization header value. */
 #if PROTOCORE_ENABLE_AUTH || PROTOCORE_ENABLE_JWT || PROTOCORE_ENABLE_OIDC
@@ -2518,22 +2500,21 @@
     (PROTOCORE_AUTH_HDR_CAP_OIDC > PROTOCORE_AUTH_HDR_CAP_M1 ? PROTOCORE_AUTH_HDR_CAP_OIDC : PROTOCORE_AUTH_HDR_CAP_M1)
 
 /**
- * @brief Stack scratch for protocore_web_terminal_println() line building.
+ * @brief Stack scratch for the line build of protocore_web_terminal_println().
  *
- * One formatted terminal line must fit in this many bytes (longer is truncated).
- * Allocated on the stack only during the call - no persistent RAM cost.
+ * One formatted terminal line must fit in this many bytes, and the call truncates a longer line. It is on the stack
+ * only during the call, and has no persistent RAM cost.
  */
 #ifndef TERM_TX_BUF_SIZE
 #define TERM_TX_BUF_SIZE 256
 #endif
 
 /**
- * @brief Maximum requests served on one keep-alive connection before it is closed.
+ * @brief Maximum requests on one keep-alive connection, before the server closes it.
  *
- * A fairness bound so a single client cannot hold a connection slot
- * indefinitely with a steady request stream. After this many responses the
- * server emits `Connection: close` and drops the link; the client simply
- * reconnects. Only meaningful when PROTOCORE_ENABLE_KEEPALIVE is set.
+ * A fairness bound. Thus a single client cannot keep a connection forever with a steady request stream. After this many
+ * responses, the server sends `Connection: close`, and drops the link. The client then connects again. It has an effect
+ * only with PROTOCORE_ENABLE_KEEPALIVE on.
  */
 #ifndef PROTOCORE_KEEPALIVE_MAX_REQUESTS
 #define PROTOCORE_KEEPALIVE_MAX_REQUESTS 100
@@ -2554,9 +2535,10 @@
 #endif
 
 /**
- * @brief Largest HTTP/2 frame we accept, in bytes (advertised as SETTINGS_MAX_FRAME_SIZE). RFC
- * 9113 requires accepting at least 16384; a whole frame is buffered for reassembly, so this
- * (plus the HPACK table) sets the per-HTTP/2-connection RAM. Range: [16384, 16777215].
+ * @brief Largest HTTP/2 frame that the server accepts, in bytes (advertised as
+ * SETTINGS_MAX_FRAME_SIZE). RFC 9113 requires a server to accept at least 16384. The server buffers a
+ * whole frame for reassembly. Thus this, with the HPACK table, sets the RAM of each HTTP/2
+ * connection. Range: [16384, 16777215].
  */
 #ifndef PROTOCORE_H2_MAX_FRAME
 #define PROTOCORE_H2_MAX_FRAME 16384
@@ -2570,7 +2552,7 @@
 /**
  * @brief Header-block reassembly buffer for HTTP/2 requests that span HEADERS + CONTINUATION
  * frames (a single END_HEADERS frame decodes in place and needs no copy). Caps the compressed
- * request-header size; a larger block is rejected (RFC 9113 sec 6.10).
+ * request-header size. The server rejects a larger block (RFC 9113 sec 6.10).
  */
 #ifndef PROTOCORE_H2_HDR_BLOCK
 #define PROTOCORE_H2_HDR_BLOCK 4096
@@ -2579,9 +2561,8 @@
 /**
  * @brief CONTINUATION frames one header block may span (RFC 9113 sec 6.10).
  *
- * PROTOCORE_H2_HDR_BLOCK bounds the bytes a block may carry, but an empty CONTINUATION adds no bytes, so
- * a peer can send them without end and never reach that bound. This bounds the frame count as
- * well, which is what makes the block terminate.
+ * PROTOCORE_H2_HDR_BLOCK bounds the bytes of a block, but an empty CONTINUATION adds no bytes. Thus a peer can send
+ * them without end, and never get to that bound. This also bounds the frame count. Thus each block ends.
  */
 #ifndef PROTOCORE_H2_MAX_CONTINUATION
 #define PROTOCORE_H2_MAX_CONTINUATION 8
@@ -2591,9 +2572,9 @@
  * @brief Largest datagram a DTLS handshake flight will put on the wire, before a connection
  * overrides it (RFC 9147 sec 4.3).
  *
- * A handshake message longer than this is split across fragments that each fit one datagram. The
- * default is the IPv6 minimum MTU less the worst-case IPv6 and UDP headers, which no path is
- * allowed to be smaller than; a connection that knows its own path sets DtlsServerConfig::pmtu.
+ * The server splits a handshake message longer than this into fragments, and each fragment fits one datagram. The
+ * default is the IPv6 minimum MTU less the worst-case IPv6 and UDP headers. No path can be smaller than that. A
+ * connection that knows its own path sets DtlsServerConfig::pmtu.
  */
 #ifndef PROTOCORE_DTLS_PMTU_DEFAULT
 #define PROTOCORE_DTLS_PMTU_DEFAULT 1232
@@ -2602,7 +2583,7 @@
 /**
  * @brief Place the HTTP/2 connection-engine pool in external PSRAM (ESP32).
  *
- * Each HTTP/2 connection needs a ~28 KB engine, so the pool (MAX_CONNS of them) does not fit the
+ * Each HTTP/2 connection needs a ~28 KB engine. Thus the pool (MAX_CONNS of them) does not fit the
  * ~122 KB internal DRAM alongside a TLS server - HTTP/2 therefore requires PSRAM. Set this to 1
  * on a PSRAM board (S3 / P4 / WROVER) to move the pool to external RAM via `EXT_RAM_BSS_ATTR`.
  * Like PROTOCORE_TLS_ARENA_IN_PSRAM it needs a framework built with
@@ -2613,16 +2594,29 @@
 #define PROTOCORE_H2_POOL_IN_PSRAM 0
 #endif
 
-// Internal request-dispatch slots appended to the connection pool for non-TCP transports.
-// HTTP/3 runs over QUIC/UDP and has no accept-time TCP slot. But it reuses the same request
-// pipeline (match_and_execute + send), which is indexed by a connection-pool slot. One reserved
-// slot at index MAX_CONNS lets an HTTP/3 request run through that pipeline. The TCP accept path only
-// ever scans [0, MAX_CONNS), and this slot is driven synchronously by the HTTP/3 poll on the worker
-// thread, so there is no accept race. CONN_POOL_SLOTS sizes conn_pool / http_pool / the per-slot
-// response-header buffer; every TCP loop still bounds itself with MAX_CONNS.
+/**
+ * @brief Place the span of the outbound TCP client pool in external PSRAM (ESP32).
+ *
+ * The span holds the receive ring of each client slot. A build that opens client connections seldom, as a port
+ * forward does, can give the internal DRAM to the hot pools. The span is then a ParsMemoriaeExternum of MMgr, which
+ * needs MMGR_ENABLE_EXTRAM=1 and MMGR_EXTRAM_ATTR=EXT_RAM_BSS_ATTR. It also needs a framework built with
+ * `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y` (tools/psram/README.md), which client.c checks.
+ */
+#ifndef PROTOCORE_TCP_CLIENT_IN_PSRAM
+#define PROTOCORE_TCP_CLIENT_IN_PSRAM 0
+#endif
+
+// Internal request-dispatch entries after the connection pool, for transports that are not TCP. HTTP/3 runs over
+// QUIC/UDP, and has no TCP connection from an accept. But it uses the same request pipeline (match_and_execute + send),
+// and a connection-pool index addresses that pipeline. One reserved entry at index MAX_CONNS lets an HTTP/3 request run
+// through that pipeline.
+//
+// The TCP accept path only scans [0, MAX_CONNS). The HTTP/3 poll on the worker thread drives this entry synchronously.
+// Thus there is no accept race. CONN_POOL_SLOTS sets the size of conn_pool, http_pool and the response-header buffer of
+// each entry. Each TCP loop still bounds itself with MAX_CONNS.
 #if PROTOCORE_ENABLE_HTTP3
 #define PROTOCORE_INTERNAL_SLOTS 1
-#define PROTOCORE_H3_DISPATCH_SLOT MAX_CONNS ///< reserved conn-pool slot an HTTP/3 request dispatches through
+#define PROTOCORE_H3_DISPATCH_SLOT MAX_CONNS ///< reserved conn-pool entry for the dispatch of an HTTP/3 request
 #else
 #define PROTOCORE_INTERNAL_SLOTS 0
 #endif
@@ -2636,10 +2630,10 @@
 /**
  * @brief Maximum bytes of one QUIC/TLS handshake CRYPTO flight (RFC 9001).
  *
- * The server's second flight - EncryptedExtensions + Certificate + CertificateVerify + Finished -
- * is assembled whole before it is fragmented into CRYPTO frames across Handshake packets. The
- * Certificate (a DER X.509 chain) dominates the size, so this bounds the certificate the server can
- * present. The default fits a single Ed25519 leaf certificate comfortably; raise it for a chain.
+ * The server assembles its whole second flight, EncryptedExtensions + Certificate + CertificateVerify + Finished. It
+ * then splits it into CRYPTO frames across Handshake packets. The Certificate (a DER X.509 chain) dominates the size.
+ * Thus this bounds the certificate the server can present. The default fits a single Ed25519 leaf certificate
+ * comfortably; raise it for a chain.
  */
 #ifndef PROTOCORE_H3_CRYPTO_BUF
 #define PROTOCORE_H3_CRYPTO_BUF 2048
@@ -2648,9 +2642,9 @@
 /**
  * @brief Maximum concurrent request streams per HTTP/3 connection.
  *
- * Bounds the per-connection QUIC stream table (client-initiated bidirectional request streams plus
- * the handful of unidirectional control / QPACK streams). Each slot is small; 8 matches the HTTP/2
- * default (PROTOCORE_H2_MAX_STREAMS).
+ * Bounds the per-connection QUIC stream table (client-initiated bidirectional request streams plus the handful of
+ * unidirectional control / QPACK streams). Each entry is small, and 8 matches the HTTP/2 default
+ * (PROTOCORE_H2_MAX_STREAMS).
  */
 #ifndef PROTOCORE_H3_MAX_STREAMS
 #define PROTOCORE_H3_MAX_STREAMS 8
@@ -2672,7 +2666,7 @@
 #endif
 
 // What one HTTP/3 request stream holds: the frames it reassembles and the three pseudo-headers it
-// captures out of them. Every one is a power of two, so a stream reaches its own bytes with a shift.
+// captures out of them. Every one is a power of two. Thus a stream reaches its own bytes with a shift.
 #ifndef PROTOCORE_H3_STREAM_BUF
 #define PROTOCORE_H3_STREAM_BUF 2048 ///< per-request-stream reassembly buffer (HEADERS + DATA)
 #endif
@@ -2685,8 +2679,8 @@
 #ifndef PROTOCORE_H3_METHOD_LEN
 #define PROTOCORE_H3_METHOD_LEN 16 ///< captured :method length cap
 #endif
-// What QPACK decodes a field section through, and what a response field section is encoded into.
-// Both are taken from the plaintext pool's transient end while one call runs.
+// The decode buffer of a QPACK field section, and the encode buffer of a response field section. Both come from the
+// transient end of the plaintext pool while one call runs.
 #ifndef PROTOCORE_H3_QPACK_SCRATCH
 #define PROTOCORE_H3_QPACK_SCRATCH 512
 #endif
@@ -2694,7 +2688,7 @@
 #define PROTOCORE_H3_QPACK_BLOCK 256
 #endif
 // What the QUIC transport under HTTP/3 holds per connection: the bytes owed to each stream, and the
-// in-order CRYPTO window per packet-number space. Both are powers of two, so a stream and a space
+// in-order CRYPTO window per packet-number space. Both are powers of two. Thus a stream and a space
 // reach their own bytes with a shift.
 #ifndef PROTOCORE_QUIC_STREAM_TX
 #define PROTOCORE_QUIC_STREAM_TX 2048 ///< per-stream outbound buffer (drained into STREAM frames)
@@ -2709,11 +2703,10 @@
 /**
  * @brief Enforce the RFC 7230 §5.4 Host-header requirement (default on).
  *
- * When 1, an HTTP/1.1 request that lacks a Host header - or carries more than
- * one - is rejected with 400 Bad Request. When 0, the Host header is not
- * required (useful for constrained clients or test harnesses that feed bare
- * request lines). The multiple-Host rule and Content-Length validation are
- * always active regardless of this flag.
+ * When 1, the server rejects an HTTP/1.1 request with no Host header, or with more than one, with 400 Bad Request. When
+ * 0, the server does not require the Host header. That is useful for constrained clients, or for test harnesses that
+ * send bare request lines. The multiple-Host rule and the Content-Length validation always apply, for each value of
+ * this flag.
  */
 #ifndef PROTOCORE_ENFORCE_HOST_HEADER
 #define PROTOCORE_ENFORCE_HOST_HEADER 1
@@ -2722,10 +2715,9 @@
 /**
  * @brief Allow SSH password authentication (default on).
  *
- * Set to 0 to harden the SSH server to publickey-only authentication
- * (RFC 4252 §7): the "password" method is then refused outright and is not
- * advertised in the USERAUTH_FAILURE method list. Publickey auth is always
- * available regardless of this flag.
+ * Set to 0 to limit the SSH server to publickey authentication (RFC 4252 §7). The server then refuses the "password"
+ * method, and does not put it in the USERAUTH_FAILURE method list. Publickey auth is always available, for each value
+ * of this flag.
  */
 #ifndef PROTOCORE_SSH_ALLOW_PASSWORD
 #define PROTOCORE_SSH_ALLOW_PASSWORD 1
@@ -2743,14 +2735,14 @@
 #define SSH_MAX_AUTH_ATTEMPTS 6
 #endif
 
-// Minimum spacing between password-change attempts (RFC 4252 sec 8). A change runs the caller's
-// storage write, so a request inside this window is answered as a failure (busy) rather than run.
+// Minimum spacing between password-change attempts (RFC 4252 sec 8). A change runs the caller's storage write. Thus the
+// server answers a request inside this window as a failure (busy), and does not run it.
 #ifndef PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS
 #define PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS 60000u
 #endif
 
 /**
- * @brief Where the SSH RSA host private key is stored: the NVS namespace and the item in it.
+ * @brief The storage place of the SSH RSA host private key: the NVS namespace and the item in it.
  *
  * The server reads a DER-encoded PKCS#1/PKCS#8 blob from here at startup. Provisioning writes it
  * once per device (docs/SSH.md). Both names are within the 15-character NVS limit.
@@ -2774,9 +2766,8 @@
 /**
  * @brief Maximum simultaneously bound UDP ports (transport-layer UDP service).
  *
- * Sizes the fixed pool in udp.cpp. One slot per bound port, e.g. SNMP
- * (:161) and the captive-portal DNS responder (:53). Costs only a few pointers
- * of BSS each.
+ * Sets the size of the fixed pool in udp.cpp. One entry for each bound port, e.g. SNMP (:161) and the captive-portal
+ * DNS responder (:53). Costs only a few pointers of BSS each.
  */
 #ifndef PROTOCORE_MAX_UDP_LISTENERS
 #define PROTOCORE_MAX_UDP_LISTENERS 2
@@ -2785,21 +2776,20 @@
 /**
  * @brief Largest UDP datagram a bound port accepts, in bytes.
  *
- * Bounds one datagram, both directions: a longer inbound datagram is truncated to this at the
- * receive trampoline, and a longer send is refused. Sizes the per-slot staging buffer the drain
- * hands the handler. Must hold the largest datagram any UDP service expects (SNMP messages are the
- * largest user).
+ * Bounds one datagram, in both directions. The receive trampoline truncates a longer inbound datagram to this size, and
+ * the transport refuses a longer send. It sets the size of the staging buffer of each entry, which the drain gives to
+ * the handler. Must hold the largest datagram any UDP service expects (SNMP messages are the largest user).
  */
 #ifndef PROTOCORE_UDP_RX_BUF_SIZE
 #define PROTOCORE_UDP_RX_BUF_SIZE 1472
 #endif
 
 /**
- * @brief Per-slot UDP receive ring, in bytes.
+ * @brief UDP receive ring of each port, in bytes.
  *
- * Backs one bound port's receive ring. The stack's trampoline frames each datagram into it and the
- * drain reads them out, so this is how many bytes of datagram, plus a header each, may wait between
- * two poll() calls. A datagram that does not fit the free space is dropped.
+ * Backs one bound port's receive ring. The stack's trampoline frames each datagram into it and the drain reads them
+ * out. Thus this is how many bytes of datagram, plus a header each, may wait between two poll() calls. The trampoline
+ * drops a datagram that does not fit the free space.
  */
 #ifndef PROTOCORE_UDP_RX_RING
 #define PROTOCORE_UDP_RX_RING 2048
@@ -2857,7 +2847,7 @@
 #define PROTOCORE_AUTH_LOCKOUT_SLOTS 16
 #endif
 
-/** @brief Consecutive failed auths from one IP before it is locked out. */
+/** @brief Consecutive failed auths from one IP before the server locks it out. */
 #ifndef PROTOCORE_AUTH_LOCKOUT_THRESHOLD
 #define PROTOCORE_AUTH_LOCKOUT_THRESHOLD 5
 #endif
@@ -2900,33 +2890,34 @@
 #endif
 
 /**
- * @brief One connection's whole span: the wire, the session, the exchange, the packet and the rx
- *        regions end to end, which ssh.c hands out one slot at a time.
+ * @brief The whole span of one connection: the wire, the session, the exchange, the packet and the rx regions, end to
+ *        end. The file ssh.c gives out one such span at a time.
  *
- * Stated here as a number because the offsets that sum to it are built in
- * network_drivers/presentation/ssh/common.h, which this file cannot see. common.h is the translation
- * unit that includes both, so it is where this is proved against the real SSH_SLOT_BORROW - the same
- * arrangement PROTOCORE_SSH_CPUB_MAX has with the PQC key sizes.
+ * This file states it as a number. The offsets that give the sum are in network_drivers/presentation/ssh/common.h, and
+ * this file cannot see them. common.h includes both. Thus common.h proves this against the real SSH_SLOT_BORROW.
+ * PROTOCORE_SSH_CPUB_MAX has the same arrangement with the PQC key sizes.
  */
 #ifndef PROTOCORE_SSH_SLOT_BYTES
 #define PROTOCORE_SSH_SLOT_BYTES 20096u
 #endif
 
-/** @brief Every slot's span together: the bytes ssh.c takes from the secure pool. */
+/**
+ * @brief The context of ssh.c: the base of the span of each connection. Each span has a cellblock of its own, of
+ *        PROTOCORE_SSH_SLOT_BYTES.
+ */
 #ifndef PROTOCORE_SSH_BORROW
-#define PROTOCORE_SSH_BORROW ((size_t)MAX_SSH_CONNS * PROTOCORE_SSH_SLOT_BYTES)
+#define PROTOCORE_SSH_BORROW ((size_t)MAX_SSH_CONNS * sizeof(uint8_t *))
 #endif
 
 /**
  * @brief SSH TCP port forwarding (`direct-tcpip`, i.e. `ssh -L`). Default off.
  *
- * When set, the SSH server can open an outbound TCP connection to a client-named
- * host:port and bridge bytes between that socket and the SSH channel - the
- * `ssh_forward` owner does the I/O via the outbound client transport (protocore_client),
- * so it needs `PROTOCORE_CLIENT_CONNS >= PROTOCORE_SSH_FWD_MAX` and a channel pool
- * (`PROTOCORE_SSH_MAX_CHANNELS > 1`) to be useful. Forwarding is still opt-in at
- * runtime: nothing is forwarded until the application calls `protocore_ssh_forward_begin()`.
- * Off = the channel codec refuses every `direct-tcpip` open (no open relay).
+ * When set, the SSH server can open an outbound TCP connection to a host:port that the client names. It then bridges
+ * bytes between that socket and the SSH channel. The `ssh_forward` owner does the I/O through the outbound client
+ * transport (protocore_client). Thus it needs `PROTOCORE_CLIENT_CONNS >= PROTOCORE_SSH_FWD_MAX`, and a channel pool
+ * (`PROTOCORE_SSH_MAX_CHANNELS > 1`). The forward is still opt-in at runtime, and nothing goes through until the
+ * application calls `protocore_ssh_forward_begin()`. Off: the channel codec refuses every `direct-tcpip` open, and the
+ * device is not an open forward.
  */
 #ifndef PROTOCORE_SSH_PORT_FORWARD
 #define PROTOCORE_SSH_PORT_FORWARD 0
@@ -2937,7 +2928,7 @@
 #define PROTOCORE_SSH_FWD_MAX 2
 #endif
 
-/** @brief Maximum forward target hostname length including null terminator. */
+/** @brief Maximum forward target hostname length, with the null terminator. */
 #ifndef PROTOCORE_SSH_FWD_HOST_MAX
 #define PROTOCORE_SSH_FWD_HOST_MAX 64
 #endif
@@ -2945,6 +2936,18 @@
 /** @brief Blocking connect timeout (ms) when opening a forward target. */
 #ifndef PROTOCORE_SSH_FWD_CONNECT_MS
 #define PROTOCORE_SSH_FWD_CONNECT_MS 3000
+#endif
+
+/**
+ * @brief Idle limit (ms) of each connection that an SSH port accepts, and of each port that an ssh -R forward opens.
+ *
+ * RFC 4254 sets no idle limit, and a session is quiet while its user reads. CONN_TIMEOUT_MS suits a request and its
+ * reply, and it would reset a quiet session. Thus an SSH port takes this limit in place of the default of the pool. A
+ * client that sends keepalives (ServerAliveInterval) keeps its session for as long as it sends them. The pool is fixed,
+ * so the limit also frees the entry of a peer that left with no FIN.
+ */
+#ifndef PROTOCORE_SSH_IDLE_MS
+#define PROTOCORE_SSH_IDLE_MS 600000u
 #endif
 
 /** @brief Max bytes moved per forward channel per poll, target -> client (<= SSH_PKT_BUF_SIZE). */
@@ -2955,11 +2958,9 @@
 /**
  * @brief Maximum concurrent remote-forward listeners (`ssh -R` / `tcpip-forward`).
  *
- * Each accepted client that requests remote forwarding can bind up to this many
- * ports on the device. Each binding consumes one `listener_pool[]` slot, so
- * `MAX_LISTENERS` must have that much headroom above the app's own listeners.
- * Remote forwarding shares `PROTOCORE_SSH_PORT_FORWARD` (compiled in) and is inert
- * until `protocore_ssh_forward_begin()`.
+ * Each accepted client that requests remote forwarding can bind up to this many ports on the device. Each binding uses
+ * one `listener_pool[]` entry. Thus `MAX_LISTENERS` must have that much headroom above the app's own listeners. Remote
+ * forwarding shares `PROTOCORE_SSH_PORT_FORWARD` (compiled in) and is inert until `protocore_ssh_forward_begin()`.
  */
 #ifndef PROTOCORE_SSH_RFWD_MAX
 #define PROTOCORE_SSH_RFWD_MAX 1
@@ -2968,9 +2969,8 @@
 /**
  * @brief Maximum concurrent bridged connections across all remote forwards.
  *
- * Each connection accepted on a forwarded port occupies one transport `conn_pool`
- * slot plus one SSH channel (so it needs `PROTOCORE_SSH_MAX_CHANNELS` headroom) and one
- * entry here while it is bridged back to the client.
+ * Each connection on a forwarded port uses one transport `conn_pool` entry, and one SSH channel. Thus it needs
+ * `PROTOCORE_SSH_MAX_CHANNELS` headroom. It also uses one entry here while the bridge back to the client is open.
  */
 #ifndef PROTOCORE_SSH_RFWD_BRIDGE_MAX
 #define PROTOCORE_SSH_RFWD_BRIDGE_MAX 2
@@ -2979,8 +2979,8 @@
 /**
  * @brief Packet assembly buffer per SSH connection (bytes).
  *
- * RFC 4253 sec 6.1: every implementation MUST process an uncompressed payload of 32768 bytes and a
- * total packet of 35000. A smaller value rejects a conforming peer's legal packet.
+ * RFC 4253 sec 6.1: every implementation MUST process an uncompressed payload of 32768 bytes and a total packet
+ * of 35000. A smaller value rejects the legal packet of a correct peer.
  */
 #ifndef SSH_PKT_BUF_SIZE
 #define SSH_PKT_BUF_SIZE 2048
@@ -2998,7 +2998,7 @@
 
 /**
  * @brief Largest PROTOCORE_SSH_FXP_DATA payload returned for one READ (a short read - the client re-requests). Kept
- *        within one SSH packet (SSH_PKT_BUF_SIZE minus framing), so bump SSH_PKT_BUF_SIZE too for throughput.
+ *        within one SSH packet (SSH_PKT_BUF_SIZE minus framing). Thus bump SSH_PKT_BUF_SIZE too for throughput.
  */
 #ifndef PROTOCORE_SFTP_MAX_READ
 #define PROTOCORE_SFTP_MAX_READ 1024
@@ -3010,9 +3010,9 @@
 #endif
 
 /**
- * @brief Largest serialized SSH_FXP_NAME entry one READDIR emits: filename, `ls -l` longname and
- *        attributes. Sizes the per-handle stash an entry that did not fit is held in, which is a
- *        field of SftpHandle in session.h. So it is stated here rather than in the server's own .c.
+ * @brief Largest serialized SSH_FXP_NAME entry of one READDIR: filename, `ls -l` longname and attributes. It sets the
+ *        size of the per-handle stash for an entry that does not fit. That stash is a field of SftpHandle in session.h.
+ *        Thus this file states it, and not the .c of the server.
  */
 #ifndef PROTOCORE_SFTP_ENTRY_MAX
 #define PROTOCORE_SFTP_ENTRY_MAX (PROTOCORE_FILESYSTEM_PATH_MAX + 320)
@@ -3030,12 +3030,12 @@
 #endif
 
 /**
- * @brief Acknowledge placing the SSH compressor in internal DRAM (no PSRAM).
+ * @brief Acknowledge that the SSH compressor is in internal DRAM (no PSRAM).
  *
- * The per-connection compressor is ~48 KB. With MAX_SSH_CONNS=1 and no TLS server it fits internal
- * DRAM on a roomy chip (S3 / P4). Rather than force PSRAM, this mirrors PROTOCORE_TLS_ACK_MULTI_CONN_DRAM:
- * set it to 1 to consciously accept the internal-DRAM cost when PROTOCORE_SSH_ZLIB_IN_PSRAM is off. The
- * build otherwise fails fast on ARDUINO with guidance (below) instead of a raw linker overflow.
+ * The per-connection compressor is ~48 KB. With MAX_SSH_CONNS=1 and no TLS server it fits internal DRAM on a roomy chip
+ * (S3 / P4). This does not force PSRAM. It is the same as PROTOCORE_TLS_ACK_MULTI_CONN_DRAM: set it to 1 to accept the
+ * internal-DRAM cost when PROTOCORE_SSH_ZLIB_IN_PSRAM is off. If not, the build fails fast on ARDUINO with guidance
+ * (below), and not with a raw linker overflow.
  */
 #ifndef PROTOCORE_SSH_ZLIB_ACK_DRAM
 #define PROTOCORE_SSH_ZLIB_ACK_DRAM 0
@@ -3044,7 +3044,7 @@
 /**
  * @brief SSH s2c DEFLATE sliding-window size in bytes (max back-reference distance). Power of two,
  * 256..32768. Larger = better ratio + more per-connection RAM (the compressor holds a window-sized
- * work buffer + a window-sized hash chain). The client always allocates a 32 KB inflate window, so
+ * work buffer + a window-sized hash chain). The client always allocates a 32 KB inflate window. Thus
  * any value here interoperates; 8 KB is a good ratio/RAM balance for terminal + command output.
  */
 #ifndef PROTOCORE_SSH_ZLIB_WINDOW
@@ -3052,19 +3052,20 @@
 #endif
 
 /**
- * @brief Largest uncompressed payload the s2c compressor accepts in one call (bytes). Outbound SSH
- * payloads are bounded by SSH_PKT_BUF_SIZE; this sizes the compressor's history+input work buffer.
+ * @brief Largest uncompressed payload that the s2c compressor accepts in one call (bytes).
+ * SSH_PKT_BUF_SIZE bounds outbound SSH payloads. This sets the size of the history+input work buffer
+ * of the compressor.
  */
 #ifndef PROTOCORE_SSH_ZLIB_MAX_IN
 #define PROTOCORE_SSH_ZLIB_MAX_IN 2048
 #endif
 
-/** @brief Maximum SSH username length including null terminator. */
+/** @brief Maximum SSH username length, with the null terminator. */
 #ifndef SSH_MAX_USERNAME_LEN
 #define SSH_MAX_USERNAME_LEN 32
 #endif
 
-/** @brief Maximum SSH password length including null terminator. */
+/** @brief Maximum SSH password length, with the null terminator. */
 #ifndef SSH_MAX_PASSWORD_LEN
 #define SSH_MAX_PASSWORD_LEN 64
 #endif
@@ -3072,357 +3073,160 @@
 /**
  * @brief Size in bytes of the shared per-dispatch scratch arena.
  *
- * Codec / protocol handlers borrow transient working memory from this single BSS
- * arena (see mmgr/plaintext.h) instead of each feature owning a
- * dedicated buffer. The session layer empties it before every event dispatch, so
- * it only needs to hold the *peak concurrent* scratch of any one dispatch, not
- * the sum across features. Tune from the mmgr_owner_hw() reading on a real
- * workload; an over-budget borrow fails closed (temporary_buf_alloc returns NULL).
+ * Codec and protocol handlers borrow transient work memory from this single BSS arena (see mmgr/plaintext.h). No
+ * feature owns a dedicated buffer. The session layer empties it before every event dispatch. Thus it holds only the
+ * *peak concurrent* scratch of one dispatch, and not the sum of all features. Tune from the mmgr_owner_hw() reading on
+ * a real workload; an over-budget borrow fails closed (temporary_buf_alloc returns NULL).
  */
-// The deepest nest is the SSH receive path with compression on: ssh_recv_ctr_emac holds
-// SSH_PKT_BUF_SIZE + 64 across ssh_dispatch_payload, which holds SSH_PKT_BUF_SIZE across
-// protocore_ssh_server_dispatch, which holds a SSH_PKT_BUF_SIZE reply across the switch, under which
-// protocore_ssh_auth_handle_pubkey holds 2,552 - 8,760 bytes live together.
-// The transient end: what a request, a response body and a codec work out of while a call runs.
+// The deepest nest is the SSH receive path with compression on. ssh_recv_ctr_emac keeps SSH_PKT_BUF_SIZE + 64 across
+// ssh_dispatch_payload. That function keeps SSH_PKT_BUF_SIZE across protocore_ssh_server_dispatch. That function keeps
+// a SSH_PKT_BUF_SIZE reply across the switch. Under it, protocore_ssh_auth_handle_pubkey keeps 2,552 - 8,760 bytes live
+// at the same time. The transient end: what a request, a response body and a codec work out of while a call runs.
 #ifndef PROTOCORE_PLAINTEXT_SCRATCH
 #define PROTOCORE_PLAINTEXT_SCRATCH 10240
 #endif
 
 #if PROTOCORE_ENABLE_HTTP3
-#define PROTOCORE_PLAINTEXT_WORK_H3CONN                                                                                \
-    (PROTOCORE_WORK_H3_CONN + PROTOCORE_WORK_QUIC_CONN + PROTOCORE_QUIC_SERVER_BORROW)
+#define PROTOCORE_PLAINTEXT_WORK_H3CONN (PROTOCORE_WORK_H3_CONN + PROTOCORE_WORK_QUIC_CONN)
 #else
 #define PROTOCORE_PLAINTEXT_WORK_H3CONN 0
 #endif
 
-#if PROTOCORE_ENABLE_EDGE_CACHE
-#define PROTOCORE_PLAINTEXT_WORK_EDGEPROXY PROTOCORE_EDGE_PROXY_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_EDGEPROXY 0
-#endif
-
-#if PROTOCORE_ENABLE_EUROMAP77
-#define PROTOCORE_PLAINTEXT_WORK_EUROMAP77 PROTOCORE_EUROMAP77_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_EUROMAP77 0
-#endif
-
-#if PROTOCORE_ENABLE_UMATI
-#define PROTOCORE_PLAINTEXT_WORK_UMATI PROTOCORE_UMATI_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_UMATI 0
-#endif
-
-#if PROTOCORE_ENABLE_ROBOTICS
-#define PROTOCORE_PLAINTEXT_WORK_ROBOTICS PROTOCORE_ROBOTICS_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_ROBOTICS 0
-#endif
-
-#if PROTOCORE_ENABLE_SIMATIC
-#define PROTOCORE_PLAINTEXT_WORK_SIMATIC PROTOCORE_SIMATIC_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SIMATIC 0
-#endif
-
-#if PROTOCORE_ENABLE_J1939
-#define PROTOCORE_PLAINTEXT_WORK_J1939 PROTOCORE_J1939_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_J1939 0
-#endif
-
-#if PROTOCORE_ENABLE_MODBUS
-#define PROTOCORE_PLAINTEXT_WORK_MODBUS PROTOCORE_MODBUS_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_MODBUS 0
-#endif
-
-#if PROTOCORE_ENABLE_ESPNOW
-#define PROTOCORE_PLAINTEXT_WORK_ESPNOW PROTOCORE_ESPNOW_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_ESPNOW 0
-#endif
-
-#if PROTOCORE_ENABLE_PROMISC
-#define PROTOCORE_PLAINTEXT_WORK_PROMISC PROTOCORE_PROMISC_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_PROMISC 0
-#endif
-
-#if PROTOCORE_ENABLE_WIFI_SNIFFER
-#define PROTOCORE_PLAINTEXT_WORK_WIFISNIFF PROTOCORE_WIFI_SNIFFER_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_WIFISNIFF 0
-#endif
-
-#if PROTOCORE_ENABLE_RADIO_POWER
-#define PROTOCORE_PLAINTEXT_WORK_RADIOPOWER PROTOCORE_RADIO_POWER_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_RADIOPOWER 0
-#endif
-
-#if PROTOCORE_ENABLE_DNS_SERVER
-#define PROTOCORE_PLAINTEXT_WORK_DNSSERVER PROTOCORE_DNS_SERVER_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_DNSSERVER 0
-#endif
-
-#if PROTOCORE_ENABLE_FORWARD
-#define PROTOCORE_PLAINTEXT_WORK_FORWARD PROTOCORE_FORWARD_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_FORWARD 0
-#endif
-
-// The session layer's per-protocol handler table, one pointer per registered ProtoHandler. Measured
-// at 96 bytes for the default PROTO_MAX_HANDLERS of 12, and scales with it. ProtoRegistryNs reads
-// the same table through the same borrow: the registry holds nothing of its own. No key material,
-// so the plaintext end.
+// The session layer's per-protocol handler table, one pointer per registered ProtoHandler. Measured at 96 bytes for the
+// default PROTO_MAX_HANDLERS of 12, and scales with it. ProtoRegistryNs reads the same table through the same borrow:
+// the registry holds nothing of its own. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_SESSION_BORROW
 #define PROTOCORE_SESSION_BORROW ((size_t)PROTO_MAX_HANDLERS * 8u + 32u)
 #endif
 
-#define PROTOCORE_PLAINTEXT_WORK_SESSION PROTOCORE_SESSION_BORROW
-
-// The signalling layer's link state and the counters around it. Measured at 28 bytes. No key
-// material, so the plaintext end.
+// The link state of the signal layer, and the counters around it. Measured at 28 bytes. No key material. Thus the
+// plaintext end.
 #ifndef PROTOCORE_SIGNALING_BORROW
 #define PROTOCORE_SIGNALING_BORROW 64u
 #endif
 
-#define PROTOCORE_PLAINTEXT_WORK_SIGNALING PROTOCORE_SIGNALING_BORROW
-
-// The trace ring one capture fills. Measured at 176 bytes. No key material, so the plaintext end.
+// The trace ring one capture fills. Measured at 176 bytes. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_TRACE_CAPTURE_BORROW
 #define PROTOCORE_TRACE_CAPTURE_BORROW 256u
 #endif
 
-#if PROTOCORE_ENABLE_TRACE_CAPTURE
-#define PROTOCORE_PLAINTEXT_WORK_TRACECAPTURE PROTOCORE_TRACE_CAPTURE_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_TRACECAPTURE 0
-#endif
-
-// The power manager's current mode and the two flags around it. Measured at 3 bytes. No key material, so the plaintext
-// end.
+// The power manager's current mode and the two flags around it. Measured at 3 bytes. No key material. Thus the
+// plaintext end.
 #ifndef PROTOCORE_POWER_MGMT_BORROW
 #define PROTOCORE_POWER_MGMT_BORROW 8u
 #endif
 
-#if PROTOCORE_ENABLE_POWER_MGMT
-#define PROTOCORE_PLAINTEXT_WORK_POWERMGMT PROTOCORE_POWER_MGMT_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_POWERMGMT 0
-#endif
-
-// The guardrail counters one pass trips against. Measured at 8 bytes. No key material, so the plaintext end.
+// The guardrail counters one pass trips against. Measured at 8 bytes. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_GUARDRAILS_BORROW
 #define PROTOCORE_GUARDRAILS_BORROW 16u
 #endif
 
-#if PROTOCORE_ENABLE_GUARDRAILS
-#define PROTOCORE_PLAINTEXT_WORK_GUARDRAILS PROTOCORE_GUARDRAILS_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_GUARDRAILS 0
-#endif
-
-// The failsafe's armed state and what it reverts to. Measured at 208 bytes. No key material, so the plaintext end.
+// The failsafe's armed state and what it reverts to. Measured at 208 bytes. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_FAILSAFE_BORROW
 #define PROTOCORE_FAILSAFE_BORROW 256u
 #endif
 
-#if PROTOCORE_ENABLE_FAILSAFE
-#define PROTOCORE_PLAINTEXT_WORK_FAILSAFE PROTOCORE_FAILSAFE_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_FAILSAFE 0
-#endif
-
 // Every worker's task handle, its deferred-callback queue and that queue's storage, plus the pump
 // each runs and the flag that stops them. Scales with both maxima: measured at 160 bytes for one
-// worker and 1136 for eight, at the default queue depth of 8. No key material, so the plaintext end.
+// worker and 1136 for eight, at the default queue depth of 8. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_WORKER_BORROW
 #define PROTOCORE_WORKER_BORROW                                                                                        \
     ((size_t)PROTOCORE_WORKER_COUNT * ((size_t)PROTOCORE_DEFER_QUEUE_DEPTH * 16u + 64u) + 64u)
 #endif
 
-#if PROTOCORE_ENABLE_PREEMPT_QUEUE
-#define PROTOCORE_PLAINTEXT_WORK_WORKER PROTOCORE_WORKER_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_WORKER 0
-#endif
-
-// The preemption queue's four lanes: each lane's item storage, PROTOCORE_PQ_DEPTH items of
-// PROTOCORE_PQ_ITEM_SIZE, plus up to 128 bytes for its queue control block, task handle, handler,
-// context, high-water mark and run flag. No key material, so the plaintext end.
+// The four lanes of the preempt queue. Each lane has its item storage, PROTOCORE_PQ_DEPTH items of
+// PROTOCORE_PQ_ITEM_SIZE. It also has up to 128 bytes for its queue control block, task handle, handler, context,
+// high-water mark and run flag. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_PREEMPT_QUEUE_BORROW
 #define PROTOCORE_PREEMPT_QUEUE_BORROW (4u * ((size_t)PROTOCORE_PQ_DEPTH * (size_t)PROTOCORE_PQ_ITEM_SIZE + 128u) + 64u)
 #endif
 
-#if PROTOCORE_ENABLE_PREEMPT_QUEUE
-#define PROTOCORE_PLAINTEXT_WORK_PREEMPTQUEUE PROTOCORE_PREEMPT_QUEUE_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_PREEMPTQUEUE 0
-#endif
-
 // The log ring: PROTOCORE_LOG_LINES lines of PROTOCORE_LOG_LINE_LEN, their severities, and the
-// trap. Measured at 3120 bytes. No key material, so the plaintext end.
+// trap. Measured at 3120 bytes. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_LOGBUF_BORROW
 #define PROTOCORE_LOGBUF_BORROW 3584u
 #endif
 
-#if PROTOCORE_ENABLE_LOGBUF
-#define PROTOCORE_PLAINTEXT_WORK_LOGBUF PROTOCORE_LOGBUF_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_LOGBUF 0
-#endif
-
-// The flow exporter's cursor into the datagram it is filling. Measured at 40 bytes. Flow records
-// carry no key material, so the plaintext end.
+// The cursor of the flow exporter into the datagram that it fills. Measured at 40 bytes. Flow records carry no key
+// material. Thus the plaintext end.
 #ifndef PROTOCORE_FLOW_EXPORT_BORROW
 #define PROTOCORE_FLOW_EXPORT_BORROW 64u
 #endif
 
-#if PROTOCORE_ENABLE_FLOW_EXPORT
-#define PROTOCORE_PLAINTEXT_WORK_FLOWEXPORT PROTOCORE_FLOW_EXPORT_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_FLOWEXPORT 0
-#endif
-
 // The syslog sender's collector address, facility and the one line it formats. Measured at 342
-// bytes. No key material, so the plaintext end.
+// bytes. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_SYSLOG_BORROW
 #define PROTOCORE_SYSLOG_BORROW 512u
 #endif
 
-#if PROTOCORE_ENABLE_SYSLOG
-#define PROTOCORE_PLAINTEXT_WORK_SYSLOG PROTOCORE_SYSLOG_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SYSLOG 0
-#endif
-
-// The trap sender's request id and the PDU it builds. Measured at 1028 bytes. A v3 trap is signed
-// and may be encrypted with the USM keys, so the secure end.
+// The trap sender's request id and the PDU it builds. Measured at 1028 bytes. The USM keys sign a v3 trap, and can
+// encrypt it. Thus the secure end.
 #ifndef PROTOCORE_SNMP_NOTIFY_BORROW
 #define PROTOCORE_SNMP_NOTIFY_BORROW 1536u
 #endif
 
-#if PROTOCORE_ENABLE_SNMP_TRAP
-#define PROTOCORE_SECURE_WORK_SNMPNOTIFY PROTOCORE_SNMP_NOTIFY_BORROW
-#else
-#define PROTOCORE_SECURE_WORK_SNMPNOTIFY 0
-#endif
-
 // The HTTP client's receive buffer, target and built request. Measured at 3060 bytes. A request
-// line carries Authorization headers and a response its bodies, so the secure end.
+// line carries Authorization headers and a response its bodies. Thus the secure end.
 #ifndef PROTOCORE_HTTP_CLIENT_BORROW
 #define PROTOCORE_HTTP_CLIENT_BORROW 3584u
 #endif
 
-#if PROTOCORE_ENABLE_HTTP_CLIENT
-#define PROTOCORE_SECURE_WORK_HTTPCLIENT PROTOCORE_HTTP_CLIENT_BORROW
-#else
-#define PROTOCORE_SECURE_WORK_HTTPCLIENT 0
-#endif
-
 // The SMTP session's command and reply lines, with the base64 AUTH client response (RFC 4954 sec
-// 4). Measured at 3104 bytes. That response is a credential, so the secure end.
+// 4). Measured at 3104 bytes. That response is a credential. Thus the secure end.
 #ifndef PROTOCORE_SMTP_BORROW
 #define PROTOCORE_SMTP_BORROW 3584u
 #endif
 
-#if PROTOCORE_ENABLE_SMTP
-#define PROTOCORE_SECURE_WORK_SMTP PROTOCORE_SMTP_BORROW
-#else
-#define PROTOCORE_SECURE_WORK_SMTP 0
-#endif
-
-// The WebSocket client's three rings: received octets, the assembled packet and what is queued to
-// send. Measured at 4144 bytes. Over wss those rings hold the cleartext, so the secure end.
+// The three rings of the WebSocket client: received octets, the assembled packet, and the queue to send. Measured at
+// 4144 bytes. Over wss those rings hold the cleartext. Thus the secure end.
 #ifndef PROTOCORE_WS_CLIENT_BORROW
 #define PROTOCORE_WS_CLIENT_BORROW 4608u
 #endif
 
-#if PROTOCORE_ENABLE_WS_CLIENT
-#define PROTOCORE_SECURE_WORK_WSCLIENT PROTOCORE_WS_CLIENT_BORROW
-#else
-#define PROTOCORE_SECURE_WORK_WSCLIENT 0
-#endif
-
 // The USM engine: its engine id and boots, the user, and the auth and privacy keys derived for it
-// (RFC 3414). Measured at 8680 bytes. Key material, so the secure end.
+// (RFC 3414). Measured at 8680 bytes. Key material. Thus the secure end.
 #ifndef PROTOCORE_SNMP_V3_BORROW
 #define PROTOCORE_SNMP_V3_BORROW 9216u
 #endif
 
-#if PROTOCORE_ENABLE_SNMP_V3
-#define PROTOCORE_SECURE_WORK_SNMPV3 PROTOCORE_SNMP_V3_BORROW
-#else
-#define PROTOCORE_SECURE_WORK_SNMPV3 0
-#endif
-
 // The agent's MIB table, its read and write community strings, and the varbinds one request walks.
-// Measured at 12512 bytes. A community string is a credential, so the secure end.
+// Measured at 12512 bytes. A community string is a credential. Thus the secure end.
 #ifndef PROTOCORE_SNMP_AGENT_BORROW
 #define PROTOCORE_SNMP_AGENT_BORROW 13312u
 #endif
 
-#if PROTOCORE_ENABLE_SNMP
-#define PROTOCORE_SECURE_WORK_SNMPAGENT PROTOCORE_SNMP_AGENT_BORROW
-#else
-#define PROTOCORE_SECURE_WORK_SNMPAGENT 0
-#endif
-
 // The OAuth 2.0 request body and the token-endpoint reply. Measured at 3072 bytes. The body carries
-// the RFC 6749 sec 2.3.1 client password and the reply the issued tokens, so the secure end. Only
+// the RFC 6749 sec 2.3.1 client password and the reply the issued tokens. Thus the secure end. Only
 // the transport calls own it, and those need PROTOCORE_ENABLE_HTTP_CLIENT.
 #ifndef PROTOCORE_OAUTH2_BORROW
 #define PROTOCORE_OAUTH2_BORROW 3072u
 #endif
 
-#if PROTOCORE_ENABLE_OAUTH2 && PROTOCORE_ENABLE_HTTP_CLIENT
-#define PROTOCORE_SECURE_WORK_OAUTH2 PROTOCORE_OAUTH2_BORROW
-#else
-#define PROTOCORE_SECURE_WORK_OAUTH2 0
-#endif
-
-// The filesystem's bound roots and the two buffers a path is resolved into. Measured at 2684
-// bytes. Paths and mount names, so the plaintext end.
+// The bound roots of the filesystem, and the two buffers for path resolution. Measured at 2684 bytes. Paths and mount
+// names. Thus the plaintext end.
 #ifndef PROTOCORE_FILESYSTEM_BORROW
 #define PROTOCORE_FILESYSTEM_BORROW 3072u
 #endif
 
-#define PROTOCORE_PLAINTEXT_WORK_FILESYSTEM PROTOCORE_FILESYSTEM_BORROW
-
 // The southbound driver table: each driver's name, its point range and the callbacks that reach
-// it. Measured at 72 bytes. Field device addresses, so the plaintext end.
+// it. Measured at 72 bytes. Field device addresses. Thus the plaintext end.
 #ifndef PROTOCORE_SOUTHBOUND_BORROW
 #define PROTOCORE_SOUTHBOUND_BORROW 128u
 #endif
 
-#if PROTOCORE_ENABLE_SOUTHBOUND
-#define PROTOCORE_PLAINTEXT_WORK_SOUTHBOUND PROTOCORE_SOUTHBOUND_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SOUTHBOUND 0
-#endif
-
 // The SCP server's bound root, its registration flag and one control line's filename. Upload
-// paths, so the plaintext end.
+// paths. Thus the plaintext end.
 #ifndef PROTOCORE_SSH_SCP_BORROW
 #define PROTOCORE_SSH_SCP_BORROW ((size_t)PROTOCORE_FILESYSTEM_PATH_MAX + 16u)
-#endif
-
-#if PROTOCORE_ENABLE_SSH_SCP
-#define PROTOCORE_PLAINTEXT_WORK_SSHSCP PROTOCORE_SSH_SCP_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SSHSCP 0
 #endif
 
 /**
  * @brief One SSH connection's zlib@openssh.com compressor: both streams and their windows.
  *
- * Stated here as a number because it sums a deflate window, its hash chain, the fixed Huffman
- * tables and a 32 KB inflate context-takeover window, none of which this file can see - they are
- * built in ssh/transport/comp/comp.c, which is the translation unit that includes both and is where
- * this is proved against the real SshCompCtx. Same arrangement as PROTOCORE_SSH_SLOT_BYTES.
+ * This file states it as a number. It is the sum of a deflate window, its hash chain, the fixed Huffman tables, and a
+ * 32 KB inflate context-takeover window. This file cannot see them, because they are in ssh/transport/comp/comp.c. That
+ * translation unit includes both, and proves this against the real SshCompCtx. Same arrangement as
+ * PROTOCORE_SSH_SLOT_BYTES.
  */
 #ifndef PROTOCORE_SSH_COMP_SLOT_BYTES
 #define PROTOCORE_SSH_COMP_SLOT_BYTES 81000u
@@ -3433,270 +3237,145 @@
 #define PROTOCORE_SSH_COMP_BORROW ((size_t)MAX_SSH_CONNS * PROTOCORE_SSH_COMP_SLOT_BYTES)
 #endif
 
-// Compression is a negotiated extra, so the term is the borrow only where the streams are built.
-#if PROTOCORE_ENABLE_SSH_ZLIB
-#define PROTOCORE_PLAINTEXT_WORK_SSHCOMP PROTOCORE_SSH_COMP_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SSHCOMP 0
-#endif
-
-// The SFTP server's bound root and registration flag, its one response-build buffer, the READ
-// scratch, two request paths, one serialized READDIR entry with its longname and the entry's own
-// name, and a handle on its way into a HANDLE response. Measured at 5008 bytes for the default
-// SSH_PKT_BUF_SIZE, PROTOCORE_SFTP_MAX_READ and PROTOCORE_FILESYSTEM_PATH_MAX, and scales with all
-// three. File bytes and paths, no key material, so the plaintext end.
+// The bound root and the registration flag of the SFTP server, and its single response-build buffer. Also the READ
+// scratch, two request paths, and one serialized READDIR entry with its longname and its own name. Also a handle on its
+// way into a HANDLE response. Measured at 5008 bytes for the default SSH_PKT_BUF_SIZE, PROTOCORE_SFTP_MAX_READ and
+// PROTOCORE_FILESYSTEM_PATH_MAX, and scales with all three. File bytes and paths, no key material. Thus the plaintext
+// end.
 #ifndef PROTOCORE_SSH_SFTP_BORROW
 #define PROTOCORE_SSH_SFTP_BORROW                                                                                      \
     ((size_t)SSH_PKT_BUF_SIZE + PROTOCORE_SFTP_MAX_READ + 5u * PROTOCORE_FILESYSTEM_PATH_MAX + 656u)
 #endif
 
-#if PROTOCORE_ENABLE_SSH_SFTP
-#define PROTOCORE_PLAINTEXT_WORK_SSHSFTP PROTOCORE_SSH_SFTP_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SSHSFTP 0
-#endif
-
-// The static file server's bound accessor root. Measured at 4 bytes; the per-slot transfer state
-// this pages out of is session's, not here. A handle, no key material, so the plaintext end.
+// The bound accessor root of the static file server. Measured at 4 bytes. The per-connection transfer state, which this
+// pages out of, is in the session, and not here. A handle, no key material. Thus the plaintext end.
 #ifndef PROTOCORE_FILE_SERVING_BORROW
 #define PROTOCORE_FILE_SERVING_BORROW 16u
 #endif
 
-#if PROTOCORE_ENABLE_FILE_SERVING
-#define PROTOCORE_PLAINTEXT_WORK_FILESERVING PROTOCORE_FILE_SERVING_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_FILESERVING 0
-#endif
-
-// The HTTP request parser's streaming-body hooks: the three callbacks an application installs to
-// take a body as it arrives. Measured at 24 bytes. Function pointers, no key material, so the
-// plaintext end. The per-slot request table is http_pool[], which is not a borrow.
+// The HTTP request parser's streaming-body hooks: the three callbacks an application installs to take a body as it
+// arrives. Measured at 24 bytes. Function pointers, no key material. Thus the plaintext end. The per-connection request
+// table is http_pool[], and it is not a borrow.
 #ifndef PROTOCORE_HTTP_PARSER_BORROW
 #define PROTOCORE_HTTP_PARSER_BORROW 32u
 #endif
 
-// The parser took a gate when every module did, so the term follows it. It defaults on, so this
-// changes no build that exists - it is the arm a build that turns it off would otherwise pay for.
-#if PROTOCORE_ENABLE_HTTP_PARSER
-#define PROTOCORE_PLAINTEXT_WORK_HTTPPARSER PROTOCORE_HTTP_PARSER_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_HTTPPARSER 0
-#endif
-
-// The adaptive mDNS announcer's live state: its config, the beacon interval, the contention window,
-// the running frame total the promiscuous sink bumps, and the channel capture is pinned to.
-// Measured at 80 bytes. Beacon timing, no key material, so the plaintext end.
+// The live state of the adaptive mDNS announcer. It has its config, the beacon interval, and the contention window. It
+// also has the frame total that the promiscuous sink increments, and the channel of the capture. Measured at 80 bytes.
+// Beacon timing, no key material. Thus the plaintext end.
 #ifndef PROTOCORE_MDNS_ADAPTIVE_BORROW
 #define PROTOCORE_MDNS_ADAPTIVE_BORROW 96u
 #endif
 
-#if PROTOCORE_ENABLE_MDNS_ADAPTIVE
-#define PROTOCORE_PLAINTEXT_WORK_MDNSADAPTIVE PROTOCORE_MDNS_ADAPTIVE_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_MDNSADAPTIVE 0
-#endif
-
-// The upload service's in-flight transfer: the sink the streamed body is handed to and the byte
-// count the last one carried. Measured at 32 bytes. Upload bookkeeping, no key material, so the
-// plaintext end.
+// The in-flight transfer of the upload service: the sink that gets the streamed body, and the byte count of the last
+// chunk. Measured at 32 bytes. Upload bookkeeping, no key material. Thus the plaintext end.
 #ifndef PROTOCORE_UPLOAD_SERVICE_BORROW
 #define PROTOCORE_UPLOAD_SERVICE_BORROW 48u
 #endif
 
-#if PROTOCORE_ENABLE_UPLOAD
-#define PROTOCORE_PLAINTEXT_WORK_UPLOADSERVICE PROTOCORE_UPLOAD_SERVICE_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_UPLOADSERVICE 0
-#endif
-
-// The SNTP client's session: the epoch the last accepted reply carried, the millisecond it arrived
-// so the monotonic clock can carry it between syncs, the cookie that reply had to echo, and the
-// request span held in flight. Measured at 48 bytes. A wall clock and an anti-spoof cookie, no key
-// material, so the plaintext end.
+// The session of the SNTP client. It has the epoch of the last accepted reply, and the millisecond of its arrival,
+// which the monotonic clock carries between syncs. It also has the cookie that the reply must echo, and the request
+// span in flight. Measured at 48 bytes. A wall clock and an anti-spoof cookie, no key material. Thus the plaintext end.
 #ifndef PROTOCORE_NTP_SERVICE_BORROW
 #define PROTOCORE_NTP_SERVICE_BORROW 64u
 #endif
 
-#if PROTOCORE_ENABLE_NTP
-#define PROTOCORE_PLAINTEXT_WORK_NTPSERVICE PROTOCORE_NTP_SERVICE_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_NTPSERVICE 0
-#endif
-
-// The rendered `Date` header value, held between the render and the caller reading it. One
-// IMF-fixdate plus its NUL. So it is ::PROTOCORE_HTTP_DATE_MAX and nothing else - the size is a
-// property of RFC 7231's fixed-width format rather than a tuning choice. A timestamp, no key
-// material, so the plaintext end. Taken only where a build emits the header at all.
+// The rendered `Date` header value, kept between the render and the read of the caller. One IMF-fixdate plus its NUL.
+// Thus it is exactly ::PROTOCORE_HTTP_DATE_MAX. The size comes from the fixed-width format of RFC 7231, and it is not a
+// knob. A timestamp, no key material. Thus the plaintext end.
+//
+// The borrow occurs only where a build writes the header.
 #ifndef PROTOCORE_HTTP_CLOCK_BORROW
 #define PROTOCORE_HTTP_CLOCK_BORROW 32u
 #endif
 
-#if PROTOCORE_ENABLE_HTTP_CLOCK
-#define PROTOCORE_PLAINTEXT_WORK_HTTPCLOCK PROTOCORE_HTTP_CLOCK_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_HTTPCLOCK 0
-#endif
-
 // The NTP server's advertised stratum and reference id. Measured at 8 bytes. Clock metadata, no
-// key material, so the plaintext end.
+// key material. Thus the plaintext end.
 #ifndef PROTOCORE_NTP_SERVER_BORROW
 #define PROTOCORE_NTP_SERVER_BORROW 16u
 #endif
 
-#if PROTOCORE_ENABLE_NTP_SERVER
-#define PROTOCORE_PLAINTEXT_WORK_NTPSERVER PROTOCORE_NTP_SERVER_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_NTPSERVER 0
-#endif
-
 // The mDNS responder's advertised host name, the services and TXT pairs it answers with, and the
-// UDP binding it answers on. Measured at 304 bytes. Service names, no key material, so the
+// UDP binding it answers on. Measured at 304 bytes. Service names, no key material. Thus the
 // plaintext end.
 #ifndef PROTOCORE_MDNS_SERVICE_BORROW
 #define PROTOCORE_MDNS_SERVICE_BORROW 320u
 #endif
 
-#if PROTOCORE_ENABLE_MDNS
-#define PROTOCORE_PLAINTEXT_WORK_MDNSSERVICE PROTOCORE_MDNS_SERVICE_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_MDNSSERVICE 0
-#endif
-
-// The Telnet console's per-slot NVT table, the read scratch a slot's bytes are staged in for the
-// IAC walk, the command callback and the row a call is bound to. Measured at 1568 bytes for the
-// default MAX_TELNET_CONNS and RX_BUF_SIZE, and scales with both. Console lines, no key material,
-// so the plaintext end.
+// The per-connection NVT table of the Telnet console, and the read scratch that holds the bytes of a connection for the
+// IAC walk. Also the command callback, and the row that a call binds to. Measured at 1568 bytes for the default
+// MAX_TELNET_CONNS and RX_BUF_SIZE, and scales with both. Console lines, no key material. Thus the plaintext end.
 #ifndef PROTOCORE_TELNET_BORROW
 #define PROTOCORE_TELNET_BORROW ((size_t)MAX_TELNET_CONNS * (TELNET_BUF_SIZE + 16u) + (size_t)RX_BUF_SIZE + 32u)
 #endif
 
-#if PROTOCORE_ENABLE_TELNET
-#define PROTOCORE_PLAINTEXT_WORK_TELNET PROTOCORE_TELNET_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_TELNET 0
-#endif
-
-// The HTTP connection glue's read scratch, where a slot's available bytes are staged for the
-// parser, plus the per-slot pump the application installs. Measured at 1032 bytes for the default
-// RX_BUF_SIZE of 1024, and scales with it. Request bytes, not key material, so the plaintext end.
+// The read scratch of the HTTP connection glue, which holds the available bytes of a connection for the parser. Also
+// the per-connection pump that the application installs. Measured at 1032 bytes for the default RX_BUF_SIZE of 1024,
+// and scales with it. Request bytes, and no key material. Thus the plaintext end.
 #ifndef PROTOCORE_HTTP_CONN_BORROW
 #define PROTOCORE_HTTP_CONN_BORROW ((size_t)RX_BUF_SIZE + 32u)
 #endif
 
-#define PROTOCORE_PLAINTEXT_WORK_HTTPCONN PROTOCORE_HTTP_CONN_BORROW
-
-// The HTTP surface's registered handlers: the not-found handler, and the edge-cache fetch pump when
-// that capability is built. Measured at 8 bytes, 16 with PROTOCORE_ENABLE_EDGE_CACHE. Function
-// pointers, no key material, so the plaintext end.
+// The registered handlers of the HTTP surface: the not-found handler, and the edge-cache fetch pump when the build has
+// that capability. Measured at 8 bytes, 16 with PROTOCORE_ENABLE_EDGE_CACHE. Function pointers, no key material. Thus
+// the plaintext end.
 #ifndef PROTOCORE_HTTP_BORROW
 #define PROTOCORE_HTTP_BORROW 32u
 #endif
 
-#define PROTOCORE_PLAINTEXT_WORK_HTTP PROTOCORE_HTTP_BORROW
-
-// The SSH network layer's slot-to-stream map: which socket each SSH slot uses, which pool that
-// handle indexes, the socket each channel bridges, and the one-time init flag. Measured at 20 bytes
-// for the default MAX_SSH_CONNS of 1, 24 with PROTOCORE_SSH_MAX_CHANNELS raised to 4, and scales
-// with both. Slot numbers and socket handles, no key material, so the plaintext end.
+// The connection-to-stream map of the SSH network layer. It has the socket of each SSH connection, and the pool that
+// the handle indexes. It also has the socket that each channel bridges, and the one-time init flag. Measured at 20
+// bytes for the default MAX_SSH_CONNS of 1, 24 with PROTOCORE_SSH_MAX_CHANNELS at 4, and scales with both. Connection
+// numbers and socket handles, no key material. Thus the plaintext end.
 #ifndef PROTOCORE_SSH_NETWORK_BORROW
 #define PROTOCORE_SSH_NETWORK_BORROW ((size_t)MAX_SSH_CONNS * (4u + 4u * PROTOCORE_SSH_MAX_CHANNELS) + 16u)
 #endif
 
-#if PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT
-#define PROTOCORE_PLAINTEXT_WORK_SSHNETWORK PROTOCORE_SSH_NETWORK_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SSHNETWORK 0
-#endif
-
-// The SSH listening role's per-slot teardown flag, one octet per connection. Measured at 1 byte for
-// the default MAX_SSH_CONNS of 1, and scales with it. No key material, so the plaintext end.
+// The per-connection teardown flag of the SSH listen role, one octet for each connection. Measured at 1 byte for the
+// default MAX_SSH_CONNS of 1, and scales with it. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_SSH_SERVER_BORROW
 #define PROTOCORE_SSH_SERVER_BORROW ((size_t)MAX_SSH_CONNS + 8u)
 #endif
 
-#if PROTOCORE_ENABLE_SSH
-#define PROTOCORE_PLAINTEXT_WORK_SSHSERVER PROTOCORE_SSH_SERVER_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SSHSERVER 0
-#endif
-
 // The RCWL-0516's debounce and hold state and the GPIO pin it samples. Measured at 28 bytes. A pin
-// level, so the plaintext end.
+// level. Thus the plaintext end.
 #ifndef PROTOCORE_RCWL0516_BORROW
 #define PROTOCORE_RCWL0516_BORROW 32u
 #endif
 
-#if PROTOCORE_ENABLE_RCWL0516
-#define PROTOCORE_PLAINTEXT_WORK_RCWL0516 PROTOCORE_RCWL0516_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_RCWL0516 0
-#endif
-
 // The SEN0192's motion state: the debounced level, its event count and when it last went active.
-// Measured at 24 bytes. A pin level and a counter, so the plaintext end.
+// Measured at 24 bytes. A pin level and a counter. Thus the plaintext end.
 #ifndef PROTOCORE_SEN0192_BORROW
 #define PROTOCORE_SEN0192_BORROW 32u
 #endif
 
-#if PROTOCORE_ENABLE_SEN0192
-#define PROTOCORE_PLAINTEXT_WORK_SEN0192 PROTOCORE_SEN0192_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SEN0192 0
-#endif
-
 // The FTP client session: its two socket handles, the step it is on and the reply buffer it reads
-// control lines into. Measured at 1320 bytes. A path and a reply line, so the plaintext end.
+// control lines into. Measured at 1320 bytes. A path and a reply line. Thus the plaintext end.
 #ifndef PROTOCORE_FTP_SESSION_BORROW
 #define PROTOCORE_FTP_SESSION_BORROW 1536u
 #endif
 
-#if PROTOCORE_ENABLE_FTP_SESSION
-#define PROTOCORE_PLAINTEXT_WORK_FTPSESSION PROTOCORE_FTP_SESSION_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_FTPSESSION 0
-#endif
-
 // The StatsD client's collector address, its tag string, and the one line it formats at a time.
-// Measured at 398 bytes. No key material, so the plaintext end.
+// Measured at 398 bytes. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_STATSD_BORROW
 #define PROTOCORE_STATSD_BORROW 512u
 #endif
 
-#if PROTOCORE_ENABLE_STATSD
-#define PROTOCORE_PLAINTEXT_WORK_STATSD PROTOCORE_STATSD_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_STATSD 0
-#endif
-
-// One parsed GraphQL document and the execution walking it. Measured at 4520 bytes. No key
-// material, so the plaintext end.
+// One parsed GraphQL document, and the execution that walks it. Measured at 4520 bytes. No key material. Thus the
+// plaintext end.
 #ifndef PROTOCORE_GRAPHQL_BORROW
 #define PROTOCORE_GRAPHQL_BORROW 5120u
 #endif
 
-#if PROTOCORE_ENABLE_GRAPHQL
-#define PROTOCORE_PLAINTEXT_WORK_GRAPHQL PROTOCORE_GRAPHQL_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_GRAPHQL 0
-#endif
-
-// The LwM2M TLV codec's two cursors, one per direction. Measured at 64 bytes. No key material,
-// so the plaintext end.
+// The LwM2M TLV codec's two cursors, one per direction. Measured at 64 bytes. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_LWM2M_TLV_BORROW
 #define PROTOCORE_LWM2M_TLV_BORROW 128u
 #endif
 
-#if PROTOCORE_ENABLE_LWM2M
-#define PROTOCORE_PLAINTEXT_WORK_LWM2MTLV PROTOCORE_LWM2M_TLV_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_LWM2MTLV 0
-#endif
-
-// The CoAP server's resource table, the path and query it splits out, and its message buffers:
-// 2816 bytes for the table, the path, the query and the deduplication cache, plus the handler's
-// payload buffer and the outbound datagram at their configured sizes, plus the Block1 reassembly
-// buffer when block-wise transfer is on and the observer list when Observe is. No key material -
-// DTLS keys live in coaps_server - so the plaintext end.
+// The resource table of the CoAP server, the path and query that it splits out, and its message buffers. The table, the
+// path, the query and the deduplication cache take 2816 bytes. Add the payload buffer of the handler and the outbound
+// datagram, at their configured sizes. Add the Block1 reassembly buffer with block-wise transfer on, and the observer
+// list with Observe on. No key material, because the DTLS keys are in coaps_server. Thus the plaintext end.
 #ifndef PROTOCORE_COAP_BORROW
 #define PROTOCORE_COAP_BORROW                                                                                          \
     (2816u + (size_t)PROTOCORE_COAP_MAX_PAYLOAD + (size_t)PROTOCORE_COAP_MSG_BUF_SIZE +                                \
@@ -3704,126 +3383,57 @@
      (size_t)PROTOCORE_ENABLE_COAP_OBSERVE * ((size_t)PROTOCORE_COAP_MAX_OBSERVERS * 80u + 32u))
 #endif
 
-#if PROTOCORE_ENABLE_COAP
-#define PROTOCORE_PLAINTEXT_WORK_COAP PROTOCORE_COAP_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_COAP 0
-#endif
-
-// The DTLS CoAP server's connection pool and ingest ring, with its Ed25519 seed and cookie key.
-// Measured at 33664 bytes: each slot carries a whole DtlsConn, whose ks_store is
-// PROTOCORE_TLS13_KS_BORROW, so the pool tracks the key schedule's width. Key material, so the
-// secure end.
+// The connection pool and the ingest ring of the DTLS CoAP server, with its Ed25519 seed and cookie key. Measured at
+// 33664 bytes. Each entry has a whole DtlsConn, whose ks_store is PROTOCORE_TLS13_KS_BORROW. Thus the pool follows the
+// width of the key schedule. Key material, and thus the secure end.
 #ifndef PROTOCORE_COAPS_SERVER_BORROW
 #define PROTOCORE_COAPS_SERVER_BORROW 34816u
 #endif
 
-#if PROTOCORE_ENABLE_DTLS && PROTOCORE_ENABLE_COAP
-#define PROTOCORE_SECURE_WORK_COAPSSERVER PROTOCORE_COAPS_SERVER_BORROW
-#else
-#define PROTOCORE_SECURE_WORK_COAPSSERVER 0
-#endif
-
-// The MQTT session: its transport slot, keep-alive timers, inflight table and topic. Measured at
-// 304 bytes. Beside the wire buffers this module already takes from the secure end, and on the
-// same end because a retained topic and packet ids describe secured traffic.
+// The MQTT session: its transport connection, keep-alive timers, inflight table and topic. Measured at 304 bytes. It is
+// beside the wire buffers that this module already takes from the secure end. It uses the same end, because a retained
+// topic and packet ids describe secured traffic.
 #ifndef PROTOCORE_MQTT_BORROW
 #define PROTOCORE_MQTT_BORROW 512u
 #endif
 
-#if PROTOCORE_ENABLE_MQTT && PROTOCORE_HAS_NET_STACK
-#define PROTOCORE_SECURE_WORK_MQTT PROTOCORE_MQTT_BORROW
-#else
-#define PROTOCORE_SECURE_WORK_MQTT 0
-#endif
-
-// The protobuf codec's writer and reader rows, one pair per slot. Measured at 224 bytes. No key
-// material, so the plaintext end.
+// The writer and reader rows of the protobuf codec, one pair for each entry. Measured at 224 bytes. No key material.
+// Thus the plaintext end.
 #ifndef PROTOCORE_PROTOBUF_BORROW
 #define PROTOCORE_PROTOBUF_BORROW 512u
 #endif
 
-#if PROTOCORE_ENABLE_PROTOBUF
-#define PROTOCORE_PLAINTEXT_WORK_PROTOBUF PROTOCORE_PROTOBUF_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_PROTOBUF 0
-#endif
-
-// The one Sparkplug metric being encoded or decoded. Measured at 256 bytes. No key material, so
-// the plaintext end.
+// The one Sparkplug metric in the encode or the decode. Measured at 256 bytes. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_SPARKPLUG_BORROW
 #define PROTOCORE_SPARKPLUG_BORROW 512u
 #endif
 
-#if PROTOCORE_ENABLE_SPARKPLUG
-#define PROTOCORE_PLAINTEXT_WORK_SPARKPLUG PROTOCORE_SPARKPLUG_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SPARKPLUG 0
-#endif
-
-// The UDP telemetry sender's collector address and the line it is building. Measured at 56 bytes.
-// No key material, so the plaintext end.
+// The collector address of the UDP telemetry sender, and the line that it builds. Measured at 56 bytes. No key
+// material. Thus the plaintext end.
 #ifndef PROTOCORE_UDP_TELEMETRY_BORROW
 #define PROTOCORE_UDP_TELEMETRY_BORROW 128u
 #endif
 
-#if PROTOCORE_ENABLE_UDP_TELEMETRY
-#define PROTOCORE_PLAINTEXT_WORK_UDPTELEMETRY PROTOCORE_UDP_TELEMETRY_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_UDPTELEMETRY 0
-#endif
+/**
+ * @brief The bytes that one cell costs beyond its payload. MMgr adds two words and rounds the payload up to
+ *        a word.
+ */
+#define PROTOCORE_CELL_COST (3u * sizeof(size_t))
+/**
+ * @brief The cellblock of one module span: the span and the cost of its cell, in whole MMGR_ALIGN_BYTES.
+ *
+ * @param[in] span_ The bytes of the span.
+ * @note A module span has a cellblock of its own, apart from the arenas. On a 32-bit word, a cellblock holds
+ *       MMGR_CARCER_BYTES_MAX bytes at most, and the arenas and the spans together are larger.
+ */
+#define PROTOCORE_CELLBLOCK_BYTES(span_)                                                                               \
+    ((((size_t)(span_) + PROTOCORE_CELL_COST + MMGR_ALIGN_BYTES) - 1u) / MMGR_ALIGN_BYTES * MMGR_ALIGN_BYTES)
 
-#define PROTOCORE_PLAINTEXT_WORK_LOG PROTOCORE_LOG_BORROW
-
-#if PROTOCORE_ENABLE_DIFFSERV
-#define PROTOCORE_PLAINTEXT_WORK_DIFFSERV PROTOCORE_DIFFSERV_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_DIFFSERV 0
-#endif
-
-#if PROTOCORE_ENABLE_UDP
-#define PROTOCORE_PLAINTEXT_WORK_UDPCLIENT PROTOCORE_UDP_CLIENT_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_UDPCLIENT 0
-#endif
-
-#if PROTOCORE_ENABLE_UDP
-#define PROTOCORE_PLAINTEXT_WORK_UDPLISTENER PROTOCORE_UDP_LISTENER_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_UDPLISTENER 0
-#endif
-
-#define PROTOCORE_PLAINTEXT_WORK_TCPLOWER PROTOCORE_TCP_LOWER_BORROW
-
-#define PROTOCORE_PLAINTEXT_WORK_CONNPOOL PROTOCORE_CONN_POOL_BORROW
-
-#define PROTOCORE_PLAINTEXT_WORK_TCPLISTENER PROTOCORE_TCP_LISTENER_BORROW
-
-#if PROTOCORE_ENABLE_TCP_CLIENT
-#define PROTOCORE_PLAINTEXT_WORK_TCPCLIENT PROTOCORE_TCP_CLIENT_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_TCPCLIENT 0
-#endif
-
-#if PROTOCORE_ENABLE_HAPPY_EYEBALLS
-#define PROTOCORE_PLAINTEXT_WORK_HAPPYEYEBALLS PROTOCORE_HAPPY_EYEBALLS_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_HAPPYEYEBALLS 0
-#endif
-
-#define PROTOCORE_PLAINTEXT_WORK_PHYSICAL PROTOCORE_PHYSICAL_BORROW
-
-#if PROTOCORE_ENABLE_IDEMIP
 #include "src/ethernet/ethernet_defines.h" // IDEMIP_TOTAL_BORROW and the frame, header and address lengths
 /**
  * @brief The cells of the stack module: 32 units that the interfaces share, and 11 units on each interface.
  */
 #define PROTOCORE_STACK_CELLS (32u + (11u * IDEMIP_NETIF_COUNT))
-/**
- * @brief The bytes that one cell costs beyond its payload. MMgr adds two words and rounds the payload up to
- *        a word.
- */
-#define PROTOCORE_STACK_CELL_COST (3u * sizeof(size_t))
 /**
  * @brief The context of the stack module: one pointer for each cell, and the pointer and the descriptor of the
  *        reply buffer of each interface. 64 bytes hold the state and the padding.
@@ -3836,148 +3446,28 @@
  * @brief The cellblock of the units of idemIP: each unit and the cost of its cell, in whole MMGR_ALIGN_BYTES.
  *
  * @note The units have a cellblock of their own, apart from the plaintext arena. On a 32-bit word, a
- *       cellblock holds 65535 bytes at most, and the arena and the units together are larger.
+ *       cellblock holds MMGR_CARCER_BYTES_MAX bytes at most, and the arena and the units together are larger.
  */
 #define PROTOCORE_STACK_CELLBLOCK_BYTES                                                                                \
-    IDEMIP_ROUND_UP(IDEMIP_TOTAL_BORROW + (PROTOCORE_STACK_CELLS * PROTOCORE_STACK_CELL_COST), MMGR_ALIGN_BYTES)
-/**
- * @brief The TCP connections that the stack carries at one time, below 255. Each entry holds one TCB while
- *        its connection is open, so an entry above IDEMIP_TCP_PCBS can carry no connection.
- */
-#ifndef PROTOCORE_STACK_TCP_ENTRIES
-#define PROTOCORE_STACK_TCP_ENTRIES IDEMIP_TCP_PCBS
-#endif
-static_assert(PROTOCORE_STACK_TCP_ENTRIES <= IDEMIP_TCP_PCBS,
-              "PROTOCORE_STACK_TCP_ENTRIES is above IDEMIP_TCP_PCBS: the entries above it can carry no connection");
-/**
- * @brief The segments of the transmit ring of each TCP connection, a power of two. Each segment holds the
- *        octets of one write, up to its size.
- */
-#ifndef PROTOCORE_STACK_TCP_SEGMENTS
-#define PROTOCORE_STACK_TCP_SEGMENTS 4u
-#endif
-/** @brief The StackTcpEvent records that the event ring of the TCP of the stack holds, a power of two. */
-#ifndef PROTOCORE_STACK_TCP_EVENTS
-#define PROTOCORE_STACK_TCP_EVENTS 32u
-#endif
-/**
- * @brief The context of the TCP of the stack: one row for each TCB, one record for each entry, and two
- *        pointers. 64 bytes hold the state and the padding.
- */
-#ifndef PROTOCORE_STACK_TCP_BORROW
-#define PROTOCORE_STACK_TCP_BORROW                                                                                     \
-    ((IDEMIP_TCP_PCBS * 32u) + (PROTOCORE_STACK_TCP_ENTRIES * ((2u * sizeof(uint8_t *)) + 24u)) +                      \
-     (2u * sizeof(uint8_t *)) + 64u)
-#endif
-/**
- * @brief The milliseconds that a TCB stays in FIN-WAIT-2 after its entry goes back. The peer then sent no
- *        FIN, and the TCB closes. RFC 9293 sets no bound, and a TCB that waits forever takes a TCB from each
- *        later connection.
- */
-#ifndef PROTOCORE_STACK_TCP_FIN_WAIT_2_MS
-#define PROTOCORE_STACK_TCP_FIN_WAIT_2_MS 60000u
-#endif
-/** @brief The TCP control blocks of the raw API that listen, apart from one for each entry. */
-#ifndef PROTOCORE_STACK_NET_LISTENERS
-#define PROTOCORE_STACK_NET_LISTENERS 4u
-#endif
-/**
- * @brief The octets of the receive ring of each entry, a power of two. The receive window of the entry is
- *        this count less one, and the transport frees the octets with protocore_net_recved.
- */
-#ifndef PROTOCORE_STACK_NET_RX_BYTES
-#define PROTOCORE_STACK_NET_RX_BYTES 2048u
-#endif
-/** @brief The octets of each transmit segment of an entry: the count in front, and the text of one write. */
-#ifndef PROTOCORE_STACK_NET_SEGMENT_BYTES
-#define PROTOCORE_STACK_NET_SEGMENT_BYTES 1028u
-#endif
-/** @brief The packet buffers of the raw API, which carry received text to the transport. */
-#ifndef PROTOCORE_STACK_NET_PBUFS
-#define PROTOCORE_STACK_NET_PBUFS 4u
-#endif
-/** @brief The stack octets of the task that runs the pass of the stack. */
-#ifndef PROTOCORE_STACK_NET_TASK_STACK
-#define PROTOCORE_STACK_NET_TASK_STACK 8192
-#endif
-/** @brief The priority of that task, above each worker, as the tcpip thread of lwIP is. */
-#ifndef PROTOCORE_STACK_NET_TASK_PRIORITY
-#define PROTOCORE_STACK_NET_TASK_PRIORITY (PROTOCORE_WORKER_TASK_PRIORITY + 1)
-#endif
-/** @brief The core of that task. */
-#ifndef PROTOCORE_STACK_NET_TASK_CORE
-#define PROTOCORE_STACK_NET_TASK_CORE 0
-#endif
-/** @brief The milliseconds that an active open waits for the ARP row of its next hop. */
-#ifndef PROTOCORE_STACK_NET_ARP_WAIT_MS
-#define PROTOCORE_STACK_NET_ARP_WAIT_MS 3000u
-#endif
-/** @brief The milliseconds between two ARP requests of one active open. RFC 1122 sec 2.3.2.1 sets one each second. */
-#ifndef PROTOCORE_STACK_NET_ARP_RETRY_MS
-#define PROTOCORE_STACK_NET_ARP_RETRY_MS 1000u
-#endif
-/** @brief The UDP control blocks of the raw API, at most IDEMIP_UDP_PCBS. */
-#ifndef PROTOCORE_STACK_NET_UDP_PCBS
-#define PROTOCORE_STACK_NET_UDP_PCBS 8u
-#endif
-/** @brief The octets of each packet buffer of the raw API. */
-#ifndef PROTOCORE_STACK_NET_PBUF_BYTES
-#define PROTOCORE_STACK_NET_PBUF_BYTES 1460u
-#endif
-/** @brief The share of the stack module in the plaintext arena: its context and that of its TCP. */
-#define PROTOCORE_PLAINTEXT_WORK_STACK (PROTOCORE_STACK_BORROW + PROTOCORE_STACK_TCP_BORROW)
-#else
-#define PROTOCORE_PLAINTEXT_WORK_STACK 0
-#endif
+    IDEMIP_ROUND_UP(IDEMIP_TOTAL_BORROW + (PROTOCORE_STACK_CELLS * PROTOCORE_CELL_COST), MMGR_ALIGN_BYTES)
 
 #ifndef PROTOCORE_PLAINTEXT_ARENA_SIZE
-#define PROTOCORE_PLAINTEXT_ARENA_SIZE                                                                                 \
-    (PROTOCORE_PLAINTEXT_SCRATCH + PROTOCORE_PLAINTEXT_WORK_H3CONN + PROTOCORE_PLAINTEXT_WORK_EDGEPROXY +              \
-     PROTOCORE_PLAINTEXT_WORK_EUROMAP77 + PROTOCORE_PLAINTEXT_WORK_UMATI + PROTOCORE_PLAINTEXT_WORK_ROBOTICS +         \
-     PROTOCORE_PLAINTEXT_WORK_J1939 + PROTOCORE_PLAINTEXT_WORK_SIMATIC + PROTOCORE_PLAINTEXT_WORK_MODBUS +             \
-     PROTOCORE_PLAINTEXT_WORK_FTPSESSION + PROTOCORE_PLAINTEXT_WORK_ESPNOW + PROTOCORE_PLAINTEXT_WORK_PROMISC +        \
-     PROTOCORE_PLAINTEXT_WORK_WIFISNIFF + PROTOCORE_PLAINTEXT_WORK_RADIOPOWER + PROTOCORE_PLAINTEXT_WORK_DNSSERVER +   \
-     PROTOCORE_PLAINTEXT_WORK_FORWARD + PROTOCORE_PLAINTEXT_WORK_DIFFSERV + PROTOCORE_PLAINTEXT_WORK_UDPCLIENT +       \
-     PROTOCORE_PLAINTEXT_WORK_UDPLISTENER + PROTOCORE_PLAINTEXT_WORK_TCPLOWER + PROTOCORE_PLAINTEXT_WORK_CONNPOOL +    \
-     PROTOCORE_PLAINTEXT_WORK_TCPLISTENER + PROTOCORE_PLAINTEXT_WORK_TCPCLIENT +                                       \
-     PROTOCORE_PLAINTEXT_WORK_HAPPYEYEBALLS + PROTOCORE_PLAINTEXT_WORK_PHYSICAL + PROTOCORE_PLAINTEXT_WORK_LOG +       \
-     PROTOCORE_PLAINTEXT_WORK_STATSD + PROTOCORE_PLAINTEXT_WORK_FILESYSTEM + PROTOCORE_PLAINTEXT_WORK_SOUTHBOUND +     \
-     PROTOCORE_PLAINTEXT_WORK_SSHSCP + PROTOCORE_PLAINTEXT_WORK_RCWL0516 + PROTOCORE_PLAINTEXT_WORK_SEN0192 +          \
-     PROTOCORE_PLAINTEXT_WORK_GRAPHQL + PROTOCORE_PLAINTEXT_WORK_LWM2MTLV + PROTOCORE_PLAINTEXT_WORK_COAP +            \
-     PROTOCORE_PLAINTEXT_WORK_PROTOBUF + PROTOCORE_PLAINTEXT_WORK_SPARKPLUG + PROTOCORE_PLAINTEXT_WORK_UDPTELEMETRY +  \
-     PROTOCORE_PLAINTEXT_WORK_FLOWEXPORT + PROTOCORE_PLAINTEXT_WORK_SYSLOG + PROTOCORE_PLAINTEXT_WORK_POWERMGMT +      \
-     PROTOCORE_PLAINTEXT_WORK_GUARDRAILS + PROTOCORE_PLAINTEXT_WORK_FAILSAFE + PROTOCORE_PLAINTEXT_WORK_WORKER +       \
-     PROTOCORE_PLAINTEXT_WORK_PREEMPTQUEUE + PROTOCORE_PLAINTEXT_WORK_LOGBUF + PROTOCORE_PLAINTEXT_WORK_SESSION +      \
-     PROTOCORE_PLAINTEXT_WORK_SIGNALING + PROTOCORE_PLAINTEXT_WORK_TRACECAPTURE + PROTOCORE_PLAINTEXT_WORK_SSHSERVER + \
-     PROTOCORE_PLAINTEXT_WORK_HTTP + PROTOCORE_PLAINTEXT_WORK_SSHNETWORK + PROTOCORE_PLAINTEXT_WORK_HTTPCONN +         \
-     PROTOCORE_PLAINTEXT_WORK_TELNET + PROTOCORE_PLAINTEXT_WORK_MDNSSERVICE + PROTOCORE_PLAINTEXT_WORK_NTPSERVER +     \
-     PROTOCORE_PLAINTEXT_WORK_NTPSERVICE + PROTOCORE_PLAINTEXT_WORK_UPLOADSERVICE +                                    \
-     PROTOCORE_PLAINTEXT_WORK_MDNSADAPTIVE + PROTOCORE_PLAINTEXT_WORK_HTTPPARSER + PROTOCORE_PLAINTEXT_WORK_SSHSFTP +  \
-     PROTOCORE_PLAINTEXT_WORK_SSHCOMP + PROTOCORE_PLAINTEXT_WORK_MTCONNECT + PROTOCORE_PLAINTEXT_WORK_FILESERVING +    \
-     PROTOCORE_PLAINTEXT_WORK_HTTPCLOCK + PROTOCORE_PLAINTEXT_WORK_STACK + PROTOCORE_PLAINTEXT_WORK_ROUTETABLE +       \
-     PROTOCORE_PLAINTEXT_WORK_X509VERIFY + PROTOCORE_PLAINTEXT_WORK_ADS1115 + PROTOCORE_PLAINTEXT_WORK_INA219 +        \
-     PROTOCORE_PLAINTEXT_WORK_PCA9685 + PROTOCORE_PLAINTEXT_WORK_FDC2214 + PROTOCORE_PLAINTEXT_WORK_LDC1614 +          \
-     PROTOCORE_PLAINTEXT_WORK_VL53L0X + PROTOCORE_PLAINTEXT_WORK_RTC + PROTOCORE_PLAINTEXT_WORK_SHT3X +                \
-     PROTOCORE_PLAINTEXT_WORK_MPR121 + PROTOCORE_PLAINTEXT_WORK_HMMD + PROTOCORE_PLAINTEXT_WORK_LD2410 +               \
-     PROTOCORE_PLAINTEXT_WORK_SMBUS + PROTOCORE_PLAINTEXT_WORK_BUSCAPTURE + PROTOCORE_PLAINTEXT_WORK_DASHBOARD +       \
-     PROTOCORE_PLAINTEXT_WORK_HOTSWAP + 256)
+#define PROTOCORE_PLAINTEXT_ARENA_SIZE (PROTOCORE_PLAINTEXT_SCRATCH + PROTOCORE_PLAINTEXT_WORK_H3CONN + 256)
 #endif
 
 /**
  * @brief Compile the library's internal debug checks (default 0 = off).
  *
- * Deliberately NOT keyed on NDEBUG. Whether NDEBUG is defined is a property of whichever toolchain
- * happens to build the library - the Arduino ESP32 core does not define it - so keying on it means
- * nobody actually chose. This is the switch we control.
+ * Deliberately NOT tied to NDEBUG. The toolchain that builds the library decides if it defines NDEBUG, and the Arduino
+ * ESP32 core does not define it. Thus a switch on NDEBUG is a choice that no person makes. This is the switch that the
+ * project controls.
  *
- * What it enables today: the pools' owner tripwire, which records the first execution context to
- * touch each slot and asserts every later borrow matches. That catches a borrow crossing tasks - the
- * one way the lock-free single-accessor invariant can break - and turns a silent cross-core race into
- * an immediate failure.
+ * What it enables: the owner tripwire of the pools. It records the first execution context that touches each partition,
+ * and asserts that every later borrow matches. That catches a borrow crossing tasks - the one way the lock-free
+ * single-accessor invariant can break - and turns a silent cross-core race into an immediate failure.
  *
- * Measured cost on an ESP32-S3 at 240 MHz: ~52 cycles per pool entry point, and a
- * mark + alloc + release touches three of them, so roughly 156 cycles on every borrow. Worth paying
- * while chasing a memory bug; not worth shipping.
+ * Measured cost on an ESP32-S3 at 240 MHz: ~52 cycles for each pool entry point, and a mark + alloc + release touches
+ * three of them. Thus about 156 cycles on every borrow. Pay it while you find a memory bug, and do not ship it.
  */
 #ifndef PROTOCORE_DEBUG_CHECKS
 #define PROTOCORE_DEBUG_CHECKS 0
@@ -3986,14 +3476,13 @@ static_assert(PROTOCORE_STACK_TCP_ENTRIES <= IDEMIP_TCP_PCBS,
 /**
  * @brief Bytes a worker's generator draws before it redraws its seed from the platform.
  *
- * The generator's own pace, not a caller's: nothing in crypto/rng/rng.h lets a consumer ask for a
- * reseed, because a consumer that could ask would set the rate, and the module that asked most often
- * would set it for everyone. A draw is answered from the keystream and the seed is redrawn once this
- * budget is spent.
+ * The pace of the generator, and not of a caller. Nothing in crypto/rng/rng.h lets a consumer ask for a reseed. A
+ * consumer that can ask sets the rate, and the module that asks most often then sets it for all. The generator answers
+ * a draw from the keystream, and draws a new seed after it spends this budget.
  *
- * Lower spends more platform entropy for a shorter window per seed; higher does the reverse. The
- * forward ratchet already makes an earlier draw unrecoverable from the current state, so this bounds
- * the other direction - how long one platform draw is relied on - rather than backward secrecy.
+ * Lower spends more platform entropy for a shorter window per seed; higher does the reverse. The forward ratchet
+ * already makes an earlier draw unrecoverable from the current state. Thus this bounds the other direction, the life of
+ * one platform draw, and not backward secrecy.
  */
 #ifndef PROTOCORE_RAND_RESEED_BYTES
 #define PROTOCORE_RAND_RESEED_BYTES (1u << 20)
@@ -4002,13 +3491,12 @@ static_assert(PROTOCORE_STACK_TCP_ENTRIES <= IDEMIP_TCP_PCBS,
 // ---------------------------------------------------------------------------
 // One gate per crypto primitive
 // ---------------------------------------------------------------------------
-// Each module under crypto/ is wrapped in exactly one of these, so a build turns a primitive off by
-// name rather than by knowing which consumer drags it in. Stated here rather than in the module's own
-// header because the six derived below read the feature flags, which are all resolved above.
+// Exactly one of these wraps each module under crypto/. Thus a build turns a primitive off by name. It does not
+// need to know which consumer pulls it in. This file states them, and not the header of each module, because the six
+// derived below read the feature flags. Those flags all have their values above.
 //
-// The six that a header used to gate on a consumer keep that consumer's expression verbatim. The rest
-// were compiled unconditionally before they had a gate, so they stand at 1. Every one is
-// #ifndef-guarded, so -D on the command line wins.
+// The six derived ones keep the expression of their consumer as it is. The rest stand at 1. Each one has an #ifndef
+// guard. Thus -D on the command line wins.
 
 // One IKE SA's crypto: the cookie hash, the prf+ chain, the AUTH MAC and the ECDSA / RSA signature,
 // which run in sequence. The signature is the largest.
@@ -4016,8 +3504,8 @@ static_assert(PROTOCORE_STACK_TCP_ENTRIES <= IDEMIP_TCP_PCBS,
 #define PROTOCORE_IKE_BORROW PROTOCORE_CRYPTO_BORROW_MAX
 #endif
 
-// The largest working set any single crypto operation takes. An owner that runs several in sequence
-// out of one region sizes it by this rather than restating the comparison.
+// The largest working set any single crypto operation takes. An owner that runs several in sequence out of one region
+// sizes it by this, and does not state the comparison again.
 #ifndef PROTOCORE_CRYPTO_BORROW_MAX
 #define PROTOCORE_CRYPTO_BORROW_MAX PROTOCORE_HMAC_SHA512_BORROW
 #endif
@@ -4034,8 +3522,8 @@ static_assert(PROTOCORE_STACK_TCP_ENTRIES <= IDEMIP_TCP_PCBS,
 #define PROTOCORE_ECDSA_BORROW (PROTOCORE_SHA256_BORROW + PROTOCORE_HMAC_SHA256_BORROW)
 #endif
 
-// The same at SHA-384's width: one HMAC-SHA384, a 48-byte T(i) block, and the same 514-byte HkdfLabel
-// region, whose cap is the RFC 8446 sec 7.1 field widths and not the hash.
+// The same at the width of SHA-384: one HMAC-SHA384, a 48-byte T(i) block, and the same 514-byte HkdfLabel region. The
+// RFC 8446 sec 7.1 field widths set the cap of that region, and not the hash.
 #ifndef PROTOCORE_HKDF_SHA384_BORROW
 #define PROTOCORE_HKDF_SHA384_BORROW (PROTOCORE_HMAC_SHA384_BORROW + 48 + 514)
 #endif
@@ -4045,16 +3533,15 @@ static_assert(PROTOCORE_STACK_TCP_ENTRIES <= IDEMIP_TCP_PCBS,
 #define PROTOCORE_HKDF_BORROW (PROTOCORE_HMAC_SHA256_BORROW + 32 + 514)
 #endif
 
-// The RFC 4253 sec 7.2 KDF runs one exchange-hash digest and accumulates the K1 || K2 chain behind
-// it. The chain is bounded by SSH_KDF_MAX (128).
+// The RFC 4253 sec 7.2 KDF runs one exchange-hash digest and accumulates the K1 || K2 chain behind it. SSH_KDF_MAX
+// (128) bounds the chain.
 #ifndef PROTOCORE_SSH_KDF_BORROW
 #define PROTOCORE_SSH_KDF_BORROW (PROTOCORE_SSH_KEXHASH_BORROW + 128)
 #endif
 
-// The two tables a module holds for the life of the program rather than for the life of a call.
-// They take the persistent end of the arena, so they are stated here for the same reason every
-// working set is: the pool is sized off what the build declares, and an undeclared borrow is one
-// the pool has no room for.
+// The two tables a module holds for the life of the program and not for the life of a call. They take the persistent
+// end of the arena. This file states them for the same reason as each working set. The build declares the borrows, and
+// the pool takes its size from them. The pool has no room for a borrow that the build does not declare.
 #ifndef PROTOCORE_WORK_ROUTE_TABLE
 #define PROTOCORE_WORK_ROUTE_TABLE (MAX_ROUTES * 104 + 16) // HttpRoute is 88 with every gated id compiled
 #endif
@@ -4064,19 +3551,13 @@ static_assert(PROTOCORE_STACK_TCP_ENTRIES <= IDEMIP_TCP_PCBS,
 #define PROTOCORE_HTTP_ROUTE_BORROW PROTOCORE_WORK_ROUTE_TABLE
 #endif
 
-// The routes are a gated module and it defaults off, so a build without it reserved the whole table
-// for something it never compiled. The term is the borrow only where the table is built.
-#if PROTOCORE_ENABLE_HTTP_ROUTE
-#define PROTOCORE_PLAINTEXT_WORK_ROUTETABLE PROTOCORE_HTTP_ROUTE_BORROW
-#else
-#define PROTOCORE_PLAINTEXT_WORK_ROUTETABLE 0
-#endif
+// The routes are a gated module, and it is off by default. The term is the borrow only where the build has the table.
 /**
  * @brief The HTTP auth borrow: the credential table, then the SHA-256 bytes behind it.
  *
- * Both regions of one span. The table lasts the life of the program and the hash scratch does not,
- * but the worst case over an entry's whole chain is taken once and never exceeded, so the digest
- * nonce and the Basic check run out of the same borrow the table sits in. Proved in http/auth.c.
+ * Both regions of one span. The table lasts the life of the program, and the hash scratch does not. But the span holds
+ * the worst case over the whole chain of an entry one time, and no call goes past it. Thus the digest nonce and the
+ * Basic check run out of the same borrow the table sits in. Proved in http/auth.c.
  */
 #ifndef PROTOCORE_HTTP_AUTH_BORROW
 #define PROTOCORE_HTTP_AUTH_BORROW ((size_t)PROTOCORE_WORK_AUTH_TABLE + PROTOCORE_SHA256_BORROW)
@@ -4085,14 +3566,14 @@ static_assert(PROTOCORE_STACK_TCP_ENTRIES <= IDEMIP_TCP_PCBS,
 #ifndef PROTOCORE_WORK_AUTH_TABLE
 #define PROTOCORE_WORK_AUTH_TABLE (MAX_ROUTES * (3 * MAX_AUTH_LEN + 8) + 32) // AuthCred is 3*MAX_AUTH_LEN + 1
 #endif
-// The SSH host key on the software RSA backend: the private exponent from the persistent end for the
-// program's life, plus the PKCS#8 DER borrowed while protocore_ssh_rsa_load_pubkey walks it.
+// The SSH host key on the software RSA backend. The private exponent comes from the persistent end, for the life of the
+// program. The PKCS#8 DER is a borrow while protocore_ssh_rsa_load_pubkey walks it.
 #ifndef PROTOCORE_WORK_SSH_HOST_KEY
 #define PROTOCORE_WORK_SSH_HOST_KEY (256 + 1700 + 16) // PROTOCORE_RSA_KEY_BYTES + SSH_RSA_KEY_DER_MAX + alignment
 #endif
 
 #ifndef PROTOCORE_H2_SERVER_BORROW
-#define PROTOCORE_H2_SERVER_BORROW ((size_t)MAX_CONNS * 16 + 64) // one pointer + one mask per slot
+#define PROTOCORE_H2_SERVER_BORROW ((size_t)MAX_CONNS * 16 + 64) // one pointer + one mask for each connection
 #endif
 
 // ---------------------------------------------------------------------------
@@ -4100,12 +3581,13 @@ static_assert(PROTOCORE_STACK_TCP_ENTRIES <= IDEMIP_TCP_PCBS,
 // ---------------------------------------------------------------------------
 //
 // All library memory is in BSS - allocated at link time, zero-initialized by
-// the C runtime, never heap-allocated after begin().  The table below shows
+// the C runtime, never heap-allocated after begin(). The table below shows
 // the contribution of every feature at its default constant values.
 //
-// Sizes are for ESP32 (32-bit pointers, int = 4 B).  Where a size depends on
-// a macro the formula is given so you can compute the impact of any change.
+// Sizes are for ESP32 (32-bit pointers, int = 4 B). Where a size depends on a macro, the table gives the formula. Thus
+// you can calculate the effect of each change.
 //
+// ```
 // ┌──────────────────────────────┬──────────────────────────────────────────────────────────────┬──────────┐
 // │ Symbol / pool                │ Size formula                                                 │ Default  │
 // ├──────────────────────────────┼──────────────────────────────────────────────────────────────┼──────────┤
@@ -4143,67 +3625,65 @@ static_assert(PROTOCORE_STACK_TCP_ENTRIES <= IDEMIP_TCP_PCBS,
 // ├──────────────────────────────┼──────────────────────────────────────────────────────────────┼──────────┤
 // │ GRAND TOTAL (all features)   │                                                              │ ≈18 KB   │
 // └──────────────────────────────┴──────────────────────────────────────────────────────────────┴──────────┘
+// ```
 //
-// ESP32 has 320 KB of SRAM; the library uses ~5–18 KB depending on features.
-// Stack usage is separate. The largest frame is during SSH DH key exchange
-// (~256 B for the protocore_bignum private scalar on the call stack before it is
-// zeroed by ssh_dh_finish()).
+// ESP32 has 320 KB of SRAM, and the library uses ~5–18 KB, by its features. Stack use is separate. The largest frame is
+// in the SSH DH key exchange: ~256 B for the protocore_bignum private scalar on the call stack, until ssh_dh_finish()
+// zeroes it.
 //
 // SSH KEY MATERIAL IS NOT IN THE TABLE ABOVE intentionally:
-//   - The RSA host private key is NEVER stored in any static array.  It is
-//     loaded from NVS into a local stack frame at sign time, used once, then
-//     explicitly zeroed (volatile memset) before the function returns.
-//   - AES session keys and HMAC keys live in ssh_keys[] (above), which is a
-//     separate BSS symbol from ssh_pool[].  Physical separation means a
-//     buffer overflow in the packet receive path (ssh_pool[].pkt_buf) cannot
-//     reach the key material without crossing a distinct linker symbol - a
-//     significant barrier against heap/BSS spray attacks.
-//   - The DH ephemeral private scalar y lives in ssh_dh[].y and is zeroed
-//     immediately after the shared secret K is derived.
-//   - crypto_work[] is zeroed via mmgr_zero_buf() after every use so that
-//     bignum intermediates (including partial products that contain key
-//     material) do not persist in memory.
+//   - No static array holds the RSA host private key. At sign time, the code
+//     loads it from NVS into a local stack frame, and uses it one time. It then
+//     zeroes it (volatile memset) before the function returns.
+//   - AES session keys and HMAC keys are in ssh_keys[] (above). That is a BSS
+//     symbol separate from ssh_pool[]. Thus a buffer overflow in the packet
+//     receive path (ssh_pool[].pkt_buf) must cross a distinct linker symbol to
+//     get to the key material. That is a significant barrier against heap/BSS
+//     spray attacks.
+//   - The DH ephemeral private scalar y is in ssh_dh[].y. The code zeroes it
+//     immediately after it derives the shared secret K.
+//   - mmgr_zero_buf() zeroes crypto_work[] after every use. Thus no bignum
+//     intermediate stays in memory, and that also applies to the partial
+//     products that hold key material.
 
 // ---------------------------------------------------------------------------
 // Protocol identifier
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Application protocol spoken on a listener port or connection slot.
+ * @brief Application protocol of a listener port or connection.
  *
- * Stored in both Listener::proto and TcpConn::proto.  The session layer uses
+ * Stored in both Listener::proto and TcpConn::proto. The session layer uses
  * this to route events to the correct protocol handler without branching on
  * port numbers.
  *
- * All values are always present regardless of feature flags - the enum is
- * part of the listener API.  Feature flags gate the implementation, not the
- * identifier.
+ * All values are always present, for each set of feature flags, because the enum is a part of the listener API. Feature
+ * flags gate the implementation, and not the identifier.
  */
 EMBED_ENUM_BYTE(
     ProtoConn,
-    PROTO_NONE = 0,     ///< Unassigned slot.
+    PROTO_NONE = 0,     ///< Unassigned value.
     PROTO_HTTP = 1,     ///< HTTP/1.1 with optional WS and SSE upgrades.
     PROTO_TELNET = 2,   ///< Telnet (RFC 854).
     PROTO_SSH = 3,      ///< SSH (RFC 4253/4252/4254).
     PROTO_MODBUS = 4,   ///< Modbus TCP slave (Modbus Application Protocol).
     PROTO_OPCUA = 5,    ///< OPC UA Binary (UA-TCP) server.
     PROTO_SSH_RFWD = 6, ///< SSH remote-forward listener (ssh -R): accepts bridge to a forwarded-tcpip channel.
-    PROTO_RELAY = 7,    ///< TCP relay / DNAT (PROTOCORE_ENABLE_RELAY): bridge to an origin protocore_client connection.
+    PROTO_RELAY = 7,    ///< TCP port-forward / DNAT (PROTOCORE_ENABLE_RELAY): bridge to an origin client connection.
     PROTO_BRIDGE = 8,   ///< address:port -> hardware bus (PROTOCORE_ENABLE_IFACE_BRIDGE): UART/SPI/I2C device server.
     PROTO_NTRIP_CASTER = 9, ///< NTRIP caster (PROTOCORE_ENABLE_NTRIP_CASTER): serves RTCM3 corrections to rovers.
     PROTO_MESH =
         10,         ///< Edge-cache sibling link (PROTOCORE_ENABLE_EDGE_MESH): answers a peer's content-addressed query.
-    PROTO_UDP = 11, ///< A bound datagram port. The slot carries the peer per entry, not per slot.
+    PROTO_UDP = 11, ///< A bound datagram port. Each datagram carries its own peer, and the port does not hold one peer.
 );
 
 /**
  * @brief What an interface is, and the filter that selects one.
  *
- * One vocabulary for both jobs. A registered interface carries its kind (layer 1 keeps the
- * registry); a route or a connection carries the same value as a filter, where PROTOCORE_IF_ANY means
- * "no filter". The wifi/eth values are what a connection is stamped with at accept time by
- * comparing its local IP to the softAP IP; a bus or radio interface is registered by the
- * application and forwarded to like any other.
+ * One set of values for both jobs. A registered interface carries its kind, and layer 1 keeps the registry. A route or
+ * a connection carries the same value as a filter, where PROTOCORE_IF_ANY means "no filter". At accept time, the server
+ * stamps a connection with wifi or eth, from a compare of its local IP with the softAP IP. The application registers a
+ * bus or radio interface, and the forward plane treats it as each other interface.
  */
 EMBED_ENUM_BYTE(protocore_if_kind,
                 PROTOCORE_IF_ANY = 0,      ///< unspecified kind, and the filter that matches any interface
@@ -4220,8 +3700,8 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 /** @brief Number of simultaneous outbound client connections (BSS pool size). */
 #ifndef PROTOCORE_CLIENT_CONNS
 #if PROTOCORE_ENABLE_SSH_CLIENT
-// The reverse-SSH tunnel holds the relay connection plus one local bridge per forwarded channel, so
-// the pool must cover 1 + PROTOCORE_SSH_CLIENT_MAX_CHANNELS or channels past the pool fail to bridge.
+// The reverse-SSH tunnel holds the connection to the remote server, plus one local bridge for each forwarded channel.
+// Thus the pool must cover 1 + PROTOCORE_SSH_CLIENT_MAX_CHANNELS or channels past the pool fail to bridge.
 #define PROTOCORE_CLIENT_CONNS (1 + PROTOCORE_SSH_CLIENT_MAX_CHANNELS)
 #else
 #define PROTOCORE_CLIENT_CONNS 2
@@ -4231,19 +3711,18 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 /**
  * @brief Per-connection wire receive ring size (bytes).
  *
- * Holds plaintext (plain) or ciphertext (TLS). The transport ACKs on consume
- * (TcpClient.read reopens the window), so for a large inbound transfer to never
- * stall the ring must hold a full TCP receive window: keep PROTOCORE_CLIENT_RX_BUF >=
- * TCP_WND (~5.7 KB). The 8192 default clears that and a multi-KB TLS handshake
- * flight; a ring below TCP_WND can deadlock a sustained download (the peer would be
- * allowed to send more than the ring holds). Must exceed one TCP segment (TCP_MSS).
+ * Holds plaintext (plain) or ciphertext (TLS). The transport ACKs on consume (TcpClient.read reopens the window). Thus
+ * for a large inbound transfer to never stall the ring must hold a full TCP receive window: keep
+ * PROTOCORE_CLIENT_RX_BUF >= TCP_WND (~5.7 KB). The 8192 default clears that, and a multi-KB TLS handshake flight. A
+ * ring below TCP_WND can deadlock a sustained download, because the peer can then send more than the ring holds. Must
+ * exceed one TCP segment (TCP_MSS).
  */
 #ifndef PROTOCORE_CLIENT_RX_BUF
 #define PROTOCORE_CLIENT_RX_BUF 8192
 #endif
 
-// -- SSH (network_drivers/presentation/ssh; the codec compiles when the SSH sources are
-//    built, so its knobs are always defined) --
+// -- SSH (network_drivers/presentation/ssh; the codec compiles when the build has the SSH
+//    sources. Thus its knobs always have a definition) --
 /** @brief Initial receive window the SSH server advertises (RFC 4254 §5.1). */
 #ifndef SSH_CHAN_WINDOW
 #define SSH_CHAN_WINDOW 32768u
@@ -4251,11 +3730,13 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 /**
  * @brief Maximum SSH channel data payload the server advertises it can receive per message.
  *
- * This is what a peer may put in one SSH_MSG_CHANNEL_DATA, so it MUST fit one inbound SSH packet: the
- * transport rejects any packet larger than SSH_PKT_BUF_SIZE, so advertising more than that (minus the
- * channel-data + packet framing + MAC + padding) makes a peer that sends a bigger message - e.g. an SFTP
- * WRITE - trip the packet-too-large check and drop the connection. Derived from SSH_PKT_BUF_SIZE so it scales
- * when that buffer is raised (e.g. for higher SFTP throughput). Interactive shells never approach it.
+ * This is the most that a peer can put in one SSH_MSG_CHANNEL_DATA. Thus it MUST fit one inbound SSH packet, because
+ * the transport rejects a packet larger than SSH_PKT_BUF_SIZE. Do not advertise more than that, less the channel-data,
+ * packet frame, MAC and padding. If not, a peer that sends a bigger message, e.g. an SFTP WRITE, trips the
+ * packet-too-large check and drops the connection.
+ *
+ * It comes from SSH_PKT_BUF_SIZE. Thus it scales when that buffer grows, e.g. for higher SFTP throughput. Interactive
+ * shells never get near it.
  */
 #ifndef SSH_CHAN_MAX_PACKET
 #define SSH_CHAN_MAX_PACKET (SSH_PKT_BUF_SIZE - 64u)
@@ -4263,14 +3744,15 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 /**
  * @brief Re-key when either packet sequence number reaches this value.
  *
- * Two bounds govern one key and the tighter one binds: RFC 4253 sec 9 gives a gigabyte of
- * transmitted data, RFC 4344 sec 3.2 gives 2^32 blocks, which at 16 bytes a block is 64 GiB. So the
- * gigabyte is what to divide by a packet. A wire packet is the payload buffer plus the compressor's
- * worst case (an eighth) plus framing and the largest MAC tag, which is under twice the buffer, so
- * twice the buffer is the packet size to divide by. Both are powers of two and so is the quotient:
- * the sequence-number check is a compare against a shift, never a divide. 2^30 / (2 * BUF) is
- * written as 2^29 / BUF. Far below SSH_SEQ_CLOSE_THRESHOLD, so a re-key always precedes the wrap
- * that would repeat the CTR keystream.
+ * Two bounds apply to one key, and the tighter one applies. RFC 4253 sec 9 gives a gigabyte of transmitted data. RFC
+ * 4344 sec 3.2 gives 2^32 blocks, which is 64 GiB at 16 bytes for each block. Thus divide the gigabyte by a packet.
+ *
+ * A wire packet is the payload buffer, the worst case of the compressor (an eighth), the frame, and the largest MAC
+ * tag. That is under two times the buffer. Thus divide by two times the buffer. Both are powers of two, and so is the
+ * quotient. Thus the sequence-number check is a compare against a shift, and never a divide.
+ *
+ * The code writes 2^30 / (2 * BUF) as 2^29 / BUF. That is far below SSH_SEQ_CLOSE_THRESHOLD. Thus a re-key always comes
+ * before the wrap that repeats the CTR keystream.
  */
 #ifndef SSH_REKEY_PACKET_THRESHOLD
 #define SSH_REKEY_PACKET_THRESHOLD (0x20000000u / SSH_PKT_BUF_SIZE)
@@ -4278,19 +3760,19 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 /**
  * @brief Elapsed-time re-key trigger in milliseconds (RFC 4253 §9: "after each hour"). Default 1 hour.
  *
- * A server-initiated re-key fires when either this much time or SSH_REKEY_PACKET_THRESHOLD packets have
- * passed since the last KEX, whichever comes first. Set to 0 to disable the time trigger (packet-count
- * only). Measured with the pluggable clock (protocore_millis()).
+ * A re-key from the server starts after this much time, or after SSH_REKEY_PACKET_THRESHOLD packets, from the last KEX.
+ * The first of the two starts it. Set to 0 to disable the time trigger (packet-count only). Measured with the pluggable
+ * clock (protocore_millis()).
  */
 #ifndef SSH_REKEY_TIME_MS
 #define SSH_REKEY_TIME_MS 3600000u
 #endif
 /**
- * @brief How long a connection may stay unauthenticated before it is disconnected, milliseconds.
+ * @brief How long a connection can stay unauthenticated, before the server disconnects it, in milliseconds.
  *
- * RFC 4252 sec 4: "The server SHOULD have a timeout for authentication and disconnect if the
- * authentication has not been accepted within the timeout period. The RECOMMENDED timeout period is
- * 10 minutes." Set to 0 to disable. Measured with the pluggable clock (protocore_millis()).
+ * RFC 4252 sec 4 says that the server SHOULD have a timeout for authentication, and disconnect
+ * after it. The RFC recommends 10 minutes. Set to 0 to disable. Measured with the pluggable clock
+ * (protocore_millis()).
  */
 #ifndef SSH_AUTH_TIMEOUT_MS
 #define SSH_AUTH_TIMEOUT_MS 600000u
@@ -4302,8 +3784,8 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 /**
  * @brief Max stored TERM value from a pty-req (RFC 4254 sec 6.2).
  *
- * TERM is an environment variable's value, so the RFC sets no bound; a longer one is truncated
- * rather than refused. "vt100", "xterm", "xterm-256color" and "screen-256color" all fit.
+ * TERM is the value of an environment variable. Thus the RFC sets no bound. The server truncates a longer value, and
+ * does not refuse it. "vt100", "xterm", "xterm-256color" and "screen-256color" all fit.
  */
 #ifndef PROTOCORE_SSH_PTY_TERM_MAX
 #define PROTOCORE_SSH_PTY_TERM_MAX 24
@@ -4320,7 +3802,7 @@ EMBED_ENUM_BYTE(protocore_if_kind,
  * @brief Max stored size of the CLIENT KEXINIT payload (I_C, for the exchange hash).
  *
  * A modern OpenSSH client's KEXINIT (post-quantum KEX names + cert host-key algs + EtM
- * MACs + ext-info-c) runs well past 1 KB, so this must be large enough to hold it - a
+ * MACs + ext-info-c) runs well past 1 KB. Thus this must be large enough to hold it - a
  * smaller bound silently rejects real clients at key exchange. The packet layer already
  * caps any single packet at SSH_PKT_BUF_SIZE.
  */
@@ -4339,7 +3821,7 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 /**
  * @brief Octets of each record's chain hash: the SHA-256 digest width.
  *
- * Not a knob. Each record hashes SHA-256(prev_hash || seq || ts || category || msg_len || msg), so
+ * Not a knob. Each record hashes SHA-256(prev_hash || seq || ts || category || msg_len || msg). Thus
  * the width is the digest's and any other value breaks the chain a verify walks.
  */
 #define PROTOCORE_AUDIT_HASH_LEN 32
@@ -4368,7 +3850,7 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #define PROTOCORE_GQL_MAX_ARGS 24 ///< Max arguments across the whole query.
 #endif
 #ifndef PROTOCORE_GQL_MAX_DEPTH
-#define PROTOCORE_GQL_MAX_DEPTH 6 ///< Max selection-set nesting depth.
+#define PROTOCORE_GQL_MAX_DEPTH 6 ///< Max depth of nested selection sets.
 #endif
 #ifndef PROTOCORE_GQL_NAME_MAX
 #define PROTOCORE_GQL_NAME_MAX 32 ///< Max field / argument name length.
@@ -4382,7 +3864,7 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #endif // PROTOCORE_ENABLE_GRAPHQL
 
 #if PROTOCORE_ENABLE_J1939
-// -- J1939 (services/j1939; also built when NMEA 2000 is enabled) --
+// -- J1939 (services/j1939; also in the build with NMEA 2000 on) --
 #ifndef PROTOCORE_J1939_TP_MAX
 #define PROTOCORE_J1939_TP_MAX 256 ///< max reassembled TP message (spec allows up to 1785); sized down for RAM
 #endif
@@ -4399,7 +3881,7 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 // -- UBX (services/timing_position/ubx) --
 #ifndef PROTOCORE_UBX_MAX_PAYLOAD
 #define PROTOCORE_UBX_MAX_PAYLOAD                                                                                      \
-    256 ///< max UBX payload the stream demux buffers (NAV-PVT is 92; longer frames are skipped)
+    256 ///< max UBX payload that the stream demux buffers (NAV-PVT is 92; the demux skips longer frames)
 #endif
 #endif // PROTOCORE_ENABLE_UBX
 
@@ -4427,9 +3909,8 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #endif // PROTOCORE_ENABLE_OAUTH2
 
 #if PROTOCORE_ENABLE_OIDC
-// -- OIDC (services/security/oidc) --
-// PROTOCORE_OIDC_MAX_LEN is declared unconditionally with PROTOCORE_ENABLE_OIDC above, because PROTOCORE_AUTH_HDR_CAP
-// sizes the Authorization buffer from it and that runs before this block.
+// -- OIDC (services/security/oidc) -- The declaration of PROTOCORE_OIDC_MAX_LEN is with PROTOCORE_ENABLE_OIDC above, on
+// each path. PROTOCORE_AUTH_HDR_CAP sets the size of the Authorization buffer from it, and that runs before this block.
 #ifndef PROTOCORE_OIDC_SUB_LEN
 #define PROTOCORE_OIDC_SUB_LEN 64 ///< Captured `sub` claim buffer.
 #endif
@@ -4445,9 +3926,8 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #endif // PROTOCORE_ENABLE_OIDC
 
 #if PROTOCORE_ENABLE_PROVISIONING
-// -- Wi-Fi provisioning credential store (server/core/provisioning_service) --
-// The NVS namespace and its keys, overridable per deployment (e.g. to avoid an NVS-namespace
-// collision with the application's own store).
+// -- Wi-Fi provisioning credential store (server/core/provisioning_service) -- The NVS namespace and its keys. Each
+// deployment can change them, e.g. to prevent an NVS-namespace collision with the store of the application.
 #ifndef PROTOCORE_PROV_NVS_NAMESPACE
 #define PROTOCORE_PROV_NVS_NAMESPACE "wifi_prov" ///< NVS namespace holding the saved credentials.
 #endif
@@ -4475,8 +3955,8 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #endif
 #endif // PROTOCORE_ENABLE_MNT
 
-/** @brief SCPI error/event queue depth (entries). The SCPI status model requires a queue; when it
- *  overflows the tail entry is replaced with -350 "Queue overflow" per the standard. */
+/** @brief SCPI error/event queue depth (entries). The SCPI status model requires a queue. When it
+ *  overflows, the agent replaces the tail entry with -350 "Queue overflow", as the standard says. */
 #ifndef PROTOCORE_SCPI_ERR_QUEUE
 #define PROTOCORE_SCPI_ERR_QUEUE 8
 #endif
@@ -4517,8 +3997,8 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 
 #ifndef PROTOCORE_MESH_HDRS_MAX
 #define PROTOCORE_MESH_HDRS_MAX                                                                                        \
-    384 // request-header snapshot carried to a peer so it can match Vary variants
-        // (headers past the cap are dropped -> at worst a safe mesh miss, never wrong content)
+    384 // request-header snapshot for a peer, which matches Vary variants with it.
+        // The snapshot drops the headers past the cap. At worst that is a safe mesh miss, and never wrong content.
 #endif
 
 #endif // PROTOCORE_BUFFER_SIZING_H

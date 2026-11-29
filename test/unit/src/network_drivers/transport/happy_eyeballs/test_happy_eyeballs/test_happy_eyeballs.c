@@ -13,7 +13,7 @@
 
 #include "network_drivers/transport/happy_eyeballs/happy_eyeballs.h"
 #include "shared/ip/ip.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -36,7 +36,7 @@ static protocore_ip addr(const char *text)
     return ip;
 }
 
-// The canonical text of list[i], so an ordering assertion reads as the addresses themselves.
+// The canonical text of list[i]. Thus an ordering assertion reads as the addresses themselves.
 static const char *at(const protocore_ip *list, size_t i)
 {
     static char buf[PROTOCORE_IP_STR_MAX];
@@ -49,9 +49,9 @@ static const char *at(const protocore_ip *list, size_t i)
 
 // RFC 8305 sec 4: "if the first address in the sorted list is IPv6, then the first IPv4 address
 // should be moved up in the list to be second in the list", and successive attempts keep
-// alternating. Every address below is global, so the sort leaves only the family rule to act.
+// alternating. Every address below is global. Thus the sort leaves only the family rule to act.
 // One score, captured. Two scores are compared in a single statement below, and the namespace
-// reports one result at a time, so each call's value is taken out before the next call runs.
+// reports one result at a time. Thus each call's value is taken out before the next call runs.
 static int pref(const protocore_ip *ip)
 {
     HappyEyeballsV.pref_args.ip = ip;
@@ -121,7 +121,7 @@ void test_rfc8305_4_leading_family_follows_the_first_address(void)
     TEST_ASSERT_EQUAL_STRING("198.51.100.9", at(pair, 1));
 }
 
-// The interleave drains the shorter family and then continues with the longer one, so no candidate
+// The interleave drains the shorter family and then continues with the longer one. Thus no candidate
 // is dropped and none is duplicated whatever the family counts are.
 void test_interleave_drains_the_shorter_family(void)
 {
@@ -177,7 +177,7 @@ void test_preference_follows_the_scope_ladder(void)
 
     // An address that names nothing has no preference at all.
     protocore_ip none;
-    memset(&none, 0, sizeof(none));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (uint8_t)(0), .bytes = (sizeof(none)));
     none.family = PROTOCORE_IP_NONE;
     HappyEyeballsV.pref_args.ip = &none;
     HappyEyeballs.pref(protocore_happy_eyeballs_span());
@@ -188,7 +188,7 @@ void test_preference_follows_the_scope_ladder(void)
 }
 
 // RFC 4291 sec 2.5.5.2: an IPv4-mapped address (::ffff:a.b.c.d) carries an IPv4 destination inside
-// an IPv6 literal, so it must race as IPv4 and never be counted toward the IPv6 half.
+// an IPv6 literal. Thus it must race as IPv4 and never be counted toward the IPv6 half.
 void test_v4_mapped_counts_as_ipv4(void)
 {
     protocore_ip mapped = addr("::ffff:198.51.100.7");
@@ -233,7 +233,7 @@ void test_equal_preference_keeps_input_order(void)
 }
 
 // A less-preferred family member still sorts ahead of a more-preferred family member of a lower
-// scope: scope dominates, so a global IPv4 beats a link-local IPv6 and leads the interleave.
+// scope: scope dominates. Thus a global IPv4 beats a link-local IPv6 and leads the interleave.
 void test_scope_beats_family(void)
 {
     protocore_ip list[4];
@@ -325,8 +325,8 @@ void test_rfc8305_5_attempt_delay_gate(void)
 }
 
 // The millisecond clock is a uint32 and wraps every 49.7 days. The gate reads the elapsed time as a
-// modular difference, so an attempt started just before the wrap still becomes due 250 ms later
-// rather than waiting out another whole period.
+// modular difference. Thus an attempt started just before the wrap still becomes due 250 ms later
+// and not waiting out another whole period.
 void test_attempt_gate_survives_the_millis_wrap(void)
 {
     const uint32_t before = 0xFFFFFF00u; // 256 ms before the wrap
@@ -355,7 +355,7 @@ void test_attempt_gate_survives_the_millis_wrap(void)
     TEST_ASSERT_FALSE(HappyEyeballsV.ok);
 }
 
-// Degenerate lists are left exactly as they are rather than read past.
+// Degenerate lists are left exactly as they are and not read past.
 void test_short_and_null_lists_are_left_alone(void)
 {
     protocore_ip one = addr("2001:db8::1");
@@ -363,19 +363,19 @@ void test_short_and_null_lists_are_left_alone(void)
     HappyEyeballsV.order_args.list = &one;
     HappyEyeballsV.order_args.n = 1;
     HappyEyeballs.order(protocore_happy_eyeballs_span());
-    TEST_ASSERT_EQUAL_INT(0, memcmp(&saved, &one, sizeof(one)));
+    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (sizeof(one)))));
 
     HappyEyeballsV.order_args.list = &one;
     HappyEyeballsV.order_args.n = 0;
     HappyEyeballs.order(protocore_happy_eyeballs_span());
-    TEST_ASSERT_EQUAL_INT(0, memcmp(&saved, &one, sizeof(one)));
+    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (sizeof(one)))));
 
     HappyEyeballsV.order_args.list = NULL;
     HappyEyeballsV.order_args.n = 4;
     HappyEyeballs.order(protocore_happy_eyeballs_span()); // no list to read
 }
 
-// Beyond PROTOCORE_HE_MAX the fixed interleave scratch cannot hold the list, so the ordering stops
+// Beyond PROTOCORE_HE_MAX the fixed interleave scratch cannot hold the list. Thus the ordering stops
 // at the sort: every candidate is still present and preference order still holds.
 void test_oversized_lists_are_sorted_without_interleaving(void)
 {

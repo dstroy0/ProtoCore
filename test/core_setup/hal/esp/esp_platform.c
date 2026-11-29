@@ -5,7 +5,7 @@
  * @file esp_platform.c
  * @brief Espressif answers to the platform questions the core asks.
  *
- * The core cannot name a vendor, so it asks protocore_platform_*() and this supplies it: the
+ * The core cannot name a vendor. Thus it asks protocore_platform_*() and this supplies it: the
  * execution context id, the burned-in address, allocator figures, the reset cause, the radio power
  * domain, the stored image's rollback state, the crash image, and the CAN controller.
  *
@@ -154,7 +154,7 @@ int protocore_platform_set_cpu_mhz(uint32_t mhz)
     return setCpuFrequencyMhz(mhz) ? 1 : 0;
 #else
     // Plain IDF moves the clock through esp_pm_configure(), which needs CONFIG_PM_ENABLE; report the
-    // request as not taken rather than pretend.
+    // request as not taken and not pretend.
     (void)mhz;
     return 0;
 #endif
@@ -165,7 +165,7 @@ int protocore_platform_set_cpu_mhz(uint32_t mhz)
 #include "sdkconfig.h" // CONFIG_BT_ENABLED: whether this build compiled the controller in
 
 #if !defined(CONFIG_BT_ENABLED)
-// The SDK ships a controller and this build did not compile it in, so no memory was released.
+// The SDK ships a controller and this build did not compile it in. Thus no memory was released.
 int protocore_platform_bt_release(void)
 {
     return 0;
@@ -176,7 +176,7 @@ int protocore_platform_bt_release(void)
 int protocore_platform_bt_release(void)
 {
     // Disable before release: releasing an enabled controller's memory is rejected, and the whole
-    // point is to drop the domain rather than report a success that did not happen.
+    // point is to drop the domain and not report a success that did not happen.
     if (esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_ENABLED)
     {
         esp_bt_controller_disable();
@@ -224,7 +224,7 @@ void protocore_platform_img_rollback(void)
     esp_ota_mark_app_invalid_rollback_and_reboot(); // does not return
 }
 
-// The image slot that a write fills, and the handle of the open write. One update runs at a time.
+// The image partition that a write fills, and the handle of the open write. One update runs at a time.
 static const esp_partition_t *s_ota_slot;
 static esp_ota_handle_t s_ota_handle;
 
@@ -359,7 +359,7 @@ int protocore_platform_crashdump_summary(protocore_crash_summary *out)
     out->task[i] = '\0';
 
 #if CONFIG_IDF_TARGET_ARCH_XTENSA
-    // The windowed ABI lets the part walk its own stack, so a real backtrace is stored.
+    // The windowed ABI lets the part walk its own stack. Thus a real backtrace is stored.
     out->fault_addr = (uint32_t)s.ex_info.exc_vaddr;
     out->has_fault_addr = 1;
     uint32_t depth = (uint32_t)s.exc_bt_info.depth;
@@ -373,7 +373,7 @@ int protocore_platform_crashdump_summary(protocore_crash_summary *out)
     }
     out->frame_count = (uint8_t)depth;
 #else
-    // A stack dump, not a backtrace: unwinding it needs debug information held off the device, so
+    // A stack dump, not a backtrace: unwinding it needs debug information held off the device. Thus
     // the trap cause and value are reported and no frames are invented.
     out->fault_addr = (uint32_t)s.ex_info.mtval;
     out->has_fault_addr = 1;
@@ -382,7 +382,7 @@ int protocore_platform_crashdump_summary(protocore_crash_summary *out)
     return 1;
 #else
     (void)out;
-    return 0; // built without flash/ELF crash images, so there is no summary to read
+    return 0; // built without flash/ELF crash images. Thus there is no summary to read
 #endif
 }
 #endif // PROTOCORE_HAS_VENDOR_COREDUMP
@@ -393,7 +393,7 @@ int protocore_platform_crashdump_summary(protocore_crash_summary *out)
 static int s_can_open;
 
 // The controller's timing terms for the bitrates the capture offers. An unlisted rate is refused
-// rather than approximated: a wrong prescaler samples every frame in the wrong place.
+// and not approximated: a wrong prescaler samples every frame in the wrong place.
 static int can_timing(uint32_t bitrate, twai_timing_config_t *t)
 {
     if (bitrate == 1000000u)

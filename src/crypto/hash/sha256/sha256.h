@@ -18,12 +18,12 @@ EMBED_BEGIN_DECLS
  * the FIPS 180-4 rounds. Mirrors the sha512 structure.
  *
  * @ref Sha256Ns::final leaves the running digest where it was: the padded blocks compress into a copy
- * of the state, so the hash keeps taking data afterwards. That is what lets TLS 1.3 read
+ * of the state. Thus the hash keeps taking data afterwards. That is what lets TLS 1.3 read
  * Transcript-Hash at every stage the key schedule asks for without snapshotting anything.
  *
  * @c work is PROTOCORE_SHA256_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the
- * call, so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
- * it, holds it, releases it, nor wipes it. The borrow IS the digest, so two running hashes are two borrows and never
+ * call. Thus nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
+ * it, holds it, releases it, nor wipes it. The borrow IS the digest. Thus two running hashes are two borrows and never
  * collide.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -36,7 +36,7 @@ EMBED_BEGIN_DECLS
 /** @brief SHA-256 block size in bytes. */
 #define PROTOCORE_SHA256_BLOCK_LEN 64
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*init)(uint8_t *);
@@ -48,13 +48,13 @@ PROTOCORE_NS_LAYOUT(Sha256Ns, init, update, final, hash);
 
 /**
  * @brief Start a digest.
- * @param work PROTOCORE_SHA256_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SHA256_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_sha256_init(uint8_t *work);
 /**
  * @brief Feed the running digest a chunk.
- * @param work PROTOCORE_SHA256_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SHA256_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param data the bytes
  * @param len how many
  * @return EMBED_TRUE on success.
@@ -62,14 +62,14 @@ embed_bool protocore_sha256_init(uint8_t *work);
 embed_bool protocore_sha256_update(uint8_t *work, const uint8_t *data, size_t len);
 /**
  * @brief Pad, compress the last block, write the 32 bytes out.
- * @param work PROTOCORE_SHA256_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SHA256_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out PROTOCORE_SHA256_DIGEST_LEN bytes
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_sha256_final(uint8_t *work, uint8_t *out);
 /**
  * @brief Init, update and final in one call, for a message already whole.
- * @param work PROTOCORE_SHA256_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SHA256_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param data the message
  * @param len its length
  * @param out PROTOCORE_SHA256_DIGEST_LEN bytes

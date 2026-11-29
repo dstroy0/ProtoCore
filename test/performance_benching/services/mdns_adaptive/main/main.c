@@ -11,16 +11,20 @@
 //                                        while the radio is off), and
 //   - protocore_mdns_contention_sample()     : the frame-counter -> per-window contention value (wrap-safe
 //                                        delta, saturated to uint16), also run every tick.
-// All of the above are pure, wrap-safe integer math with no heap and no stdlib, so every call exercises
+// All of the above are pure, wrap-safe integer math with no heap and no stdlib. Thus every call exercises
 // the real production code path. Deliberately OUT OF SCOPE: the device binding (protocore_mdns_adaptive_begin/
 // tick/end) - it drives promiscuous 802.11 capture and re-applies mDNS TXT records over the radio, needs
-// PROTOCORE_ENABLE_MDNS + PROTOCORE_ENABLE_PROMISC, and this rig has no associated station to sniff, so it is never
+// PROTOCORE_ENABLE_MDNS + PROTOCORE_ENABLE_PROMISC, and this rig has no associated station to sniff. Thus it is never
 // compiled or benched (contrast performance_benching/device/modbus, a pure codec fully in scope).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/mdns_adaptive -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a capture
-// opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "network_drivers/application/mdns_adaptive/mdns_adaptive.h"
 
@@ -51,7 +55,7 @@ void dbench_run(void)
         volatile uint32_t sinkb = 0;
         volatile uint16_t sink16 = 0;
 
-        // The operands do not vary across iterations, so each is staged once above its macro;
+        // The operands do not vary across iterations. Thus each is staged once above its macro;
         // only the call is inside the timed loop.
         MdnsAdaptiveV.refresh_interval_args.ttl_s = 120;
         // TTL/2 refresher cadence: the *1000/2 math with its 64-bit overflow guard.

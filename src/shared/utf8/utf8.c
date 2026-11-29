@@ -5,7 +5,7 @@
  * @file utf8.c
  * @brief UTF-8 well-formedness. See utf8.h.
  *
- * Pure: the run is the caller's and nothing is held between calls, so there is no storage member.
+ * Pure: the run is the caller's and nothing is held between calls. Thus there is no storage member.
  */
 
 #include "shared/utf8/utf8.h"

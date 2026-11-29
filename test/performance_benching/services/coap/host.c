@@ -4,22 +4,24 @@
 // Host-side microbenchmark for the CoAP server codec (RFC 7252): protocore_coap_server_process() takes a full
 // request datagram and produces the response datagram - parse header + options, reconstruct the
 // Uri-Path, dispatch against the resource table, encode a piggybacked reply. Pure (no sockets, no
-// heap), so it links standalone (the UDP transport symbols it references are stubbed below). The
+// heap). Thus it links standalone (the UDP transport symbols it references are stubbed below). The
 // device number comes from the rig /bench endpoint; this host ns/op + MB/s is a relative baseline.
 // Build + run (udp.c provides the host no-op UDP stubs coap.c's transport path references):
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_COAP=1 test/performance_benching/services/coap/host.c src/services/iot/coap/coap.c
 //   src/network_drivers/transport/udp.c src/network_drivers/transport/udp/udp_listener.c
 //   src/network_drivers/transport/udp/udp_client.c src/network_drivers/transport/net_addr.c
 //   src/server/clock/clock.c src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c
 //   src/shared/ip/ip.c -o /tmp/bc && /tmp/bc
+// ```
 
 #define PROTOCORE_ENABLE_COAP 1
 #include "services/iot/coap/coap/coap.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 static void h_info(const CoapRequest *req, CoapResponse *resp)
 {
@@ -30,7 +32,7 @@ static void h_info(const CoapRequest *req, CoapResponse *resp)
     {
         n = resp->payload_cap;
     }
-    memcpy(resp->payload, body, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = (body), .bytes = (n));
     resp->payload_len = n;
     resp->content_format = COAP_CF_JSON;
     resp->code = (uint8_t)COAP_RSP_CONTENT;

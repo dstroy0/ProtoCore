@@ -4,7 +4,7 @@
 // Host tests for the TLS 1.3 server handshake state machine QUIC runs
 // (network_drivers/presentation/http/http3/quic_tls.h, RFC 9001 / RFC 8446).
 //
-// No published trace exists for a handshake with this server's own ephemeral key, so the anchor is
+// No published trace exists for a handshake with this server's own ephemeral key. Thus the anchor is
 // the property the specification is built on: the two ends must arrive at the same secrets from the
 // same transcript. test_handshake_interop_round_trip runs the CLIENT half in the test - its own
 // X25519, its own transcript hash, its own RFC 8446 sec 7.1 key schedule - and requires the packet
@@ -16,9 +16,9 @@
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/hash/sha256/sha256.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -67,7 +67,7 @@ static void w16(W *w, uint16_t v)
 }
 static void wn(W *w, const uint8_t *b, size_t n)
 {
-    memcpy(w->buf + w->pos, b, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (w->buf + w->pos), .src = (b), .bytes = (n));
     w->pos += n;
 }
 
@@ -166,22 +166,22 @@ static size_t build_client_hello(uint8_t *out, const ChOpts *o)
     return w.pos;
 }
 
-// A server configured with fixed ephemeral inputs, so a run is reproducible.
+// A server configured with fixed ephemeral inputs. Thus a run is reproducible.
 static void server_start(void)
 {
-    memset(&g_cfg, 0, sizeof(g_cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_cfg)));
     g_cfg.cert_der = CERT_DER;
     g_cfg.cert_len = sizeof(CERT_DER);
-    memset(g_cfg.ed25519_seed, 0x42, sizeof(g_cfg.ed25519_seed));
-    memset(g_cfg.ephemeral_priv, 0x77, sizeof(g_cfg.ephemeral_priv));
-    memset(g_cfg.random, 0x5A, sizeof(g_cfg.random));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.ed25519_seed), .val = (uint8_t)(0x42), .bytes = (sizeof(g_cfg.ed25519_seed)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.ephemeral_priv), .val = (uint8_t)(0x77), .bytes = (sizeof(g_cfg.ephemeral_priv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.random), .val = (uint8_t)(0x5A), .bytes = (sizeof(g_cfg.random)));
     QuicTp.defaults(quic_tp_work, &g_cfg.params);
     g_cfg.params.initial_max_data = 65536;
     QuicTlsServerV.server_init_args.qt = &g_qt;
     QuicTlsServerV.server_init_args.cfg = &g_cfg;
     QuicTlsServer.server_init(quic_tls_work);
 
-    memset(g_client_priv, 0x33, sizeof(g_client_priv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_client_priv), .val = (uint8_t)(0x33), .bytes = (sizeof(g_client_priv)));
     Curve25519V.x25519_base_args.out = g_client_pub;
     Curve25519V.x25519_base_args.scalar = g_client_priv;
     Curve25519.x25519_base(tw);
@@ -313,7 +313,7 @@ void test_rfc8446_server_hello_fields(void)
 // traffic secret is Derive-Secret of it over a Transcript-Hash the two ends compute independently.
 // If the server hashed the same messages in the same order and used the same shared secret, the
 // client's packet keys equal the server's - RFC 9001 sec 5.1 makes those keys a pure function of the
-// traffic secret, so comparing the nonce bases compares the secrets.
+// traffic secret. Thus comparing the nonce bases compares the secrets.
 void test_handshake_interop_round_trip(void)
 {
     static uint8_t ks_store[PROTOCORE_TLS13_KS_BORROW];
@@ -347,7 +347,7 @@ void test_handshake_interop_round_trip(void)
     Curve25519.x25519(tw);
 
     // Transcript-Hash(ClientHello .. ServerHello)
-    memset(ks_store, 0, sizeof(ks_store));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ks_store), .val = (uint8_t)(0), .bytes = (sizeof(ks_store)));
     tr = hash_work;
     Sha256.init(tr);
     Sha256.update(tr, g_ch, g_ch_len);
@@ -440,7 +440,7 @@ void test_handshake_interop_round_trip(void)
     TEST_ASSERT_EQUAL_INT(QTLS_DONE, g_qt.state);
     TEST_ASSERT_TRUE(g_qt.complete);
 
-    // and one flipped octet in it is a decrypt_error rather than a completed handshake
+    // and one flipped octet in it is a decrypt_error and not a completed handshake
     server_start();
     QuicTlsServerV.recv_crypto_args.qt = &g_qt;
     QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
@@ -530,8 +530,8 @@ void test_rfc9001_missing_transport_parameters(void)
     TEST_ASSERT_EQUAL_UINT8(109, g_qt.alert); // missing_extension
 }
 
-// The CRYPTO stream is a byte stream, so a run that stops inside a handshake message is left for the
-// next call rather than parsed from whatever follows it in memory.
+// The CRYPTO stream is a byte stream. Thus a run that stops inside a handshake message is left for the
+// next call and not parsed from whatever follows it in memory.
 void test_partial_crypto_is_not_consumed(void)
 {
     server_start();
@@ -558,7 +558,7 @@ void test_partial_crypto_is_not_consumed(void)
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
 }
 
-// RFC 9001 sec 4.1.3 pairs each handshake message with the encryption level it belongs at, so a
+// RFC 9001 sec 4.1.3 pairs each handshake message with the encryption level it belongs at. Thus a
 // ClientHello arriving at the Handshake level, or a second one after the flight went out, is an
 // unexpected_message.
 void test_message_at_the_wrong_level_or_state(void)
@@ -599,7 +599,7 @@ void test_malformed_client_hello(void)
     TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);
     TEST_ASSERT_EQUAL_UINT8(50, g_qt.alert); // decode_error
 
-    // and once failed, later bytes are drained rather than reprocessed
+    // and once failed, later bytes are drained and not reprocessed
     QuicTlsServerV.recv_crypto_args.qt = &g_qt;
     QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
     QuicTlsServerV.recv_crypto_args.data = TRUNCATED;

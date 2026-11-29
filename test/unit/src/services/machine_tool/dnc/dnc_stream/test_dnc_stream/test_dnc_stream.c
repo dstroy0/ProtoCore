@@ -3,7 +3,9 @@
 //
 #include "services/machine_tool/dnc/dnc/dnc.h"
 #include "services/machine_tool/dnc/dnc_stream/dnc_stream.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -37,7 +39,7 @@ typedef struct
 
 static void mock_init(MockCtrl *m, DncCode code)
 {
-    memset(m, 0, sizeof(*m));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (uint8_t)(0), .bytes = (sizeof(*m)));
     protocore_dnc_decode_init(&m->dec, code);
 }
 
@@ -55,7 +57,7 @@ static int mock_send(void *c, const uint8_t *d, size_t len)
         DncEvent ev = protocore_dnc_decode_feed(&m->dec, d[k]);
         if (ev == DNC_EV_LINE && m->nlines < 16)
         {
-            strcpy(m->lines[m->nlines], m->dec.line);
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (m->lines[m->nlines]), .src = (m->dec.line), .cap = MMGR_CARCER_MAX);
             m->nlines++;
         }
         else if (ev == DNC_EV_PROG_START)
@@ -108,7 +110,7 @@ static int mock_recv(void *c, uint8_t *buf, size_t cap)
 static DncCfg iso_cfg()
 {
     DncCfg c;
-    memset(&c, 0, sizeof(c));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (uint8_t)(0), .bytes = (sizeof(c)));
     c.code = DNC_CODE_ISO;
     return c;
 }
@@ -120,7 +122,7 @@ void test_iso_roundtrip()
     DncCfg cfg = iso_cfg();
     const char *prog = "N10 G0 X1 Y2\nN20 G1 X3 F100\nM30";
 
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, strlen(prog), mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX), mock_send, mock_recv, &m));
     TEST_ASSERT_EQUAL_INT(1, m.prog_start);
     TEST_ASSERT_EQUAL_INT(1, m.prog_end);
     TEST_ASSERT_EQUAL_INT(3, m.nlines);
@@ -137,7 +139,7 @@ void test_eia_roundtrip()
     cfg.code = DNC_CODE_EIA;
     const char *prog = "N10 G0 X1\nN20 M30";
 
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, strlen(prog), mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX), mock_send, mock_recv, &m));
     TEST_ASSERT_EQUAL_INT(1, m.prog_start);
     TEST_ASSERT_EQUAL_INT(1, m.prog_end);
     TEST_ASSERT_EQUAL_INT(2, m.nlines);
@@ -154,7 +156,7 @@ void test_crlf_and_parity()
     cfg.even_parity = EMBED_TRUE;
     const char *prog = "G90\nG0 X0";
 
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, strlen(prog), mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX), mock_send, mock_recv, &m));
     TEST_ASSERT_EQUAL_INT(2, m.nlines);
     TEST_ASSERT_EQUAL_STRING("G90", m.lines[0]);
     TEST_ASSERT_EQUAL_STRING("G0 X0", m.lines[1]);
@@ -169,7 +171,7 @@ void test_xoff_pacing()
     DncCfg cfg = iso_cfg();
     const char *prog = "N10 G0 X1\nN20 G1 X2\nN30 M30";
 
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, strlen(prog), mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX), mock_send, mock_recv, &m));
     TEST_ASSERT_TRUE(m.paused_seen);
     TEST_ASSERT_EQUAL_INT(3, m.nlines);
     TEST_ASSERT_EQUAL_STRING("N30 M30", m.lines[2]);
@@ -183,7 +185,7 @@ void test_leader_trailer()
     cfg.leader_len = 8;
     const char *prog = "M30";
 
-    size_t plen = strlen(prog);
+    size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, plen, mock_send, mock_recv, &m));
     TEST_ASSERT_EQUAL_INT(1, m.nlines);
     TEST_ASSERT_EQUAL_STRING("M30", m.lines[0]);
@@ -209,7 +211,7 @@ void test_encode_error()
     DncCfg cfg = iso_cfg();
     cfg.code = DNC_CODE_EIA;
     const char *prog = "N10 x1";
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_ENCODE, dnc_stream(&cfg, prog, strlen(prog), mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_ENCODE, dnc_stream(&cfg, prog, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX), mock_send, mock_recv, &m));
 }
 
 void test_io_error_and_args()
@@ -284,21 +286,21 @@ void test_send_failure_at_each_stage()
     mock_init(&leader, DNC_CODE_ISO);
     cfg.leader_len = 8;
     leader.fail_send_at = 1;
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_IO, dnc_stream(&cfg, prog, strlen(prog), mock_send, mock_recv, &leader));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_IO, dnc_stream(&cfg, prog, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX), mock_send, mock_recv, &leader));
     TEST_ASSERT_EQUAL_INT(1, leader.send_calls);
 
     cfg.leader_len = 0;
     MockCtrl block;
     mock_init(&block, DNC_CODE_ISO);
     block.fail_send_at = 2;
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_IO, dnc_stream(&cfg, prog, strlen(prog), mock_send, mock_recv, &block));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_IO, dnc_stream(&cfg, prog, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX), mock_send, mock_recv, &block));
     TEST_ASSERT_EQUAL_INT(1, block.prog_start);
     TEST_ASSERT_EQUAL_INT(0, block.nlines);
 
     MockCtrl endmark;
     mock_init(&endmark, DNC_CODE_ISO);
     endmark.fail_send_at = 3;
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_IO, dnc_stream(&cfg, prog, strlen(prog), mock_send, mock_recv, &endmark));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_IO, dnc_stream(&cfg, prog, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX), mock_send, mock_recv, &endmark));
     TEST_ASSERT_EQUAL_INT(1, endmark.nlines);
     TEST_ASSERT_EQUAL_INT(0, endmark.prog_end);
 
@@ -306,7 +308,7 @@ void test_send_failure_at_each_stage()
     MockCtrl trailer;
     mock_init(&trailer, DNC_CODE_ISO);
     trailer.fail_send_at = 5;
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_IO, dnc_stream(&cfg, prog, strlen(prog), mock_send, mock_recv, &trailer));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_IO, dnc_stream(&cfg, prog, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX), mock_send, mock_recv, &trailer));
     TEST_ASSERT_EQUAL_INT(1, trailer.prog_start);
     TEST_ASSERT_EQUAL_INT(1, trailer.prog_end);
     TEST_ASSERT_EQUAL_INT(5, trailer.send_calls);
@@ -319,7 +321,7 @@ void test_blank_lines_and_crlf_source()
     mock_init(&m, DNC_CODE_ISO);
     DncCfg cfg = iso_cfg();
     const char *prog = "G90\r\nG0 X0\n\nM30";
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, strlen(prog), mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX), mock_send, mock_recv, &m));
     TEST_ASSERT_EQUAL_INT(3, m.nlines);
     TEST_ASSERT_EQUAL_STRING("G90", m.lines[0]);
     TEST_ASSERT_EQUAL_STRING("G0 X0", m.lines[1]);

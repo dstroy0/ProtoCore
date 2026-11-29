@@ -5,14 +5,14 @@
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h"
 #include "crypto/hash/sha256/sha256.h"
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
 #include "network_drivers/presentation/security/dtls/dtls_record/dtls_record.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "server/clock/clock.h"
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -59,7 +59,7 @@ static uint32_t test_clock()
 }
 
 // Move time the way a service pass does: the source advances, then ONE read stamps Clock.ms, which
-// is what every reader in the library sees. Clock.set_ms installs the source and does NOT stamp, so
+// is what every reader in the library sees. Clock.set_ms installs the source and does NOT stamp. Thus
 // advancing g_ms alone leaves the connection polling the same instant and no PTO ever elapses.
 static void advance_ms(uint32_t by)
 {
@@ -111,7 +111,7 @@ static void b16(Buf *b, uint16_t v)
 }
 static void bmem(Buf *b, const uint8_t *m, size_t k)
 {
-    memcpy(b->p + b->n, m, k);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b->p + b->n), .src = (m), .bytes = (k));
     b->n += k;
 }
 
@@ -227,7 +227,7 @@ static embed_bool sh_keyshare(const uint8_t *sh, size_t len, uint8_t pub[32])
         o += 4;
         if (et == 0x0033 && el >= 4 + 32)
         {
-            memcpy(pub, sh + o + 4, 32);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (pub), .src = (sh + o + 4), .bytes = (32));
             return EMBED_TRUE;
         }
         o += el;
@@ -263,7 +263,7 @@ static embed_bool hrr_cookie(const uint8_t *sh, size_t len, uint8_t *cookie_out,
             {
                 return EMBED_FALSE;
             }
-            memcpy(cookie_out, sh + o + 2, cl);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cookie_out), .src = (sh + o + 2), .bytes = (cl));
             *cookie_len = cl;
             return EMBED_TRUE;
         }
@@ -284,7 +284,7 @@ static size_t frag_to_tls(const uint8_t *payload, size_t plen, uint8_t *tls_out)
     tls_out[1] = (uint8_t)(hh.length >> 16);
     tls_out[2] = (uint8_t)(hh.length >> 8);
     tls_out[3] = (uint8_t)hh.length;
-    memcpy(tls_out + 4, hh.fragment, hh.length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (tls_out + 4), .src = (hh.fragment), .bytes = (hh.length));
     return 4 + hh.length;
 }
 
@@ -326,7 +326,7 @@ static size_t sh_conn_id(const uint8_t *sh, size_t len, uint8_t *cid_out)
             {
                 return 0;
             }
-            memcpy(cid_out, sh + o + 1, cl);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cid_out), .src = (sh + o + 1), .bytes = (cl));
             return cl;
         }
         o += el;
@@ -362,8 +362,8 @@ static const uint8_t SPKI_PREFIX[12] = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b
 static DtlsConn g_dtls;
 static DtlsConn g_dtls2;
 
-// Takes the caller's transcript and keeps feeding it. No caller reads it back afterwards, so this
-// runs on the context itself rather than the hand-rebased copy it used to fork.
+// Takes the caller's transcript and keeps feeding it. No caller reads it back afterwards. Thus this
+// runs on the context itself and not the hand-rebased copy it used to fork.
 static void complete_handshake_from_flight(DtlsConn *conn, uint8_t *tr, uint16_t cfin_msg_seq, const uint8_t *flight,
                                            size_t fl, const uint8_t *client_cid, size_t client_cid_len,
                                            embed_bool expect_rpk, uint64_t first_seq)
@@ -480,12 +480,12 @@ static void complete_handshake_from_flight(DtlsConn *conn, uint8_t *tr, uint16_t
             {
                 TEST_ASSERT_EQUAL_UINT32(44, entry_len);
                 TEST_ASSERT_EQUAL_MEMORY(SPKI_PREFIX, cert_data, sizeof(SPKI_PREFIX));
-                memcpy(cert_pub, cert_data + 12, 32);
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cert_pub), .src = (cert_data + 12), .bytes = (32));
             }
             else
             {
                 TEST_ASSERT_EQUAL_UINT32(32, entry_len);
-                memcpy(cert_pub, cert_data, 32);
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cert_pub), .src = (cert_data), .bytes = (32));
             }
             have_cert = EMBED_TRUE;
         }
@@ -592,7 +592,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, uint8_t *tr, uint16_t
 
 static void server_cfg(DtlsServerConfig *cfg, const uint8_t server_ed_pub[32])
 {
-    memset(cfg, 0, sizeof(*cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cfg), .val = (uint8_t)(0), .bytes = (sizeof(*cfg)));
     cfg->cert_der = server_ed_pub;
     cfg->cert_len = 32;
     cfg->ed25519_seed = SERVER_ED_SEED;
@@ -1029,10 +1029,10 @@ void test_pto_retransmit_and_recovery(void)
     DtlsServer.timeout_ms(dtls_server_work);
     TEST_ASSERT_EQUAL_INT((int)(PROTOCORE_DTLS_PTO_INITIAL_MS * 2), DtlsServerV.n);
 
-    // RFC 9147 sec 4.2 computes the per-record nonce from the sequence number, so a retransmission
-    // carries NEW sequence numbers rather than repeating the first flight's - repeating them would
+    // RFC 9147 sec 4.2 computes the per-record nonce from the sequence number. Thus a retransmission
+    // carries NEW sequence numbers and not repeating the first flight's - repeating them would
     // reuse an AES-GCM nonce under the same key. Count what the first flight already spent, and the
-    // walk below then proves the retransmit continues past it rather than starting over.
+    // walk below then proves the retransmit continues past it and not starting over.
     DtlsPlaintext fpt;
     size_t dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, flight, (size_t)fl, &fpt);
     size_t fskip = dtls_record_n; // the ServerHello goes out in the clear
@@ -1673,7 +1673,7 @@ void test_unexpected_message_in_start_rejected(void)
     fin[1] = 0;
     fin[2] = 0;
     fin[3] = 32;
-    memset(fin + 4, 0xAA, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (fin + 4), .val = (uint8_t)(0xAA), .bytes = (32));
     uint8_t rec[64];
     size_t rl = plain_hs_record(rec, sizeof(rec), fin, sizeof(fin), 0, 0);
     TEST_ASSERT_TRUE(rl > 0);
@@ -1755,7 +1755,7 @@ void test_oversize_certificate_is_internal_error(void)
     uint8_t server_ed_pub[32];
     Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
     static uint8_t big_cert[PROTOCORE_DTLS_CONN_MSG_CAP + 200];
-    memset(big_cert, 0xAB, sizeof(big_cert));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_cert), .val = (uint8_t)(0xAB), .bytes = (sizeof(big_cert)));
 
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
@@ -1933,7 +1933,7 @@ void test_client_finished_error_paths(void)
     shortfin[1] = 0;
     shortfin[2] = 0;
     shortfin[3] = 31;
-    memset(shortfin + 4, 0x5A, 31);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (shortfin + 4), .val = (uint8_t)(0x5A), .bytes = (31));
     TEST_ASSERT_EQUAL_INT(-1, feed_epoch2_msg(&g_dtls, &sa, 0, 1, shortfin, sizeof(shortfin), out, sizeof(out)));
     DtlsServerV.alert_args.c = &g_dtls;
     DtlsServer.alert(dtls_server_work);
@@ -1946,7 +1946,7 @@ void test_client_finished_error_paths(void)
     badfin[1] = 0;
     badfin[2] = 0;
     badfin[3] = 32;
-    memset(badfin + 4, 0xAA, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (badfin + 4), .val = (uint8_t)(0xAA), .bytes = (32));
     TEST_ASSERT_EQUAL_INT(-1, feed_epoch2_msg(&g_dtls2, &sb, 0, 1, badfin, sizeof(badfin), out, sizeof(out)));
     DtlsServerV.alert_args.c = &g_dtls2;
     DtlsServer.alert(dtls_server_work);
@@ -1959,7 +1959,7 @@ void test_client_finished_error_paths(void)
     stray[1] = 0;
     stray[2] = 0;
     stray[3] = 10;
-    memset(stray + 4, 0x11, 10);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (stray + 4), .val = (uint8_t)(0x11), .bytes = (10));
     TEST_ASSERT_EQUAL_INT(-1, feed_epoch2_msg(&g_dtls2, &sc, 0, 1, stray, sizeof(stray), out, sizeof(out)));
     DtlsServerV.alert_args.c = &g_dtls2;
     DtlsServer.alert(dtls_server_work);
@@ -2103,7 +2103,7 @@ void test_forged_record_does_not_end_the_association(void)
     TEST_ASSERT_TRUE(DtlsServerV.ok);
 
     uint8_t junk[48];
-    memset(junk, 0xA5, sizeof(junk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (uint8_t)(0xA5), .bytes = (sizeof(junk)));
     junk[0] = 0x2F;
     junk[3] = 0x00;
     junk[4] = 0x2B;
@@ -2158,7 +2158,7 @@ void test_app_records_before_and_after_established(void)
     DtlsServerV.init_args.peer_addr_len = 0;
     DtlsServer.init(dtls_server_work);
     uint8_t dummy[32];
-    memset(dummy, 0x2F, sizeof(dummy));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (dummy), .val = (uint8_t)(0x2F), .bytes = (sizeof(dummy)));
     DtlsServerV.open_app_args.c = &g_dtls;
     DtlsServerV.open_app_args.rec = dummy;
     DtlsServerV.open_app_args.rec_len = sizeof(dummy);
@@ -2199,7 +2199,7 @@ void test_app_records_before_and_after_established(void)
     TEST_ASSERT_NOT_NULL(DtlsServerV.ptr);
 
     uint8_t junk[48];
-    memset(junk, 0xA5, sizeof(junk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (uint8_t)(0xA5), .bytes = (sizeof(junk)));
     junk[0] = 0x2F;
     junk[3] = 0x00;
     junk[4] = 0x2B;
@@ -2283,7 +2283,7 @@ void test_conn_id_edge_cases(void)
     uint8_t cid_out[PROTOCORE_DTLS_CID_MAX];
 
     uint8_t big_cid[PROTOCORE_DTLS_CID_MAX + 1];
-    memset(big_cid, 0xD1, sizeof(big_cid));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_cid), .val = (uint8_t)(0xD1), .bytes = (sizeof(big_cid)));
     DtlsServerV.init_args.c = &g_dtls;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = NULL;
@@ -2666,7 +2666,7 @@ void test_non_finished_message_after_done_rejected(void)
     stray[1] = 0;
     stray[2] = 0;
     stray[3] = 10;
-    memset(stray + 4, 0x33, 10);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (stray + 4), .val = (uint8_t)(0x33), .bytes = (10));
     TEST_ASSERT_EQUAL_INT(-1, feed_epoch2_msg(&g_dtls, &st, 1, 1, stray, sizeof(stray), out, sizeof(out)));
     DtlsServerV.alert_args.c = &g_dtls;
     DtlsServer.alert(dtls_server_work);
@@ -2818,7 +2818,7 @@ void test_local_cid_requires_nonempty_id(void)
     TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_DTLS_CONN_LOCAL_CID_LEN, (uint32_t)DtlsServerV.n);
 
     g_dtls.local_cid_len = 0;
-    memset(cid_out, 0xEE, sizeof(cid_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cid_out), .val = (uint8_t)(0xEE), .bytes = (sizeof(cid_out)));
     DtlsServerV.local_cid_args.c = &g_dtls;
     DtlsServerV.local_cid_args.out = cid_out;
     DtlsServer.local_cid(dtls_server_work);
@@ -2868,14 +2868,14 @@ static void low_order_share_is_refused(const uint8_t client_pub[32], const char 
 void test_low_order_keyshare_all_zero_is_refused(void)
 {
     uint8_t pub[32];
-    memset(pub, 0, sizeof(pub));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pub), .val = (uint8_t)(0), .bytes = (sizeof(pub)));
     low_order_share_is_refused(pub, "all-zero key share");
 }
 
 void test_low_order_keyshare_one_is_refused(void)
 {
     uint8_t pub[32];
-    memset(pub, 0, sizeof(pub));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pub), .val = (uint8_t)(0), .bytes = (sizeof(pub)));
     pub[0] = 0x01;
     low_order_share_is_refused(pub, "key share u=1");
 }

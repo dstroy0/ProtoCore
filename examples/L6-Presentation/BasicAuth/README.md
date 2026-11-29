@@ -4,27 +4,25 @@
 
 ## What this example teaches
 
-The library protects a route with credentials via an **auth-aware `on()`
-overload**: you pass a realm, username, and password after the handler, and the
-handler runs only if the credentials check passes. Otherwise the server answers
-`401` with a `WWW-Authenticate` challenge automatically - you write no auth code.
+The library protects a route with credentials through **`on_http_auth()`**. You give a realm, a user name
+and a password after the handler. The handler runs only if the credentials pass the check. Else the server
+answers `401` with a `WWW-Authenticate` challenge by itself, and you write no authentication code.
 
-**Protecting one route.** A public route uses the normal three-argument `on()`; a
-protected route adds the realm/user/password (digest defaults to `false`, i.e.
-Basic):
+**Protect one route.** A public route uses the usual `on()` with three arguments. A protected route adds
+the realm, user and password (`digest` is `false` by default, which is Basic):
 
 ```cpp
-server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "public page"); });
+on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "public page"); });
 
-server.on("/secret", HttpMethod::HTTP_GET,
-          [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "authenticated!"); },
+on_http("/secret", HTTP_GET,
+          [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "authenticated!"); },
           "Restricted", "admin", "s3cret");   // realm, user, pass
 ```
 
-The handler body is reached only after a valid `Authorization: Basic` header.
+The handler body runs only after a valid `Authorization: Basic` header.
 
-> **Basic is base64, not encryption.** The credentials are merely base64-encoded
-> on the wire, so use Basic only over HTTPS or an SSH tunnel on untrusted
+> **Basic is base64. It is not encryption.** The credentials are merely base64-encoded
+> on the wire. Thus use Basic only over HTTPS or an SSH tunnel on untrusted
 > networks. For a scheme where the password never crosses the wire, pass
 > `digest=true` - see [DigestAuth](../DigestAuth).
 
@@ -46,12 +44,28 @@ curl -u admin:s3cret http://<ip>/secret # 200; without -u you get a 401 challeng
 
 ## Annotated source
 
-The complete sketch ([BasicAuth.ino](BasicAuth.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`BasicAuth.ino`](BasicAuth.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file BasicAuth.ino
+ * @brief Per-route HTTP Basic authentication (RFC 7617).
+ *
+ * The auth-aware on() overload protects a route with a realm + username +
+ * password; the handler runs only after the credentials check passes, otherwise
+ * the server answers 401 with a WWW-Authenticate challenge. Pass digest=true for
+ * Digest auth instead (see the DigestAuth example). Auth is on by default
+ * (PROTOCORE_ENABLE_AUTH).
+ *
+ * NOTE: Basic credentials are base64 (not encryption) - use it over HTTPS or an
+ * SSH tunnel on untrusted networks.
+ *
+ * Flash, open Serial @ 115200 for the IP, then visit http://<ip>/secret
+ * (user "admin", password "s3cret").
+ */
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
@@ -59,7 +73,6 @@ with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 void setup()
 {
@@ -74,22 +87,23 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "public page"); });
+    on_http("/", HTTP_GET,
+              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "public page"); });
 
-    // Basic auth (digest defaults to false): realm, username, password. A request
-    // without valid credentials gets 401 + WWW-Authenticate before the handler runs.
-    server.on(
-        "/secret", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "authenticated!"); },
-        "Restricted", "admin", "s3cret");
+    // Basic auth (digest defaults to false): realm, username, password.
+    on_http_auth(
+        "/secret", HTTP_GET,
+        [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "authenticated!"); }, "Restricted", "admin",
+        "s3cret", EMBED_FALSE);
 
-    server.begin(80);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

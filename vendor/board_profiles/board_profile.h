@@ -6,22 +6,22 @@
  * @brief Per-variant default sizing: pick sane PROTOCORE_* defaults for the target board.
  *
  * The library's sizing defaults used to be a single flat set tuned to fit the smallest
- * classic-ESP32 DRAM ceiling, so a board with far more RAM/flash silently inherited the
+ * classic-ESP32 DRAM ceiling. Thus a board with far more RAM/flash silently inherited the
  * same cramped numbers. This selector instead layers per-variant default files:
  *
  *   - chip variant  (classic / s3 / c6 / p4) - HW-specific switches + chip-appropriate
  *     defaults (internal SRAM, core count, crypto HW accel).
  *   - PSRAM size    (8 / 16 / 32 MB)          - RAM-backed buffer sizes; a given chip
- *     ships with or without PSRAM, so it is its own axis.
+ *     ships with or without PSRAM. Thus it is its own axis.
  *   - flash size    (8 / 16 / 32 MB)          - flash-backed sizing; likewise independent.
  *
- * Every default is set behind an `#ifndef`, so precedence is "first definition wins":
+ * Every default is set behind an `#ifndef`. Thus precedence is "first definition wins":
  *   your -D / build_opt.h override  >  PSRAM profile  >  flash profile  >  chip profile
  * (chip files pull in classic_defaults.h last as the universal floor). Nothing here forces
  * a value you set yourself.
  *
  * Chip is auto-detected from the SoC target macro. PSRAM/flash size can't be read reliably
- * from the Arduino core, so set them for your board (they default to "none / smallest"):
+ * from the Arduino core. Thus set them for your board (they default to "none / smallest"):
  * @code
  *   build_flags = -DPROTOCORE_PSRAM_MB=8 -DPROTOCORE_FLASH_MB=16
  * @endcode
@@ -46,7 +46,7 @@
 #endif
 
 // The one vendor/die selector: derives PROTOCORE_VENDOR_ESP / _STM / _RP / _TI / _HOST from the
-// toolchain target macros, so the per-vendor profiles below key off PROTOCORE_VENDOR_* instead of
+// toolchain target macros. Thus the per-vendor profiles below key off PROTOCORE_VENDOR_* instead of
 // re-testing CONFIG_IDF_TARGET_* here. The axis only - config/platform/platform.h is what includes
 // THIS file, and reaching back for it would leave the widths unset at the point it reads them.
 #include "vendor/vendor_detect.h"
@@ -146,7 +146,7 @@
 #include "esp/esp32_defaults.h"
 #endif
 
-// The SHA and AES HALs drive the unified accelerator by its register window, so a die carries the
+// The SHA and AES HALs drive the unified accelerator by its register window. Thus a die carries the
 // block exactly when its profile states that window. The classic die's engines are an older design
 // the HALs do not drive, and a die with no map yet is the same case: both take the software paths.
 #ifndef PROTOCORE_HAS_HW_SHA
@@ -163,7 +163,7 @@
 #define PROTOCORE_HAS_HW_AES 0
 #endif
 #endif
-// The accelerated GCM arm is the AES HAL's block encrypt under a software GHASH, so it has the AES
+// The accelerated GCM arm is the AES HAL's block encrypt under a software GHASH. Thus it has the AES
 // block exactly when the die does.
 #ifndef PROTOCORE_HAS_HW_AESGCM
 #define PROTOCORE_HAS_HW_AESGCM PROTOCORE_HAS_HW_AES

@@ -84,7 +84,7 @@ static void test_rfc1950_header_is_emitted_once_at_stream_start(void)
     const uint16_t hdr = (uint16_t)(((uint16_t)out[0] << 8) | out[1]);
     TEST_ASSERT_EQUAL_UINT16(0u, (uint16_t)(hdr % 31u));
 
-    // FDICT is FLG bit 5; no preset dictionary is used, so no DICTID follows the two bytes.
+    // FDICT is FLG bit 5; no preset dictionary is used. Thus no DICTID follows the two bytes.
     TEST_ASSERT_EQUAL_UINT8(0u, (uint8_t)((out[1] >> 5) & 1u));
 }
 
@@ -114,7 +114,7 @@ static void test_sec6_2_history_carries_across_packets(void)
     const size_t n1 = compress_one(msg, len, c1, sizeof(c1));
     const size_t n2 = compress_one(msg, len, c2, sizeof(c2));
 
-    // The second copy is matched against the first out of the window, so it costs less.
+    // The second copy is matched against the first out of the window. Thus it costs less.
     TEST_ASSERT_LESS_THAN_size_t(n1, n2);
 }
 
@@ -134,7 +134,7 @@ static void test_repetitive_payload_round_trips_and_shrinks(void)
     TEST_ASSERT_LESS_THAN_size_t(sizeof(src), cn);
 }
 
-// ssh_deflate_bound is what a caller sizes its destination by, so it has to cover the worst case.
+// ssh_deflate_bound is what a caller sizes its destination by. Thus it has to cover the worst case.
 static void test_deflate_bound_covers_incompressible_input(void)
 {
     uint8_t src[512];
@@ -147,7 +147,7 @@ static void test_deflate_bound_covers_incompressible_input(void)
     TEST_ASSERT_LESS_OR_EQUAL_size_t(ssh_deflate_bound(sizeof(src)), cn);
 }
 
-// A destination too small is refused rather than half-written.
+// A destination too small is refused and not half-written.
 static void test_undersized_destination_is_refused(void)
 {
     const uint8_t msg[] = "something that will not fit in four bytes";

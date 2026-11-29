@@ -6,7 +6,7 @@
 //                             API drives it). Lowest priority.
 //   - protocore_pq_lane::PROTOCORE_PQ_LANE_DMA / _FORWARD / _DEVICE - internal lanes the library uses for its
 //                             own real-time work; they run ABOVE the user lane (DMA
-//                             highest), so internal ingest always preempts user work.
+//                             highest). Thus internal ingest always preempts user work.
 //
 // This sketch starts one internal lane (DMA) and the user lane, prints the priority map
 // (proving internal > user), and posts to each. On hardware the higher-priority DMA-lane
@@ -18,7 +18,7 @@
 #include "server/core/preempt_queue/preempt_queue.h"
 
 // A queue item padded to the lane item size (the queue copies a fixed PROTOCORE_PQ_ITEM_SIZE
-// bytes, so the posted object must be at least that large).
+// bytes. Thus the posted object must be at least that large).
 union pq_item {
     uint32_t seq;
     uint8_t raw[PROTOCORE_PQ_ITEM_SIZE];

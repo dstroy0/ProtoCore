@@ -3,9 +3,12 @@
 // Mimics the subset of the ESP32 Arduino fs::FS / fs::File API used by
 // PC::serve_file().
 
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 
 #include <time.h>
 
@@ -26,7 +29,7 @@ inline const char *&_mock_open_fail_path()
 // Opt-in in-memory directory tree (for WebDAV / recursive-FS handler tests)
 //
 // Disabled by default: with the tree off, every function below behaves exactly
-// as the original files-only mock, so existing tests are completely unaffected.
+// as the original files-only mock. Thus existing tests are completely unaffected.
 // A test that needs directories (mkdir / openNextFile / isDirectory / rename /
 // rmdir) calls mock_fs_tree_enable() in setUp(); open("w"/"a") then persists per
 // path so a recursive copy can read written files back.
@@ -56,7 +59,7 @@ inline MockNode *_tree_find(const char *path)
     MockNode *n = _tree_nodes();
     for (int i = 0; i < 64; i++)
     {
-        if (n[i].used && strcmp(n[i].path, path) == 0)
+        if (n[i].used && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (n[i].path), .cap = MMGR_CARCER_MAX, .other = (path), .ci = EMBED_FALSE)) == 0)
         {
             return &n[i];
         }
@@ -78,7 +81,7 @@ inline MockNode *_tree_add(const char *path, embed_bool is_dir)
             n[i].used = EMBED_TRUE;
             n[i].is_dir = is_dir;
             n[i].len = 0;
-            snprintf(n[i].path, sizeof(n[i].path), "%s", path);
+            ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(path))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(n[i].path), .cap = (size_t)(sizeof(n[i].path)), .spec = spec, .vals = values, .nvals = 1u); }());
             return &n[i];
         }
     }
@@ -87,12 +90,12 @@ inline MockNode *_tree_add(const char *path, embed_bool is_dir)
 // True when `path` is a direct child of directory `dir` (exactly one level deeper).
 inline embed_bool _tree_is_child(const char *dir, const char *path)
 {
-    size_t dl = strlen(dir);
-    if (strncmp(path, dir, dl) != 0 || path[dl] != '/')
+    size_t dl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (dir), .cap = MMGR_CARCER_MAX);
+    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (path), .cap = (dl), .other = (dir), .ci = EMBED_FALSE) < (size_t)(dl)) != 0 || path[dl] != '/')
     {
         return EMBED_FALSE;
     }
-    return strchr(path + dl + 1, '/') == NULL; // no further separator -> direct child
+    return ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (path + dl + 1), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('/'))) == NULL; // no further separator -> direct child
 }
 inline void mock_fs_tree_enable()
 {
@@ -139,7 +142,7 @@ inline void mock_fs_set(const uint8_t *data, size_t size)
 inline void mock_fs_set(const char *text)
 {
     _mock_data() = (const uint8_t *)(text);
-    _mock_size() = strlen(text);
+    _mock_size() = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     _mock_valid() = EMBED_TRUE;
 }
 
@@ -228,7 +231,7 @@ class File
         : _data(node ? node->data : NULL), _size(node ? node->len : 0), _pos(0), _open(node != NULL), _mtime(0),
           _wnode(writing ? node : NULL), _is_dir(node ? node->is_dir : EMBED_FALSE), _cursor(0)
     {
-        snprintf(_dir, sizeof(_dir), "%s", node ? node->path : "");
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(node ? node->path : ""))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(_dir), .cap = (size_t)(sizeof(_dir)), .spec = spec, .vals = values, .nvals = 1u); }());
     }
 
     size_t write(const uint8_t *src, size_t sz)
@@ -241,13 +244,13 @@ class File
         {
             size_t cap = sizeof(_wnode->data) - _wnode->len;
             size_t w = sz < cap ? sz : cap;
-            memcpy(_wnode->data + _wnode->len, src, w);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (_wnode->data + _wnode->len), .src = (src), .bytes = (w));
             _wnode->len += w;
             return w;
         }
         size_t cap = 8192 - _mock_wlen();
         size_t w = sz < cap ? sz : cap;
-        memcpy(_mock_wbuf() + _mock_wlen(), src, w);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (_mock_wbuf() + _mock_wlen()), .src = (src), .bytes = (w));
         _mock_wlen() += w;
         return w;
     }
@@ -273,7 +276,7 @@ class File
         {
             n = cap - _pos; // clamp this read to the truncation point
         }
-        memcpy(dst, _data + _pos, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (dst), .src = (_data + _pos), .bytes = (n));
         _pos += n;
         return n;
     }
@@ -377,7 +380,7 @@ inline void mock_fs_add(const char *path, const uint8_t *data, size_t size, time
 }
 inline void mock_fs_add(const char *path, const char *text, time_t mtime = 0)
 {
-    mock_fs_add(path, (const uint8_t *)(text), strlen(text), mtime);
+    mock_fs_add(path, (const uint8_t *)(text), EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), mtime);
 }
 inline void mock_fs_reset()
 {
@@ -390,7 +393,7 @@ inline const MockFsEntry *_mock_find(const char *path)
 {
     for (int i = 0; i < _mock_entry_count(); i++)
     {
-        if (strcmp(_mock_entries()[i].path, path) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (_mock_entries()[i].path), .cap = MMGR_CARCER_MAX, .other = (path), .ci = EMBED_FALSE)) == 0)
         {
             return &_mock_entries()[i];
         }
@@ -407,7 +410,7 @@ class FS
   public:
     File open(const char *path, const char *mode = "r")
     {
-        if (_mock_open_fail_path()[0] && strcmp(path, _mock_open_fail_path()) == 0)
+        if (_mock_open_fail_path()[0] && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = (_mock_open_fail_path()), .ci = EMBED_FALSE)) == 0)
         {
             return File(); // test hook: exists() but open() fails (TOCTOU / FS error)
         }
@@ -504,7 +507,7 @@ class FS
             return EMBED_FALSE;
         }
         // Re-path the node and (for a directory) every descendant under it.
-        size_t fl = strlen(from);
+        size_t fl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (from), .cap = MMGR_CARCER_MAX);
         MockNode *nodes = _tree_nodes();
         for (int i = 0; i < 64; i++)
         {
@@ -513,11 +516,11 @@ class FS
             {
                 continue;
             }
-            if (strcmp(c->path, from) == 0 || (strncmp(c->path, from, fl) == 0 && c->path[fl] == '/'))
+            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (c->path), .cap = MMGR_CARCER_MAX, .other = (from), .ci = EMBED_FALSE)) == 0 || ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (c->path), .cap = (fl), .other = (from), .ci = EMBED_FALSE) < (size_t)(fl)) == 0 && c->path[fl] == '/'))
             {
                 char np[160];
-                snprintf(np, sizeof(np), "%s%s", to, c->path + fl);
-                snprintf(c->path, sizeof(c->path), "%s", np);
+                ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(to)), MMGR_VSTR((const char *)(c->path + fl))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(np), .cap = (size_t)(sizeof(np)), .spec = spec, .vals = values, .nvals = 2u); }());
+                ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(np))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(c->path), .cap = (size_t)(sizeof(c->path)), .spec = spec, .vals = values, .nvals = 1u); }());
             }
         }
         return EMBED_TRUE;

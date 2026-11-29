@@ -2,23 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Shared host microbench macros for performance_benching/<layer>/<feature>/host.c. Times an
-// expression over N iterations against CLOCK_MONOTONIC and prints one table row per benched
+// expression over N iterations against the monotonic clock of the OS and writes one table row per benched
 // operation. The host number is a relative baseline on a desktop/RPi core. The device cost comes
 // from the matching main/main.c CCOUNT bench (device_bench.h).
 
 #ifndef PROTOCORE_PERF_HOST_BENCH_H
 #define PROTOCORE_PERF_HOST_BENCH_H
 
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include <stdint.h>
-#include <stdio.h>
-#include <time.h>
 
 /// Monotonic nanoseconds.
 static inline double hbench_now_ns(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec * 1e9 + (double)ts.tv_nsec;
+    return protocore_platform_monotonic_ns();
 }
 
 /// Run `expr` N times, leave the mean nanoseconds per iteration in `out_ns` (a double lvalue).
@@ -36,15 +33,45 @@ static inline double hbench_now_ns(void)
 /// Column headers for the result table.
 static inline void hbench_header(void)
 {
-    printf("| Feature      | Operation                |     ns/op |    MB/s |\n");
-    printf("|--------------|--------------------------|-----------|---------|\n");
+    static const char head[] = "| Feature      | Operation                |     ns/op |    MB/s |\n"
+                               "|--------------|--------------------------|-----------|---------|\n";
+    protocore_console_write(PROTOCORE_CONSOLE_OUT, head, sizeof(head) - 1u);
+}
+
+// One text cell of @p width octets, with its spaces on the right.
+static inline size_t hbench_text(char *out, size_t cap, size_t at, const char *text, size_t width)
+{
+    const size_t start = at;
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = text);
+    return protocore_console_pad(out, cap, start, at, width);
+}
+
+// One number cell of @p width octets, with one decimal and its spaces on the left.
+static inline size_t hbench_number(char *out, size_t cap, size_t at, double value, size_t width)
+{
+    char digits[48];
+    const size_t n = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = digits, .cap = sizeof(digits), .real = value,
+                                .decimals = 1u);
+    at = protocore_console_pad(out, cap, at, at, (n < width) ? width - n : 0u);
+    return EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = digits,
+                      .text_len = n);
 }
 
 /// One result row; MB/s is 0 when the op has no byte count.
 static inline void hbench_row(const char *feature, const char *op, double ns_per_op, double bytes_per_op)
 {
     double mbps = bytes_per_op > 0 ? (bytes_per_op / (ns_per_op * 1e-9)) / 1e6 : 0.0;
-    printf("| %-12s | %-24s | %10.1f | %9.1f |\n", feature, op, ns_per_op, mbps);
+    char line[PROTOCORE_CONSOLE_LINE_MAX];
+    size_t at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .text = "| ");
+    at = hbench_text(line, sizeof(line), at, feature, 12u);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .at = at, .text = " | ");
+    at = hbench_text(line, sizeof(line), at, op, 24u);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .at = at, .text = " | ");
+    at = hbench_number(line, sizeof(line), at, ns_per_op, 10u);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .at = at, .text = " | ");
+    at = hbench_number(line, sizeof(line), at, mbps, 9u);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .at = at, .text = " |\n");
+    protocore_console_write(PROTOCORE_CONSOLE_OUT, line, at);
 }
 
 #endif // PROTOCORE_PERF_HOST_BENCH_H

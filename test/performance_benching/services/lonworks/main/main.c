@@ -5,14 +5,18 @@
 // (services/fieldbus/lonworks): the LonTalk application PDU ([msg-code][14-bit selector][value]) build +
 // parse, and the two most-common SNVT scalar encodings, SNVT_temp (0.01 K fixed-point) and
 // SNVT_switch (0..100.5% level + state). All pure, zero heap, no stdlib - like performance_benching/device/modbus,
-// this is a pure protocol codec with no hardware involved, so every call here exercises the real
+// this is a pure protocol codec with no hardware involved. Thus every call here exercises the real
 // production code path. The LON/IP UDP transport is deliberately out of scope: this rig has no
 // network attached, and the codec above is what a NetVar update actually costs on the CPU.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/lonworks -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/lonworks/lonworks.h"
 

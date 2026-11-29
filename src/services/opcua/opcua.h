@@ -422,7 +422,7 @@ OpcUaReadHandler protocore_opcua_read_handler(void);
 // ---------------------------------------------------------------------------
 //
 // Part 3 sec 8.2.2: a NodeId's NamespaceIndex is an index into the server's NamespaceArray, and
-// index 0 is always the OPC UA core namespace. The index is the SERVER's, not a model's, so a model
+// index 0 is always the OPC UA core namespace. The index is the SERVER's, not a model's. Thus a model
 // states the URI it publishes and the server answers with the index that URI got. Two models loaded
 // together therefore cannot both claim index 1, which is what a per-model compile-time constant did.
 
@@ -448,7 +448,7 @@ typedef struct
 /**
  * @brief Register @p uri and report the index it holds, adding it if it is not there yet.
  *
- * Reports 0 when the table is full: index 0 is the core namespace, which no model owns, so a caller
+ * Reports 0 when the table is full: index 0 is the core namespace, which no model owns. Thus a caller
  * that lands there knows it did not get one.
  */
 uint16_t protocore_opcua_namespace_index(const char *uri);

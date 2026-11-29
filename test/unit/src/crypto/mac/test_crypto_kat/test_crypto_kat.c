@@ -8,7 +8,7 @@
 // Every expected value comes from kat_data.inc, which is compiled from the auditable JSON under
 // test/vectors by tools/gen_crypto_vectors.py. Those vectors are Project Wycheproof at a pinned
 // commit plus the RFC appendix vectors (RFC 5869 Appendix A for HKDF, RFC 8439 sections 2.4.2 and
-// 2.5.2 for ChaCha20 and Poly1305), so nothing here was produced by this tree.
+// 2.5.2 for ChaCha20 and Poly1305). Thus nothing here was produced by this tree.
 //
 // The load-bearing part is Wycheproof's adversarial half: rows flagged invalid carry the ciphertext,
 // tag, signature or IV a hostile peer would actually send - a flipped tag bit, a truncated tag, a
@@ -23,7 +23,7 @@
 #include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "crypto/mac/hmac_sha512/hmac_sha512.h"
 #include "crypto/mac/poly1305/poly1305.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -127,7 +127,7 @@ static size_t unhex(const char *h, uint8_t *out)
 }
 
 // A keyed AES-128-GCM context over one reusable work region. Some backends attach vendor resources
-// to a context, so the previous one is released before the next is built.
+// to a context. Thus the previous one is released before the next is built.
 static uint8_t g_gcm_ws[PROTOCORE_AES128GCM_BORROW] __attribute__((aligned(8)));
 static embed_bool g_gcm_live = EMBED_FALSE;
 static uint8_t *gcm(const uint8_t *key)
@@ -142,7 +142,7 @@ static uint8_t *gcm(const uint8_t *key)
     return g_gcm_ws;
 }
 
-// One sealed record through the namespace, so the vector rows below read as one call each.
+// One sealed record through the namespace. Thus the vector rows below read as one call each.
 static void gcm_seal(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, size_t alen, const uint8_t *pt,
                      size_t plen, uint8_t *ct_out, uint8_t *tag_out)
 {
@@ -195,7 +195,7 @@ static void run_hmac(const KatMac *rows, size_t n, embed_bool is512)
             HmacSha256.mac(g_work, key, klen, msg, mlen, got);
         }
         size_t cmp = (size_t)v->tag_bits / 8;
-        embed_bool match = (wlen == cmp) && memcmp(got, want, cmp) == 0;
+        embed_bool match = (wlen == cmp) && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (got), .other = (want), .bytes = (cmp))) == 0;
         if (v->valid)
         {
             TEST_ASSERT_TRUE_MESSAGE(match, v->tag);
@@ -219,7 +219,7 @@ void test_hmac_sha512(void)
 
 // ---- AEAD_AES_128_GCM -----------------------------------------------------
 // A valid row: seal must reproduce ciphertext and tag, open must recover the plaintext, and a
-// flipped tag octet must then be refused. An invalid row carries the pair a peer would send, so it
+// flipped tag octet must then be refused. An invalid row carries the pair a peer would send. Thus it
 // is handed to open exactly as received - sealing its plaintext would produce the correct tag,
 // which is not what the row is about.
 void test_aes128gcm(void)
@@ -264,7 +264,7 @@ void test_aes128gcm(void)
 }
 
 // NIST SP 800-38D sec 6.5: GCTR steps the low 32 bits of the counter block once per 16-octet block.
-// None of the table rows reach 256 blocks, so the low octet never rolls 0xff -> 0x00 into the one
+// None of the table rows reach 256 blocks. Thus the low octet never rolls 0xff -> 0x00 into the one
 // above it. 4200 octets is 263 blocks, which forces that carry inside a single seal.
 void test_aes128gcm_counter_carry(void)
 {
@@ -288,7 +288,7 @@ void test_aes128gcm_counter_carry(void)
 }
 
 // ---- X25519 ---------------------------------------------------------------
-// Scalar multiplication is a total function, so every row - including the low-order and
+// Scalar multiplication is a total function. Thus every row - including the low-order and
 // non-canonical u-coordinates Wycheproof flags - has one right answer.
 void test_x25519(void)
 {
@@ -308,7 +308,7 @@ void test_x25519(void)
 }
 
 // ---- Ed25519 --------------------------------------------------------------
-// The length gate every caller applies before the crypto (len == 64) is applied here too, so a row
+// The length gate every caller applies before the crypto (len == 64) is applied here too. Thus a row
 // whose signature is the wrong length reaches the same assertion as the rest instead of asserting
 // the corpus.
 void test_ed25519_verify(void)
@@ -326,7 +326,7 @@ void test_ed25519_verify(void)
     }
 }
 
-// Signing is deterministic (RFC 8032 sec 5.1.6), so the derived public key and the signature are
+// Signing is deterministic (RFC 8032 sec 5.1.6). Thus the derived public key and the signature are
 // both fixed functions of the seed and the message - the SSH host-key signing path.
 void test_ed25519_sign(void)
 {
@@ -379,18 +379,18 @@ void test_hkdf_expand(void)
 }
 
 // RFC 5869 sec 2.3 caps L at 255*HashLen: the block counter is one octet and has no encoding past
-// that, so a larger request must produce no key material rather than blocks that repeat.
+// that. Thus a larger request must produce no key material and not blocks that repeat.
 void test_hkdf_expand_length_bound(void)
 {
     static uint8_t out[256 * 32];
     uint8_t prk[32];
     unhex(KAT_HKDF[0].prk, prk);
 
-    memset(out, 0xAA, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
     Hkdf.expand(g_work, prk, NULL, 0, out, (size_t)255 * 32);
     TEST_ASSERT_NOT_EQUAL(0xAA, out[0]);
 
-    memset(out, 0xAA, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
     Hkdf.expand(g_work, prk, NULL, 0, out, (size_t)255 * 32 + 1);
     for (size_t i = 0; i < (size_t)255 * 32 + 1; i++)
     {
@@ -427,7 +427,7 @@ void test_poly1305(void)
     }
 }
 
-// A wiped AEAD context keeps no key material. blk_free was empty on both arms until 2026-08-18, so
+// A wiped AEAD context keeps no key material. blk_free was empty on both arms until 2026-08-18. Thus
 // the round-key schedule and the GHASH subkey survived a wipe in whatever storage the context sat
 // in - and a TLS connection's keys sit in persistent storage the next connection reuses.
 void test_a_wiped_gcm_context_keeps_no_key_material(void)
@@ -439,7 +439,7 @@ void test_a_wiped_gcm_context_keeps_no_key_material(void)
     uint8_t ct[16];
     uint8_t tag[16];
 
-    // Key it and seal once, so the schedule and H are really built rather than left zero.
+    // Key it and seal once. Thus the schedule and H are really built and not left zero.
     (void)gcm(KEY);
     Aes128GcmV.seal_args.nonce = IV;
     Aes128GcmV.seal_args.aad = NULL;
@@ -456,7 +456,7 @@ void test_a_wiped_gcm_context_keeps_no_key_material(void)
     // The key the caller handed in appears nowhere in the context, in any 16-byte alignment.
     for (size_t i = 0; i + sizeof(KEY) <= PROTOCORE_AES128GCM_BORROW; i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(memcmp(&g_gcm_ws[i], KEY, sizeof(KEY)) == 0,
+        TEST_ASSERT_FALSE_MESSAGE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&g_gcm_ws[i]), .other = (KEY), .bytes = (sizeof(KEY)))) == 0,
                                   "the raw key is still resident after a wipe");
     }
 
@@ -471,12 +471,12 @@ void test_a_wiped_gcm_context_keeps_no_key_material(void)
     Aes128GcmV.seal_args.ct_out = ct2;
     Aes128GcmV.seal_args.tag_out = tag2;
     Aes128Gcm.seal(g_gcm_ws);
-    TEST_ASSERT_FALSE_MESSAGE(memcmp(tag, tag2, sizeof(tag)) == 0,
+    TEST_ASSERT_FALSE_MESSAGE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (tag), .other = (tag2), .bytes = (sizeof(tag)))) == 0,
                               "the wiped context still authenticates under the old key");
 }
 
 // The tables are the point of this suite: an empty one would make every case above pass while
-// asserting nothing, so the row counts are checked before anything else runs on them.
+// asserting nothing. Thus the row counts are checked before anything else runs on them.
 void test_vector_tables_are_populated(void)
 {
     TEST_ASSERT_GREATER_THAN_UINT(0u, (unsigned)ROWS(KAT_HMAC_SHA256));

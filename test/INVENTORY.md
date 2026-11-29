@@ -1,6 +1,6 @@
 # test/ inventory
 
-What is in this tree and what drives it, indexed by need rather than by name. `README.md` is the
+What is in this tree and what drives it, indexed by need and not by name. `README.md` is the
 hand-written philosophy plus generated tables; this is the map.
 
 **Derived from code, not from docstrings.** Columns come from each script's flag surface, the paths
@@ -61,7 +61,7 @@ it names, the commands it invokes, and whether it holds a write primitive. `W` =
 | `ensure_test_keys.py` |     | `--if-absent`                               |               |
 
 `select_envs.py` prints `FULL`, `NONE`, or a space-separated env list. It consults
-`dep_graph.json`; a file missing from the graph falls back to `FULL`, so regenerate the graph after
+`dep_graph.json`; a file missing from the graph falls back to `FULL`. Thus regenerate the graph after
 a rename or the answer is uselessly broad.
 
 ## Real-peer interop - `servers/`

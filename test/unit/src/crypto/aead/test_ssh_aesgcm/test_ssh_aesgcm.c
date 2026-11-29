@@ -5,15 +5,15 @@
 //
 // The load-bearing cases are the four NIST CAVP known-answer vectors below, taken verbatim from
 // gcmEncryptExtIV256.rsp of the SP 800-38D GCM validation set (Keylen 256, IVlen 96, Taglen 128).
-// They pin the ciphertext AND the tag, so a wrong GHASH subkey, a wrong J0, a wrong length block,
-// or a counter that starts at J0 instead of inc32(J0) each fail on a published number rather than
+// They pin the ciphertext AND the tag. Thus a wrong GHASH subkey, a wrong J0, a wrong length block,
+// or a counter that starts at J0 instead of inc32(J0) each fail on a published number and not
 // on a round trip that would agree with itself.
 //
 // The nonce advance is RFC 5647 sec 7.1: the 12-octet IV is a 4-octet fixed field followed by an
 // 8-octet invocation counter incremented once per binary packet.
 
 #include "crypto/aead/aesgcm/aesgcm.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -41,7 +41,7 @@ static uint8_t *keyed(const uint8_t *key)
     return g_ws;
 }
 
-// One sealed record through the namespace, so the vectors below read as one call each.
+// One sealed record through the namespace. Thus the vectors below read as one call each.
 static void gcm_seal(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, size_t aadn, const uint8_t *pt,
                      size_t ptn, uint8_t *ct_out, uint8_t *tag_out)
 {
@@ -72,7 +72,7 @@ static embed_bool gcm_open(const uint8_t *key, const uint8_t *iv, const uint8_t 
     return AesGcmV.ok;
 }
 
-// The nonce is the caller's own, so the counter advance reads nothing out of the borrow.
+// The nonce is the caller's own. Thus the counter advance reads nothing out of the borrow.
 static void gcm_iv_increment(uint8_t *iv)
 {
     AesGcmV.iv_args.iv = iv;
@@ -130,7 +130,7 @@ static const struct kat KAT_ONE_BLOCK = {"83688deb4af8007f9b713b47cfa6c73e35ea7a
                                          "cc66bee423e3fcd4c0865715e9586696",
                                          "0fb291bd3dba94a1dfd8b286cfb97ac5"};
 
-// [PTlen=408][AADlen=160] - 51 octets, so the last GCTR block and the last GHASH block are partial.
+// [PTlen=408][AADlen=160] - 51 octets. Thus the last GCTR block and the last GHASH block are partial.
 static const struct kat KAT_PARTIAL = {
     "24501ad384e473963d476edcfe08205237acfd49b5b8f33857f8114e863fec7f",
     "9ff18563b978ec281b3f2794",
@@ -215,22 +215,22 @@ void test_open_refuses_every_tampered_input(void)
     unhex(KAT_PARTIAL.tag, tag);
 
     uint8_t bad_tag[16];
-    memcpy(bad_tag, tag, 16);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad_tag), .src = (tag), .bytes = (16));
     bad_tag[15] ^= 0x01;
     TEST_ASSERT_FALSE(gcm_open(key, iv, aad, aadn, ct, ptn, bad_tag, got));
 
     uint8_t bad_ct[64];
-    memcpy(bad_ct, ct, ptn);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad_ct), .src = (ct), .bytes = (ptn));
     bad_ct[0] ^= 0x80;
     TEST_ASSERT_FALSE(gcm_open(key, iv, aad, aadn, bad_ct, ptn, tag, got));
 
     uint8_t bad_aad[64];
-    memcpy(bad_aad, aad, aadn);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad_aad), .src = (aad), .bytes = (aadn));
     bad_aad[aadn - 1] ^= 0x01;
     TEST_ASSERT_FALSE(gcm_open(key, iv, bad_aad, aadn, ct, ptn, tag, got));
 
     uint8_t bad_iv[12];
-    memcpy(bad_iv, iv, 12);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad_iv), .src = (iv), .bytes = (12));
     bad_iv[11] ^= 0x01;
     TEST_ASSERT_FALSE(gcm_open(key, bad_iv, aad, aadn, ct, ptn, tag, got));
 
@@ -238,7 +238,7 @@ void test_open_refuses_every_tampered_input(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, got, ptn);
 }
 
-// AAD and plaintext are separate GHASH inputs with their own length fields, so moving a byte from one
+// AAD and plaintext are separate GHASH inputs with their own length fields. Thus moving a byte from one
 // to the other is a different message. The CAVP one-block vector's AAD is 20 octets; hashing 19 of
 // them with the 20th prepended to the plaintext must not reproduce the published tag.
 void test_aad_and_plaintext_are_not_interchangeable(void)
@@ -253,7 +253,7 @@ void test_aad_and_plaintext_are_not_interchangeable(void)
     moved[0] = aad[aadn - 1];
     unhex(KAT_ONE_BLOCK.pt, moved + 1);
     gcm_seal(key, iv, aad, aadn - 1, moved, 17, ct, got_tag);
-    TEST_ASSERT_TRUE(memcmp(tag, got_tag, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (tag), .other = (got_tag), .bytes = (16))) != 0);
 }
 
 // RFC 5647 sec 7.1: the low 8 octets are one big-endian invocation counter and the 4-octet fixed
@@ -296,15 +296,15 @@ void test_stepped_nonce_changes_the_record(void)
     }
 
     uint8_t enc_iv[12];
-    memcpy(enc_iv, iv, 12);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (enc_iv), .src = (iv), .bytes = (12));
     uint8_t p0[32], p1[32];
     gcm_seal(key, enc_iv, aad, 4, msg, 16, p0, p0 + 16);
     gcm_iv_increment(enc_iv);
     gcm_seal(key, enc_iv, aad, 4, msg, 16, p1, p1 + 16);
-    TEST_ASSERT_TRUE(memcmp(p0, p1, 32) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (p0), .other = (p1), .bytes = (32))) != 0);
 
     uint8_t dec_iv[12], r[16];
-    memcpy(dec_iv, iv, 12);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (dec_iv), .src = (iv), .bytes = (12));
     TEST_ASSERT_TRUE(gcm_open(key, dec_iv, aad, 4, p0, 16, p0 + 16, r));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(msg, r, 16);
     gcm_iv_increment(dec_iv);
@@ -353,7 +353,7 @@ void test_seal_in_place(void)
     unhex(KAT_PARTIAL.ct, ct);
     unhex(KAT_PARTIAL.tag, tag);
 
-    memcpy(inplace, pt, ptn);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (inplace), .src = (pt), .bytes = (ptn));
     gcm_seal(key, iv, aad, aadn, inplace, ptn, inplace, inplace_tag);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ct, inplace, ptn);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(tag, inplace_tag, 16);

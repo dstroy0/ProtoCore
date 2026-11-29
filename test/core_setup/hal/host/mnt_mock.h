@@ -5,14 +5,14 @@
 //
 // The suite used to reach an Arduino `fs::FS` mock, which the file-serving code no longer speaks -
 // it takes a protocore_mnt_backend now, like every other store. This is that same fixture behind the seam:
-// a small registry of path/data/mtime entries the test points at its own string literals, so the
-// bytes are borrowed rather than copied and a test can assert on the exact buffer it supplied.
+// a small registry of path/data/mtime entries the test points at its own string literals. Thus the
+// bytes are borrowed and not copied and a test can assert on the exact buffer it supplied.
 //
 // It is NOT the RAM disk (server/storage/mnt_ram): that one keeps no clock and documents mtime as
 // always 0, and the conditional-GET tests (Last-Modified / If-Modified-Since) need a real
 // timestamp per file.
 //
-// Two knobs model the failures a real store has and memory does not: a short-read cap, so the
+// Two knobs model the failures a real store has and memory does not: a short-read cap. Thus the
 // paging loop is driven across several reads, and a path whose open is forced to fail.
 //
 // Reads come from the registry; writes land in one capture buffer a test reads back, because what
@@ -21,6 +21,9 @@
 #ifndef PROTOCORE_MNT_MOCK_H
 #define PROTOCORE_MNT_MOCK_H
 
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "server/storage/mnt/mnt.h"
 
 #define MOCK_MNT_FILES 16
@@ -53,11 +56,11 @@ typedef struct
     size_t one_size;
     embed_bool one_valid;
 
-    size_t read_limit;          ///< cap on one read(), so a caller has to loop
+    size_t read_limit;          ///< cap on one read(). Thus a caller has to loop
     const char *open_fail_path; ///< opening exactly this path returns -1
 
     // What a writer sent, kept whole so a test can compare the bytes it streamed. The store is the
-    // resource here, so the fixture records the write rather than the caller reporting it.
+    // resource here. Thus the fixture records the write and not the caller reporting it.
     uint8_t wbuf[MOCK_MNT_WRITE_CAP];
     size_t wlen;
 
@@ -82,7 +85,7 @@ static inline int mock_mnt_find(const char *path)
 {
     for (int i = 0; i < g_mock_mnt.count; i++)
     {
-        if (strcmp(g_mock_mnt.files[i].path, path) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_mock_mnt.files[i].path), .other = (path), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             return i;
         }
@@ -104,7 +107,7 @@ static inline void mock_mnt_add(const char *path, const uint8_t *data, size_t si
 
 static inline void mock_mnt_add_text(const char *path, const char *text, uint32_t mtime)
 {
-    mock_mnt_add(path, (const uint8_t *)text, strlen(text), mtime);
+    mock_mnt_add(path, (const uint8_t *)text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), mtime);
 }
 
 static inline void mock_mnt_set(const uint8_t *data, size_t size)
@@ -116,7 +119,7 @@ static inline void mock_mnt_set(const uint8_t *data, size_t size)
 
 static inline void mock_mnt_set_text(const char *text)
 {
-    mock_mnt_set((const uint8_t *)text, strlen(text));
+    mock_mnt_set((const uint8_t *)text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX));
 }
 
 static inline void mock_mnt_clear(void)
@@ -153,7 +156,7 @@ static inline void mock_mnt_fail_open(const char *path)
 
 static inline int mock_mnt_open(const char *path, int mode)
 {
-    if (g_mock_mnt.open_fail_path && g_mock_mnt.open_fail_path[0] && strcmp(path, g_mock_mnt.open_fail_path) == 0)
+    if (g_mock_mnt.open_fail_path && g_mock_mnt.open_fail_path[0] && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = (g_mock_mnt.open_fail_path), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         return -1;
     }
@@ -210,7 +213,7 @@ static inline int mock_mnt_read(int handle, void *buf, size_t n)
     }
     if (n > 0)
     {
-        memcpy(buf, src + pos, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (src + pos), .bytes = (n));
         g_mock_mnt.h[handle].pos = pos + n;
     }
     return (int)n;
@@ -227,7 +230,7 @@ static inline int mock_mnt_write(int handle, const void *buf, size_t n)
     {
         n = room; // a full store short-writes; the caller sees the count it actually placed
     }
-    memcpy(g_mock_mnt.wbuf + g_mock_mnt.wlen, buf, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_mock_mnt.wbuf + g_mock_mnt.wlen), .src = (buf), .bytes = (n));
     g_mock_mnt.wlen += n;
     return (int)n;
 }

@@ -5,10 +5,12 @@
 // the channel multiplexer - its window arithmetic, closing, the channel requests and the
 // pseudo-terminal one of them allocates.
 
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len - the bounded length, since the library carries no strlen
+#include "network_drivers/application/ssh_forward/ssh_forward.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 static embed_bool pty_req_parse(const uint8_t *p, size_t len, size_t off, SshPtyRequest *req)
@@ -232,9 +234,9 @@ static uint32_t rd_u32(const uint8_t *p)
 
 static size_t put_string(uint8_t *p, const char *s)
 {
-    uint32_t n = (uint32_t)strlen(s);
+    uint32_t n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
     wr_u32(p, n);
-    memcpy(p + 4, s, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (p + 4), .src = (s), .bytes = (n));
     return 4 + n;
 }
 
@@ -519,7 +521,7 @@ void test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent()
 }
 
 // "The channel is considered closed for a party when it has both sent and received
-// SSH_MSG_CHANNEL_CLOSE, and the party may then reuse the channel number." Sending is one half, so
+// SSH_MSG_CHANNEL_CLOSE, and the party may then reuse the channel number." Sending is one half. Thus
 // the number stays taken until the peer's CLOSE answers ours.
 void test_s5_3_sending_close_alone_does_not_free_the_channel_number()
 {
@@ -549,13 +551,13 @@ void test_s5_3_both_closes_free_the_channel_number()
     olen = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_handle_close(0, pkt, sizeof(pkt), out, &olen, sizeof(out)));
     // "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for
-    // the channel" - it already sent one, so nothing goes back.
+    // the channel" - it already sent one. Thus nothing goes back.
     TEST_ASSERT_EQUAL_size_t(0, olen);
     TEST_ASSERT_FALSE(ssh_chan[0][id].open);
     TEST_ASSERT_EQUAL_INT((int)id, chan_alloc(0));
 }
 
-// The mirrored order: the peer closes first, so this end MUST send one back, which completes it.
+// The mirrored order: the peer closes first. Thus this end MUST send one back, which completes it.
 void test_s5_3_inbound_close_is_answered_and_completes_the_close()
 {
     uint32_t id = open_session(5, 1000);
@@ -858,6 +860,67 @@ void test_sec6_7_truncated_is_refused(void)
     TEST_ASSERT_FALSE(window_change_parse(p, n, 0, &dim));
 }
 
+// RFC 4254 sec 7.2: a direct-tcpip open carries the host to connect to, its port, and the origin of the request.
+// The reply to it is the first octet of out.
+static uint8_t open_direct_tcpip(const char *host, uint16_t port)
+{
+    uint8_t pkt[128];
+    size_t n = 0;
+    pkt[n++] = SSH_MSG_CHANNEL_OPEN;
+    n += put_string(pkt + n, "direct-tcpip");
+    wr_u32(pkt + n, 7u); // the channel of the sender
+    wr_u32(pkt + n + 4, 65536u);
+    wr_u32(pkt + n + 8, 32768u);
+    n += 12;
+    n += put_string(pkt + n, host);
+    wr_u32(pkt + n, port);
+    n += 4;
+    n += put_string(pkt + n, "192.0.2.1");
+    wr_u32(pkt + n, 50000u);
+    n += 4;
+
+    uint8_t out[64];
+    size_t olen = 0;
+    (void)channel_handle_open(0, pkt, n, out, &olen, sizeof(out));
+    return out[0];
+}
+
+#if PROTOCORE_SSH_PORT_FORWARD
+static embed_bool deny_all(const char *host, uint16_t port)
+{
+    (void)host;
+    (void)port;
+    return EMBED_FALSE;
+}
+#endif
+
+// The forward module installs the open. Thus a destination given as an address connects, and the channel opens.
+void test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    SshForward.begin(NULL);
+    TEST_ASSERT_TRUE(SshForwardV.ok);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// The policy decides before the dial. A denied target fails the open, and no connection goes out.
+void test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    SshForward.begin(NULL);
+    SshConnectionV.forward_policy_cb = deny_all;
+    SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip("10.0.0.5", 8080));
+    SshConnectionV.forward_policy_cb = NULL;
+    SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
 void test_sec6_7_carries_no_term_or_modes(void)
 {
     uint8_t p[32];
@@ -870,4 +933,38 @@ void test_sec6_7_carries_no_term_or_modes(void)
     TEST_ASSERT_TRUE(window_change_parse(p, n, 0, &dim));
     TEST_ASSERT_EQUAL_UINT32(0u, dim.modes_len);
     TEST_ASSERT_EQUAL_CHAR('\0', dim.term[0]);
+}
+
+// A data callback that calls the module again, as an echo does with channel_send_data. The call writes the reply
+// length of the module.
+static void echo_through_the_module(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+{
+    (void)data;
+    (void)len;
+    uint8_t eof[16];
+    (void)channel_build_eof(slot, channel, eof, NULL, sizeof(eof));
+}
+
+// RFC 4254 sec 5.2: CHANNEL_DATA draws a reply only where the window needs a refill. A callback that calls the module
+// again must not leave a reply length behind. If not, the caller sends that many octets of its reply buffer, and a
+// stale CHANNEL_SUCCESS reaches the peer a second time.
+void test_sec5_2_data_through_a_reentrant_callback_draws_no_reply(void)
+{
+    const uint32_t local = open_session(7u, 32768u);
+    channel_set_data_cb(echo_through_the_module);
+    uint8_t pkt[32];
+    size_t n = 0;
+    pkt[n++] = SSH_MSG_CHANNEL_DATA;
+    wr_u32(pkt + n, local);
+    n += 4;
+    n += put_string(pkt + n, "echo me");
+    uint8_t out[64] = {SSH_MSG_CHANNEL_SUCCESS};
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.payload = pkt;
+    SshConnectionV.chan.len = n;
+    SshConnectionV.chan.out = out;
+    SshConnectionV.chan.cap = sizeof(out);
+    SshConnection.channel_handle_data(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
+    TEST_ASSERT_EQUAL_size_t(0u, SshConnectionV.chan.out_len);
 }

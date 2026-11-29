@@ -5,11 +5,11 @@
  * @file Rtc.ino
  * @brief Keep accurate time with a DS3231/DS1307 RTC module (PROTOCORE_ENABLE_RTC).
  *
- * A real-time-clock chip has its own coin-cell battery, so it keeps time even when the ESP32
+ * A real-time-clock chip has its own coin-cell battery. Thus it keeps time even when the ESP32
  * is unplugged - and needs no network. This reads it over I2C and plugs it into the
  * time-source chain, so `protocore_time_now()` has the correct time the instant the board boots,
  * offline. It also self-initializes: the first time the board reaches the internet it sets the
- * RTC from NTP, so from then on the RTC is the source of truth even with no network.
+ * RTC from NTP. Thus from then on the RTC is the source of truth even with no network.
  *
  * Together with the GPS + NTP fallback (example 58), this is the middle of the chain:
  * GPS (best) -> RTC (offline, battery-backed) -> upstream NTP. Feed it to the NTP server to
@@ -29,7 +29,7 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "server/peripherals/rtc/rtc.h"
 #include "network_drivers/application/ntp_service/ntp_service.h"
-#include "services/timing_position/time_source/time_source.h"
+#include "server/clock/time_source/time_source.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";

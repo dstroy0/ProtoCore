@@ -13,19 +13,18 @@
 
 #include "client.h"
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
-// Compiles only when a client transport is enabled (HTTP client / MQTT / WS client). A server-only
-// build leaves DNS_RESOLVER off, so the resolver symbols this unit calls would not be declared -
-// see PROTOCORE_ENABLE_TCP_CLIENT in protocore_config.h.
+// Compiles only when a client transport is enabled (HTTP client / MQTT / WS client). See PROTOCORE_ENABLE_TCP_CLIENT
+// in protocore_config.h.
 #if PROTOCORE_ENABLE_TCP_CLIENT
 
 #include "../../diffserv/diffserv.h"  // DiffServ DSCP marking for outbound client connections (compiles out when off)
 #include "config/platform/platform.h" // the stack's TCP, under our names
-#include "memoria_anularis/memoria_anularis.h"                     // the SPSC ring drain (same primitive as the server)
-#include "network_drivers/network/dns/dns_resolver/dns_resolver.h" // shared host->IP resolve (one DNS owner)
-#include "network_drivers/transport/tcp/lower/lower.h"             // TcpLower: the TTL stamp on the outbound pcb
-#include "server/clock/clock.h"                                    // Clock.millis
+#include "memoria_anularis/memoria_anularis.h" // the SPSC ring drain (same primitive as the server)
+
+#include "network_drivers/transport/tcp/lower/lower.h" // TcpLower: the TTL stamp on the outbound pcb
+#include "server/clock/clock.h"                        // Clock.millis
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -37,12 +36,27 @@ typedef struct
 } TcpClientOwnCtx;
 static TcpClientOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES. Under
+// PROTOCORE_TCP_CLIENT_IN_PSRAM the cellblock is in external memory.
+#if PROTOCORE_TCP_CLIENT_IN_PSRAM && PROTOCORE_HAS_PSRAM
+#include <esp_attr.h> // EXT_RAM_BSS_ATTR, and sdkconfig.h: CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
+#if !defined(CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY) || !MMGR_ENABLE_EXTRAM
+#error                                                                                                                 \
+    "PROTOCORE_TCP_CLIENT_IN_PSRAM needs MMGR_ENABLE_EXTRAM=1, MMGR_EXTRAM_ATTR=EXT_RAM_BSS_ATTR and a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. The stock arduino-esp32 core has it off, and the span would then stay in internal DRAM. See tools/psram/README.md."
+#endif
+ParsMemoriaeExternum(tcp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_CLIENT_BORROW));
+#else
+ParsMemoriaeInternae(tcp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_CLIENT_BORROW));
+#endif
+LocusCarcerum(tcp_client_span_site, MMGR_MINIMUM_SECURITY(tcp_client_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_tcp_client_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_TCP_CLIENT_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&tcp_client_span_site.tcp_client_span_cells,
+                                                             PROTOCORE_TCP_CLIENT_BORROW);
     }
     return s_own.span;
 }
@@ -57,11 +71,8 @@ typedef struct
     embed_atomic_u32 in_use;
     embed_atomic_u32 connected;
     embed_atomic_u32 closed; // peer FIN or error
-    const char *host;        // the caller's name, read each pump until it resolves
-    uint16_t port;
-    uint32_t timer;      // millis the open started at
-    uint32_t timeout_ms; // what the whole open, resolve included, is given
-    embed_bool resolving;
+    uint32_t timer;          // millis the open started at
+    uint32_t timeout_ms;     // what the connect is given
     uint8_t rx[PROTOCORE_CLIENT_RX_BUF];
     mmgr_ring ring; // producer the stack recv cb, consumer the caller: SPSC, same as the server ring
 } ClientConn;
@@ -72,7 +83,7 @@ static_assert(MMGR_RING_POW2(PROTOCORE_CLIENT_RX_BUF),
 /**
  * @brief The dialing side's compile-time storage: the outbound slot pool.
  *
- * All of it BSS, so a client connection costs no heap and nothing lands on a task stack.
+ * All of it BSS. Thus a client connection costs no heap and nothing lands on a task stack.
  */
 struct TcpClientStorage
 {
@@ -84,7 +95,7 @@ struct TcpClientStorage
 static void cc_pump(uint8_t *work);
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define TCP_CLIENT_OFF_CTX 0u
 static_assert(TCP_CLIENT_OFF_CTX + sizeof(struct TcpClientStorage) <= PROTOCORE_TCP_CLIENT_BORROW,
@@ -96,8 +107,6 @@ static_assert(TCP_CLIENT_OFF_CTX + sizeof(struct TcpClientStorage) <= PROTOCORE_
     _Generic((w),                                                                                                      \
         const uint8_t *: (const struct TcpClientStorage *)(const void *)((w) + TCP_CLIENT_OFF_CTX),                    \
         default: (struct TcpClientStorage *)(void *)((w) + TCP_CLIENT_OFF_CTX))
-
-// Hostname resolution goes through @ref Resolver, the library's one DNS owner.
 
 // --- stack callbacks (stack context); arg = the owning ClientConn* -----------
 
@@ -204,14 +213,14 @@ static protocore_net_err cc_do_connect(protocore_net_call *cd)
     protocore_net_arg(c->pcb, c);
     protocore_net_on_recv(c->pcb, cc_recv);
     protocore_net_on_err(c->pcb, cc_err);
-    // RFC 9293 sec 3.9.2 MUST-49: stamped before the SYN goes out, so the whole connection carries
+    // RFC 9293 sec 3.9.2 MUST-49: stamped before the SYN goes out. Thus the whole connection carries
     // the configured TTL. Runs in the stack's thread (this is the marshalled connect op).
     TcpLowerV.pcb = c->pcb;
     TcpLower.apply_ttl(protocore_tcp_lower_span());
 #if PROTOCORE_ENABLE_DIFFSERV
     {
         // Mark the outbound connection with the server-wide default DSCP (the SYN onward). Runs in
-        // tcpip_thread (this is the marshalled connect op), so touching the pcb is race-free.
+        // tcpip_thread (this is the marshalled connect op). Thus touching the pcb is race-free.
         uint8_t dscp = protocore_diffserv_default_dscp();
         if (dscp)
         {
@@ -270,11 +279,10 @@ static protocore_net_err cc_do_recved(protocore_net_call *cd)
 
 // --- public API --------------------------------------------------------------
 
-// Step the slot in TCP_CLIENT_CTX(work)->conn from resolving to connected. Each call does at most one step and
-// nothing waits: the slot's timer bounds the whole open, and a caller reaches this from its own tick
-// through connected() or is_closed().
+// Step the slot in TCP_CLIENT_CTX(work)->conn. Nothing waits: the timer of the slot bounds the connect, and a caller
+// reaches this from its own tick through connected(), is_closed(), available() or read().
 // The one time source (server/clock/clock.h). Clock.ms is where the last reading landed, and the
-// caller polling this module is in a loop of its own with no dispatch pass in it, so the reading is
+// caller polling this module is in a loop of its own with no dispatch pass in it. Thus the reading is
 // taken here.
 static uint32_t cc_now(void)
 {
@@ -294,45 +302,13 @@ static void cc_pump(uint8_t *work)
     if ((uint32_t)(cc_now() - c->timer) >= c->timeout_ms)
     {
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed,
-                   .value = EMBED_TRUE); // out of time, whether it was still resolving or already connecting
-        return;
-    }
-    if (!c->resolving)
-    {
-        return; // the connect is out; cc_connected / cc_err settle it
-    }
-
-    // Resolve through the shared DNS owner, which reports busy until its own answer lands.
-    ResolverV.query.host = c->host;
-    Resolver.resolve(protocore_dns_resolver_span());
-    protocore_dns_state s = ResolverV.state;
-    uint32_t ip = ResolverV.u32;
-    if (s == PROTOCORE_DNS_BUSY)
-    {
-        return;
-    }
-    if (s == PROTOCORE_DNS_FAILED)
-    {
-        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed, .value = EMBED_TRUE);
-        return;
-    }
-    c->resolving = EMBED_FALSE;
-
-    CcConnCall k;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = sizeof(k));
-    k.c = c;
-    protocore_net_ip4_set(&k.addr, (uint8_t)(ip >> 24), (uint8_t)(ip >> 16), (uint8_t)(ip >> 8), (uint8_t)ip);
-    k.port = c->port;
-    protocore_net_call_marshal(cc_do_connect, &k.base);
-    if (k.result != PROTOCORE_NET_OK)
-    {
-        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed, .value = EMBED_TRUE);
+                   .value = EMBED_TRUE); // out of time: the connect did not come up
     }
 }
 
 void protocore_tcp_client_open(uint8_t *work)
 {
-    if (TcpClientV.dial.host == NULL)
+    if (TcpClientV.dial.ipv4 == 0u)
     {
         TcpClientV.i32 = -2;
         return;
@@ -358,14 +334,23 @@ void protocore_tcp_client_open(uint8_t *work)
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed, .value = EMBED_FALSE);
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &c->ring, .buf = c->rx, .capacity = PROTOCORE_CLIENT_RX_BUF,
                      .segment_count = 1u);
-    c->host = TcpClientV.dial.host;
-    c->port = TcpClientV.dial.port;
     c->timeout_ms = TcpClientV.dial.timeout_ms;
     c->timer = cc_now();
-    c->resolving = EMBED_TRUE;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->in_use, .value = EMBED_TRUE);
     TCP_CLIENT_CTX(work)->conn = c;
-    cc_pump(work); // a name that needs no query connects here, in the opening call
+
+    // The connect goes out here, in the opening call.
+    const uint32_t ip = TcpClientV.dial.ipv4;
+    CcConnCall k;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = sizeof(k));
+    k.c = c;
+    protocore_net_ip4_set(&k.addr, (uint8_t)(ip >> 24), (uint8_t)(ip >> 16), (uint8_t)(ip >> 8), (uint8_t)ip);
+    k.port = TcpClientV.dial.port;
+    protocore_net_call_marshal(cc_do_connect, &k.base);
+    if (k.result != PROTOCORE_NET_OK)
+    {
+        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed, .value = EMBED_TRUE);
+    }
 }
 
 void protocore_tcp_client_connected(uint8_t *work)
@@ -469,7 +454,7 @@ void protocore_tcp_client_close(uint8_t *work)
                .word = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid].in_use, .value = EMBED_FALSE);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 TcpClientVars TcpClientV;
 

@@ -1,9 +1,11 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "numeros_scribo/numeros_scribo.h"
 #include "services/net/smtp/smtp.h"
-#include <stdio.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -26,7 +28,7 @@ typedef struct
 
 static void mock_init(Mock *m)
 {
-    memset(m, 0, sizeof *m);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (uint8_t)(0), .bytes = (sizeof *m));
     m->upgrade_ok = EMBED_TRUE;
 }
 
@@ -52,14 +54,14 @@ static int mock_send(void *c, const uint8_t *d, size_t n)
     Mock *m = (Mock *)c;
     if (m->fail_send_prefix)
     {
-        size_t pn = strlen(m->fail_send_prefix);
-        if (n >= pn && memcmp(d, m->fail_send_prefix, pn) == 0)
+        size_t pn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (m->fail_send_prefix), .cap = MMGR_CARCER_MAX);
+        if (n >= pn && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d), .other = (m->fail_send_prefix), .bytes = (pn))) == 0)
         {
             return (int)n - 1;
         }
     }
     TEST_ASSERT_TRUE(m->sent_len + n < SENT_MAX);
-    memcpy(m->sent + m->sent_len, d, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (m->sent + m->sent_len), .src = (d), .bytes = (n));
     m->sent_len += n;
     m->sent[m->sent_len] = '\0';
     return (int)n;
@@ -73,7 +75,7 @@ static int mock_recv(void *c, uint8_t *b, size_t cap)
         return -1;
     }
     const char *r = m->replies[m->idx];
-    size_t rlen = strlen(r);
+    size_t rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX);
     if (m->dribble)
     {
         if (m->dribble_pos >= rlen)
@@ -86,7 +88,7 @@ static int mock_recv(void *c, uint8_t *b, size_t cap)
             }
         }
         b[0] = (uint8_t)m->replies[m->idx][m->dribble_pos++];
-        if (m->dribble_pos >= strlen(m->replies[m->idx]))
+        if (m->dribble_pos >= EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (m->replies[m->idx]), .cap = MMGR_CARCER_MAX))
         {
             m->idx++;
             m->dribble_pos = 0;
@@ -94,7 +96,7 @@ static int mock_recv(void *c, uint8_t *b, size_t cap)
         return 1;
     }
     size_t n = rlen < cap ? rlen : cap;
-    memcpy(b, r, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b), .src = (r), .bytes = (n));
     m->idx++;
     return (int)n;
 }
@@ -115,7 +117,7 @@ static void mock_happy(Mock *m)
 }
 
 // The two records this suite was written against, and the one call that seats them. SmtpNs groups
-// its arguments by concern instead, so the fields land on session, auth, envelope and content.
+// its arguments by concern instead. Thus the fields land on session, auth, envelope and content.
 typedef struct
 {
     const char *host;
@@ -199,7 +201,7 @@ static SmtpMessage base_msg(void)
     return m;
 }
 
-#define SENT(m, s) (strstr((m).sent, (s)) != NULL)
+#define SENT(m, s) (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((m).sent), .cap = MMGR_CARCER_MAX, .other = ((s)), .other_cap = MMGR_CARCER_MAX)) != NULL)
 
 void setUp(void)
 {
@@ -367,8 +369,8 @@ void test_reply_buffer_overflow(void)
     while (n < 600)
     {
         const char *line = "250-continuation\r\n";
-        size_t l = strlen(line);
-        memcpy(huge + n, line, l);
+        size_t l = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (huge + n), .src = (line), .bytes = (l));
         n += l;
     }
     huge[n] = '\0';
@@ -403,7 +405,7 @@ void test_auth_secret_too_long(void)
 {
     SmtpConfig c = base_cfg();
     static char longuser[401];
-    memset(longuser, 'u', sizeof longuser - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longuser), .val = (uint8_t)('u'), .bytes = (sizeof longuser - 1));
     longuser[sizeof longuser - 1] = '\0';
     c.user = longuser;
     c.pass = "pw";
@@ -446,7 +448,7 @@ void test_protocol_error_at_each_step(void)
 void test_command_line_overflows(void)
 {
     static char big[301];
-    memset(big, 'z', sizeof big - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('z'), .bytes = (sizeof big - 1));
     big[sizeof big - 1] = '\0';
 
     SmtpConfig ch = base_cfg();
@@ -465,7 +467,7 @@ void test_command_line_overflows(void)
 void test_message_header_overflow(void)
 {
     static char bigsub[2101];
-    memset(bigsub, 'S', sizeof bigsub - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigsub), .val = (uint8_t)('S'), .bytes = (sizeof bigsub - 1));
     bigsub[sizeof bigsub - 1] = '\0';
     SmtpMessage msg = base_msg();
     msg.subject = bigsub;
@@ -494,10 +496,10 @@ void test_build_message_boundary_overflows(void)
     {
         for (unsigned s = 0; s < sizeof suffixes / sizeof suffixes[0]; s++)
         {
-            size_t sl = strlen(suffixes[s]);
+            size_t sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (suffixes[s]), .cap = MMGR_CARCER_MAX);
             TEST_ASSERT_TRUE(L + sl < sizeof body);
-            memset(body, 'x', L);
-            memcpy(body + L, suffixes[s], sl);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (uint8_t)('x'), .bytes = (L));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (body + L), .src = (suffixes[s]), .bytes = (sl));
             body[L + sl] = '\0';
             SmtpMessage msg = base_msg();
             msg.body = body;
@@ -547,11 +549,11 @@ void test_starttls_upgrades_and_reissues_ehlo(void)
     TEST_ASSERT_EQUAL_INT(1, m.upgrades);
     TEST_ASSERT_TRUE(SENT(m, "STARTTLS\r\n"));
 
-    const char *first = strstr(m.sent, "EHLO");
+    const char *first = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (m.sent), .cap = MMGR_CARCER_MAX, .other = ("EHLO"), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(first);
-    TEST_ASSERT_NOT_NULL(strstr(first + 1, "EHLO"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (first + 1), .cap = MMGR_CARCER_MAX, .other = ("EHLO"), .other_cap = MMGR_CARCER_MAX)));
 
-    TEST_ASSERT_TRUE(strstr(m.sent, "STARTTLS\r\n") < strstr(m.sent, "MAIL FROM"));
+    TEST_ASSERT_TRUE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (m.sent), .cap = MMGR_CARCER_MAX, .other = ("STARTTLS\r\n"), .other_cap = MMGR_CARCER_MAX)) < ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (m.sent), .cap = MMGR_CARCER_MAX, .other = ("MAIL FROM"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_starttls_not_advertised_fails_before_auth(void)
@@ -669,7 +671,7 @@ void test_reply_parser_skips_malformed_lines(void)
     for (unsigned i = 0; i < sizeof junk / sizeof junk[0]; i++)
     {
         static char greeting[64];
-        snprintf(greeting, sizeof greeting, "%s220 mail.example.net ESMTP\r\n", junk[i]);
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(greeting), .cap = (size_t)(sizeof greeting), .spec = (const mmgr_field[]){MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("220 mail.example.net ESMTP\r\n") - 1u), "220 mail.example.net ESMTP\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(junk[i]))}, .nvals = 1u));
         Mock m;
         mock_happy(&m);
         m.replies[0] = greeting;

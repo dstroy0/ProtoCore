@@ -3,7 +3,7 @@
 //
 #include "services/opcua/opcua.h"
 #include "services/opcua/opcua_client/opcua_client.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -131,7 +131,7 @@ void test_read_roundtrip()
 
     OpcUaVariant svals[2];
     uint32_t ssts[2];
-    memset(svals, 0, sizeof(svals));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (svals), .val = (uint8_t)(0), .bytes = (sizeof(svals)));
     svals[0].type = OPCUA_VAR_UINT32;
     svals[0].u32 = 4242;
     ssts[0] = OPCUA_STATUS_GOOD;
@@ -209,7 +209,7 @@ void test_service_fault_rejected_by_parsers()
 {
 
     OpcUaMsg m;
-    memset(&m, 0, sizeof(m));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
     m.token_id = 88;
     m.request_id = 9;
     m.request_handle = 3;
@@ -230,7 +230,7 @@ void test_write_roundtrip()
     c.token_id = 88;
 
     OpcUaWriteItem items[1];
-    memset(items, 0, sizeof(items));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (items), .val = (uint8_t)(0), .bytes = (sizeof(items)));
     items[0].ns = 1;
     items[0].id = 10;
     items[0].numeric = EMBED_TRUE;
@@ -306,12 +306,12 @@ void test_seq_and_request_id_increment()
 void test_on_read_all_variant_types()
 {
     OpcUaReadRequest rr;
-    memset(&rr, 0, sizeof(rr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rr), .val = (uint8_t)(0), .bytes = (sizeof(rr)));
     rr.count = 5;
 
     OpcUaVariant sv[5];
     uint32_t ss[5];
-    memset(sv, 0, sizeof(sv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
     sv[0].type = OPCUA_VAR_BOOL;
     sv[0].b = EMBED_TRUE;
     sv[1].type = OPCUA_VAR_INT32;
@@ -345,7 +345,7 @@ void test_on_read_all_variant_types()
 void test_client_parsers_reject_fault()
 {
     OpcUaMsg m;
-    memset(&m, 0, sizeof(m));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
     uint8_t resp[128];
     size_t sn = protocore_opcua_build_service_fault(&m, OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED, 1, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
@@ -372,7 +372,7 @@ void test_client_parsers_reject_malformed()
     OpcUaClient c;
     protocore_opcua_client_init(&c);
     uint8_t opn[64];
-    memset(opn, 0, sizeof(opn));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (opn), .val = (uint8_t)(0), .bytes = (sizeof(opn)));
     opn[0] = 'M';
     opn[1] = 'S';
     opn[2] = 'G';
@@ -381,7 +381,7 @@ void test_client_parsers_reject_malformed()
     TEST_ASSERT_FALSE(protocore_opcua_client_on_open(&c, opn, sizeof(opn)));
 
     OpcUaReadRequest rr;
-    memset(&rr, 0, sizeof(rr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rr), .val = (uint8_t)(0), .bytes = (sizeof(rr)));
     rr.count = 0;
     uint8_t resp[128];
     size_t sn = protocore_opcua_build_read_response(&rr, NULL, NULL, 0, 0, resp, sizeof(resp));
@@ -419,7 +419,7 @@ void test_on_read_unknown_variant_rejected()
     TEST_ASSERT_TRUE(protocore_opcua_parse_read(req, rn, &rr));
     OpcUaVariant sv[1];
     uint32_t ss[1];
-    memset(sv, 0, sizeof(sv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
     sv[0].type = OPCUA_VAR_UINT32;
     sv[0].u32 = 0xA1B2C3D4;
     ss[0] = OPCUA_STATUS_GOOD;
@@ -709,8 +709,8 @@ void test_on_ack_header_guards()
     TEST_ASSERT_FALSE(protocore_opcua_client_on_ack(tiny, sizeof(tiny), &ai));
 
     uint8_t ack[28];
-    memset(ack, 0, sizeof(ack));
-    memcpy(ack, "ACKF", 4);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ack), .val = (uint8_t)(0), .bytes = (sizeof(ack)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ack), .src = ("ACKF"), .bytes = (4));
     ack[4] = 28;
     ack[12] = 0x11;
     TEST_ASSERT_TRUE(protocore_opcua_client_on_ack(ack, sizeof(ack), &ai));
@@ -870,11 +870,11 @@ void test_parsers_reject_truncated_body()
 void test_on_read_optional_fields_and_limits()
 {
     OpcUaReadRequest rr;
-    memset(&rr, 0, sizeof(rr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rr), .val = (uint8_t)(0), .bytes = (sizeof(rr)));
     rr.count = 4;
 
     OpcUaVariant sv[4];
-    memset(sv, 0, sizeof(sv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
     sv[0].type = OPCUA_VAR_STRING;
     sv[0].str = NULL;
     sv[0].str_len = -1;
@@ -889,7 +889,7 @@ void test_on_read_optional_fields_and_limits()
 
     OpcUaVariant cv[4];
     uint32_t cs[4];
-    memset(cv, 0, sizeof(cv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cv), .val = (uint8_t)(0), .bytes = (sizeof(cv)));
     TEST_ASSERT_EQUAL_INT32(4, protocore_opcua_client_on_read(resp, sn, cv, cs, 4));
     TEST_ASSERT_EQUAL_HEX8(OPCUA_VAR_STRING, cv[0].type);
     TEST_ASSERT_EQUAL_INT32(-1, cv[0].str_len);
@@ -897,7 +897,7 @@ void test_on_read_optional_fields_and_limits()
     TEST_ASSERT_EQUAL_INT32(22, cv[2].i32);
     TEST_ASSERT_EQUAL_HEX8(OPCUA_VAR_NULL, cv[3].type);
 
-    memset(cv, 0, sizeof(cv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cv), .val = (uint8_t)(0), .bytes = (sizeof(cv)));
     TEST_ASSERT_EQUAL_INT32(2, protocore_opcua_client_on_read(resp, sn, cv, cs, 2));
     TEST_ASSERT_EQUAL_INT32(11, cv[1].i32);
     TEST_ASSERT_EQUAL_HEX8(OPCUA_VAR_NULL, cv[2].type);
@@ -909,7 +909,7 @@ void test_on_read_optional_fields_and_limits()
 void test_on_write_limits_and_null_sink()
 {
     OpcUaWriteRequest wr;
-    memset(&wr, 0, sizeof(wr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&wr), .val = (uint8_t)(0), .bytes = (sizeof(wr)));
     wr.count = 3;
     uint32_t res[3] = {OPCUA_STATUS_GOOD, OPCUA_STATUS_BAD_NOT_WRITABLE, OPCUA_STATUS_BAD_NODE_ID_UNKNOWN};
 
@@ -921,7 +921,7 @@ void test_on_write_limits_and_null_sink()
     TEST_ASSERT_EQUAL_INT32(3, protocore_opcua_client_on_write(resp, sn, got, 3));
     TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NOT_WRITABLE, got[1]);
 
-    memset(got, 0, sizeof(got));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
     TEST_ASSERT_EQUAL_INT32(2, protocore_opcua_client_on_write(resp, sn, got, 2));
     TEST_ASSERT_EQUAL_HEX32(0, got[2]);
 
@@ -943,7 +943,7 @@ void test_on_browse_limits_and_null_sink()
     TEST_ASSERT_TRUE(sn > 0);
 
     OpcUaClientRef refs[2];
-    memset(refs, 0, sizeof(refs));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (refs), .val = (uint8_t)(0), .bytes = (sizeof(refs)));
     TEST_ASSERT_EQUAL_INT32(1, protocore_opcua_client_on_browse(resp, sn, refs, 1));
     TEST_ASSERT_EQUAL_STRING("Uptime", refs[0].browse_name);
     TEST_ASSERT_EQUAL_UINT32(0, refs[1].target_id);

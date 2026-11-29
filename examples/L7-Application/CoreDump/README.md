@@ -4,9 +4,9 @@
 
 ## What this example teaches
 
-A panic prints a Guru Meditation dump to a console nobody is watching, then reboots and takes the
-evidence with it. On a headless device in the field that is the whole problem: it rebooted, and you
-have no idea why.
+A `panic` writes a `Guru Meditation` dump to a console that nobody watches. Then the device does a reboot,
+and the proof goes away with it. On a device in the field with no display, that is the problem: it
+did a reboot, and you do not know why.
 
 ESP-IDF also writes a **core dump to a flash partition**, and that survives the reboot. So the next
 boot can recover it:
@@ -19,17 +19,17 @@ boot can recover it:
 | 3b. get it off-box | `protocore_ftp_store(&target, path, size, src, ctx)` | streamed to an FTP server, no heap              |
 | 4. make room       | `protocore_exc_erase()`                              | so the next crash can be stored                 |
 
-Step 2 reuses `protocore_exc_json()`, so a crash recovered from flash renders through the exact same
+Step 2 uses `protocore_exc_json()` again. Thus a crash from flash comes out through exactly the same
 `/exception` panel as a live console capture.
 
 ## Why both offloads
 
-A dump that only ever reaches the device's own SD card is still lost with the device. Getting it to a
-machine that has the firmware ELF is the point, so this example does both, and erases only once at
-least one succeeded - otherwise the dump stays in flash and the next boot tries again.
+A dump that only goes to the SD card of the device is still lost with the device. The purpose is to send it
+to a machine that has the firmware ELF. Thus this example does both. It does the erase of the dump only
+after one or more of them is a success. Else the dump stays in flash, and the next boot tries again.
 
-The two share one seam. `protocore_exc_coredump_read(offset, buf, len)` pulls the image in chunks, and the
-FTP uploader is handed a source callback that calls it:
+The two share one interface. `protocore_exc_coredump_read(offset, buf, len)` reads the image one part at
+a time. The FTP upload code gets a source callback that calls it:
 
 ```cpp
 static size_t coredump_source(void *ctx, size_t offset, uint8_t *buf, size_t cap)
@@ -38,19 +38,19 @@ static size_t coredump_source(void *ctx, size_t offset, uint8_t *buf, size_t cap
 }
 ```
 
-So the dump streams straight from flash to the socket: no temp file, no buffer holding it, and neither
-owner knows about the other.
+Thus the dump streams directly from flash to the socket. There is no temporary file and no buffer that
+holds it, and neither owner knows about the other.
 
 ## Architecture matters here
 
-- **Xtensa** (ESP32 / S2 / S3): the windowed register ABI lets the device walk its own stack, so the
-  summary carries a **real backtrace** and `frames` is populated.
-- **RISC-V** (C3 / C6 / H2 / **P4**): the summary carries a **stack dump**, not a backtrace -
-  unwinding it needs DWARF, which lives off-device. `frame_count` is 0 and only the faulting PC and
-  the machine trap cause/value are reported.
+- **Xtensa** (ESP32 / S2 / S3): with the register window ABI, the device can read its own stack frames.
+  Thus the summary carries a **real backtrace**, and `frames` has values.
+- **RISC-V** (C3 / C6 / H2 / **P4**): the summary carries a **stack dump**, and not a backtrace. To read
+  the frames from it needs DWARF, which is not on the device. `frame_count` is 0. The summary reports only
+  the PC of the fault and the machine trap cause and value.
 
-The API does not paper over that difference: on RISC-V it reports no frames rather than inventing
-them, which is precisely why offloading the raw image (step 3) matters on those parts.
+The API does not hide that difference. On RISC-V, it reports no frames, and it does not make up frames.
+Thus the upload of the raw image (step 3) is important on those parts.
 
 ## The saved file is a raw image, not a bare ELF
 
@@ -74,7 +74,7 @@ dd if=crash.bin bs=1 skip=24 of=crash.elf     # if you want a plain ELF
 
 ### ESP32-P4 (RISC-V, wired Ethernet, SD offload)
 
-**HW-verified (2026-07-19).** The full cycle was run twice to prove the erase works:
+**Verified on hardware.** Two runs of the full cycle prove that the erase works:
 
 ```
 boot (clean)          GET /exception -> {}
@@ -86,17 +86,18 @@ boot (after erase)    GET /exception -> {}          <- partition really was clea
 GET /crash            ... and the whole cycle repeats identically
 ```
 
-`excvaddr` is `0x00000000` because the test crash dereferences a null pointer - the recovered fault
-address is exactly right. `cause` carries the crashing task name (`protocore_worker`, the server worker),
-and `backtrace` is empty because this is RISC-V, as documented above. The saved image's first word
-(`0x00002f44`) equals its own size, and `7f 45 4c 46` appears at offset 24 with `e_machine = 0xf3`
-(EM_RISCV) - a genuine ET_CORE ELF wrapped in the IDF header.
+`excvaddr` is `0x00000000`, because the test crash reads through a null pointer. Thus the fault address
+from the dump is exactly correct. `cause` carries the name of the task of the crash (`protocore_worker`,
+the server worker). `backtrace` is empty, because this is RISC-V, as the section above says.
+
+The first word of the saved image (`0x00002f44`) is the same as its own size. `7f 45 4c 46` is at offset
+24, with `e_machine = 0xf3` (EM_RISCV). That is a real ET_CORE ELF in the IDF header.
 
 ### ESP32-S3 (Xtensa, WiFi, FTP offload)
 
-**HW-verified (2026-07-19)** against a live `pyftpdlib` server. This run covers the other
-architecture (a real backtrace) and the FTP transport. The whole RFC 959 conversation, traced by the
-library's own `PROTOCORE_LOGD` lines:
+**Verified on hardware**, against a live `pyftpdlib` server. This run covers the other architecture (a
+real backtrace) and the FTP transport. The whole RFC 959 conversation, in the `PROTOCORE_LOGD` lines of the
+library itself:
 
 ```
 core dump present: 21540 bytes @ 0x003F0000
@@ -111,7 +112,7 @@ core-dump partition erased
 
 Server side: `STOR .../crash.bin completed=1 bytes=21540`.
 
-The recovered PCs resolve to the true crash path - not a plausible-looking list of numbers:
+Each PC from the dump points to the true crash path, and not to a list of numbers that only looks correct:
 
 ```
 0x42003b35: PC::dispatch_matched_route(...)  protocore.cpp:1462
@@ -119,7 +120,7 @@ The recovered PCs resolve to the true crash path - not a plausible-looking list 
 0x42003eb9: PC::http_poll_slot(...)          protocore.cpp:1094
 ```
 
-And the decisive check - Espressif's own tool reading the file that came off the wire:
+The final check: the tool of Espressif itself reads the file from the wire:
 
 ```
 $ esp-coredump info_corefile -c crash.bin -t raw CoreDump.ino.elf
@@ -129,16 +130,16 @@ excvaddr  0x0
 pc        0x42002ec1   <crash_handler(uint8_t, HttpReq*)+33>
 ```
 
-`esp-coredump` independently names the crashing function and the same task this decoder reported. If
-the uploaded bytes were wrong anywhere, that parse would fail - it even refuses a dump whose embedded
-app SHA-256 does not match the ELF you hand it, which is worth knowing: symbolize against the exact
-firmware that crashed, not a rebuild.
+`esp-coredump` names the function of the crash and the same task as this decoder, and it does this
+separately. If a byte of the upload is wrong, that parse fails.
+
+It even rejects a dump whose embedded application SHA-256 does not match the ELF that you give it. That is
+important to know. Get the symbols from exactly the firmware of the crash, and not from a new build.
 
 ## Requirements
 
-A `coredump` partition must exist in the partition table (the default Arduino tables have one), and
-the IDF build must have `CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH` + `DATA_FORMAT_ELF` - both are on in
-arduino-esp32 3.x. Without them `protocore_exc_summary()` returns false rather than guessing.
+The partition table must have a `coredump` partition (each default Arduino table has one). The IDF build
+must have `CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH` + `DATA_FORMAT_ELF`, and arduino-esp32 3.x has both on. Without them, `protocore_exc_summary()` returns false, and does not guess.
 
 ## Tunables
 
@@ -152,7 +153,7 @@ arduino-esp32 3.x. Without them `protocore_exc_summary()` returns false rather t
 | `PROTOCORE_LOG_LEVEL`          | `NONE`  | set to `PROTOCORE_LOG_LEVEL_DEBUG` to trace the FTP session |
 
 `PROTOCORE_ENABLE_FTP_SESSION` needs `PROTOCORE_CLIENT_CONNS >= 2` (a control connection and a data connection are
-open at once); a compile-time check enforces that rather than letting the transfer fail after login.
+open at once); a compile time check enforces that. Thus the transfer cannot fail after the login for this cause.
 
 ## Build footprint
 
@@ -162,13 +163,13 @@ open at once); a compile-time check enforces that rather than letting the transf
 | ESP32-S3 | 965,280 B (73%) | decoder + SD offload only         |
 | ESP32-P4 | 737,586 B (56%) | decoder + SD offload only         |
 
-Enabling `PROTOCORE_ENABLE_FTP_SESSION` also links the outbound TCP client and the DNS resolver, which is
-why it is a separate gate from the pure `PROTOCORE_ENABLE_FTP` codec (BSS goes from ~86 KB to ~104 KB for
-the connection pool).
+`PROTOCORE_ENABLE_FTP_SESSION` also links the outbound TCP client and the DNS resolver. Thus it is
+a separate gate from the pure `PROTOCORE_ENABLE_FTP` codec. For the connection pool, BSS goes from ~86 KB
+to ~104 KB.
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

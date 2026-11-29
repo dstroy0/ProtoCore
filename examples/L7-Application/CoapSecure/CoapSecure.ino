@@ -33,14 +33,16 @@
  * NOTE: optional services are gated by compile flags the *library* sources must also see. The
  * `#define`s below document intent, but for PlatformIO enable them for the whole build, e.g.:
  *     build_flags = -DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_DTLS=1
- * (Arduino IDE: already set for you in build_opt.h beside this sketch, so it builds as-is.) A define in
- * the sketch alone does not reach the separately-compiled library .cpp.
+ * (Arduino IDE: already set for you in build_opt.h beside this sketch. Thus it builds as-is.) A define in
+ * the sketch alone does not reach the separately compiled library .cpp.
  */
 
 #define PROTOCORE_ENABLE_COAP 1
 #define PROTOCORE_ENABLE_DTLS 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/iot/coap/coap/coap.h"
 #include "services/iot/coap/coaps_server/coaps_server.h"
@@ -91,8 +93,7 @@ static void coaps_rng(uint8_t *out, size_t len)
 static void coap_info(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    int n = snprintf((char *)resp->payload, resp->payload_cap, "{\"uptime_ms\":%lu,\"free_heap\":%u}",
-                     (unsigned long)millis(), (unsigned)ESP.getFreeHeap());
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (size_t)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
     if (n < 0)
     {
         n = 0;
@@ -129,7 +130,7 @@ static void coap_hello(const CoapRequest *req, CoapResponse *resp)
     {
         n = resp->payload_cap;
     }
-    memcpy(resp->payload, msg, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = (msg), .bytes = (n));
     resp->payload_len = n;
     resp->content_format = COAP_CF_TEXT;
     resp->code = (uint8_t)COAP_RSP_CONTENT;
@@ -170,7 +171,7 @@ void setup()
 
     CoapsServerV.identity.cert_der = COAPS_CERT_DER;
     CoapsServerV.identity.cert_len = sizeof(COAPS_CERT_DER);
-    memcpy(CoapsServerV.identity.ed25519_seed, COAPS_ED25519_SEED, sizeof CoapsServerV.identity.ed25519_seed);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (COAPS_ED25519_SEED), .bytes = (sizeof CoapsServerV.identity.ed25519_seed));
     // A fresh HelloRetryRequest cookie secret per boot.
     esp_fill_random(CoapsServerV.identity.cookie_key, sizeof CoapsServerV.identity.cookie_key);
     CoapsServerV.identity.rng = coaps_rng;

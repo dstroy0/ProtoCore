@@ -27,7 +27,7 @@
 
 EMBED_BEGIN_DECLS
 
-// OCIT message types: wire bytes compared/emitted, so integer constants in a namespacing struct.
+// OCIT message types: wire bytes compared/emitted. Thus integer constants in a namespacing struct.
 // (OcitMsg is the parsed-message struct below; these codes live in OcitMsgType.)
 #define OCIT_MSG_GET 0x01    ///< read an object value.
 #define OCIT_MSG_SET 0x02    ///< write an object value.

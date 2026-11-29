@@ -1,30 +1,28 @@
 # PortForward - publish an internal service through the ESP32 (TCP relay / DNAT)
 
-This sketch turns the board into a **reverse port forwarder**: anything that
-connects to the ESP32 on a chosen front port is relayed to an internal
-`host:port` the board can reach, and replies come back automatically. It is the
-DNAT / "publish a service" pattern - expose a device that sits on a segment you
-can only reach through the board.
+This sketch makes the board a **reverse port forwarder**. The relay sends each connection to the ESP32 on a
+selected front port to an internal `host:port` that the board can get to. Each reply comes back by itself.
+It is the DNAT / "publish a service" pattern. Use it to give access to a device on a segment that you can
+get to only through the board.
 
-You can try it with no special hardware: Part 1 stands up a throwaway origin
-service and a client with one command each.
+You can try it with no special hardware: Part 1 starts a temporary origin service
+and a client, with one command each.
 
 ## What is going on here? (the big picture)
 
 The board listens on a **front port** (say 8080). When a client connects there,
-the relay opens a second connection out to the **origin** (say an internal web
-server on `192.168.1.60:80`) and shovels bytes between the two in both
-directions until either side closes. The client thinks it is talking to the
-board; it is really talking to the origin behind it.
+the relay opens a second connection out to the **origin** (for example an internal web server on
+`192.168.1.60:80`). It moves bytes between the two, in the two directions, until one side closes. The
+client thinks that it talks to the board, but it really talks to the origin behind it.
 
 Wiring is two calls:
 
 ```cpp
-int32_t li = server.listen(8080, ProtoConn::PROTO_RELAY);   // open the front port
+int32_t li = listen(8080, PROTO_RELAY);   // open the front port
 protocore_relay_publish((uint8_t)li, "192.168.1.60", 80); // bind it to the origin
 ```
 
-The server's normal `handle()` loop pumps the relay - no extra task.
+The usual `handle()` loop of the server drives the relay, with no extra task.
 
 > **Security.** The relay forwards to whatever origin you publish and does not
 > authenticate the inbound side. So it is an open door to that origin for anyone
@@ -46,7 +44,7 @@ tiny origin web server:
 python3 -m http.server 8000      # serves the current folder on port 8000
 ```
 
-Point the sketch's origin at it: set `ORIGIN_HOST` to that machine's IP and
+Point the origin of the sketch at it: set `ORIGIN_HOST` to the IP of that machine, and
 `ORIGIN_PORT` to `8000` (see Part 2). Flash the board, then from any machine
 connect **to the board** on the front port and you reach that web server:
 
@@ -54,12 +52,11 @@ connect **to the board** on the front port and you reach that web server:
 curl http://<BOARD_IP>:8080/      # goes ESP32:8080 -> origin:8000
 ```
 
-You should get the directory listing the Python server is serving - fetched
-through the ESP32.
+You get the directory list that the Python server serves, through the ESP32.
 
 ## Part 2 - Configure the sketch
 
-Open `PortForward.ino` and edit the lines marked **CHANGE ME**:
+Open `PortForward.ino`, and change the lines marked **CHANGE ME**:
 
 | Line          | Set it to                                                 |
 | ------------- | --------------------------------------------------------- |
@@ -79,30 +76,29 @@ connect to this board on port 8080 and you reach the origin
 
 ## Troubleshooting
 
-- **The connection hangs / resets immediately.** The origin is unreachable from
-  the board (wrong `ORIGIN_HOST`/`ORIGIN_PORT`, or a firewall). The board dials
-  the origin when the inbound connection arrives; if that fails it drops the
-  inbound.
-- **"relay publish failed".** The front port could not be opened (already in use)
-  or more than `PROTOCORE_RELAY_MAX_PUBLISH` ports were published.
-- **Only a few connections work at once.** Concurrent relays are capped by
-  `PROTOCORE_RELAY_MAX_CONNS` (raise it in `protocore_config.h`).
+- **The connection stops, or closes immediately.** The board cannot get to the origin (wrong
+  `ORIGIN_HOST`/`ORIGIN_PORT`, or a firewall). The board connects to the origin when the inbound connection
+  arrives. If that fails, it drops the inbound connection.
+- **"relay publish failed".** The front port did not open (it is already in use), or there are more than
+  `PROTOCORE_RELAY_MAX_PUBLISH` published ports.
+- **Only a few connections work at the same time.** `PROTOCORE_RELAY_MAX_CONNS` is the cap of the number of
+  relay connections at the same time (increase it in `protocore_config.h`).
 
 ## Going further
 
-- **Publish several ports.** Call `server.listen` + `protocore_relay_publish` once per
+- **Publish several ports.** Call `listen` + `RelayListener.publish` once per
   port (up to `PROTOCORE_RELAY_MAX_PUBLISH`), each to a different origin.
-- **Throughput.** Each relay carries up to `PROTOCORE_RELAY_BUF` bytes per pump step;
-  raise it for bulk transfers, at the cost of RAM per connection. **HW-verified**
-  on an ESP32-S3 over a W5500 wired link: a 1 MB file pulled through the front port
-  came back byte-exact (SHA256 matched the origin). Expect ~44 KB/s on a **single-NIC
-  relay** - every byte crosses the one interface twice (origin->board, board->client)
-  and the rate is round-trip-latency bound, so the relay suits publishing a service /
-  small control files rather than bulk transfer.
+- **Throughput.** Each relay carries up to `PROTOCORE_RELAY_BUF` bytes in each pump step. Increase it for
+  bulk transfers, at the cost of RAM for each connection.
+- **Verified on hardware**, on an ESP32-S3 over a W5500 wired link. A 1 MB file through the front port comes back with each
+  byte correct (the SHA256 matches the origin).
+  Expect ~44 KB/s on a **relay with one NIC**. Each byte goes over the one interface two times (origin to
+  board, board to client), and the round trip latency limits the rate. Thus the relay is good for the
+  publish of a service or small control files, and not for bulk transfer.
 
 ## Build and run (PlatformIO)
 
-The relay lives inside the library, so the flag must reach the whole build:
+The relay lives inside the library. Thus the flag must reach the whole build:
 
 ```bash
 pio ci examples/L7-Application/PortForward \
@@ -117,12 +113,13 @@ pio ci examples/L7-Application/PortForward \
 
 ## How it works under the hood (for the curious)
 
-`server.listen(port, PROTO_RELAY)` registers a listener whose accepted
-connections are handled by the relay's `ProtoHandler`. On accept it dials the
-origin through `protocore_client` (the shared outbound TCP transport) and pairs the two
-sockets in a `protocore_relay`. Each `server.handle()` tick calls `protocore_relay_step`,
-which moves whatever bytes are ready in each direction, carrying anything the far
-side is too busy to accept yet (backpressure). When either side closes, the relay
-tears the other down. The byte-pump engine is transport-agnostic and unit-tested
-on its own. This listener is the thin glue that binds its seams to the server's
-inbound connection and an outbound `protocore_client`.
+`listen(port, PROTO_RELAY)` registers a listener. The `ProtoHandler` of the relay takes each connection
+that it accepts. On accept, it connects to the origin through `protocore_client` (the shared outbound TCP
+transport). It holds the two sockets together in a `protocore_relay`.
+
+Each `handle()` tick calls `Relay.step`. That moves the bytes that are ready in each direction. It holds
+the bytes that the far side cannot accept yet (backpressure). When one side closes, the relay closes the
+other.
+
+The byte pump engine works with each transport, and has its own unit test. This listener is the thin code
+that binds its interfaces to the inbound connection of the server and to an outbound `protocore_client`.

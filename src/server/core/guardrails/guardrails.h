@@ -37,7 +37,7 @@ typedef struct
     uint32_t stack_free;         ///< calling task's remaining stack (bytes).
 } protocore_health;
 
-/** @brief Guardrail breach flags: a bitmask OR'd together, so integer constants in a namespacing
+/** @brief Guardrail breach flags: a bitmask OR'd together. Thus integer constants in a namespacing
  *  struct (cast-free at every | / &). */
 #define PROTOCORE_BREACH_NONE 0
 #define PROTOCORE_BREACH_HEAP 1  ///< free heap below PROTOCORE_GUARDRAIL_HEAP_MIN.
@@ -114,18 +114,18 @@ typedef struct
     void (*const check)(uint8_t *work);
 } GuardrailsNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in GuardrailsV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in GuardrailsV, or a region of the borrow at a fixed offset.
 void protocore_guardrails_eval(const uint8_t *work);
 void protocore_guardrails_json(const uint8_t *work);
 void protocore_guardrails_sample(const uint8_t *work);
 void protocore_guardrails_begin(uint8_t *work);
 void protocore_guardrails_check(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Guardrails.eval(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Guardrails.eval(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const GuardrailsNs Guardrails __attribute__((unused)) = {
     .eval = protocore_guardrails_eval,
     .json = protocore_guardrails_json,
@@ -137,9 +137,9 @@ static const GuardrailsNs Guardrails __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_GUARDRAILS_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

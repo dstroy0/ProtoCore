@@ -6,8 +6,8 @@
  * @brief The UDP wire protocol: what a received datagram looks like in the ring, and how one goes
  *        in and comes back out.
  *
- * A datagram is a message, so a ring of them carries a fixed 21-byte header ahead of each payload
- * rather than a byte stream:
+ * A datagram is a message. Thus a ring of them carries a fixed 21-byte header ahead of each payload
+ * and not a byte stream:
  *
  *     offset  width  field
  *     0       1      family   4 for IPv4, 6 for IPv6
@@ -16,11 +16,11 @@
  *     5       16     addr     network order, IPv4 in the first four
  *     21      len    payload
  *
- * Every field is written and read at a stated width in network byte order, so the bytes in the ring
+ * Every field is written and read at a stated width in network byte order. Thus the bytes in the ring
  * are the same bytes on every target. The header is built through an mmgr_span and read through an
  * mmgr_cspan, which carry the bound and latch an overrun.
  *
- * The layout is the contract, so it is published rather than opaque. Internal to transport/udp: no
+ * The layout is the contract. Thus it is published and not opaque. Internal to transport/udp: no
  * table, no exported symbol.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -65,7 +65,7 @@ EMBED_INLINE void protocore_udp_dgram_encode(mmgr_span *w, const protocore_udp_d
 /**
  * @brief Read a header out of @p r at its cursor into @p d.
  *
- * A family byte that is neither 4 nor 6 leaves the address empty, so a caller cannot route on a
+ * A family byte that is neither 4 nor 6 leaves the address empty. Thus a caller cannot route on a
  * value the parser did not recognize.
  */
 EMBED_INLINE embed_bool protocore_udp_dgram_decode(mmgr_cspan *r, protocore_udp_dgram *d)
@@ -103,7 +103,7 @@ EMBED_INLINE embed_bool protocore_udp_dgram_decode(mmgr_cspan *r, protocore_udp_
  * @brief Dequeue one datagram: @p d takes the header, @p stage takes the payload.
  *
  * @p hdr is caller-owned staging of at least ::PROTOCORE_UDP_DGRAM_HDR bytes, written only by the consumer.
- * Peeks the header, consumes it, then reads exactly its payload length, so the tail always lands on
+ * Peeks the header, consumes it, then reads exactly its payload length. Thus the tail always lands on
  * the next entry boundary. Reports false when the ring holds no whole entry.
  */
 EMBED_INLINE embed_bool protocore_udp_dgram_take(mmgr_ring *ring, uint8_t *hdr, protocore_udp_dgram *d, uint8_t *stage,
@@ -121,8 +121,8 @@ EMBED_INLINE embed_bool protocore_udp_dgram_take(mmgr_ring *ring, uint8_t *hdr, 
     }
     if (d->len > stage_cap)
     {
-        // Nothing queues a payload longer than the stage, so a length past it means the ring lost its
-        // entry boundary. Drop the whole ring rather than read past one.
+        // Nothing queues a payload longer than the stage. Thus a length past it means the ring lost its
+        // entry boundary. Drop the whole ring and not read past one.
         EMBED_CALL(anularis.consume, AnularisCfg, .ring = ring,
                    .bytes = EMBED_CALL(anularis.available, AnularisCfg, .ring = ring));
         return EMBED_FALSE;

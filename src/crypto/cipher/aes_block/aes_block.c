@@ -10,7 +10,7 @@
  * AES-CMAC arms.
  *
  * There is no context and no borrow. The round-key schedule an expansion writes and the block an
- * encryption reads and writes are the caller's own buffers, named by the args members, so nothing is
+ * encryption reads and writes are the caller's own buffers, named by the args members. Thus nothing is
  * carried from one call to the next and the @c work pointer goes unread.
  */
 

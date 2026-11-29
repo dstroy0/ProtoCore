@@ -6,12 +6,11 @@
 // The load-bearing case is test_sunspec_identifier_is_the_ascii_marker. The SunSpec Device
 // Information Model specification fixes one well-known 32-bit value at the head of every map, and
 // publishes it as the four ASCII characters "SunS". A reader that hunts for any other constant
-// finds no device at all, so the expected number here is spelled out from the ASCII code points
-// rather than copied off SUNSPEC_MARKER. Every model header expectation below likewise comes from
+// finds no device at all. Thus the expected number here is spelled out from the ASCII code points
+// and not copied off SUNSPEC_MARKER. Every model header expectation below likewise comes from
 // the published layout: [ID][L][L body registers], registers big-endian, terminated by [0xFFFF][0].
 
 #include "services/energy/sunspec/sunspec.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -23,7 +22,7 @@ void tearDown(void)
 }
 
 // The identifier is the four ASCII characters 'S','u','n','S' laid down as two big-endian
-// registers: 'S' = 0x53, 'u' = 0x75, 'n' = 0x6E, 'S' = 0x53, so the u32 is 0x53756E53.
+// registers: 'S' = 0x53, 'u' = 0x75, 'n' = 0x6E, 'S' = 0x53. Thus the u32 is 0x53756E53.
 void test_sunspec_identifier_is_the_ascii_marker(void)
 {
     static const uint8_t MARKER[4] = {(uint8_t)'S', (uint8_t)'u', (uint8_t)'n', (uint8_t)'S'};
@@ -34,7 +33,7 @@ void test_sunspec_identifier_is_the_ascii_marker(void)
     static const uint8_t NEAR[4] = {(uint8_t)'S', (uint8_t)'u', (uint8_t)'n', (uint8_t)'s'};
     TEST_ASSERT_FALSE(protocore_sunspec_check_marker(NEAR, sizeof(NEAR)));
 
-    // The marker is two registers, so three octets cannot carry it.
+    // The marker is two registers. Thus three octets cannot carry it.
     TEST_ASSERT_FALSE(protocore_sunspec_check_marker(MARKER, 3));
     TEST_ASSERT_FALSE(protocore_sunspec_check_marker(NULL, 4));
 }
@@ -54,7 +53,7 @@ void test_begin_positions_past_the_two_marker_registers(void)
 
 // A hand-laid map with the published layout: marker, common model (ID 1) with a two-register body,
 // a second model (ID 103), then the end model. Each field is written here as the big-endian octet
-// pair the spec calls for, so the walker is checked against the layout and not against the writer.
+// pair the spec calls for. Thus the walker is checked against the layout and not against the writer.
 static const uint8_t MAP[] = {
     'S',  'u',  'n', 'S', // identifier, 2 registers
     0x00, 0x01,           // model ID 1 (common)
@@ -87,7 +86,7 @@ void test_walks_the_model_chain_to_the_end_model(void)
     TEST_ASSERT_EQUAL_size_t(2u, m.body_len);
     TEST_ASSERT_EQUAL_size_t(18u, off);
 
-    // 0xFFFF terminates the chain; the cursor is left on the end model rather than advanced past it.
+    // 0xFFFF terminates the chain; the cursor is left on the end model and not advanced past it.
     TEST_ASSERT_FALSE(protocore_sunspec_next_model(MAP, sizeof(MAP), &off, &m));
     TEST_ASSERT_EQUAL_size_t(18u, off);
     TEST_ASSERT_EQUAL_HEX16(SUNSPEC_END_MODEL, 0xFFFFu);
@@ -112,7 +111,7 @@ void test_truncated_body_is_refused(void)
     TEST_ASSERT_FALSE(protocore_sunspec_next_model(STUB, sizeof(STUB), &off, &m));
 }
 
-// Points are big-endian registers addressed by register index, so point n starts at octet 2n.
+// Points are big-endian registers addressed by register index. Thus point n starts at octet 2n.
 // The signed readers reinterpret the same octets in two's complement: 0xFFFE is -2, 0xFFFFFFFE is -2.
 void test_typed_point_readers_are_big_endian(void)
 {
@@ -225,7 +224,7 @@ void test_write_string_is_clamped_to_the_field(void)
     TEST_ASSERT_FALSE(protocore_sunspec_write_string(&w, NULL, 2));
 }
 
-// Once a write does not fit, the cursor latches the error and finish reports 0 rather than a
+// Once a write does not fit, the cursor latches the error and finish reports 0 and not a
 // half-written map that a peer would walk into.
 void test_overflow_latches_and_finish_reports_zero(void)
 {

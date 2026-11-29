@@ -5,10 +5,10 @@
 ## What this example teaches
 
 A second radio driver plugged into the [gateway](../RadioGateway/README.md) - the
-cheap, ubiquitous **Nordic nRF24L01+** 2.4 GHz module. It shows that a different bus
-shape drops into the same gateway: where the [SX127x](../LoRaGateway/README.md) is
-plain register read/write, the nRF24 uses an **SPI command protocol** and a separate
-**CE** pin, so its `nrf_bus` carries an SPI transfer plus a CE callback.
+very common **Nordic nRF24L01+** 2.4 GHz module, of low cost. It shows that a different bus shape fits the
+same gateway. The [SX127x](../LoRaGateway/README.md) uses plain register reads and writes. The nRF24 uses
+an **SPI command protocol** and a separate **CE** pin. Thus its `nrf_bus` carries an SPI transfer and a CE
+callback.
 
 ```
 nRF24 RX --SPI--> protocore_nrf24_recv() -> pipe + payload -> protocore_gateway_uplink(port, pipe, ...)
@@ -18,10 +18,10 @@ nRF24 RX --SPI--> protocore_nrf24_recv() -> pipe + payload -> protocore_gateway_
                                                   northbound publish (MQTT/HTTP/WS)
 ```
 
-The nRF24 does its own **hardware addressing**: a received frame's source is the **pipe
-number** it arrived on. So there is no in-payload header (no codec) - the pipe is the
-address handed to `protocore_gateway_uplink()`. Payloads are a **static width**
-(`PROTOCORE_NRF24_PAYLOAD`, default 32); a short send is zero-padded.
+The nRF24 does its own **hardware address** work: the source of a received frame is the **pipe number** it
+arrived on. Thus there is no header in the payload (no codec), and the pipe is the address that the code
+gives to `protocore_gateway_uplink()`. Each payload has a **static width** (`PROTOCORE_NRF24_PAYLOAD`,
+default 32), and the code fills a short send with zero bytes.
 
 ```cpp
 nrf_config cfg = {}; cfg.address = addr5; cfg.channel = 76; cfg.data_rate = 0; cfg.tx_power = 3;
@@ -45,13 +45,13 @@ protocore_gateway_uplink(0, pipe, buf, n, 0);                   // pipe = source
 | VCC   | 3V3     |
 | GND   | GND     |
 
-Change the `PIN_*` constants for your board (a 10 uF cap across VCC/GND helps the
-module's TX current spikes). It needs the module wired to actually receive - the SPI
-command protocol is host-tested in `test/test_nrf24`.
+Change the `PIN_*` constants for your board (a 10 uF capacitor across VCC/GND
+helps with the TX current spikes of the module). It needs the module connected to actually receive. The
+host test `test/test_nrf24` covers the SPI command protocol.
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

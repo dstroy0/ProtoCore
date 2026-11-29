@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Real-network HTTP/3 interop harness (Linux / POSIX). Runs the library's quic_server as an actual
-// networked HTTP/3 server over a UDP socket, so a third-party client (curl --http3, ngtcp2, quiche)
+// networked HTTP/3 server over a UDP socket. Thus a third-party client (curl --http3, ngtcp2, quiche)
 // can complete a full QUIC + TLS 1.3 + HTTP/3 exchange against the real code. It is NOT firmware and
 // NOT a unit test. It drives quic_server through the same host seam the unit tests use
 // (quic_server_ingest + the output sink), wired to a real socket. See tools/interop/README.md.
@@ -10,23 +10,24 @@
 // On ESP32 the same quic_server binds UDP through protocore_udp. This harness is the Linux stand-in that
 // lets a real client validate the wire without flashing a board.
 
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/presentation/http/http3/quic_server/quic_server.h"
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
-#include <stdio.h>
-#include <stdlib.h>
+#include <errno.h> // errno: the code of the OS call that failed
 
 #include <sys/socket.h>
-#include <time.h>
 #include <unistd.h>
 
 // Monotonic milliseconds for the server's idle clock (quic_server stays platform-agnostic).
 static uint32_t monotonic_ms(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint32_t)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
+    // Explicit cast narrows the milliseconds to the 32-bit clock of the server, which wraps as it is meant to
+    return (uint32_t)(uint64_t)(protocore_platform_monotonic_ns() / 1e6);
 }
 
 static int g_sock;
@@ -35,7 +36,7 @@ static int g_sock;
 static void out_sink(void *, const uint8_t *dg, size_t len, const char *ip, uint16_t port)
 {
     struct sockaddr_in d;
-    memset(&d, 0, sizeof d);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&d), .bytes = (sizeof d), .val = (uint8_t)(0));
     d.sin_family = AF_INET;
     d.sin_port = htons(port);
     inet_pton(AF_INET, ip, &d.sin_addr);
@@ -47,9 +48,9 @@ static void out_sink(void *, const uint8_t *dg, size_t len, const char *ip, uint
 static void on_request(void *, uint32_t cid, uint64_t sid, const char *method, const char *path, const char *authority,
                        const uint8_t *, size_t body_len)
 {
-    fprintf(stderr, "[h3] %s %s authority=%s body=%zu\n", method, path, authority ? authority : "", body_len);
+    ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[h3] ") - 1u), "[h3] "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" authority=") - 1u), " authority="}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" body=") - 1u), " body="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)), MMGR_VSTR((const char *)(authority ? authority : "")), MMGR_VU64((uint64_t)(body_len))}; return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 4u); }());
     const char *b = "hello from ProtoCore quic_server\n";
-    quic_server_respond(cid, sid, 200, "text/plain", (const uint8_t *)b, strlen(b));
+    quic_server_respond(cid, sid, 200, "text/plain", (const uint8_t *)b, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (b), .cap = MMGR_CARCER_MAX));
 }
 
 static void rng(uint8_t *out, size_t n)
@@ -66,20 +67,30 @@ static void rng(uint8_t *out, size_t n)
 
 static size_t load(const char *path, uint8_t *buf, size_t cap)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f)
+    const intptr_t f = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
+    if (f == -1)
     {
-        perror(path);
-        exit(1);
+        protocore_console_fail(path, errno);
+        protocore_platform_exit(1);
     }
-    size_t n = fread(buf, 1, cap, f);
-    fclose(f);
+    // A file is read to its end or to the end of the buffer, whichever comes first.
+    size_t n = 0u;
+    while (n < cap)
+    {
+        const int32_t got = protocore_platform_file_read(f, buf + n, (uint32_t)(cap - n));
+        if (got <= 0)
+        {
+            break;
+        }
+        n += (size_t)got;
+    }
+    protocore_platform_file_close(f);
     return n;
 }
 
 int main(int argc, char **argv)
 {
-    uint16_t port = argc > 1 ? (uint16_t)atoi(argv[1]) : 4433;
+    uint16_t port = argc > 1 ? (uint16_t)((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (argv[1]))) : 4433;
     const char *cert_path = argc > 2 ? argv[2] : "cert.der";
     const char *seed_path = argc > 3 ? argv[3] : "seed.bin";
 
@@ -89,21 +100,21 @@ int main(int argc, char **argv)
     load(seed_path, seed, sizeof seed);
 
     QuicServerConfig cfg;
-    memset(&cfg, 0, sizeof cfg);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof cfg), .val = (uint8_t)(0));
     cfg.cert_der = cert;
     cfg.cert_len = clen;
-    memcpy(cfg.ed25519_seed, seed, sizeof cfg.ed25519_seed);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cfg.ed25519_seed), .src = (seed), .bytes = (sizeof cfg.ed25519_seed));
     cfg.rng = rng;
 
     g_sock = socket(AF_INET, SOCK_DGRAM, 0);
     struct sockaddr_in a;
-    memset(&a, 0, sizeof a);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .bytes = (sizeof a), .val = (uint8_t)(0));
     a.sin_family = AF_INET;
     a.sin_addr.s_addr = htonl(INADDR_ANY);
     a.sin_port = htons(port);
     if (bind(g_sock, (struct sockaddr *)&a, sizeof a) < 0)
     {
-        perror("bind");
+        protocore_console_fail("bind", errno);
         return 1;
     }
     // A short receive timeout so the loop polls on a timer even when no datagram arrives - this is
@@ -114,10 +125,10 @@ int main(int argc, char **argv)
     quic_server_set_out_sink(out_sink, NULL);
     if (!quic_server_begin(port, &cfg, on_request, NULL))
     {
-        fprintf(stderr, "quic_server_begin failed\n");
+        ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("quic_server_begin failed\n") - 1u), "quic_server_begin failed\n"}, MMGR_END}; return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, nullptr, 0u); }());
         return 1;
     }
-    fprintf(stderr, "[h3] HTTP/3 listening on UDP %u (Ed25519 cert %zuB)\n", port, clen);
+    ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[h3] HTTP/3 listening on UDP ") - 1u), "[h3] HTTP/3 listening on UDP "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (Ed25519 cert ") - 1u), " (Ed25519 cert "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B)\n") - 1u), "B)\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(port)), MMGR_VU64((uint64_t)(clen))}; return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 2u); }());
 
     uint8_t buf[2048];
     for (;;)

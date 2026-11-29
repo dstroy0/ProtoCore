@@ -16,12 +16,13 @@
  *
  * NOTE: enable it for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_OTA_ROLLBACK=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_OTA_ROLLBACK 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/update/ota_rollback/ota_rollback.h"
 
@@ -53,7 +54,7 @@ void setup()
     on_http("/ota-state", HTTP_GET, [](uint8_t id, HttpReq *) {
         char b[48];
         OtaRollback.state(ota_rollback_work);
-        snprintf(b, sizeof(b), "{\"img_state\":%u}", (unsigned)OtaRollbackV.img_state);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"img_state\":") - 1u), "{\"img_state\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)OtaRollbackV.img_state))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "application/json", b);
     });
     begin_http(80, NULL);
@@ -61,8 +62,8 @@ void setup()
 
 void loop()
 {
-    // Confirm (or roll back) a freshly-updated image. A no-op once committed or on
-    // a normally-booted image.
+    // Confirm (or roll back) a freshly updated image. A no-op once committed or on
+    // a normally booted image.
     static bool done = false;
     if (!done)
     {

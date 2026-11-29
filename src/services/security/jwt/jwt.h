@@ -77,8 +77,8 @@ typedef struct
  * @brief The HS256 JWT verifier.
  *
  * A caller sets the members a call takes, invokes it through ::Jwt, and reads the outcome off the
- * same handle. No slot member: the verifier owns no table, so a call names its own inputs and
- * nothing else. No storage member: nothing survives a call, so every buffer is a local of the call
+ * same handle. No slot member: the verifier owns no table. Thus a call names its own inputs and
+ * nothing else. No storage member: nothing survives a call. Thus every buffer is a local of the call
  * that fills it.
  *
  * @var JwtVars::token
@@ -110,8 +110,8 @@ typedef struct
  * @var JwtNs::time_claims_valid
  * True when the token is inside its validity window: not at or after `exp` (RFC 7519 sec 4.1.4) and
  * not before `nbf` (sec 4.1.5), each given @c time.leeway_s of skew. An absent claim is not
- * enforced; a @c time.now of 0 or less states there is no wall clock, so neither claim can be judged
- * and the answer is true. The signature is not checked here, so pair this with ::JwtNs::verify_mac.
+ * enforced; a @c time.now of 0 or less states there is no wall clock. Thus neither claim can be judged
+ * and the answer is true. The signature is not checked here. Thus pair this with ::JwtNs::verify_mac.
  *
  * @var JwtNs::verify_mac_at
  * ::JwtNs::verify_mac and then ::JwtNs::time_claims_valid.
@@ -121,7 +121,7 @@ typedef struct
  *
  * @var JwtNs::claim_int
  * Read the integer claim @c claim.name out of the JWS Payload into @c num. The signature is not
- * checked, so a verify call comes first.
+ * checked. Thus a verify call comes first.
  *
  * @var JwtNs::claim_str
  * Copy the string claim @c claim.name into @c claim.out, bounded by @c claim.out_cap. A backslash is
@@ -160,8 +160,8 @@ typedef struct
     void (*const scope_allows)(const uint8_t *work);
 } JwtNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in JwtV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in JwtV, or a region of the borrow at a fixed offset.
 void protocore_jwt_verify_mac(const uint8_t *work);
 void protocore_jwt_verify_bearer(uint8_t *work);
 void protocore_jwt_time_claims_valid(uint8_t *work);
@@ -171,10 +171,10 @@ void protocore_jwt_claim_int(uint8_t *work);
 void protocore_jwt_claim_str(const uint8_t *work);
 void protocore_jwt_scope_allows(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Jwt.verify_mac(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Jwt.verify_mac(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const JwtNs Jwt __attribute__((unused)) = {
     .verify_mac = protocore_jwt_verify_mac,
     .verify_bearer = protocore_jwt_verify_bearer,

@@ -24,7 +24,7 @@
 
 EMBED_BEGIN_DECLS
 
-// The wire name for a direction, so the serializer names one without going through the handle it is
+// The wire name for a direction. Thus the serializer names one without going through the handle it is
 // itself being called on.
 static const char *dir_name_of(protocore_gpio_dir dir)
 {
@@ -51,7 +51,7 @@ void protocore_gpio_map_dir_name(const uint8_t *work)
 
 // The document is three frames: the object that opens the array, one object per pin, and the
 // close. The separating comma is the pin frame's first field so a pin is one append either way.
-// The item index selects it; !!i is 0 or 1, so the separator is a load rather than a branch.
+// The item index selects it; !!i is 0 or 1. Thus the separator is a load and not a branch.
 static const char *const PROTOCORE_JSON_SEP[2] = {"", ","};
 
 static const mmgr_field GPIO_OPEN[] = {{MMGR_FK_LIT, 0, 9, "{\"pins\":["}, MMGR_END};
@@ -107,7 +107,7 @@ void protocore_gpio_map_json(const uint8_t *work)
             return;
         }
     }
-    // A document always carries its two braces, so nothing written is the close not fitting.
+    // A document always carries its two braces. Thus nothing written is the close not fitting.
     const int32_t written = (int32_t)EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = GPIO_CLOSE,
                                                 .vals = NULL, .nvals = 0);
     GpioMapV.n = (written == 0) ? -1 : written;
@@ -135,7 +135,7 @@ static embed_bool form_field_uint(const char *body, size_t len, const char *name
         for (; j < len && body[j] >= '0' && body[j] <= '9'; j++)
         {
             const unsigned d = (unsigned)(body[j] - '0');
-            // The bound is checked before the multiply, so the accumulator never wraps.
+            // The bound is checked before the multiply. Thus the accumulator never wraps.
             const unsigned uint_max = (unsigned)-1;
             if (v > (uint_max - d) / 10u)
             {
@@ -169,7 +169,7 @@ void protocore_gpio_map_parse_set(const uint8_t *work)
         GpioMapV.ok = EMBED_FALSE;
         return;
     }
-    // The field is a uint8_t, so a larger value has no pin to name. Narrowing it would deliver a
+    // The field is a uint8_t. Thus a larger value has no pin to name. Narrowing it would deliver a
     // different pin, one the table may well declare an output.
     if (p > 0xFFu)
     {
@@ -253,7 +253,7 @@ void protocore_gpio_map_sample(const uint8_t *work)
     }
 }
 
-// level indexes this; !!level is 0 or 1, so the selection is a load rather than a branch.
+// level indexes this; !!level is 0 or 1. Thus the selection is a load and not a branch.
 static const uint8_t PROTOCORE_GPIO_LEVEL[2] = {PROTOCORE_GPIO_LOW, PROTOCORE_GPIO_HIGH};
 
 void protocore_gpio_map_write(const uint8_t *work)
@@ -300,7 +300,7 @@ void protocore_gpio_map_write(const uint8_t *work)
 #endif // PROTOCORE_HAS_GPIO
 
 // The route installer lives in gpio_map_routes.c, the arm that has an HTTP surface to install on;
-// it is bound here so the whole surface is one initializer rather than a runtime install. Weak, so
+// it is bound here so the whole surface is one initializer and not a runtime install. Weak. Thus
 // the pin core links on its own - the serializer and the parser are host-tested without the server,
 // and gpio_map_routes.c overrides this the moment it is in the build.
 __attribute__((weak)) void protocore_gpio_map_begin(const uint8_t *work)
@@ -308,7 +308,7 @@ __attribute__((weak)) void protocore_gpio_map_begin(const uint8_t *work)
     (void)work;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 GpioMapVars GpioMapV;
 

@@ -9,8 +9,6 @@ protocore_add_module(network_drivers/session
     server/core/worker
   PRIVATE_DEPS
     mmgr
-    network_drivers/presentation
-    network_drivers/presentation/ssh/network
     network_drivers/transport/tcp/protocol
     network_drivers/transport/tcp/server
     network_drivers/transport/udp/server
@@ -18,8 +16,5 @@ protocore_add_module(network_drivers/session
     server/storage/filesystem
 )
 
-add_subdirectory(scp)
-add_subdirectory(sse)
-add_subdirectory(ws)
 
 

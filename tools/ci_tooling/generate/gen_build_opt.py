@@ -52,7 +52,7 @@ def wanted():
 
 def main():
     # `--check` is the one convention across tools/ci_tooling/ (see tools/ci_tooling/README.md).
-    # This took a positional `check`, so the documented spelling silently exited 0.
+    # This took a positional `check`. Thus the documented spelling silently exited 0.
     check = "--check" in sys.argv[1:]
     stale, wrote, pruned = [], 0, 0
     for d, text in sorted(wanted().items()):

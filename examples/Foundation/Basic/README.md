@@ -1,6 +1,6 @@
 # Basic - the smallest complete server
 
-**Layer:** Foundation (tutorial) · **Build flags:** none (core features only)
+**Layer:** Foundation (lesson) · **Build flags:** none (core features only)
 
 ## What this example teaches
 
@@ -9,75 +9,68 @@ It brings up WiFi, registers one route, and then services HTTP requests forever.
 Nothing here is optional or gated behind a feature flag: HTTP/1.1 parsing,
 routing, and the automatic error responses are always compiled in.
 
-Read this one until the shape is obvious, then move to
-[Advanced](../Advanced/README.md), which adds more routes, wildcards, and
-request parsing on top of exactly this skeleton.
+Read this one until the shape is clear. Then go to [Advanced](../Advanced/README.md). It adds more routes,
+wildcard routes and the parse of requests, on exactly this base.
 
-**The shape of every sketch.** A ProtoCore program is three things: one global
-server object, a `setup()` that connects WiFi and registers routes before calling
-`begin()`, and a `loop()` that pumps the pipeline:
+**The shape of each sketch.** A ProtoCore program has two parts. A `setup()` connects WiFi, and registers
+the routes before it calls `begin_http()`. A `loop()` calls `handle()`, which drives the pipeline. All
+state is in BSS, with no heap:
 
 ```cpp
-PC server; // one global; all state lives in BSS, no heap
-
-void setup() { /* connect WiFi, register routes */ server.begin(80); }
-void loop()  { server.handle(); } // the heartbeat: every request flows through here
+void setup() { /* connect WiFi, register routes */ begin_http(80, NULL); }
+void loop()  { handle(); } // the heartbeat: every request flows through here
 ```
 
-`handle()` is the heartbeat. Each call sweeps idle connections, drains the TCP
-event queue, dispatches completed requests to your handlers, and emits the
-automatic protocol error responses. No request is processed off this call, so
-`loop()` must never block.
+`handle()` is the heartbeat. Each call closes idle connections, and takes each event from the TCP event
+queue. It gives each complete request to your handler, and sends the automatic protocol error responses.
+The server does the work of each request only in this call. Thus `loop()` must never block.
 
-**The handler signature.** Every route handler takes the connection's `slot_id`
-and the parsed request, and replies with `server.send()`:
+**The handler signature.** Each route handler takes the `slot_id` of the connection and the request
+after the parse. It answers with `send_text()`:
 
 ```cpp
 void handle_root(uint8_t slot_id, HttpReq *req)
 {
-    server.send(slot_id, 200, "text/plain", "Welcome to ProtoCore!");
+    send_text(slot_id, 200, "text/plain", "Welcome to ProtoCore!");
 }
 ```
 
-`slot_id` identifies the connection you are answering (pass it back to `send()`);
-`req` carries the method, path, version, headers, query parameters, and body.
-Every buffer in `req` is fixed-size and bounds-checked at parse time, and
-`req->body` is always null-terminated, so handlers never allocate.
+`slot_id` identifies the connection that you answer (give it back to `send_text()`). `req` carries the
+method, the path, the version, the headers, the query parameters and the body. Each buffer in `req` has a
+fixed size, and the parse checks its bounds. `req->body` always has a terminal zero byte. Thus a handler
+never allocates memory.
 
-**Registering a route.** `on()` binds a path and a method to a handler, and must
-be called before `begin()`. The method is an `enum class`, so it carries its
-type name:
+**Register a route.** `on_http()` binds a path and a method to a handler. Call it before `begin_http()`.
+The method is a value of the `HttpMethod` enumeration:
 
 ```cpp
-server.on("/", HttpMethod::HTTP_GET, handle_root);
+on_http("/", HTTP_GET, handle_root);
 ```
 
-**Checking `begin()`.** It returns `1` on success and a negative error code on
-failure (listener pool full, or an lwIP error). Because `-1` is "truthy", test
-`result < 0`, not `!result`:
+**Check `begin_http()`.** It returns `PROTOCORE_OK` on success, and a negative error code on
+failure (the listener pool is full, or an lwIP error). `-1` is "true" in C. Thus test `result < 0`, and
+not `!result`:
 
 ```cpp
-int32_t result = server.begin(80);
+int32_t result = begin_http(80, NULL);
 if (result < 0) { Serial.printf("begin() failed (error %d)\n", result); return; }
 ```
 
-**Getting the device's address.** Use the library's own accessor,
-`protocore_physical_egress_ipv4()`, which returns the egress IP in network byte order. The
-Arduino `WiFi` classes are not used anywhere in this library or its examples:
-all networking goes through the library transport, so the same sketch works
-regardless of which interface carries the traffic.
+**Get the address of the device.** Use the access function of the library,
+`protocore_physical_egress_ipv4()`. It returns the egress IP in network byte order. This library and its
+examples never use the Arduino `WiFi` classes. All network traffic goes through the library transport.
+Thus the same sketch works on each interface that carries the traffic.
 
-**What the framework does for you.** You write no code for malformed input. The
-parser auto-sends `400 Bad Request` for an RFC 7230 character violation,
-`413 Payload Too Large` when `Content-Length` exceeds `BODY_BUF_SIZE`,
-`414 URI Too Long` when the path exceeds `MAX_PATH_LEN`, and `501 Not Implemented`
-when a `Transfer-Encoding` header is present (chunked request bodies are not
-accepted). Those limits are the compile-time capacity constants in
-[protocore_config.h](../../../src/protocore_config.h).
+**What the framework does for you.** You write no code for input with errors. The parser sends
+`400 Bad Request` by itself, for an RFC 7230 character violation. It sends `413 Payload Too Large` when
+`Content-Length` is more than `BODY_BUF_SIZE`, and `414 URI Too Long` when the path is more than
+`MAX_PATH_LEN`. It sends `501 Not Implemented` when a `Transfer-Encoding` header is present, because the
+server does not accept chunked request bodies. Those limits are the compile-time capacity constants in
+[`protocore_config.h`](../../../src/protocore_config.h).
 
 ## Where to go next
 
-Every technique below builds on this skeleton:
+Each method below uses this base:
 
 | You want to...                       | See                                                       |
 | ------------------------------------ | --------------------------------------------------------- |
@@ -111,69 +104,76 @@ curl http://<ip>/
 
 You should see `Welcome to ProtoCore!`.
 
-If the upload itself fails, or the board never prints an IP, start with
-[docs/HARDWARE_HOOKUP.md](../../../docs/HARDWARE_HOOKUP.md#start-here-get-a-board-blinking):
-it covers the charge-only USB cable, download mode, and the other failures that
-look like code problems and are not.
+If the upload itself fails, or the board never writes an IP, start with
+[`docs/HARDWARE_HOOKUP.md`](../../../docs/HARDWARE_HOOKUP.md#start-here-get-a-board-blinking). It covers
+the USB cable that only charges, the download mode, and the other failures that look like code problems
+but are not.
 
 ## Annotated source
 
-The complete sketch ([Basic.ino](Basic.ino)), reproduced with added explanatory
-comments:
+The complete sketch ([`Basic.ino`](Basic.ino)), the same as the file:
 
 ```cpp
-// The main library header. Including it pulls in the PC class, the HttpReq
-// type, the HttpMethod / HttpVersion enums, and the accessor helpers
-// (http_get_query / http_get_header). Any PROTOCORE_ENABLE_* override must be
-// #defined BEFORE this include to take effect in the sketch.
+// Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file Basic.ino
+ * @brief The smallest complete server: connect to WiFi, answer one route.
+ *
+ * This is the whole shape of a ProtoCore program. Everything else in examples/
+ * is additive: more routes, optional protocols, TLS. Nothing here is optional
+ * or gated behind a feature flag.
+ *
+ * The framework answers these without any application code:
+ *   - 400 Bad Request      : RFC 7230 character violation in method/path/headers
+ *   - 413 Payload Too Large: Content-Length exceeds BODY_BUF_SIZE
+ *   - 414 URI Too Long     : path exceeds MAX_PATH_LEN
+ *   - 501 Not Implemented  : Transfer-Encoding present (chunked not supported)
+ *
+ * This file is also the README's quick-start block, generated from it verbatim
+ * by ci_tooling/generate/gen_readme_intro.py. Thus the two can never disagree.
+ *
+ * Flash to any ESP32 board, open Serial @ 115200 for the IP, then:
+ *   curl http://<ip>/
+ */
+
 #include "protocore.h"
-// Physical.wifi->init() / protocore_physical_wifi_up(): the physical-layer (L1) WiFi bring-up
-// helpers, plus protocore_physical_egress_ipv4() for the assigned address.
 #include "network_drivers/physical/physical/physical.h"
 
-// Credentials. Replace these with your network before flashing.
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-// The server instance. One global object owns all connection state; every
-// buffer it uses lives in BSS, sized at compile time. There is no heap use.
-PC server;
 
-// GET /
-// The simplest possible handler: take the connection's slot_id, send a status,
-// content-type, and body. server.send() owns the response framing.
+// Every handler takes the connection's slot_id and the parsed request, and
+// replies through send_text(). Pass slot_id back so the reply reaches the
+// connection that asked.
 void handle_root(uint8_t slot_id, HttpReq *req)
 {
-    server.send(slot_id, 200, "text/plain", "Welcome to ProtoCore!");
+    send_text(slot_id, 200, "text/plain", "Welcome to ProtoCore!");
 }
 
 void setup()
 {
     Serial.begin(115200);
 
-    // Bring up WiFi (station mode) and poll until the link + IP are ready.
-    // protocore_physical_wifi_up() is non-blocking; this loop is the one place a sketch spins.
     PhysicalV.wifi.ssid = SSID;
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
     while (!protocore_physical_wifi_up())
+    {
         delay(250);
+    }
 
-    // The library's own egress-IP accessor, in network byte order. No Arduino
-    // WiFi class is involved, so this works whichever interface is carrying
-    // the traffic.
-    uint32_t ip = protocore_physical_egress_ipv4();
+    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
     Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    // Register routes BEFORE begin(). The route table is fixed-capacity
-    // (MAX_ROUTES) and is immutable once the server is serving. HttpMethod is
-    // an enum class, so the member carries its type name.
-    server.on("/", HttpMethod::HTTP_GET, handle_root);
+    on_http("/", HTTP_GET, handle_root);
 
-    // Start listening on port 80. Returns 1 on success, negative on failure.
-    // -1 is truthy, so test "< 0" rather than "!result".
-    int32_t result = server.begin(80);
+    // begin() returns 1 on success and a negative value on failure (listener
+    // pool full or lwIP error). -1 is truthy. Thus test for "< 0", not "!result".
+    int32_t result = begin_http(80, NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
@@ -184,12 +184,12 @@ void setup()
 
 void loop()
 {
-    // The single pipeline pump. Every iteration it:
-    //   1. sweeps and force-closes idle connections (the timeout sweep),
-    //   2. drains the TCP event queue (connect / data / disconnect),
-    //   3. dispatches any completed request to its route handler,
-    //   4. auto-sends 400 / 413 / 414 / 501 for parser error states.
-    // Keep loop() non-blocking so this runs promptly.
-    server.handle();
+    // Drives the full pipeline each iteration:
+    //   1. Timeout sweep (force-closes idle connections)
+    //   2. Event queue drain (TCP connect/data/disconnect events)
+    //   3. HttpRoute dispatch for completed requests
+    //   4. Auto-sends 400 / 413 / 414 / 501 for parser error states
+    // No request is processed off this call. Thus loop() must never block.
+    handle();
 }
 ```

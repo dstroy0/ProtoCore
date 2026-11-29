@@ -7,7 +7,7 @@
  *
  * The static data of the classic die has the smallest ceiling of the ESP family. This profile sets
  * the sizes of the pools that sit in that static data. A PSRAM profile comes first and sets its own
- * sizes. classic_defaults.h comes last as the floor. Each macro has an `#ifndef` guard, so a -D
+ * sizes. classic_defaults.h comes last as the floor. Each macro has an `#ifndef` guard. Thus a -D
  * override wins.
  */
 
@@ -15,7 +15,7 @@
 #define PROTOCORE_ESP32_DEFAULTS_H
 
 // --- Connection pools ---
-// stack_profile.h gives the classic die 2 TCBs, so the server pool keeps 2 connections.
+// stack_profile.h gives the classic die 2 TCBs. Thus the server pool keeps 2 connections.
 #ifndef MAX_CONNS
 #define MAX_CONNS 2
 #endif
@@ -28,28 +28,6 @@
 #ifndef MAX_SSE_CONNS
 #define MAX_SSE_CONNS 1
 #endif
-#endif
-
-// --- idemIP stack ---
-// The counts that idemIP reads are in vendor/board_profiles/stack_profile.h.
-// The transmit segments of each TCP connection of the stack. Each segment holds one write.
-#ifndef PROTOCORE_STACK_TCP_SEGMENTS
-#define PROTOCORE_STACK_TCP_SEGMENTS 2u
-#endif
-// The receive buffer of each TCP connection of the stack. The receive window is this count less one.
-#ifndef PROTOCORE_STACK_NET_RX_BYTES
-#define PROTOCORE_STACK_NET_RX_BYTES 1024u
-#endif
-// The packet buffers that carry received text to the transport.
-#ifndef PROTOCORE_STACK_NET_PBUFS
-#define PROTOCORE_STACK_NET_PBUFS 2u
-#endif
-// The TCP control blocks that listen, and the UDP control blocks.
-#ifndef PROTOCORE_STACK_NET_LISTENERS
-#define PROTOCORE_STACK_NET_LISTENERS 2u
-#endif
-#ifndef PROTOCORE_STACK_NET_UDP_PCBS
-#define PROTOCORE_STACK_NET_UDP_PCBS 4u
 #endif
 
 // --- Scratch ---

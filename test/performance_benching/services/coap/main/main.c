@@ -11,7 +11,7 @@
 // enabled the same way test_matrix.json proved services/iot/coap/ compiles (PROTOCORE_ENABLE_COAP_BLOCK=1,
 // PROTOCORE_COAP_BLOCK_SZX_MAX=2, PROTOCORE_COAP_BLOCK1_MAX=128, matching test/test_coap/test_coap.cpp's own
 // env). Worked example for performance_benching/device/<service>/: a pure protocol codec with no hardware
-// involved, so every call here exercises the real production code path (contrast with
+// involved. Thus every call here exercises the real production code path (contrast with
 // performance_benching/device/ads1115, a peripheral driver where the bus transaction itself is stubbed). Request
 // datagrams below are hand-encoded to the exact byte sequences test/test_coap/test_coap.cpp's own
 // encoder produces for the same calls (test_get_content, test_put_with_payload,
@@ -20,10 +20,15 @@
 // which need PROTOCORE_ENABLE_DTLS), and Observe (PROTOCORE_ENABLE_COAP_OBSERVE) - none of that is a pure CPU
 // codec path.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/coap -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/iot/coap/coap/coap.h"
 
@@ -39,7 +44,7 @@ static void h_temp(const CoapRequest *req, CoapResponse *resp)
     {
     case COAP_GET:
         resp->code = (uint8_t)COAP_RSP_CONTENT;
-        memcpy(resp->payload, "hi", 2);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = ("hi"), .bytes = (2));
         resp->payload_len = 2;
         resp->content_format = COAP_CF_TEXT;
         break;
@@ -111,7 +116,7 @@ void dbench_run(void)
     static uint8_t post_block1[13 + 64];
     {
         static const uint8_t hdr[] = {0x40, 0x02, 0x36, 0x00, 0xB4, 0x74, 0x65, 0x6D, 0x70, 0xD1, 0x03, 0x0A, 0xFF};
-        memcpy(post_block1, hdr, sizeof(hdr));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (post_block1), .src = (hdr), .bytes = (sizeof(hdr)));
         for (int i = 0; i < 64; i++)
         {
             post_block1[sizeof(hdr) + i] = (uint8_t)i;

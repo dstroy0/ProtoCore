@@ -91,7 +91,7 @@ DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, size_t prog_l
 
     // program-start marker
     // A marker is at most three bytes ('%' or EOR, plus the CR/LF end-of-block) and buf is
-    // PROTOCORE_DNC_LINE_MAX + 8, so the encode has no failing arm to reach here; the check is what keeps
+    // PROTOCORE_DNC_LINE_MAX + 8. Thus the encode has no failing arm to reach here; the check is what keeps
     // that true if the marker ever grows.
     size_t n = protocore_dnc_encode_marker(cfg, buf, sizeof(buf));
     if (n == 0)

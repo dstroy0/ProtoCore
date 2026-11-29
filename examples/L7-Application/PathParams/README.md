@@ -9,8 +9,8 @@ request path; you read the captured value back with `http_get_param()`. Literal
 segments must match exactly, and a route may capture up to `MAX_PATH_PARAMS`
 (default 4) segments.
 
-**Declaring and reading params.** Put `:id` (etc.) in the path; in the handler,
-`http_get_param(req, "id")` returns the captured value:
+**Name and read the parameters.** Put `:id` (or other names) in the path. In the handler,
+`http_get_param(req, "id")` returns the value from the path:
 
 ```cpp
 // route: /users/:id
@@ -19,17 +19,16 @@ const char *id = http_get_param(req, "id");
 const char *slug = http_get_param(req, "slug");
 ```
 
-**Registration order matters.** Routes are matched in the order they are
-registered, so register the more specific route first - here
-`/users/:id/posts/:slug` before `/users/:id`, otherwise the latter would also
-match the former's paths:
+**The registration order is important.** The router tries the routes in the order of their registration.
+Thus register the more specific route first. Here that is `/users/:id/posts/:slug` before `/users/:id`.
+Else the second route would also match the paths of the first:
 
 ```cpp
-server.on("/users/:id/posts/:slug", HttpMethod::HTTP_GET, handle_user_post); // more specific first
-server.on("/users/:id", HttpMethod::HTTP_GET, handle_user);
+on_http("/users/:id/posts/:slug", HTTP_GET, handle_user_post); // more specific first
+on_http("/users/:id", HTTP_GET, handle_user);
 ```
 
-For pattern matching beyond simple segments (numeric-only, file extensions), see
+For a pattern match that is more than simple segments (only digits, file extensions), see
 [RegexRoutes](../RegexRoutes).
 
 ## Build and run
@@ -46,12 +45,24 @@ curl http://<ip>/users/42/posts/hello-world
 
 ## Annotated source
 
-The complete sketch ([PathParams.ino](PathParams.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`PathParams.ino`](PathParams.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file PathParams.ino
+ * @brief Capturing `:name` segments from the request path.
+ *
+ * A route path containing one or more `:name` segments captures the matching
+ * path segment; the value is read back with http_get_param(). Literal segments
+ * must match exactly. Up to MAX_PATH_PARAMS (default 4) per route.
+ *
+ * Flash, open Serial @ 115200 for the IP, then:
+ *   curl http://<ip>/users/42
+ *   curl http://<ip>/users/42/posts/hello-world
+ */
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
@@ -59,25 +70,24 @@ with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
-// GET /users/:id  - one captured segment.
+// GET /users/:id
 void handle_user(uint8_t slot_id, HttpReq *req)
 {
-    const char *id = http_get_param(req, "id"); // nullptr if absent
+    const char *id = HttpParser.get_param(protocore_http_parser_span(), req, "id");
     char body[96];
     snprintf(body, sizeof(body), "{\"user_id\":\"%s\"}", id ? id : "?");
-    server.send(slot_id, 200, "application/json", body);
+    send_text(slot_id, 200, "application/json", body);
 }
 
 // GET /users/:id/posts/:slug  - two captured segments.
 void handle_user_post(uint8_t slot_id, HttpReq *req)
 {
-    const char *id = http_get_param(req, "id");
-    const char *slug = http_get_param(req, "slug");
+    const char *id = HttpParser.get_param(protocore_http_parser_span(), req, "id");
+    const char *slug = HttpParser.get_param(protocore_http_parser_span(), req, "slug");
     char body[160];
     snprintf(body, sizeof(body), "{\"user_id\":\"%s\",\"slug\":\"%s\"}", id ? id : "?", slug ? slug : "?");
-    server.send(slot_id, 200, "application/json", body);
+    send_text(slot_id, 200, "application/json", body);
 }
 
 void setup()
@@ -94,15 +104,14 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-
     // Register the more specific route first; routes match in registration order.
-    server.on("/users/:id/posts/:slug", HttpMethod::HTTP_GET, handle_user_post);
-    server.on("/users/:id", HttpMethod::HTTP_GET, handle_user);
+    on_http("/users/:id/posts/:slug", HTTP_GET, handle_user_post);
+    on_http("/users/:id", HTTP_GET, handle_user);
 
-    int32_t result = server.begin(80);
+    int32_t result = begin_http(80, NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
@@ -113,6 +122,6 @@ void setup()
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

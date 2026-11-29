@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Host-side microbenchmark for the BACnet/IP codec (ASHRAE 135): the BVLC envelope (Annex J) + the NPDU
-// network layer (Clause 6) - build + validate/slice. Pure (no socket), so it links standalone. The device
+// network layer (Clause 6) - build + validate/slice. Pure (no socket). Thus it links standalone. The device
 // figure comes from the rig /bench op; this host ns/op + MB/s is a relative baseline. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_BACNET=1 test/performance_benching/services/bacnet/host.c
 //   src/services/fieldbus/bacnet/bacnet.c src/memoria_operor/memoria_operor.h.c -o /tmp/bb && /tmp/bb
+// ```
 
 #define PROTOCORE_ENABLE_BACNET 1
 #include "services/fieldbus/bacnet/bacnet.h"
@@ -14,14 +17,13 @@
 #include "host_bench.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t bacnet_work[16]; // the borrow an entry takes; Bacnet never reads it
 
 int main(void)
 {
-    // An 8-octet APDU wrapped in an NPDU (with destination addressing + hop count) wrapped in a BVLC
-    // Original-Unicast envelope - a realistic received BACnet/IP datagram.
+    // An 8-octet APDU inside an NPDU (with a destination address + hop count), inside a BVLC Original-Unicast envelope.
+    // It is a realistic received BACnet/IP datagram.
     uint8_t apdu[8];
     for (int i = 0; i < 8; i++)
     {
@@ -81,7 +83,7 @@ int main(void)
         (void)sink;
     }
 
-    // Bacnet.npdu_parse: validate version/control + walk the optional addressing + slice the APDU - the receive op.
+    // Bacnet.npdu_parse: validate version/control + walk the optional address fields + slice the APDU - the receive op.
     {
         volatile size_t sink = 0;
         double ns = 0.0;
@@ -103,7 +105,7 @@ int main(void)
         (void)sink;
     }
 
-    // Bacnet.npdu_build: frame an APDU with destination addressing + hop count - the transmit op.
+    // Bacnet.npdu_build: frame an APDU with a destination address + hop count - the transmit op.
     {
         volatile size_t sink = 0;
         double ns = 0.0;

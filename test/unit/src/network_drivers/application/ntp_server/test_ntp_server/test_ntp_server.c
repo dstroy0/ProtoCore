@@ -3,35 +3,43 @@
 //
 // Host tests for the NTP/SNTP server reply builder (network_drivers/application/ntp_server/ntp_server.h).
 //
-// The load-bearing case is test_rfc5905_first_octet_packing: RFC 5905 sec 7.3 Figure 8 numbers the
-// bits of the first octet (LI 0-1, VN 2-4, Mode 5-7) and Figure 10 assigns client = 3, server = 4,
-// so a request octet and its reply octet are arithmetic from the diagram, shown in the comment. No
-// expectation here is read off the module: request octets are written as raw literals derived from
-// Figure 8 and reply octets are decoded by shift and mask in the test, not by ntp.h's macros.
+// The main case: test_rfc5905_first_octet_packing. RFC 5905 sec 7.3 Figure 8 numbers the bits of
+// the first octet (LI 0-1, VN 2-4, Mode 5-7). Figure 10 assigns client = 3, server = 4. Thus a
+// request octet and its reply octet are arithmetic from the diagram, shown in the comment.
+//
+// No expectation here comes from the module. Request octets are raw literals from Figure 8. The test
+// decodes reply octets by shift and mask, and not by the macros of ntp.h.
 //
 // The reply rules come from RFC 4330 sec 5, which prints them as sentences and again as a table:
-// "Unicast and manycast servers copy the VN and Poll fields of the request intact to the reply",
-// "the Transmit Timestamp field of the request is copied unchanged to the Originate Timestamp field
-// of the reply", "The Root Delay and Root Dispersion fields are set to 0 for a primary server", and
-// "If the Mode field of the request is 3 (client), the reply is set to 4 (server). If this field is
-// set to 1 (symmetric active), the reply is set to 2 (symmetric passive). For any other value in
-// the Mode field, the request is discarded." RFC 5905 sec 14 Figure 31 (fast_xmit) repeats the
-// copies as x.version <- r.version, x.poll <- r.poll, x.mode <- 4, x.org <- r.xmt.
 //
-// FOUR CASES FAIL AGAINST THE SHIPPED CODE, each asserting published text:
+// - Unicast and manycast servers copy the VN and Poll fields of the request intact to the reply.
+// - The server copies the Transmit Timestamp field of the request unchanged to the Originate
+//   Timestamp field of the reply.
+// - The Root Delay and Root Dispersion fields are 0 for a primary server.
+// - For a request with Mode 3 (client), the reply has Mode 4 (server). For Mode 1 (symmetric
+//   active), the reply has Mode 2 (symmetric passive). The server discards a request with each
+//   other value in the Mode field.
+//
+// RFC 5905 sec 14 Figure 31 (fast_xmit) repeats the copies as x.version <- r.version,
+// x.poll <- r.poll, x.mode <- 4, x.org <- r.xmt.
+//
+// FOUR CASES FAIL AGAINST THE SHIPPED CODE. Each asserts published text:
+//
+// ```
 //   test_rfc4330_a_zero_poll_is_copied_intact_too            ntp_server.c:36 substitutes 6 for poll 0
 //   test_rfc4330_a_primary_server_zeroes_delay_and_dispersion ntp_server.c:39 writes 1.0 s dispersion
 //   test_rfc4330_a_non_client_mode_request_is_discarded      the handler answers every mode
 //   test_rfc4330_symmetric_active_is_answered_symmetric_passive ntp_server.c:34 always writes mode 4
+// ```
 //
-// The precision octet has no published value, only a published range (RFC 4330 sec 4: "-6 for
-// mains-frequency clocks to -20 for microsecond clocks"). So it is asserted as a range.
+// The precision octet has no published value, only a published range. RFC 4330 sec 4 gives -6 for
+// mains-frequency clocks to -20 for microsecond clocks. Thus the test asserts it as a range.
 
 #include "network_drivers/application/ntp_server/ntp_server.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore_net_host.h"
-#include "services/timing_position/time_source/time_source.h"
-#include <string.h>
+#include "server/clock/time_source/time_source.h"
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -39,7 +47,7 @@ void setUp(void)
 {
 }
 
-// Release the UDP/123 bind after every case, so a case that stops early leaves the port free.
+// Release the UDP/123 bind after every case. Thus a case that stops early leaves the port free.
 void tearDown(void)
 {
     UdpListenerV.port = PROTOCORE_NTP_PORT;
@@ -59,11 +67,11 @@ static void wr_be32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)v;
 }
 
-// Fill a 48-octet request. @p first_octet is written raw so the LI/VN/Mode packing is spelled by
-// the caller, and the transmit stamp lands at octets 40..47 (Figure 8 word 10 and word 11).
+// Fill a 48-octet request. The code writes @p first_octet raw. Thus the caller sets the LI/VN/Mode packing. The
+// transmit stamp goes to octets 40..47 (Figure 8 word 10 and word 11).
 static void make_request(uint8_t *req, uint8_t first_octet, uint8_t poll, uint32_t tx_sec, uint32_t tx_frac)
 {
-    memset(req, 0, PROTOCORE_NTP_PACKET_LEN);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (req), .val = (uint8_t)(0), .bytes = (PROTOCORE_NTP_PACKET_LEN));
     req[0] = first_octet;
     req[2] = poll;
     wr_be32(req + 40, tx_sec);
@@ -86,18 +94,21 @@ static uint8_t mode_of(uint8_t b)
     return (uint8_t)(b & 0x07u);
 }
 
-// RFC 5905 sec 7.3 Figure 8 draws the header as twelve 32-bit words, so it is 12 * 4 = 48 octets and
-// word n begins at octet 4n: word 0 carries LI/VN/Mode, Stratum, Poll, Precision at 0,1,2,3; word 1
-// Root Delay at 4; word 2 Root Dispersion at 8; word 3 Reference ID at 12; words 4-5 Reference at
-// 16,20; words 6-7 Origin at 24,28; words 8-9 Receive at 32,36; words 10-11 Transmit at 40,44.
+// RFC 5905 sec 7.3 Figure 8 draws the header as twelve 32-bit words. Thus it is 12 * 4 = 48 octets, and word n starts
+// at octet 4n. Word 0 carries LI/VN/Mode, Stratum, Poll, Precision at 0,1,2,3. Word 1 is Root Delay at 4, word 2 Root
+// Dispersion at 8, and word 3 Reference ID at 12. Words 4-5 are Reference at 16,20, words 6-7 Origin at 24,28, words
+// 8-9 Receive at 32,36, and words 10-11 Transmit at 40,44.
 //
 // Port 123 is RFC 5905 sec 7.2 Figure 10, "PORT | 123 | NTP port number".
 //
-// The prime epoch is 0 h 1 January 1900 UTC (RFC 5905 sec 6), so the offset to the Unix epoch is
-// 70 years of 365 days plus the leap days of 1904..1968, one every fourth year and 1900 not a leap
-// year under the Gregorian century rule:
+// The prime epoch is 0 h 1 January 1900 UTC (RFC 5905 sec 6). Thus the offset to the Unix epoch is
+// 70 years of 365 days, plus the leap days of 1904..1968. That is one every fourth year, and 1900
+// is not a leap year under the Gregorian century rule:
+//
+// ```
 //   (1968 - 1904) / 4 + 1                        = 17 leap days
 //   (70 * 365 + 17) * 86400 = 25567 * 86400      = 2208988800
+// ```
 void test_rfc5905_header_layout(void)
 {
     TEST_ASSERT_EQUAL_UINT(48u, PROTOCORE_NTP_PACKET_LEN);
@@ -121,7 +132,7 @@ void test_rfc5905_header_layout(void)
 }
 
 // Figure 8 puts LI in the two most significant bits of octet 0, VN in the next three, Mode in the
-// low three, so the octet is LI * 64 + VN * 8 + Mode. Figure 10 assigns client = 3, server = 4;
+// low three. Thus the octet is LI * 64 + VN * 8 + Mode. Figure 10 assigns client = 3, server = 4;
 // Figure 9 assigns LI 0 = no warning; Figure 31 copies the version.
 //
 //   VN 3 client request  0 * 64 + 3 * 8 + 3 = 27 = 0x1B  ->  reply 0 * 64 + 3 * 8 + 4 = 28 = 0x1C
@@ -189,8 +200,8 @@ void test_rfc4330_version_and_poll_are_copied_intact(void)
     }
 }
 
-// "Copy ... intact" and "x.poll <- r.poll" carry no exception for a poll of zero, and neither the
-// sec 5 table nor Figure 31 names a substitute value.
+// "Copy ... intact" and "x.poll <- r.poll" carry no exception for a poll of zero. The sec 5 table and Figure 31 name no
+// substitute value.
 void test_rfc4330_a_zero_poll_is_copied_intact_too(void)
 {
     uint8_t req[PROTOCORE_NTP_PACKET_LEN];
@@ -210,9 +221,9 @@ void test_rfc4330_a_zero_poll_is_copied_intact_too(void)
     TEST_ASSERT_EQUAL_UINT8(0u, out[PROTOCORE_NTP_OFF_POLL]);
 }
 
-// RFC 4330 sec 4: the Precision field "is significant only in server messages, where the values
-// range from -6 for mains-frequency clocks to -20 for microsecond clocks". The exact exponent is a
-// property of the clock and is published nowhere, so only the range is asserted.
+// RFC 4330 sec 4: the Precision field is significant only in server messages. There the values go from -6 for
+// mains-frequency clocks to -20 for microsecond clocks. The exact exponent is a property of the clock, and no document
+// publishes it. Thus the test asserts only the range.
 void test_rfc4330_precision_lies_in_the_published_range(void)
 {
     uint8_t req[PROTOCORE_NTP_PACKET_LEN];
@@ -234,10 +245,10 @@ void test_rfc4330_precision_lies_in_the_published_range(void)
     TEST_ASSERT_GREATER_OR_EQUAL_INT(-20, prec);
 }
 
-// RFC 4330 sec 5: "The Root Delay and Root Dispersion fields are set to 0 for a primary server."
-// The sec 5 reply table repeats it: Root Delay 0, Root Dispersion 0. Sec 4 bounds the dispersion of
-// a server message at "zero to several hundred milliseconds". Both fields are NTP short format,
-// 16 bits of seconds then 16 of fraction (RFC 5905 sec 6), so 0x00010000 is 1.0 s.
+// RFC 4330 sec 5: the Root Delay and Root Dispersion fields are 0 for a primary server. The sec 5 reply table repeats
+// it: Root Delay 0, Root Dispersion 0. Sec 4 bounds the dispersion of a server message at zero to several hundred
+// milliseconds. Both fields are NTP short format: 16 bits of seconds, then 16 of fraction (RFC 5905 sec 6). Thus
+// 0x00010000 is 1.0 s.
 void test_rfc4330_a_primary_server_zeroes_delay_and_dispersion(void)
 {
     uint8_t req[PROTOCORE_NTP_PACKET_LEN];
@@ -258,9 +269,9 @@ void test_rfc4330_a_primary_server_zeroes_delay_and_dispersion(void)
     TEST_ASSERT_EQUAL_HEX32(0u, rd_be32(out + PROTOCORE_NTP_OFF_ROOT_DISP));
 }
 
-// RFC 4330 sec 5: "the Transmit Timestamp field of the request is copied unchanged to the Originate
-// Timestamp field of the reply. It is important that this field be copied intact". Figure 8 puts
-// the request's transmit stamp at 40..47 and the reply's origin at 24..31.
+// RFC 4330 sec 5: the server copies the Transmit Timestamp field of the request unchanged to the Originate Timestamp
+// field of the reply. The copy must be intact. Figure 8 puts the transmit stamp of the request at 40..47, and the
+// origin of the reply at 24..31.
 void test_rfc4330_origin_is_the_request_transmit_stamp(void)
 {
     uint8_t req[PROTOCORE_NTP_PACKET_LEN];
@@ -285,7 +296,7 @@ void test_rfc4330_origin_is_the_request_transmit_stamp(void)
 // RFC 5905 sec 14 Figure 31: x.stratum <- s.stratum, x.refid <- s.refid. Figure 11 gives stratum 1
 // to a primary server and 2-15 to a secondary server. Sec 7.3 makes a stratum-1 Reference ID "a
 // four-octet, left-justified, zero-padded ASCII string"; RFC 4330 Figure 2 publishes the code LOCL
-// for an uncalibrated local clock, so its four octets are 'L' 'O' 'C' 'L' = 0x4C4F434C, big-endian
+// for an uncalibrated local clock. Thus its four octets are 'L' 'O' 'C' 'L' = 0x4C4F434C, big-endian
 // at offset 12.
 void test_rfc5905_stratum_and_reference_id_are_written_verbatim(void)
 {
@@ -315,13 +326,12 @@ void test_rfc5905_stratum_and_reference_id_are_written_verbatim(void)
     TEST_ASSERT_EQUAL_HEX32(0x4C4F434Cu, PROTOCORE_NTP_REFID_LOCL);
 }
 
-// RFC 5905 sec 6: in the timestamp format "a value of zero is a special case representing unknown or
-// unsynchronized time", and RFC 4330 sec 5 sets every timestamp to zero only when the server is
-// unsynchronized. RFC 5905 Figure 9 gives LI 3 the meaning "clock unsynchronized". A reply built
-// from a real instant therefore carries no zero timestamp and does not announce LI 3.
+// RFC 5905 sec 6: in the timestamp format, a value of zero is a special case, for unknown or unsynchronized time. RFC
+// 4330 sec 5 sets every timestamp to zero only when the server has no sync. RFC 5905 Figure 9 gives LI 3 the sense
+// "clock unsynchronized". Thus a reply built from a real instant carries no zero timestamp, and does not announce LI 3.
 //
-// The three stamps name the last reference update, the arrival, and the departure, in that order,
-// so reference <= receive <= transmit whatever instant a stateless server reads.
+// The three stamps name the last reference update, the arrival, and the departure, in that order. Thus reference <=
+// receive <= transmit, for each instant that a stateless server reads.
 void test_rfc5905_a_synchronized_reply_carries_no_zero_timestamp(void)
 {
     uint8_t req[PROTOCORE_NTP_PACKET_LEN];
@@ -354,8 +364,8 @@ void test_rfc5905_a_synchronized_reply_carries_no_zero_timestamp(void)
     TEST_ASSERT_EQUAL_HEX32(frac, rd_be32(out + PROTOCORE_NTP_OFF_TX_FRAC));
 }
 
-// The header is 48 octets (Figure 8), so a shorter request cannot be read and a shorter buffer
-// cannot hold a reply. A null on either side is the same refusal.
+// The header is 48 octets (Figure 8). Thus the server cannot read a shorter request, and a shorter buffer cannot hold a
+// reply. A null on either side is the same refusal.
 void test_a_packet_short_of_the_48_octet_header_is_refused(void)
 {
     uint8_t req[PROTOCORE_NTP_PACKET_LEN];
@@ -452,11 +462,11 @@ void test_rfc5905_begin_binds_the_published_port(void)
     NtpServerV.begin_args.refid = 0x4C4F434Cu;
     NtpServer.begin(protocore_ntp_server_span());
     TEST_ASSERT_TRUE(NtpServerV.ok);
-    TEST_ASSERT_NOT_NULL(protocore_net_host_udp_pcb(123u));
+    TEST_ASSERT_TRUE(host_peer_udp_bound(123u));
 }
 
-// The reply leaves from port 123 for the requester's port, carries mode 4, echoes the origin stamp,
-// and carries the local clock advanced to the prime epoch by PROTOCORE_NTP_UNIX_OFFSET.
+// The reply leaves from port 123 for the port of the requester, and carries mode 4. It echoes the origin stamp. It
+// carries the local clock, moved to the prime epoch by PROTOCORE_NTP_UNIX_OFFSET.
 void test_a_client_request_is_answered_on_the_wire(void)
 {
     start_server(1700000000u, 1, 0x4C4F434Cu);
@@ -478,9 +488,9 @@ void test_a_client_request_is_answered_on_the_wire(void)
     TEST_ASSERT_EQUAL_HEX32(1700000000u + 2208988800u, rd_be32(d->data + PROTOCORE_NTP_OFF_TX_SEC));
 }
 
-// RFC 4330 sec 5: "For any other value in the Mode field, the request is discarded." Figure 10
-// numbers the modes: 0 reserved, 2 symmetric passive, 4 server, 5 broadcast, 6 control, 7 private.
-// Mode 3 (client) and mode 1 (symmetric active) are the two the section answers.
+// RFC 4330 sec 5: the server discards a request with each other value in the Mode field. Figure 10 numbers the modes: 0
+// reserved, 2 symmetric passive, 4 server, 5 broadcast, 6 control, 7 private. The section answers only mode 3 (client)
+// and mode 1 (symmetric active).
 void test_rfc4330_a_non_client_mode_request_is_discarded(void)
 {
     static const uint8_t MODE[6] = {0u, 2u, 4u, 5u, 6u, 7u};
@@ -496,9 +506,9 @@ void test_rfc4330_a_non_client_mode_request_is_discarded(void)
     }
 }
 
-// RFC 4330 sec 5: "If this field is set to 1 (symmetric active), the reply is set to 2 (symmetric
-// passive)." RFC 5905 Appendix A.5.1 case NEWPS mobilizes the answering association as M_PASV,
-// which sec 7.3 Figure 10 numbers 2. Request octet: 0 * 64 + 4 * 8 + 1 = 33 = 0x21.
+// RFC 4330 sec 5: for Mode 1 (symmetric active), the reply has Mode 2 (symmetric passive). RFC 5905 Appendix A.5.1 case
+// NEWPS mobilizes the association that answers as M_PASV, and sec 7.3 Figure 10 numbers that 2. Request octet: 0 * 64 +
+// 4 * 8 + 1 = 33 = 0x21.
 void test_rfc4330_symmetric_active_is_answered_symmetric_passive(void)
 {
     start_server(1700000000u, 1, 0x4C4F434Cu);
@@ -513,9 +523,9 @@ void test_rfc4330_symmetric_active_is_answered_symmetric_passive(void)
     TEST_ASSERT_EQUAL_UINT8(2u, mode_of(d->data[0]));
 }
 
-// RFC 5905 sec 6: a zero timestamp represents unknown or unsynchronized time, and Figure 9 gives
-// LI 3 the same meaning. A server with no clock therefore either stays silent or answers with LI 3
-// and zero timestamps. What it must not do is put an invented instant on the wire.
+// RFC 5905 sec 6: a zero timestamp means unknown or unsynchronized time, and Figure 9 gives LI 3 the same sense. Thus a
+// server with no clock stays silent, or answers with LI 3 and zero timestamps. It must not put an invented instant on
+// the wire.
 void test_a_server_with_no_clock_puts_no_time_on_the_wire(void)
 {
     start_server(0u, 1, 0x4C4F434Cu);
@@ -533,7 +543,7 @@ void test_a_server_with_no_clock_puts_no_time_on_the_wire(void)
     }
 }
 
-// A datagram shorter than the 48-octet header is not an NTP packet, so nothing is sent back.
+// A datagram shorter than the 48-octet header is not an NTP packet. Thus the server sends nothing back.
 void test_a_runt_datagram_is_dropped(void)
 {
     start_server(1700000000u, 1, 0x4C4F434Cu);

@@ -5,12 +5,18 @@
 //
 // "SSH works over any 8-bit clean, binary-transparent transport." Nothing here is one of the three
 // components of RFC 4251 sec 1 - this is the stream they run on. The two roles get their streams
-// from different places, so a handle alone does not say which pool it indexes, and every outbound
+// from different places. Thus a handle alone does not say which pool it indexes, and every outbound
 // path has to ask before it writes.
 
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/network/network.h"
 #include "network_drivers/presentation/ssh/ssh.h"
+#include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "network_drivers/transport/tcp/protocol/protocol.h"
+#include "network_drivers/transport/tcp/server/server.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "test/core_setup/hal/host/host_peer.h"
 #include <stdint.h>
 
 #include <unity.h>
@@ -104,7 +110,7 @@ void test_free_slots_are_handed_out_lowest_first(void)
     }
 }
 
-// A full pool has no slot to give, and says so rather than returning one in use.
+// A full pool has no slot to give, and says so and not returning one in use.
 void test_a_full_pool_reports_no_free_slot(void)
 {
     for (uint8_t i = 0; i < MAX_SSH_CONNS; i++)
@@ -134,7 +140,7 @@ void test_a_bound_slot_cannot_be_claimed_again(void)
     TEST_ASSERT_TRUE(net_owns(0, 3)); // still the first stream
 }
 
-// 0xFF is the free marker, so a handle that would collide with it cannot be bound.
+// 0xFF is the free marker. Thus a handle that would collide with it cannot be bound.
 void test_the_free_marker_is_not_a_usable_handle(void)
 {
     TEST_ASSERT_EQUAL_INT(-1, net_claim(0, 0xFF, SSH_STREAM_ACCEPTED));
@@ -191,7 +197,7 @@ void test_bindings_are_per_slot(void)
     TEST_ASSERT_FALSE(net_owns(1, 5));
 }
 
-// The same handle number means different streams in the two pools, so releasing one binding does
+// The same handle number means different streams in the two pools. Thus releasing one binding does
 // not disturb another slot's.
 void test_release_disturbs_only_its_own_slot(void)
 {
@@ -246,7 +252,7 @@ void test_no_write_past_the_pool(void)
     TEST_ASSERT_EQUAL_INT(-1, net_write_msg_at(MAX_SSH_CONNS, sizeof(msg)));
 }
 
-// A null capacity pointer is refused rather than written through.
+// A null capacity pointer is refused and not written through.
 void test_payload_region_requires_somewhere_to_report_the_capacity(void)
 {
     TEST_ASSERT_NULL(net_payload_region(0, NULL));
@@ -256,7 +262,7 @@ void test_payload_region_requires_somewhere_to_report_the_capacity(void)
 // the slot's own storage
 // ---------------------------------------------------------------------------
 
-// The wire a slot frames into is its own span, so two slots never share one.
+// The wire a slot frames into is its own span. Thus two slots never share one.
 void test_each_slot_has_its_own_storage(void)
 {
     if (MAX_SSH_CONNS < 2)
@@ -277,4 +283,65 @@ void test_storage_past_the_pool_is_null(void)
 {
     uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), MAX_SSH_CONNS);
     TEST_ASSERT_NULL(ssh_ptr);
+}
+
+// ---------------------------------------------------------------------------
+// the order of the packets on the wire
+// ---------------------------------------------------------------------------
+
+// The offset of @p needle in the first @p len octets of @p hay, or -1.
+static long find_octets(const uint8_t *hay, size_t len, const char *needle)
+{
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = 64u);
+    for (size_t at = 0u; at + n <= len; at++)
+    {
+        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = hay + at, .other = needle, .bytes = n) == 0)
+        {
+            return (long)at;
+        }
+    }
+    return -1;
+}
+
+// RFC 4253 sec 6.4: the peer reads the packets in the order of their sequence numbers. A packet that emit framed into
+// the wire waits there for the drain. A direct write frames into the same wire. Thus the waiting packet goes out
+// first, whole, and the direct write follows it.
+void test_a_direct_write_sends_the_packet_that_waits_in_the_wire_first(void)
+{
+    host_peer_begin();
+    ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
+    ConnPool.init(protocore_conn_pool_span());
+    TcpListenerV.idx = 0;
+    TcpListenerV.bind.port = 2222;
+    TcpListenerV.bind.proto = PROTO_NONE;
+    TcpListenerV.bind.tls = EMBED_FALSE;
+    TcpListenerV.bind.idle_ms = 0u;
+    TcpListener.add(protocore_tcp_listener_span());
+    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(2222u));
+    ConnPoolV.slot = 0;
+    ConnPool.active(protocore_conn_pool_span());
+    TEST_ASSERT_TRUE(ConnPoolV.ok);
+    ssh_pkt_init(0);
+    TEST_ASSERT_EQUAL_INT(0, net_claim(0, 0, SSH_STREAM_ACCEPTED));
+
+    tcp_capture_reset();
+    static const uint8_t waiting[] = {SSH_MSG_IGNORE, 'w', 'a', 'i', 't', 's'};
+    SshNetworkV.ssh_slot = 0;
+    SshNetworkV.msg.payload = waiting;
+    SshNetworkV.msg.len = sizeof(waiting);
+    SshNetwork.emit(protocore_ssh_network_span());
+    static const uint8_t direct[] = {SSH_MSG_IGNORE, 'd', 'i', 'r', 'e', 'c', 't'};
+    TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, direct, sizeof(direct)));
+    SshNetworkV.conn_slot = 0;
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.tx_drain(protocore_ssh_network_span());
+    host_peer_pump();
+
+    size_t len = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&len);
+    const long first = find_octets(sent, len, "waits");
+    const long second = find_octets(sent, len, "direct");
+    TEST_ASSERT_TRUE_MESSAGE(first >= 0, "the packet that waited in the wire never went out");
+    TEST_ASSERT_TRUE_MESSAGE(second > first, "the direct write went out before the packet that waited");
+    TEST_ASSERT_EQUAL_INT(-1, find_octets(sent + second + 6, len - (size_t)second - 6u, "direct"));
 }

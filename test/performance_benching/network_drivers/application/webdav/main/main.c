@@ -5,8 +5,11 @@
 // PROPFIND 207 Multi-Status response assembly (protocore_webdav_ms_begin / _entry / _end) and the XML
 // escaper. Pure string logic - the FS traversal is elsewhere; only the per-response codec is benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/webdav -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "network_drivers/application/webdav/webdav.h"
 

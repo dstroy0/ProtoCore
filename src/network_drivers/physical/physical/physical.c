@@ -16,7 +16,7 @@
  */
 
 #include "network_drivers/physical/physical/physical.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 // ---------------------------------------------------------------------------
 // The seam this module implements itself
@@ -58,7 +58,7 @@ typedef struct
 /**
  * @brief The layer's compile-time storage: the registry rows.
  *
- * All of it BSS, so an interface costs no heap and nothing lands on a task stack.
+ * All of it BSS. Thus an interface costs no heap and nothing lands on a task stack.
  */
 struct PhysicalStorage
 {
@@ -66,7 +66,7 @@ struct PhysicalStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define PHYSICAL_OFF_CTX 0u
 static_assert(PHYSICAL_OFF_CTX + sizeof(struct PhysicalStorage) <= PROTOCORE_PHYSICAL_BORROW,
@@ -94,12 +94,17 @@ typedef struct
 } PhysicalOwnCtx;
 static PhysicalOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(physical_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PHYSICAL_BORROW));
+LocusCarcerum(physical_span_site, MMGR_MINIMUM_SECURITY(physical_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_physical_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_PHYSICAL_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&physical_span_site.physical_span_cells, PROTOCORE_PHYSICAL_BORROW);
     }
     return s_own.span;
 }
@@ -312,8 +317,8 @@ void protocore_physical_iface_send(uint8_t *work)
     PhysicalV.ok = r->send(r->id, PhysicalV.iface.data, PhysicalV.iface.len, r->ctx);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to. The calls name
-// the seam, so the handle reaches whichever backend the PROTOCORE_VENDOR_* selector compiled: the
+// Designated. Thus a member's position in the struct does not decide what it binds to. The calls name
+// the seam. Thus the handle reaches whichever backend the PROTOCORE_VENDOR_* selector compiled: the
 // no-op definitions above, a part's backend under test/core_setup/physical/, or a suite's mock.
 /** @brief The operands and the outcome. */
 PhysicalVars PhysicalV;

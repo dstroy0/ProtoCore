@@ -13,10 +13,14 @@
 // (server/SSE wiring in dashboard_routes.cpp) are deliberately out of scope, same split
 // test_matrix.json draws for the host test suite: never called here.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/dashboard -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/web/dashboard/dashboard.h"
 
@@ -31,7 +35,7 @@ static const protocore_widget kWidgets[] = {
 };
 
 // Satisfies protocore_dashboard_on_control()'s callback requirement; dispatch never touches
-// hardware, so a no-op is exactly what the host test uses too.
+// hardware. Thus a no-op is exactly what the host test uses too.
 static void noop_control_cb(const char *, float)
 {
 }
@@ -55,7 +59,7 @@ void dbench_run(void)
     static char key_out[32];
     static const char kControlMsg[] = "{\"k\":\"temp\",\"v\":3.5}";
     float parsed_value = 0.0f;
-    // The bytes the module runs out of, taken once. Every entry below is called with it.
+    // The bytes of the module, taken once. Every entry below gets them.
     uint8_t *w = protocore_dashboard_span();
 
     for (;;)
@@ -64,8 +68,8 @@ void dbench_run(void)
         volatile bool sinkb = false;
         volatile int sinki = 0;
 
-        // The arguments are set outside the timed expression and the entry is called inside it, so
-        // what is timed is one call and not the staging that precedes it.
+        // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
+        // time of one call, and not of the work before it.
         DashboardV.set_args.key = "temp";
         DashboardV.set_args.value = 23.5f;
         DBENCH_OP("Dashboard.set", 100000, (Dashboard.set(w), sinkb = DashboardV.ok));

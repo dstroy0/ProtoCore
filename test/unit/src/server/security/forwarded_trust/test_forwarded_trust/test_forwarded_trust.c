@@ -4,15 +4,15 @@
 // Host tests for the trusted-reverse-proxy client resolver
 // (server/security/forwarded_trust/forwarded_trust.h).
 //
-// RFC 7239 sec 8.1 states the rule this module exists to enforce: "the header field is entirely
-// under the control of the client ... an attacker can forge it", so a forwarded client address may
-// only be believed when the connection's own peer is an upstream the operator trusts.
-// test_an_untrusted_peer_can_never_forge_a_client_address is therefore the load-bearing case - if
-// it fails, a direct client spoofs its way out of, or another address into, every per-address
-// control the server has. The CIDR containment the trust table is keyed on is RFC 4632 sec 3.1.
+// RFC 7239 sec 8.1 states the rule that this module enforces. The client controls the header field entirely, and an
+// attacker can forge it. Thus the server may believe a forwarded client address only when the connection's own peer is
+// an upstream that the operator trusts.
 //
-// PROTOCORE_TRUSTED_PROXY_MAX is small, so the table cases below are written against the configured
-// bound rather than a fixed number.
+// Thus the main case is test_an_untrusted_peer_can_never_forge_a_client_address. If it fails, a direct client spoofs
+// its way out of every per-address control of the server, or another address into it. The trust table keys on the CIDR
+// containment of RFC 4632 sec 3.1.
+//
+// PROTOCORE_TRUSTED_PROXY_MAX is small. Thus the table cases below use the configured bound, and not a fixed number.
 
 #include "server/security/forwarded_trust/forwarded_trust.h"
 #include "shared/ip/ip.h"
@@ -47,7 +47,7 @@ static embed_bool same(const protocore_ip *a, const protocore_ip *b)
     return IpV.ok;
 }
 
-// An empty table trusts nothing, so no header is ever believed. This is the fail-safe default: a
+// An empty table trusts nothing. Thus no header is ever believed. This is the fail-safe default: a
 // server with no proxy configured is a server behind no proxy.
 void test_an_empty_table_trusts_nothing(void)
 {
@@ -90,7 +90,7 @@ void test_a_cidr_covers_its_block_and_nothing_else(void)
     TEST_ASSERT_FALSE(ForwardedTrustV.ok);
 }
 
-// A bare address with no slash is a host route: exactly that address and no neighbour.
+// A bare address with no slash is a host route: exactly that address and no neighbor.
 void test_a_bare_address_is_a_host_route(void)
 {
     ForwardedTrustV.add_cidr_args.cidr = "192.0.2.10";
@@ -128,7 +128,7 @@ void test_a_v6_cidr_covers_only_v6(void)
     TEST_ASSERT_FALSE(ForwardedTrustV.ok);
 }
 
-// A /0 covers the whole family, which is what an operator writes to trust every upstream.
+// A /0 covers the whole family. An operator writes it to trust every upstream.
 void test_a_zero_prefix_covers_the_family(void)
 {
     ForwardedTrustV.add_cidr_args.cidr = "0.0.0.0/0";
@@ -148,8 +148,7 @@ void test_a_zero_prefix_covers_the_family(void)
     TEST_ASSERT_FALSE(ForwardedTrustV.ok); // still not the other family
 }
 
-// Malformed CIDR text is refused, and refusing it leaves the table trusting nothing rather than
-// half-adding a rule.
+// The call refuses malformed CIDR text. After the refusal the table trusts nothing, and has no half of a rule.
 void test_malformed_cidr_text_is_refused(void)
 {
     static const char *const BAD[] = {
@@ -179,7 +178,7 @@ void test_malformed_cidr_text_is_refused(void)
     TEST_ASSERT_FALSE(ForwardedTrustV.ok);
 }
 
-// The widest prefix each family allows is accepted, one wider is not.
+// The call accepts the widest prefix that each family allows, and refuses one wider.
 void test_the_prefix_width_bound_per_family(void)
 {
     const protocore_ip four = parsed("10.0.0.1");
@@ -218,8 +217,8 @@ void test_the_prefix_width_bound_per_family(void)
     TEST_ASSERT_FALSE(ForwardedTrustV.ok);
 }
 
-// The table is bounded: past its capacity an add is refused rather than overwriting a rule the
-// operator already installed.
+// The table has a bound. Past its capacity, the call refuses an add, and does not overwrite a rule that the operator
+// already installed.
 void test_the_table_is_bounded(void)
 {
     for (int i = 0; i < PROTOCORE_TRUSTED_PROXY_MAX; i++)
@@ -239,7 +238,7 @@ void test_the_table_is_bounded(void)
     ForwardedTrust.contains(protocore_forwarded_trust_span());
     TEST_ASSERT_FALSE(ForwardedTrustV.ok);
 
-    // the rules already installed are untouched
+    // the rules already installed do not change
     const protocore_ip first = protocore_ip_from_v4_octets(10, 0, 0, 1);
     ForwardedTrustV.contains_args.peer = &first;
     ForwardedTrust.contains(protocore_forwarded_trust_span());
@@ -266,8 +265,8 @@ void test_reset_empties_the_table(void)
     TEST_ASSERT_TRUE(ForwardedTrustV.ok); // room again
 }
 
-// RFC 7239 sec 8.1: the header is client-controlled. A peer outside every trusted CIDR is a client,
-// so whatever it claims is discarded and its own TCP address is what the server acts on.
+// RFC 7239 sec 8.1: the client controls the header. A peer outside every trusted CIDR is a client. Thus the server
+// discards whatever it claims, and acts on its own TCP address.
 void test_an_untrusted_peer_can_never_forge_a_client_address(void)
 {
     ForwardedTrustV.add_cidr_args.cidr = "10.0.0.0/8";
@@ -276,9 +275,9 @@ void test_an_untrusted_peer_can_never_forge_a_client_address(void)
 
     const protocore_ip attacker = parsed("203.0.113.9");
     static const char *const CLAIMS[] = {
-        "10.0.0.1",       // claiming to be the proxy itself
-        "127.0.0.1",      // claiming to be local
-        "198.51.100.7",   // claiming to be somebody else
+        "10.0.0.1",       // A claim to be the proxy itself.
+        "127.0.0.1",      // A claim to be local.
+        "198.51.100.7",   // A claim to be somebody else.
         "::1",            //
         "2001:db8::dead", //
     };
@@ -294,7 +293,7 @@ void test_an_untrusted_peer_can_never_forge_a_client_address(void)
     }
 }
 
-// A trusted upstream's forwarded client IS believed, for both families.
+// The server DOES believe the forwarded client of a trusted upstream, for both families.
 void test_a_trusted_upstream_is_believed(void)
 {
     ForwardedTrustV.add_cidr_args.cidr = "10.0.0.0/8";
@@ -320,10 +319,9 @@ void test_a_trusted_upstream_is_believed(void)
     TEST_ASSERT_TRUE(same(&want6, &out));
 }
 
-// A trusted upstream that sends no forwarded client, or one that cannot be parsed, falls back to
-// the proxy's own address rather than to nothing. RFC 7239 sec 6.3 defines the obfuscated node
-// identifier ("_hidden") a proxy may send instead of an address. That is not an address, so it
-// falls back too.
+// A trusted upstream that sends no forwarded client, or one that does not parse, falls back to the proxy's own address,
+// and not to nothing. RFC 7239 sec 6.3 defines the obfuscated node identifier ("_hidden"). A proxy may send it in place
+// of an address. That is not an address. Thus it falls back too.
 void test_a_trusted_upstream_with_no_usable_client_falls_back(void)
 {
     ForwardedTrustV.add_cidr_args.cidr = "10.0.0.0/8";
@@ -336,7 +334,7 @@ void test_a_trusted_upstream_with_no_usable_client_falls_back(void)
         "",                 // an empty value
         "_hidden",          // RFC 7239 sec 6.3 obfuscated identifier
         "unknown",          // RFC 7239 sec 6.3 unknown identifier
-        "0.0.0.0",          // unspecified, so it names no client
+        "0.0.0.0",          // unspecified. Thus it names no client
         "::",               //
         "garbage",          //
         "1.2.3",            // truncated dotted quad
@@ -355,8 +353,8 @@ void test_a_trusted_upstream_with_no_usable_client_falls_back(void)
     }
 }
 
-// The destination is always written, whatever the outcome, so a caller that ignores the return
-// value still acts on a real address rather than on whatever the buffer held.
+// The call always writes the destination, whatever the outcome. Thus a caller that ignores the return value still acts
+// on a real address, and not on old bytes in the buffer.
 void test_the_destination_is_always_written(void)
 {
     ForwardedTrustV.add_cidr_args.cidr = "10.0.0.0/8";
@@ -395,11 +393,11 @@ void test_the_destination_is_always_written(void)
     ForwardedTrustV.effective_ip_args.fwd_ip_str = "198.51.100.4";
     ForwardedTrustV.effective_ip_args.out = NULL;
     ForwardedTrust.effective_ip(protocore_forwarded_trust_span());
-    // a null destination is refused rather than written through
+    // the call refuses a null destination, and does not write through it
     TEST_ASSERT_FALSE(ForwardedTrustV.ok);
 }
 
-// Several upstream networks can be trusted at once, and a peer in any of them is trusted.
+// The table can trust several upstream networks at once, and it trusts a peer in any of them.
 void test_several_upstreams_are_all_trusted(void)
 {
     TEST_ASSERT_TRUE(PROTOCORE_TRUSTED_PROXY_MAX >= 2);

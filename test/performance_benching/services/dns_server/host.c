@@ -1,26 +1,28 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the authoritative DNS server (RFC 1035): DnsServer.build_response() parses
-// an A/IN query and appends the compressed A answer (or NXDOMAIN on a miss). Pure (no clock, no socket), so
-// it links standalone; the device UDP binding is compiled out on host. The device figure comes from the rig
-// /bench op; this host ns/op + MB/s is a relative baseline. Build + run:
+// Host-side microbenchmark for the authoritative DNS server (RFC 1035). The call DnsServer.build_response() parses an
+// A/IN query, and appends the compressed A answer (or NXDOMAIN on a miss). Pure (no clock, no socket). Thus it links
+// standalone; the host build has no device UDP binding. The device figure comes from the rig /bench op; this host
+// ns/op + MB/s is a relative baseline. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_DNS_SERVER=1 test/performance_benching/services/dns_server/host.c
-//   src/network_drivers/network/dns/dns_server.c src/network_drivers/network/dns/dns_wire.c
+//   src/network_drivers/application/dns/dns_server.c src/network_drivers/application/dns/dns_wire.c
 //   src/network_drivers/transport/udp.c src/network_drivers/transport/udp/udp_listener.c
 //   src/network_drivers/transport/udp/udp_client.c src/network_drivers/transport/net_addr.c
 //   src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c src/shared/ip/ip.c -o /tmp/bd &&
 //   /tmp/bd
+// ```
 
 #define PROTOCORE_ENABLE_DNS_SERVER 1
-#include "network_drivers/network/dns/dns_server/dns_server.h"
+#include "network_drivers/application/dns/dns_server/dns_server.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
-// Always resolves, so build_response takes the A-answer path (the heaviest).
+// Always resolves. Thus build_response takes the A-answer path (the heaviest).
 static uint32_t resolve_hit(const char *name)
 {
     (void)name;

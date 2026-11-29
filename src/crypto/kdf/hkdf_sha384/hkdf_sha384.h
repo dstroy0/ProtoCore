@@ -6,9 +6,9 @@
  * @brief HKDF-SHA384 (RFC 5869) and TLS 1.3 HKDF-Expand-Label (RFC 8446 sec 7.1).
  *
  * The SHA-384 instantiation of the same two constructions crypto/kdf/hkdf.h runs on SHA-256. RFC 8446
- * sec 7.1 keys the whole schedule off the cipher suite's hash, so the SHA-384 suites
+ * sec 7.1 keys the whole schedule off the cipher suite's hash. Thus the SHA-384 suites
  * (TLS_AES_256_GCM_SHA384) need every Extract, Expand and Expand-Label at a 48-octet block. A thin
- * layer over the @ref HmacSha384Ns entries rather than a second HMAC.
+ * layer over the @ref HmacSha384Ns entries and not a second HMAC.
  *
  * Pure, zero heap, host-tested against the RFC 5869 construction re-run at SHA-384's width.
  *
@@ -81,8 +81,8 @@ typedef struct
  * @brief HKDF-SHA384 (RFC 5869) and HKDF-Expand-Label (RFC 8446 sec 7.1).
  *
  * A caller sets the members a call takes, invokes it through ::HkdfSha384 with the bytes it runs out of, and
- * reads the outcome off the same handle. How those bytes are carved is this module's and is never named
- * here.
+ * reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never names
+ * it.
  *
  * @code{.c}
  *   HkdfSha384.extract_args.salt = derived;
@@ -122,9 +122,9 @@ typedef struct
  * block counter has no encoding: out is zeroed and @ref HkdfSha384Vars::ok comes back false.
  *
  * @c work is PROTOCORE_HKDF_SHA384_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the
- * call, so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
- * it, holds it, releases it, nor wipes it. The borrow carries the PRK and the T(i) block, so two derivations in flight
- * are two borrows and never collide.
+ * call. Thus nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
+ * it, holds it, releases it, nor wipes it. The borrow carries the PRK and the T(i) block. Thus two derivations in
+ * flight are two borrows and never collide.
  *
  * No storage member and no context: a caller sets operands and reads @ref HkdfSha384Vars::ok, and that is all
  * the surface there is.
@@ -150,17 +150,17 @@ typedef struct
     void (*const expand_label_ctx)(uint8_t *work);
 } HkdfSha384Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in HkdfSha384V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in HkdfSha384V, or a region of the borrow at a fixed offset.
 void protocore_hkdf_sha384_extract(uint8_t *work);
 void protocore_hkdf_sha384_expand(uint8_t *work);
 void protocore_hkdf_sha384_expand_label(uint8_t *work);
 void protocore_hkdf_sha384_expand_label_ctx(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `HkdfSha384.extract(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `HkdfSha384.extract(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const HkdfSha384Ns HkdfSha384 __attribute__((unused)) = {
     .extract = protocore_hkdf_sha384_extract,
     .expand = protocore_hkdf_sha384_expand,

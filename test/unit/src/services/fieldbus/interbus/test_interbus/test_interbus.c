@@ -4,15 +4,19 @@
 // Host tests for the INTERBUS summation-frame codec (services/fieldbus/interbus/interbus.h).
 //
 // The FCS is CRC-16/CCITT-FALSE, cataloged by the CRC RevEng catalogue as CRC-16/IBM-3740:
+//
+// ```
 //   width=16 poly=0x1021 init=0xffff refin=false refout=false xorout=0x0000
 //   check=0x29b1 residue=0x0000
+// ```
+//
 // test_published_check_value pins the catalogue's own check value, the CRC of the ASCII string
-// "123456789", so a wrong polynomial, a wrong seed or an accidental reflection is caught by one
+// "123456789". Thus a wrong polynomial, a wrong seed or an accidental reflection is caught by one
 // assertion. The frame cases then lean on the published residue: with xorout 0 and the FCS
 // appended big-endian, the CRC over a whole valid frame is zero, whatever the frame carries.
 
 #include "services/fieldbus/interbus/interbus.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -48,7 +52,10 @@ void test_loopback_word(void)
 
 // A frame is loopback(2) + device words(2 each, big-endian) + FCS(2), and the FCS covers the
 // loopback and the words. Two device slices of one word each:
+//
+// ```
 //   FF FF | 12 34 | 56 78 | FCS
+// ```
 void test_frame_layout(void)
 {
     static const uint16_t WORDS[2] = {0x1234, 0x5678};
@@ -126,7 +133,7 @@ void test_round_trip(void)
 
         uint16_t got[8];
         size_t count = 0;
-        memset(got, 0, sizeof(got));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
         InterbusV.parse_args.frame = frame;
         InterbusV.parse_args.len = len;
         InterbusV.parse_args.out_words = got;
@@ -142,7 +149,7 @@ void test_round_trip(void)
     }
 }
 
-// A single-bit change anywhere in the frame breaks the FCS, so the ring rejects it. This is the
+// A single-bit change anywhere in the frame breaks the FCS. Thus the ring rejects it. This is the
 // property a CRC-16 buys over a parity byte.
 void test_single_bit_corruption_is_refused(void)
 {
@@ -160,7 +167,7 @@ void test_single_bit_corruption_is_refused(void)
         for (int bit = 0; bit < 8; bit += 3) // bits 0, 3, 6 of every octet
         {
             uint8_t bad[16];
-            memcpy(bad, frame, len);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
             bad[i] ^= (uint8_t)(1u << bit);
             uint16_t got[4];
             size_t count = 0;
@@ -276,7 +283,7 @@ void test_parse_refuses_malformed_lengths(void)
     TEST_ASSERT_FALSE(InterbusV.ok);
 }
 
-// A buffer that cannot hold the whole frame yields 0 rather than a frame with no FCS.
+// A buffer that cannot hold the whole frame yields 0 and not a frame with no FCS.
 void test_build_refuses_a_short_buffer(void)
 {
     static const uint16_t WORDS[2] = {0x1234, 0x5678};

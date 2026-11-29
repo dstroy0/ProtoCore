@@ -5,19 +5,19 @@
  * @file filesystem.c
  * @brief The filesystem accessor: root ownership, path resolution, and dispatch to the mount.
  *
- * Two path buffers: rename holds a source and a destination at once, every other operation
- * resolves, dispatches, and is done with its buffer before it returns.
+ * Two path buffers. A rename holds a source and a destination at once. Every other operation resolves, dispatches, and
+ * finishes with its buffer before it returns.
  */
 
 #include "server/storage/filesystem/filesystem.h"
 #include "cellularum_laboro/cellularum_laboro.h" // str: the bounded-run walks
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
                                        // strncmp (root-name match), memcpy
 #include "server/storage/mnt/mnt.h"    // Mnt.active: the filesystem every call works through
 
-// One bound root. The prefix is a copy, not the caller's pointer, and always ends '/', so the join
-// concatenates `root` and `dir` without adding a separator.
+// One bound root. The prefix is a copy, and not the pointer of the caller. It always ends with '/'. Thus the join
+// concatenates `root` and `dir`, and adds no separator.
 typedef struct
 {
     char name[PROTOCORE_FS_ROOT_NAME_MAX];    ///< what a service asked for, e.g. "mnt/scp".
@@ -30,35 +30,35 @@ typedef struct
     uint8_t count;
     char path[2][PROTOCORE_FILESYSTEM_PATH_MAX];
 
-    // The tree walks' path (protocore_fs_remove / protocore_fs_copy), plus the destination a copy writes to. One
-    // buffer each, not one per level: the path is the stack. Descending appends "/child", ascending
-    // truncates at the last separator, and readdir writes the entry's own name at the append point.
+    // The path of the tree walks (protocore_fs_remove / protocore_fs_copy), plus the destination of a copy. One buffer
+    // each, and not one per level, because the path is the stack. A step down appends "/child", and a step up truncates
+    // at the last separator. The call readdir writes the own name of the entry at the append point.
     char walk[PROTOCORE_FILESYSTEM_PATH_MAX];
     char dwalk[PROTOCORE_FILESYSTEM_PATH_MAX];
 
-    // Where each level resumes. Remove re-opens and takes the first survivor every pass, so its
-    // cursor cannot be invalidated by its own removals. Copy does not consume what it reads, so it
-    // re-opens and skips to where it left off.
+    // The resume point of each level. Remove opens again, and takes the first survivor on every pass. Thus its own
+    // removals cannot make its cursor invalid. Copy does not consume what it reads. Thus it opens again, and skips to
+    // its last place.
     uint16_t idx[PROTOCORE_FS_MAX_DEPTH + 2];
 
-    // One storage block. The copy transfers whole blocks, so the store never read-modify-writes a
+    // One storage block. The copy transfers whole blocks. Thus the store never read-modify-writes a
     // partial one (see PROTOCORE_FS_BLOCK).
     uint8_t block[PROTOCORE_FS_BLOCK];
 
     uint32_t status; ///< sticky reasons operations failed (see the status block in filesystem.h).
 } FilesystemCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define FILESYSTEM_OFF_CTX 0u
 static_assert(FILESYSTEM_OFF_CTX + sizeof(FilesystemCtx) <= PROTOCORE_FILESYSTEM_BORROW,
               "PROTOCORE_FILESYSTEM_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     FILESYSTEM_OFF_CTX % _Alignof(FilesystemCtx) == 0,
     "FILESYSTEM_OFF_CTX is not a multiple of alignof(FilesystemCtx) - FILESYSTEM_CTX() would return a misaligned "
@@ -80,18 +80,23 @@ typedef struct
 } FilesystemOwnCtx;
 static FilesystemOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(filesystem_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FILESYSTEM_BORROW));
+LocusCarcerum(filesystem_span_site, MMGR_MINIMUM_SECURITY(filesystem_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_filesystem_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_FILESYSTEM_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&filesystem_span_site.filesystem_span_cells,
+                                                             PROTOCORE_FILESYSTEM_BORROW);
     }
     return s_own.span;
 }
 
-// The mounted store, or NULL. A filesystem with no store behind it is a legitimate configuration,
-// so the absence is recorded in the status mask rather than returned as a bare false.
+// The mounted store, or NULL. A filesystem with no store behind it is a legitimate configuration. Thus the code records
+// the absence in the status mask, and does not return a bare false.
 static const protocore_mnt_backend *store(uint8_t *work)
 {
     Mnt.active(work);
@@ -104,12 +109,12 @@ static const protocore_mnt_backend *store(uint8_t *work)
 }
 
 // Descend @p path (length @p len) into @p child in place: append the separator and the name.
-// @return the new length, or 0 if it would not fit - which stops the walk rather than truncating a
+// @return the new length, or 0 if it would not fit - which stops the walk and not truncating a
 // name into a different file's.
 static size_t walk_push(char *path, size_t len, const char *child)
 {
     size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = child, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
-    // The root already IS the separator, so it is the one path that does not get another.
+    // The root already IS the separator. Thus it is the only path that does not get another.
     embed_bool need_sep = !(len == 1 && path[0] == '/');
     if (len + (need_sep ? 1 : 0) + n + 1 > PROTOCORE_FILESYSTEM_PATH_MAX)
     {
@@ -125,14 +130,14 @@ static size_t walk_push(char *path, size_t len, const char *child)
     return len;
 }
 
-// Ascend one level in place: cut at the separator this level was appended at. @return the new length.
+// Go up one level in place: cut at the separator of the append of this level. @return the new length.
 static size_t walk_pop(char *path, size_t len)
 {
     while (len > 1 && path[len - 1] != '/')
     {
         len--;
     }
-    if (len > 1) // drop the separator itself, unless what is left is the root
+    if (len > 1) // drop the separator itself, unless the rest is the root
     {
         len--;
     }
@@ -140,9 +145,8 @@ static size_t walk_pop(char *path, size_t len)
     return len;
 }
 
-// Resolve a request against @p root into buffer @p slot. Returns NULL on a bad root, traversal,
-// or overflow, which is what makes every operation below a single null test instead of an
-// error-code ladder.
+// Resolve a request against @p root into buffer @p slot. Returns NULL on a bad root, traversal, or overflow. Thus every
+// operation below is a single null test, and not an error-code ladder.
 static const char *resolve_into(uint8_t *work, int slot, int root, const char *dir, const char *name)
 {
     if (root < 0 || root >= (int)FILESYSTEM_CTX(work)->count || dir == NULL || name == NULL)
@@ -150,8 +154,8 @@ static const char *resolve_into(uint8_t *work, int slot, int root, const char *d
         FILESYSTEM_CTX(work)->status |= PROTOCORE_FS_BAD_ROOT;
         return NULL;
     }
-    // protocore_fs_resolve separates the two ways a path can be rejected. The mask keeps them separate for
-    // the caller instead of flattening both into the same NULL.
+    // protocore_fs_resolve separates the two causes of a path rejection. The mask keeps them separate for the caller.
+    // It does not flatten both into the same NULL.
     int rc = protocore_fs_resolve(FILESYSTEM_CTX(work)->root[root].path, dir, name, FILESYSTEM_CTX(work)->path[slot],
                                   PROTOCORE_FILESYSTEM_PATH_MAX);
     if (rc != 0)
@@ -176,7 +180,7 @@ static void fs_present(const uint8_t *work)
 {
     (void)work;
 
-    // Asked of the mount directly, not of the mask: the mask says what failed, this says what is
+    // The question goes to the mount directly, and not to the mask. The mask says what failed, and this says what is
     // true now. A hotswap can attach a store between the two.
     Mnt.active(work);
     Fs.ok = MntV.backend != NULL;
@@ -188,9 +192,8 @@ static void fs_begin(uint8_t *work)
 
     const char *want = (name == NULL || name[0] == '\0') ? "/" : name;
 
-    // Binding a name already bound hands back the same root. Two services naming the same storage
-    // is an arrangement the application is entitled to make. It must not cost a second root or
-    // give them two views of one thing.
+    // A bind of a name already bound gives back the same root. Two services can name the same storage, and the
+    // application can make that arrangement. It must not cost a second root, or give them two views of one store.
     for (uint8_t i = 0; i < FILESYSTEM_CTX(work)->count; i++)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = FILESYSTEM_CTX(work)->root[i].name, .other = want,
@@ -208,7 +211,7 @@ static void fs_begin(uint8_t *work)
 
     FsRoot *r = &FILESYSTEM_CTX(work)->root[FILESYSTEM_CTX(work)->count];
 
-    // One byte of the capacity is held back for the separator below, so appending cannot overrun.
+    // The code keeps one byte of the capacity for the separator below. Thus an append cannot overrun.
     size_t n = EMBED_CALL(numer.build, NumerosCfg, .out = r->path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX - 1,
                           .spec = FILESYSTEM_ROOT, .vals = (const mmgr_fval[]){MMGR_VSTR(want)}, .nvals = 1);
     if (n == 0) // a root that does not fit - refused, not truncated into another directory
@@ -216,16 +219,16 @@ static void fs_begin(uint8_t *work)
         Fs.i32 = -1;
         return;
     }
-    if (r->path[n - 1] != '/') // the engine returned the length, so the last byte is an index
+    if (r->path[n - 1] != '/') // the engine returned the length. Thus the last byte is an index
     {
-        r->path[n] = '/';      // the separator the join relies on, added once here rather than
+        r->path[n] = '/';      // the separator the join relies on, added once here and not
         r->path[n + 1] = '\0'; // tested on every resolve
     }
     if (EMBED_CALL(numer.build, NumerosCfg, .out = r->name, .cap = PROTOCORE_FS_ROOT_NAME_MAX, .spec = FILESYSTEM_ROOT,
                    .vals = (const mmgr_fval[]){MMGR_VSTR(want)}, .nvals = 1) == 0)
     {
         Fs.i32 = -1;
-        return; // a name too long to record is a name that could not be matched again
+        return; // a name too long to record cannot match again
     }
 
     int id = (int)FILESYSTEM_CTX(work)->count;
@@ -363,12 +366,13 @@ static void fs_remove(uint8_t *work)
         return;
     }
 
-    // A root is what this file is rooted AT, never a resource inside it, so it is not the walk's to
-    // delete. This is the layer that can say so: mnt is blind to what a path means and a caller
-    // only knows the path it asked for, while the root table lives here. Without it the walk below
-    // empties the whole mount - WebDAV's COPY clears an existing destination before writing, and a
-    // Destination resolving here (a mount with an empty fs_root, target "/") turned that into
-    // "remove everything", after which the copy failed and answered 409 over an emptied volume.
+    // A root is the anchor of this file, and never a resource inside it. Thus the walk must not delete it. This layer
+    // can enforce that. mnt does not know the sense of a path, and a caller knows only the path that it asked for. The
+    // root table is here.
+    //
+    // Without this rule, the walk below empties the whole mount. The COPY of WebDAV clears a current destination before
+    // the write. A Destination that resolves here (a mount with an empty fs_root, target "/") then means "remove all".
+    // The copy then fails, and answers 409 over an empty volume.
     const char *rp = FILESYSTEM_CTX(work)->root[root].path;
     size_t rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rp, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
     size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
@@ -387,9 +391,8 @@ static void fs_remove(uint8_t *work)
         return;
     }
 
-    // One stat decides which of the two this is. A plain file is the one call it always was; a
-    // directory takes the walk below, which is what makes "delete this" mean the same thing to every
-    // caller instead of each protocol carrying its own tree logic.
+    // One stat decides which of the two this is. A plain file is a single call. A directory takes the walk below. Thus
+    // "delete this" means the same thing to every caller. No protocol carries its own tree logic.
     protocore_mnt_stat st;
     if (!b->stat(p, &st))
     {
@@ -402,10 +405,10 @@ static void fs_remove(uint8_t *work)
         return;
     }
 
-    // The walk. FILESYSTEM_CTX(work)->walk is the current level's path and the stack both: descending appends the
-    // child, finishing a level truncates back. Each pass re-opens the current level and takes its
-    // first surviving entry, so the cursor is never carried across a removal that would invalidate
-    // it - whatever the previous pass removed is already gone when the next open happens.
+    // The walk. FILESYSTEM_CTX(work)->walk is both the path of the current level and the stack. A step down appends the
+    // child, and the end of a level truncates back. Each pass opens the current level again, and takes its first entry
+    // that survives. Thus the cursor never lasts across a removal that makes it invalid. The removals of the previous
+    // pass are already done when the next open occurs.
     size_t len =
         EMBED_CALL(numer.build, NumerosCfg, .out = FILESYSTEM_CTX(work)->walk, .cap = PROTOCORE_FILESYSTEM_PATH_MAX,
                    .spec = FILESYSTEM_ROOT, .vals = (const mmgr_fval[]){MMGR_VSTR(p)}, .nvals = 1);
@@ -424,8 +427,8 @@ static void fs_remove(uint8_t *work)
             Fs.ok = EMBED_FALSE;
             return;
         }
-        // The entry's name is read straight onto the end of the path, one byte past the separator,
-        // so a matched child is already a full path and an empty directory costs no assembly.
+        // The code reads the name of the entry directly onto the end of the path, one byte after the separator. Thus a
+        // matched child is already a full path, and an empty directory costs no assembly.
         embed_bool sep = !(len == 1 && FILESYSTEM_CTX(work)->walk[0] == '/');
         size_t at = len + (sep ? 1 : 0);
         protocore_mnt_stat cst;
@@ -452,7 +455,7 @@ static void fs_remove(uint8_t *work)
         }
         if (sep)
         {
-            FILESYSTEM_CTX(work)->walk[len] = '/'; // commit the separator the name was written past
+            FILESYSTEM_CTX(work)->walk[len] = '/'; // commit the separator before the written name
         }
 
         if (!cst.is_dir)
@@ -469,7 +472,7 @@ static void fs_remove(uint8_t *work)
         if (lvl + 1 > PROTOCORE_FS_MAX_DEPTH)
         {
             Fs.ok = EMBED_FALSE;
-            return; // refuse a pathologically deep tree rather than walk forever
+            return; // refuse a pathologically deep tree and not walk forever
         }
         len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = FILESYSTEM_CTX(work)->walk,
                          .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
@@ -487,7 +490,7 @@ static void fs_rename(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work);
     const char *fp = resolve_into(work, 0, root, from_dir, from_name);
-    const char *tp = resolve_into(work, 1, root, to_dir, to_name); // the one op needing both paths live at once
+    const char *tp = resolve_into(work, 1, root, to_dir, to_name); // the only op that needs both paths live at once
     if (b == NULL || fp == NULL || tp == NULL)
     {
         Fs.ok = EMBED_FALSE;
@@ -577,11 +580,10 @@ static void fs_copy(uint8_t *work)
     }
     FILESYSTEM_CTX(work)->idx[0] = 0;
 
-    // The same walk as protocore_fs_remove, on two paths pushed and popped in lockstep, with one
-    // difference: a copy does not consume what it reads, so re-opening and taking the first entry
-    // would repeat that entry forever. Each level records the child it left off at and skips forward
-    // to it, which stays correct even when a store invalidates an open cursor across the writes the
-    // copy makes into the destination.
+    // The same walk as protocore_fs_remove, on two paths pushed and popped in step, with one difference. A copy does
+    // not consume what it reads. Thus a new open and a take of the first entry repeat that entry forever. Each level
+    // records its last child, and skips forward to it. That stays correct, also when a store makes an open cursor
+    // invalid across the writes of the copy into the destination.
     int lvl = 0;
     for (;;)
     {
@@ -591,8 +593,8 @@ static void fs_copy(uint8_t *work)
             Fs.ok = EMBED_FALSE;
             return;
         }
-        // The name is read onto the end of the source path. The destination takes the same name
-        // through walk_push once the entry is known to exist.
+        // The code reads the name onto the end of the source path. The destination takes the same name through
+        // walk_push, after the code knows that the entry exists.
         embed_bool sep = !(slen == 1 && FILESYSTEM_CTX(work)->walk[0] == '/');
         size_t at = slen + (sep ? 1 : 0);
         protocore_mnt_stat cst;
@@ -628,7 +630,7 @@ static void fs_copy(uint8_t *work)
         size_t ndlen = walk_push(FILESYSTEM_CTX(work)->dwalk, dlen, FILESYSTEM_CTX(work)->walk + at);
         if (sep)
         {
-            FILESYSTEM_CTX(work)->walk[slen] = '/'; // commit the separator the name was written past
+            FILESYSTEM_CTX(work)->walk[slen] = '/'; // commit the separator before the written name
         }
         if (ndlen == 0)
         {
@@ -803,9 +805,8 @@ static void fs_write_file(uint8_t *work)
     b->close(h);
     if (total != n)
     {
-        // The store took some of it and stopped. That is the other half of "exhausted": the same bit
-        // a caller tests for "there is nowhere to put this", whether the cause is no store at all or
-        // a store with no room left.
+        // The store took some of it, and stopped. That is the other half of "exhausted". A caller tests the same bit
+        // for "there is no place to put this". The cause can be no store, or a store with no free room.
         FILESYSTEM_CTX(work)->status |= PROTOCORE_FS_STORAGE_EXHAUSTED;
         Fs.ok = EMBED_FALSE;
         return;
@@ -813,7 +814,7 @@ static void fs_write_file(uint8_t *work)
     Fs.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 FilesystemNs Fs = {.status = fs_status,
                    .clear = fs_clear,
                    .present = fs_present,

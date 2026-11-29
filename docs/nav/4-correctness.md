@@ -1,6 +1,6 @@
 # Correctness and security
 
-How the claims are checked, and by what.
+What checks each claim, and how.
 
 - @subpage md_docs_2RFC "RFC compliance"
 - @subpage md_docs_2AUDIT "Standards conformance audit"

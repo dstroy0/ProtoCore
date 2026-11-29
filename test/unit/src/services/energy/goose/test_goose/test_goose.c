@@ -3,7 +3,7 @@
 //
 // Host tests for the IEC 61850 GOOSE publisher / subscriber codec (services/energy/goose/goose.h).
 //
-// GOOSE carries protection trips, so the encoding has to be exact rather than merely self-consistent.
+// GOOSE carries protection trips. Thus the encoding has to be exact and not merely self-consistent.
 // The load-bearing case is test_pdu_is_ber_encoded_in_tag_order: every octet it asserts is derived
 // from ITU-T X.690 - sec 8.1.3.4 short-form definite length, sec 8.3.2 minimal two's-complement
 // INTEGER contents, sec 11.1 BOOLEAN TRUE as 0xFF - laid over the IECGoosePdu context tags 0x61,
@@ -15,7 +15,9 @@
 // destination range reserved for GOOSE.
 
 #include "services/energy/goose/goose.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -53,7 +55,7 @@ static protocore_goose sample(void)
 // two's complement, and every BOOLEAN is one octet.
 //
 //   80 01 41            gocbRef "A"
-//   81 02 03 E8         timeAllowedToLive 1000 = 0x03E8 (0x03 has no sign bit, so no 0x00 pad)
+//   81 02 03 E8         timeAllowedToLive 1000 = 0x03E8 (0x03 has no sign bit. Thus no 0x00 pad)
 //   82 01 42            datSet "B"
 //   83 01 43            goID "C"
 //   84 08 00 x8         t, the 8-octet UtcTime
@@ -64,7 +66,7 @@ static protocore_goose sample(void)
 //   89 01 00            ndsCom FALSE
 //   8A 01 00            numDatSetEntries 0
 //   AB 02 83 00         allData
-//   ------------------- 3+4+3+3+10+3+3+3+3+3+3+4 = 45 content octets, so the wrapper is 61 2D
+//   ------------------- 3+4+3+3+10+3+3+3+3+3+3+4 = 45 content octets. Thus the wrapper is 61 2D
 void test_pdu_is_ber_encoded_in_tag_order(void)
 {
     static const uint8_t WANT[] = {
@@ -107,7 +109,7 @@ void test_boolean_true_is_all_ones(void)
     TEST_ASSERT_EQUAL_HEX8(0xFFu, out[39]);
 }
 
-// X.690 sec 8.3.2: an INTEGER's contents are the minimal number of two's-complement octets, so a
+// X.690 sec 8.3.2: an INTEGER's contents are the minimal number of two's-complement octets. Thus a
 // value whose top octet has the sign bit set takes a leading 0x00 to stay positive.
 void test_integer_contents_are_minimal_and_positive(void)
 {
@@ -120,7 +122,7 @@ void test_integer_contents_are_minimal_and_positive(void)
     size_t n = protocore_goose_pdu(&g, out, sizeof(out));
     TEST_ASSERT_TRUE(n > 0u);
 
-    // stNum 0 is one 0x00 octet, not an empty one.
+    // stNum 0 is one 0x00 octet, and not an empty content.
     TEST_ASSERT_EQUAL_HEX8(0x85u, out[25]);
     TEST_ASSERT_EQUAL_HEX8(0x01u, out[26]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, out[27]);
@@ -148,12 +150,12 @@ void test_long_form_length_boundary(void)
     uint8_t big[200];
     uint8_t out[512];
     protocore_goose g = sample();
-    memset(big, 0x5A, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x5A), .bytes = (sizeof(big)));
     g.all_data = big;
     g.all_data_len = sizeof(big);
 
-    // The allData TLV is 1 tag + 2 length octets + 200 = 203; the other eleven fields are 41 octets,
-    // so the content is 244 and the wrapper becomes 61 81 F4.
+    // The allData TLV is 1 tag + 2 length octets + 200 = 203; the other eleven fields are 41 octets. Thus the content
+    // is 244 and the wrapper becomes 61 81 F4.
     size_t n = protocore_goose_pdu(&g, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(247u, n);
     TEST_ASSERT_EQUAL_HEX8(0x61u, out[0]);
@@ -229,11 +231,11 @@ void test_publish_subscribe_round_trip(void)
     TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, n, &rx));
 
     TEST_ASSERT_EQUAL_HEX16(0x1234u, rx.appid);
-    TEST_ASSERT_EQUAL_UINT(strlen(g.gocb_ref), rx.gocb_ref_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g.gocb_ref), .cap = MMGR_CARCER_MAX), rx.gocb_ref_len);
     TEST_ASSERT_EQUAL_MEMORY(g.gocb_ref, rx.gocb_ref, rx.gocb_ref_len);
-    TEST_ASSERT_EQUAL_UINT(strlen(g.dat_set), rx.dat_set_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g.dat_set), .cap = MMGR_CARCER_MAX), rx.dat_set_len);
     TEST_ASSERT_EQUAL_MEMORY(g.dat_set, rx.dat_set, rx.dat_set_len);
-    TEST_ASSERT_EQUAL_UINT(strlen(g.go_id), rx.go_id_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g.go_id), .cap = MMGR_CARCER_MAX), rx.go_id_len);
     TEST_ASSERT_EQUAL_MEMORY(g.go_id, rx.go_id, rx.go_id_len);
     TEST_ASSERT_NOT_NULL(rx.t);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(UTC, rx.t, 8);
@@ -247,12 +249,12 @@ void test_publish_subscribe_round_trip(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(ALL_DATA), rx.all_data_len);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ALL_DATA, rx.all_data, sizeof(ALL_DATA));
 
-    // The decoded strings and blobs point into the caller's frame, not into a copy.
+    // The decoded strings and blobs point into the frame of the caller, and not into a copy.
     TEST_ASSERT_TRUE(rx.gocb_ref > (const char *)frame);
     TEST_ASSERT_TRUE(rx.gocb_ref < (const char *)frame + n);
 }
 
-// An unknown or future PDU tag is stepped over, so a publisher that adds a field does not stop an
+// An unknown or future PDU tag is stepped over. Thus a publisher that adds a field does not stop an
 // existing subscriber from reading the ones it knows.
 void test_unknown_pdu_tags_are_skipped(void)
 {
@@ -275,11 +277,11 @@ void test_unknown_pdu_tags_are_skipped(void)
     TEST_ASSERT_EQUAL_UINT(1u, rx.gocb_ref_len);
     TEST_ASSERT_EQUAL_MEMORY("A", rx.gocb_ref, 1);
     TEST_ASSERT_EQUAL_UINT32(7u, rx.st_num);
-    TEST_ASSERT_NULL(rx.dat_set); // absent stays absent rather than picking up the unknown field
+    TEST_ASSERT_NULL(rx.dat_set); // absent stays absent and not picking up the unknown field
     TEST_ASSERT_NULL(rx.all_data);
 }
 
-// A frame that is not GOOSE, or whose BER is truncated, is refused rather than half-decoded.
+// A frame that is not GOOSE, or whose BER is truncated, is refused and not half-decoded.
 void test_parse_rejects_a_frame_that_is_not_a_valid_goose_apdu(void)
 {
     static const uint8_t DST[6] = {0x01, 0x0C, 0xCD, 0x01, 0x00, 0x01};
@@ -333,7 +335,7 @@ void test_build_refuses_an_undersized_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_frame(MAC, NULL, 1u, &g, out, sizeof(out)));
 }
 
-// A null string field encodes as a zero-length one rather than dereferencing, and a null UtcTime
+// A null string field encodes as a zero-length one and not dereferencing, and a null UtcTime
 // publishes eight zero octets so the field width never changes.
 void test_absent_optional_fields_encode_as_empty(void)
 {
@@ -348,7 +350,7 @@ void test_absent_optional_fields_encode_as_empty(void)
 
     size_t n = protocore_goose_pdu(&g, out, sizeof(out));
     // Content: 2+2+2 (three empty strings) + 4 (ttl 1000) + 10 (t) + 3+3+3+3 (stNum, sqNum, confRev,
-    // numDatSetEntries) + 3+3 (two booleans) + 2 (empty allData) = 40, so the wrapper is 61 28.
+    // numDatSetEntries) + 3+3 (two booleans) + 2 (empty allData) = 40. Thus the wrapper is 61 28.
     TEST_ASSERT_EQUAL_UINT(42u, n);
     TEST_ASSERT_EQUAL_HEX8(0x61u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(40u, out[1]);

@@ -28,9 +28,9 @@ EMBED_BEGIN_DECLS
  * the C++ translation units.
  *
  * @c work is PROTOCORE_CHACHA20_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the
- * call, so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
- * it, holds it, releases it, nor wipes it. The borrow IS the working state, so two keystreams in flight are two borrows
- * and never collide.
+ * call. Thus nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
+ * it, holds it, releases it, nor wipes it. The borrow IS the working state. Thus two keystreams in flight are two
+ * borrows and never collide.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -42,7 +42,7 @@ EMBED_BEGIN_DECLS
 /** @brief ChaCha20 keystream block length in bytes. */
 #define PROTOCORE_CHACHA20_BLOCK_LEN 64
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*xor_)(uint8_t *, const uint8_t *, const uint8_t *, uint64_t, const uint8_t *, uint8_t *, size_t);
@@ -52,7 +52,7 @@ PROTOCORE_NS_LAYOUT(Chacha20Ns, xor_, block_ietf);
 
 /**
  * @brief XOR the OpenSSH-layout keystream over in into out.
- * @param work PROTOCORE_CHACHA20_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_CHACHA20_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param key PROTOCORE_CHACHA20_KEY_LEN bytes
  * @param iv 8-byte nonce; OpenSSH uses the packet sequence number, big-endian
  * @param counter initial 64-bit block counter, stepping once per 64-byte block
@@ -65,7 +65,7 @@ embed_bool protocore_chacha20_xor_(uint8_t *work, const uint8_t *key, const uint
                                    const uint8_t *in, uint8_t *out, size_t len);
 /**
  * @brief One 64-byte keystream block in the RFC 8439 layout.
- * @param work PROTOCORE_CHACHA20_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_CHACHA20_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param key PROTOCORE_CHACHA20_KEY_LEN bytes
  * @param counter 32-bit block counter, state word 12
  * @param nonce 12-byte nonce, state words 13-15

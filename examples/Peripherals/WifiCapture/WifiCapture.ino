@@ -1,6 +1,6 @@
 // WifiCapture - capture 802.11 frames on Wi-Fi and forward them out Ethernet.
 //
-// A wireless tap: put the radio in promiscuous mode (services/radio/promisc), and hand every captured
+// A wireless tap: put the radio in promiscuous mode (network_drivers/datalink/promisc), and hand every captured
 // frame to the forwarding plane (network_drivers/network/forward), which bridges it to the Ethernet interface.
 // The Ethernet egress here streams each frame as a libpcap record over UDP to a wired collector
 // (run `tcpdump -i any -w -` style capture, or a tiny socket that writes a .pcap Wireshark opens
@@ -9,16 +9,20 @@
 // Data path:  Wi-Fi radio --protocore_promisc_begin--> sink --protocore_forward_ingress--> ETH send cb --UDP--> collector
 //
 // Build flags (whole build), Ethernet tuned here for a LAN8720 board:
+//
+// ```
 //   PROTOCORE_ENABLE_PROMISC=1 PROTOCORE_ENABLE_FORWARD=1 PROTOCORE_ENABLE_ETHERNET=1
 //   ETH_PHY_TYPE=ETH_PHY_LAN8720 ETH_PHY_ADDR=1 ETH_PHY_POWER=-1
 //   ETH_PHY_MDC=23 ETH_PHY_MDIO=18 ETH_CLK_MODE=ETH_CLOCK_GPIO0_IN
+// ```
 
 #include "protocore.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "shared/pcap/pcap.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "network_drivers/network/forward/forward.h"
-#include "services/radio/promisc/promisc.h"
+#include "network_drivers/datalink/promisc/promisc.h"
 
 static uint8_t pcap_work[16]; // the borrow an entry takes; Pcap never reads it
 
@@ -53,7 +57,7 @@ static bool eth_send(uint8_t, const uint8_t *frame, uint16_t len, void *)
     PcapV.rec.caplen = len;
     PcapV.rec.origlen = len;
     Pcap.record_header(pcap_work);
-    memcpy(buf + PROTOCORE_PCAP_REC_HDR_LEN, frame, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf + PROTOCORE_PCAP_REC_HDR_LEN), .src = (frame), .bytes = (len));
     UdpClientV.dst = &g_collector;
     UdpClientV.dst_port = COLLECTOR_PORT;
     UdpClientV.data = buf;
@@ -62,7 +66,7 @@ static bool eth_send(uint8_t, const uint8_t *frame, uint16_t len, void *)
     return UdpClientV.ok;
 }
 
-// Wi-Fi is a source only - no rule forwards *to* it, so this is never called.
+// Wi-Fi is a source only - no rule forwards *to* it. Thus this is never called.
 static bool wifi_send(uint8_t, const uint8_t *, uint16_t, void *)
 {
     return false;

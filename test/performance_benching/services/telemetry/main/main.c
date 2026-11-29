@@ -48,7 +48,7 @@ static float window_variance(TelemetryWindow *w)
     return TelemetryV.f32;
 }
 
-/** @brief Drop @p r's prior sample, so the next update primes it. */
+/** @brief Drop @p r's prior sample. Thus the next update primes it. */
 static void rate_init(TelemetryRate *r)
 {
     TelemetryV.rate.r = r;

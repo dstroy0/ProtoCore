@@ -14,15 +14,15 @@
 
 #if PROTOCORE_ENABLE_NTP
 
-// Both arms of the gate below format the HTTP Date header, so the formatter and the borrow its
-// entry takes sit above the gate rather than inside one arm.
+// Both arms of the gate below format the HTTP Date header. Thus the formatter and the borrow its
+// entry takes sit above the gate and not inside one arm.
 #include "shared/http_date/http_date.h" // HttpDate.format - the shared IMF-fixdate formatter
 static uint8_t http_date_work[16];      // the borrow an entry takes; HttpDate never reads it
 
 #if PROTOCORE_ENABLE_NTP
 
 #include "network_drivers/application/ntp_service/ntp_service.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include <time.h>                      // time_t: the epoch this module reports
 
 #include "endian/endian.h"                               // endian.rd32be / endian.wr32be: the timestamp fields
@@ -48,17 +48,17 @@ typedef struct
     mmgr_span req;    ///< the request in flight, borrowed once and held
 } NtpSvcCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define NTP_SERVICE_OFF_CTX 0u
 static_assert(NTP_SERVICE_OFF_CTX + sizeof(NtpSvcCtx) <= PROTOCORE_NTP_SERVICE_BORROW,
               "PROTOCORE_NTP_SERVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     NTP_SERVICE_OFF_CTX % _Alignof(NtpSvcCtx) == 0,
     "NTP_SERVICE_OFF_CTX is not a multiple of alignof(NtpSvcCtx) - NTP_SERVICE_CTX() would return a misaligned "
@@ -80,18 +80,27 @@ typedef struct
 } NtpServiceOwnCtx;
 static NtpServiceOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ntp_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_NTP_SERVICE_BORROW));
+LocusCarcerum(ntp_service_span_site, MMGR_MINIMUM_SECURITY(ntp_service_span_cells));
+
+// The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ntp_service_text_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_NTP_PACKET_LEN));
+LocusCarcerum(ntp_service_text_site, MMGR_MAXIMUM_SECURITY(ntp_service_text_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ntp_service_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_NTP_SERVICE_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&ntp_service_span_site.ntp_service_span_cells,
+                                                             PROTOCORE_NTP_SERVICE_BORROW);
     }
     return s_own.span;
 }
 
 // Take the request borrow on first use and hold it for the life of the program. The cookie it
-// carries is what authenticates the reply, so the bytes come from the secure pool, whose release
+// carries is what authenticates the reply. Thus the bytes come from the secure pool, whose release
 // wipes. False when the pool cannot cover it, and begin() fails closed on that.
 static embed_bool ntp_mem_bind(uint8_t *work)
 {
@@ -100,7 +109,9 @@ static embed_bool ntp_mem_bind(uint8_t *work)
         return EMBED_TRUE;
     }
     NTP_SERVICE_CTX(work)->req =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_NTP_PACKET_LEN),
+        EMBED_CALL(spat.from, SpatiumCfg,
+                   .buf = (uint8_t *)protocore_secure_persist_from(&ntp_service_text_site.ntp_service_text_cells,
+                                                                   PROTOCORE_NTP_PACKET_LEN),
                    .cap = PROTOCORE_NTP_PACKET_LEN);
     return EMBED_CALL(spat.has_storage, SpatiumCfg, .span = NTP_SERVICE_CTX(work)->req);
 }
@@ -110,9 +121,9 @@ static embed_bool ntp_mem_bind(uint8_t *work)
  *
  * Refuses anything that is not a mode-4 answer to the question this client asked: the origin field
  * has to carry the cookie the request went out with, which is what stops an off-path packet setting
- * the clock (RFC 4330 sec 5). Stratum 0 is a kiss-o'-death rather than a time.
+ * the clock (RFC 4330 sec 5). Stratum 0 is a kiss-o'-death and not a time.
  */
-// The one time source (server/clock/clock.h). Clock.ms is where the last reading landed, so a
+// The one time source (server/clock/clock.h). Clock.ms is where the last reading landed. Thus a
 // caller that only reads it measures against whichever instant something else stamped. Take the
 // reading, then report it.
 static uint32_t ntp_now(void)
@@ -123,8 +134,8 @@ static uint32_t ntp_now(void)
 
 static void ntp_reply(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_ntp_service_span();
 
     (void)peer;
@@ -161,7 +172,7 @@ static void ntp_reply(const uint8_t *data, size_t len, const struct protocore_ud
     NTP_SERVICE_CTX(work)->sync_ms = ntp_now();
 }
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 void protocore_ntp_service_epoch(uint8_t *work);
 
 void protocore_ntp_service_begin(uint8_t *work)
@@ -191,7 +202,7 @@ void protocore_ntp_service_begin(uint8_t *work)
         NtpServiceV.ok = EMBED_FALSE; // a name, and this client has no resolver of its own
         return;
     }
-    // Bind every time rather than remembering: the listener rebinds a port it already holds, and a
+    // Bind every time and not remembering: the listener rebinds a port it already holds, and a
     // port closed underneath this client is exactly the case a remembered flag would send a datagram
     // from a slot that no longer exists.
     UdpListenerV.port = PROTOCORE_NTP_CLIENT_PORT;

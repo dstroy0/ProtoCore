@@ -11,7 +11,7 @@
  * record breaks the chain, which protocore_audit_verify() detects in O(n). All
  * storage is a fixed RAM ring of PROTOCORE_AUDIT_LOG_ENTRIES records (no heap,
  * bounded latency); when it wraps, the evicted record's hash becomes a moving
- * chain anchor, so the *retained window* still verifies end-to-end.
+ * chain anchor. Thus the *retained window* still verifies end-to-end.
  *
  * **Durability / forwarding.** The RAM ring is only the recent window for query
  * and verification. Install a sink with protocore_audit_set_sink() to forward every
@@ -38,9 +38,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_AUDIT_LOG_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums it
-// into its arena. A caller takes them once and passes the pointer to every call. How they are
-// carved is this module's and is never named here.
+// PROTOCORE_AUDIT_LOG_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its arena.
+// A caller takes them once, and passes the pointer to every call. This module alone sets their layout, and
+// this file never names it.
 
 #define PROTOCORE_AUDIT_HASH_LEN 32
 
@@ -146,8 +146,8 @@ typedef struct
     void (*const dump_json)(uint8_t *work);
 } AuditLogNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in AuditLogV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in AuditLogV, or a region of the borrow at a fixed offset.
 void protocore_audit_log_reset(uint8_t *work);
 void protocore_audit_log_set_sink(uint8_t *work);
 void protocore_audit_log_append(uint8_t *work);
@@ -158,10 +158,10 @@ void protocore_audit_log_cat_name(const uint8_t *work);
 void protocore_audit_log_format(const uint8_t *work);
 void protocore_audit_log_dump_json(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `AuditLog.reset(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `AuditLog.reset(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const AuditLogNs AuditLog __attribute__((unused)) = {
     .reset = protocore_audit_log_reset,
     .set_sink = protocore_audit_log_set_sink,
@@ -177,9 +177,9 @@ static const AuditLogNs AuditLog __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_AUDIT_LOG_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

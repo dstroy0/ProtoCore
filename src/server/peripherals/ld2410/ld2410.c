@@ -17,7 +17,7 @@
 #if PROTOCORE_ENABLE_LD2410
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/ld2410/ld2410.h"
 #if PROTOCORE_HAS_BUS
 #include "server/peripherals/uart/uart.h" // the shared UART owner
@@ -29,10 +29,10 @@ EMBED_BEGIN_DECLS
 //
 // Above it, because the borrow is the MODULE's and not the seam's: same size, same offset, same
 // alignment, whether or not a UART exists behind it. The carving used to sit inside
-// `#if PROTOCORE_HAS_BUS` while protocore_ld2410_span() hands the bytes out unconditionally, so
+// `#if PROTOCORE_HAS_BUS` while protocore_ld2410_span() hands the bytes out unconditionally. Thus
 // with the capability off the module owned a borrow and had nothing to read it with.
 
-// Bytes taken from the UART per poll. A report frame is far shorter, so one poll carries at least
+// Bytes taken from the UART per poll. A report frame is far shorter. Thus one poll carries at least
 // a whole frame and the read stays bounded (SRC_LAW rule 5).
 #define LD2410_RX_CHUNK 64
 
@@ -42,7 +42,7 @@ EMBED_BEGIN_DECLS
 // All LD2410 UART-binding state, owned by one instance (internal linkage): the frame stream
 // assembler, the last decoded report, the have-report flag, the receive chunk, and the command
 // frame, grouped so it is one named owner, unreachable from any other translation unit. Both
-// buffers are members rather than locals because each is filled on the request path.
+// buffers are members and not locals because each is filled on the request path.
 typedef struct
 {
     Ld2410Stream stream;
@@ -52,17 +52,17 @@ typedef struct
     uint8_t cmd[LD2410_CMD_MAX];
 } Ld2410Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define LD2410_OFF_CTX 0u
 static_assert(LD2410_OFF_CTX + sizeof(Ld2410Ctx) <= PROTOCORE_LD2410_BORROW,
               "PROTOCORE_LD2410_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(LD2410_OFF_CTX % _Alignof(Ld2410Ctx) == 0,
               "LD2410_OFF_CTX is not a multiple of alignof(Ld2410Ctx) - LD2410_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -126,17 +126,22 @@ typedef struct
 } Ld2410OwnCtx;
 static Ld2410OwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ld2410_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LD2410_BORROW));
+LocusCarcerum(ld2410_span_site, MMGR_MINIMUM_SECURITY(ld2410_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ld2410_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_LD2410_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&ld2410_span_site.ld2410_span_cells, PROTOCORE_LD2410_BORROW);
     }
     return s_own.span;
 }
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 static void ld2410_cmd_config_enable(const uint8_t *work);
 static void ld2410_cmd_config_end(const uint8_t *work);
 static void ld2410_cmd_engineering(const uint8_t *work);
@@ -262,7 +267,7 @@ static void ld2410_stream_push(const uint8_t *work)
 
     switch (s->phase)
     {
-    case 0: // sync on the 4-byte header (bytes are distinct, so resync restarts at most at [0])
+    case 0: // sync on the 4-byte header (bytes are distinct. Thus resync restarts at most at [0])
         if (b == HDR[s->hdr_match])
         {
             s->buf[s->hdr_match++] = b;
@@ -591,14 +596,14 @@ static void ld2410_restart(uint8_t *work)
 #else // no bus seam: the codec above is host-tested, and these five answer "nothing here"
 
 // The SAME FIVE ENTRIES the table binds, not a second API beside it. This arm used to define
-// protocore_ld2410_begin(int, int) and four more in the flat shape from before the namespace, so
+// protocore_ld2410_begin(int, int) and four more in the flat shape from before the namespace. Thus
 // with PROTOCORE_HAS_BUS at 0 the table still named ld2410_begin and nothing defined it - the arm
 // did not compile at all. Nothing noticed, because every host env states
 // PROTOCORE_PLATFORM_HAS_BUS 1. The flat five were declared by no header and called by nothing.
 
 static void ld2410_begin(uint8_t *work)
 {
-    // The stream still resets: the reassembler is pure, so a caller that pushes captured bytes at
+    // The stream still resets: the reassembler is pure. Thus a caller that pushes captured bytes at
     // it after begin() gets the same answers here as it does with a radio wired up.
     Ld2410.stream_reset_args.s = &LD2410_CTX(work)->stream;
     ld2410_stream_reset(work);

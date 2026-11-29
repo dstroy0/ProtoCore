@@ -8,7 +8,7 @@
  * Brings up WiFi in AP+STA mode and registers the same kinds of routes on
  * different interfaces: a setup/config page visible only on the softAP, and an
  * app API visible only on the station link. The interface is determined by
- * comparing each connection's local IP to the softAP IP, so call
+ * comparing each connection's local IP to the softAP IP. Thus call
  * set_ap_ip(protocore_physical_ap_ipv4()) once after starting the AP.
  *
  * Test from a station client (your LAN):    curl http://<sta-ip>/api/data   -> 200

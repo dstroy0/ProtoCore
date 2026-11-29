@@ -15,7 +15,7 @@
 #if PROTOCORE_ENABLE_DIFFSERV
 
 #include "diffserv.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 
 EMBED_BEGIN_DECLS
 
@@ -33,7 +33,7 @@ struct DiffServStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define DIFFSERV_OFF_CTX 0u
 static_assert(DIFFSERV_OFF_CTX + sizeof(struct DiffServStorage) <= PROTOCORE_DIFFSERV_BORROW,
@@ -56,17 +56,22 @@ typedef struct
 } DiffServOwnCtx;
 static DiffServOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(diffserv_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DIFFSERV_BORROW));
+LocusCarcerum(diffserv_span_site, MMGR_MINIMUM_SECURITY(diffserv_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_diffserv_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_DIFFSERV_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&diffserv_span_site.diffserv_span_cells, PROTOCORE_DIFFSERV_BORROW);
     }
     return s_own.span;
 }
 
-// Masked to six bits on write, so a caller cannot spill into the two currently-unused bits.
+// Masked to six bits on write. Thus a caller cannot spill into the two currently-unused bits.
 void protocore_diff_serv_set_default(uint8_t *work)
 {
     DIFFSERV_CTX(work)->tcp_dscp = (uint8_t)(DiffServV.dscp & 0x3F);
@@ -87,7 +92,7 @@ void protocore_diff_serv_udp_dscp(uint8_t *work)
     DiffServV.u8 = DIFFSERV_CTX(work)->udp_dscp;
 }
 
-// Not entries: these take no borrow, so they read the module's own span. A null span is the pool
+// Not entries: these take no borrow. Thus they read the module's own span. A null span is the pool
 // coming up short, and reports the all-zero DSCP, which RFC 2474 sec 4.1 makes the default PHB.
 uint8_t protocore_diffserv_default_dscp(void)
 {
@@ -101,7 +106,7 @@ uint8_t protocore_diffserv_udp_dscp(void)
     return work ? DIFFSERV_CTX(work)->udp_dscp : 0u;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 DiffServVars DiffServV;
 

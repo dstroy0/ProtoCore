@@ -7,7 +7,7 @@
  *
  * Board: **Seeed XIAO ESP32-S3 Sense** (ESP32-S3 + 8 MB PSRAM, OV2640 camera, PDM microphone). The
  * media code needs an ESP32-S3 on arduino-esp32 3.x (the `esp_camera` + `ESP_I2S` components); on any
- * other target it compiles to a stub that says so, so the example still builds everywhere.
+ * other target it compiles to a stub that says so. Thus the example still builds everywhere.
  *
  * Everything streams through one library call - `send_chunked(slot, code, type, source, ctx)` - which
  * pages an unbounded body out in constant memory as the TCP window drains. The two `source` callbacks
@@ -24,6 +24,8 @@
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 
 // The camera + mic drivers are ESP32-S3 / arduino-esp32-3.x only; guard so the sketch builds anywhere.
@@ -69,7 +71,7 @@ static bool g_cam = false, g_mic = false;
 static bool camera_init()
 {
     camera_config_t c;
-    memset(&c, 0, sizeof(c));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .bytes = (sizeof(c)), .val = (uint8_t)(0));
     c.ledc_channel = LEDC_CHANNEL_0;
     c.ledc_timer = LEDC_TIMER_0;
     c.pin_d0 = CAM_Y2;
@@ -119,9 +121,7 @@ static size_t video_source(uint8_t *buf, size_t cap, void *v)
         {
             return 0; // camera stall ends the stream
         }
-        s->hlen = (size_t)snprintf(s->hdr, sizeof(s->hdr),
-                                   "\r\n--%s\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n", MJPEG_BOUNDARY,
-                                   (unsigned)s->fb->len);
+        s->hlen = (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n--") - 1u), "\r\n--"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Type: image/jpeg\r\nContent-Length: ") - 1u), "\r\nContent-Type: image/jpeg\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MJPEG_BOUNDARY)), MMGR_VU64((uint64_t)((unsigned)s->fb->len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(s->hdr), .cap = (size_t)(sizeof(s->hdr)), .spec = spec, .vals = values, .nvals = 2u); }());
         s->hoff = 0;
         s->off = 0;
         s->phase = 1;
@@ -129,7 +129,7 @@ static size_t video_source(uint8_t *buf, size_t cap, void *v)
     if (s->phase == 1)
     {
         size_t n = (s->hlen - s->hoff) < cap ? (s->hlen - s->hoff) : cap;
-        memcpy(buf, s->hdr + s->hoff, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (s->hdr + s->hoff), .bytes = (n));
         s->hoff += n;
         if (s->hoff >= s->hlen)
         {
@@ -138,7 +138,7 @@ static size_t video_source(uint8_t *buf, size_t cap, void *v)
         return n;
     }
     size_t n = (s->fb->len - s->off) < cap ? (s->fb->len - s->off) : cap;
-    memcpy(buf, s->fb->buf + s->off, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (s->fb->buf + s->off), .bytes = (n));
     s->off += n;
     if (s->off >= s->fb->len)
     {
@@ -161,7 +161,7 @@ void handle_video(uint8_t slot, HttpReq *)
     {
         esp_camera_fb_return(g_vid.fb);
     }
-    memset(&g_vid, 0, sizeof(g_vid));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_vid), .bytes = (sizeof(g_vid)), .val = (uint8_t)(0));
     send_chunked(slot, 200, "multipart/x-mixed-replace; boundary=detframe", video_source, &g_vid);
 }
 
@@ -187,7 +187,7 @@ static size_t photo_source(uint8_t *buf, size_t cap, void *v)
         return 0;
     }
     size_t n = rem < cap ? rem : cap;
-    memcpy(buf, c->fb->buf + c->off, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (c->fb->buf + c->off), .bytes = (n));
     c->off += n;
     return n;
 }
@@ -218,19 +218,19 @@ static void wav_header(uint8_t *h, uint32_t data_len)
     uint16_t ch = 1, bits = 16;
     uint32_t byte_rate = AUDIO_RATE * ch * bits / 8, riff = 36 + data_len, fmtlen = 16;
     uint16_t block_align = ch * bits / 8, pcm = 1;
-    memcpy(h, "RIFF", 4);
-    memcpy(h + 4, &riff, 4);
-    memcpy(h + 8, "WAVE", 4);
-    memcpy(h + 12, "fmt ", 4);
-    memcpy(h + 16, &fmtlen, 4);
-    memcpy(h + 20, &pcm, 2);
-    memcpy(h + 22, &ch, 2);
-    memcpy(h + 24, &AUDIO_RATE, 4);
-    memcpy(h + 28, &byte_rate, 4);
-    memcpy(h + 32, &block_align, 2);
-    memcpy(h + 34, &bits, 2);
-    memcpy(h + 36, "data", 4);
-    memcpy(h + 40, &data_len, 4);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h), .src = ("RIFF"), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 4), .src = (&riff), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 8), .src = ("WAVE"), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 12), .src = ("fmt "), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 16), .src = (&fmtlen), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 20), .src = (&pcm), .bytes = (2));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 22), .src = (&ch), .bytes = (2));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 24), .src = (&AUDIO_RATE), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 28), .src = (&byte_rate), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 32), .src = (&block_align), .bytes = (2));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 34), .src = (&bits), .bytes = (2));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 36), .src = ("data"), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 40), .src = (&data_len), .bytes = (4));
 }
 
 // live audio: header once, then continuous mic PCM forever
@@ -247,7 +247,7 @@ static size_t audio_source(uint8_t *buf, size_t cap, void *v)
     if (!s->hdr_sent)
     {
         size_t n = (44 - s->hoff) < cap ? (44 - s->hoff) : cap;
-        memcpy(buf, s->hdr + s->hoff, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (s->hdr + s->hoff), .bytes = (n));
         s->hoff += n;
         if (s->hoff >= 44)
         {
@@ -287,7 +287,7 @@ static size_t clip_source(uint8_t *buf, size_t cap, void *v)
         return 0;
     }
     size_t n = rem < cap ? rem : cap;
-    memcpy(buf, g_clip + c->off, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (g_clip + c->off), .bytes = (n));
     c->off += n;
     return n;
 }

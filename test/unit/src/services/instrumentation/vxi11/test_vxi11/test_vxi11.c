@@ -8,14 +8,16 @@
 // prog, vers, proc, cred, verf in that order with rpcvers "MUST be equal to two (2)"; RFC 5531 sec
 // 11 makes the record mark "a 31-bit unsigned binary value that is the length" with the high bit set
 // on the last fragment; and the VXI-11 RPCL fixes program 0x0607AF version 1 and destroy_link at
-// procedure 23. Every field is a 4-byte big-endian XDR word, so a single misordered or misaligned
+// procedure 23. Every field is a 4-byte big-endian XDR word. Thus a single misordered or misaligned
 // word shifts the whole call and the instrument answers GARBAGE_ARGS.
 //
 // The other calls are checked the same way against the RPCL's own parameter order, and the reply
 // parsers against RFC 5531's accepted_reply (verf then accept_stat then the results).
 
 #include "services/instrumentation/vxi11/vxi11.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -52,9 +54,12 @@ static size_t reply_head(uint8_t *p, uint32_t xid, uint32_t accept_stat)
 
 // A destroy_link call, every octet derived from the three specifications above:
 //
+// ```
 //   0  80 00 00 2C   record mark: last fragment + 44 octets follow  (RFC 5531 sec 11)
 //   4  DE AD BE EF   xid
 //   8  00 00 00 00   msg_type CALL                                  (RFC 5531 sec 9)
+// ```
+//
 //  12  00 00 00 02   rpcvers, "MUST be equal to two (2)"
 //  16  00 06 07 AF   prog   DEVICE_CORE
 //  20  00 00 00 01   vers   DEVICE_CORE_VERSION
@@ -82,7 +87,7 @@ void test_destroy_link_call_is_byte_exact(void)
 // 3", and the mapping struct is prog, vers, prot, port. RFC 1833 sec 2 gives IPPROTO_TCP as 6.
 //
 // The call is the 44-octet header above with prog 100000 (0x000186A0), vers 2, proc 3, followed by
-// the four mapping words, so 60 octets with 56 after the mark (0x38).
+// the four mapping words. Thus 60 octets with 56 after the mark (0x38).
 void test_rfc1833_getport_call_is_byte_exact(void)
 {
     static const uint8_t WANT[60] = {0x80, 0x00, 0x00, 0x38, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
@@ -139,11 +144,11 @@ void test_rfc5531_record_marking(void)
 }
 
 // RFC 4506 sec 4.10: a variable-length opaque is a 4-byte count, the bytes, then "residual zero
-// bytes, r, to make the total byte count a multiple of four". "inst0" is five octets, so its
+// bytes, r, to make the total byte count a multiple of four". "inst0" is five octets. Thus its
 // encoding is 4 + 5 + 3 pad = 12.
 //
 // A create_link call is the 44-octet header plus clientId, lockDevice, lock_timeout and that
-// string: 44 + 12 + 12 = 68, so 64 (0x40) after the mark.
+// string: 44 + 12 + 12 = 68. Thus 64 (0x40) after the mark.
 void test_create_link_call_pads_the_device_string(void)
 {
     static const uint8_t WANT[68] = {
@@ -161,7 +166,7 @@ void test_create_link_call_pads_the_device_string(void)
 }
 
 // The RPCL gives Device_WriteParms as lid, io_timeout, lock_timeout, flags, data. "*IDN?\n" is six
-// octets, so its opaque encoding is 4 + 6 + 2 pad = 12 and the call is 44 + 16 + 12 = 72.
+// octets. Thus its opaque encoding is 4 + 6 + 2 pad = 12 and the call is 44 + 16 + 12 = 72.
 void test_device_write_parameter_order(void)
 {
     static const uint8_t SCPI[] = {'*', 'I', 'D', 'N', '?', '\n'};
@@ -190,7 +195,7 @@ void test_device_write_parameter_order(void)
 }
 
 // The RPCL gives Device_ReadParms as lid, requestSize, io_timeout, lock_timeout, flags, termChar,
-// and XDR has no sub-word type, so the char occupies a whole 4-byte word.
+// and XDR has no sub-word type. Thus the char occupies a whole 4-byte word.
 void test_device_read_parameter_order(void)
 {
     uint8_t buf[96];
@@ -264,7 +269,7 @@ void test_rfc5531_accepted_reply_header(void)
     put(rpc, 4, 1);
     TEST_ASSERT_TRUE(protocore_rpc_parse_reply(rpc, o, &xid, &astat, &off));
 
-    // every prefix short of the whole header is refused rather than read past
+    // every prefix short of the whole header is refused and not read past
     for (size_t shorter = 0; shorter < o; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_rpc_parse_reply(rpc, shorter, &xid, &astat, &off));
@@ -272,7 +277,7 @@ void test_rfc5531_accepted_reply_header(void)
     TEST_ASSERT_FALSE(protocore_rpc_parse_reply(NULL, o, &xid, &astat, &off));
 }
 
-// An accept_stat other than SUCCESS carries no results, so every result parser refuses it rather
+// An accept_stat other than SUCCESS carries no results. Thus every result parser refuses it rather
 // than decoding whatever follows.
 void test_a_non_success_accept_stat_yields_no_results(void)
 {
@@ -313,7 +318,7 @@ void test_getport_reply(void)
 }
 
 // The RPCL gives Create_LinkResp as error, lid, abortPort, maxRecvSize - and XDR has no sub-word
-// type, so the `unsigned short` abortPort still occupies a whole word.
+// type. Thus the `unsigned short` abortPort still occupies a whole word.
 void test_create_link_reply(void)
 {
     uint8_t rpc[64];
@@ -336,7 +341,7 @@ void test_create_link_reply(void)
     TEST_ASSERT_FALSE(protocore_vxi11_parse_create_link_resp(rpc, o, NULL));
 }
 
-// The RPCL gives Device_ReadResp as error, reason, data. The reason bits combine, so a read that
+// The RPCL gives Device_ReadResp as error, reason, data. The reason bits combine. Thus a read that
 // ended on both the term char and END reports both.
 void test_device_read_reply(void)
 {
@@ -346,7 +351,7 @@ void test_device_read_reply(void)
     o = put(rpc, o, 0);
     o = put(rpc, o, PROTOCORE_VXI11_REASON_CHR | PROTOCORE_VXI11_REASON_END);
     o = put(rpc, o, 5); // opaque length
-    memcpy(rpc + o, "1.234", 5);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rpc + o), .src = ("1.234"), .bytes = (5));
     rpc[o + 5] = 0;
     rpc[o + 6] = 0;
     rpc[o + 7] = 0; // XDR pad to a word boundary
@@ -362,7 +367,7 @@ void test_device_read_reply(void)
     TEST_ASSERT_EQUAL_HEX32(0x02u, PROTOCORE_VXI11_REASON_CHR);
     TEST_ASSERT_EQUAL_HEX32(0x04u, PROTOCORE_VXI11_REASON_END);
 
-    // an opaque whose count runs past the buffer is refused rather than pointed at
+    // an opaque whose count runs past the buffer is refused and not pointed at
     put(rpc, 32, 64);
     TEST_ASSERT_FALSE(protocore_vxi11_parse_read_resp(rpc, o, &r));
 }
@@ -390,7 +395,7 @@ void test_write_and_readstb_replies(void)
 }
 
 // destroy_link, device_trigger and device_clear all return a bare Device_Error, and a non-zero code
-// is carried through rather than turned into a parse failure: the reply was well-formed.
+// is carried through and not turned into a parse failure: the reply was well-formed.
 void test_bare_device_error_reply(void)
 {
     uint8_t rpc[64];
@@ -427,7 +432,7 @@ void test_error_codes_have_distinct_descriptions(void)
         TEST_ASSERT_TRUE(a[0] != '\0');
         for (size_t j = i + 1; j < sizeof(CODES) / sizeof(CODES[0]); j++)
         {
-            TEST_ASSERT_TRUE(strcmp(a, protocore_vxi11_error_str(CODES[j])) != 0);
+            TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (protocore_vxi11_error_str(CODES[j])), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
         }
     }
     // a code with no entry still returns a usable string, never null

@@ -108,8 +108,8 @@ def _run_amqtt(args, pr: Probe) -> bool:
     from amqtt.client import MQTTClient
     from amqtt.mqtt.constants import QOS_0
 
-    # amqtt 0.11 plugins-style config: anonymous auth only (a lab broker), no
-    # logging/sys plugins, so it starts without the legacy-config deprecation noise.
+    # amqtt 0.11 plugins-style config: anonymous auth only (a lab broker), and no log or sys plugins. Thus it starts
+    # with no legacy-config deprecation noise.
     config = {
         "listeners": {"default": {"type": "tcp", "bind": f"{args.bind}:{args.port}"}},
         "plugins": {"amqtt.plugins.authentication.AnonymousAuthPlugin": {"allow_anonymous": True}},

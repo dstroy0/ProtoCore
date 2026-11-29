@@ -4,16 +4,20 @@
 // On-device CCOUNT microbenchmark for the PROFINET DCP frame codec (services/fieldbus/profinet): the
 // 10-octet DCP header build + parse, a single DCP option/suboption block build (with the odd->even
 // pad path exercised via a 3-byte NameOfStation), and walking a multi-block DCP body. All four are
-// pure (no heap, no sockets), so every call here exercises the real production code path - a pure
+// pure (no heap, no sockets). Thus every call here exercises the real production code path - a pure
 // protocol codec like performance_benching/device/modbus (contrast with performance_benching/device/ads1115, where the
 // bus half is stubbed). The raw-L2 transmit (ethertype 0x8892, services/fieldbus/rawl2) is the device step and is
 // deliberately out of scope: this rig has no NIC, and protocore_pn_dcp_walk's callback is a tiny no-op
 // sink so nothing here touches hardware or a transport.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/profinet -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/profinet/profinet.h"
 

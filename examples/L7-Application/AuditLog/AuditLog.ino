@@ -22,12 +22,15 @@
  *
  * NOTE: enable it for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_AUDIT_LOG=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_AUDIT_LOG 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/security/audit_log/audit_log.h"
 
@@ -78,8 +81,8 @@ void setup()
         const char *user = HttpParser.get_query(protocore_http_parser_span(), req, "user");
         const char *pass = HttpParser.get_query(protocore_http_parser_span(), req, "pass");
         char msg[PROTOCORE_AUDIT_MSG_LEN];
-        bool ok = pass && strcmp(pass, "secret") == 0;
-        snprintf(msg, sizeof(msg), "login %s", user ? user : "?");
+        bool ok = pass && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("secret"), .ci = EMBED_FALSE)) == 0;
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("login ") - 1u), "login "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(user ? user : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         AuditLogV.append_args.category = ok ? PROTOCORE_AUDIT_AUTH : PROTOCORE_AUDIT_AUTH_FAIL;
         AuditLogV.append_args.msg = msg;
         AuditLog.append(protocore_audit_log_span());
@@ -89,7 +92,7 @@ void setup()
     on_http("/config", HTTP_GET, [](uint8_t id, HttpReq *req) {
         const char *port = HttpParser.get_query(protocore_http_parser_span(), req, "http_port");
         char msg[PROTOCORE_AUDIT_MSG_LEN];
-        snprintf(msg, sizeof(msg), "set http_port=%s", port ? port : "?");
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("set http_port=") - 1u), "set http_port="}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(port ? port : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         AuditLogV.append_args.category = PROTOCORE_AUDIT_CONFIG;
         AuditLogV.append_args.msg = msg;
         AuditLog.append(protocore_audit_log_span());

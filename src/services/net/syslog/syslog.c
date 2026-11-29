@@ -11,7 +11,7 @@
  */
 
 #include "services/net/syslog/syslog.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 #if PROTOCORE_ENABLE_SYSLOG
 
@@ -25,7 +25,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The originator's compile-time storage: the collector, the stored HEADER, and the line scratch.
  *
- * All of it BSS, so a log line costs no heap.
+ * All of it BSS. Thus a log line costs no heap.
  */
 struct SyslogStorage
 {
@@ -39,7 +39,7 @@ struct SyslogStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SYSLOG_OFF_CTX 0u
 static_assert(SYSLOG_OFF_CTX + sizeof(struct SyslogStorage) <= PROTOCORE_SYSLOG_BORROW,
@@ -65,7 +65,7 @@ static void copy_field(char *dst, size_t cap, const char *src)
 }
 
 // Append len bytes at *pos while the line still leaves room for a trailing NUL. False the moment it
-// would not fit, so an over-long line reports 0 rather than a truncated SYSLOG-MSG.
+// would not fit. Thus an over-long line reports 0 and not a truncated SYSLOG-MSG.
 static inline embed_bool line_append(char *out, size_t cap, size_t *pos, const char *src, size_t len)
 {
     if (*pos + len > cap - 1)
@@ -87,12 +87,17 @@ typedef struct
 } SyslogOwnCtx;
 static SyslogOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(syslog_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SYSLOG_BORROW));
+LocusCarcerum(syslog_span_site, MMGR_MINIMUM_SECURITY(syslog_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_syslog_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_SYSLOG_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&syslog_span_site.syslog_span_cells, PROTOCORE_SYSLOG_BORROW);
     }
     return s_own.span;
 }
@@ -123,7 +128,7 @@ void protocore_syslog_format(const uint8_t *work)
         return;
     }
     // RFC 5424 sec 6.2.1: PRIVAL = Facility * 8 + Severity, 1*3DIGIT over 0..191. Both enums are
-    // unsigned, so only the top is clamped.
+    // unsigned. Thus only the top is clamped.
     int pri = (int)SyslogV.header.facility * 8 + (int)SyslogV.record.severity;
     if (pri > 191)
     {
@@ -149,7 +154,7 @@ void protocore_syslog_format(const uint8_t *work)
 
     // HEADER SP STRUCTURED-DATA SP MSG, with TIMESTAMP, PROCID, MSGID and STRUCTURED-DATA as the
     // NILVALUE: "<" PRIVAL ">1 - " HOSTNAME " " APP-NAME " - - - " MSG. cellul.len bounds each field to
-    // cap, so a field longer than the buffer fails the append and the whole line reports 0.
+    // cap. Thus a field longer than the buffer fails the append and the whole line reports 0.
     size_t pos = 0;
     if (!line_append(out, cap, &pos, "<", 1) || !line_append(out, cap, &pos, prib, pl) ||
         !line_append(out, cap, &pos, ">1 - ", 5) ||
@@ -185,7 +190,7 @@ void protocore_syslog_log(uint8_t *work)
         return;
     }
     // The datagram payload is the message and nothing else (RFC 5426 sec 3.1). Nothing acknowledges
-    // it (RFC 5426 sec 4.1), so ok reports only that the stack took the octets.
+    // it (RFC 5426 sec 4.1). Thus ok reports only that the stack took the octets.
     UdpClientV.dst = &SYSLOG_CTX(work)->collector;
     UdpClientV.dst_port = SYSLOG_CTX(work)->port;
     UdpClientV.data = (const uint8_t *)SYSLOG_CTX(work)->buf;
@@ -194,7 +199,7 @@ void protocore_syslog_log(uint8_t *work)
     SyslogV.ok = UdpClientV.ok;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SyslogVars SyslogV;
 

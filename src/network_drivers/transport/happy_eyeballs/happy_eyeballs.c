@@ -11,7 +11,7 @@
 #if PROTOCORE_ENABLE_HAPPY_EYEBALLS
 
 #include "network_drivers/transport/happy_eyeballs/happy_eyeballs.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "shared/ip/ip.h"
 
 EMBED_BEGIN_DECLS
@@ -19,7 +19,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The one address a preference step reads.
  *
- * The sort asks for the preference of a key it holds and of the element it is comparing against, so
+ * The sort asks for the preference of a key it holds and of the element it is comparing against. Thus
  * the operand differs per call and cannot be read off the namespace's own args. It rides here
  * instead, which is the one parameter every private step takes.
  */
@@ -29,17 +29,17 @@ typedef struct
 } HappyEyeballsCtx;
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HAPPY_EYEBALLS_OFF_CTX 0u
 static_assert(HAPPY_EYEBALLS_OFF_CTX + sizeof(HappyEyeballsCtx) <= PROTOCORE_HAPPY_EYEBALLS_BORROW,
               "PROTOCORE_HAPPY_EYEBALLS_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(HAPPY_EYEBALLS_OFF_CTX % _Alignof(HappyEyeballsCtx) == 0,
               "HAPPY_EYEBALLS_OFF_CTX is not a multiple of alignof(HappyEyeballsCtx) - HAPPY_EYEBALLS_CTX() would "
               "return a misaligned "
@@ -100,12 +100,17 @@ typedef struct
 } HappyEyeballsOwnCtx;
 static HappyEyeballsOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(happy_eyeballs_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HAPPY_EYEBALLS_BORROW));
+LocusCarcerum(happy_eyeballs_span_site, MMGR_MINIMUM_SECURITY(happy_eyeballs_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_happy_eyeballs_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_HAPPY_EYEBALLS_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&happy_eyeballs_span_site.happy_eyeballs_span_cells,
+                                                             PROTOCORE_HAPPY_EYEBALLS_BORROW);
     }
     return s_own.span;
 }
@@ -129,7 +134,7 @@ void protocore_happy_eyeballs_order(uint8_t *work)
     }
 
     // Stable insertion sort by preference (descending). The comparison stages its operand and then
-    // scores it, so neither score sits in the loop's own condition.
+    // scores it. Thus neither score sits in the loop's own condition.
     for (size_t i = 1; i < n; i++)
     {
         protocore_ip key = list[i];

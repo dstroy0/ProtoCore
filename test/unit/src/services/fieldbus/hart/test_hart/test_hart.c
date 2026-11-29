@@ -7,10 +7,10 @@
 // polling address 0 by the primary master is the one HART frame that appears verbatim in the
 // FieldComm protocol literature - 02 80 00 00 82 - because it is what every host sends first, and
 // the check byte is the longitudinal XOR parity of the four octets before it. The derivation is
-// written out below, so a codec that checksummed the wrong span cannot reproduce it by accident.
+// written out below. Thus a codec that checksummed the wrong span cannot reproduce it by accident.
 
 #include "services/fieldbus/hart/hart.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -30,7 +30,7 @@ void test_published_delimiter_bits(void)
     TEST_ASSERT_EQUAL_HEX8(0x02u, HART_DELIM_STX);  // master -> field device
     TEST_ASSERT_EQUAL_HEX8(0x06u, HART_DELIM_ACK);  // field device -> master
     TEST_ASSERT_EQUAL_HEX8(0x80u, HART_DELIM_LONG_ADDR);
-    // The frame type occupies the low three bits, so the long-address bit never collides with it.
+    // The frame type occupies the low three bits. Thus the long-address bit never collides with it.
     TEST_ASSERT_EQUAL_HEX8(0x00u, (uint8_t)(HART_DELIM_LONG_ADDR & 0x07u));
 
     TEST_ASSERT_EQUAL_UINT8(0u, HARTIP_MSG_REQUEST);
@@ -44,12 +44,16 @@ void test_published_delimiter_bits(void)
 }
 
 // Command 0, short (polling) address 0, primary master, no data:
+//
+// ```
 //   02  STX, master -> field device
 //   80  short address: bit 7 = primary master, bits 5..0 = polling address 0
 //   00  command number 0
 //   00  byte count
 //   82  check byte = 0x02 ^ 0x80 ^ 0x00 ^ 0x00 = 0x82
-// The preamble of 0xFF sync octets is transport and is not checksummed, so it is not built here.
+// ```
+//
+// The preamble of 0xFF sync octets is transport and is not checksummed. Thus it is not built here.
 void test_command_zero_frame(void)
 {
     static const uint8_t ADDR[1] = {0x80};
@@ -69,7 +73,7 @@ void test_command_zero_frame(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
 
     HartFrame f;
-    memset(&f, 0, sizeof(f));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
     HartV.parse_args.frame = WANT;
     HartV.parse_args.len = sizeof(WANT);
     HartV.parse_args.out = &f;
@@ -83,7 +87,7 @@ void test_command_zero_frame(void)
     TEST_ASSERT_NULL(f.data);
 }
 
-// A longitudinal XOR parity is self-inverse, so the frame with its check byte appended XORs to
+// A longitudinal XOR parity is self-inverse. Thus the frame with its check byte appended XORs to
 // zero whatever the content. That is the property a receiver tests.
 void test_checksum_folds_the_frame_to_zero(void)
 {
@@ -200,7 +204,7 @@ void test_frame_round_trip(void)
         TEST_ASSERT_EQUAL_size_t(n + 5u, len);
 
         HartFrame f;
-        memset(&f, 0, sizeof(f));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
         HartV.parse_args.frame = out;
         HartV.parse_args.len = len;
         HartV.parse_args.out = &f;
@@ -219,7 +223,7 @@ void test_frame_round_trip(void)
     }
 }
 
-// A single-bit change anywhere in the frame flips a check-byte bit, so the parser refuses it.
+// A single-bit change anywhere in the frame flips a check-byte bit. Thus the parser refuses it.
 void test_single_bit_corruption_is_refused(void)
 {
     static const uint8_t ADDR[1] = {0x80};
@@ -238,14 +242,14 @@ void test_single_bit_corruption_is_refused(void)
 
     for (size_t i = 0; i < len; i++)
     {
-        // The byte-count octet re-lengths the frame rather than breaking parity, so it is covered
+        // The byte-count octet re-lengths the frame and not breaking parity. Thus it is covered
         // by the truncation case instead.
         if (i == 3)
         {
             continue;
         }
         uint8_t bad[16];
-        memcpy(bad, frame, len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
         bad[i] ^= 0x01;
         HartFrame f;
         HartV.parse_args.frame = bad;
@@ -359,10 +363,10 @@ void test_hartip_payload_slice(void)
     HartV.ip_build_header_args.cap = sizeof(msg);
     Hart.ip_build_header(hart_work);
     TEST_ASSERT_EQUAL_size_t(8u, HartV.n);
-    memcpy(msg + 8, PDU, sizeof(PDU));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + 8), .src = (PDU), .bytes = (sizeof(PDU)));
 
     HartIpHeader h;
-    memset(&h, 0, sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
     HartV.ip_parse_header_args.buf = msg;
     HartV.ip_parse_header_args.len = 13;
     HartV.ip_parse_header_args.out = &h;
@@ -392,7 +396,7 @@ void test_hartip_payload_slice(void)
 void test_hartip_refuses_impossible_byte_counts(void)
 {
     uint8_t msg[16];
-    memset(msg, 0, sizeof(msg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (uint8_t)(0), .bytes = (sizeof(msg)));
     HartIpHeader h;
 
     msg[6] = 0x00;

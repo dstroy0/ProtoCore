@@ -4,10 +4,9 @@
 
 ## What this example teaches
 
-This ships device log lines to a central syslog collector as RFC 5424 UDP
-datagrams - a zero-heap structured-logging sink for a fleet of devices. It logs at
-boot, once a second as a heartbeat, and once per HTTP request through the
-access-log hook.
+This sends the log lines of the device to a central syslog collector, each as an RFC 5424 UDP datagram.
+That is a sink for structured logs with no heap, for a large set of devices. It writes a log line at boot,
+once each second as a heartbeat, and once for each HTTP request through the access log hook.
 
 **Initialize the sink, then log by severity.**
 
@@ -16,14 +15,12 @@ protocore_syslog_init(SYSLOG_SERVER, SYSLOG_PORT, "esp32-pc", "pc", SyslogFacili
 protocore_syslog_log(SyslogSeverity::SYSLOG_NOTICE, "device booted");
 ```
 
-`protocore_syslog_init(host, port, hostname, app_name, facility)` configures the UDP
-destination and the fields stamped into every message; `protocore_syslog_log(severity, msg)`
-emits one datagram (severities `SYSLOG_ERR` / `SYSLOG_WARNING` / `SYSLOG_INFO` /
-`SYSLOG_NOTICE`, ...).
+`protocore_syslog_init(host, port, hostname, app_name, facility)` sets the UDP
+destination, and the fields that go into each message. `protocore_syslog_log(severity, msg)` sends one
+datagram, with a severity of `SYSLOG_ERR` / `SYSLOG_WARNING` / `SYSLOG_INFO` / `SYSLOG_NOTICE`, ....
 
-**Per-request access logging via a hook.** `on_request_log()` registers a callback
-the server invokes for every response, so you can map HTTP status onto syslog
-severity:
+**An access log line for each request, through a hook.** `on_request_log()` registers a callback that the
+server calls for each response. Thus you can map the HTTP status to a syslog severity:
 
 ```cpp
 static void access_log(const char *method, const char *path, int status, int len) {
@@ -31,11 +28,11 @@ static void access_log(const char *method, const char *path, int status, int len
     snprintf(line, sizeof(line), "%s %s -> %d (%d bytes)", method, path, status, len);
     protocore_syslog_log(status >= 500 ? SyslogSeverity::SYSLOG_ERR : status >= 400 ? SyslogSeverity::SYSLOG_WARNING : SyslogSeverity::SYSLOG_INFO, line);
 }
-server.on_request_log(access_log);
+on_request_log(access_log);
 ```
 
-Point `SYSLOG_SERVER` at your collector. Port 514 is the IANA syslog port; use an
-unprivileged port like 5140 with an ad-hoc UDP listener for testing.
+Point `SYSLOG_SERVER` at your collector. Port 514 is the IANA syslog port. For a test, use a
+port that needs no root, such as 5140, with a simple UDP listener.
 
 ## Build and run
 
@@ -53,12 +50,32 @@ python -c "import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bin
 
 ## Annotated source
 
-The complete sketch ([Syslog.ino](Syslog.ino)), reproduced verbatim with
-added explanatory comments:
+The complete sketch ([`Syslog.ino`](Syslog.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file Syslog.ino
+ * @brief Remote logging to a syslog server (RFC 5424 over UDP).
+ *
+ * Ships device log lines to a central syslog server as RFC 5424 UDP datagrams -
+ * a zero-heap structured-logging sink for a fleet of devices. Here it logs at
+ * boot, once a second, and once per HTTP request via the access-log hook.
+ *
+ * Point SYSLOG_SERVER at your collector. Test with any syslog receiver, e.g.:
+ *   # rsyslog/journald on :514, or a quick netcat-style listener:
+ *   python -c "import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);\
+ *              s.bind(('0.0.0.0',5140));\
+ *              [print(s.recvfrom(2048)[0].decode()) for _ in iter(int,1)]"
+ * (then set SYSLOG_PORT to 5140 below)
+ *
+ * NOTE: optional services are gated by a compile flag the *library* sources must
+ * also see; for PlatformIO enable it for the whole build, e.g.:
+ *     build_flags = -DPROTOCORE_ENABLE_SYSLOG=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_SYSLOG 1
 
@@ -72,14 +89,17 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 static const char *SYSLOG_SERVER = "192.168.1.10"; // your syslog collector
 static const uint16_t SYSLOG_PORT = 514;           // 514 = IANA syslog; use 5140 for an unprivileged listener
 
-PC server;
 
-// Per-request access log -> syslog (status maps to severity).
+// Per-request access log -> syslog.
 static void access_log(const char *method, const char *path, int status, int len)
 {
     char line[96];
     snprintf(line, sizeof(line), "%s %s -> %d (%d bytes)", method, path, status, len);
-    protocore_syslog_log(status >= 500 ? SyslogSeverity::SYSLOG_ERR : status >= 400 ? SyslogSeverity::SYSLOG_WARNING : SyslogSeverity::SYSLOG_INFO, line);
+    SyslogV.record.severity = status >= 500   ? SYSLOG_ERR
+                  : status >= 400 ? SYSLOG_WARNING
+                                  : SYSLOG_INFO;
+    SyslogV.record.msg = line;
+    Syslog.log(protocore_syslog_span());
 }
 
 void setup()
@@ -96,27 +116,37 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    protocore_syslog_init(SYSLOG_SERVER, SYSLOG_PORT, "esp32-pc", "pc", SyslogFacility::SYSLOG_FAC_LOCAL0);
-    protocore_syslog_log(SyslogSeverity::SYSLOG_NOTICE, "device booted");
+    SyslogV.collector.addr = SYSLOG_SERVER;
+    SyslogV.collector.port = SYSLOG_PORT;
+    SyslogV.header.hostname = "esp32-pc";
+    SyslogV.header.app_name = "pc";
+    SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
+    Syslog.init(protocore_syslog_span());
+    SyslogV.record.severity = SYSLOG_NOTICE;
+    SyslogV.record.msg = "device booted";
+    Syslog.log(protocore_syslog_span());
 
-    server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "ok"); });
-    server.on_request_log(access_log); // every response is logged to syslog
+    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "ok"); });
+    on_request_log(access_log); // every response is logged to syslog
 
-    int32_t result = server.begin(80);
+    int32_t result = begin_http(80, NULL);
     if (result < 0)
+    {
         Serial.printf("begin() failed (error %d)\n", result);
+    }
     else
+    {
         Serial.println("HTTP server on :80; logging to syslog");
+    }
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 
-    // Heartbeat once a second.
     static uint32_t last = 0;
     if (millis() - last >= 1000)
     {
@@ -124,7 +154,9 @@ void loop()
         char hb[48];
         snprintf(hb, sizeof(hb), "heartbeat uptime=%lus heap=%u", (unsigned long)(millis() / 1000),
                  (unsigned)ESP.getFreeHeap());
-        protocore_syslog_log(SyslogSeverity::SYSLOG_INFO, hb);
+        SyslogV.record.severity = SYSLOG_INFO;
+        SyslogV.record.msg = hb;
+        Syslog.log(protocore_syslog_span());
     }
 }
 ```

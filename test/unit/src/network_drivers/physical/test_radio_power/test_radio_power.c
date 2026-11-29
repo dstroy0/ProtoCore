@@ -8,12 +8,12 @@
 //
 // IEEE Std 802.11-2020 governs every call here and no IETF RFC does. 11.2.3.2 names the two modes a
 // non-AP STA runs in, active mode and PS mode, 6.3.2.2 (MLME-POWERMGT.request) is the primitive that
-// selects one, and 11.7 governs transmit power in dBm. The standard publishes no C API, so the
+// selects one, and 11.7 governs transmit power in dBm. The standard publishes no C API. Thus the
 // expectations are properties: a mode that is set must read back or the set must report failure, and
-// the name of a mode is fixed text rather than whatever a vendor calls it.
+// the name of a mode is fixed text and not whatever a vendor calls it.
 //
 // test_busy_hold_forces_active_and_release_restores is the load-bearing case. There is a radio
-// under the handle in every build, so a mode that is applied has to read back and the keep-awake
+// under the handle in every build. Thus a mode that is applied has to read back and the keep-awake
 // refcount has to put the configured mode back when the last holder releases: a transfer that
 // leaves the radio dozing, or one that leaves it awake, is the failure this catches.
 
@@ -107,7 +107,7 @@ void test_busy_hold_forces_active_and_release_restores(void)
     Radio.busy_hold(protocore_radio_power_span());
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PHY_PS_NONE, ps_mode()); // active for the transfer
 
-    // Nested: the inner release is not the last one, so the mode stays active.
+    // Nested: the inner release is not the last one. Thus the mode stays active.
     Radio.busy_hold(protocore_radio_power_span());
     Radio.busy_release(protocore_radio_power_span());
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PHY_PS_NONE, ps_mode());
@@ -115,13 +115,13 @@ void test_busy_hold_forces_active_and_release_restores(void)
     Radio.busy_release(protocore_radio_power_span());
     TEST_ASSERT_EQUAL_UINT8((uint8_t)PROTOCORE_RADIO_WIFI_PS, ps_mode()); // last holder: configured back
 
-    // Unbalanced: nothing is held, so there is nothing to restore.
+    // Unbalanced: nothing is held. Thus there is nothing to restore.
     Radio.busy_release(protocore_radio_power_span());
     TEST_ASSERT_EQUAL_UINT8((uint8_t)PROTOCORE_RADIO_WIFI_PS, ps_mode());
 }
 
-// The borrow is where the state lives, so a pool too short to carve it is caught at the first call
-// rather than by a read through a null.
+// The borrow is where the state lives. Thus a pool too short to carve it is caught at the first call
+// and not by a read through a null.
 void test_the_borrow_is_carved(void)
 {
     TEST_ASSERT_NOT_NULL(protocore_radio_power_span());

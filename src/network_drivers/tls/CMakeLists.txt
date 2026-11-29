@@ -5,18 +5,22 @@ protocore_add_module(network_drivers/tls
   GATE PROTOCORE_ENABLE_TLS
   SOURCES tls.c
   DEPS
-    network_drivers/presentation/http/http3/tls13_msg
+    network_drivers/tls/tls13_msg
     network_drivers/tls/key_schedule
     network_drivers/tls/record
   PRIVATE_DEPS
     server/core/worker
+    crypto/aead/aesgcm
     crypto/rng
     mmgr
     network_drivers/transport/tcp/protocol
+    server/clock
 )
 
 add_subdirectory(handshake)
 add_subdirectory(key_schedule)
 add_subdirectory(record)
+add_subdirectory(tls13_msg)
+add_subdirectory(tls13_rpk)
 
 

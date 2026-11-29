@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # The directories below. A new module is a new directory and a line here - nothing central holds a
-# list of modules, so there is nothing else to keep in step.
+# list of modules. Thus there is nothing else to keep in step.
 
 add_subdirectory(aes256ctr)
 add_subdirectory(aes_block)

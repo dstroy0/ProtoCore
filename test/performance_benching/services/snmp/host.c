@@ -1,11 +1,15 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the SNMP v1/v2c agent codec: protocore_snmp_agent_process() takes a complete
-// request datagram and produces the response datagram - BER-decode the message + PDU, walk the MIB,
-// BER-encode the reply. Pure (no sockets, no heap), so it links standalone (the UDP transport symbols
-// it references come from udp.c's host no-op stubs). The device number comes from the rig /bench
-// endpoint; this host ns/op + MB/s is a relative baseline. Build + run:
+// Host-side microbenchmark for the SNMP v1/v2c agent codec. The call protocore_snmp_agent_process() takes a complete
+// request datagram and produces the response datagram. It BER-decodes the message + PDU, walks the MIB, and BER-encodes
+// the reply. Pure (no sockets, no heap). Thus it links standalone (the UDP transport symbols it references come from
+// udp.c's host no-op stubs). The device number comes from the rig /bench endpoint; this host ns/op + MB/s is a relative
+// baseline.
+//
+// Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_SNMP=1 test/performance_benching/services/snmp/host.c
 //   src/services/net/snmp/snmp_agent.c src/services/net/snmp/snmp_ber.c
@@ -13,6 +17,7 @@
 //   src/network_drivers/transport/udp/udp_client.c src/network_drivers/transport/net_addr.c
 //   src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c src/shared/ip/ip.c -o /tmp/bs &&
 //   /tmp/bs
+// ```
 
 #define PROTOCORE_ENABLE_SNMP 1
 #include "services/net/snmp/snmp_agent/snmp_agent.h"
@@ -20,7 +25,6 @@
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t snmp_ber_work[16]; // the borrow an entry takes; SnmpBer never reads it
 

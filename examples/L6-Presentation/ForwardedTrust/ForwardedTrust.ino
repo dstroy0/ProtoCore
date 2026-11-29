@@ -7,18 +7,18 @@
  *        (PROTOCORE_ENABLE_FORWARDED_TRUST).
  *
  * When the device sits behind a reverse proxy / load balancer, every request arrives from the proxy's
- * one TCP address, so a per-IP brute-force lockout would lock out EVERY client at once (one abuser
+ * one TCP address. Thus a per-IP brute-force lockout would lock out EVERY client at once (one abuser
  * trips it for all) or be useless. This keys the lockout on the ORIGINAL client address the proxy
  * reports in `Forwarded` (RFC 7239) / `X-Forwarded-For` - but ONLY when the request's real TCP peer is
  * a proxy you have explicitly trusted, because that header is client-spoofable. A direct, untrusted
- * client's header is ignored, so it can neither dodge its own lockout nor frame another address.
+ * client's header is ignored. Thus it can neither dodge its own lockout nor frame another address.
  *
  * Register each trusted upstream with protocore_forwarded_trust_add_cidr(). The accept-time throttle and the
  * IP allowlist deliberately keep using the real TCP source.
  *
  * NOTE: enable the flags for the whole build (a .ino #define does not reach the separately compiled
  * library). PlatformIO: build_flags = -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1 -DPROTOCORE_ENABLE_FORWARDED_TRUST=1.
- * Arduino IDE: already set in the build_opt.h beside this sketch, so it builds as-is.
+ * Arduino IDE: already set in the build_opt.h beside this sketch. Thus it builds as-is.
  *
  * Try (from a host inside the trusted CIDR, standing in for the proxy):
  *   # lock out one client, keyed on its forwarded address:
@@ -63,7 +63,7 @@ void setup()
     on_http("/", HTTP_GET,
               [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "public page"); });
 
-    // Protected route. Behind a trusted proxy the lockout counts failures per ORIGINAL client, so one
+    // Protected route. Behind a trusted proxy the lockout counts failures per ORIGINAL client. Thus one
     // abuser does not lock out everyone sharing the proxy's address.
     on_http_auth(
         "/secret", HTTP_GET,

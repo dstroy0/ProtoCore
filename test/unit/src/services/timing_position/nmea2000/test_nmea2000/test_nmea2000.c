@@ -3,7 +3,7 @@
 //
 // Host tests for the NMEA 2000 codec (services/timing_position/nmea2000/nmea2000.h).
 //
-// NMEA 2000 is a paid document, so the expectations here are PROPERTIES plus arithmetic derived from
+// NMEA 2000 is a paid document. Thus the expectations here are PROPERTIES plus arithmetic derived from
 // the transport and scaling rules nmea2000.h itself states: the Fast Packet control octet carries the
 // sequence counter in bits 7..5 and the frame counter in bits 4..0, the first frame gives up two of
 // its eight octets to that control byte and the total length, and continuations carry seven each.
@@ -13,7 +13,7 @@
 // SAE J1939-21 29-bit identifier, whose PGN and source address must survive every frame.
 
 #include "services/timing_position/nmea2000/nmea2000.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -52,7 +52,7 @@ void test_fastpacket_frame_count(void)
     TEST_ASSERT_EQUAL_UINT8(3, protocore_n2k_fastpacket_num_frames(14)); // one octet past two frames
     TEST_ASSERT_EQUAL_UINT8(3, protocore_n2k_fastpacket_num_frames(20)); // 6 + 7 + 7
     TEST_ASSERT_EQUAL_UINT8(4, protocore_n2k_fastpacket_num_frames(21));
-    // The transport tops out at 223 octets: 6 + 31 * 7 = 223, so exactly 32 frames.
+    // The transport tops out at 223 octets: 6 + 31 * 7 = 223. Thus exactly 32 frames.
     TEST_ASSERT_EQUAL_UINT8(32, protocore_n2k_fastpacket_num_frames(223));
 
     for (uint16_t n = 7; n <= 223; n++)
@@ -86,7 +86,7 @@ void test_fastpacket_split_and_reassemble(void)
         for (uint8_t i = 0; i < frames; i++)
         {
             CanFrame f;
-            memset(&f, 0, sizeof(f));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
             TEST_ASSERT_TRUE(
                 protocore_n2k_fastpacket_build_frame(&f, seq, i, 3, N2K_PGN_ENGINE_DYNAMIC, 0x11, 0xFF, body, total));
             TEST_ASSERT_TRUE(f.extended); // a 29-bit J1939 identifier
@@ -129,9 +129,9 @@ void test_fastpacket_rejects_out_of_order_and_foreign_frames(void)
     CanFrame f0;
     CanFrame f1;
     CanFrame f2;
-    memset(&f0, 0, sizeof(f0));
-    memset(&f1, 0, sizeof(f1));
-    memset(&f2, 0, sizeof(f2));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f0), .val = (uint8_t)(0), .bytes = (sizeof(f0)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f1), .val = (uint8_t)(0), .bytes = (sizeof(f1)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f2), .val = (uint8_t)(0), .bytes = (sizeof(f2)));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f0, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f1, 2, 1, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f2, 2, 2, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
@@ -144,7 +144,7 @@ void test_fastpacket_rejects_out_of_order_and_foreign_frames(void)
 
     // A continuation with a different sequence counter belongs to another message.
     CanFrame other;
-    memset(&other, 0, sizeof(other));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&other), .val = (uint8_t)(0), .bytes = (sizeof(other)));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&other, 5, 1, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
     protocore_n2k_fastpacket_reset(&rx);
     TEST_ASSERT_EQUAL_INT(N2K_FP_STARTED, (int)protocore_n2k_fastpacket_feed(&rx, &f0));
@@ -155,7 +155,7 @@ void test_fastpacket_rejects_out_of_order_and_foreign_frames(void)
     TEST_ASSERT_NOT_EQUAL_INT(N2K_FP_PROGRESS, (int)protocore_n2k_fastpacket_feed(&rx, &f1));
     TEST_ASSERT_FALSE(rx.active);
 
-    // A fresh first frame restarts the sequence rather than continuing the abandoned one.
+    // A fresh first frame restarts the sequence and not continuing the abandoned one.
     protocore_n2k_fastpacket_reset(&rx);
     TEST_ASSERT_EQUAL_INT(N2K_FP_STARTED, (int)protocore_n2k_fastpacket_feed(&rx, &f0));
     TEST_ASSERT_EQUAL_INT(N2K_FP_PROGRESS, (int)protocore_n2k_fastpacket_feed(&rx, &f1));
@@ -164,18 +164,18 @@ void test_fastpacket_rejects_out_of_order_and_foreign_frames(void)
 }
 
 // A message longer than the reassembly buffer, and a frame index past the message's own frame count,
-// are both refused rather than written past the end.
+// are both refused and not written past the end.
 void test_fastpacket_bounds(void)
 {
     uint8_t body[8] = {0};
     CanFrame f;
-    memset(&f, 0, sizeof(f));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
     TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 2, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, body, 8));
     TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(NULL, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, body, 8));
     TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, NULL, 8));
 
     uint8_t big[PROTOCORE_N2K_FP_MAX + 8];
-    memset(big, 0, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0), .bytes = (sizeof(big)));
     TEST_ASSERT_FALSE(
         protocore_n2k_fastpacket_build_frame(&f, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, big, (uint16_t)sizeof(big)));
 
@@ -191,7 +191,7 @@ void test_single_frame_message(void)
 {
     static const uint8_t DATA[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
     CanFrame f;
-    memset(&f, 0, sizeof(f));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
     TEST_ASSERT_TRUE(protocore_n2k_build_single(&f, 2, N2K_PGN_POSITION_RAPID, 0x23, 0xFF, DATA, 8));
     TEST_ASSERT_TRUE(f.extended);
     TEST_ASSERT_EQUAL_UINT8(8, f.dlc);
@@ -244,7 +244,7 @@ void test_position_rapid_update(void)
 void test_cog_sog_rapid_update(void)
 {
     uint8_t p[8];
-    memset(p, 0, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
     p[0] = 0x2A;                    // SID
     p[1] = N2K_COG_REF_TRUE;        // reference in the low two bits
     p[2] = (uint8_t)(31416 & 0xFF); // 3.1416 rad
@@ -276,7 +276,7 @@ void test_cog_sog_rapid_update(void)
 void test_engine_rapid_update(void)
 {
     uint8_t p[8];
-    memset(p, 0xFF, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0xFF), .bytes = (sizeof(p)));
     p[0] = 1;                      // instance
     p[1] = (uint8_t)(7200 & 0xFF); // 1800 rpm at 0.25 rpm/bit
     p[2] = (uint8_t)(7200 >> 8);
@@ -306,7 +306,7 @@ void test_engine_rapid_update(void)
 void test_wind_data(void)
 {
     uint8_t p[8];
-    memset(p, 0xFF, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0xFF), .bytes = (sizeof(p)));
     p[0] = 7;
     p[1] = (uint8_t)(1234 & 0xFF); // 12.34 m/s
     p[2] = (uint8_t)(1234 >> 8);
@@ -335,7 +335,7 @@ void test_wind_data(void)
 void test_water_depth(void)
 {
     uint8_t p[8];
-    memset(p, 0xFF, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0xFF), .bytes = (sizeof(p)));
     p[0] = 3;
     const uint32_t depth_raw = 1234; // 12.34 m
     p[1] = (uint8_t)(depth_raw & 0xFF);
@@ -368,7 +368,7 @@ void test_water_depth(void)
 void test_vessel_heading(void)
 {
     uint8_t p[8];
-    memset(p, 0xFF, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0xFF), .bytes = (sizeof(p)));
     p[0] = 9;
     p[1] = (uint8_t)(17453 & 0xFF); // 1.7453 rad, about 100 degrees
     p[2] = (uint8_t)(17453 >> 8);
@@ -392,12 +392,12 @@ void test_vessel_heading(void)
     TEST_ASSERT_FALSE(protocore_n2k_decode_vessel_heading(p, 7, &h));
 }
 
-// Temperature (130312) carries Kelvin at 0.01 K/bit and is reported in Celsius, so 29315 raw is
+// Temperature (130312) carries Kelvin at 0.01 K/bit and is reported in Celsius. Thus 29315 raw is
 // 293.15 K = 20.00 C - the 273.15 offset is the whole of the conversion.
 void test_temperature_converts_kelvin_to_celsius(void)
 {
     uint8_t p[8];
-    memset(p, 0xFF, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0xFF), .bytes = (sizeof(p)));
     p[0] = 1;
     p[1] = 2;
     p[2] = N2K_TEMP_SRC_SEA;
@@ -423,8 +423,8 @@ void test_temperature_converts_kelvin_to_celsius(void)
     TEST_ASSERT_FALSE(protocore_n2k_decode_temperature(p, 6, &t));
 }
 
-// Attitude (127257): three signed 16-bit angles at 0.0001 rad/bit, so a negative raw is a negative
-// angle rather than a large positive one.
+// Attitude (127257): three signed 16-bit angles at 0.0001 rad/bit. Thus a negative raw is a negative
+// angle and not a large positive one.
 void test_attitude_angles_are_signed(void)
 {
     uint8_t p[7];
@@ -486,12 +486,12 @@ void test_battery_status(void)
 void test_engine_dynamic_rides_the_fast_packet(void)
 {
     uint8_t body[26];
-    memset(body, 0xFF, sizeof(body));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (uint8_t)(0xFF), .bytes = (sizeof(body)));
     body[0] = 0;                      // instance
     body[1] = (uint8_t)(4500 & 0xFF); // oil pressure 450000 Pa at 100 Pa/bit
     body[2] = (uint8_t)(4500 >> 8);
 
-    // 26 octets is 6 + 7 + 7 + 6, so four frames.
+    // 26 octets is 6 + 7 + 7 + 6. Thus four frames.
     TEST_ASSERT_EQUAL_UINT8(4, protocore_n2k_fastpacket_num_frames((uint16_t)sizeof(body)));
 
     N2kFastPacketRx rx;
@@ -500,7 +500,7 @@ void test_engine_dynamic_rides_the_fast_packet(void)
     for (uint8_t i = 0; i < 4; i++)
     {
         CanFrame f;
-        memset(&f, 0, sizeof(f));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
         TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f, 1, i, 2, N2K_PGN_ENGINE_DYNAMIC, 0x0A, 0xFF, body,
                                                               (uint16_t)sizeof(body)));
         last = protocore_n2k_fastpacket_feed(&rx, &f);
@@ -517,12 +517,12 @@ void test_engine_dynamic_rides_the_fast_packet(void)
     TEST_ASSERT_FALSE(protocore_n2k_decode_engine_dynamic(rx.buf, 25, &e));
 }
 
-// Every decoder refuses a payload shorter than the fields it must read, so a truncated frame never
+// Every decoder refuses a payload shorter than the fields it must read. Thus a truncated frame never
 // yields a fabricated instrument reading.
 void test_short_payloads_are_refused(void)
 {
     uint8_t p[32];
-    memset(p, 0, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
     N2kPositionRapid pos;
     N2kCogSogRapid cog;
     N2kEngineRapid eng;
@@ -552,7 +552,7 @@ void test_short_payloads_are_refused(void)
     TEST_ASSERT_FALSE(protocore_n2k_decode_actual_pressure(p, 0, &pr));
 
     // At their documented minimum lengths they all succeed.
-    memset(p, 0, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
     TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, 8, &pos));
     TEST_ASSERT_TRUE(protocore_n2k_decode_cog_sog_rapid(p, 6, &cog));
     TEST_ASSERT_TRUE(protocore_n2k_decode_engine_rapid(p, 6, &eng));

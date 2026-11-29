@@ -34,8 +34,8 @@ EMBED_BEGIN_DECLS
 #define TLS_VERSION_1_2 0x0303
 #define TLS_VERSION_1_3 0x0304
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry takes
-// one all the same, and never reads it, so every namespace in the tree is invoked the same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief The client's offer and the server's supported range. */
 typedef struct
@@ -107,9 +107,8 @@ typedef struct
  * @var TlsPolicyNs::is_aead
  *                                   classify a suite as GCM / ChaCha20-Poly1305 or not
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between
- * calls, so there is no state to keep and nothing to wipe. The parameter is there so a caller drives
- * every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * No storage member and no context: a caller sets operands and reads @ref TlsPolicyVars::ok, and that
  * is all the surface there is.
@@ -139,17 +138,17 @@ typedef struct
     void (*const is_aead)(const uint8_t *work);
 } TlsPolicyNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in TlsPolicyV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in TlsPolicyV, or a region of the borrow at a fixed offset.
 void protocore_tls_policy_negotiate(const uint8_t *work);
 void protocore_tls_policy_name(const uint8_t *work);
 void protocore_tls_policy_select(const uint8_t *work);
 void protocore_tls_policy_is_aead(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `TlsPolicy.negotiate(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `TlsPolicy.negotiate(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const TlsPolicyNs TlsPolicy __attribute__((unused)) = {
     .negotiate = protocore_tls_policy_negotiate,
     .name = protocore_tls_policy_name,

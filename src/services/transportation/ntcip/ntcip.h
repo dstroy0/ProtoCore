@@ -14,7 +14,7 @@
  *  - **NTCIP 1203** Dynamic Message Signs: pushing / reading a message to a variable message board.
  *
  * All NTCIP objects live under `1.3.6.1.4.1.1206.4.2` (nema.tsxx). This provides those OID arc arrays and
- * a helper to build a full object OID (root + instance index), so an app registers them on the SNMP
+ * a helper to build a full object OID (root + instance index). Thus an app registers them on the SNMP
  * agent with SnmpAgent.add_integer / .add_string / .add_dynamic. Pure OID data, zero heap, host-testable.
  */
 

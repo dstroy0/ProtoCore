@@ -132,7 +132,7 @@ static embed_bool alg_is_hs256(const uint8_t *work, const char *header, size_t h
 }
 
 // RFC 6750 sec 2.1: credentials = "Bearer" 1*SP b64token. The scheme name is a case-insensitive
-// token (RFC 7235 sec 2.1), so the compare folds case. The length is measured first, which is what
+// token (RFC 7235 sec 2.1). Thus the compare folds case. The length is measured first, which is what
 // makes the compare's read bound a promise the value keeps.
 static const char *bearer_token(const char *credentials)
 {
@@ -273,7 +273,7 @@ void protocore_jwt_verify_mac(const uint8_t *work)
     protocore_secure_guard()->persistent_buf_release(ws.buf, protocore_secure_owner());
 
     char computed[JWT_SIG_B64_CAP];
-    // A 32-byte MAC is always 43 base64url characters, so this length test never fires.
+    // A 32-byte MAC is always 43 base64url characters. Thus this length test never fires.
     Base64V.url_encode_args.src = mac;
     Base64V.url_encode_args.src_len = sizeof(mac);
     Base64V.url_encode_args.dst = computed;
@@ -300,8 +300,8 @@ void protocore_jwt_verify_bearer(uint8_t *work)
 }
 
 // RFC 7519 sec 4.1.4: at or after `exp` the token MUST NOT be accepted. Sec 4.1.5: before `nbf` it
-// MUST NOT be accepted. Both are OPTIONAL, so an absent claim is not enforced, and both are given
-// the small leeway those sections allow for clock skew. Subtracting rather than adding the leeway
+// MUST NOT be accepted. Both are OPTIONAL. Thus an absent claim is not enforced, and both are given
+// the small leeway those sections allow for clock skew. Subtracting and not adding the leeway
 // keeps a far-future NumericDate inside `long`, and each claim is tested for a positive NumericDate
 // first, which keeps the subtraction's other operand inside it too: a date at or before the epoch
 // is expired for `exp` and no constraint for `nbf`.
@@ -404,7 +404,7 @@ void protocore_jwt_claim_str(const uint8_t *work)
 }
 
 // RFC 6749 sec 3.3: a scope is a list of space-delimited, case-sensitive strings, which is the
-// syntax RFC 8693 sec 4.2 gives the `scope` claim. The match is on a whole token, so a prefix of one
+// syntax RFC 8693 sec 4.2 gives the `scope` claim. The match is on a whole token. Thus a prefix of one
 // never passes.
 void protocore_jwt_scope_allows(const uint8_t *work)
 {
@@ -438,7 +438,7 @@ void protocore_jwt_scope_allows(const uint8_t *work)
     }
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 JwtVars JwtV;
 

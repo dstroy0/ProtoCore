@@ -14,7 +14,7 @@
 // with the derivation written beside each vector.
 
 #include "services/net/snmp/snmp_ber/snmp_ber.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -135,7 +135,7 @@ void test_x690_integer_minimal_octets(void)
     // 127 = 0x7F, sign bit clear, one octet.
     static const uint8_t V127[] = {0x02, 0x01, 0x7F};
     check_integer(127, V127, sizeof(V127), "127");
-    // 128 = 0x80: one octet would read as -128, so a 0x00 sign octet goes in front.
+    // 128 = 0x80: one octet would read as -128. Thus a 0x00 sign octet goes in front.
     static const uint8_t V128[] = {0x02, 0x02, 0x00, 0x80};
     check_integer(128, V128, sizeof(V128), "128");
     // 256 = 0x0100, two octets, first nine bits are not all zeros.
@@ -180,7 +180,7 @@ void test_x690_object_identifier_first_subidentifier(void)
     TEST_ASSERT_EQUAL_UINT32(3u, arcs[2]);
 }
 
-// sysName is { system 5 } and system is { mib-2 1 } (RFC 3418 sec 2), so sysName.0 names
+// sysName is { system 5 } and system is { mib-2 1 } (RFC 3418 sec 2). Thus sysName.0 names
 // 1.3.6.1.2.1.1.5.0.
 //
 //   first subidentifier 40*1 + 3 = 43 = 0x2B, then 6, 1, 2, 1, 1, 5, 0 one octet each
@@ -199,7 +199,10 @@ void test_rfc3418_sysname_instance_oid(void)
 
 // An arc above 127 spans several base-128 groups. Enterprise 8072 (net-snmp's IANA assignment)
 // under 1.3.6.1.4.1 exercises it:
+//
+// ```
 //   8072 = 63 * 128 + 8 -> 0x80|63 = 0xBF, then 8 = 0x08
+// ```
 void test_x690_multi_octet_subidentifier(void)
 {
     static const uint32_t ARCS[] = {1, 3, 6, 1, 4, 1, 8072, 3, 2, 10};
@@ -222,7 +225,7 @@ void test_x690_multi_octet_subidentifier(void)
 }
 
 // RFC 2578 sec 7.1.6 through 7.1.8: Counter32, Gauge32 and TimeTicks are [APPLICATION 1], [2] and
-// [3] IMPLICIT INTEGER (0..4294967295), so the identifier octet is 0x40|n and the value is the
+// [3] IMPLICIT INTEGER (0..4294967295). Thus the identifier octet is 0x40|n and the value is the
 // X.690 8.3 INTEGER encoding of a non-negative number - a 0x00 octet in front when the top bit is
 // set, or the value would read as negative.
 void test_rfc2578_application_types_stay_non_negative(void)
@@ -260,7 +263,7 @@ void test_rfc2578_application_types_stay_non_negative(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(T127, buf, sizeof(T127));
 }
 
-// X.690 8.7 OCTET STRING and 8.8 NULL. The community "public" is 6 octets, so the short-form
+// X.690 8.7 OCTET STRING and 8.8 NULL. The community "public" is 6 octets. Thus the short-form
 // length is 0x06; NULL always has a zero-length value.
 void test_x690_octet_string_and_null(void)
 {
@@ -285,7 +288,7 @@ void test_x690_long_form_length(void)
 {
     uint8_t val[200];
     uint8_t buf[300];
-    memset(val, 0xA5, sizeof(val));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (val), .val = (uint8_t)(0xA5), .bytes = (sizeof(val)));
     enc_open(buf, sizeof(buf));
     put_octet_string((uint8_t)SNMP_TAG_BER_OCTET_STRING, val, sizeof(val));
     TEST_ASSERT_TRUE(g_enc.ok);
@@ -299,14 +302,16 @@ void test_x690_long_form_length(void)
     TEST_ASSERT_EQUAL_size_t(200, SnmpBerV.vlen);
 }
 
-// RFC 3417 sec 8 item 1 permits more length octets than the minimum, so a constructed type opens
+// RFC 3417 sec 8 item 1 permits more length octets than the minimum. Thus a constructed type opens
 // with a reserved two-octet definite-long length that the close back-patches. The whole message
 // below is therefore fixed octet for octet:
 //
+// ```
 //   INTEGER 1                        02 01 01                    3 octets
 //   OCTET STRING "public"            04 06 70 75 62 6C 69 63     8 octets
 //   content                                                     11 octets
 //   SEQUENCE header                  30 82 00 0B                 4 octets
+// ```
 void test_rfc3417_definite_long_sequence(void)
 {
     static const uint8_t WANT[] = {0x30, 0x82, 0x00, 0x0B, 0x02, 0x01, 0x01, 0x04, 0x06, 'p', 'u', 'b', 'l', 'i', 'c'};
@@ -333,7 +338,7 @@ void test_rfc3417_definite_long_sequence(void)
     TEST_ASSERT_EQUAL_MEMORY("public", g_dec.buf + g_dec.pos, 6);
 }
 
-// Octets already encoded elsewhere append with no header of their own, so a PDU built in one
+// Octets already encoded elsewhere append with no header of their own. Thus a PDU built in one
 // buffer can be framed by a message built in another.
 void test_put_raw_appends_verbatim(void)
 {
@@ -358,7 +363,7 @@ void test_rfc3417_indefinite_length_is_refused(void)
     TEST_ASSERT_FALSE(g_dec.ok);
 }
 
-// A length that names more octets than the buffer holds is refused rather than read through, in
+// A length that names more octets than the buffer holds is refused and not read through, in
 // every shape the long form can take it.
 void test_decoder_refuses_a_length_past_the_buffer(void)
 {
@@ -382,7 +387,7 @@ void test_decoder_refuses_a_length_past_the_buffer(void)
     dec_open(CONTENT, sizeof(CONTENT));
     TEST_ASSERT_FALSE(read_header());
 
-    // the widest four-octet length: pos + len wraps on a 32-bit size_t, so the check is written
+    // the widest four-octet length: pos + len wraps on a 32-bit size_t. Thus the check is written
     // against the octets remaining instead
     static const uint8_t MAXU32[] = {0x04, 0x84, 0xFF, 0xFF, 0xFF, 0xFF, 0xAA};
     dec_open(MAXU32, sizeof(MAXU32));
@@ -408,7 +413,7 @@ void test_read_integer_refuses_malformed(void)
     TEST_ASSERT_FALSE(read_integer());
 }
 
-// X.690 8.3.3: the value is two's complement, so the first content octet's high bit is the sign
+// X.690 8.3.3: the value is two's complement. Thus the first content octet's high bit is the sign
 // and the rest of the word is filled from it.
 void test_read_integer_sign_extends(void)
 {
@@ -422,14 +427,14 @@ void test_read_integer_sign_extends(void)
     TEST_ASSERT_TRUE(read_integer());
     TEST_ASSERT_EQUAL_INT(-256, SnmpBerV.ival);
 
-    // 0x00 0x80 is +128, not -128: the sign octet is what separates them.
+    // 0x00 0x80 is +128, and not -128: the sign octet separates them.
     static const uint8_t P128[] = {0x02, 0x02, 0x00, 0x80};
     dec_open(P128, sizeof(P128));
     TEST_ASSERT_TRUE(read_integer());
     TEST_ASSERT_EQUAL_INT(128, SnmpBerV.ival);
 }
 
-// The encoder reports the buffer it was given is full rather than writing past it, and refuses a
+// The encoder reports the buffer it was given is full and not writing past it, and refuses a
 // buffer it cannot use at all.
 void test_encoder_fails_closed(void)
 {
@@ -451,7 +456,7 @@ void test_encoder_fails_closed(void)
     TEST_ASSERT_EQUAL_size_t(0, g_enc.len);
 }
 
-// X.690 8.19.4 needs both of the first two subidentifiers to form one octet group, so fewer than
+// X.690 8.19.4 needs both of the first two subidentifiers to form one octet group. Thus fewer than
 // two arcs has no encoding. An OID longer than the module's own scratch is refused too.
 void test_put_oid_bounds(void)
 {
@@ -519,13 +524,13 @@ void test_failed_decoder_stays_failed(void)
     TEST_ASSERT_EQUAL_size_t(0, g_dec.pos);
 }
 
-// The reserved length field is two octets, so a constructed type holding more than 65535 octets
-// has no encoding here and the close reports it rather than back-patching a truncated length.
+// The reserved length field is two octets. Thus a constructed type holding more than 65535 octets
+// has no encoding here and the close reports it and not back-patching a truncated length.
 static uint8_t g_filler[0x10000];
 static uint8_t g_wide[0x10010];
 void test_seq_end_refuses_over_65535_octets(void)
 {
-    memset(g_filler, 0x5A, sizeof(g_filler));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_filler), .val = (uint8_t)(0x5A), .bytes = (sizeof(g_filler)));
     enc_open(g_wide, sizeof(g_wide));
     const size_t seq = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
     SnmpBerV.tlv.bytes = g_filler;

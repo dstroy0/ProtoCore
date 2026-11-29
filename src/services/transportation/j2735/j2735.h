@@ -6,7 +6,7 @@
  * @brief SAE J2735 V2X - ASN.1 UPER primitive codec + Basic Safety Message core (PROTOCORE_ENABLE_J2735).
  *
  * J2735 (the Vehicle-to-Everything message dictionary: BSM, SPaT, MAP) is serialized with ASN.1 **UPER**
- * (Unaligned Packed Encoding Rules). UPER packs fields at the bit level with no padding, so the codec is
+ * (Unaligned Packed Encoding Rules). UPER packs fields at the bit level with no padding. Thus the codec is
  * a bit-writer / bit-reader plus the UPER rules for the common types:
  *
  *  - a **constrained INTEGER** in [lo, hi] is the offset (value - lo) in exactly ceil(log2(range)) bits;

@@ -17,7 +17,9 @@
 // address ranges (PAD 0-30, SAD 96-126) are the manual's stated ranges for ++addr and ++spoll.
 
 #include "services/instrumentation/gpib/gpib.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -107,7 +109,7 @@ void test_read_command_matches_the_manual(void)
     TEST_ASSERT_EQUAL_UINT(10u, protocore_gpib_read(buf, sizeof(buf), UNTIL_CHAR, 10));
     TEST_ASSERT_EQUAL_STRING("++read 10\n", buf);
 
-    // the <char> field is decimal, so 255 renders as three digits and not as an octet
+    // the <char> field is decimal. Thus 255 renders as three digits and not as an octet
     TEST_ASSERT_TRUE(protocore_gpib_read(buf, sizeof(buf), UNTIL_CHAR, 255) > 0);
     TEST_ASSERT_EQUAL_STRING("++read 255\n", buf);
 }
@@ -126,7 +128,7 @@ void test_spoll_command_matches_the_manual(void)
     TEST_ASSERT_EQUAL_UINT(13u, protocore_gpib_spoll(buf, sizeof(buf), 9, 96));
     TEST_ASSERT_EQUAL_STRING("++spoll 9 96\n", buf);
 
-    // a secondary without a primary is not a form the syntax allows, so it is dropped
+    // a secondary without a primary is not a form the syntax allows. Thus it is dropped
     TEST_ASSERT_TRUE(protocore_gpib_spoll(buf, sizeof(buf), -1, 96) > 0);
     TEST_ASSERT_EQUAL_STRING("++spoll\n", buf);
 }
@@ -161,12 +163,12 @@ void test_generic_command_form(void)
         char buf[64];
         char want[64];
         size_t n = protocore_gpib_command(buf, sizeof(buf), CMDS[i]);
-        memcpy(want, "++", 2);
-        memcpy(want + 2, CMDS[i], strlen(CMDS[i]));
-        want[2 + strlen(CMDS[i])] = '\n';
-        want[3 + strlen(CMDS[i])] = '\0';
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want), .src = ("++"), .bytes = (2));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want + 2), .src = (CMDS[i]), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX)));
+        want[2 + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX)] = '\n';
+        want[3 + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX)] = '\0';
         TEST_ASSERT_EQUAL_STRING(want, buf);
-        TEST_ASSERT_EQUAL_UINT(strlen(CMDS[i]) + 3u, n);
+        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX) + 3u, n);
     }
 }
 
@@ -183,7 +185,7 @@ void test_command_versus_data_classification(void)
     TEST_ASSERT_FALSE(protocore_gpib_is_command("", 0));
     TEST_ASSERT_FALSE(protocore_gpib_is_command(NULL, 2));
 
-    // a '+' the codec escaped is preceded by ESC, so the line no longer starts with "++"
+    // a '+' the codec escaped is preceded by ESC. Thus the line no longer starts with "++"
     static const uint8_t PLUS[] = {'+', '+'};
     uint8_t line[8];
     size_t n = protocore_gpib_build_data(line, sizeof(line), PLUS, sizeof(PLUS));
@@ -207,7 +209,7 @@ void test_decimal_response_parsing(void)
     static const char *const BAD[] = {"", "   ", "\r\n", "12a", "a12", "1 2", "-1", "+1", "0x40"};
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(protocore_gpib_parse_decimal(BAD[i], strlen(BAD[i]), &v), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(protocore_gpib_parse_decimal(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &v), BAD[i]);
     }
     TEST_ASSERT_FALSE(protocore_gpib_parse_decimal(NULL, 3, &v));
 }
@@ -240,7 +242,7 @@ void test_addr_response_parsing(void)
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(protocore_gpib_parse_addr(BAD[i], strlen(BAD[i]), &pad, &sad), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(protocore_gpib_parse_addr(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &pad, &sad), BAD[i]);
     }
     TEST_ASSERT_FALSE(protocore_gpib_parse_addr(NULL, 3, &pad, &sad));
 }
@@ -265,7 +267,7 @@ void test_version_response_parsing(void)
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(protocore_gpib_parse_version(BAD[i], strlen(BAD[i]), &ver, &vlen), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(protocore_gpib_parse_version(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &ver, &vlen), BAD[i]);
     }
     TEST_ASSERT_FALSE(protocore_gpib_parse_version(NULL, 8, &ver, &vlen));
 }
@@ -277,7 +279,7 @@ void test_published_ports(void)
     TEST_ASSERT_EQUAL_INT(3040, PROTOCORE_GPIB_DISCOVERY_PORT);
 }
 
-// Every builder refuses a buffer that cannot hold the whole line plus its NUL, rather than emitting
+// Every builder refuses a buffer that cannot hold the whole line plus its NUL, and not emitting
 // a truncated command the adapter would act on.
 void test_builders_refuse_a_short_buffer(void)
 {
@@ -305,8 +307,8 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_eos(NULL, 32, GPIB_EOS_CRLF));
 }
 
-// The data builder reserves room for the terminator, so a payload that would exactly fill the
-// buffer is refused rather than sent without its line ending.
+// The data builder reserves room for the terminator. Thus a payload that would exactly fill the
+// buffer is refused and not sent without its line ending.
 void test_data_builder_reserves_the_terminator(void)
 {
     static const uint8_t SRC[] = {'A', 'B', 'C'};
@@ -314,7 +316,7 @@ void test_data_builder_reserves_the_terminator(void)
     TEST_ASSERT_EQUAL_UINT(4u, protocore_gpib_build_data(buf, 4, SRC, sizeof(SRC)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 3, SRC, sizeof(SRC)));
 
-    // an escaped octet needs two, so the same payload length needs more room
+    // an escaped octet needs two. Thus the same payload length needs more room
     static const uint8_t ESCAPED[] = {'A', 13, 'C'};
     TEST_ASSERT_EQUAL_UINT(5u, protocore_gpib_build_data(buf, 5, ESCAPED, sizeof(ESCAPED)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 4, ESCAPED, sizeof(ESCAPED)));

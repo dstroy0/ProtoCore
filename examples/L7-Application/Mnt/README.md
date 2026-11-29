@@ -6,11 +6,11 @@
 
 Storage in ProtoCore is two pieces that do two jobs. The **mount** (`protocore_mnt_*`) says
 _what is behind the filesystem_ - a RAM pool in host tests, real flash on the device.
-The **accessor** (`protocore_fs_*`) is how you use it, and it owns the mount root and the
-resolved path. Features target the accessor, and the application chooses the medium.
+The **access layer** (`protocore_fs_*`) is how you use it, and it owns the mount root and the resolved
+path. Each feature uses the access layer, and the application selects the medium.
 
-Here it is mounted on LittleFS so writes persist across reboots; mounting the RAM
-backend instead changes nothing in the endpoints.
+Here the mount is on LittleFS, and thus each write stays after a reboot. A mount of the RAM backend in its
+place changes nothing in the endpoints.
 
 **Mount a backend once, set the root once:**
 
@@ -21,7 +21,7 @@ protocore_mnt_mount(protocore_mnt_fs(&LittleFS)); // real flash...
 protocore_fs_begin("/");                   // what every name below is resolved against
 ```
 
-**The file operations are backend-agnostic:**
+**The file operations are the same for each backend:**
 
 ```cpp
 protocore_fs_write_file(name, data, strlen(data)); // create / overwrite
@@ -30,12 +30,12 @@ long sz = protocore_fs_size(name);                 // -1 if absent
 protocore_fs_remove(name);
 ```
 
-**Notice what the handlers do not do: they never build a path.** They pass the
-client's `?name=` straight through. The accessor joins it onto the root and refuses
-any `..` before storage is touched, so `?name=../../secret` is rejected without this
-sketch containing a line about it. That is the reason path handling lives in one
-place instead of in every protocol server - there is one guard to get right, and one
-buffer, rather than one of each per caller.
+**Look at what each handler does not do: it never builds a path.** It gives the `?name=` of the client
+directly to the access layer. The access layer joins it to the root, and refuses each `..` before it
+touches the storage. Thus it rejects `?name=../../secret`, and this sketch has no line about it.
+
+Thus the path code is in one place, and not in each protocol server. There is one guard to make
+correct, and one buffer, and not one of each for each caller.
 
 ## Build and run
 
@@ -55,25 +55,57 @@ curl "http://<ip>/load?name=../../secret"          # refused by the accessor
 
 ## Annotated source
 
-The complete sketch ([Mnt.ino](Mnt.ino)), reproduced verbatim with added
-explanatory comments:
+The complete sketch ([`Mnt.ino`](Mnt.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+/**
+ * @file Mnt.ino
+ * @brief Mounted storage over a real filesystem (PROTOCORE_ENABLE_MNT).
+ *
+ * The same protocore_fs_* API drives a RAM pool in tests and a real filesystem on the
+ * device. Here it is mounted on LittleFS. Thus writes persist across reboots:
+ *
+ *   GET /save?name=greeting&data=hello   -> stores /greeting on flash
+ *   GET /load?name=greeting              -> returns its contents
+ *   GET /size?name=greeting              -> byte count (-1 if absent)
+ *   GET /rm?name=greeting                -> deletes it
+ *
+ * Note what the handlers do NOT do: they never build a path. protocore_fs_begin() binds
+ * the root once and hands back a handle; every call below passes that handle, an
+ * empty dir, and the client's name straight through - the accessor joins the three
+ * and refuses any `..` before storage is touched. A query of `name=../../secret`
+ * is rejected without this sketch containing a single line about it.
+ *
+ * To run entirely in RAM instead (no flash, deterministic), mount the built-in
+ * backend: `protocore_mnt_mount(protocore_mnt_ram());` - every endpoint below is unchanged.
+ * That is the purpose: each feature uses one API, and the application selects the
+ * medium.
+ *
+ * NOTE: enable it for the whole build. In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_MNT=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
+
 #define PROTOCORE_ENABLE_MNT 1
 
 #include "protocore.h"
-#include "test/core_setup/hal/esp/esp_mnt_fs.h" // the Arduino FS backend lives in the board layer
+#include "test/core_setup/hal/esp/esp_mnt_fs.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/storage/filesystem/filesystem.h"
+#include "server/storage/mnt/mnt.h"
 #include <LittleFS.h>
+
+static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
+// The root Fs.begin binds, at file scope because the handlers below are captureless lambdas.
+static int s_root = -1;
+
 
 void setup()
 {
@@ -82,65 +114,97 @@ void setup()
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
     while (!protocore_physical_wifi_up())
+    {
         delay(250);
+    }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
     LittleFS.begin(true); // format on first use
-    protocore_mnt_mount(protocore_mnt_fs(&LittleFS));
-    protocore_fs_begin("/"); // every name below is resolved against this root
+    MntV.args.backend = protocore_mnt_fs(&LittleFS);
+    Mnt.mount(mnt_work);
+    Fs.mount = "/"; // every name below is resolved against this root
+    Fs.begin(protocore_filesystem_span());
+    s_root = Fs.i32;
 
-    server.on("/save", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *req) {
-        const char *name = http_get_query(req, "name");
-        const char *data = http_get_query(req, "data");
+    on_http("/save", HTTP_GET, [](uint8_t id, HttpReq *req) {
+        const char *name = HttpParser.get_query(protocore_http_parser_span(), req, "name");
+        const char *data = HttpParser.get_query(protocore_http_parser_span(), req, "data");
         if (!name || !*name || !data)
         {
-            server.send(id, 400, "application/json", "{\"error\":\"name+data\"}");
+            send_text(id, 400, "application/json", "{\"error\":\"name+data\"}");
             return;
         }
-        // The raw query value goes straight in - resolution and the `..` guard are the accessor's.
-        bool ok = protocore_fs_write_file(name, data, strlen(data));
-        server.send(id, ok ? 200 : 500, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+        Fs.path.root = s_root;
+        Fs.path.dir = "";
+        Fs.path.name = name;
+        Fs.io.wbuf = data;
+        Fs.io.n = strlen(data);
+        Fs.write_file(protocore_filesystem_span());
+        bool ok = Fs.ok;
+        send_text(id, ok ? 200 : 500, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
     });
 
-    server.on("/load", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *req) {
-        const char *name = http_get_query(req, "name");
+    on_http("/load", HTTP_GET, [](uint8_t id, HttpReq *req) {
+        const char *name = HttpParser.get_query(protocore_http_parser_span(), req, "name");
         if (!name || !*name)
         {
-            server.send(id, 400, "text/plain", "name?");
+            send_text(id, 400, "text/plain", "name?");
             return;
         }
         char buf[512];
-        long n = protocore_fs_read_file(name, buf, sizeof(buf) - 1);
-        if (n < 0) // absent, too big for buf, or a refused path - all one fail-closed answer
+        Fs.path.root = s_root;
+        Fs.path.dir = "";
+        Fs.path.name = name;
+        Fs.io.buf = buf;
+        Fs.io.n = sizeof(buf) - 1;
+        Fs.read_file(protocore_filesystem_span());
+        long n = Fs.len;
+        if (n < 0)
         {
-            server.send(id, 404, "text/plain", "not found");
+            send_text(id, 404, "text/plain", "not found");
             return;
         }
         buf[n] = '\0';
-        server.send(id, 200, "text/plain", buf);
+        send_text(id, 200, "text/plain", buf);
     });
 
-    server.on("/size", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *req) {
-        const char *name = http_get_query(req, "name");
-        long n = (name && *name) ? protocore_fs_size(name) : -1;
+    on_http("/size", HTTP_GET, [](uint8_t id, HttpReq *req) {
+        const char *name = HttpParser.get_query(protocore_http_parser_span(), req, "name");
+        long n = -1;
+        if (name && *name)
+        {
+            Fs.path.root = s_root;
+            Fs.path.dir = "";
+            Fs.path.name = name;
+            Fs.size(protocore_filesystem_span());
+            n = Fs.len;
+        }
         char b[24];
         snprintf(b, sizeof(b), "%ld", n);
-        server.send(id, 200, "text/plain", b);
+        send_text(id, 200, "text/plain", b);
     });
 
-    server.on("/rm", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *req) {
-        const char *name = http_get_query(req, "name");
-        bool ok = (name && *name) && protocore_fs_remove(name);
-        server.send(id, ok ? 200 : 404, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+    on_http("/rm", HTTP_GET, [](uint8_t id, HttpReq *req) {
+        const char *name = HttpParser.get_query(protocore_http_parser_span(), req, "name");
+        bool ok = false;
+        if (name && *name)
+        {
+            Fs.path.root = s_root;
+            Fs.path.dir = "";
+            Fs.path.name = name;
+            Fs.remove(protocore_filesystem_span());
+            ok = Fs.ok;
+        }
+        send_text(id, ok ? 200 : 404, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
     });
 
-    server.begin(80);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

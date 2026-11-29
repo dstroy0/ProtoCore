@@ -13,7 +13,7 @@
  *   - DiffServ.set_udp       -> outbound UDP datagrams take this mark
  *
  * A live connection keeps the mark it starts with. RFC 9293 sec 3.9.2 SHLD-23: an application does not change the
- * DS field during a connection, so the port is the finest level.
+ * DS field during a connection. Thus the port is the finest level.
  *
  * Verify on the wire (from a machine on the same LAN):
  *   sudo tcpdump -i <iface> -v host <board-ip> and tcp

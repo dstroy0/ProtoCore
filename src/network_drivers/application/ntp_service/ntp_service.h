@@ -9,8 +9,8 @@
  *
  * One client, the library's own: it asks a server over the UDP listener, checks the reply echoes the
  * request it answers, and keeps the epoch in its own state; the monotonic clock carries it between
- * syncs and nothing in libc moves. It takes a literal address rather than a name - it has no resolver
- * of its own - and reports UTC, so the POSIX TZ argument is accepted and ignored.
+ * syncs and nothing in libc moves. It takes a literal address and not a name - it has no resolver
+ * of its own - and reports UTC. Thus the POSIX TZ argument is accepted and ignored.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -29,9 +29,9 @@ EMBED_END_DECLS
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_NTP_SERVICE_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_NTP_SERVICE_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its
+// arena. A caller takes them once, and passes the pointer to every call. This module alone sets their layout,
+// and this file never names it.
 
 /** @brief Server this asks when the caller names none. */
 #define PROTOCORE_NTP_SERVER1 "pool.ntp.org"
@@ -64,7 +64,7 @@ typedef struct
  *   NtpService.begin_args.server1 = ...;
  *   NtpService.begin_args.server2 = ...;
  *   NtpService.begin(work);
- *   // NtpService.ok is what the call reports
+ *   // Result: NtpService.ok
  * @endcode
  *
  * @var NtpServiceVars::begin_args
@@ -88,8 +88,9 @@ typedef struct
  * @var NtpServiceNs::set_test_epoch
  *                                    seed the clock without asking a server: the accessors above report ...
  *
- * @c work is PROTOCORE_NTP_SERVICE_BORROW bytes the CALLER took, at an address it knows. It is not held past the call,
- * so nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_NTP_SERVICE_BORROW bytes the CALLER took, at an address it knows. The module does not keep it
+ * after the call. Thus nothing here points into it. This module decides how to divide those bytes, and this header does
+ * not name the division.
  */
 typedef struct
 {
@@ -113,18 +114,18 @@ typedef struct
     void (*const set_test_epoch)(uint8_t *work);
 } NtpServiceNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in NtpServiceV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in NtpServiceV, or a region of the borrow at a fixed offset.
 void protocore_ntp_service_begin(uint8_t *work);
 void protocore_ntp_service_synced(uint8_t *work);
 void protocore_ntp_service_epoch(uint8_t *work);
 void protocore_ntp_service_time_source(uint8_t *work);
 void protocore_ntp_service_set_test_epoch(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `NtpService.begin(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `NtpService.begin(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const NtpServiceNs NtpService __attribute__((unused)) = {
     .begin = protocore_ntp_service_begin,
     .synced = protocore_ntp_service_synced,
@@ -136,9 +137,9 @@ static const NtpServiceNs NtpService __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_NTP_SERVICE_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

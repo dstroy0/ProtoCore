@@ -15,7 +15,7 @@ EMBED_BEGIN_DECLS
  * The shared NIST SP800-108 §5.1 counter-mode KDF. SMB 3.x uses it to derive its signing and
  * encryption keys (MS-SMB2 §3.1.4.2). The caller assembles the fixed input, keeping this independent
  * of any protocol's label/context choices. Verified against the NIST CAVP KBKDF (KDFCTR) vectors.
- * Built over the @ref HmacSha256Ns entries, so which arm compresses the PRF is not visible here.
+ * Built over the @ref HmacSha256Ns entries. Thus which arm compresses the PRF is not visible here.
  *
  * K(i) = HMAC-SHA256(Ki, [i]_32be || fixed); the blocks are concatenated for i = 1, 2, ... and the
  * result truncated to @c out_len bytes.
@@ -28,7 +28,7 @@ EMBED_BEGIN_DECLS
  * @date    2026
  */
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*ctr_hmac_sha256)(uint8_t *, const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t);
@@ -37,7 +37,7 @@ PROTOCORE_NS_LAYOUT(KdfNs, ctr_hmac_sha256);
 
 /**
  * @brief Derive out_len bytes, counter mode, HMAC-SHA256 PRF.
- * @param work PROTOCORE_KDF_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_KDF_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param ki the key-derivation key (e.g. the SMB 3.x session key)
  * @param ki_len its length in bytes
  * @param fixed the fixed input, `Label || 0x00 || Context || [L]`

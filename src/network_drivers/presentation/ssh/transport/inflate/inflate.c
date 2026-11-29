@@ -410,7 +410,7 @@ static int do_dynamic(BitIn *b, OutCtx *o, Tables *t)
 // Decode one whole block (header + body). PROTOCORE_BLK_NEED restores nothing itself; the caller rolls back.
 static int do_block(BitIn *b, OutCtx *o, Tables *t)
 {
-    getbits(b, 1); // BFINAL: SSH streams flush rather than finish, so it is not acted on
+    getbits(b, 1); // BFINAL: SSH streams flush and not finish. Thus it is not acted on
     int type = getbits(b, 2);
     if (b->underflow)
     {

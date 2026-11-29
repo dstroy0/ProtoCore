@@ -2,17 +2,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """NTP (RFC 5905 server mode) interop: query the device's NTP server with a real ntplib client.
 
-Role: the *device is the server*. The device answers NTP requests on UDP/123 from its own clock
-(`ntp_server_begin`); this peer uses the third-party `ntplib` client to query it and validate the reply.
-ntplib builds the 48-octet request, sends it, and parses + sanity-checks the response (it verifies the
-origin timestamp echoes the transmit stamp it sent), so a clean return already proves wire-level interop.
-We additionally assert the server semantics:
+Role: the *device is the server*. The device answers NTP requests on UDP/123 from its own clock (`ntp_server_begin`).
+This peer queries it with the third-party `ntplib` client. ntplib builds the 48-octet request, sends it, then parses and
+checks the response. It verifies that the origin timestamp echoes the transmit stamp that it sent. Thus a clean return
+proves wire-level interop. The peer also asserts the semantics of the server:
 
   1. ntplib.request() succeeds (a well-formed 48-octet mode-4 reply that echoed our transmit stamp)
   2. mode = 4 (server), leap = 0 (in sync), the advertised stratum, and a plausible epoch (>= 2021)
 
-The device is seeded with a synthetic clock on the rig (base epoch + uptime), so the absolute time is not
-real - the interop check is protocol correctness, not clock accuracy.
+On the rig, the device has a synthetic clock (base epoch + uptime). Thus the absolute time is not real. The interop
+check tests the protocol, and it does not test the accuracy of the clock.
 """
 
 from __future__ import annotations

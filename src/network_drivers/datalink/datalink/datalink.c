@@ -21,4 +21,4 @@ embed_bool protocore_datalink_init(const uint8_t *work)
     return EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.

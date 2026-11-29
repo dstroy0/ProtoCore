@@ -156,8 +156,8 @@ void protocore_cloud_events_build_structured(const uint8_t *work)
 }
 
 // Take the context attributes off the message's headers, and report whether the three REQUIRED ones
-// arrived. The payload is the HTTP body in this mode (HTTP Protocol Binding 1.0.2 sec 3.1.2), so the
-// data members are cleared rather than filled.
+// arrived. The payload is the HTTP body in this mode (HTTP Protocol Binding 1.0.2 sec 3.1.2). Thus the
+// data members are cleared and not filled.
 void protocore_cloud_events_read_binary(const uint8_t *work)
 {
     (void)work;
@@ -196,7 +196,7 @@ void protocore_cloud_events_read_binary(const uint8_t *work)
         ce_present(CloudEventsV.attr.id) && ce_present(CloudEventsV.attr.source) && ce_present(CloudEventsV.attr.type);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 CloudEventsVars CloudEventsV;
 

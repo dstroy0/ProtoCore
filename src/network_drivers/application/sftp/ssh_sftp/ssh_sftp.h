@@ -18,7 +18,7 @@ EMBED_BEGIN_DECLS
  * readdir/stat/mkdir/rmdir/remove/rename/realpath) with a fixed handle table and streamed
  * reads/writes.
  *
- * Storage is reached through the filesystem accessor (server/storage/filesystem.h), so this file
+ * Storage is reached through the filesystem accessor (server/storage/filesystem.h). Thus this file
  * names no vendor type and holds no mount, no root, and no path buffer: a request path goes to an
  * operation as the bytes the client sent, and the accessor frames it onto the mount root and
  * rejects `..`. Mount the backend and set the root once with protocore_mnt_mount() + protocore_fs_begin().
@@ -26,15 +26,14 @@ EMBED_BEGIN_DECLS
  * Call protocore_ssh_sftp_begin() once after protocore_ssh_conn_setup(); it installs the channel subsystem + data
  * callbacks.
  *
- * @c work is PROTOCORE_SSH_SFTP_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
-nothing here aliases it. How those bytes are
- * carved is this module's and is never named here.
+ * @c work is PROTOCORE_SSH_SFTP_BORROW bytes the CALLER took, at an address it knows. It is not held past the call.
+Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*begin)(uint8_t *);
@@ -44,16 +43,16 @@ PROTOCORE_NS_LAYOUT(SshSftpNs, begin);
 /**
  * @brief Serve the SFTP subsystem from the mounted filesystem. Installs the channel subsystem +
  *        data callbacks. Call once, after protocore_ssh_conn_setup() and protocore_fs_begin().
- * @param work PROTOCORE_SSH_SFTP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SSH_SFTP_BORROW bytes the caller took. The call does not keep it after it returns.
  */
 void protocore_ssh_sftp_begin(uint8_t *work);
 
 /**
  * @brief The PROTOCORE_SSH_SFTP_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

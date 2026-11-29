@@ -9,11 +9,11 @@
 // whole BVLL), Clause 6's NPDU (version 1, NPCI with the destination bit, DNET 0xFFFF with DLEN 0
 // for the global network, a hop count), and Clause 21's unconfirmed-request APDU. Building anything
 // else means no device replies. Every tag octet below is computed from the Clause 20.2.1.3 tag
-// layout - tag number in bits 7..4, class in bit 3, length/value/type in bits 2..0 - rather than
+// layout - tag number in bits 7..4, class in bit 3, length/value/type in bits 2..0 - and not
 // copied from the encoder.
 
 #include "services/fieldbus/bacnet/bacnet.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -39,22 +39,25 @@ void test_published_constants(void)
     TEST_ASSERT_EQUAL_HEX8(0x08u, NPCI_SRC_PRESENT);
     TEST_ASSERT_EQUAL_HEX8(0x04u, NPCI_EXPECTING_REPLY);
     TEST_ASSERT_EQUAL_HEX8(0x03u, NPCI_PRIORITY_MASK);
-    // The device / object instance is a 22-bit field, so 4194303 is the largest legal one.
+    // The device / object instance is a 22-bit field. Thus 4194303 is the largest legal one.
     TEST_ASSERT_EQUAL_HEX32(0x3FFFFFu, BACNET_MAX_INSTANCE);
     TEST_ASSERT_EQUAL_UINT32(4194303u, BACNET_MAX_INSTANCE);
 }
 
 // The whole datagram, octet by octet:
+//
+// ```
 //   81            BVLC type, BACnet/IP
 //   0B            Original-Broadcast-NPDU
 //   00 0C         BVLL length 12, big-endian, counting these four octets
 //   01            NPDU version
 //   20            NPCI: destination present, priority Normal, no reply expected
 //   FF FF         DNET 0xFFFF, the global broadcast network
-//   00            DLEN 0, so no DADR follows: broadcast on the remote network
+//   00            DLEN 0. Thus no DADR follows: broadcast on the remote network
 //   FF            hop count 255
 //   10            APDU: PDU type 1 (unconfirmed request) in the high nibble, no flags
 //   08            service choice 8 = Who-Is
+// ```
 void test_global_broadcast_who_is_datagram(void)
 {
     static const uint8_t WANT[12] = {0x81, 0x0B, 0x00, 0x0C, 0x01, 0x20, 0xFF, 0xFF, 0x00, 0xFF, 0x10, 0x08};
@@ -97,7 +100,7 @@ void test_global_broadcast_who_is_datagram(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, frame, 12);
 }
 
-// The BVLL length counts the 4-octet header itself, so parsing it back gives the NPDU slice.
+// The BVLL length counts the 4-octet header itself. Thus parsing it back gives the NPDU slice.
 void test_bvlc_length_covers_the_whole_bvll(void)
 {
     static const uint8_t NPDU[6] = {0x01, 0x00, 0x10, 0x08, 0xAA, 0xBB};
@@ -127,10 +130,10 @@ void test_bvlc_length_covers_the_whole_bvll(void)
     TEST_ASSERT_EQUAL_size_t(sizeof(NPDU), slice_len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(NPDU, slice, sizeof(NPDU));
 
-    // A datagram longer than the declared BVLL is trimmed to it, not carried whole.
+    // The parse cuts a datagram longer than the declared BVLL to that length, and drops the rest.
     uint8_t padded[32];
-    memcpy(padded, frame, n);
-    memset(padded + n, 0x77, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (padded), .src = (frame), .bytes = (n));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (padded + n), .val = (uint8_t)(0x77), .bytes = (8));
     BacnetV.bvlc_parse_args.buf = padded;
     BacnetV.bvlc_parse_args.len = n + 8;
     BacnetV.bvlc_parse_args.function = &function;
@@ -216,7 +219,7 @@ void test_bvlc_refusals(void)
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
 }
 
-// The NPCI control octet carries the priority in its low two bits and ORs in the flag bits, so a
+// The NPCI control octet carries the priority in its low two bits and ORs in the flag bits. Thus a
 // life-safety message expecting a reply with no destination reads 0x04 | 0x03 = 0x07.
 void test_npci_control_octet_is_assembled_from_the_bits(void)
 {
@@ -421,7 +424,7 @@ void test_npdu_refusals(void)
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
 }
 
-// A network-layer NSDU sets the top NPCI bit, and the parser must report it rather than handing the
+// A network-layer NSDU sets the top NPCI bit, and the parser must report it and not handing the
 // payload to an application that would read it as an APDU.
 void test_network_layer_message_is_flagged(void)
 {
@@ -438,7 +441,7 @@ void test_network_layer_message_is_flagged(void)
 }
 
 // Who-Is with a device-instance range: the limits are context-tagged unsigned integers, minimal
-// length. Tag octet = (tag number << 4) | 0x08 for context class | value octet count, so tag 0 with
+// length. Tag octet = (tag number << 4) | 0x08 for context class | value octet count. Thus tag 0 with
 // one octet is 0x09 and tag 1 with one octet is 0x19.
 void test_who_is_with_limits_uses_context_tags(void)
 {
@@ -454,7 +457,7 @@ void test_who_is_with_limits_uses_context_tags(void)
     TEST_ASSERT_EQUAL_size_t(6u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 6);
 
-    // The length field is the octet count, so 4194303 = 0x3FFFFF takes three and the tag reads
+    // The length field is the octet count. Thus 4194303 = 0x3FFFFF takes three and the tag reads
     // (1 << 4) | 0x08 | 3 = 0x1B. Zero still takes one octet.
     BacnetV.apdu_build_who_is_args.buf = buf;
     BacnetV.apdu_build_who_is_args.cap = sizeof(buf);
@@ -467,7 +470,7 @@ void test_who_is_with_limits_uses_context_tags(void)
     TEST_ASSERT_EQUAL_size_t(8u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WIDE, buf, 8);
 
-    // Out-of-range or inverted limits are refused rather than emitted.
+    // Out-of-range or inverted limits are refused and not emitted.
     BacnetV.apdu_build_who_is_args.buf = buf;
     BacnetV.apdu_build_who_is_args.cap = sizeof(buf);
     BacnetV.apdu_build_who_is_args.low_limit = 0;
@@ -499,8 +502,8 @@ void test_who_is_with_limits_uses_context_tags(void)
 }
 
 // I-Am answers Who-Is with four application-tagged values. The object identifier is application
-// tag 12 with four value octets, so its tag octet is (12 << 4) | 0 | 4 = 0xC4, and the value is
-// (object type << 22) | instance: Device is type 8, so 8 * 2^22 = 0x02000000, plus instance 260
+// tag 12 with four value octets. Thus its tag octet is (12 << 4) | 0 | 4 = 0xC4, and the value is
+// (object type << 22) | instance: Device is type 8. Thus 8 * 2^22 = 0x02000000, plus instance 260
 // (0x104) = 0x02000104.
 void test_i_am_object_identifier_packs_type_and_instance(void)
 {
@@ -523,7 +526,7 @@ void test_i_am_object_identifier_packs_type_and_instance(void)
     TEST_ASSERT_EQUAL_size_t(15u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 15);
 
-    // A vendor id below 256 needs one value octet, so the tag octet drops to 0x21.
+    // A vendor id below 256 needs one value octet. Thus the tag octet drops to 0x21.
     BacnetV.apdu_build_i_am_args.buf = buf;
     BacnetV.apdu_build_i_am_args.cap = sizeof(buf);
     BacnetV.apdu_build_i_am_args.device_instance = 0;
@@ -743,7 +746,7 @@ void test_segmented_pdu_skips_the_sequence_and_window(void)
     TEST_ASSERT_FALSE(BacnetV.ok);
 }
 
-// Types this header decoder does not cover are refused rather than reported with a garbage choice.
+// Types this header decoder does not cover are refused and not reported with a garbage choice.
 void test_unsupported_pdu_types_and_short_buffers(void)
 {
     BacnetApdu a;

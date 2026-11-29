@@ -20,7 +20,7 @@ static size_t tlv(uint8_t tag, const uint8_t *val, size_t val_len, uint8_t *out,
 {
     if (val_len > 0x7F || 2 + val_len > cap)
     {
-        return 0; // internal linkage, so its only 7 call sites (all in this
+        return 0; // internal linkage. Thus its only 7 call sites (all in this
                   // file) pass val_len<=15 (RealQ's line-99 wrap) - never near 0x7F.
     }
     out[0] = tag;

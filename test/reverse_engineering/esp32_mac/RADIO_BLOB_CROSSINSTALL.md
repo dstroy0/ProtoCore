@@ -46,7 +46,7 @@ that is folded out: genuinely added or removed entry points.
 4 of 20 library pairs match name for name.
 4 of 20 match once ROM/RAM placement is folded out.
 
-The pairs below still differ after folding, so those are real API changes and
+The pairs below still differ after folding. Thus those are real API changes and
 anything read out of one install has to be checked against the other.
 
 Names below are shown with the placement prefix folded to `@`.

@@ -17,13 +17,13 @@
 #endif
 
 #include "endian/endian.h"             // magna_extremitas.wr / magna_extremitas.rd: the registers are big-endian
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/fdc2214/fdc2214.h"
 #include "server/peripherals/i2c/i2c.h"
 
 EMBED_BEGIN_DECLS
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -35,12 +35,17 @@ typedef struct
 } Fdc2214OwnCtx;
 static Fdc2214OwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(fdc2214_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
+LocusCarcerum(fdc2214_span_site, MMGR_MINIMUM_SECURITY(fdc2214_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_fdc2214_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_I2C_DEVICE_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&fdc2214_span_site.fdc2214_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
@@ -108,8 +113,8 @@ void protocore_fdc2214_build_config(const uint8_t *work)
 }
 
 // All FDC2214 I2C-binding state, owned by one instance (internal linkage): the device address, the
-// register frame, and the bring-up sequence buffer, so it is one named owner, unreachable from any
-// other translation unit. Both buffers are members rather than locals because a transfer is
+// register frame, and the bring-up sequence buffer. Thus it is one named owner, unreachable from any
+// other translation unit. Both buffers are members and not locals because a transfer is
 // composed in place: a write is a register byte and a 16-bit value, and the bring-up sequence is
 // the (register, msb, lsb) triples protocore_fdc2214_build_config lays down.
 typedef struct
@@ -119,17 +124,17 @@ typedef struct
     uint8_t config[FDC2214_CONFIG_MAX];
 } Fdc2214Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define FDC2214_OFF_CTX 0u
 static_assert(FDC2214_OFF_CTX + sizeof(Fdc2214Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
               "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(FDC2214_OFF_CTX % _Alignof(Fdc2214Ctx) == 0,
               "FDC2214_OFF_CTX is not a multiple of alignof(Fdc2214Ctx) - FDC2214_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -141,7 +146,7 @@ static_assert(FDC2214_OFF_CTX % _Alignof(Fdc2214Ctx) == 0,
         default: (Fdc2214Ctx *)(void *)((w) + FDC2214_OFF_CTX))
 
 // Zero is "no address set yet", which is the address the ADDR pin selects when it is low - stated
-// here rather than on the declaration so the context carries no initializer and can live in a
+// here and not on the declaration so the context carries no initializer and can live in a
 // borrow that arrives zeroed. begin() applies the same default to the address it is handed.
 static uint8_t dev_addr(uint8_t *work)
 {

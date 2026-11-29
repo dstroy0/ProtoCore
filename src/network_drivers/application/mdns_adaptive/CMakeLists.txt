@@ -10,6 +10,6 @@ protocore_add_module(network_drivers/application/mdns_adaptive
     network_drivers/application/mdns_service
     network_drivers/physical/physical
     server/clock
-    services/radio/promisc
+    network_drivers/datalink/promisc
     shared/pcap
 )

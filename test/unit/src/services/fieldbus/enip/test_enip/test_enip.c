@@ -11,7 +11,7 @@
 // than copied out of the builder.
 
 #include "services/fieldbus/enip/enip.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -48,6 +48,8 @@ void test_published_registry_values(void)
 }
 
 // RegisterSession, laid out from the header field table:
+//
+// ```
 //   [0..1]   command        0x0065 little-endian -> 65 00
 //   [2..3]   length         4 octets of command data -> 04 00
 //   [4..7]   session handle 0 (the target assigns it in the reply)
@@ -56,6 +58,7 @@ void test_published_registry_values(void)
 //   [20..23] options        0
 //   [24..25] protocol version 1 -> 01 00
 //   [26..27] options flags    0 -> 00 00
+// ```
 void test_register_session_octets(void)
 {
     static const uint8_t WANT[28] = {
@@ -86,7 +89,7 @@ void test_register_session_octets(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ZEROS, buf + 12, 8);
 }
 
-// UnRegisterSession and ListIdentity carry no command-specific data, so both are the bare header.
+// UnRegisterSession and ListIdentity carry no command-specific data. Thus both are the bare header.
 // UnRegisterSession names the session it closes; ListIdentity is sent before any session exists.
 void test_headers_without_command_data(void)
 {
@@ -111,10 +114,14 @@ void test_headers_without_command_data(void)
 }
 
 // SendRRData wraps an unconnected CIP message in the Common Packet Format:
+//
+// ```
 //   interface handle(4)=0, timeout(2), item count(2)=2,
 //   Null Address item   { type 0x0000, length 0 },
 //   Unconnected Data item { type 0x00B2, length = CIP octets }, then the CIP message.
-// With a 4-octet CIP request the command data is 4+2+2+4+4+4 = 20 octets, so length is 0x0014.
+// ```
+//
+// With a 4-octet CIP request the command data is 4+2+2+4+4+4 = 20 octets. Thus length is 0x0014.
 void test_send_rr_data_common_packet_format(void)
 {
     static const uint8_t CIP[4] = {0x0E, 0x03, 0x20, 0x01};
@@ -177,11 +184,11 @@ void test_send_rr_data_common_packet_format(void)
 void test_header_round_trip(void)
 {
     EipHeader h;
-    memset(&h, 0, sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
     h.command = EIP_CMD_SEND_UNIT_DATA;
     h.session_handle = 0xDEADBEEFu;
     h.status = 0x00000064u;
-    memcpy(h.sender_context, CTX, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h.sender_context), .src = (CTX), .bytes = (8));
     h.options = 0xA5A5A5A5u;
 
     static const uint8_t DATA[3] = {0xAA, 0xBB, 0xCC};
@@ -215,13 +222,13 @@ void test_header_round_trip(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, data, sizeof(DATA));
 }
 
-// A header whose Length field claims more data than arrived is refused rather than handing out a
+// A header whose Length field claims more data than arrived is refused and not handing out a
 // slice past the end of the buffer.
 void test_parse_refuses_a_truncated_message(void)
 {
     static const uint8_t DATA[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     EipHeader h;
-    memset(&h, 0, sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
     h.command = EIP_CMD_SEND_RR_DATA;
 
     uint8_t buf[64];
@@ -266,15 +273,19 @@ void test_parse_refuses_a_truncated_message(void)
 }
 
 // A ListIdentity reply item, laid out from Volume 2's identity-item field table:
+//
+// ```
 //   protocol version(2), CIP socket address(16), vendor id(2), device type(2), product code(2),
 //   revision major(1) minor(1), status(2), serial number(4), name length(1), name, state(1).
+// ```
+//
 // Vendor 1 is Rockwell Automation in the ODVA vendor-ID registry and device type 0x000C is the
-// Communications Adapter profile, so this is a plausible reply as well as a well-formed one.
+// Communications Adapter profile. Thus this is a plausible reply as well as a well-formed one.
 void test_list_identity_item(void)
 {
     static const uint8_t NAME[6] = {'1', '7', '5', '6', '-', 'E'};
     uint8_t item[34 + sizeof(NAME)];
-    memset(item, 0, sizeof(item));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (item), .val = (uint8_t)(0), .bytes = (sizeof(item)));
     item[0] = 0x01;
     item[1] = 0x00; // protocol version 1
     // item[2..17] is the 16-octet socket address; left zero, the codec does not reinterpret it.
@@ -293,7 +304,7 @@ void test_list_identity_item(void)
     item[30] = 0x34;
     item[31] = 0x12; // serial 0x12345678 little-endian
     item[32] = (uint8_t)sizeof(NAME);
-    memcpy(item + 33, NAME, sizeof(NAME));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item + 33), .src = (NAME), .bytes = (sizeof(NAME)));
     item[33 + sizeof(NAME)] = 0x03; // device state
 
     // The CPF block: item count, then the item's type, length and body.
@@ -304,10 +315,10 @@ void test_list_identity_item(void)
     block[3] = 0x00;
     block[4] = (uint8_t)(sizeof(item) & 0xFF);
     block[5] = (uint8_t)(sizeof(item) >> 8);
-    memcpy(block + 6, item, sizeof(item));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (block + 6), .src = (item), .bytes = (sizeof(item)));
 
     EipIdentity id;
-    memset(&id, 0, sizeof(id));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&id), .val = (uint8_t)(0), .bytes = (sizeof(id)));
     EnipV.parse_list_identity_args.data = block;
     EnipV.parse_list_identity_args.data_len = sizeof(block);
     EnipV.parse_list_identity_args.out = &id;
@@ -372,7 +383,7 @@ void test_cpf_walk_refuses_a_missing_item(void)
     TEST_ASSERT_FALSE(EnipV.ok); // shorter than the CPF preamble
 }
 
-// A buffer that cannot hold header plus command data yields 0 rather than a partial message.
+// A buffer that cannot hold header plus command data yields 0 and not a partial message.
 void test_builders_refuse_a_short_buffer(void)
 {
     uint8_t buf[64];
@@ -422,7 +433,7 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
 
     EipHeader h;
-    memset(&h, 0, sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
     EnipV.build_args.buf = NULL;
     EnipV.build_args.cap = sizeof(buf);
     EnipV.build_args.h = &h;

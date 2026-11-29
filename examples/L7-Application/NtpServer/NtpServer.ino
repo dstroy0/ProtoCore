@@ -29,11 +29,13 @@
 #define PROTOCORE_ENABLE_NTP 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/timing_position/nmea0183/nmea0183.h"
 #include "network_drivers/application/ntp_server/ntp_server.h"
 #include "network_drivers/application/ntp_service/ntp_service.h"
-#include "services/timing_position/time_source/time_source.h"
+#include "server/clock/time_source/time_source.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -70,7 +72,7 @@ static void gps_feed_sentence(const char *line, size_t len)
     {
         return;
     }
-    if (strcmp(s.type, "RMC") != 0 || s.field_count < 10)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (s.type), .cap = MMGR_CARCER_MAX, .other = ("RMC"), .ci = EMBED_FALSE)) != 0 || s.field_count < 10)
     {
         return;
     }

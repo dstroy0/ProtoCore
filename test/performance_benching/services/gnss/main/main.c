@@ -8,15 +8,19 @@
 //   - gnss_survey: the WGS84 geodetic <-> ECEF transforms (the closed-form forward and the iterative
 //     inverse) and the survey-in accumulator step - the transcendental-heavy geodesy math a base runs
 //     per fix while surveying in its own antenna position.
-// All of this is pure, zero-heap, no-I/O math and bit-shuffling, so every call exercises the real
+// All of this is pure, zero-heap, no-I/O math and bit-shuffling. Thus every call exercises the real
 // production path. Deliberately out of scope: the NTRIP caster/listener transport glue
 // (ntrip_caster_listener.*) - it drives real TCP sockets this rig has no peer for - and the NMEA0183
 // GGA folding helper (built only under PROTOCORE_ENABLE_NMEA0183, which this bench does not enable).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/gnss -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/timing_position/gnss/gnss_survey/gnss_survey.h"
 #include "services/timing_position/gnss/rtcm3/rtcm3.h"

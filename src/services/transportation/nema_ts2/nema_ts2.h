@@ -27,7 +27,7 @@
 EMBED_BEGIN_DECLS
 
 /** @brief Common TS 2 frame types (the third octet). */
-// NEMA TS2 frame types: wire values compared, so integer constants in a namespacing struct.
+// NEMA TS2 frame types: wire values compared. Thus integer constants in a namespacing struct.
 typedef struct
 {
 #define NEMA_TS2_FT_CMD_LOADSWITCH 0      ///< controller -> BIU: load-switch (signal-head) drivers.

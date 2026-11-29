@@ -7,15 +7,20 @@
 // Delay gate (protocore_he_attempt_due). This is the pure decision layer over the shipped protocore_ip value type -
 // no sockets, no DNS, no heap - so, like performance_benching/device/modbus, every call here runs the real production
 // code path. There is nothing to stub: the app owns the sockets and DNS, this only decides *which*
-// address to try next and *when*, so no transport half exists to touch. The candidate addresses are the
+// address to try next and *when*. Thus no transport half exists to touch. The candidate addresses are the
 // exact spec-conformant fixtures from test/test_happy_eyeballs. protocore_he_order mutates its list in place,
 // so each timed iteration first memcpy-restores the scrambled (v4-first) starting order - this makes the
 // sort+interleave do real work every time instead of hitting the already-sorted fast path.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/happy_eyeballs -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "network_drivers/transport/happy_eyeballs/happy_eyeballs.h"
 #include "shared/ip/ip.h"
@@ -73,8 +78,8 @@ void dbench_run(void)
         volatile bool sinkb = false;
 
         // RFC 6724 preference score - the innermost comparator, called O(n^2) times by the sort.
-        // Staged inside the argument: DBENCH_OP re-evaluates it, so the operands belong in the
-        // timed expression rather than above it.
+        // Staged inside the argument: DBENCH_OP re-evaluates it. Thus the operands belong in the
+        // timed expression and not above it.
         DBENCH_OP("HappyEyeballs.pref v6", 200000,
                   (HappyEyeballsV.pref_args.ip = &g6, HappyEyeballs.pref(he), sinki += HappyEyeballsV.n));
         DBENCH_OP("HappyEyeballs.pref v4", 200000,
@@ -82,10 +87,10 @@ void dbench_run(void)
         // Full candidate ordering: stable insertion-sort by preference + RFC 8305 family interleave.
         // Restore the scrambled order first so every iteration times the real reorder, not the fast path.
         DBENCH_OP("HappyEyeballs.order x3 (sort+ilv)", 50000,
-                  (memcpy(work3, tmpl3, sizeof(tmpl3)), HappyEyeballsV.order_args.list = work3,
+                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work3), .src = (tmpl3), .bytes = (sizeof(tmpl3))), HappyEyeballsV.order_args.list = work3,
                    HappyEyeballsV.order_args.n = 3, HappyEyeballs.order(he), sink8 += work3[1].bytes[0]));
         DBENCH_OP("HappyEyeballs.order x5 (sort+ilv)", 50000,
-                  (memcpy(work5, tmpl5, sizeof(tmpl5)), HappyEyeballsV.order_args.list = work5,
+                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work5), .src = (tmpl5), .bytes = (sizeof(tmpl5))), HappyEyeballsV.order_args.list = work5,
                    HappyEyeballsV.order_args.n = 5, HappyEyeballs.order(he), sink8 += work5[1].bytes[0]));
         // Connection Attempt Delay gate (wrap-safe modular compare).
         DBENCH_OP("HappyEyeballs.attempt_due", 200000,

@@ -3,26 +3,27 @@
 
 # Secure Boot & Flash Encryption (ESP32 hardening)
 
-This guide explains how to protect a device running
-ProtoCore against a **physically present attacker** - one who
-can read the SPI flash, attach a debugger, or re-flash the chip - using the two
-ESP32 hardware features that close those gaps: **Secure Boot v2** (only firmware
-you signed will run) and **Flash Encryption** (the flash is unreadable without the
-per-device key fused into the chip). The library's own crypto (TLS, SSH, SNMPv3,
-JWT/OIDC, the hash-chained audit log) defends the network; Secure Boot and Flash
-Encryption defend the silicon.
+This guide tells how to protect a device that runs ProtoCore against a **physically present attacker**. That
+is an attacker who can read the SPI flash, connect a debugger, or flash the chip again. Two ESP32 hardware
+features close those gaps:
 
-> ⚠️ **Everything here burns eFuses, which is irreversible.** A wrong key, a lost
-> key, or the wrong mode **permanently bricks the chip or locks you out**. Practice
-> on a sacrificial board, read the official docs end to end, and keep signing keys
-> backed up offline. This is an ESP-IDF / `espefuse.py` / `espsecure.py` workflow;
-> it is configured at the bootloader level, **not** from an Arduino sketch.
+- **Secure Boot v2**: only firmware that you signed can run.
+- **Flash Encryption**: nobody can read the flash without the key of each device, which the chip holds
+  in its eFuses.
+
+The crypto of the library itself (TLS, SSH, SNMPv3, JWT/OIDC, the audit log with its hash chain) protects
+the network. Secure Boot and Flash Encryption protect the silicon.
+
+⚠️ **Each step here writes to eFuses, and you cannot undo that.** A wrong key, a lost key or the wrong
+mode **can damage the chip permanently, or lock you out**. Practice on a board that you can lose. Read the
+official documents from the start to the end, and keep a backup of the signing keys offline. This is an
+ESP-IDF / `espefuse.py` / `espsecure.py` workflow. You configure it at the bootloader level, and **not**
+from an Arduino sketch.
 
 ## What is at risk without it
 
-The library keeps these secrets/assets in flash. Without Flash Encryption they can
-be dumped with `esptool.py read_flash`, and without Secure Boot the firmware can be
-replaced with a malicious build:
+The library holds these secrets and assets in flash. Without Flash Encryption, `esptool.py read_flash` can
+copy them out. Without Secure Boot, an attacker can replace the firmware with a malicious build:
 
 | Asset                                             | Where it lives                    | Protected by                   |
 | ------------------------------------------------- | --------------------------------- | ------------------------------ |
@@ -33,23 +34,21 @@ replaced with a malicious build:
 | WiFi credentials, config blobs                    | NVS (`config_store`)              | Flash Encryption (+NVS enc)    |
 | Audit-log chain (`src/server/security/audit_log`) | RAM ring (+ your sink)            | see "Audit log" below          |
 
-The SSH private key is already loaded to the stack and wiped after use
-(`ssh_rsa.h`), so it never rests in static RAM - Flash Encryption protects the
-at-rest NVS copy, completing the chain.
+The SSH private key is never in static RAM (`ssh_rsa.h`). It is in a private mbedTLS context on the ESP32,
+and the code sets the DER that it came from to zero after the load. Flash Encryption protects the copy in
+NVS, and that completes the chain.
 
 ## Secure Boot v2 - only your firmware runs
 
-Secure Boot v2 makes the chip's ROM verify a digital signature on the bootloader,
-and the bootloader verify the signature on the app, on every boot. The **public**
-key's SHA-256 digest is fused into the chip; the **private** signing key stays on
-your build machine.
+With Secure Boot v2, the ROM of the chip verifies a digital signature on the bootloader at each boot. The
+bootloader then verifies the signature on the app. The chip holds the SHA-256 digest of the **public** key
+in its eFuses. The **private** signing key stays on your build machine.
 
-- **Algorithm:** RSA-3072 (PSS) on all Secure-Boot-v2 chips; ECDSA (P-256/P-384)
-  is also available on ESP32-S3/C-series. (Original ESP32 needs silicon revision
-  v3 / ECO3 for v2; earlier revisions only have the older AES-based v1 - prefer a
-  v2-capable chip.)
-- **Up to two** public-key digests can be fused, so you can rotate signing keys
-  once before the slots are locked.
+- **Algorithm:** RSA-3072 (PSS) on all chips with Secure Boot v2. ECDSA (P-256/P-384) is also available on
+  the ESP32-S3 and the C series. The first ESP32 needs silicon revision v3 (ECO3) for v2. Earlier
+  revisions have only the older v1 that uses AES. Thus use a chip that can do v2.
+- You can write **up to two** public key digests. Thus you can change the signing key once, before both
+  positions lock.
 
 ```sh
 # 1. Generate a signing key (KEEP THIS OFFLINE AND BACKED UP).
@@ -63,21 +62,20 @@ idf.py build
 idf.py flash
 ```
 
-After Secure Boot is active the chip refuses any image not signed by your key -
-including a re-flashed development build - so you must sign every future update
-with the same key.
+When Secure Boot is active, the chip refuses each image that your key did not sign. That includes a
+development build that you flash again. Thus you must sign each update after that with the same key.
 
 ## Flash Encryption - the flash is unreadable
 
-Flash Encryption transparently encrypts the bootloader, app, and partitions marked
-`encrypted` with a key generated **on the device** and stored in a read/write
-protected eFuse block (it never leaves the chip). A flash dump is then ciphertext.
+Flash Encryption encrypts the bootloader, the app and each partition marked `encrypted`, and the app does
+not see it. It uses a key that the device makes **on the device**, in an eFuse block with read and write
+protection. The key never leaves the chip. Thus a copy of the flash is only ciphertext.
 
-- **Cipher:** AES-256-XTS (ESP32-S2/S3/C-series) or AES-256 (original ESP32).
-- **Development mode:** the device can still be re-flashed and the key is usable
-  by the host tool - convenient for bring-up, **not** for production.
-- **Release mode:** plaintext flashing is permanently disabled and the key is
-  read-protected. **One-way.** Use this only on units you are shipping.
+- **Cipher:** AES-256-XTS (ESP32-S2/S3 and the C series), or AES-256 (the first ESP32).
+- **Development mode:** you can still flash the device again, and the host tool can use the key. This is
+  easy for the first tests, but it is **not** for production.
+- **Release mode:** plaintext flash is permanently off, and nothing can read the key. **You cannot go
+  back.** Use this only on the units that you ship.
 
 ```sh
 idf.py menuconfig   # Security features -> Enable flash encryption on boot
@@ -87,43 +85,41 @@ idf.py flash        # first boot encrypts in place; thereafter flash is cipherte
 
 ### Encrypt NVS too (protects the stored keys)
 
-Flash Encryption does **not** automatically encrypt the NVS partition. To protect
-the SSH host key and `config_store` blobs, enable **NVS encryption**: add an
-`nvs_keys` partition (itself protected by Flash Encryption) and initialize NVS with
-`nvs_flash_secure_init()`. See the ESP-IDF "NVS Encryption" guide.
+Flash Encryption does **not** encrypt the NVS partition by itself. To protect the SSH host key and the
+`config_store` blobs, turn on **NVS encryption**. Add an `nvs_keys` partition, which Flash Encryption
+protects, and start NVS with `nvs_flash_secure_init()`. See the ESP-IDF guide "NVS Encryption".
 
 ## Recommended production posture
 
-1. **Secure Boot v2 + Flash Encryption (Release mode)** together - neither is
-   sufficient alone (Secure Boot still leaves secrets readable; Flash Encryption
-   alone still runs unsigned code).
-2. **NVS encryption** for the SSH host key, TLS key, and credentials.
-3. **Disable debug / recovery surfaces** via eFuse: JTAG (`espefuse.py burn_efuse
-DIS_PAD_JTAG` / soft-disable), and UART download mode or Secure Download Mode
-   (`ENABLE_SECURITY_DOWNLOAD`) so the bootloader cannot be used to read memory.
-4. **Build-time:** ship a release build with **`PROTOCORE_ENABLE_DIAG` off** (it
-   exposes the compile-time config), prefer **HTTPS/WSS** (`PROTOCORE_ENABLE_TLS`) and
-   TLS (`PROTOCORE_ENABLE_TLS`) for control planes, and gate state-changing
-   routes (auth + `PROTOCORE_ENABLE_CSRF`).
+1. **Secure Boot v2 and Flash Encryption (Release mode)** together. Neither is sufficient alone. Secure
+   Boot alone still leaves the secrets readable. Flash Encryption alone still runs unsigned code.
+2. **NVS encryption** for the SSH host key, the TLS key and the credentials.
+3. **Turn off JTAG and the recovery interfaces** with eFuses. That is JTAG
+   (`espefuse.py burn_efuse DIS_PAD_JTAG`, or the soft disable). It is also the UART download mode, or the
+   Secure Download Mode (`ENABLE_SECURITY_DOWNLOAD`). Thus nobody can use the bootloader to read the
+   memory.
+4. **At build time:** ship a release build with **`PROTOCORE_ENABLE_DIAG` off**, because it shows the
+   compile time configuration. Use **HTTPS/WSS** (`PROTOCORE_ENABLE_TLS`) for the control planes. Protect
+   each route that changes state (authentication and `PROTOCORE_ENABLE_CSRF`).
 
 ## Audit log under a physical attacker
 
-The hash chain in [`src/server/security/audit_log`](FEATURES.md#audit-log) makes on-device
-tampering detectable, but an attacker who holds the Flash Encryption key could in
-principle recompute the chain. For **true off-device tamper-evidence**, install a
-sink (`protocore_audit_set_sink`) that forwards every record - with its chain hash - to
-an append-only remote store (syslog / an HTTP log service / a write-once SD file)
-the device cannot later rewrite. Secure Boot + Flash Encryption raise the bar to
-recover that key; the remote sink is what survives if it is ever breached.
+The hash chain in [`src/server/security/audit_log`](FEATURES.md#audit-log) lets you detect a change on the
+device. But in principle, an attacker who has the Flash Encryption key can calculate the chain again.
+
+For **true tamper evidence off the device**, install a sink (`protocore_audit_set_sink`). It sends each
+record, with its chain hash, to a remote store that only accepts additions. That can be syslog, an HTTP log
+service, or a write-once SD file that the device cannot write again later. Secure Boot and Flash
+Encryption make that key much harder to get. If an attacker gets it, the remote sink is the copy that
+survives.
 
 ## Caveats with the Arduino core
 
-The Arduino-ESP32 core is built on ESP-IDF, but Secure Boot and Flash Encryption
-are bootloader/eFuse settings, not sketch options. To use them you either build via
-ESP-IDF (with Arduino as a component) or supply a custom `sdkconfig` /
-partition + bootloader to your PlatformIO build, then burn eFuses with
-`espefuse.py`. The application code in this library is unchanged either way - these
-features protect the image and the flash beneath it.
+The Arduino-ESP32 core uses ESP-IDF. But Secure Boot and Flash Encryption are bootloader and eFuse
+settings, and not sketch options. To use them, build with ESP-IDF (with Arduino as a component). Or give
+your PlatformIO build a custom `sdkconfig`, partition table and bootloader, and then write the eFuses with
+`espefuse.py`. The application code in this library does not change in either case. These features
+protect the image and the flash below it.
 
 ## References
 

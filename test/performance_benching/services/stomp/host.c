@@ -1,25 +1,30 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the STOMP 1.2 frame codec: Stomp.build (the device emits a SEND) and
-// Stomp.parse (decode one inbound broker frame - command + headers + content-length body, the
-// untrusted-input hot op). Both pure (no sockets, no heap), so they link standalone. The device figure comes
-// from the rig /bench Stomp.parse op; this host ns/op + MB/s is a relative baseline. Build + run:
+// Host-side microbenchmark for the STOMP 1.2 frame codec. It covers Stomp.build, where the device emits a SEND. It also
+// covers Stomp.parse, which decodes one inbound broker frame: command + headers + content-length body, the
+// untrusted-input hot op. Both pure (no sockets, no heap). Thus they link standalone. The device figure comes from the
+// rig /bench Stomp.parse op; this host ns/op + MB/s is a relative baseline.
+//
+// Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_STOMP=1 test/performance_benching/services/stomp/host.c
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 //   src/services/iot/stomp/stomp.c src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c -o
 //   /tmp/bstomp && /tmp/bstomp
+// ```
 
 #define PROTOCORE_ENABLE_STOMP 1
 #include "services/iot/stomp/stomp.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t stomp_work[16]; // the borrow an entry takes; Stomp never reads it
 
-/** @brief Write a SEND frame carrying @p body and the two headers into @p out; the octets written. */
+/** @brief Write a SEND frame with @p body and the two headers into @p out; the octets written. */
 static size_t stomp_send_frame(char *out, size_t cap, const char *const *hk, const char *const *hv, const char *body,
                                size_t blen)
 {
@@ -48,7 +53,7 @@ static size_t stomp_take_frame(StompFrame *f, const char *in, size_t len)
 int main(void)
 {
     const char *body = "hello-from-pc-rig";
-    const size_t blen = strlen(body);
+    const size_t blen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX);
     char frame[384];
     const char *const bk[] = {"destination", "content-length"};
     const char *const bv[] = {"/topic/pc", "20"};
@@ -57,7 +62,7 @@ int main(void)
     // A representative inbound MESSAGE frame (what a subscriber receives). Ends at the NUL.
     const char msg[] = "MESSAGE\ndestination:/topic/pc\nmessage-id:007\nsubscription:0\n"
                        "content-length:20\n\nhello-from-pc-rig";
-    const size_t mlen = sizeof(msg); // include the terminating NUL that ends the STOMP body
+    const size_t mlen = sizeof(msg); // include the NUL that ends the STOMP body
 
     hbench_header();
 

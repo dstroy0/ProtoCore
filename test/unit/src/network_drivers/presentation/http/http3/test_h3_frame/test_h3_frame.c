@@ -3,7 +3,7 @@
 //
 // Host tests for HTTP/3 framing (network_drivers/presentation/http/http3/h3_frame.h).
 //
-// An HTTP/3 frame header is two QUIC varints (RFC 9114 sec 7.1), so its correctness is the varint
+// An HTTP/3 frame header is two QUIC varints (RFC 9114 sec 7.1). Thus its correctness is the varint
 // coding's correctness. RFC 9000 Appendix A.1 publishes four decoded sample sequences, and
 // test_rfc9000_sample_varints_as_frame_lengths is the load-bearing case. It drives each of them
 // through the frame header as a Length and requires the exact octets the RFC prints. The frame type
@@ -11,7 +11,6 @@
 // register, and the settings defaults from sec 7.2.4.1 and RFC 9204 sec 5.
 
 #include "network_drivers/presentation/http/http3/h3_frame/h3_frame.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -30,7 +29,7 @@ static uint8_t g_out[64];
 // 151,288,809,941,952,652; the four-byte sequence 0x9d7f3e7d decodes to 494,878,333. The two-byte
 // sequence 0x7bbd decodes to 15,293; and the single byte 0x25 decodes to 37".
 //
-// Each is used here as a DATA frame's Length, so the frame header is 0x00 followed by that sequence.
+// Each is used here as a DATA frame's Length. Thus the frame header is 0x00 followed by that sequence.
 void test_rfc9000_sample_varints_as_frame_lengths(void)
 {
     struct
@@ -61,7 +60,7 @@ void test_rfc9000_sample_varints_as_frame_lengths(void)
     }
 }
 
-// RFC 9000 sec 16: a decoder takes the length from the first byte's two most significant bits, so
+// RFC 9000 sec 16: a decoder takes the length from the first byte's two most significant bits. Thus
 // 0x4025 is a legal, longer spelling of the value 37 that the encoder never chooses. Appendix A.1
 // names both. Accepting the long form while emitting the short one is what the two directions owe.
 void test_rfc9000_long_spelling_decodes_but_is_not_emitted(void)
@@ -131,7 +130,7 @@ void test_rfc9114_settings_defaults(void)
 }
 
 // sec 7.2.4: a SETTINGS payload is a sequence of identifier / value varint pairs. What the builder
-// writes, the parser reads, and a greased identifier the parser does not know is ignored rather than
+// writes, the parser reads, and a greased identifier the parser does not know is ignored and not
 // refused (sec 7.2.4.1: "Endpoints MUST NOT consider such settings to have any meaning").
 void test_rfc9114_settings_round_trip(void)
 {
@@ -219,7 +218,7 @@ void test_rfc9114_data_and_headers_builders(void)
     TEST_ASSERT_EQUAL_HEX64(H3_HEADERS, f.type);
     TEST_ASSERT_EQUAL_HEX64(5u, f.length);
 
-    // a zero-length DATA frame is the two header varints and nothing else
+    // a zero-length DATA frame is only the two header varints
     h3_frame_n = H3Frame.build_data(h3_frame_work, g_out, sizeof(g_out), NULL, 0);
     n = h3_frame_n;
     TEST_ASSERT_EQUAL_UINT(2u, n);
@@ -227,7 +226,7 @@ void test_rfc9114_data_and_headers_builders(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, g_out[1]);
 }
 
-// sec 7.2.6: GOAWAY (0x07) carries one varint, so its Length is that varint's own width.
+// sec 7.2.6: GOAWAY (0x07) carries one varint. Thus its Length is that varint's own width.
 void test_rfc9114_goaway_builder(void)
 {
     size_t h3_frame_n = H3Frame.build_goaway(h3_frame_work, g_out, sizeof(g_out), 15293u);
@@ -263,7 +262,7 @@ void test_truncated_header_is_refused(void)
     TEST_ASSERT_FALSE(h3_frame_ok);
 }
 
-// A destination too small for the whole frame yields 0 rather than a frame the peer cannot finish
+// A destination too small for the whole frame yields 0 and not a frame the peer cannot finish
 // reading.
 void test_builders_refuse_a_short_destination(void)
 {

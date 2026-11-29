@@ -6,7 +6,7 @@
  * @brief The MQTT-SN v1.2 wire codec: the Length and MsgType header (sec 5.2) and the Message
  *        Variable Part of each message (sec 5.3, sec 5.4).
  *
- * Every call works in the buffer the caller lends and holds nothing between calls, so the whole file
+ * Every call works in the buffer the caller lends and holds nothing between calls. Thus the whole file
  * is host-testable.
  */
 
@@ -534,7 +534,7 @@ void protocore_mqttsn_parse_register(const uint8_t *work)
     MqttsnV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 MqttsnVars MqttsnV;
 

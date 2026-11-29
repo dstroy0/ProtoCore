@@ -4,23 +4,22 @@
 
 ## What this example teaches
 
-Handlers can queue extra response headers and cookies before they send. The
-queued headers live in a fixed per-connection buffer, are injected into the next
-`send()` / `send_empty()` / `redirect()` on that slot, and are cleared
-automatically at the start of the next request.
+A handler can add more response headers and cookies before it sends. Those headers wait in a fixed buffer
+of the connection. The server puts them into the next `send()` / `send_empty()` / `redirect()` on that
+connection. It removes them by itself at the start of the next request.
 
 **The three calls.**
 
 ```cpp
-server.add_response_header(slot_id, "X-Api-Version", "1.2.5");          // arbitrary header line
-server.set_cookie(slot_id, "session", "abc123", "Path=/; HttpOnly; Max-Age=3600"); // Set-Cookie + attrs
-server.clear_response_headers(slot_id);                                 // discard anything queued so far
+proto_add_response_header(slot_id, "X-Api-Version", "1.2.5");          // arbitrary header line
+set_cookie(slot_id, "session", "abc123", "Path=/; HttpOnly; Max-Age=3600"); // Set-Cookie + attrs
+clear_response_headers(slot_id);                                 // discard anything queued so far
 ```
 
-The `/cleared` route queues a header then calls `clear_response_headers()` before
-sending, so the header does not appear - useful when a later code path decides the
-earlier header was wrong. Oversized headers are dropped whole (never truncated
-mid-line), preserving a valid response.
+The `/cleared` route adds a header, then calls `clear_response_headers()` before it sends. Thus the header
+does not come out. That is useful when a later code path decides that the earlier header was wrong. The
+server drops a header that is too large, whole, and never cuts it in the middle of a line. Thus the
+response stays valid.
 
 ## Build and run
 
@@ -36,12 +35,32 @@ curl -D - http://<ip>/cleared     # no X-Scratch (cleared before send)
 
 ## Annotated source
 
-The complete sketch ([ResponseHeaders.ino](ResponseHeaders.ino)),
-reproduced verbatim with added explanatory comments:
+The complete sketch ([`ResponseHeaders.ino`](ResponseHeaders.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file ResponseHeaders.ino
+ * @brief Custom response headers and cookies.
+ *
+ * Demonstrates queuing extra headers onto a response from inside a handler:
+ *   - proto_add_response_header()   - arbitrary `Name: value` lines
+ *   - set_cookie()            - `Set-Cookie` with optional attributes
+ *   - clear_response_headers() - discard anything queued so far
+ *
+ * Queued headers live in a fixed per-connection buffer and are injected into the
+ * next send() / send_empty() / redirect() on that slot, then cleared
+ * automatically at the start of the next request. Oversized headers are dropped
+ * whole (never truncated mid-line).
+ *
+ * Flash, open Serial @ 115200 for the IP, then:
+ *   # see X-Api-Version + Set-Cookie in the response headers
+ *   curl -D - http://<ip>/headers
+ *   # clear_response_headers() wins: no X-Scratch on this one
+ *   curl -D - http://<ip>/cleared
+ */
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
@@ -49,24 +68,23 @@ reproduced verbatim with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 // GET /headers - attach a custom header and a cookie, then respond.
 void handle_headers(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
-    server.add_response_header(slot_id, "X-Api-Version", "1.2.5");
-    server.set_cookie(slot_id, "session", "abc123", "Path=/; HttpOnly; Max-Age=3600");
-    server.send(slot_id, 200, "text/plain", "custom header + cookie attached");
+    proto_add_response_header(slot_id, "X-Api-Version", "1.2.5");
+    set_cookie(slot_id, "session", "abc123", "Path=/; HttpOnly; Max-Age=3600");
+    send_text(slot_id, 200, "text/plain", "custom header + cookie attached");
 }
 
 // GET /cleared - queue a header, then change our mind before sending.
 void handle_cleared(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
-    server.add_response_header(slot_id, "X-Scratch", "should-not-appear");
-    server.clear_response_headers(slot_id); // discard the queued header
-    server.send(slot_id, 200, "text/plain", "headers were cleared before send");
+    proto_add_response_header(slot_id, "X-Scratch", "should-not-appear");
+    clear_response_headers(slot_id);
+    send_text(slot_id, 200, "text/plain", "headers were cleared before send");
 }
 
 void setup()
@@ -83,16 +101,16 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
     // Keep the radio responsive (the Arduino default modem sleep delays the
     // first packet after an idle gap).
 
-    server.on("/headers", HttpMethod::HTTP_GET, handle_headers);
-    server.on("/cleared", HttpMethod::HTTP_GET, handle_cleared);
+    on_http("/headers", HTTP_GET, handle_headers);
+    on_http("/cleared", HTTP_GET, handle_cleared);
 
-    int32_t result = server.begin(80);
+    int32_t result = begin_http(80, NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
@@ -103,6 +121,6 @@ void setup()
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

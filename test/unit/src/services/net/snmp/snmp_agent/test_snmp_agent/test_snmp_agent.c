@@ -5,7 +5,9 @@
 #include "network_drivers/transport/udp/udp.h"
 #include "services/net/snmp/snmp_agent/snmp_agent.h"
 #include "services/net/snmp/snmp_ber/snmp_ber.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -26,7 +28,7 @@ static size_t snmp_dispatch_pdu(const uint8_t *req, size_t req_len, embed_bool a
 }
 
 // The BER codec, reached through its namespace. The cursor stays the caller's: several encodings
-// are open at once here, so each call names the one it acts on.
+// are open at once here. Thus each call names the one it acts on.
 static void ber_enc_init(BerEnc *e, uint8_t *buf, size_t cap)
 {
     SnmpBerV.enc = e;
@@ -283,7 +285,7 @@ static size_t build_req(uint8_t *buf, size_t cap, long version, const char *comm
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = version;
     SnmpBer.put_integer(snmp_ber_work);
-    ber_put_octet_string(&e, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)comm, strlen(comm));
+    ber_put_octet_string(&e, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)comm, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (comm), .cap = MMGR_CARCER_MAX));
     size_t pdus = ber_seq_begin(&e, pdu);
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = reqid;
@@ -429,7 +431,7 @@ typedef struct
 
 static embed_bool parse_resp(const uint8_t *buf, size_t len, RespView *rv)
 {
-    memset(rv, 0, sizeof(*rv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rv), .val = (uint8_t)(0), .bytes = (sizeof(*rv)));
     BerDec d;
     ber_dec_init(&d, buf, len);
     uint8_t tag;
@@ -490,7 +492,7 @@ static embed_bool parse_resp(const uint8_t *buf, size_t len, RespView *rv)
         }
         if (first)
         {
-            memcpy(rv->oid, oid, on * sizeof(uint32_t));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rv->oid), .src = (oid), .bytes = (on * sizeof(uint32_t)));
             rv->oid_len = on;
             rv->val_tag = valtag;
             if (valtag == (uint8_t)SNMP_TAG_BER_INTEGER)
@@ -502,7 +504,7 @@ static embed_bool parse_resp(const uint8_t *buf, size_t len, RespView *rv)
                      valtag == (uint8_t)SNMP_TAG_SNMP_OPAQUE)
             {
                 size_t cpy = vallen < sizeof(rv->str) - 1 ? vallen : sizeof(rv->str) - 1;
-                memcpy(rv->str, d.buf + d.pos, cpy);
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rv->str), .src = (d.buf + d.pos), .bytes = (cpy));
                 rv->str[cpy] = '\0';
                 rv->str_len = vallen;
             }
@@ -608,7 +610,7 @@ void test_set_without_rw_community_denied()
 {
     uint8_t req[256], resp[256];
     SnmpValue sv;
-    memset(&sv, 0, sizeof(sv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
     sv.type = (uint8_t)SNMP_TAG_BER_INTEGER;
     sv.ival = 99;
     size_t rl =
@@ -624,7 +626,7 @@ void test_set_with_rw_community_invokes_setter()
 {
     uint8_t req[256], resp[256];
     SnmpValue sv;
-    memset(&sv, 0, sizeof(sv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
     sv.type = (uint8_t)SNMP_TAG_BER_INTEGER;
     sv.ival = 99;
     size_t rl =
@@ -641,7 +643,7 @@ void test_set_readonly_not_writable()
 {
     uint8_t req[256], resp[256];
     SnmpValue sv;
-    memset(&sv, 0, sizeof(sv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
     sv.type = (uint8_t)SNMP_TAG_BER_INTEGER;
     sv.ival = 1;
     size_t rl =
@@ -731,7 +733,7 @@ void test_registration_and_rw_edges()
     snmp_set_rw_community(NULL);
     uint8_t req[256], resp[256];
     SnmpValue sv;
-    memset(&sv, 0, sizeof(sv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
     sv.type = (uint8_t)SNMP_TAG_BER_INTEGER;
     sv.ival = 1;
     size_t rl =
@@ -763,7 +765,7 @@ void test_set_wrong_type_and_unknown()
     uint8_t req[256], resp[256];
     RespView rv;
     SnmpValue s;
-    memset(&s, 0, sizeof(s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&s), .val = (uint8_t)(0), .bytes = (sizeof(s)));
     s.type = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
     s.str = "hi";
     s.str_len = 2;
@@ -774,7 +776,7 @@ void test_set_wrong_type_and_unknown()
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_WRONG_TYPE, rv.err_status);
 
     SnmpValue iv;
-    memset(&iv, 0, sizeof(iv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&iv), .val = (uint8_t)(0), .bytes = (sizeof(iv)));
     iv.type = (uint8_t)SNMP_TAG_BER_INTEGER;
     iv.ival = 1;
     rl = build_req(req, sizeof(req), (int)SNMP_V2C, "private", (uint8_t)SNMP_TAG_SNMP_PDU_SET, 3, 0, 0, OID_UNKNOWN, 8,
@@ -1025,7 +1027,7 @@ void test_empty_rw_community_clears_write()
     snmp_set_rw_community("");
     uint8_t req[256], resp[256];
     SnmpValue sv;
-    memset(&sv, 0, sizeof(sv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
     sv.type = (uint8_t)SNMP_TAG_BER_INTEGER;
     sv.ival = 5;
     size_t rl =
@@ -1103,7 +1105,7 @@ void test_set_v1_error_variants()
     RespView rv;
 
     SnmpValue iv;
-    memset(&iv, 0, sizeof(iv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&iv), .val = (uint8_t)(0), .bytes = (sizeof(iv)));
     iv.type = (uint8_t)SNMP_TAG_BER_INTEGER;
     iv.ival = 1;
 
@@ -1114,7 +1116,7 @@ void test_set_v1_error_variants()
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_READ_ONLY, rv.err_status);
 
     SnmpValue sv;
-    memset(&sv, 0, sizeof(sv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
     sv.type = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
     sv.str = "hi";
     sv.str_len = 2;

@@ -7,6 +7,9 @@
 // this exercises the reply parser plus the message builder together.
 //
 // Build/flash:  idf.py -C test/performance_benching/smtp -t upload --upload-port COM7
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "services/net/smtp/smtp.h"
 
@@ -33,12 +36,12 @@ static int scr_recv(void *ctx, uint8_t *buf, size_t cap)
         return -1;
     }
     const char *r = s->replies[s->idx++];
-    size_t n = strlen(r);
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX);
     if (n > cap)
     {
         n = cap;
     }
-    memcpy(buf, r, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (r), .bytes = (n));
     return (int)n;
 }
 

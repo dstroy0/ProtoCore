@@ -11,7 +11,8 @@
 // the section numbers cited follow the module's own count of them.
 
 #include "services/iot/stomp/stomp.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -68,7 +69,7 @@ void test_published_error_frame(void)
                                 "-----\n"
                                 "Did not contain a destination header, which is REQUIRED\n"
                                 "for message propagation.\n";
-    // sizeof carries the terminating NUL, which is the frame's own NULL octet (sec 9).
+    // sizeof counts the NUL at the end, and that NUL is the NULL octet of the frame (sec 9).
     TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
     TEST_ASSERT_EQUAL_UINT(5u, g_frame.command_len);
     TEST_ASSERT_EQUAL_MEMORY("ERROR", g_frame.command, 5);
@@ -193,7 +194,7 @@ void test_build_minimal_frame(void)
 }
 
 // Sec 4.1 Value Encoding: "\r" is CR, "\n" is LF, "\c" is colon and "\\" is backslash. A build
-// applies the reverse transformation to every header-name and header-value it writes, so a colon
+// applies the reverse transformation to every header-name and header-value it writes. Thus a colon
 // in a value cannot be read back as the name/value delimiter.
 void test_build_escapes_a_header(void)
 {
@@ -302,8 +303,8 @@ void test_content_length_reads_null_octets(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(FRAME), StompV.consumed);
 }
 
-// A content-length that does not land on the frame's NULL octet describes a different frame, so
-// the parse refuses rather than handing back a body of the stated length.
+// A content-length that does not land on the frame's NULL octet describes a different frame. Thus
+// the parse refuses and not handing back a body of the stated length.
 void test_content_length_must_land_on_the_null(void)
 {
     static const char FRAME[] = "SEND\n"
@@ -318,7 +319,7 @@ void test_content_length_must_land_on_the_null(void)
     TEST_ASSERT_FALSE(parse(BAD_DIGITS, sizeof(BAD_DIGITS)));
 }
 
-// The NULL octet has not arrived yet, so no frame is complete and nothing is consumed.
+// The NULL octet has not arrived yet. Thus no frame is complete and nothing is consumed.
 void test_incomplete_frame_is_refused(void)
 {
     static const char PARTIAL[] = "SEND\ndestination:/queue/a\n\nhello";
@@ -332,7 +333,7 @@ void test_incomplete_frame_is_refused(void)
 }
 
 // Sec 9: header = header-name ":" header-value. A line inside the header block with no colon is
-// not a header entry, so the frame is refused rather than half-parsed.
+// not a header entry. Thus the frame is refused and not half-parsed.
 void test_header_without_a_colon_is_refused(void)
 {
     static const char FRAME[] = "SEND\n"
@@ -342,7 +343,7 @@ void test_header_without_a_colon_is_refused(void)
 }
 
 // Sec 5.4: a sender with nothing to send "MUST send an end-of-line (EOL)". Octets that are only
-// EOLs are a heart-beat, not a frame, so the parse reports no frame rather than an empty one.
+// EOLs are a heart-beat, not a frame. Thus the parse reports no frame and not an empty one.
 void test_only_eols_is_not_a_frame(void)
 {
     static const char BEAT[] = "\n\r\n\n";
@@ -350,7 +351,7 @@ void test_only_eols_is_not_a_frame(void)
     TEST_ASSERT_EQUAL_UINT(0u, StompV.consumed);
 }
 
-// A lookup that names no entry reports nothing rather than the previous find.
+// A lookup that names no entry reports nothing and not the previous find.
 void test_header_lookup_misses(void)
 {
     static const char FRAME[] = "SEND\n"
@@ -384,7 +385,7 @@ void test_build_refuses_a_short_buffer(void)
 }
 
 // A null command, a null output buffer, or a header count with no arrays behind it, are each
-// reported rather than written through.
+// reported and not written through.
 void test_build_refuses_missing_arguments(void)
 {
     StompV.buf.out = g_out;
@@ -451,7 +452,7 @@ void test_build_parse_round_trip(void)
         size_t len = 0;
         const char *v = header(NAMES[i], &len);
         TEST_ASSERT_NOT_NULL(v);
-        TEST_ASSERT_EQUAL_UINT(strlen(VALUES[i]), len);
+        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (VALUES[i]), .cap = MMGR_CARCER_MAX), len);
         TEST_ASSERT_EQUAL_MEMORY(VALUES[i], v, len);
     }
 }

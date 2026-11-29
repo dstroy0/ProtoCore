@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // On-device CCOUNT microbenchmark for the HLK-LD2410 24 GHz mmWave radar codec (server/peripherals/ld2410):
-// a pure protocol codec, so every call here exercises the real production code path (contrast with
+// a pure protocol codec. Thus every call here exercises the real production code path (contrast with
 // performance_benching/device/ads1115, a peripheral driver where the bus transaction is stubbed). What is benched:
 //   - protocore_ld2410_parse_report over a basic (13B payload) and an engineering-mode (35B payload)
 //     report frame - decode + full header/footer/length/marker validation;
@@ -11,14 +11,18 @@
 //   - protocore_ld2410_parse_ack decoding a get-MAC command-ACK frame;
 //   - protocore_ld2410_cmd_get_mac building a config-command frame.
 // Deliberately out of scope: the ESP32 UART binding (protocore_ld2410_begin/poll/last, which pump a
-// HardwareSerial at 256000 baud) - this rig has no LD2410 wired to it, so only the deterministic
+// HardwareSerial at 256000 baud) - this rig has no LD2410 wired to it. Thus only the deterministic
 // CPU-side codec is ever benched. The sample frames are the byte-for-byte, spec-conformant vectors
 // lifted straight from test/test_ld2410/test_ld2410.cpp (already known-good).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ld2410 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/peripherals/ld2410/ld2410.h"
 
@@ -59,7 +63,7 @@ static const uint8_t MAC_ACK[] = {0xFD, 0xFC, 0xFB, 0xFA, 0x0A, 0x00, 0xA5, 0x01
                                   0x8F, 0x27, 0x2E, 0xB8, 0x0F, 0x65, 0x04, 0x03, 0x02, 0x01};
 
 // Drive the byte-by-byte stream reassembler over a whole frame. Returns true if it completed one.
-// protocore_ld2410_stream_push resets the stream itself on completion, so feeding a frame repeatedly is
+// protocore_ld2410_stream_push resets the stream itself on completion. Thus feeding a frame repeatedly is
 // safe. Kept out-of-line so the loop body is a single expression for DBENCH_BULK.
 static bool feed_frame(Ld2410Stream *s, const uint8_t *f, size_t n, Ld2410Report *out)
 {

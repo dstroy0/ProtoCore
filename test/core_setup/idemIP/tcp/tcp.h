@@ -43,7 +43,7 @@ EMBED_BEGIN_DECLS
 /** @brief An option-free header is five 32-bit words. */
 #define IDEMIP_TCP_DOFF_MIN 5u
 
-/** @brief Data Offset is 4 bits, so the header cannot exceed fifteen words. */
+/** @brief Data Offset is 4 bits. Thus the header cannot exceed fifteen words. */
 #define IDEMIP_TCP_DOFF_MAX 15u
 
 /** @brief Header bytes for a Data Offset of @p doff words. */

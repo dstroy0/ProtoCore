@@ -16,12 +16,13 @@
 
 #if PROTOCORE_ENABLE_HTTP_CLIENT
 
-#include "server/core/worker/worker.h" // the persistent end this module's key material is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the key material of this module.
 #include "services/net/http_client/http_client.h"
 
 EMBED_BEGIN_DECLS
 
 #if PROTOCORE_HAS_NET_STACK
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/transport/tcp/client/client.h" // ::TcpClient, the shared outbound transport
 #include "server/clock/clock.h"                          // ::Clock and pcdelay
 #endif
@@ -63,14 +64,14 @@ static const mmgr_field CL_LOG_MSG[] = {
 //
 // Above it, because the borrow is the MODULE's and not the network's: same size, same offset,
 // same alignment, stack or no stack. All of this used to sit inside `#if PROTOCORE_HAS_NET_STACK`
-// while http_client.h declares the span unconditionally, so with no stack the module published a
+// while http_client.h declares the span unconditionally. Thus with no stack the module published a
 // span nothing defined and a caller asking for its borrow failed to link. oauth2.c worked around
 // that by passing NULL in the other arm - a null borrow handed to an entry that dereferences it
 // when a stack IS present. Only the entries belong under the capability.
 /**
  * @brief The user agent's compile-time storage: one exchange's buffers and its connection.
  *
- * All of it BSS, so an exchange costs no heap and nothing lands on a task stack.
+ * All of it BSS. Thus an exchange costs no heap and nothing lands on a task stack.
  */
 struct HttpClientStorage
 {
@@ -86,7 +87,7 @@ struct HttpClientStorage
 // ---------------------------------------------------------------------------
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HTTP_CLIENT_OFF_CTX 0u
 static_assert(HTTP_CLIENT_OFF_CTX + sizeof(struct HttpClientStorage) <= PROTOCORE_HTTP_CLIENT_BORROW,
@@ -109,12 +110,17 @@ typedef struct
 } HttpClientOwnCtx;
 static HttpClientOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(http_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CLIENT_BORROW));
+LocusCarcerum(http_client_span_site, MMGR_MAXIMUM_SECURITY(http_client_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_http_client_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_HTTP_CLIENT_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&http_client_span_site.http_client_span_cells,
+                                                              PROTOCORE_HTTP_CLIENT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         HTTP_CLIENT_CTX(s_own.span)->cid = -1;
     }
@@ -304,7 +310,7 @@ void protocore_http_client_build_request(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // The field-line value for @p name in the field section [buf, end), past the colon and the leading
-// OWS, or NULL. RFC 9112 sec 5.1 allows no whitespace between field-name and colon, so the colon
+// OWS, or NULL. RFC 9112 sec 5.1 allows no whitespace between field-name and colon. Thus the colon
 // must sit immediately after the name. Field names are case-insensitive (sec 5).
 static const char *field_value(const uint8_t *buf, const uint8_t *end, const char *name)
 {
@@ -492,7 +498,7 @@ void protocore_http_client_parse_response(const uint8_t *work)
         return;
     }
 
-    // Transfer-Encoding overrides Content-Length (RFC 9112 sec 6.3 item 3), so this reads only when
+    // Transfer-Encoding overrides Content-Length (RFC 9112 sec 6.3 item 3). Thus this reads only when
     // the chunked branch did not take it. Content-Length = 1*DIGIT (RFC 9110 sec 8.6).
     const char *cl = field_value(buf, hdr_end, "Content-Length");
     if (cl)
@@ -518,7 +524,7 @@ void protocore_http_client_parse_response(const uint8_t *work)
 #if PROTOCORE_HAS_NET_STACK
 
 // The library's monotonic millisecond count. Clock.ms is where the last reading landed, and every
-// loop below runs with no dispatch pass in it, so the reading is taken here.
+// loop below runs with no dispatch pass in it. Thus the reading is taken here.
 static uint32_t now_ms(void)
 {
     Clock.millis(Clock.internal);
@@ -594,13 +600,27 @@ static void exchange(uint8_t *work)
 
     const uint32_t deadline = now_ms() + PROTOCORE_HTTP_CLIENT_TIMEOUT_MS;
 
-    // Active OPEN (RFC 9293 sec 3.9.1.1) through the shared transport; the host it dials lives in
-    // this module's storage, so it outlives the resolve.
-    TcpClientV.dial.host = HTTP_CLIENT_CTX(work)->host;
-    TcpClientV.dial.port = ns->target.port;
-    TcpClientV.dial.timeout_ms = PROTOCORE_HTTP_CLIENT_TIMEOUT_MS;
-    TcpClient.open(protocore_tcp_client_span());
-    HTTP_CLIENT_CTX(work)->cid = (int)TcpClientV.i32;
+    // The name resolves first, a step at a time, inside the same deadline. Then the dial makes the active OPEN (RFC
+    // 9293 sec 3.9.1.1) through the shared transport. The host lives in the storage of this module. Thus it outlives
+    // the steps.
+    for (;;)
+    {
+        DialV.dial.host = HTTP_CLIENT_CTX(work)->host;
+        DialV.dial.port = ns->target.port;
+        DialV.dial.timeout_ms = PROTOCORE_HTTP_CLIENT_TIMEOUT_MS;
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        if ((int32_t)(deadline - now_ms()) <= 0)
+        {
+            ns->status = (int32_t)HTTP_CLIENT_ERR_TIMEOUT;
+            return;
+        }
+        pcdelay(5);
+    }
+    HTTP_CLIENT_CTX(work)->cid = (int)DialV.i32;
     PROTOCORE_LOGD(CL_LOG_OPEN, ((const mmgr_fval[]){MMGR_VI64(HTTP_CLIENT_CTX(work)->cid)}), 1);
     if (HTTP_CLIENT_CTX(work)->cid < 0)
     {
@@ -608,7 +628,7 @@ static void exchange(uint8_t *work)
         return;
     }
 
-    // The open resolves and connects a step at a time; the request waits for it to come up.
+    // The open connects a step at a time; the request waits for it to come up.
     for (;;)
     {
         TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
@@ -690,7 +710,7 @@ static void exchange(uint8_t *work)
     ns->body = HTTP_CLIENT_CTX(work)->rx + ns->body_off;
 }
 
-// RFC 9110 sec 9.3.1: GET requests a transfer of the target resource's selected representation, so
+// RFC 9110 sec 9.3.1: GET requests a transfer of the target resource's selected representation. Thus
 // the request encloses no content.
 void protocore_http_client_get(uint8_t *work)
 {
@@ -728,7 +748,7 @@ void protocore_http_client_post(uint8_t *work)
 
 #endif // PROTOCORE_HAS_NET_STACK
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 HttpClientVars HttpClientV;
 

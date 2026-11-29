@@ -15,6 +15,7 @@
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -26,7 +27,7 @@ void handle_user(uint8_t slot_id, HttpReq *req)
 {
     const char *id = HttpParser.get_param(protocore_http_parser_span(), req, "id");
     char body[96];
-    snprintf(body, sizeof(body), "{\"user_id\":\"%s\"}", id ? id : "?");
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"user_id\":\"") - 1u), "{\"user_id\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(id ? id : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
@@ -36,7 +37,7 @@ void handle_user_post(uint8_t slot_id, HttpReq *req)
     const char *id = HttpParser.get_param(protocore_http_parser_span(), req, "id");
     const char *slug = HttpParser.get_param(protocore_http_parser_span(), req, "slug");
     char body[160];
-    snprintf(body, sizeof(body), "{\"user_id\":\"%s\",\"slug\":\"%s\"}", id ? id : "?", slug ? slug : "?");
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"user_id\":\"") - 1u), "{\"user_id\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"slug\":\"") - 1u), "\",\"slug\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(id ? id : "?")), MMGR_VSTR((const char *)(slug ? slug : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 

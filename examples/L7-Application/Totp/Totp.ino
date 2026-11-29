@@ -16,12 +16,14 @@
  *
  * NOTE: enable it for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_TOTP=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_TOTP 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/security/totp/totp.h"
 
@@ -30,7 +32,7 @@ static uint8_t totp_work[16]; // the borrow an entry takes; Totp never reads it
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-// The shared secret, base32 (share this with the authenticator app at enrolment).
+// The shared secret, base32 (share this with the authenticator app at enrollment).
 static const char *SECRET_B32 = "JBSWY3DPEHPK3PXP";
 static uint8_t g_secret[32];
 static size_t g_secret_len = 0;
@@ -73,12 +75,12 @@ void setup()
         Totp.totp(totp_work);
         uint32_t code = TotpV.u32;
         char b[16];
-        snprintf(b, sizeof(b), "%06u", code); // zero-pad to 6 digits
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_DEC, 6u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VDEC((uint32_t)(code))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }()); // zero-pad to 6 digits
         send_text(id, 200, "text/plain", b);
     });
     on_http("/totp/verify", HTTP_GET, [](uint8_t id, HttpReq *req) {
         const char *code_s = HttpParser.get_query(protocore_http_parser_span(), req, "code");
-        uint32_t code = code_s ? (uint32_t)strtoul(code_s, nullptr, 10) : 0;
+        uint32_t code = code_s ? (uint32_t)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = code_s, .base = 10u) : 0;
         TotpV.k = g_secret;
         TotpV.keylen = g_secret_len;
         TotpV.digit = 6;

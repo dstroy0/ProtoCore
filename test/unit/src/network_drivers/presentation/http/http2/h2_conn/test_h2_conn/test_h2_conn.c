@@ -4,7 +4,9 @@
 #include "network_drivers/presentation/http/http2/h2_conn/h2_conn.c"
 #include "network_drivers/presentation/http/http2/h2_frame/h2_frame.h"
 #include "network_drivers/presentation/http/http2/hpack/hpack.c"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -44,10 +46,10 @@ static void field_add(FieldList *l, const char *n, size_t nl, const char *v, siz
     }
     size_t nc = nl < HDR_LEN ? nl : HDR_LEN - 1;
     size_t vc = vl < HDR_LEN ? vl : HDR_LEN - 1;
-    memcpy(l->f[l->n].name, n, nc);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (l->f[l->n].name), .src = (n), .bytes = (nc));
     l->f[l->n].name[nc] = 0;
     l->f[l->n].name_len = nl;
-    memcpy(l->f[l->n].value, v, vc);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (l->f[l->n].value), .src = (v), .bytes = (vc));
     l->f[l->n].value[vc] = 0;
     l->f[l->n].value_len = vl;
     l->n++;
@@ -72,7 +74,7 @@ static void cap_write(void *io, const uint8_t *d, size_t n)
     Cap *c = (Cap *)io;
     if (c->out_len + n <= OUT_MAX)
     {
-        memcpy(c->out + c->out_len, d, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (c->out + c->out_len), .src = (d), .bytes = (n));
         c->out_len += n;
     }
 }
@@ -97,7 +99,7 @@ static void cap_data(void *app, uint32_t sid, const uint8_t *d, size_t n, embed_
     Cap *c = (Cap *)app;
     if (c->body_len + n < BODY_MAX)
     {
-        memcpy(c->body + c->body_len, d, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (c->body + c->body_len), .src = (d), .bytes = (n));
         c->body_len += n;
         c->body[c->body_len] = 0;
     }
@@ -109,7 +111,7 @@ static uint8_t g_conn[PROTOCORE_H2_CONN_BORROW];
 static H2Callbacks mk_cb(Cap *c)
 {
     H2Callbacks cb;
-    memset(&cb, 0, sizeof cb);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cb), .val = (uint8_t)(0), .bytes = (sizeof cb));
     cb.write = cap_write;
     cb.on_header = cap_hdr;
     cb.on_headers_end = cap_hend;
@@ -173,7 +175,7 @@ static void in_reset(void)
 static void in_add(const void *p, size_t n)
 {
     TEST_ASSERT_TRUE(g_in_len + n <= IN_MAX);
-    memcpy(g_in + g_in_len, p, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_in + g_in_len), .src = (p), .bytes = (n));
     g_in_len += n;
 }
 
@@ -190,7 +192,7 @@ static void in_preface(void)
 void test_init_and_request(void)
 {
     static Cap cap;
-    memset(&cap, 0, sizeof cap);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (uint8_t)(0), .bytes = (sizeof cap));
     H2Callbacks cb = mk_cb(&cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
     int acks = 0;
@@ -235,7 +237,7 @@ static embed_bool rh_emit(void *ctx, const char *n, size_t nl, const char *v, si
 void test_respond_roundtrip(void)
 {
     static Cap cap;
-    memset(&cap, 0, sizeof cap);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (uint8_t)(0), .bytes = (sizeof cap));
     H2Callbacks cb = mk_cb(&cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
     in_preface();
@@ -260,7 +262,7 @@ void test_respond_roundtrip(void)
     uint8_t dt[PROTOCORE_HPACK_BORROW];
     (HpackV.init_args.max_bytes = 4096, Hpack.dyn_init(dt));
     static FieldList rh;
-    memset(&rh, 0, sizeof rh);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rh), .val = (uint8_t)(0), .bytes = (sizeof rh));
     char data[BODY_MAX];
     size_t data_len = 0;
     data[0] = 0;
@@ -282,7 +284,7 @@ void test_respond_roundtrip(void)
         else if (h.type == H2_DATA && h.stream_id == 1)
         {
             TEST_ASSERT_TRUE(data_len + h.length < BODY_MAX);
-            memcpy(data + data_len, pl, h.length);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (data + data_len), .src = (pl), .bytes = (h.length));
             data_len += h.length;
             data[data_len] = 0;
             data_end = (h.flags & H2_FLAG_END_STREAM) != 0;
@@ -303,7 +305,7 @@ void test_respond_roundtrip(void)
 void test_ping_and_split_recv(void)
 {
     static Cap cap;
-    memset(&cap, 0, sizeof cap);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (uint8_t)(0), .bytes = (sizeof cap));
     H2Callbacks cb = mk_cb(&cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
 
@@ -314,7 +316,7 @@ void test_ping_and_split_recv(void)
     (H2FrameV.write_args.buf = ping, H2FrameV.write_args.cap = sizeof ping, H2FrameV.write_args.length = 8,
      H2FrameV.write_args.type = H2_PING, H2FrameV.write_args.flags = 0, H2FrameV.write_args.stream_id = 0,
      H2Frame.write_header(NULL), H2FrameV.n);
-    memcpy(ping + 9, op, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ping + 9), .src = (op), .bytes = (8));
     in_add(ping, sizeof ping);
 
     cap.out_len = 0;
@@ -348,7 +350,7 @@ void test_ping_and_split_recv(void)
 void test_bad_preface(void)
 {
     static Cap cap;
-    memset(&cap, 0, sizeof cap);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (uint8_t)(0), .bytes = (sizeof cap));
     H2Callbacks cb = mk_cb(&cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
     const uint8_t junk[] = {'G', 'E', 'T', ' ', '/', ' ', 'H'};
@@ -358,7 +360,7 @@ void test_bad_preface(void)
 
 static void establish(uint8_t *c, Cap *cap)
 {
-    memset(cap, 0, sizeof *cap);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cap), .val = (uint8_t)(0), .bytes = (sizeof *cap));
     H2Callbacks cb = mk_cb(cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(c));
     in_preface();
@@ -375,7 +377,7 @@ static embed_bool feed_frame(uint8_t *c, uint8_t type, uint8_t flags, uint32_t s
      H2Frame.write_header(NULL), H2FrameV.n);
     if (pn)
     {
-        memcpy(g_frame + 9, pl, pn);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_frame + 9), .src = (pl), .bytes = (pn));
     }
     return (H2ConnV.recv_args.data = g_frame, H2ConnV.recv_args.len = 9 + pn, H2Conn.recv(c), H2ConnV.ok);
 }
@@ -408,7 +410,7 @@ void test_h2_headers_padded_priority(void)
     {
         g_pl[n++] = 0;
     }
-    memcpy(g_pl + n, block, blen);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pl + n), .src = (block), .bytes = (blen));
     n += blen;
     for (int i = 0; i < 3; i++)
     {
@@ -782,7 +784,7 @@ void test_h2_more_guards(void)
     uint8_t bad_hpack[4] = {0xFF, 0xFF, 0xFF, 0xFF};
     TEST_ASSERT_FALSE(fresh_feed(H2_HEADERS, H2_FLAG_END_HEADERS, 1, bad_hpack, 4));
     static uint8_t huge[PROTOCORE_H2_HDR_BLOCK + 16];
-    memset(huge, 0, sizeof huge);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (huge), .val = (uint8_t)(0), .bytes = (sizeof huge));
     TEST_ASSERT_FALSE(fresh_feed(H2_HEADERS, 0, 1, huge, sizeof huge));
     TEST_ASSERT_FALSE(fresh_feed(H2_DATA, H2_FLAG_PADDED, 1, NULL, 0));
     uint8_t dpad[2] = {5, 1};
@@ -808,10 +810,10 @@ void test_h2_continuation_more(void)
         static Cap cap;
         establish(g_conn, &cap);
         static uint8_t frag[PROTOCORE_H2_HDR_BLOCK - 8];
-        memset(frag, 0, sizeof frag);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (frag), .val = (uint8_t)(0), .bytes = (sizeof frag));
         TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, 0, 1, frag, sizeof frag));
         uint8_t more[64];
-        memset(more, 0, sizeof more);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (more), .val = (uint8_t)(0), .bytes = (sizeof more));
         TEST_ASSERT_FALSE(feed_frame(g_conn, H2_CONTINUATION, 0, 1, more, sizeof more));
     }
 }
@@ -822,7 +824,7 @@ void test_h2_respond_content_type_too_big(void)
     establish(g_conn, &cap);
     open_stream(g_conn, 1);
     char big_ct[1001];
-    memset(big_ct, 'a', 1000);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_ct), .val = (uint8_t)('a'), .bytes = (1000));
     big_ct[1000] = 0;
     TEST_ASSERT_FALSE((H2ConnV.respond_args.stream_id = 1, H2ConnV.respond_args.status = 200,
                        H2ConnV.respond_args.content_type = big_ct, H2ConnV.respond_args.body = "x",
@@ -832,7 +834,7 @@ void test_h2_respond_content_type_too_big(void)
 void test_h2_null_callbacks(void)
 {
     H2Callbacks cb;
-    memset(&cb, 0, sizeof cb);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cb), .val = (uint8_t)(0), .bytes = (sizeof cb));
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
 
     in_preface();
@@ -931,7 +933,7 @@ static void open_stream_with_content_length(uint8_t *c, uint32_t id, const char 
     size_t bo = build_request(block, sizeof block);
     bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = sizeof block - bo,
            HpackV.encode_args.name = "content-length", HpackV.encode_args.name_len = 14, HpackV.encode_args.value = cl,
-           HpackV.encode_args.value_len = strlen(cl), Hpack.encode_header(NULL), HpackV.n);
+           HpackV.encode_args.value_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cl), .cap = MMGR_CARCER_MAX), Hpack.encode_header(NULL), HpackV.n);
     uint8_t hf[224];
     TEST_ASSERT_TRUE(
         (H2ConnV.recv_args.data = hf,
@@ -1102,7 +1104,7 @@ void test_h2_respond_default_chunk_size(void)
     H2_CONN_CTX(g_conn)->peer.max_frame_size = 0;
     cap.out_len = 0;
     static char body[1000];
-    memset(body, 'z', sizeof body);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (uint8_t)('z'), .bytes = (sizeof body));
     TEST_ASSERT_TRUE((H2ConnV.respond_args.stream_id = 1, H2ConnV.respond_args.status = 200,
                       H2ConnV.respond_args.content_type = NULL, H2ConnV.respond_args.body = body,
                       H2ConnV.respond_args.body_len = sizeof body, H2Conn.respond(g_conn), H2ConnV.ok));
@@ -1117,7 +1119,7 @@ void test_h2_respond_content_length_no_room(void)
     cap.out_len = 0;
 
     char ct[251];
-    memset(ct, '&', 250);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ct), .val = (uint8_t)('&'), .bytes = (250));
     ct[250] = 0;
     TEST_ASSERT_FALSE((H2ConnV.respond_args.stream_id = 1, H2ConnV.respond_args.status = 200,
                        H2ConnV.respond_args.content_type = ct, H2ConnV.respond_args.body = "hi",

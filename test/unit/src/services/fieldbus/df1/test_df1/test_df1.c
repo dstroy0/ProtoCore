@@ -4,7 +4,7 @@
 // Host tests for the Allen-Bradley DF1 full-duplex frame codec (services/fieldbus/df1/df1.h).
 //
 // Two published anchors carry this module. The block check character is defined in AB publication
-// 1770-6.5.16 as the two's complement of the modulo-256 sum of the application data, so
+// 1770-6.5.16 as the two's complement of the modulo-256 sum of the application data. Thus
 // sum(data) + BCC == 0 (mod 256) is an identity the arithmetic itself gives, and each expected BCC
 // below is added up in its comment. The frame's other check is CRC-16/ARC (poly 0x8005 reflected as
 // 0xA001, init 0, no final XOR), whose catalogued check value is CRC("123456789") = 0xBB3D - that
@@ -13,7 +13,7 @@
 // emits is rejected by a real PLC.
 
 #include "services/fieldbus/df1/df1.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -43,7 +43,7 @@ void test_crc_matches_the_published_check_value(void)
     Df1.crc(df1_work);
     TEST_ASSERT_EQUAL_HEX16(0xBB3Du, Df1V.u16);
 
-    // The initial value is zero and there is no final XOR, so an empty message CRCs to zero.
+    // The initial value is zero and there is no final XOR. Thus an empty message CRCs to zero.
     Df1V.crc_args.data = CHECK;
     Df1V.crc_args.len = 0;
     Df1.crc(df1_work);
@@ -55,7 +55,7 @@ void test_crc_matches_the_published_check_value(void)
     TEST_ASSERT_EQUAL_HEX16(0x0000u, Df1V.u16);
 }
 
-// The BCC is the two's complement of the modulo-256 sum, so data and check always sum to zero.
+// The BCC is the two's complement of the modulo-256 sum. Thus data and check always sum to zero.
 void test_bcc_and_data_sum_to_zero(void)
 {
     static const uint8_t DATA[3] = {0x11, 0x22, 0x33}; // 0x11 + 0x22 + 0x33 = 0x66
@@ -66,7 +66,7 @@ void test_bcc_and_data_sum_to_zero(void)
     TEST_ASSERT_EQUAL_HEX8(0x9Au, bcc); // 0x100 - 0x66
     TEST_ASSERT_EQUAL_HEX8(0x00u, (uint8_t)(0x66u + bcc));
 
-    // A sum of zero yields a check of zero, not 0x100.
+    // A sum of zero gives a check of zero, and not 0x100.
     static const uint8_t ZERO_SUM[2] = {0x80, 0x80};
     Df1V.bcc_args.data = ZERO_SUM;
     Df1V.bcc_args.len = sizeof(ZERO_SUM);
@@ -93,16 +93,19 @@ void test_bcc_and_data_sum_to_zero(void)
 // A full-duplex frame is DLE STX, the application data, DLE ETX, then the check octet.
 //
 // A protected typed logical read (CMD 0x0F, FNC 0xA2) of two octets from file 7, type 0x89:
+//
+// ```
 //   DST 00, SRC 00, CMD 0F, STS 00, TNS 01 00, FNC A2, size 02, file 07, type 89, elem 00, sub 00
 //   sum = 0x0F + 0x01 + 0xA2 + 0x02 + 0x07 + 0x89 = 15 + 1 + 162 + 2 + 7 + 137 = 324 = 0x144
-//   modulo 256 = 0x44, so BCC = 0x100 - 0x44 = 0xBC
+//   modulo 256 = 0x44. Thus BCC = 0x100 - 0x44 = 0xBC
+// ```
 void test_bcc_frame_layout(void)
 {
     static const uint8_t DATA[12] = {0x00, 0x00, 0x0F, 0x00, 0x01, 0x00, 0xA2, 0x02, 0x07, 0x89, 0x00, 0x00};
     static const uint8_t WANT[17] = {0x10, 0x02, 0x00, 0x00, 0x0F, 0x00, 0x01, 0x00, 0xA2,
                                      0x02, 0x07, 0x89, 0x00, 0x00, 0x10, 0x03, 0xBC};
     uint8_t buf[32];
-    memset(buf, 0xEE, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
     Df1V.build_frame_args.data = DATA;
@@ -152,7 +155,7 @@ void test_crc_frame_covers_the_data_and_the_etx(void)
     uint16_t want = Df1V.u16;
     TEST_ASSERT_EQUAL_HEX8((uint8_t)(want & 0xFFu), buf[7]); // low byte first
     TEST_ASSERT_EQUAL_HEX8((uint8_t)(want >> 8), buf[8]);
-    // The CRC of the data alone is a different value, so a codec that omitted the ETX would differ.
+    // The CRC of the data alone is a different value. Thus a codec that omitted the ETX would differ.
     Df1V.crc_args.data = DATA;
     Df1V.crc_args.len = sizeof(DATA);
     Df1.crc(df1_work);
@@ -177,7 +180,7 @@ void test_crc_frame_covers_the_data_and_the_etx(void)
 void test_dle_bytes_are_doubled_on_the_wire(void)
 {
     static const uint8_t DATA[3] = {0x10, 0x41, 0x10};
-    // sum = 0x10 + 0x41 + 0x10 = 0x61, so BCC = 0x100 - 0x61 = 0x9F
+    // sum = 0x10 + 0x41 + 0x10 = 0x61. Thus BCC = 0x100 - 0x61 = 0x9F
     static const uint8_t WANT[10] = {0x10, 0x02, 0x10, 0x10, 0x41, 0x10, 0x10, 0x10, 0x03, 0x9F};
     uint8_t buf[32];
     Df1V.build_frame_args.buf = buf;
@@ -203,7 +206,7 @@ void test_dle_bytes_are_doubled_on_the_wire(void)
     TEST_ASSERT_EQUAL_size_t(3u, out_len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out, 3);
 
-    // A doubled DLE counts once in the check, so the BCC is over the un-stuffed data.
+    // A doubled DLE counts once in the check. Thus the BCC is over the un-stuffed data.
     Df1V.bcc_args.data = DATA;
     Df1V.bcc_args.len = sizeof(DATA);
     Df1.bcc(df1_work);
@@ -251,7 +254,7 @@ void test_round_trip_over_every_octet_value(void)
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
     size_t n = Df1V.n;
-    TEST_ASSERT_EQUAL_size_t(2u + 256u + 1u + 2u + 1u, n); // one DLE in the range, so one stuffing octet
+    TEST_ASSERT_EQUAL_size_t(2u + 256u + 1u + 2u + 1u, n); // one DLE in the range. Thus one stuffing octet
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -353,7 +356,7 @@ void test_a_corrupted_frame_fails_its_check(void)
             continue;
         }
         uint8_t bad[24];
-        memcpy(bad, buf, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
         bad[i] ^= 0x01;
         Df1V.parse_frame_args.buf = bad;
         Df1V.parse_frame_args.len = n;
@@ -380,7 +383,7 @@ void test_a_corrupted_frame_fails_its_check(void)
             continue;
         }
         uint8_t bad[24];
-        memcpy(bad, buf, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
         bad[i] ^= 0x01;
         Df1V.parse_frame_args.buf = bad;
         Df1V.parse_frame_args.len = n;
@@ -487,8 +490,8 @@ void test_framing_refusals(void)
     TEST_ASSERT_FALSE(Df1V.ok);
 }
 
-// A destination too small for the un-stuffed data stops rather than writing past it, and a build
-// that does not fit reports 0 rather than a partial frame.
+// A destination too small for the un-stuffed data stops and not writing past it, and a build
+// that does not fit reports 0 and not a partial frame.
 void test_capacity_refusals(void)
 {
     static const uint8_t DATA[4] = {0x41, 0x42, 0x43, 0x44};
@@ -523,7 +526,7 @@ void test_capacity_refusals(void)
     TEST_ASSERT_TRUE(Df1V.ok);
     TEST_ASSERT_EQUAL_size_t(4u, out_len);
 
-    // A doubled DLE takes one octet of the destination, not two.
+    // A doubled DLE takes one octet of the destination, and not two octets.
     static const uint8_t DLE_DATA[2] = {0x10, 0x10};
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);

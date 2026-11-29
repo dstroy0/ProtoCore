@@ -6,20 +6,27 @@
 // by replaying the WAL - all pure CPU-side work (hashing, open-addressed probing, WAL record framing)
 // with no flash/SD hardware involved. The WAL's block-device seam (WalDev) is backed by a plain static
 // RAM buffer here, exactly the way test/test_dbm/test_dbm.cpp drives it on the host (a RamDisk with
-// read/write/sync function pointers) - this rig has no SD card attached, so the durable-storage half of
+// read/write/sync function pointers) - this rig has no SD card attached. Thus the durable-storage half of
 // the stack (FS/SPI) is out of scope everywhere; only the deterministic codec above that seam is
-// benched. put/delete each append one WAL record, so the RAM disk is reformatted at the top of every
+// benched. put/delete each append one WAL record. Thus the RAM disk is reformatted at the top of every
 // pass to keep each run's log growth bounded and repeatable.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/dbm -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a capture
-// opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/wal/wal_store/wal_store.h"
 
-#include <stdio.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -40,7 +47,7 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     {
         return 0;
     }
-    memcpy(buf, d->buf + off, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
 static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
@@ -50,7 +57,7 @@ static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
     {
         return 0;
     }
-    memcpy(d->buf + off, buf, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (d->buf + off), .src = (buf), .bytes = (len));
     return len;
 }
 static bool ram_sync(void *)
@@ -76,7 +83,7 @@ static protocore_dbm g_db;
 
 static bool put_s(const char *k, const char *v)
 {
-    return protocore_dbm_put(&g_db, k, (uint16_t)strlen(k), (const uint8_t *)v, (uint32_t)strlen(v));
+    return protocore_dbm_put(&g_db, k, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX), (const uint8_t *)v, (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX));
 }
 
 // Steps a shared counter through "s00000".."s00255" (PROTOCORE_DBM_SLOTS distinct keys, the same fill pattern
@@ -86,16 +93,16 @@ static int g_del_idx = 0;
 static bool del_next(void)
 {
     char k[16];
-    snprintf(k, sizeof(k), "s%05d", g_del_idx);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"}, {MMGR_FK_DEC, 5u, 0u, NULL}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(g_del_idx))}, .nvals = 1u));
     g_del_idx++;
-    return protocore_dbm_del(&g_db, k, (uint16_t)strlen(k));
+    return protocore_dbm_del(&g_db, k, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX));
 }
 
 void dbench_run(void)
 {
     for (;;)
     {
-        // Fresh log + index each pass, so a repeating run never accumulates dead space or exhausts
+        // Fresh log + index each pass. Thus a repeating run never accumulates dead space or exhausts
         // g_disk across cycles.
         g_dev = dev_over(&g_ramdisk);
         protocore_wal_store_format(&g_wal, &g_dev);
@@ -110,12 +117,12 @@ void dbench_run(void)
         static uint8_t getbuf[PROTOCORE_DBM_VAL_MAX];
 
         // Overwrite an existing key: each call still appends one WAL record (write amplification is
-        // real), so N is sized (with g_disk) to stay well inside one pass's capacity.
+        // real). Thus N is sized (with g_disk) to stay well inside one pass's capacity.
         DBENCH_OP("protocore_dbm_put (overwrite)", 1000,
                   sinkb = protocore_dbm_put(&g_db, "alpha", 5, (const uint8_t *)"ONE-UPDATED", 11));
 
         // Read path: index lookup + a pread of the value back out of the WAL data region. Does not
-        // append, so it is free to run at a much larger N.
+        // append. Thus it is free to run at a much larger N.
         DBENCH_OP("protocore_dbm_get (existing key)", 50000,
                   sinkl = protocore_dbm_get(&g_db, "alpha", 5, getbuf, sizeof(getbuf)));
 
@@ -127,7 +134,7 @@ void dbench_run(void)
         for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
         {
             char k[16];
-            snprintf(k, sizeof(k), "s%05d", i);
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"}, {MMGR_FK_DEC, 5u, 0u, NULL}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
             put_s(k, "x");
         }
         // Delete path: tombstones one WAL record per call and drops the key from the index. 255 loop

@@ -8,12 +8,14 @@
 // 6e64 6578 2e68 746d 6c" carrying :path=/index.html - and test_rfc9204_b1_worked_example decodes
 // exactly those octets. It is the load-bearing case: it exercises the sec 4.5.1 prefix, the sec
 // 4.5.4 literal-with-static-name-reference representation and the sec 3.1 static table in one pass,
-// against bytes the RFC wrote rather than bytes this encoder produced. The encoder is not pinned to
+// against bytes the RFC wrote and not bytes this encoder produced. The encoder is not pinned to
 // those octets because Huffman coding is the encoder's choice (sec 5). So it is checked by decoding
 // its output and by the representation byte it selects.
 
 #include "network_drivers/presentation/http/http3/qpack/qpack.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -45,7 +47,7 @@ static uint8_t g_out[256];
 static char g_scratch[256];
 static Sink g_sink;
 
-// Copy each emitted field into its own slot, NUL-terminated, so a case can compare it as a string.
+// Copy each emitted field into its own slot, NUL-terminated. Thus a case can compare it as a string.
 static embed_bool collect(void *ctx, const char *name, size_t name_len, const char *value, size_t value_len)
 {
     Sink *s = (Sink *)ctx;
@@ -53,9 +55,9 @@ static embed_bool collect(void *ctx, const char *name, size_t name_len, const ch
     {
         return EMBED_FALSE;
     }
-    memcpy(s->f[s->n].name, name, name_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->f[s->n].name), .src = (name), .bytes = (name_len));
     s->f[s->n].name[name_len] = '\0';
-    memcpy(s->f[s->n].value, value, value_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->f[s->n].value), .src = (value), .bytes = (value_len));
     s->f[s->n].value[value_len] = '\0';
     s->n++;
     return EMBED_TRUE;
@@ -83,16 +85,19 @@ static size_t encode_one(const char *name, const char *value)
 {
     size_t qpack_n = Qpack.encode_prefix(qpack_work, g_out, sizeof(g_out));
     size_t p = qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, g_out + p, sizeof(g_out) - p, name, strlen(name), value, strlen(value));
+    qpack_n = Qpack.encode_header(qpack_work, g_out + p, sizeof(g_out) - p, name, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX), value, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (value), .cap = MMGR_CARCER_MAX));
     size_t h = qpack_n;
     return (p && h) ? p + h : 0;
 }
 
 // RFC 9204 Appendix B.1:
+//
+// ```
 //   0000                | Required Insert Count = 0, Base = 0
 //   510b 2f69 6e64 6578 | Literal Field Line with Name Reference
 //   2e68 746d 6c        |  Static Table, Index=1
 //                       |  (:path=/index.html)
+// ```
 void test_rfc9204_b1_worked_example(void)
 {
     static const uint8_t B1[15] = {0x00, 0x00, 0x51, 0x0b, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'};
@@ -121,7 +126,7 @@ void test_rfc9204_field_section_prefix(void)
 }
 
 // RFC 9204 sec 4.5.2: an Indexed Field Line is "1" then T then a 6-bit index, T = 1 selecting the
-// static table. The indices come from the Appendix A table, so 0xC0 | index is the whole line.
+// static table. The indices come from the Appendix A table. Thus 0xC0 | index is the whole line.
 void test_rfc9204_indexed_field_line(void)
 {
     struct
@@ -147,7 +152,7 @@ void test_rfc9204_indexed_field_line(void)
         TEST_ASSERT_EQUAL_STRING(CASES[i].value, g_sink.f[0].value);
     }
 
-    // Appendix A index 63 is :status 100, and 63 is the largest value a 6-bit prefix can hold, so
+    // Appendix A index 63 is :status 100, and 63 is the largest value a 6-bit prefix can hold. Thus
     // RFC 7541 sec 5.1 puts 0b111111 in the prefix and the remainder 0 in one continuation octet
     TEST_ASSERT_EQUAL_UINT(4u, encode_one(":status", "100"));
     TEST_ASSERT_EQUAL_HEX8(0xFF, g_out[2]);
@@ -179,7 +184,7 @@ void test_rfc9204_appendix_a_static_table(void)
 }
 
 // RFC 9204 sec 4.5.4: a Literal Field Line with Name Reference is "01" then N then T then a 4-bit
-// index. Appendix A index 1 is :path, so the representation byte for a new :path value is
+// index. Appendix A index 1 is :path. Thus the representation byte for a new :path value is
 // 0b0101 0001 = 0x51 - the same octet B.1 prints.
 void test_rfc9204_literal_with_name_reference(void)
 {
@@ -191,7 +196,7 @@ void test_rfc9204_literal_with_name_reference(void)
     TEST_ASSERT_EQUAL_STRING(":path", g_sink.f[0].name);
     TEST_ASSERT_EQUAL_STRING("/index.html", g_sink.f[0].value);
 
-    // Appendix A index 12 is location, so 0x50 | 12 = 0x5C
+    // Appendix A index 12 is location. Thus 0x50 | 12 = 0x5C
     n = encode_one("location", "https://example.com/x");
     TEST_ASSERT_EQUAL_HEX8(0x5C, g_out[2]);
     TEST_ASSERT_TRUE(decode(g_out, n));
@@ -245,7 +250,7 @@ void test_field_section_round_trip(void)
     for (size_t i = 0; i < 4; i++)
     {
         size_t qpack_n = Qpack.encode_header(qpack_work, g_out + o, sizeof(g_out) - o, FIELDS[i].name,
-                                             strlen(FIELDS[i].name), FIELDS[i].value, strlen(FIELDS[i].value));
+                                             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FIELDS[i].name), .cap = MMGR_CARCER_MAX), FIELDS[i].value, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FIELDS[i].value), .cap = MMGR_CARCER_MAX));
         size_t h = qpack_n;
         TEST_ASSERT_TRUE(h > 0);
         o += h;
@@ -259,7 +264,7 @@ void test_field_section_round_trip(void)
     }
 }
 
-// This codec advertises SETTINGS_QPACK_MAX_TABLE_CAPACITY = 0 (RFC 9204 sec 5), so no
+// This codec advertises SETTINGS_QPACK_MAX_TABLE_CAPACITY = 0 (RFC 9204 sec 5). Thus no
 // representation may reference the dynamic table. Each form that does is refused: T = 0 on an
 // Indexed Field Line (sec 4.5.2) or on a Literal with Name Reference (sec 4.5.4), and the two
 // post-base forms of sec 4.5.3 and sec 4.5.5, whose leading bits are 0001 and 0000.
@@ -275,7 +280,7 @@ void test_dynamic_table_references_are_refused(void)
     TEST_ASSERT_FALSE(decode(NAMEREF_POST_BASE, sizeof(NAMEREF_POST_BASE)));
 }
 
-// The static table has 99 entries (Appendix A, indices 0..98), so index 99 names nothing.
+// The static table has 99 entries (Appendix A, indices 0..98). Thus index 99 names nothing.
 void test_static_index_out_of_range_is_refused(void)
 {
     // 6-bit prefix: 63 in the prefix plus 36 in the continuation octet
@@ -286,7 +291,7 @@ void test_static_index_out_of_range_is_refused(void)
     TEST_ASSERT_FALSE(decode(NAMEREF_99, sizeof(NAMEREF_99)));
 }
 
-// A block that ends inside a representation is refused rather than emitting a half-read field.
+// A block that ends inside a representation is refused and not emitting a half-read field.
 void test_truncated_block_is_refused(void)
 {
     static const uint8_t B1[15] = {0x00, 0x00, 0x51, 0x0b, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'};
@@ -306,7 +311,7 @@ void test_scratch_bound_is_respected(void)
     TEST_ASSERT_FALSE(qpack_ok);
 }
 
-// An emit callback that returns false stops the decode and is reported as a failure, so a caller
+// An emit callback that returns false stops the decode and is reported as a failure. Thus a caller
 // that runs out of room for headers is not told the section decoded cleanly.
 void test_emit_refusal_aborts_the_decode(void)
 {
@@ -315,7 +320,7 @@ void test_emit_refusal_aborts_the_decode(void)
     TEST_ASSERT_FALSE(qpack_ok);
 }
 
-// A destination that cannot hold the whole representation yields 0, so a caller never ships a field
+// A destination that cannot hold the whole representation yields 0. Thus a caller never ships a field
 // line that stops in the middle of a string.
 void test_encoder_refuses_a_short_destination(void)
 {

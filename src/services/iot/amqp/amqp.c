@@ -47,7 +47,7 @@ void protocore_amqp_protocol_header(const uint8_t *work)
     AmqpV.ok = EMBED_TRUE;
 }
 
-// One frame: header, ns->payload, frame-end (sec 4.2.3). The size field is a long-uint, so a
+// One frame: header, ns->payload, frame-end (sec 4.2.3). The size field is a long-uint. Thus a
 // payload wider than 32 bits has no size to write.
 void protocore_amqp_build_frame(const uint8_t *work)
 {
@@ -178,7 +178,7 @@ void protocore_amqp_parse_frame(const uint8_t *work)
         return;
     }
     uint32_t size = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 3, .width = MMGR_ENDIAN_32);
-    // Compared against the remaining capacity without adding, so a 32-bit size_t cannot wrap
+    // Compared against the remaining capacity without adding. Thus a 32-bit size_t cannot wrap
     // computing 8 + size and let a peer-controlled size past the bound.
     if (size > len - AMQP_FRAME_OVERHEAD)
     {
@@ -216,7 +216,7 @@ void protocore_amqp_parse_method(const uint8_t *work)
     AmqpV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 AmqpVars AmqpV;
 

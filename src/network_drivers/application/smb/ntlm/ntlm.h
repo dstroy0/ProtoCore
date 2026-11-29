@@ -25,19 +25,18 @@ EMBED_BEGIN_DECLS
  *
  * Verified against the MS-NLMP §4.2 worked example (test_ntlm).
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_NTLM_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*nt_hash)(const uint8_t *, const char *, uint8_t *);
@@ -52,14 +51,14 @@ PROTOCORE_NS_LAYOUT(NtlmNs, nt_hash, ntowfv2, v2_response, set_mic_flag, mic);
 
 /**
  * @brief The NT hash: MD4 of the UTF-16LE password (password is ASCII/UTF-8, .
- * @param work PROTOCORE_NTLM_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_NTLM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param password Password
  * @param nt_hash 16 bytes
  */
 void protocore_ntlm_nt_hash(const uint8_t *work, const char *password, uint8_t *nt_hash);
 /**
  * @brief NTOWFv2 = HMAC-MD5(NThash, UTF-16LE(Uppercase(user) + domain)).
- * @param work PROTOCORE_NTLM_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_NTLM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param nt_hash 16 bytes
  * @param user User
  * @param domain Domain
@@ -70,7 +69,7 @@ embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, c
                                   uint8_t *owf);
 /**
  * @brief Compute the NTLMv2 NtChallengeResponse (NTProofStr + temp) and the session base key.
- * @param work PROTOCORE_NTLM_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_NTLM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param owf NTOWFv2 (from protocore_ntlm_ntowfv2) 16 bytes
  * @param server_challenge the 8-byte challenge from the server's CHALLENGE_MESSAGE 8 bytes
  * @param client_challenge the 8-byte client-generated challenge 8 bytes
@@ -86,22 +85,22 @@ size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const
                                   const uint8_t *client_challenge, const uint8_t *timestamp, const uint8_t *target_info,
                                   size_t ti_len, uint8_t *out, size_t out_cap, uint8_t *session_key);
 /**
- * @brief Copy the CHALLENGE target-info AV_PAIR list into out, setting the .
- * @param work PROTOCORE_NTLM_BORROW bytes the caller took. Not held past the call.
+ * @brief Copy the CHALLENGE target-info AV_PAIR list into out, and set bit 0x2 (MIC provided) of its MsvAvFlags pair.
+ * @param work PROTOCORE_NTLM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param target_info Target info
  * @param ti_len Ti len
  * @param out Out
  * @param out_cap Out cap
- * @return the new target-info length in @p out (@p ti_len, or @p ti_len + 8 when a pair was inserted),
- *         or 0 on a null pointer / overflow / a malformed (unterminated) list.
+ * @return the new target-info length in @p out: @p ti_len, or @p ti_len + 8 when the call adds the pair.
+ *         0 on a null pointer, an overflow or a malformed (unterminated) list.
  */
 size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_info, size_t ti_len, uint8_t *out,
                                    size_t out_cap);
 /**
  * @brief The NTLMSSP AUTHENTICATE MIC (MS-NLMP §3.1.5.1.2): HMAC-MD5 over the concatenation of the
- *        three NTLM messages, keyed by the ExportedSessionKey (= the NTLMv2 SessionBaseKey when no key
- *        exchange is negotiated).
- * @param work PROTOCORE_NTLM_BORROW bytes the caller took. Not held past the call.
+ *        three NTLM messages. The key is the ExportedSessionKey. With no key exchange, that is the NTLMv2
+ *        SessionBaseKey.
+ * @param work PROTOCORE_NTLM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param session_key 16 bytes
  * @param neg Neg
  * @param neg_len Neg len

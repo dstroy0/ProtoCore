@@ -62,8 +62,8 @@
       ]
     },
     "network_drivers_session_scp": {
-      "desc": "On-device CCOUNT microbenchmark for the SCP/RCP control-line codec (network_drivers/session/scp): parse and\nbuild the `C<mode> <size> <name>` transfer control line (octal mode, decimal size, name). Pure\nstring logic - the SSH channel/file plumbing is elsewhere; only the per-file control-line codec\nis benched.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/scp -t upload --upload-port COM7",
-      "path": "network_drivers/session/scp",
+      "desc": "On-device CCOUNT microbenchmark for the SCP/RCP control-line codec (network_drivers/application/scp): parse and\nbuild the `C<mode> <size> <name>` transfer control line (octal mode, decimal size, name). Pure\nstring logic - the SSH channel/file plumbing is elsewhere; only the per-file control-line codec\nis benched.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/scp -t upload --upload-port COM7",
+      "path": "network_drivers/application/scp",
       "flags": [
         "-DPROTOCORE_ENABLE_SSH=1",
         "-DPROTOCORE_ENABLE_FILE_SERVING=1",
@@ -76,7 +76,7 @@
         "src/mmgr/protostr/protostr.c",
         "src/mmgr/rawmemcpy/rawmemcpy.c",
         "src/mmgr/swar/swar.c",
-        "src/network_drivers/session/scp/scp/scp.c",
+        "src/network_drivers/application/scp/scp/scp.c",
         "src/server/clock/clock.c",
         "src/shared/hex/hex.c"
       ]
@@ -197,13 +197,13 @@
       ]
     },
     "network_drivers_network_dns_resolver": {
-      "desc": "On-device CCOUNT microbenchmark for the DNS answer classifier/verifier (network_drivers/network/dns_resolver):\nprotocore_dns_resolver_classify() buckets a host-order IPv4 word into an RFC special-purpose-range\ncategory, and protocore_dns_resolver_verify() uses it to reject spoof / DNS-rebinding indicators\n(unspecified / broadcast / loopback / multicast) - both pure, branch-heavy, no lwIP involved.\nOut of scope: protocore_dns_resolver_resolve() (and therefore protocore_dns_resolver_resolve_verified(),\nwhich calls it) - on ARDUINO builds that is the real lwIP dns_gethostbyname() marshalled to\ntcpip_thread, a blocking DNS query over the network. This rig has no network association to\nresolve against and no host-side test hook exists on-device (protocore_dns_resolver_test_set_resolve()\nis compiled only \"#if !defined(ARDUINO)\"), so only the deterministic CPU-side classifier/verifier\nis ever benched here.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/dns_resolver -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
-      "path": "network_drivers/network/dns_resolver",
+      "desc": "On-device CCOUNT microbenchmark for the DNS answer classifier/verifier (network_drivers/application/dns_resolver):\nprotocore_dns_resolver_classify() buckets a host-order IPv4 word into an RFC special-purpose-range\ncategory, and protocore_dns_resolver_verify() uses it to reject spoof / DNS-rebinding indicators\n(unspecified / broadcast / loopback / multicast) - both pure, branch-heavy, no lwIP involved.\nOut of scope: protocore_dns_resolver_resolve() (and therefore protocore_dns_resolver_resolve_verified(),\nwhich calls it) - on ARDUINO builds that is the real lwIP dns_gethostbyname() marshalled to\ntcpip_thread, a blocking DNS query over the network. This rig has no network association to\nresolve against and no host-side test hook exists on-device (protocore_dns_resolver_test_set_resolve()\nis compiled only \"#if !defined(ARDUINO)\"), so only the deterministic CPU-side classifier/verifier\nis ever benched here.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/dns_resolver -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
+      "path": "network_drivers/application/dns_resolver",
       "flags": [
         "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
       ],
       "src": [
-        "src/network_drivers/network/dns/dns_resolver/dns_resolver.c",
+        "src/network_drivers/application/dns/dns_resolver/dns_resolver.c",
         "src/server/clock/clock.c"
       ]
     },
@@ -981,7 +981,6 @@
         "src/network_drivers/presentation/http/sse/sse.c",
         "src/network_drivers/presentation/presentation.c",
         "src/network_drivers/session/session.c",
-        "src/network_drivers/session/sse/sse.c",
         "src/network_drivers/transport/net_addr/net_addr.c",
         "src/network_drivers/transport/tcp/lower/lower.c",
         "src/network_drivers/transport/tcp/protocol/protocol.c",
@@ -1139,10 +1138,10 @@
         "src/mmgr/secure.c",
         "src/mmgr/span.c",
         "src/mmgr/swar.c",
-        "src/network_drivers/network/dns/dns.c",
-        "src/network_drivers/network/dns/dns_resolver.c",
-        "src/network_drivers/network/dns/dns_server.c",
-        "src/network_drivers/network/dns/dns_wire.c",
+        "src/network_drivers/application/dns/dns.c",
+        "src/network_drivers/application/dns/dns_resolver.c",
+        "src/network_drivers/application/dns/dns_server.c",
+        "src/network_drivers/application/dns/dns_wire.c",
         "src/network_drivers/transport/diffserv/diffserv.c",
         "src/network_drivers/transport/net_addr/net_addr.c",
         "src/network_drivers/transport/udp/server/server.c",
@@ -2078,14 +2077,14 @@
         "src/mmgr/swar/swar.c",
         "src/network_drivers/application/mdns_adaptive/mdns_adaptive.c",
         "src/network_drivers/application/mdns_service/mdns_service.c",
-        "src/network_drivers/network/dns/dns_wire/dns_wire.c",
+        "src/network_drivers/application/dns/dns_wire/dns_wire.c",
         "src/network_drivers/physical/physical/physical.c",
         "src/network_drivers/physical/radio_power/radio_power.c",
         "src/network_drivers/transport/diffserv/diffserv.c",
         "src/network_drivers/transport/net_addr/net_addr.c",
         "src/network_drivers/transport/udp/server/server.c",
         "src/server/clock/clock.c",
-        "src/services/radio/promisc/promisc.c",
+        "src/network_drivers/datalink/promisc/promisc.c",
         "src/shared/hex/hex.c",
         "src/shared/ip/ip.c",
         "src/shared/pcap/pcap.c"
@@ -2109,7 +2108,7 @@
         "src/mmgr/span/span.c",
         "src/mmgr/swar/swar.c",
         "src/network_drivers/application/mdns_service/mdns_service.c",
-        "src/network_drivers/network/dns/dns_wire/dns_wire.c",
+        "src/network_drivers/application/dns/dns_wire/dns_wire.c",
         "src/network_drivers/physical/physical/physical.c",
         "src/network_drivers/physical/radio_power/radio_power.c",
         "src/network_drivers/transport/diffserv/diffserv.c",
@@ -2366,7 +2365,7 @@
         "src/network_drivers/transport/net_addr/net_addr.c",
         "src/network_drivers/transport/udp/server/server.c",
         "src/server/clock/clock.c",
-        "src/services/timing_position/time_source/time_source.c",
+        "src/server/clock/time_source/time_source.c",
         "src/shared/hex/hex.c",
         "src/shared/http_date/http_date.c",
         "src/shared/ip/ip.c",
@@ -2667,8 +2666,8 @@
       ]
     },
     "services_promisc": {
-      "desc": "On-device CCOUNT microbenchmark for the Wi-Fi promiscuous capture helpers (services/radio/promisc):\nwifi_frame_parse() decodes an 802.11 MAC header (type/subtype + the to/from-DS src/dst/bssid\nlayout, QoS, sequence), and the shared libpcap framing (protocore_pcap_record_header /\nprotocore_pcap_global_header) wraps a captured frame for a wired collector - all pure, no radio. The\nesp_wifi promiscuous bring-up (protocore_promisc_begin/_end) is real-hardware and out of scope here;\nonly the deterministic per-frame CPU path (the hot path the rx callback runs) is benched.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/promisc -t upload --upload-port COM7",
-      "path": "services/promisc",
+      "desc": "On-device CCOUNT microbenchmark for the Wi-Fi promiscuous capture helpers (network_drivers/datalink/promisc):\nwifi_frame_parse() decodes an 802.11 MAC header (type/subtype + the to/from-DS src/dst/bssid\nlayout, QoS, sequence), and the shared libpcap framing (protocore_pcap_record_header /\nprotocore_pcap_global_header) wraps a captured frame for a wired collector - all pure, no radio. The\nesp_wifi promiscuous bring-up (protocore_promisc_begin/_end) is real-hardware and out of scope here;\nonly the deterministic per-frame CPU path (the hot path the rx callback runs) is benched.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/promisc -t upload --upload-port COM7",
+      "path": "network_drivers/datalink/promisc",
       "flags": [
         "-DPROTOCORE_ENABLE_PROMISC=1"
       ],
@@ -2683,7 +2682,7 @@
         "src/network_drivers/physical/physical/physical.c",
         "src/network_drivers/physical/radio_power/radio_power.c",
         "src/server/clock/clock.c",
-        "src/services/radio/promisc/promisc.c",
+        "src/network_drivers/datalink/promisc/promisc.c",
         "src/shared/hex/hex.c",
         "src/shared/ip/ip.c",
         "src/shared/pcap/pcap.c"
@@ -3270,8 +3269,8 @@
       ]
     },
     "services_time_source": {
-      "desc": "On-device CCOUNT microbenchmark for the pluggable time source (services/timing_position/time_source): the\npriority-resolved current-time read (protocore_time_now) and the RFC 7231 IMF-fixdate HTTP-date\nformatter (protocore_time_http_date). Pure; a fixed in-memory source stands in for a real clock so the\nfigures are deterministic.",
-      "path": "services/time_source",
+      "desc": "On-device CCOUNT microbenchmark for the pluggable time source (server/clock/time_source): the\npriority-resolved current-time read (protocore_time_now) and the RFC 7231 IMF-fixdate HTTP-date\nformatter (protocore_time_http_date). Pure; a fixed in-memory source stands in for a real clock so the\nfigures are deterministic.",
+      "path": "server/time_source",
       "flags": [
         "-DPROTOCORE_ENABLE_TIME_SOURCE=1",
         "-DPROTOCORE_ENABLE_HTTP_CLOCK=1"
@@ -3283,7 +3282,7 @@
         "src/mmgr/rawmemcpy/rawmemcpy.c",
         "src/mmgr/swar/swar.c",
         "src/server/clock/clock.c",
-        "src/services/timing_position/time_source/time_source.c",
+        "src/server/clock/time_source/time_source.c",
         "src/shared/hex/hex.c",
         "src/shared/http_date/http_date.c",
         "src/shared/time_compat/time_compat.c",
@@ -3500,7 +3499,6 @@
         "src/network_drivers/presentation/http/websocket/websocket.c",
         "src/network_drivers/presentation/presentation.c",
         "src/network_drivers/session/session.c",
-        "src/network_drivers/session/ws/ws.c",
         "src/network_drivers/transport/net_addr/net_addr.c",
         "src/network_drivers/transport/tcp/lower/lower.c",
         "src/network_drivers/transport/tcp/protocol/protocol.c",

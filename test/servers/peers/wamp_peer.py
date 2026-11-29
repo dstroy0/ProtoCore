@@ -2,23 +2,23 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """WAMP interop: drive the device as a WAMP client against a spec router over WebSocket (stdlib).
 
-Role: the *device is the client* (a WAMP subscriber/publisher/caller, per wamp.h - the codec builds the client
-messages HELLO/SUBSCRIBE/PUBLISH/CALL and parses the router's WELCOME/SUBSCRIBED/EVENT/RESULT). This peer stands
-up a self-contained WAMP-over-WebSocket router in a background thread - an RFC 6455 server handshake that selects
-the `wamp.2.json` subprotocol, plus a spec WAMP broker+dealer written fresh, independent of the library - and
-triggers the device (via the rig's GET /wamp/probe route) to connect out and run the full client dialogue:
+Role: the *device is the client* (a WAMP subscriber, publisher and caller, per wamp.h). The codec builds the client
+messages HELLO/SUBSCRIBE/PUBLISH/CALL, and parses WELCOME/SUBSCRIBED/EVENT/RESULT from the router. This peer starts its
+own WAMP-over-WebSocket router in a background thread. The router has an RFC 6455 server handshake that selects the
+`wamp.2.json` subprotocol. It has a WAMP broker and dealer, written from the spec and apart from the library. Through
+the GET /wamp/probe route of the rig, the peer tells the device to connect out and run the full client dialogue:
 
   1. the device sends the WS Upgrade (Sec-WebSocket-Protocol: wamp.2.json) -> we 101 + select the subprotocol
   2. the device sends HELLO -> we send WELCOME (broker+dealer roles + a session id)
   3. the device sends SUBSCRIBE <topic> -> we send SUBSCRIBED (a subscription id)
   4. the device sends PUBLISH <topic> (acknowledge, exclude_me=false) -> we send PUBLISHED + route an EVENT with
      the payload back to the device's own subscription (so the pub/sub loop closes on one connection)
-  5. the device sends CALL <procedure> -> we send RESULT echoing the arguments
+  5. the device sends CALL <procedure> -> we send RESULT with the same arguments
   6. trigger GET /wamp/probe on the device -> {connected, welcome, subscribed, published, event, result}
 
-That closes the loop: the device's HELLO/SUBSCRIBE/PUBLISH/CALL builders + WELCOME/SUBSCRIBED/PUBLISHED/EVENT/
-RESULT parser interoperate with an independent WAMP router over a real WebSocket. Self-contained - no external
-router needed (crossbar / autobahn are the production references).
+That closes the loop. The device builds HELLO/SUBSCRIBE/PUBLISH/CALL and parses
+WELCOME/SUBSCRIBED/PUBLISHED/EVENT/RESULT. Both work with an independent WAMP router over a real WebSocket. The peer
+needs no external router, and crossbar and autobahn are the production references.
 """
 
 from __future__ import annotations

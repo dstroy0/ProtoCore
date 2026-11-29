@@ -1,15 +1,19 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""gRPC-web interop: exchange a unary Greeter call with the device using an independent spec client.
+"""gRPC-web interop: exchange a unary Greeter call with the device through an independent spec client.
 
-Role: the *device is the server*. It runs a gRPC-web "Greeter/SayHello" echo behind POST /grpc: it parses a
-gRPC-web message frame (`[flags][len BE32][body]`), decodes HelloRequest.name (protobuf field 1, string), and
-replies with HelloReply.message = "hello, <name>" as a gRPC-web message frame followed by a trailers frame
-(`grpc-status: 0`). This peer implements the gRPC-web framing AND the protobuf wire format independently (per
-spec, stdlib only - the same approach as the syslog / statsd / stomp / smb peers), so a genuine second
-implementation frames + protobuf-encodes the request and decodes the device's response. It asserts the reply
-message, the trailers status, and - by calling twice with different names - that the device really echoes the
-argument (not a constant). That validates the device's grpcweb + protobuf codecs against an independent peer.
+Role: the *device is the server*. It runs a gRPC-web "Greeter/SayHello" echo behind POST /grpc. It parses a gRPC-web
+message frame (`[flags][len BE32][body]`), and decodes HelloRequest.name (protobuf field 1, string). It replies with
+HelloReply.message = "hello, <name>" as a gRPC-web message frame, and then a trailers frame (`grpc-status: 0`).
+
+This peer does the gRPC-web framing AND the protobuf wire format on its own, from the spec and the stdlib only. The
+syslog, statsd, stomp and smb peers do the same. Thus a real second implementation frames and encodes the request, and
+decodes the response of the device.
+
+The peer asserts the reply message and the trailers status, and it calls two times with different names. Thus it asserts
+that the device echoes the argument and not a constant.
+
+That validates the grpcweb and protobuf codecs of the device against an independent peer.
 """
 
 from __future__ import annotations
@@ -148,7 +152,7 @@ def run(args) -> bool:
         status_ok = bool(m) and m.group(1) == "0"
     pr.check("trailers frame carries grpc-status: 0 (OK)", status_ok, frames[1][1][:60] if len(frames) >= 2 else "")
 
-    # A second call with a different name proves the device echoes the argument, not a constant.
+    # A second call with a different name proves that the device echoes the argument and not a constant.
     _, _, frames2 = say_hello("rig42")
     reply2 = _read_string_field(frames2[0][1], 1) if frames2 else None
     pr.check("echoes a different argument ('hello, rig42')", reply2 == "hello, rig42", f"reply={reply2!r}")

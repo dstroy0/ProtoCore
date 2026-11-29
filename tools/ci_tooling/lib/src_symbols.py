@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Harvest symbols from src/ headers, so checkers compare docs against the code.
+"""Harvest symbols from src/ headers. Thus checkers compare docs against the code.
 
 Written for check_examples.py and reused by the naming-law checker: both need to
-know what the code actually declares rather than what a document claims. Keeping
+know what the code actually declares and not what a document claims. Keeping
 one harvester means the two cannot disagree about, say, which enum a member
 belongs to.
 """
@@ -45,7 +45,7 @@ def blank_comments_and_strings(text):
     """Blank comments AND string/char literals, PRESERVING every newline.
 
     What a scanner for code patterns wants: a symbol named in prose or quoted in a message is
-    not a definition, and blanking rather than deleting keeps reported line numbers exact.
+    not a definition, and blanking and not deleting keeps reported line numbers exact.
     """
 
     def _blank(m):

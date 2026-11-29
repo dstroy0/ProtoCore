@@ -4,29 +4,27 @@
 
 ## What this example teaches
 
-This parses a `multipart/form-data` POST body (RFC 7578) without allocation:
-`protocore_multipart_parse()` splits the in-buffer body into parts, and
-`protocore_multipart_get_field()` returns a named text field. A test form is served at `/`.
+This reads a `multipart/form-data` POST body (RFC 7578), with no allocation. `protocore_multipart_parse()`
+splits the body in the buffer into parts. `protocore_multipart_get_field()` returns a named text field. The
+server gives a test form at `/`.
 
-**In-place, bounded parsing.** The whole body must fit in `BODY_BUF_SIZE` (there
-is no streaming), so this is for small form fields and tiny uploads. The parser
-populates a `Multipart` struct that indexes into the existing body buffer rather
-than copying:
+**A parse in place, with a bound.** The whole body must fit in `BODY_BUF_SIZE`, because there is no
+stream. Thus this is for small form fields and very small files. The parser fills a `Multipart` structure
+that points into the current body buffer, and does not copy it:
 
 ```cpp
 Multipart mp;
 if (!protocore_multipart_parse(req, &mp)) {            // false if not multipart, or too big for BODY_BUF_SIZE
-    server.send(id, 400, "text/plain", "expected multipart/form-data (and within BODY_BUF_SIZE)");
+    send_text(id, 400, "text/plain", "expected multipart/form-data (and within BODY_BUF_SIZE)");
     return;
 }
 const char *name = protocore_multipart_get_field(&mp, "name");   // a named text part, or nullptr
 ```
 
-`mp.part_count` tells you how many parts were found. For large/streamed uploads
-straight to a file, see [FileUpload](../../L7-Application/FileUpload).
+`mp.part_count` tells you how many parts the parser found. For a large upload that streams directly to a
+file, see [FileUpload](../../L7-Application/FileUpload).
 
-The HTML form at `/` posts a `name` field and a `file` input so you can exercise
-it from a browser.
+The HTML form at `/` sends a `name` field and a `file` input. Thus you can test it from a browser.
 
 ## Build and run
 
@@ -40,22 +38,35 @@ Flash, then browse to `http://<ip>/` and submit the form.
 
 ## Annotated source
 
-The complete sketch ([Multipart.ino](Multipart.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`Multipart.ino`](Multipart.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+/**
+ * @file Multipart.ino
+ * @brief Parse a multipart/form-data POST body (RFC 7578) in place.
+ *
+ * POST /upload with a multipart body; Multipart.parse() splits it into parts and
+ * Multipart.get_field() returns a named text field. The whole body must fit in
+ * BODY_BUF_SIZE (no streaming). Thus this suits small form fields / tiny uploads.
+ * A test form is served at /.
+ *
+ * Flash, open Serial @ 115200 for the IP, then browse to http://<ip>/.
+ */
+
+#define PROTOCORE_ENABLE_MULTIPART 1
+
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
+
+static uint8_t multipart_work[16]; // the borrow an entry takes; Multipart never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
-// A tiny multipart test form (name field + file input).
 static const char FORM[] = "<!doctype html><meta charset=utf-8><title>upload</title>"
                            "<form method=POST action=/upload enctype=multipart/form-data>"
                            "<input name=name placeholder=name> "
@@ -63,16 +74,16 @@ static const char FORM[] = "<!doctype html><meta charset=utf-8><title>upload</ti
 
 void handle_upload(uint8_t id, HttpReq *req)
 {
-    Multipart mp;
-    if (!protocore_multipart_parse(req, &mp)) // requires multipart/form-data and a body <= BODY_BUF_SIZE
+    MultipartBody mp;
+    if (!Multipart.parse(multipart_work, req, &mp))
     {
-        server.send(id, 400, "text/plain", "expected multipart/form-data (and within BODY_BUF_SIZE)");
+        send_text(id, 400, "text/plain", "expected multipart/form-data (and within BODY_BUF_SIZE)");
         return;
     }
-    const char *name = protocore_multipart_get_field(&mp, "name"); // index into the body, no copy
+    const char *name = Multipart.get_field(multipart_work, &mp, "name");
     char out[160];
     snprintf(out, sizeof(out), "parsed %d part(s); field 'name' = %s", mp.part_count, name ? name : "(absent)");
-    server.send(id, 200, "text/plain", out);
+    send_text(id, 200, "text/plain", out);
 }
 
 void setup()
@@ -88,16 +99,16 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/html", FORM); });
-    server.on("/upload", HttpMethod::HTTP_POST, handle_upload);
-    server.begin(80);
+    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/html", FORM); });
+    on_http("/upload", HTTP_POST, handle_upload);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

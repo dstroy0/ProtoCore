@@ -2,11 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Shared helpers for the real-protocol interop peers.
 
-Every peer module reports results through the same `Probe` so the CLI output is
-uniform and the exit code is meaningful (0 = all checks passed). A peer either
-*probes* the device (device is the server: HTTP / WebSocket / SNMP / CoAP /
-Modbus-slave / OPC-UA-server) or *serves* a reference peer the device connects
-to (device is the client: MQTT broker / Modbus master / OPC-UA client).
+Each peer module reports its results through the same `Probe`. Thus the CLI output has one shape, and the exit code
+tells the result (0 = all checks passed). A peer *probes* the device when the device is the server: HTTP, WebSocket,
+SNMP, CoAP, Modbus slave or OPC UA server. A peer *serves* a reference peer when the device is the client: MQTT broker,
+Modbus master or OPC UA client.
 """
 
 from __future__ import annotations
@@ -15,7 +14,7 @@ import importlib
 import sys
 import time
 
-# ANSI colours, disabled when stdout is not a TTY so logs stay clean.
+# ANSI colors. They are off when stdout is not a TTY, and thus the logs stay clean.
 _TTY = sys.stdout.isatty()
 _GREEN = "\033[32m" if _TTY else ""
 _RED = "\033[31m" if _TTY else ""
@@ -57,9 +56,8 @@ class Probe:
 def require(*modules: str):
     """Import the first available module name, or exit with an install hint.
 
-    Pass alternatives in preference order, e.g. require("aiocoap"). Returns the
-    imported module. A missing dependency is a setup problem, not a test failure,
-    so we exit 2 (distinct from an interop FAIL, which is exit 1).
+    Give the alternatives in the order of preference, for example require("aiocoap"). The result is the imported module.
+    An absent dependency is a setup problem and not a test failure. Thus the exit is 2, and an interop FAIL is exit 1.
     """
     last = None
     for name in modules:

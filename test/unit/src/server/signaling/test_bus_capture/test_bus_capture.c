@@ -4,19 +4,19 @@
 // Host tests for the listen-only CAN capture framer (server/signaling/bus_capture.h).
 //
 // The frame this builds is not ours: it is the record body libpcap's LINKTYPE_CAN_SOCKETCAN (227)
-// defines, so a capture opens in Wireshark or not at all. That layout publishes every field - a
+// defines. Thus a capture opens in Wireshark or not at all. That layout publishes every field - a
 // 4-octet BIG-ENDIAN identifier word whose bottom 29 bits are the CAN ID and whose top bits are
 // CAN_EFF_FLAG 0x80000000, CAN_RTR_FLAG 0x40000000 and CAN_ERR_FLAG 0x20000000, then the payload
 // length octet, an FD-flags octet, a reserved octet, a len8_dlc octet, and eight data octets.
 // test_the_socketcan_layout_is_the_published_one is the load-bearing case: it spells one frame out
-// octet by octet against that layout, so a little-endian identifier or a flag in the wrong bit
+// octet by octet against that layout. Thus a little-endian identifier or a flag in the wrong bit
 // produces a file no capture tool can read, and this is what catches it.
 //
 // ISO 11898-1 fixes the identifier widths the flags select between: 11 bits standard, 29 extended.
 
 #include "server/signaling/bus_capture/bus_capture.h"
 #include "shared/pcap/pcap.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -31,7 +31,7 @@ void tearDown(void)
 static CanFrame frame_of(uint32_t id, embed_bool extended, embed_bool rtr, uint8_t n)
 {
     CanFrame f;
-    memset(&f, 0, sizeof(f));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
     f.id = id;
     f.extended = extended;
     f.rtr = rtr;
@@ -52,7 +52,7 @@ static CanFrame frame_of(uint32_t id, embed_bool extended, embed_bool rtr, uint8
 void test_the_socketcan_layout_is_the_published_one(void)
 {
     CanFrame f;
-    memset(&f, 0, sizeof(f));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
     f.id = 0x123;
     f.dlc = 3;
     f.data[0] = 0x11;
@@ -60,7 +60,7 @@ void test_the_socketcan_layout_is_the_published_one(void)
     f.data[2] = 0x33;
 
     uint8_t out[PROTOCORE_SOCKETCAN_FRAME_LEN];
-    memset(out, 0xEE, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xEE), .bytes = (sizeof(out)));
     BusCaptureV.can_to_socketcan_args.f = &f;
     BusCaptureV.can_to_socketcan_args.out = out;
     BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
@@ -98,7 +98,7 @@ static uint32_t id_word(const uint8_t *rec)
 }
 
 // An extended frame sets CAN_EFF_FLAG and keeps all 29 identifier bits; a standard frame sets no
-// flag and keeps 11. The identifier is masked to its width, so a caller's stray high bits do not
+// flag and keeps 11. The identifier is masked to its width. Thus a caller's stray high bits do not
 // land on the flags.
 void test_the_identifier_width_and_the_extended_flag(void)
 {
@@ -168,7 +168,7 @@ void test_a_remote_frame_sets_its_flag_and_carries_no_data(void)
     TEST_ASSERT_EQUAL_HEX32(PROTOCORE_CAN_EFF_FLAG | PROTOCORE_CAN_RTR_FLAG | 0x1ABCDEFu, id_word(out));
 }
 
-// ISO 11898-1: a classic CAN frame carries at most eight data octets, so a longer length is clamped
+// ISO 11898-1: a classic CAN frame carries at most eight data octets. Thus a longer length is clamped
 // and the record never grows past its sixteen octets.
 void test_the_length_is_clamped_to_eight(void)
 {
@@ -191,12 +191,12 @@ void test_the_length_is_clamped_to_eight(void)
     }
 }
 
-// The three octets between the length and the data are reserved and written as zero, so a reader
-// that interprets them (FD flags, len8_dlc) sees a classic frame rather than a random one.
+// The three octets between the length and the data are reserved and written as zero. Thus a reader
+// that interprets them (FD flags, len8_dlc) sees a classic frame and not a random one.
 void test_the_reserved_octets_are_zeroed(void)
 {
     uint8_t out[PROTOCORE_SOCKETCAN_FRAME_LEN];
-    memset(out, 0xFF, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xFF), .bytes = (sizeof(out)));
     CanFrame f = frame_of(0x321, EMBED_TRUE, EMBED_FALSE, 8);
     BusCaptureV.can_to_socketcan_args.f = &f;
     BusCaptureV.can_to_socketcan_args.out = out;
@@ -235,7 +235,7 @@ void test_a_short_buffer_writes_nothing(void)
 
     for (size_t cap = 0; cap < PROTOCORE_SOCKETCAN_FRAME_LEN; cap++)
     {
-        memset(out, 0xEE, sizeof(out));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xEE), .bytes = (sizeof(out)));
         BusCaptureV.can_to_socketcan_args.f = &f;
         BusCaptureV.can_to_socketcan_args.out = out;
         BusCaptureV.can_to_socketcan_args.cap = cap;
@@ -253,7 +253,7 @@ void test_a_short_buffer_writes_nothing(void)
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
 }
 
-// A null frame or a null destination produces nothing rather than a dereference.
+// A null frame or a null destination produces nothing and not a dereference.
 void test_null_arguments_are_refused(void)
 {
     uint8_t out[PROTOCORE_SOCKETCAN_FRAME_LEN];
@@ -300,7 +300,7 @@ void test_the_framer_holds_nothing(void)
 }
 
 // Distinct frames produce distinct records: the id, the flags, the length and the data all reach
-// the wire, so none of them can be silently dropped.
+// the wire. Thus none of them can be silently dropped.
 static void records_differ(const CanFrame *x, const CanFrame *y)
 {
     uint8_t a[PROTOCORE_SOCKETCAN_FRAME_LEN];
@@ -315,7 +315,7 @@ static void records_differ(const CanFrame *x, const CanFrame *y)
     BusCaptureV.can_to_socketcan_args.cap = sizeof(b);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(a, b, sizeof(a)));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (sizeof(a)))));
 }
 
 void test_every_frame_field_reaches_the_record(void)
@@ -344,7 +344,7 @@ void test_every_frame_field_reaches_the_record(void)
 }
 
 // A capture with nowhere to send its frames is refused, and draining or stopping a capture that
-// never started is safe rather than a walk through a null sink.
+// never started is safe and not a walk through a null sink.
 void test_a_capture_with_no_sink_is_refused(void)
 {
     BusCaptureV.begin_args.tx_pin = 4;

@@ -4,7 +4,7 @@ Matching symbol names prove only that an API surface is the same shape. This com
 the functions do, by disassembling every function in both installs and diffing the
 instruction streams.
 
-- **identical** - the encoded bytes and relocation targets match, so both builds emitted
+- **identical** - the encoded bytes and relocation targets match. Thus both builds emitted
   the same machine code.
 - **equivalent** - mnemonics, operands and relocation targets match once addresses are
   masked. Code that moved to a different offset lands here.
@@ -13,8 +13,8 @@ instruction streams.
 Addresses are masked because placement moving is the expected difference. Relocation
 targets are not masked: which symbol a call reaches is behavior.
 
-The **equivalent** tier reads zero everywhere, and that is expected rather than a failure:
-these are relocatable objects, so each function's section starts at offset zero and nothing
+The **equivalent** tier reads zero everywhere, and that is expected and not a failure:
+these are relocatable objects. Thus each function's section starts at offset zero and nothing
 shifts between builds unless the code itself changed. The tier would matter when comparing
 linked images. Here the real signal is identical against different.
 

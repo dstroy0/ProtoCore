@@ -14,7 +14,7 @@
 # accelerator - which is how native_sha256_kat_hw tests the same module as native_sha256_kat down
 # the other branch. They are not a second implementation of SHA; they are the seam.
 #
-# pc_config already carries this directory on every module's include path, so a src/ module reaching
+# pc_config already carries this directory on every module's include path. Thus a src/ module reaching
 # a mock here resolves today whether or not it links this target. That is the include path doing it,
 # not a declared dependency - which is the reason to declare one.
 

@@ -8,48 +8,54 @@
  *
  * ## Two front ends, one wire protocol (daq_protocol.h)
  *
- * **DAQ_FRONTEND_SCPI_SCOPE** (the default; build env `daq_scpi_scope`). The realistic
- * case for most benches: the "high speed DAQ" is a real oscilloscope, and its output is
- * whatever `:WAVeform:DATA?` hands back over its SCPI port - with or without the scope's
- * own trigger armed (see WITH_TRIGGER below). This node is a SCPI CONTROLLER: it opens a
- * TCP connection to the scope's SCPI-RAW socket (port 5025, nearly universal across modern
- * benches - Keysight/Rigol/Siglent all speak it; a Tektronix uses very similar `:WFMOutpre`
- * mnemonics, swap the SCPI_* command macros below) via services/network_drivers/transport's
- * protocore_client_*, and drives it with services/instrumentation/scpi's codec (protocore_scpi_build /
- * protocore_scpi_parse_block / protocore_scpi_parse_number) - all of it already shipped in this library for exactly
- * this "device drives a bench instrument" role. No local capture buffer is needed: the scope already did its own
- * pre/post-trigger acquisition, so a pulled record is handed straight to the network egress.
+ * **DAQ_FRONTEND_SCPI_SCOPE** (the default; build env `daq_scpi_scope`). The realistic case for most benches. The "high
+ * speed DAQ" is a real oscilloscope. Its output is what `:WAVeform:DATA?` gives back over its SCPI port, with or
+ * without the own trigger of the scope (see WITH_TRIGGER below).
  *
- * **DAQ_FRONTEND_ADC_DMA** (build env `daq_adc_dma`). The bare-metal case for a bench with
- * no scope: an external high-speed ADC (AD9226 - 12-bit/65 MSPS single, or AD9238 - 12-bit/
- * 20-65 MSPS dual) behind an FPGA/CPLD burst-capture front end (its 12-bit parallel output
- * bus is far beyond an ESP32's reach directly - see server/peripherals/ad9238/ad9238.h) drains a
- * triggered burst into this node over SPI or UART DMA (mmgr/dma, PROTOCORE_DMA_SPI /
- * PROTOCORE_DMA_UART), handed off ISR-safe through the preempting work queue's DMA lane
- * (services/system/preempt_queue) to server/signaling/trace_capture, which assembles the pre/post-trigger
- * window and fires the same network egress. AD9238's SPI *configuration* port (power-down,
- * output format, test pattern - not the sample data path) is set up over the real Arduino
- * SPI library via server/peripherals/ad9238's codec, with a write/read-back self-test at boot.
+ * This node is a SCPI CONTROLLER. It opens a TCP connection to the SCPI-RAW socket of the scope, port 5025. Almost all
+ * modern benches have it: Keysight/Rigol/Siglent all speak it. A Tektronix uses very similar `:WFMOutpre` mnemonics,
+ * and then you swap the SCPI_* command macros below.
+ *
+ * The connection uses protocore_client_* of services/network_drivers/transport. The codec of
+ * services/instrumentation/scpi drives it: protocore_scpi_build / protocore_scpi_parse_block /
+ * protocore_scpi_parse_number. This library already ships all of it, for exactly this role of a device that drives a
+ * bench instrument.
+ *
+ * The node needs no local capture buffer, because the scope already did its own pre/post-trigger acquisition. Thus a
+ * pulled record goes directly to the network egress.
+ *
+ * **DAQ_FRONTEND_ADC_DMA** (build env `daq_adc_dma`). The bare-metal case for a bench with no scope. An external
+ * high-speed ADC sits behind an FPGA/CPLD burst-capture front end. The ADC is an AD9226 (12-bit/65 MSPS single), or an
+ * AD9238 (12-bit/ 20-65 MSPS dual). Its 12-bit parallel output bus is far past the direct reach of an ESP32 (see
+ * server/peripherals/ad9238/ad9238.h).
+ *
+ * The front end drains a triggered burst into this node over SPI or UART DMA (mmgr/dma, PROTOCORE_DMA_SPI /
+ * PROTOCORE_DMA_UART). The burst goes ISR-safe through the DMA lane of the preempt work queue
+ * (services/system/preempt_queue) to `server/signaling/trace_capture`. That module assembles the pre/post-trigger
+ * window, and fires the same network egress.
+ *
+ * The code sets up the SPI *configuration* port of the AD9238 over the real Arduino SPI library, through the codec of
+ * server/peripherals/ad9238. That port has power-down, output format and test pattern, and not the sample data path. A
+ * write/read-back self-test runs at boot.
  *
  * ## Analog front end (both DAQ_FRONTEND_ADC_DMA and an external scope probe)
  *
  *     NF/EM probe or shunt --> conditioning amp (fixed or VGA gain) --> ADC / scope input
  *
- * A near-field H-field probe (or a current-shunt / 1:1 isolation transformer on a power
- * rail) into a low-noise conditioning amplifier, AC-coupled so the ADC's input range holds
- * the signal's swing around 0 V rather than a DC bias eating into full scale. If your amp
- * is a digitally-controlled VGA (ADI's AD8331/AD8332 is the common pairing with an AD9226/
- * AD9238 front end in reference designs), wire its gain control into
- * @ref daq_set_frontend_gain_db below and fold the applied gain into Y_INCREMENT so the
- * network engine's volts are physical, not raw codes.
+ * A near-field H-field probe, or a current-shunt / 1:1 isolation transformer on a power rail, into a low-noise
+ * conditioning amplifier. The amplifier has an AC coupling. Thus the input range of the ADC holds the swing of the
+ * signal around 0 V, and a DC bias does not use up full scale.
+ *
+ * Your amp can be a VGA with digital control. Reference designs usually put ADI's AD8331/AD8332 with an AD9226/ AD9238
+ * front end. Then connect its gain control to @ref daq_set_frontend_gain_db below, and fold the applied gain into
+ * Y_INCREMENT. Thus the volts of the network engine are physical, and not raw codes.
  *
  * ## Applications
  *
- * The same probe -> amp -> DAQ -> windowed-capture -> network pipeline serves side-channel
- * analysis (dpa_cpa_engine.py), non-destructive testing (ultrasonic / eddy-current / acoustic
- * emission transient capture), and general hardware reverse engineering (bus/signal capture
- * around an external trigger) equally - nothing here is SCA-specific until the Python side's
- * AES hypothesis stage.
+ * The same probe -> amp -> DAQ -> windowed-capture -> network pipeline serves three uses equally. They are side-channel
+ * analysis (dpa_cpa_engine.py), and non-destructive tests (ultrasonic / eddy-current / acoustic emission transient
+ * capture). The third is general hardware reverse engineering (bus/signal capture around an external trigger). Nothing
+ * here is SCA-specific until the AES hypothesis stage on the Python side.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -65,6 +71,9 @@
 #include "network_drivers/transport/tcp/client/client.h"         // protocore_client_*
 #include "server/clock/clock.h" // protocore_millis(), pcdelay(), protocore_cycles_to_ns()
 #include <Arduino.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include <WiFi.h>
 #include <math.h>
 
@@ -128,23 +137,25 @@ static void wifi_connect()
     }
 }
 
-// ── Wall-clock timestamping: NTP now, GNSS-upgradeable later ──────────────────────────────
+// ── Wall-clock timestamps: NTP now, a GNSS upgrade later ──────────────────────────────
 //
-// protocore_ntp_epoch() (network_drivers/application/ntp_service) only resolves whole seconds; protocore_micros() gives
-// a free-running microsecond counter with no absolute meaning of its own. Combining them - an anchor pair (epoch,
-// micros) re-taken every time the epoch ticks over - gives every window a real Unix-epoch-microsecond timestamp, not
-// just a relative trace_id/assembly_ns: the actual point of it is correlating this node's captures against an
-// INDEPENDENT clock - another DAQ node on a different probe/channel, or an external log the target itself writes.
-// Accuracy is bounded by SNTP's usual few-ms-to-tens-of-ms over WiFi, not sample-precise.
+// protocore_ntp_epoch() (network_drivers/application/ntp_service) resolves only whole seconds. protocore_micros() gives
+// a microsecond counter that never stops, with no absolute sense of its own. The code combines them in an anchor pair
+// (epoch, micros), and takes it again each time that the epoch ticks over.
 //
-// A GNSS module upgrades this same anchor scheme to sub-microsecond precision with no firmware
-// changes here: this repository ships GNSS position-survey (services/timing_position/gnss) and generic NMEA
-// framing (services/timing_position/nmea0183) primitives, but not yet a ready-made "parse $GPRMC's UTC field"
-// time source - wire one (feed a GPS module's NMEA sentence through the existing framing codec,
-// pull its UTC field, call wall_clock_anchor() with it instead of protocore_ntp_epoch()) and, for the
-// real precision win, route the module's PPS output into the SAME external GPIO trigger ISR
-// this firmware already has (on_trigger_isr) to timestamp the anchor at a hardware edge instead
-// of a polled epoch tick - multiple nodes sharing one PPS line then agree to within nanoseconds.
+// That gives every window a real Unix-epoch-microsecond timestamp, and not only a relative trace_id/assembly_ns. Its
+// purpose is to compare the captures of this node against an INDEPENDENT clock. That clock can be another DAQ node on a
+// different probe/channel, or an external log of the target itself. The usual few ms to tens of ms of SNTP over WiFi
+// bound the accuracy. It is not sample-precise.
+//
+// A GNSS module upgrades this same anchor scheme to sub-microsecond precision, with no firmware change here. This
+// repository ships GNSS position-survey primitives (services/timing_position/gnss), and generic NMEA frame primitives
+// (services/timing_position/nmea0183). It does not ship a time source that parses the UTC field of $GPRMC yet.
+//
+// To add one, feed the NMEA sentence of a GPS module through the current frame codec. Pull its UTC field, and call
+// wall_clock_anchor() with it, in place of protocore_ntp_epoch(). For the real precision gain, connect the PPS output
+// of the module to the SAME external GPIO trigger ISR of this firmware (on_trigger_isr). That timestamps the anchor at
+// a hardware edge, and not at a polled epoch tick. Several nodes on one PPS line then agree to within nanoseconds.
 static uint32_t g_wall_clock_anchor_epoch = 0;
 static uint32_t g_wall_clock_anchor_micros = 0;
 
@@ -162,7 +173,7 @@ static void wall_clock_maybe_anchor()
     }
 }
 
-/** @brief Current Unix epoch microseconds, or 0 if no time source has synced yet. */
+/** @brief Current Unix epoch microseconds, or 0 if no time source is in sync yet. */
 static uint64_t wall_clock_us_now()
 {
     wall_clock_maybe_anchor();
@@ -190,11 +201,10 @@ static bool ensure_analysis_link()
 }
 
 /**
- * @brief Frame + send one completed window. Binary memcpy framing only, end to end - no
- *        snprintf/text formatting anywhere on this path (a text header would cost ~3x the
- *        cycles a raw struct copy does, and this runs once per window at whatever rate the
- *        front end completes them, so it matters). Best-effort: a down link drops the window
- *        (counted in the next header's windows_dropped) rather than blocking capture.
+ * @brief Frame and send one completed window. Only binary memcpy frames, from end to end, with no snprintf/text format
+ *        on this path. A text header costs ~3x the cycles of a raw struct copy. This runs one time per window, at the
+ *        rate of the front end. Thus the cost counts. Best-effort: a down link drops the window, counted in the
+ *        windows_dropped of the next header, and does not block the capture.
  */
 static void send_window(uint8_t frontend, uint32_t trace_id, const uint8_t *samples, uint32_t n_samples,
                         uint16_t pretrigger_samples, uint8_t sample_bytes, uint8_t channel_count, float x_increment_s,
@@ -207,8 +217,8 @@ static void send_window(uint8_t frontend, uint32_t trace_id, const uint8_t *samp
     }
 
     DaqPacketHeader hdr;
-    memset(&hdr, 0, sizeof(hdr));
-    memcpy(hdr.magic, DAQ_MAGIC, 4);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&hdr), .bytes = (sizeof(hdr)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hdr.magic), .src = (DAQ_MAGIC), .bytes = (4));
     hdr.version = DAQ_PROTO_VERSION;
     hdr.msg_type = DAQ_MSG_WINDOW;
     hdr.frontend = frontend;
@@ -247,10 +257,10 @@ static void send_window(uint8_t frontend, uint32_t trace_id, const uint8_t *samp
 #ifndef SCOPE_PORT
 #define SCOPE_PORT PROTOCORE_SCPI_PORT
 #endif
-/** @brief Arm a single triggered acquisition and wait for it before pulling :WAV:DATA? (1),
- *         or free-run - pull whatever is currently on screen every loop (0). Matches "the
- *         i/f will be the output of an oscope with or without triggering": both are the same
- *         :WAV:DATA? pull, this only decides whether we arm + wait for a trigger event first. */
+/** @brief Arm a single triggered acquisition, and wait for it before the :WAV:DATA? pull (1).
+ *         Or free-run: pull the current screen on every loop (0). That matches an interface
+ *         that is the output of a scope, with or without a trigger. Both are the same :WAV:DATA?
+ *         pull. This only decides if we arm and wait for a trigger event first. */
 #ifndef WITH_TRIGGER
 #define WITH_TRIGGER 1
 #endif
@@ -294,7 +304,7 @@ static bool scpi_send(const char *header, const char *const *args, size_t argc)
     return protocore_client_send(g_scope_cid, line, n);
 }
 
-/** @brief Read up to a trailing '\n' into buf (NUL-terminated). Bounded by timeout_ms. */
+/** @brief Read up to the next '\n' into buf (NUL-terminated). Bounded by timeout_ms. */
 static size_t scpi_read_line(char *buf, size_t cap, uint32_t timeout_ms)
 {
     size_t total = 0;
@@ -350,7 +360,7 @@ static bool scpi_query_number(const char *header, double *out)
     return n && protocore_scpi_parse_number(line, n, out);
 }
 
-/** @brief Block up to timeout_ms polling *OPC? for the scope to finish an armed acquisition. */
+/** @brief Block up to timeout_ms, and poll *OPC? until the scope finishes an armed acquisition. */
 static bool scpi_wait_opc(uint32_t timeout_ms)
 {
     const char *opc = protocore_scpi_common(ScpiCommon::SCPI_OPC_Q);
@@ -408,9 +418,9 @@ static void pull_one_record()
         return;
     }
 
-    // The scope already did its own pre/post-trigger acquisition; report the whole record as
-    // post-trigger (pretrigger_samples=0 here is "the split already happened upstream", not
-    // "no pre-roll exists" - the scope's own :TIMebase:POSition places the trigger in-record).
+    // The scope already did its own pre/post-trigger acquisition. Report the whole record as post-trigger. Here
+    // pretrigger_samples=0 means that the split already occurred upstream. It does not mean that no pre-roll exists.
+    // The own :TIMebase:POSition of the scope puts the trigger in the record.
     send_window(DAQ_FRONTEND_SCPI_SCOPE, g_trace_id++, data, (uint32_t)data_len,
                 /*pretrigger_samples=*/0, /*sample_bytes=*/1, /*channel_count=*/1, (float)x_inc,
                 /*sample_rate_hz=*/0.0f, (float)y_inc, (float)y_or, /*assembly_ns=*/0);
@@ -426,7 +436,7 @@ void setup()
     {
         char idn[96];
         protocore_scpi_build(idn, sizeof(idn), protocore_scpi_common(ScpiCommon::SCPI_IDN_Q), nullptr, 0);
-        protocore_client_send(g_scope_cid, idn, strlen(idn));
+        protocore_client_send(g_scope_cid, idn, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (idn), .cap = MMGR_CARCER_MAX));
         char reply[96];
         scpi_read_line(reply, sizeof(reply), 2000);
         Serial.printf("[+] Scope *IDN?: %s\n", reply);
@@ -441,26 +451,28 @@ void loop()
 {
     pull_one_record();
 #if !WITH_TRIGGER
-    pcdelay(20); // free-run: pace the poll rather than hammering the scope's SCPI parser
+    pcdelay(20); // free-run: pace the poll, and do not overload the SCPI parser of the scope
 #endif
 }
 
 #else // DAQ_FRONTEND_ADC_DMA
+
 // ════════════════════════════════════════════════════════════════════════════════════════
 // Front end: raw high-speed ADC (any sub-GSPS part - see adc_profiles.h) via mmgr/dma +
-// trace_capture. "Hold arbitrary ms of data in a ring and flush on a trigger": the pre/post
-// split below is sized in MILLISECONDS and converted to samples at DAQ_SAMPLE_RATE_HZ.
+// trace_capture. It holds arbitrary ms of data in a ring, and flushes on a trigger. The pre/post
+// split below has its size in MILLISECONDS, and the code converts it to samples at DAQ_SAMPLE_RATE_HZ.
 //
-// DAQ_SAMPLE_RATE_HZ is deliberately NOT DAQ_ADC_MAX_SAMPLE_RATE_HZ. The ADC's silicon max
-// (tens of MSPS) is how fast the FPGA/CPLD front end's OWN block RAM samples; holding even
-// one millisecond of that on the ESP32 itself (tens of thousands of samples) usually will
-// not fit internal SRAM, and there is no reason it should - the FPGA/CPLD already IS a
-// pre/post-trigger ring at full rate. DAQ_SAMPLE_RATE_HZ here is what THIS node's own ring
-// runs at once fed: either a decimated/subsampled tap off the ADC (a common front-end
-// feature) or a genuinely lower-rate serial DAQ source. If your front end instead captures
-// the whole burst upstream and just drains it to the ESP32, skip trace_capture's ring role
-// entirely - call protocore_tc_trigger() once, then protocore_tc_feed() the drained burst as it arrives
-// (posttrigger_samples = the burst length, pretrigger_samples = 0); the API supports both.
+// DAQ_SAMPLE_RATE_HZ is intentionally NOT DAQ_ADC_MAX_SAMPLE_RATE_HZ. The silicon maximum of the ADC (tens of MSPS) is
+// the sample rate of the OWN block RAM of the FPGA/CPLD front end. One millisecond of that on the ESP32 (tens of
+// thousands of samples) usually does not fit internal SRAM. There is also no reason for it, because the FPGA/CPLD
+// already IS a pre/post-trigger ring at full rate.
+//
+// DAQ_SAMPLE_RATE_HZ here is the rate of the own ring of THIS node. That is a decimated/subsampled tap off the ADC (a
+// common front-end feature), or a real lower-rate serial DAQ source.
+//
+// Your front end can capture the whole burst upstream, and only drain it to the ESP32. Then skip the ring role of
+// trace_capture. Call protocore_tc_trigger() one time, then protocore_tc_feed() the drained burst as it arrives. Set
+// posttrigger_samples = the burst length, and pretrigger_samples = 0. The API supports both.
 
 #include "adc_profiles.h"
 
@@ -482,7 +494,7 @@ void loop()
 #endif
 #ifndef DAQ_SAMPLE_RATE_HZ
 #if DAQ_ADC_INTERNAL_POLLED
-#define DAQ_SAMPLE_RATE_HZ 20000.0f // a paced analogRead() polling rate - solidly audio-band
+#define DAQ_SAMPLE_RATE_HZ 20000.0f // a paced analogRead() poll rate - well in the audio band
 #else
 #define DAQ_SAMPLE_RATE_HZ 2000000.0f // this node's own ring rate (decimated tap or a slower serial DAQ) - see above
 #endif
@@ -514,9 +526,9 @@ static void on_window(const protocore_tc_window *w, void *)
 #if !DAQ_ADC_INTERNAL_POLLED
 // ── DMA-drained ingest (AD9226/AD9238-class front end over SPI/UART DMA) ──────────────────
 
-// dma_msg must fit PROTOCORE_PQ_ITEM_SIZE (platformio.ini keeps the two in sync): the DMA-complete
-// ISR copies the just-filled ping-pong buffer's bytes here (see dma.h - a deferred consumer
-// cannot keep the event's pointer, so this copy has to happen in the ISR callback itself).
+// dma_msg must fit PROTOCORE_PQ_ITEM_SIZE, and platformio.ini keeps the two in sync. The DMA-complete ISR copies the
+// bytes of the ping-pong buffer that it just filled here. See dma.h: a deferred consumer cannot keep the pointer of the
+// event. Thus this copy must occur in the ISR callback itself.
 struct dma_msg
 {
     uint16_t len;
@@ -528,10 +540,10 @@ union pq_item {
 };
 static_assert(sizeof(pq_item) <= PROTOCORE_PQ_ITEM_SIZE, "dma_msg must fit PROTOCORE_PQ_ITEM_SIZE");
 
-// Runs in the DMA lane's high-priority task (not the ISR) - safe to do the samples_be16 ->
-// uint16 unpack + feed() here. protocore_tc_feed() is O(n) bounded and itself ISR-safe, so it would
-// also be legal to call straight from on_dma_complete(); routing it through the preempting
-// queue keeps the ISR itself down to the tiny memcpy the library's own docs call for.
+// Runs in the high-priority task of the DMA lane, and not in the ISR. Thus the samples_be16 -> uint16 unpack + feed()
+// is safe here. protocore_tc_feed() is O(n) bounded, and ISR-safe. Thus a direct call from on_dma_complete() is also
+// legal. The route through the preempt queue keeps the ISR to the tiny memcpy that the own docs of the library call
+// for.
 static void on_dma_frame(const void *item, void *)
 {
     const dma_msg *m = &((const pq_item *)item)->msg;
@@ -551,10 +563,10 @@ static void on_dma_complete(const protocore_dma_event *ev, void *)
         return;
     }
     pq_item item;
-    memset(&item, 0, sizeof(item));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&item), .bytes = (sizeof(item)), .val = (uint8_t)(0));
     uint16_t n = (ev->len < sizeof(item.msg.bytes)) ? ev->len : sizeof(item.msg.bytes);
     item.msg.len = n;
-    memcpy(item.msg.bytes, ev->data, n); // must copy now - ev->data is only valid until the next completion
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item.msg.bytes), .src = (ev->data), .bytes = (n)); // must copy now - ev->data is only valid until the next completion
     protocore_pq_post_lane_from_isr(protocore_pq_lane::PROTOCORE_PQ_LANE_DMA, &item);
 }
 
@@ -566,12 +578,12 @@ void IRAM_ATTR on_trigger_isr()
 #else // DAQ_ADC_INTERNAL_POLLED
 // ── Internal-ADC polled ingest (no external chip - a $1-2 piezo/electret mic on one pin) ──
 //
-// No DMA peripheral to drive - analogRead() is a blocking, single-shot conversion, so a
-// dedicated task just paces itself to DAQ_SAMPLE_RATE_HZ and calls protocore_tc_feed() one sample
-// at a time. Alongside (or instead of) the external GPIO trigger, a rolling-RMS amplitude
-// trigger arms the capture the instant the input gets louder than the ambient noise floor -
-// "capture what happens right when you make a sound" needs no external hardware trigger line
-// at all, which is exactly the point of this front end.
+// No DMA peripheral to drive, because analogRead() is a single-shot conversion that blocks. Thus a dedicated task sets
+// its own pace to DAQ_SAMPLE_RATE_HZ, and calls protocore_tc_feed() one sample at a time.
+//
+// Beside or in place of the external GPIO trigger, a moving-RMS amplitude trigger arms the capture. It arms at the
+// instant that the input gets louder than the ambient noise floor. Thus a capture of a sound needs no external hardware
+// trigger line. That is the purpose of this front end.
 
 #ifndef AUDIO_ADC_PIN
 #define AUDIO_ADC_PIN 34 // an ADC1 input pin (ADC1 stays available with WiFi active; ADC2 does not)
@@ -580,7 +592,7 @@ void IRAM_ATTR on_trigger_isr()
 #define AUDIO_AUTO_TRIGGER 1 // 1 = rolling-RMS amplitude trigger; 0 = external GPIO trigger only
 #endif
 #ifndef AUDIO_RMS_WINDOW
-#define AUDIO_RMS_WINDOW 32 // samples averaged for the rolling RMS envelope
+#define AUDIO_RMS_WINDOW 32 // samples averaged for the moving RMS envelope
 #endif
 #ifndef AUDIO_TRIGGER_MARGIN_CODES
 #define AUDIO_TRIGGER_MARGIN_CODES 80.0f // RMS must rise this many codes above the learned floor to arm
@@ -596,8 +608,8 @@ static void audio_poll_task(void *)
     pinMode(AUDIO_ADC_PIN, INPUT);
     const uint32_t period_us = (uint32_t)(1000000.0f / DAQ_SAMPLE_RATE_HZ);
 
-    float rms_floor = 0.0f; // a slow-moving estimate of the ambient noise floor
-    float sq_accum = 0.0f;  // sum of squared deviations over the current rolling window
+    float rms_floor = 0.0f; // a slow estimate of the ambient noise floor
+    float sq_accum = 0.0f;  // sum of squared deviations over the current moving window
     uint16_t window_n = 0;
     bool floor_seeded = false;
 
@@ -636,18 +648,18 @@ static void audio_poll_task(void *)
         int32_t remaining = (int32_t)(next_us - micros());
         if (remaining > 0)
         {
-            delayMicroseconds((uint32_t)remaining); // pacing only - this is not a DMA-grade deterministic clock
+            delayMicroseconds((uint32_t)remaining); // pace only - this is not a DMA-grade deterministic clock
         }
     }
 }
 #endif // DAQ_ADC_INTERNAL_POLLED
 
 #if DAQ_ADC_HAS_SPI_CONFIG
-/** @brief Configure the AD9238's SPI control port: power up, offset binary, no test pattern -
- *         then read back the power-down register to confirm the SPI link actually works. This
- *         is real SPI I/O (the Arduino SPI library), unlike the bulk DMA sample path below,
- *         which stays on the shipped ingress/egress simulator until a real protocore_dma_hw_*
- *         backend is written and hardware-verified (docs/KNOWN_LIMITATIONS.md). */
+/** @brief Configure the SPI control port of the AD9238: power up, offset binary, no test pattern.
+ *         Then read back the power-down register, to confirm that the SPI link works. This is
+ *         real SPI I/O (the Arduino SPI library). The bulk DMA sample path below is different. It
+ *         stays on the shipped ingress/egress simulator until a real protocore_dma_hw_* backend
+ *         exists and passes a hardware test (docs/KNOWN_LIMITATIONS.md). */
 static bool ad9238_bringup()
 {
     SPI.begin();
@@ -691,8 +703,8 @@ static bool ad9238_bringup()
     return rd[2] == 0x00; // read back what we wrote (powered up)
 }
 #else
-/** @brief The selected DAQ_ADC_PROFILE has no SPI port (e.g. AD9226 - pure parallel output,
- *         "does not need to be configured by software" per its datasheet): nothing to bring up. */
+/** @brief The selected DAQ_ADC_PROFILE has no SPI port, for example AD9226, with pure parallel
+ *         output. Its datasheet says that it needs no software configuration. Nothing to start. */
 static bool ad9238_bringup()
 {
     return true;
@@ -743,7 +755,7 @@ void setup()
 
     protocore_dma_config ch = {};
     ch.channel = 0;
-    ch.periph = protocore_dma_periph::PROTOCORE_DMA_SPI; // swap to PROTOCORE_DMA_UART for a serial-streaming DAQ source
+    ch.periph = protocore_dma_periph::PROTOCORE_DMA_SPI; // swap to PROTOCORE_DMA_UART for a serial DAQ stream
     ch.loopback = false;
     ch.on_complete = on_dma_complete;
     if (!protocore_dma_open(&ch))

@@ -7,7 +7,7 @@
 # boundaries.
 #
 # The LINK step needs -flto too. A first attempt passed it only to the compiles and added
-# -ffat-lto-objects, so every object carried both IR and ordinary code, the link silently used the
+# -ffat-lto-objects. Thus every object carried both IR and ordinary code, the link silently used the
 # ordinary code, and the run came back byte-identical to the non-LTO build. Fat objects are what made
 # that fail QUIETLY instead of erroring - so: no fat objects, and the flag on the link.
 #
@@ -24,9 +24,9 @@ FQBN="${PROTOCORE_FQBN:-esp32:esp32:esp32s3:PSRAM=opi,FlashMode=qio,FlashSize=16
 LIBDIR="$HOME/Arduino/libraries"
 
 mkdir -p "$LIBDIR"
-# Idempotent: $LIBDIR is shared by every arduino-cli build on this machine, so deleting and
+# Idempotent: $LIBDIR is shared by every arduino-cli build on this machine. Thus deleting and
 # recreating the link races any concurrent compile - which fails as an internal compiler error
-# in an unrelated header, not as a missing file. The link always points at the same tree, so
+# in an unrelated header, not as a missing file. The link always points at the same tree. Thus
 # only touch it when it is absent or wrong.
 if [ "$(readlink -f "$LIBDIR/ProtoCore" 2>/dev/null)" != "$(readlink -f "$ROOT")" ]; then
     rm -rf "$LIBDIR/ProtoCore"
@@ -44,7 +44,7 @@ echo ">> compiling for $FQBN WITH -flto (compile AND link)"
     --build-path "$SKETCH/build-lto" "$SKETCH" 2>&1 | tail -20
 echo ">> compile rc=${PIPESTATUS[0]}"
 
-# Did LTO actually run? Ask an object whether it carries GIMPLE, rather than trusting that the flags
+# Did LTO actually run? Ask an object whether it carries GIMPLE, and not trusting that the flags
 # landed where they were aimed - that is exactly what went wrong the first time.
 OBJ=$(find "$SKETCH/build-lto" -name "*scratch*.o" -o -name "*.cpp.o" 2>/dev/null | head -1)
 if [ -n "$OBJ" ]; then

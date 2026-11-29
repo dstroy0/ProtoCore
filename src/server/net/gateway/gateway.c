@@ -16,7 +16,7 @@
 #if PROTOCORE_ENABLE_GATEWAY
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/net/gateway/gateway.h"
 
 #include "server/clock/clock.h" // protocore_millis(): the one time source the rate window reads
@@ -46,17 +46,17 @@ typedef struct
     protocore_gateway_stats stats;
 } GatewayCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define GATEWAY_OFF_CTX 0u
 static_assert(GATEWAY_OFF_CTX + sizeof(GatewayCtx) <= PROTOCORE_GATEWAY_BORROW,
               "PROTOCORE_GATEWAY_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(GATEWAY_OFF_CTX % _Alignof(GatewayCtx) == 0,
               "GATEWAY_OFF_CTX is not a multiple of alignof(GatewayCtx) - GATEWAY_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -75,7 +75,7 @@ static uint32_t gw_now()
     return Clock.ms;
 }
 
-// Returns a mutable port (callers mutate it), so it takes the owner by non-const reference.
+// Returns a mutable port (callers mutate it). Thus it takes the owner by non-const reference.
 static port *find_port(GatewayCtx *g, uint8_t id)
 {
     for (uint8_t i = 0; i < PROTOCORE_GW_MAX_PORTS; i++)
@@ -152,12 +152,17 @@ typedef struct
 } GatewayOwnCtx;
 static GatewayOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(gateway_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_GATEWAY_BORROW));
+LocusCarcerum(gateway_span_site, MMGR_MAXIMUM_SECURITY(gateway_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_gateway_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_GATEWAY_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_secure_persist_from(&gateway_span_site.gateway_span_cells, PROTOCORE_GATEWAY_BORROW);
     }
     return s_own.span;
 }
@@ -261,7 +266,7 @@ uint16_t protocore_gateway_topic(uint8_t *work, const protocore_gateway_msg *msg
         return 0;
     }
     uint16_t pos = 0;
-    // Null is "never set", which is the default - stated here rather than on the declaration so
+    // Null is "never set", which is the default - stated here and not on the declaration so
     // the context carries no initializer and can live in a borrow that arrives zeroed.
     const char *prefix = GATEWAY_CTX(work)->prefix ? GATEWAY_CTX(work)->prefix : PROTOCORE_GW_DEFAULT_PREFIX;
     for (const char *s = prefix; *s; s++)
@@ -272,8 +277,8 @@ uint16_t protocore_gateway_topic(uint8_t *work, const protocore_gateway_msg *msg
         }
     }
     // Sequential, not one `||` chain: the two '/' separators are written at different
-    // positions (put_ch advances pos), so writing them as separate steps keeps each
-    // append distinct rather than repeating an identical-looking subexpression.
+    // positions (put_ch advances pos). Thus writing them as separate steps keeps each
+    // append distinct and not repeating an identical-looking subexpression.
     if (!put_ch(buf, &pos, buflen, '/'))
     {
         return 0;

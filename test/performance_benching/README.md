@@ -1,8 +1,8 @@
 # Performance benchmarks
 
-Benchmarks are organized to **mirror `src/`** - a feature's bench lives at the same layer path as its
-implementation, so there are no bare files and every directory has the same shape. Every bench is
-C11: the on-device ones build with the ESP-IDF toolchain, the host ones with `gcc`.
+The benchmark tree has **the same shape as `src/`**. The bench of a feature is at the same layer path as
+its implementation. Thus there are no bare files, and each directory has the same shape. Each bench is C11.
+Each device bench builds with the ESP-IDF toolchain, and each host bench with `gcc`.
 
 ```
 test/performance_benching/
@@ -15,12 +15,12 @@ test/performance_benching/
 
 ## The two bench kinds (uniform in every feature dir)
 
-- **On-device CCOUNT bench** - `<feature>/main/main.c`. An ESP-IDF application that times the
-  feature's pure hot path on a real ESP32-S3 with the Xtensa cycle counter (`CCOUNT`, via
-  `protocore_cycles()`), printing `DB ...` lines over USB-Serial/JTAG. This is the real device cost in
+- **Device CCOUNT bench** - `<feature>/main/main.c`. An ESP-IDF application that times the pure hot path
+  of the feature on a real ESP32-S3, with the Xtensa cycle counter (`CCOUNT`, through `protocore_cycles()`).
+  It writes `DB ...` lines over USB-Serial/JTAG. This is the real device cost in
   cycles / ns / MB/s at 240 MHz.
-- **Host bench** - `<feature>/host.c`. A standalone `gcc` program giving a fast relative ns/op +
-  MB/s baseline on a desktop/RPi core (not the device cost). Its build command is in its header
+- **Host bench** - `<feature>/host.c`. A standalone `gcc` program that gives a fast relative ns/op
+  and MB/s baseline on a desktop/RPi core (not the device cost). Its build command is in its header
   comment. Present only where a host bench exists; the device bench is the common denominator.
 
 Every `src/services/*` feature has a device bench; the network_drivers / server / core features have
@@ -31,7 +31,7 @@ them too.
 `common/device_bench.h` provides the measurement macros `DBENCH_OP(label, N, expr)` and
 `DBENCH_BULK(label, N, bytes, expr)` (built on `protocore_cycles()` / `protocore_cycles_to_ns()`), the
 `DBENCH_BANNER` / `DBENCH_DONE` frame lines, and `DBENCH_MAIN(label)`, which supplies `app_main()`
-and the pinned task. A bench therefore holds only what is specific to it:
+and the task that it fixes to one core. A bench therefore holds only what is specific to it:
 
 ```c
 #include "device_bench.h"
@@ -51,8 +51,8 @@ void dbench_run(void)
 DBENCH_MAIN("modbus")
 ```
 
-The clock the cycle counts are divided by is `DBENCH_CPU_MHZ` (240 by default); override it with
-`-DDBENCH_CPU_MHZ=<n>` to bench at another. `common/host_bench.h` is the host counterpart:
+The code divides the cycle counts by the clock `DBENCH_CPU_MHZ` (240 by default). To bench at a different
+clock, set it with `-DDBENCH_CPU_MHZ=<n>`. `common/host_bench.h` is the host counterpart:
 `HBENCH_NS(iters, expr, out_ns)` against `CLOCK_MONOTONIC`, plus `hbench_header()` / `hbench_row()`.
 
 ## Build, flash, capture
@@ -69,13 +69,14 @@ DB protocore_modbus_process_adu read x8 (FC3)  cyc=1830        us=7.63      ns=7
 DB ==== DONE ====
 ```
 
-A feature's `PROTOCORE_ENABLE_*` flags go in its own `CMakeLists.txt` as `add_compile_definitions()` before
-`project()`, so they reach the separately-compiled library and not just the bench translation unit.
+The `PROTOCORE_ENABLE_*` flags of a feature go in its own `CMakeLists.txt`, as `add_compile_definitions()`
+before `project()`. Thus they get to the library, which is a separate compile unit, and not only to the
+bench translation unit.
 
 ## Worked example templates
 
-- `services/modbus/` - a pure protocol codec (every benched call is the real production path).
-- `services/ads1115/` - a peripheral driver (only the CPU-side codec is timed; the I2C transfer is
-  out of scope, as with every driver - this rig has no peripherals wired up).
+- `services/modbus/` - a pure protocol codec (each call in the bench is the real production path).
+- `services/ads1115/` - a peripheral driver. The bench times only the codec on the CPU. The I2C
+  transfer is out of scope, as with each driver, because this rig has no connected peripherals.
 
 Copy whichever fits, keep `#include "device_bench.h"`, and add a `host.c` if a host baseline helps.

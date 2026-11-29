@@ -33,8 +33,8 @@
  *     +OK<CRLF>
  *     -ERR <error message><CRLF>
  *
- * `#header` bytes counts the header section including its terminating CR LF CR LF, and `#total` bytes
- * counts that section plus the payload, so an HPUB takes the whole section as one span.
+ * `#header` bytes counts the header section with its last CR LF CR LF. `#total` bytes counts that section
+ * and the payload. Thus an HPUB takes the whole section as one span.
  *
  * The Overview states operation names are case insensitive. The parser here matches them in the
  * upper case a server writes.
@@ -82,7 +82,7 @@ typedef struct
     const char *reply_to;   ///< MSG / HMSG reply-to subject, absent when the field was not written
     size_t reply_to_len;    ///< its length, 0 when absent
     const char *headers;    ///< HMSG header section, NULL for a header-less MSG
-    size_t header_bytes;    ///< the `#header` bytes field, the terminating CR LF CR LF included
+    size_t header_bytes;    ///< the `#header` bytes field, with the last CR LF CR LF in it
     const uint8_t *payload; ///< MSG payload, the header section excluded
     size_t payload_len;     ///< its length: `#bytes` for a MSG, `#total` bytes less `#header` bytes for an HMSG
     const char *arg;        ///< the INFO options JSON or the -ERR error message
@@ -141,7 +141,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Nats, and reads the outcome off the
  * same handle.
  *
- * No slot member: the codec keeps no rows, so no call names one.
+ * No slot member: the codec keeps no rows. Thus no call names one.
  *
  * A builder reports the octets it wrote in @c n and clears @c ok when the operation did not fit
  * @c out.cap or an argument it needs is absent. It NUL-terminates when a byte is left over, and the
@@ -152,7 +152,7 @@ typedef struct
  * reports ::NATS_OP_UNKNOWN and consumes the control line, which is what the server answers with
  * `-ERR 'Unknown Protocol Operation'`.
  *
- * No storage member: every octet a call touches belongs to the caller, so nothing survives a call.
+ * No storage member: every octet a call touches belongs to the caller. Thus nothing survives a call.
  *
  * @var NatsVars::out
  *                              where a builder writes the operation
@@ -171,7 +171,7 @@ typedef struct
  * @var NatsVars::n
  *                              octets a builder wrote, 0 when it wrote none
  * @var NatsVars::consumed
- *                              octets the decoded operation occupies, so a caller can advance @c in.buf
+ *                              octets the decoded operation occupies. Thus a caller can advance @c in.buf
  * @var NatsVars::msg
  *                              the decoded operation, its spans pointing into @c in.buf
  * @var NatsNs::connect
@@ -221,8 +221,8 @@ typedef struct
     void (*const parse)(const uint8_t *work);
 } NatsNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in NatsV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in NatsV, or a region of the borrow at a fixed offset.
 void protocore_nats_connect(const uint8_t *work);
 void protocore_nats_pub(const uint8_t *work);
 void protocore_nats_hpub(const uint8_t *work);
@@ -232,10 +232,10 @@ void protocore_nats_ping(const uint8_t *work);
 void protocore_nats_pong(const uint8_t *work);
 void protocore_nats_parse(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Nats.connect(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Nats.connect(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const NatsNs Nats __attribute__((unused)) = {
     .connect = protocore_nats_connect,
     .pub = protocore_nats_pub,

@@ -19,12 +19,13 @@
  * NOTE: optional services are gated by a compile flag the *library* sources must
  * also see; for PlatformIO enable it for the whole build, e.g.:
  *     build_flags = -DPROTOCORE_ENABLE_SYSLOG=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_SYSLOG 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/net/syslog/syslog.h"
 
@@ -39,7 +40,7 @@ static const uint16_t SYSLOG_PORT = 514;           // 514 = IANA syslog; use 514
 static void access_log(const char *method, const char *path, int status, int len)
 {
     char line[96];
-    snprintf(line, sizeof(line), "%s %s -> %d (%d bytes)", method, path, status, len);
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" -> ") - 1u), " -> "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (") - 1u), " ("}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes)") - 1u), " bytes)"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)), MMGR_VI64((int64_t)(status)), MMGR_VI64((int64_t)(len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (size_t)(sizeof(line)), .spec = spec, .vals = values, .nvals = 4u); }());
     SyslogV.record.severity = status >= 500   ? SYSLOG_ERR
                   : status >= 400 ? SYSLOG_WARNING
                                   : SYSLOG_INFO;
@@ -97,8 +98,7 @@ void loop()
     {
         last = millis();
         char hb[48];
-        snprintf(hb, sizeof(hb), "heartbeat uptime=%lus heap=%u", (unsigned long)(millis() / 1000),
-                 (unsigned)ESP.getFreeHeap());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("heartbeat uptime=") - 1u), "heartbeat uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s heap=") - 1u), "s heap="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)(millis() / 1000))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hb), .cap = (size_t)(sizeof(hb)), .spec = spec, .vals = values, .nvals = 2u); }());
         SyslogV.record.severity = SYSLOG_INFO;
         SyslogV.record.msg = hb;
         Syslog.log(protocore_syslog_span());

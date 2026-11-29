@@ -15,7 +15,7 @@
 
 EMBED_BEGIN_DECLS
 
-// addr is within the inclusive [lo, hi] range. Addresses are big-endian, so a byte-wise unsigned compare
+// addr is within the inclusive [lo, hi] range. Addresses are big-endian. Thus a byte-wise unsigned compare
 // (memcmp) is the numeric compare.
 static embed_bool in_range(const uint8_t *addr, const uint8_t *lo, const uint8_t *hi, uint8_t len)
 {
@@ -29,8 +29,8 @@ static embed_bool port_in(uint16_t p, uint16_t lo, uint16_t hi)
 
 // ── SPD ─────────────────────────────────────────────────────────────────────────────────────────
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.

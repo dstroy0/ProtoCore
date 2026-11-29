@@ -9,7 +9,7 @@
  * services/fieldbus/simatic is a pure 3964R link + RK512 telegram codec; the RS-232 / RS-485 UART is normally the
  * application's. To show the whole protocol self-contained (no second device, no wiring), this sketch runs
  * TWO link contexts - station A (high priority) and station B (low priority) - and cross-wires their byte
- * sinks through small queues, so A's transmit feeds B's receive and vice versa. Each loop:
+ * sinks through small queues. Thus A's transmit feeds B's receive and vice versa. Each loop:
  *
  *   A sends an RK512 FETCH (read 2 words from DB5) framed by 3964R  ->  the STX/DLE handshake carries it to
  *   B  ->  B decodes the FETCH and replies with an RK512 reaction (status ok)  ->  the handshake carries it
@@ -24,6 +24,7 @@
 #define PROTOCORE_ENABLE_SIMATIC 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/fieldbus/simatic/simatic.h"
 #include "server/clock/clock.h"
@@ -84,7 +85,7 @@ static void hexstr(char *out, size_t cap, const uint8_t *d, size_t n)
     size_t o = 0;
     for (size_t i = 0; i < n && o + 3 < cap; i++)
     {
-        o += (size_t)snprintf(out + o, cap - o, "%02x", d[i]);
+        o += (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_HEX, 2u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VHEX((uint64_t)(d[i]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out + o), .cap = (size_t)(cap - o), .spec = spec, .vals = values, .nvals = 1u); }());
     }
     out[o] = '\0';
 }
@@ -138,8 +139,7 @@ static void handle_status(uint8_t slot, HttpReq *req)
     (void)req;
     char body[192];
     int nn =
-        snprintf(body, sizeof(body), "{\"rounds\":%lu,\"lastFetchTelegram\":\"%s\",\"lastReactionTelegram\":\"%s\"}",
-                 (unsigned long)g_round, g_last_fetch, g_last_reaction);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"rounds\":") - 1u), "{\"rounds\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"lastFetchTelegram\":\"") - 1u), ",\"lastFetchTelegram\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"lastReactionTelegram\":\"") - 1u), "\",\"lastReactionTelegram\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)g_round)), MMGR_VSTR((const char *)(g_last_fetch)), MMGR_VSTR((const char *)(g_last_reaction))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
     send_bin(slot, 200, "application/json", (const uint8_t *)body, (size_t)(nn < 0 ? 0 : nn));
 }
 

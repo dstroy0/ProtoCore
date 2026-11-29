@@ -10,10 +10,10 @@
  * Connection ID, Handshake and 1-RTT keys from the TLS handshake this runs), the frames dispatched,
  * the CRYPTO stream reassembled to advance the handshake, packet numbers tracked to generate ACKs,
  * and the outbound Initial / Handshake / 1-RTT packets coalesced back into datagrams. Application
- * streams surface through the callbacks below, so the transport engine has no HTTP dependency.
+ * streams surface through the callbacks below. Thus the transport engine has no HTTP dependency.
  *
  * Transport-free (no lwIP): @ref QuicConnNs::recv takes a received datagram and @ref QuicConnNs::send
- * pulls the next one to transmit, so the engine is host-testable by shuttling byte buffers between a
+ * pulls the next one to transmit. Thus the engine is host-testable by shuttling byte buffers between a
  * server connection and a client written in the test. protocore_quic_server wires it to protocore_udp.
  *
  * Scope (a faithful minimal server): QUIC v1 only, no Retry / 0-RTT / key update / connection
@@ -195,7 +195,7 @@ typedef struct
  *
  * The bound spans are the CALLER's, at addresses it knows. The caller releases them, and each pool
  * wipes on release; this module neither takes them, holds them past the connection, nor releases
- * them. The context span IS the connection, so two connections are two spans and never collide.
+ * them. The context span IS the connection. Thus two connections are two spans and never collide.
  *
  * No storage member: a caller binds, sets operands and reads @ref QuicConnVars::ok, and that is all
  * the surface there is.
@@ -236,8 +236,8 @@ typedef struct
     void (*const is_closed)(uint8_t *work);
 } QuicConnNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in QuicConnV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in QuicConnV, or a region of the borrow at a fixed offset.
 void protocore_quic_conn_init(uint8_t *work);
 void protocore_quic_conn_callbacks(uint8_t *work);
 void protocore_quic_conn_recv(uint8_t *work);
@@ -250,10 +250,10 @@ void protocore_quic_conn_close_app(uint8_t *work);
 void protocore_quic_conn_is_established(uint8_t *work);
 void protocore_quic_conn_is_closed(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `QuicConn.init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `QuicConn.init(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const QuicConnNs QuicConn __attribute__((unused)) = {
     .init = protocore_quic_conn_init,
     .callbacks = protocore_quic_conn_callbacks,

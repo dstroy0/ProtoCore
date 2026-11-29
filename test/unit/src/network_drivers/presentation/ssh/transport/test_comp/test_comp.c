@@ -3,7 +3,7 @@
 //
 // transport/comp.c (RFC 4253 sec 6.2): when each direction's compression starts, and when it starts
 // over. "none" and "zlib" are the RFC's two methods; "zlib@openssh.com" is the same codec holding
-// off until authentication succeeded, so nothing before that point is compressed.
+// off until authentication succeeded. Thus nothing before that point is compressed.
 
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/transport/comp/comp.h"
@@ -74,7 +74,7 @@ static void test_sec6_2_zlib_starts_at_newkeys_not_at_negotiation(void)
     TEST_ASSERT_TRUE(comp_ok);
 }
 
-// The two directions are negotiated separately (sec 7.1 lists compression per direction), so one
+// The two directions are negotiated separately (sec 7.1 lists compression per direction). Thus one
 // may be compressed while the other is not.
 static void test_sec7_1_the_two_directions_are_independent(void)
 {
@@ -88,7 +88,7 @@ static void test_sec7_1_the_two_directions_are_independent(void)
 }
 
 // "The compression context is initialized after each key exchange." A re-exchange starts the stream
-// over rather than carrying the previous window across it.
+// over and not carrying the previous window across it.
 static void test_sec6_2_each_key_exchange_reinitializes_the_context(void)
 {
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
@@ -109,7 +109,7 @@ static void test_sec6_2_each_key_exchange_reinitializes_the_context(void)
     comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, c, sizeof(c), &nc);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
 
-    // The window went with the old context, so this costs what the first one did, not what the
+    // The window went with the old context. Thus this costs what the first one did, not what the
     // second one did.
     TEST_ASSERT_EQUAL_size_t(na, nc);
 }
@@ -157,7 +157,7 @@ static void test_auth_success_does_not_disturb_plain_zlib(void)
     Comp.on_auth_success(protocore_ssh_comp_span(), 0);
     comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, b, sizeof(b), &nb);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
-    TEST_ASSERT_LESS_THAN_size_t(na, nb); // the window survived, so this is still the cheap copy
+    TEST_ASSERT_LESS_THAN_size_t(na, nb); // the window survived. Thus this is still the cheap copy
 }
 
 // A second USERAUTH_SUCCESS cannot restart a delayed stream underneath a running connection.
@@ -177,7 +177,7 @@ static void test_delayed_start_is_idempotent(void)
     Comp.on_auth_success(protocore_ssh_comp_span(), 0); // again
     comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, b, sizeof(b), &nb);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
-    TEST_ASSERT_LESS_THAN_size_t(na, nb); // the stream continued rather than restarting
+    TEST_ASSERT_LESS_THAN_size_t(na, nb); // the stream continued and not restarting
 }
 
 // ---------------------------------------------------------------------------
@@ -185,7 +185,7 @@ static void test_delayed_start_is_idempotent(void)
 // ---------------------------------------------------------------------------
 
 // An inactive direction compresses nothing and says so: sec 6.2's "none" is the absence of this
-// codec, not a pass through it, so the caller asks whether the direction is active and sends the
+// codec, not a pass through it. Thus the caller asks whether the direction is active and sends the
 // payload as it stands when it is not.
 static void test_inactive_direction_refuses_rather_than_transforming(void)
 {
@@ -248,7 +248,7 @@ static void test_reset_clears_both_directions(void)
     TEST_ASSERT_FALSE(comp_ok);
 }
 
-// The state is per slot, so one connection's compression is not another's.
+// The state is per slot. Thus one connection's compression is not another's.
 static void test_state_is_per_slot(void)
 {
     if (MAX_SSH_CONNS < 2)

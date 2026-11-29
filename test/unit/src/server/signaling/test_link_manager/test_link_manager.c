@@ -3,7 +3,7 @@
 //
 // Host tests for the multi-interface egress policy (server/signaling/link_manager.h).
 //
-// No standard publishes an interface-failover policy, so every expectation here is category 3: a
+// No standard publishes an interface-failover policy. Thus every expectation here is category 3: a
 // property the selection must hold whatever the implementation. The load-bearing one is
 // test_selection_is_total_order_over_priority_then_index - the header states "higher priority wins;
 // the lower index breaks a tie", which makes selection a total order, and a policy that is not
@@ -69,7 +69,7 @@ void test_no_interface_up_selects_nothing(void)
     TEST_ASSERT_EQUAL_INT(-1, select_best(&g_m));
 }
 
-// "Higher priority wins; the lower index breaks a tie" orders every pair of up interfaces, so the
+// "Higher priority wins; the lower index breaks a tie" orders every pair of up interfaces. Thus the
 // winner is the same whatever order the table is walked in and wherever the winner sits.
 void test_selection_is_total_order_over_priority_then_index(void)
 {
@@ -84,7 +84,7 @@ void test_selection_is_total_order_over_priority_then_index(void)
     bind(&m, earlier, 2);
     TEST_ASSERT_EQUAL_INT(0, active(&m));
 
-    // Equal priority: the lower index, so the choice is not left to the walk.
+    // Equal priority: the lower index. Thus the choice is not left to the walk.
     LinkIface tied[2] = {{LINK_KIND_ETH, 10, EMBED_TRUE}, {LINK_KIND_WIFI_STA, 10, EMBED_TRUE}};
     bind(&m, tied, 2);
     TEST_ASSERT_EQUAL_INT(0, active(&m));
@@ -124,7 +124,7 @@ void test_escalation_and_failover_walk_the_priority_order(void)
     TEST_ASSERT_EQUAL_INT(-1, active(&g_m));
 }
 
-// changed is what the app reconfigures on, so it reports a moved egress and nothing else. Setting a
+// changed is what the app reconfigures on. Thus it reports a moved egress and nothing else. Setting a
 // carrier state it already holds moves nothing, however many times it is set.
 void test_changed_reports_a_moved_egress_only(void)
 {
@@ -139,7 +139,7 @@ void test_changed_reports_a_moved_egress_only(void)
     TEST_ASSERT_EQUAL_INT(0, active(&g_m));
 }
 
-// select answers from the table without touching it, so asking twice gives the same answer and the
+// select answers from the table without touching it. Thus asking twice gives the same answer and the
 // active interface is unmoved by the asking.
 void test_select_does_not_move_the_active_interface(void)
 {
@@ -149,7 +149,7 @@ void test_select_does_not_move_the_active_interface(void)
     TEST_ASSERT_EQUAL_INT(1, active(&g_m));
 }
 
-// An index past the end of the table names no interface, so the call changes nothing and reports
+// An index past the end of the table names no interface. Thus the call changes nothing and reports
 // the same interface as both the previous and the current one.
 void test_an_index_past_the_table_changes_nothing(void)
 {
@@ -164,7 +164,7 @@ void test_an_index_past_the_table_changes_nothing(void)
     TEST_ASSERT_EQUAL_INT(1, active(&g_m));
 }
 
-// A manager with no table carries no interfaces however large its count claims to be, so its
+// A manager with no table carries no interfaces however large its count claims to be. Thus its
 // selection is the empty one and a set against it moves nothing.
 void test_a_manager_with_no_table_carries_nothing(void)
 {

@@ -11,7 +11,7 @@
 // commands and 48..2047 throttle, and a bit-timing table of T1H / T0H per rate.
 //
 // test_published_crc_over_worked_frames is the load-bearing case: every expected frame there is
-// that formula worked out nibble by nibble in the comment beside it, so the encoder cannot pass by
+// that formula worked out nibble by nibble in the comment beside it. Thus the encoder cannot pass by
 // agreeing with itself.
 
 #include "server/peripherals/dshot/dshot.h"
@@ -67,11 +67,11 @@ void test_published_crc_over_worked_frames(void)
     }
 }
 
-// Bidirectional DShot inverts the checksum, so the same value differs from the normal frame in
+// Bidirectional DShot inverts the checksum. Thus the same value differs from the normal frame in
 // exactly the low nibble, and in all four of its bits.
 void test_bidirectional_inverts_only_the_checksum(void)
 {
-    // value 1000: normal crc A -> inverted 5, so 0x7D0A becomes 0x7D05
+    // value 1000: normal crc A -> inverted 5. Thus 0x7D0A becomes 0x7D05
     DshotV.encode_args.value11 = 1000u;
     DshotV.encode_args.telemetry = EMBED_FALSE;
     DshotV.encode_args.bidirectional = EMBED_TRUE;
@@ -170,7 +170,7 @@ void test_every_single_bit_error_is_rejected(void)
     }
 }
 
-// The two CRC conventions never accept each other's frames, so an ESC configured for one cannot be
+// The two CRC conventions never accept each other's frames. Thus an ESC configured for one cannot be
 // driven by the other by accident.
 void test_the_two_crc_conventions_do_not_accept_each_other(void)
 {
@@ -201,11 +201,11 @@ void test_the_two_crc_conventions_do_not_accept_each_other(void)
     }
 }
 
-// Header: "value11 above 2047 is masked to 11 bits", so the value field cannot spill into the
+// Header: "value11 above 2047 is masked to 11 bits". Thus the value field cannot spill into the
 // telemetry bit or the checksum.
 void test_values_wider_than_eleven_bits_are_masked(void)
 {
-    // Each pair is captured a frame at a time: both encodes report through the one namespace, so
+    // Each pair is captured a frame at a time: both encodes report through the one namespace. Thus
     // comparing them in a single expression would compare the second frame with itself.
     static const struct
     {
@@ -246,7 +246,7 @@ void test_published_command_and_throttle_domains(void)
         TEST_ASSERT_TRUE(CMD[i] < DSHOT_THROTTLE_MIN);
         uint16_t got = 0xFFFFu;
         // The encoded frame is captured into a local before the decode: both calls report through
-        // the one namespace, so nesting them would have the decode read its own outcome.
+        // the one namespace. Thus nesting them would have the decode read its own outcome.
         DshotV.encode_args.value11 = CMD[i];
         DshotV.encode_args.telemetry = EMBED_FALSE;
         DshotV.encode_args.bidirectional = EMBED_FALSE;
@@ -269,10 +269,13 @@ void test_published_command_and_throttle_domains(void)
 
 // Betaflight's bit-timing table, in nanoseconds. The bit period is 1/bitrate and the header sets
 // T1H at 3/4 of it and T0H at 3/8:
+//
+// ```
 //   DShot150 : 1e9/150000  = 6666.67 -> 6667 ns; 3/4 = 5000, 3/8 = 2500  (published 5.00 / 2.50 us)
 //   DShot300 : 1e9/300000  = 3333.33 -> 3333 ns; 3/4 = 2499, 3/8 = 1249  (published 2.50 / 1.25 us)
 //   DShot600 : 1e9/600000  = 1666.67 -> 1667 ns; 3/4 = 1250, 3/8 =  625  (published 1.25 / 0.625 us)
 //   DShot1200: 1e9/1200000 =  833.33 ->  833 ns; 3/4 =  624, 3/8 =  312  (published 0.625 / 0.313 us)
+// ```
 void test_bit_timing_is_three_quarters_and_three_eighths_of_the_period(void)
 {
     struct
@@ -307,7 +310,7 @@ void test_bit_timing_is_three_quarters_and_three_eighths_of_the_period(void)
     TEST_ASSERT_EQUAL_UINT32(2500u, DshotV.ns);
 }
 
-// Header: an unknown rate returns 0 rather than a plausible-looking pulse width.
+// Header: an unknown rate returns 0 and not a plausible-looking pulse width.
 void test_unknown_bit_rates_return_zero(void)
 {
     DshotV.bit_ns_args.rate_kbit = 0u;
@@ -358,7 +361,7 @@ void test_analog_pulse_width_endpoints_and_midpoint(void)
         DshotV.esc_pwm_ns_args.mode = MODE[i].mode;
         Dshot.esc_pwm_ns(dshot_work);
         TEST_ASSERT_EQUAL_UINT32((MODE[i].lo_ns + MODE[i].hi_ns) / 2u, DshotV.ns);
-        // above the domain the throttle clamps rather than running past the maximum pulse
+        // above the domain the throttle clamps and not running past the maximum pulse
         DshotV.esc_pwm_ns_args.throttle_1000 = 1001u;
         DshotV.esc_pwm_ns_args.mode = MODE[i].mode;
         Dshot.esc_pwm_ns(dshot_work);

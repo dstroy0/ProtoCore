@@ -1,0 +1,244 @@
+// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file tap_link.c
+ * @brief A Linux TAP device as the link driver of interface 0. See tap_link.h.
+ *
+ * Each receive buffer of the stack is one loculus of an MMgr ring, as in esp_wifi_link.c. The open of a pass is the
+ * producer: it reads each frame that waits on the device into a free loculus, with the buffer and the length of the
+ * frame as its keepout, and puts the number of the buffer on the byte stream of the ring. The claims of the pass are
+ * the consumer. Both run in the task of the pass, and the release drops a loculus when Dma gives the buffer back.
+ */
+
+#include "test/core_setup/hal/host/tap_link.h"
+
+#if defined(__linux__)
+
+#include <fcntl.h>
+#include <linux/if.h>
+#include <linux/if_tun.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+#include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the length of the name of the device
+#include "memoria_anularis/memoria_anularis.h"   // anularis: the receive loculi and their byte stream
+#include "memoria_operor/memoria_operor.h"       // memor: the name of the device into the request
+#include "vendor/idemip/idemip_net.h"            // the frame buffers of the stack, its start and its link
+
+EMBED_BEGIN_DECLS
+
+_Static_assert(IDEMIP_RX_DESCRIPTORS <= MMGR_RING_LOCULI,
+               "each receive buffer is a loculus; raise MMGR_RING_LOCULI (and MMGR_RING_WORDS) with the buffers");
+_Static_assert(IDEMIP_RX_DESCRIPTORS <= 256u, "the byte stream carries the number of a receive buffer in one octet");
+_Static_assert(IDEMIP_DMA_BUF_STRIDE > IDEMIP_DMA_FRAME_MAX,
+               "a read of one octet past the longest frame tells a longer frame, and the buffer holds that octet");
+
+// The receive ring: its loculi are the receive buffers, and its byte stream holds the number of each filled buffer.
+// The stream has room for each buffer at once, and a power of two of octets.
+static mmgr_ring s_tap_rx;
+static uint8_t s_tap_rx_order[2u * IDEMIP_RX_DESCRIPTORS];
+
+/** @brief The state of the device. The task of the pass alone touches it. */
+typedef struct
+{
+    int fd;              ///< the file of the device, -1 while none is attached
+    uint32_t tx_next;    ///< the transmit buffer that the next claim gives
+    uint8_t *tx_claimed; ///< the buffer of the last claim
+    size_t rx_window;    ///< the frames that the open pass can still claim
+} TapLink;
+
+// The device and the stack run for the whole program, so nothing else holds it.
+static TapLink s_tap = {.fd = -1};
+
+// A locally administered unicast address (IEEE 802 sec 8.2.2): the second bit of the first octet set, the first clear.
+static const uint8_t s_tap_mac[6] = {0x02u, 0x50u, 0x43u, 0x00u, 0x00u, 0x01u};
+
+// Reads each frame that waits on the device into a free buffer, and then opens the pass on the frames of the ring. A
+// frame with no free buffer stays in the queue of the kernel for the next pass. A frame longer than the longest
+// Ethernet frame drops.
+static void tap_rx_open(void)
+{
+    // A bit for each receive buffer. The shift is below the word, because the assert on MMGR_RING_LOCULI holds the
+    // count of buffers from 1 to EMBED_WORD_BITS.
+    const embed_word buffers = ~(embed_word)0u >> (EMBED_WORD_BITS - IDEMIP_RX_DESCRIPTORS);
+    for (uint32_t guard = 0u; s_tap.fd >= 0 && guard < IDEMIP_RX_DESCRIPTORS; guard++)
+    {
+        const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &s_tap_rx);
+        const embed_iword slot = EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = ready & buffers);
+        if (slot < 0)
+        {
+            break;
+        }
+        // Explicit cast widens the slot, which the test above holds at 0 or above
+        uint8_t *const frame = protocore_net_rx_frames() + ((size_t)slot * IDEMIP_DMA_BUF_STRIDE);
+        const ssize_t len = read(s_tap.fd, frame, IDEMIP_DMA_FRAME_MAX + 1u);
+        if (len <= 0)
+        {
+            break;
+        }
+        if ((size_t)len > IDEMIP_DMA_FRAME_MAX)
+        {
+            continue;
+        }
+        // Explicit cast widens the slot, which the test above holds at 0 or above
+        (void)EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_tap_rx, .index = (size_t)slot, .src = frame,
+                         .bytes = (size_t)len);
+        // Explicit cast narrows the slot, which IDEMIP_RX_DESCRIPTORS holds below 256
+        const uint8_t number = (uint8_t)slot;
+        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_tap_rx, .src = &number, .bytes = 1u);
+    }
+    // The stream holds one octet for each filled buffer. Thus its count is the count of the frames that the pass can
+    // claim.
+    s_tap.rx_window = EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_tap_rx);
+}
+
+static size_t tap_rx_claim(const uint8_t **frame)
+{
+    if (s_tap.rx_window == 0u)
+    {
+        return 0u;
+    }
+    s_tap.rx_window--;
+    uint8_t number = 0u;
+    const embed_bool filled = EMBED_CALL(anularis.read_byte, AnularisCfg, .ring = &s_tap_rx, .dst = &number);
+    if (!filled)
+    {
+        return 0u;
+    }
+    const mmgr_ring_span *const held =
+        EMBED_CALL(anularis.loculus_keepout, AnularisCfg, .ring = &s_tap_rx, .index = number);
+    *frame = held->buf;
+    return held->bytes;
+}
+
+static void tap_rx_release(const uint8_t *frame)
+{
+    const size_t slot = (size_t)(frame - protocore_net_rx_frames()) / IDEMIP_DMA_BUF_STRIDE;
+    EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_tap_rx, .index = slot);
+}
+
+static uint8_t *tap_tx_claim(size_t len)
+{
+    if (len > IDEMIP_DMA_BUF_STRIDE)
+    {
+        return NULL;
+    }
+    const uint32_t slot = s_tap.tx_next % IDEMIP_TX_DESCRIPTORS;
+    s_tap.tx_next++;
+    s_tap.tx_claimed = protocore_net_tx_frames() + ((size_t)slot * IDEMIP_DMA_BUF_STRIDE);
+    return s_tap.tx_claimed;
+}
+
+static embed_bool tap_tx_commit(size_t len)
+{
+    if (s_tap.tx_claimed == NULL || s_tap.fd < 0)
+    {
+        return EMBED_FALSE;
+    }
+    // The write gives the whole frame to the kernel before it returns. Thus the buffer is free for the next claim.
+    return (embed_bool)(write(s_tap.fd, s_tap.tx_claimed, len) == (ssize_t)len);
+}
+
+static IdemIpPhyLink tap_link_state(void)
+{
+    const embed_bool up = (embed_bool)(s_tap.fd >= 0);
+    const IdemIpPhyLink state = {.speed = up ? IDEMIP_PHY_SPEED_100 : IDEMIP_PHY_SPEED_NONE, .full_duplex = up, .up = up};
+    return state;
+}
+
+static const uint8_t *tap_link_mac(void)
+{
+    return s_tap_mac;
+}
+
+// The buffers are host memory, which no engine reads past the cache.
+static void tap_cache(const void *p, size_t len)
+{
+    (void)p;
+    (void)len;
+}
+
+// A TAP device has no Clause 22 management interface.
+static embed_bool tap_mdio_read(uint8_t phy_addr, uint8_t reg, uint16_t *out)
+{
+    (void)phy_addr;
+    (void)reg;
+    (void)out;
+    return EMBED_FALSE;
+}
+
+static embed_bool tap_mdio_write(uint8_t phy_addr, uint8_t reg, uint16_t val)
+{
+    (void)phy_addr;
+    (void)reg;
+    (void)val;
+    return EMBED_FALSE;
+}
+
+static const IdemIpPhyDriver s_tap_driver = {
+    .link = tap_link_state,
+    .mac = tap_link_mac,
+    .rx_claim = tap_rx_claim,
+    .rx_open = tap_rx_open,
+    .rx_release = tap_rx_release,
+    .tx_claim = tap_tx_claim,
+    .tx_commit = tap_tx_commit,
+    .cache_invalidate = tap_cache,
+    .cache_clean = tap_cache,
+    .mdio_read = tap_mdio_read,
+    .mdio_write = tap_mdio_write,
+};
+
+const IdemIpPhyDriver *protocore_net_link_driver(void)
+{
+    return &s_tap_driver;
+}
+
+embed_bool protocore_tap_link_open(const char *name)
+{
+    if (s_tap.fd >= 0)
+    {
+        return EMBED_TRUE;
+    }
+    struct ifreq request = {0};
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = sizeof request.ifr_name);
+    if (len >= sizeof request.ifr_name)
+    {
+        return EMBED_FALSE;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.ifr_name, .src = name, .bytes = len);
+    // IFF_NO_PI: each read and each write is one Ethernet frame, with no packet information in front of it.
+    request.ifr_flags = IFF_TAP | IFF_NO_PI;
+    const int fd = open("/dev/net/tun", O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0)
+    {
+        return EMBED_FALSE;
+    }
+    if (ioctl(fd, TUNSETIFF, &request) < 0)
+    {
+        (void)close(fd);
+        return EMBED_FALSE;
+    }
+    // The ring is laid before the first pass can read a frame. A fresh ring marks each loculus free.
+    (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_tap_rx, .buf = s_tap_rx_order,
+                     .capacity = sizeof(s_tap_rx_order), .segment_count = 1u);
+    s_tap.fd = fd;
+    // The stack binds interface 0 to this driver, and reads the address of the device at the bind.
+    if (!protocore_net_start())
+    {
+        (void)close(fd);
+        s_tap.fd = -1;
+        return EMBED_FALSE;
+    }
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_tap_link_up(void)
+{
+    return (embed_bool)(s_tap.fd >= 0);
+}
+
+EMBED_END_DECLS
+
+#endif // __linux__

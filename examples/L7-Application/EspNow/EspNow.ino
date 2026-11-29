@@ -9,18 +9,19 @@
  * broadcasts a counter every 2 s and prints any framed message it receives.
  * Flash two boards (same channel) and they see each other over the Serial monitor.
  *
- * Messages carry a 1-byte type so a receiver can demux; here type 1 = "counter".
+ * Each message carries a 1-byte type, and thus a receiver can demux it. Here type 1 = "counter".
  * To bridge into the web server, call this library's ws_send_* from the receive
  * callback to fan ESP-NOW traffic out to browser WebSocket clients.
  *
  * NOTE: enable it for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_ESPNOW=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_ESPNOW 1
 
 #include "protocore.h" // discovers the library (adds src/ to the include path)
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/radio/espnow/espnow.h"
 
@@ -65,7 +66,7 @@ void loop()
     {
         last = millis();
         char msg[24];
-        int len = snprintf(msg, sizeof(msg), "count=%lu", (unsigned long)n++);
+        int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("count=") - 1u), "count="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         EspnowV.broadcast_args.type = MSG_COUNTER;
         EspnowV.broadcast_args.payload = (const uint8_t *)msg;
         EspnowV.broadcast_args.len = (size_t)len;

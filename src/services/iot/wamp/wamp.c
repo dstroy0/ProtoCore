@@ -73,7 +73,7 @@ static void finish(const uint8_t *work, protocore_json_writer *w)
 }
 
 // Append the trailing Arguments|list and ArgumentsKw|dict, both left off when neither is set.
-// ArgumentsKw sits one position past Arguments, so a keyword-only payload emits `[]` to hold it.
+// ArgumentsKw sits one position past Arguments. Thus a keyword-only payload emits `[]` to hold it.
 static void emit_args(const uint8_t *work, protocore_json_writer *w)
 {
     const char *args = WampV.payload.arguments;
@@ -411,7 +411,7 @@ void protocore_wamp_get_id(const uint8_t *work)
     WampV.u64 = 0;
     protocore_wamp_element(work);
     // n == 0 is defensive only: scan_value() either fails (0, rejected inside wamp_element) or returns
-    // an index strictly past where it started, so a sliced element is never empty.
+    // an index strictly past where it started. Thus a sliced element is never empty.
     if (!WampV.ok || WampV.n == 0)
     {
         WampV.ok = EMBED_FALSE;
@@ -444,7 +444,7 @@ void protocore_wamp_get_type(const uint8_t *work)
 }
 
 // Copy the URI element at ns->parse.index into ns->parse.uri_out, the quotes stripped. WAMP sec
-// 2.1.1 bars whitespace and `#` from URI components, so the copy carries no escape to undo.
+// 2.1.1 bars whitespace and `#` from URI components. Thus the copy carries no escape to undo.
 void protocore_wamp_get_uri(const uint8_t *work)
 {
     char *out = WampV.parse.uri_out;
@@ -463,7 +463,7 @@ void protocore_wamp_get_uri(const uint8_t *work)
     const char *s = WampV.text;
     const size_t n = WampV.n;
     // The trailing-quote arm is defensive only: an element that starts with '"' was scanned by
-    // scan_string(), which returns the index just past the CLOSING quote or fails outright, so
+    // scan_string(), which returns the index just past the CLOSING quote or fails outright. Thus
     // s[n-1] is always '"' once s[0] is.
     if (n < 2 || s[0] != '"' || s[n - 1] != '"')
     {
@@ -482,7 +482,7 @@ void protocore_wamp_get_uri(const uint8_t *work)
     WampV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 WampVars WampV;
 

@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """StatsD interop: drive the device as a StatsD client against a UDP collector (stdlib).
 
-Role: the *device is the client*. This peer binds a UDP socket (a StatsD collector), triggers the device
-(via the rig's GET /statsd/probe?host=&port=&name=&value=&type= route) to format one metric line and
-protocore_udp_sendto it, then receives the datagram and validates it against the StatsD line grammar as an
-independent receiver:
+Role: the *device is the client*. This peer binds a UDP socket (a StatsD collector). It tells the device to format one
+metric line and send it with protocore_udp_sendto. The peer uses the GET /statsd/probe?host=&port=&name=&value=&type=
+route of the rig for this. As an independent receiver, the peer then gets the datagram and validates it against the
+StatsD line grammar:
 
   name:value|type[|@rate][|#tags]
 
@@ -13,8 +13,8 @@ independent receiver:
   2. trigger GET /statsd/probe on the device -> {sent:1}
   3. the received datagram parses as StatsD with the metric name / value / type we asked it to emit
 
-The collector is stdlib (a raw UDP socket + a StatsD line parser). No external server is needed (the
-independent check is the wire-format validation - Graphite/StatsD, Telegraf, Datadog are production peers).
+The collector is stdlib (a raw UDP socket and a StatsD line parser). The peer needs no external server, because the
+independent check is the validation of the wire format. Graphite/StatsD, Telegraf and Datadog are production peers.
 """
 
 from __future__ import annotations

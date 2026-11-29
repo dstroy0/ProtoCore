@@ -6,7 +6,7 @@
 #include "crypto/asymmetric/ed25519/ed25519.h"
 #include "crypto/cipher/aes_block/aes_block.h"
 #include "crypto/hash/sha256/sha256.h"
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
 #include "network_drivers/presentation/security/dtls/dtls_record/dtls_record.h"
@@ -14,7 +14,7 @@
 #include "services/iot/coap/coap/coap.h"
 #include "services/iot/coap/coaps/coaps.h"
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -50,7 +50,7 @@ static void h_temp(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
     resp->code = (uint8_t)COAP_RSP_CONTENT;
-    memcpy(resp->payload, "hi", 2);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = ("hi"), .bytes = (2));
     resp->payload_len = 2;
     resp->content_format = COAP_CF_TEXT;
 }
@@ -83,7 +83,7 @@ static void b16(Buf *b, uint16_t v)
 }
 static void bmem(Buf *b, const uint8_t *m, size_t k)
 {
-    memcpy(b->p + b->n, m, k);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b->p + b->n), .src = (m), .bytes = (k));
     b->n += k;
 }
 
@@ -159,7 +159,7 @@ static embed_bool sh_keyshare(const uint8_t *sh, size_t len, uint8_t pub[32])
         o += 4;
         if (et == 0x0033 && el >= 4 + 32)
         {
-            memcpy(pub, sh + o + 4, 32);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (pub), .src = (sh + o + 4), .bytes = (32));
             return EMBED_TRUE;
         }
         o += el;
@@ -179,7 +179,7 @@ static size_t frag_to_tls(const uint8_t *payload, size_t plen, uint8_t *tls_out)
     tls_out[1] = (uint8_t)(hh.length >> 16);
     tls_out[2] = (uint8_t)(hh.length >> 8);
     tls_out[3] = (uint8_t)hh.length;
-    memcpy(tls_out + 4, hh.fragment, hh.length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (tls_out + 4), .src = (hh.fragment), .bytes = (hh.length));
     return 4 + hh.length;
 }
 
@@ -204,7 +204,7 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
 
     DtlsServerConfig cfg;
-    memset(&cfg, 0, sizeof(cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (uint8_t)(0), .bytes = (sizeof(cfg)));
     cfg.cert_der = server_ed_pub;
     cfg.cert_len = 32;
     cfg.ed25519_seed = SERVER_ED_SEED;
@@ -459,7 +459,7 @@ void test_coaps_wrong_epoch_record(void)
     handshake(&g_dtls, &cli_app_write, &cli_app_read);
 
     uint8_t rec[24];
-    memset(rec, 0, sizeof(rec));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rec), .val = (uint8_t)(0), .bytes = (sizeof(rec)));
     rec[0] = 0x22;
 
     uint8_t out[64];
@@ -482,7 +482,7 @@ void test_coaps_forwards_handshake(void)
     Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
 
     DtlsServerConfig cfg;
-    memset(&cfg, 0, sizeof(cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (uint8_t)(0), .bytes = (sizeof(cfg)));
     cfg.cert_der = server_ed_pub;
     cfg.cert_len = 32;
     cfg.ed25519_seed = SERVER_ED_SEED;

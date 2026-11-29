@@ -4,13 +4,14 @@
 
 ## What this example teaches
 
-HiSLIP (High-Speed LAN Instrument Protocol, IVI-6.1) is VXI-11's higher-throughput
-successor and the current LXI transport for LAN test instruments. It carries SCPI over
-**two TCP connections to port 4880** - a synchronous channel (the ordered SCPI
-command/response stream) and an asynchronous channel (out-of-band control: lock,
-status/SRQ, device-clear) - correlated by a 16-bit **SessionID** from the handshake.
-`services/hislip` is a pure codec: it builds and parses the fixed 16-byte message header
-and the handshake / data messages; the sketch owns the two sockets.
+HiSLIP (High-Speed LAN Instrument Protocol, IVI-6.1) came after VXI-11, with a higher throughput, and it is
+the current LXI transport for LAN test instruments. It carries SCPI over **two TCP connections to port
+4880**. One is a synchronous channel: the SCPI command and response stream, in order. The other is an
+asynchronous channel for control out of band: lock, status/SRQ, device clear.
+
+A 16-bit **SessionID** from the handshake connects the two. `services/instrumentation/hislip` is a pure
+codec: it builds and reads the fixed 16-byte message header, and the handshake and data messages. The
+sketch owns the two sockets.
 
 Every message is a 16-byte header (`"HS"` + message type + control code + 32-bit
 MessageParameter + 64-bit PayloadLength, all big-endian) optionally followed by a payload:
@@ -33,15 +34,15 @@ protocore_hislip_build_data(buf, sizeof(buf), /*is_end=*/true, 0, id, (const uin
 id = protocore_hislip_next_message_id(id);                                       // += 2
 ```
 
-The full `HislipMsg` message-type enum (0-38, including the HiSLIP 2.0 TLS / SASL types),
-the header byte layout, and the MessageID rule are verified against IVI-6.1. Pair with
+A check against IVI-6.1 verifies the full `HislipMsg` message type `enum` (0-38, with the HiSLIP 2.0 TLS /
+SASL types), the header byte layout and the MessageID rule. Pair with
 `PROTOCORE_ENABLE_SCPI` to build / parse the SCPI payloads themselves (see the `Scpi` example).
 
 ## Prerequisites (an instrument or a simulator)
 
-Point `INSTRUMENT_IP` at anything that speaks HiSLIP on TCP 4880: a real LXI instrument,
-a Python `pyvisa` setup with a HiSLIP server, or the [`PyHiSLIP`](https://github.com/llemish/PyHiSLIP)
-reference server for a dry run.
+Point `INSTRUMENT_IP` at a device that uses HiSLIP on TCP 4880. That can be a real LXI instrument, or a
+Python `pyvisa` setup with a HiSLIP server. For a test with no instrument, use the
+[`PyHiSLIP`](https://github.com/llemish/PyHiSLIP) reference server.
 
 ## Build and run
 
@@ -62,7 +63,8 @@ IP: 192.168.1.42
 
 ## Annotated source
 
-The complete sketch is [HiSlip.ino](HiSlip.ino). The codec itself is in
-[src/services/instrumentation/hislip/hislip.h](../../../src/services/instrumentation/hislip/hislip.h). The header layout,
-message-type codes, and handshake vectors are verified against the IVI-6.1 HiSLIP 2.0
-specification (cross-checked with the Wireshark dissector, MSL-equipment, and PyHiSLIP).
+The complete sketch is [`HiSlip.ino`](HiSlip.ino). The codec itself is in
+[`src/services/instrumentation/hislip/hislip.h`](../../../src/services/instrumentation/hislip/hislip.h). A
+check against the IVI-6.1 HiSLIP 2.0 specification verifies the header layout, the message type codes and
+the handshake vectors. A check against the Wireshark decoder, MSL-equipment and PyHiSLIP gives the same
+result.

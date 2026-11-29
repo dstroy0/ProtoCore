@@ -3,16 +3,18 @@
 //
 // Host tests for the CNC DNC drip-feed codec (services/machine_tool/dnc/dnc.h).
 //
-// The load-bearing case is test_eia_letters_and_digits_are_derived: EIA RS-244 builds a letter or a
-// digit from a zone (channels 6 and 7), the BCD digit (channels 1 to 4) and odd parity in channel 5.
-// The case recomputes all 35 codes from that construction rather than from the module's table, so a
-// single mistyped hole pattern is caught. test_eia_codes_carry_odd_parity then holds the whole
-// table, punctuation included, to the parity rule the tape code is defined by, and
-// test_iso_parity_is_even holds the ISO/RS-358 side to its own. The framing cases follow
-// RS-274 / ISO 6983: a program is bounded by the '%' rewind stop and its blocks end at End-of-Block.
+// The main case is `test_eia_letters_and_digits_are_derived`. EIA RS-244 builds a letter or a digit from a zone
+// (channels 6 and 7), the BCD digit (channels 1 to 4) and odd parity in channel 5. The case computes all 35 codes again
+// from that construction, and not from the module's table. Thus it catches a single mistyped hole pattern.
+//
+// The case test_eia_codes_carry_odd_parity holds the whole table, punctuation included, to the parity rule of the tape
+// code. The case test_iso_parity_is_even holds the ISO/RS-358 side to its own rule. The framing cases follow RS-274 /
+// ISO 6983: the '%' rewind stop bounds a program, and its blocks end at End-of-Block.
 
 #include "services/machine_tool/dnc/dnc/dnc.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -23,7 +25,7 @@ void tearDown(void)
 {
 }
 
-// Set bits in v: what the parity rules are stated over.
+// Set bits in v: the count that the parity rules use.
 static unsigned popcount8(uint8_t v)
 {
     unsigned n = 0;
@@ -35,11 +37,11 @@ static unsigned popcount8(uint8_t v)
     return n;
 }
 
-// Every ASCII character this tape code represents, so a property holds over the whole table.
+// Every ASCII character this tape code represents. Thus a property holds over the whole table.
 static const char DNC_CHARS[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ .-+/\t%";
 
-// EIA RS-244 has odd parity in channel 5 (0x10): every code on the tape carries an odd number of
-// punched holes, which is how a reader detects a dropped one.
+// EIA RS-244 has odd parity in channel 5 (0x10). Every code on the tape carries an odd number of punched holes. Thus a
+// reader detects a dropped one.
 void test_eia_codes_carry_odd_parity(void)
 {
     for (const char *p = DNC_CHARS; *p; p++)
@@ -50,12 +52,16 @@ void test_eia_codes_carry_odd_parity(void)
     }
 }
 
-// The construction the code table is built from:
+// The construction of the code table:
+//
+// ```
 //   digits 1..9  channels 1..4 hold the BCD digit; 0 is channel 6 alone (0x20)
 //   A..I         zone channels 6 and 7 (0x60) plus the BCD digits 1..9
 //   J..R         zone channel 7 (0x40) plus the BCD digits 1..9
 //   S..Z         zone channel 6 (0x20) plus the BCD digits 2..9
-// then channel 5 (0x10) is punched when the count so far is even, making every code odd.
+// ```
+//
+// Then channel 5 (0x10) gets a hole when the count so far is even. Thus every code is odd.
 static uint8_t eia_expected(uint8_t zone, uint8_t bcd)
 {
     const uint8_t base = (uint8_t)(zone | bcd);
@@ -83,7 +89,7 @@ void test_eia_letters_and_digits_are_derived(void)
     }
 }
 
-// Translation is one-to-one: every character round-trips, and no two characters share a code, so a
+// Translation is one-to-one: every character round-trips, and no two characters share a code. Thus a
 // decoded tape cannot name a different character to the one punched.
 void test_eia_translation_is_a_bijection(void)
 {
@@ -98,8 +104,8 @@ void test_eia_translation_is_a_bijection(void)
     }
 }
 
-// EIA has no lowercase and no ':' '(' ')'; a character with no hole pattern fails closed rather
-// than punching something else. An unknown code decodes to 0, the blank/runout answer.
+// EIA has no lowercase and no ':' '(' ')'. A character with no hole pattern fails closed, and does not punch something
+// else. An unknown code decodes to 0, the blank/runout answer.
 void test_eia_refuses_characters_it_has_no_code_for(void)
 {
     static const char NONE[] = "abcz:()#*";
@@ -120,8 +126,8 @@ void test_eia_special_codes(void)
     TEST_ASSERT_EQUAL_CHAR('%', protocore_dnc_eia_to_iso((uint8_t)DNC_EIA_EOR));
 }
 
-// The ISO tape convention (RS-358) is even parity in bit 7: the parity bit is set exactly when the
-// seven data bits hold an odd number of ones, and the data bits themselves are untouched.
+// The ISO tape convention (RS-358) is even parity in bit 7. The parity bit is 1 exactly when the seven data bits hold
+// an odd number of ones. The data bits themselves do not change.
 void test_iso_parity_is_even(void)
 {
     for (unsigned c = 0; c < 128u; c++)
@@ -130,7 +136,7 @@ void test_iso_parity_is_even(void)
         TEST_ASSERT_EQUAL_HEX8((uint8_t)c, (uint8_t)(out & 0x7Fu));
         TEST_ASSERT_EQUAL_UINT(0u, popcount8(out) & 1u);
     }
-    // Bit 7 of the input is ignored, so adding parity twice is the same as adding it once.
+    // The call ignores bit 7 of the input. Thus parity added twice is the same as parity added once.
     for (unsigned c = 0; c < 256u; c++)
     {
         const uint8_t once = protocore_dnc_iso_add_parity((uint8_t)c);
@@ -198,7 +204,7 @@ void test_iso_block_carries_parity(void)
         TEST_ASSERT_EQUAL_UINT(0u, popcount8(out[i]) & 1u);
         TEST_ASSERT_EQUAL_HEX8(protocore_dnc_iso_add_parity(out[i]), out[i]);
     }
-    // CR is 0x0D, three bits, so its parity bit is set; LF is 0x0A, two bits, so it is not.
+    // CR is 0x0D, three bits, and thus its parity bit is 1. LF is 0x0A, two bits, and thus its parity bit is 0.
     TEST_ASSERT_EQUAL_HEX8(0x8D, out[n - 2]);
     TEST_ASSERT_EQUAL_HEX8(0x0A, out[n - 1]);
 }
@@ -218,8 +224,8 @@ void test_eia_block_framing(void)
     TEST_ASSERT_EQUAL_HEX8(0x80, out[3]);
 }
 
-// A block holding a character EIA has no code for emits nothing: a partial block punched on tape
-// would be read as a different, valid one.
+// A block with a character that has no EIA code emits nothing. A reader would take a partial block on tape for a
+// different, valid one.
 void test_eia_block_fails_closed(void)
 {
     uint8_t out[32];
@@ -252,7 +258,7 @@ void test_program_marker(void)
     TEST_ASSERT_EQUAL_HEX8('%', out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x0A, out[1]);
 
-    iso.even_parity = EMBED_TRUE; // '%' is 0x25, three bits, so its parity bit is set
+    iso.even_parity = EMBED_TRUE; // '%' is 0x25, three bits. Thus its parity bit is 1
     TEST_ASSERT_EQUAL_UINT(2u, protocore_dnc_encode_marker(&iso, out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0xA5, out[0]);
 
@@ -269,13 +275,13 @@ void test_leader_runout(void)
 {
     uint8_t out[16];
     DncCfg cfg = {DNC_CODE_ISO, EMBED_FALSE, EMBED_FALSE, 8};
-    memset(out, 0xAA, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(8u, protocore_dnc_encode_leader(&cfg, out, sizeof(out)));
     for (size_t i = 0; i < 8; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x00, out[i]);
     }
-    TEST_ASSERT_EQUAL_HEX8(0xAA, out[8]); // nothing past the leader was touched
+    TEST_ASSERT_EQUAL_HEX8(0xAA, out[8]); // nothing past the leader changed
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnc_encode_leader(&cfg, out, 7));
 
@@ -308,7 +314,7 @@ void test_decoder_reports_markers_and_lines(void)
         else if (ev == DNC_EV_LINE)
         {
             lines++;
-            memcpy(lines == 1 ? first : second, d.line, (size_t)d.len + 1u);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (lines == 1 ? first : second), .src = (d.line), .bytes = ((size_t)d.len + 1u));
         }
     }
     TEST_ASSERT_EQUAL_INT(1, starts);
@@ -318,7 +324,7 @@ void test_decoder_reports_markers_and_lines(void)
     TEST_ASSERT_EQUAL_STRING("N20X5", second);
 }
 
-// Leader NULs, CR of a CR LF pair, and DEL runout are skipped, so they never join a block.
+// The decoder skips leader NULs, the CR of a CR LF pair, and DEL runout. Thus they never join a block.
 void test_decoder_skips_runout(void)
 {
     static const uint8_t STREAM[] = {0x00, 0x00, 0x7F, 'G', '0', '1', 0x0D, 0x0A};
@@ -335,8 +341,8 @@ void test_decoder_skips_runout(void)
     TEST_ASSERT_EQUAL_UINT16(3u, d.len);
 }
 
-// An End-of-Block with nothing before it is a blank block, not an empty line: a leader or a stray
-// CR LF must not deliver one.
+// An End-of-Block with nothing before it is a blank block, and not an empty line. A leader or a stray CR LF must not
+// deliver one.
 void test_decoder_ignores_a_blank_block(void)
 {
     DncDecoder d;
@@ -345,8 +351,8 @@ void test_decoder_ignores_a_blank_block(void)
     TEST_ASSERT_EQUAL_INT(DNC_EV_NONE, protocore_dnc_decode_feed(&d, '\n'));
 }
 
-// A block longer than the decoder's line buffer is dropped whole and reported once, at its
-// End-of-Block; the next block decodes normally.
+// The decoder drops a block longer than its line buffer whole, and reports it once, at its End-of-Block. The next block
+// decodes normally.
 void test_decoder_drops_an_overlong_block(void)
 {
     DncDecoder d;
@@ -376,7 +382,7 @@ void test_decoder_accepts_a_full_length_block(void)
     TEST_ASSERT_EQUAL_UINT16((uint16_t)PROTOCORE_DNC_LINE_MAX, d.len);
 }
 
-// The decoder strips the ISO parity bit, so a parity-punched tape decodes to the same characters an
+// The decoder strips the ISO parity bit. Thus a parity-punched tape decodes to the same characters an
 // unpunched one does.
 void test_decoder_strips_iso_parity(void)
 {
@@ -397,8 +403,8 @@ void test_decoder_strips_iso_parity(void)
     TEST_ASSERT_EQUAL_STRING(LINE, d.line);
 }
 
-// A whole program, encoded and decoded back, in either tape code: the markers bound it and the
-// blocks come back as the lines that went in.
+// A whole program, encoded and decoded back, in either tape code. The markers bound it, and the blocks come back as the
+// lines that went in.
 void test_program_round_trip(void)
 {
     static const char *const PROGRAM[] = {"O1234", "N10G21G90", "N20G01X10.5Y-3.25F200", "N30M30"};
@@ -415,7 +421,7 @@ void test_program_round_trip(void)
         for (size_t i = 0; i < 4; i++)
         {
             const size_t w =
-                protocore_dnc_encode_block(&cfg, PROGRAM[i], strlen(PROGRAM[i]), tape + n, sizeof(tape) - n);
+                protocore_dnc_encode_block(&cfg, PROGRAM[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PROGRAM[i]), .cap = MMGR_CARCER_MAX), tape + n, sizeof(tape) - n);
             TEST_ASSERT_TRUE_MESSAGE(w > 0, PROGRAM[i]);
             n += w;
         }
@@ -465,7 +471,7 @@ void test_marker_discards_a_partial_block(void)
 }
 
 // In the forward program stream 0x13 is the EIA code for '3', not DC3: flow control rides the
-// reverse channel, so the decoder must not swallow it.
+// reverse channel. Thus the decoder must not swallow it.
 void test_eia_decoder_does_not_filter_flow_bytes(void)
 {
     DncDecoder d;

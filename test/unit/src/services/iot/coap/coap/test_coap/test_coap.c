@@ -1,11 +1,14 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "server/clock/clock.h"
 #include "services/iot/coap/coap/coap.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -47,15 +50,15 @@ static void record(const CoapRequest *req)
 {
     g_called = EMBED_TRUE;
     g_method = req->method;
-    strncpy(g_path, req->path, sizeof(g_path) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_path), .src = (req->path), .cap = (sizeof(g_path)));
     g_path[sizeof(g_path) - 1] = '\0';
-    strncpy(g_query, req->query, sizeof(g_query) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_query), .src = (req->query), .cap = (sizeof(g_query)));
     g_query[sizeof(g_query) - 1] = '\0';
     g_cf = req->content_format;
     g_payload_len = req->payload_len < sizeof(g_payload) ? req->payload_len : sizeof(g_payload);
     if (g_payload_len)
     {
-        memcpy(g_payload, req->payload, g_payload_len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_payload), .src = (req->payload), .bytes = (g_payload_len));
     }
 }
 
@@ -66,7 +69,7 @@ static void h_resource(const CoapRequest *req, CoapResponse *resp)
     {
     case COAP_GET:
         resp->code = (uint8_t)COAP_RSP_CONTENT;
-        memcpy(resp->payload, "hi", 2);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = ("hi"), .bytes = (2));
         resp->payload_len = 2;
         resp->content_format = COAP_CF_TEXT;
         break;
@@ -214,7 +217,7 @@ static void enc_option(CoapEnc *e, uint32_t num, const uint8_t *val, size_t vlen
 static void enc_payload(CoapEnc *e, const uint8_t *pl, size_t n)
 {
     e->buf[e->len++] = 0xFF;
-    memcpy(e->buf + e->len, pl, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e->buf + e->len), .src = (pl), .bytes = (n));
     e->len += n;
 }
 
@@ -226,7 +229,7 @@ static size_t build(uint8_t *buf, uint8_t type, uint8_t code, const uint8_t *tok
     enc_init(&e, buf, type, code, token, tkl, mid);
     for (int i = 0; i < npaths; i++)
     {
-        enc_option(&e, 11, (const uint8_t *)paths[i], strlen(paths[i]));
+        enc_option(&e, 11, (const uint8_t *)paths[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (paths[i]), .cap = MMGR_CARCER_MAX));
     }
     if (req_cf >= 0)
     {
@@ -245,7 +248,7 @@ static size_t build(uint8_t *buf, uint8_t type, uint8_t code, const uint8_t *tok
     }
     for (int i = 0; i < nq; i++)
     {
-        enc_option(&e, 15, (const uint8_t *)queries[i], strlen(queries[i]));
+        enc_option(&e, 15, (const uint8_t *)queries[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (queries[i]), .cap = MMGR_CARCER_MAX));
     }
     if (payload && plen)
     {
@@ -1015,11 +1018,11 @@ void test_well_known_core_discovery()
 
     char body[512];
     TEST_ASSERT_TRUE(d.payload_len < sizeof(body));
-    memcpy(body, d.payload, d.payload_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (body), .src = (d.payload), .bytes = (d.payload_len));
     body[d.payload_len] = '\0';
-    TEST_ASSERT_NOT_NULL(strstr(body, "</temp>"));
-    TEST_ASSERT_NOT_NULL(strstr(body, "</ro>"));
-    TEST_ASSERT_NOT_NULL(strstr(body, "</a/b>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("</temp>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("</ro>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("</a/b>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_well_known_core_rejects_post()
@@ -1124,8 +1127,8 @@ void test_malformed_options_bad_request()
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
         uint8_t req[16];
-        memcpy(req, hdr, 4);
-        memcpy(req + 4, cases[i].opt, cases[i].olen);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (req), .src = (hdr), .bytes = (4));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (req + 4), .src = (cases[i].opt), .bytes = (cases[i].olen));
         CoapV.msg.req = req;
         CoapV.msg.req_len = 4 + cases[i].olen;
         CoapV.msg.resp = resp;
@@ -1153,7 +1156,7 @@ void test_extended_delta_and_length_ignored()
     TEST_ASSERT_EQUAL_UINT((uint8_t)COAP_RSP_CONTENT, resp[1]);
 
     uint8_t big[269];
-    memset(big, 'x', sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('x'), .bytes = (sizeof(big)));
     enc_init(&e, req, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_GET, tok, 0, 2);
     enc_option(&e, 60, big, sizeof(big));
     CoapV.msg.req = req;
@@ -1172,7 +1175,7 @@ void test_oversized_path_and_query()
     uint8_t seg[80];
     CoapEnc e;
 
-    memset(seg, 'p', sizeof(seg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (seg), .val = (uint8_t)('p'), .bytes = (sizeof(seg)));
     enc_init(&e, req, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_GET, tok, 0, 1);
     enc_option(&e, 11, seg, sizeof(seg));
     CoapV.msg.req = req;
@@ -1183,7 +1186,7 @@ void test_oversized_path_and_query()
     TEST_ASSERT_TRUE(CoapV.n > 0);
     TEST_ASSERT_EQUAL_UINT((uint8_t)COAP_RSP_BAD_REQUEST, resp[1]);
 
-    memset(seg, 'q', sizeof(seg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (seg), .val = (uint8_t)('q'), .bytes = (sizeof(seg)));
     enc_init(&e, req, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_GET, tok, 0, 2);
     enc_option(&e, 15, seg, sizeof(seg));
     CoapV.msg.req = req;
@@ -1245,7 +1248,7 @@ void test_block1_continue_no_space()
 {
     uint8_t req[64], resp[3], tok[1] = {0}, v[1] = {0x0A};
     uint8_t pl[16];
-    memset(pl, 'z', sizeof(pl));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (uint8_t)('z'), .bytes = (sizeof(pl)));
     CoapEnc e;
     enc_init(&e, req, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_PUT, tok, 0, 1);
     enc_option(&e, 11, (const uint8_t *)"big", 3);
@@ -1301,7 +1304,7 @@ void test_well_known_core_truncates()
     Coap.reset(protocore_coap_span());
     for (int i = 0; i < 8; i++)
     {
-        memset(g_longpaths[i], 'a' + i, 34);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_longpaths[i]), .val = (uint8_t)('a' + i), .bytes = (34));
         g_longpaths[i][0] = '/';
         g_longpaths[i][34] = '\0';
         CoapV.resource.path = g_longpaths[i];
@@ -1655,7 +1658,7 @@ static size_t build_observe_get(uint8_t *buf, const char *path, int observe, con
     enc_init(&e, buf, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_GET, token, tkl, mid);
     uint8_t ov = (uint8_t)observe;
     enc_option(&e, 6, observe ? &ov : NULL, observe ? 1 : 0);
-    enc_option(&e, 11, (const uint8_t *)path, strlen(path));
+    enc_option(&e, 11, (const uint8_t *)path, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX));
     return e.len;
 }
 
@@ -1680,10 +1683,11 @@ void test_coap_observe_over_udp()
     Coap.notify(protocore_coap_span());
     TEST_ASSERT_TRUE(sent_len() > 0);
 
-    mock_udp_send_fail_after(0);
+    // The link is down, and the stack refuses the send.
+    host_peer_link_set(EMBED_FALSE);
     CoapV.observe.path = "/temp";
     Coap.notify(protocore_coap_span());
-    mock_udp_send_fail_after(-1);
+    host_peer_link_set(EMBED_TRUE);
     protocore_net_host_udp_reset();
     CoapV.observe.path = "/temp";
     Coap.notify(protocore_coap_span());
@@ -1941,7 +1945,7 @@ static uint32_t mock_clock()
 }
 
 // Move the source and take the reading off it. Clock.ms is a stamp Clock.millis leaves behind, and
-// the dedup lifetime is compared against that stamp, so a source moved without one never expires.
+// the dedup lifetime is compared against that stamp. Thus a source moved without one never expires.
 static void at_ms(uint32_t now)
 {
     g_now_ms = now;
@@ -2072,7 +2076,7 @@ void test_dedup_too_large_not_cached()
     at_ms(1000);
     Coap.reset(protocore_coap_span());
     static uint8_t big[PROTOCORE_COAP_DEDUP_RESP_MAX + 1];
-    memset(big, 0xAA, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0xAA), .bytes = (sizeof(big)));
     CoapV.exchange.src_ip = "10.0.0.2";
     CoapV.exchange.src_port = 5683;
     CoapV.exchange.mid = 0x0002;
@@ -2104,7 +2108,7 @@ void test_dedup_eviction_and_update()
     {
         at_ms(1000 + (uint32_t)i);
         char ip[16];
-        snprintf(ip, sizeof(ip), "10.0.1.%d", i);
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (size_t)(sizeof(ip)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("10.0.1.") - 1u), "10.0.1."}, MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         CoapV.exchange.src_ip = ip;
         CoapV.exchange.src_port = 5683;
         CoapV.exchange.mid = (uint16_t)(0x100 + i);
@@ -2178,7 +2182,7 @@ void test_dedup_handler_replays_without_rerunning()
     size_t n1 = sent_len();
     TEST_ASSERT_TRUE(n1 > 0);
     uint8_t saved[64];
-    memcpy(saved, sent_bytes(), n1);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (saved), .src = (sent_bytes()), .bytes = (n1));
 
     g_called = EMBED_FALSE;
     protocore_net_host_udp_reset();

@@ -6,14 +6,14 @@
  * @brief The host arm of the AES accelerator: the same functions esp_aes_hal.h states, in software.
  *
  * A part carries an AES peripheral and esp_aes_hal.h drives it by register. A host has no such
- * window, so the accelerated arm of every AES-based module would be uncompilable and untestable off
- * target. This states the SAME function set against the software block, so PROTOCORE_HAS_HW_AES is a
+ * window. Thus the accelerated arm of every AES-based module would be uncompilable and untestable off
+ * target. This states the SAME function set against the software block. Thus PROTOCORE_HAS_HW_AES is a
  * real capability on a native build: the arm compiles, runs, and answers with the same bytes.
  *
  * What this is and is not. It is the peripheral's CONTRACT - key loading, one 16-byte ECB encrypt
  * under that key, and the exclusivity bracket around a run of blocks - answered in software. It is
  * not the peripheral's TIMING or its register sequence; those are esp_aes_hal.h's and are checked on
- * the part. A module's accelerated arm is otherwise the same code either way, so a native run
+ * the part. A module's accelerated arm is otherwise the same code either way. Thus a native run
  * exercises the arm's own logic: the key staging, the block loop, the borrow carve.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -39,7 +39,7 @@ EMBED_BEGIN_DECLS
 
 /**
  * @brief Acquire the accelerator. The host stand-in has no clock or reset to bring up and no other
- *        user to exclude, so this is the bracket's shape and nothing else.
+ *        user to exclude. Thus this is the bracket's shape and nothing else.
  */
 void protocore_aes_hw_acquire(void);
 

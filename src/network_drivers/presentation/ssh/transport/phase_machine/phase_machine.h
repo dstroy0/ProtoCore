@@ -24,9 +24,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief SSH connection lifecycle phase. */
 EMBED_ENUM_BYTE(SshPhase,
@@ -169,7 +168,7 @@ typedef struct
  * @code{.c}
  *   PhaseMachine.get_args.i = ...;
  *   PhaseMachine.get(work);
- *   // PhaseMachine.value is what the call reports
+ *   // Result: PhaseMachine.value
  * @endcode
  *
  * @var PhaseMachineVars::get_args
@@ -245,7 +244,7 @@ typedef struct
  * @var PhaseMachineNs::admits_kexdh_init
  *                                         RFC 4253 sec 8: KEXDH_INIT belongs to an exchange that has been ...
  * @var PhaseMachineNs::admits_newkeys
- *                                      RFC 4253 sec 7.3: "NEWKEYS ends a key exchange", so one outside an ...
+ *                                      RFC 4253 sec 7.3: "NEWKEYS ends a key exchange". Thus one outside an ...
  * @var PhaseMachineNs::admits_service_request
  *                                              RFC 4253 sec 10: a service request is only valid once the exchange ...
  * @var PhaseMachineNs::admits_userauth
@@ -257,9 +256,8 @@ typedef struct
  * @var PhaseMachineNs::is_open
  *                               RFC 4254: the channel protocol runs once the connection is open
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -315,8 +313,8 @@ typedef struct
     void (*const is_open)(const uint8_t *work);
 } PhaseMachineNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in PhaseMachineV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in PhaseMachineV, or a region of the borrow at a fixed offset.
 void protocore_phase_machine_get(const uint8_t *work);
 void protocore_phase_machine_is(const uint8_t *work);
 void protocore_phase_machine_reset(const uint8_t *work);
@@ -338,10 +336,10 @@ void protocore_phase_machine_auth_complete(const uint8_t *work);
 void protocore_phase_machine_admits_rekey(const uint8_t *work);
 void protocore_phase_machine_is_open(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `PhaseMachine.get(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `PhaseMachine.get(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const PhaseMachineNs PhaseMachine __attribute__((unused)) = {
     .get = protocore_phase_machine_get,
     .is = protocore_phase_machine_is,

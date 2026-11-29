@@ -4,21 +4,22 @@
 
 ## What this example teaches
 
-**PackML** (OMAC / ISA-88) is the state model packaging and process machines expose so a line
-controller - usually over OPC UA - can command and observe any machine the same way. It is defined
-by **ISA-TR88.00.02** ("Machine and Unit States: An Implementation Example of ISA-88", ISBN
-978-1-64331-224-8). `services/packml` is a pure, fixed-BSS implementation of it: a state engine plus
-an owned PackTags service. This sketch runs it as a simulated machine and serves it over HTTP.
+**PackML** (OMAC / ISA-88) is the state model of packaging and process machines. With it, a line
+controller can command and monitor each machine in the same way, usually over OPC UA. **ISA-TR88.00.02**
+defines it ("Machine and Unit States: An Implementation Example of ISA-88", ISBN 978-1-64331-224-8).
+`services/machine_tool/packml` is a pure implementation of it in fixed BSS: a state engine, and a
+PackTags service that it owns. This sketch runs it as a simulated machine and serves it over HTTP.
 
 The machine lives in one of **17 states**. Seven are stable **wait** states (the machine waits for a
 command or condition): `Stopped(2)`, `Idle(4)`, `Execute(6)`, `Held(11)`, `Suspended(5)`,
-`Complete(17)`, `Aborted(9)`. Ten are transient **acting** states that auto-advance when their action
-finishes: `Resetting`, `Starting`, `Holding`, `Unholding`, `Suspending`, `Unsuspending`,
+`Complete(17)`, `Aborted(9)`. Ten are temporary **`Acting`** states, which go to
+the next state by themselves when their action ends: `Resetting`, `Starting`, `Holding`, `Unholding`, `Suspending`, `Unsuspending`,
 `Completing`, `Stopping`, `Aborting`, `Clearing`. The numbers are the ISA-TR88.00.02
-`StateCurrent` wire values, so a PackTags `Status.StateCurrent` needs no translation.
+`StateCurrent` wire values. Thus a PackTags `Status.StateCurrent` needs no translation.
 
-Commands drive the transitions. **Stop** and **Abort** are near-universal (Abort from any state
-into the fault branch; Stop into the shutdown branch); the rest are state-specific:
+Commands drive the transitions. **Stop** and **`Abort`** are valid in almost all states. `Abort` goes
+from each state into the fault branch, and Stop goes into the shutdown branch. The other commands are for
+specific states:
 
 ```
 Stopped --Reset--> Resetting --SC--> Idle --Start--> Starting --SC--> Execute
@@ -29,8 +30,8 @@ any --Abort--> Aborting --SC--> Aborted --Clear--> Clearing --SC--> Stopped
 any --Stop--> Stopping --SC--> Stopped
 ```
 
-(`SC` = State-Complete: the machine signals it finished the acting state's action.) The pure engine
-is three functions plus a couple of predicates:
+`SC` is State-Complete: the machine signals that the action of the `Acting` state is complete. The pure
+engine is three functions and two test functions:
 
 ```cpp
 PackMlState s = PackMlState::STOPPED;
@@ -43,15 +44,15 @@ protocore_packml_command_valid(s, PackMlCommand::HOLD);  // is a command legal h
 protocore_packml_is_acting(s);                           // transient (auto-advancing) vs wait state?
 ```
 
-On top, the **owned service** (`protocore_packml_svc_*`) carries the PackTags a real machine reports: the
-current state + unit mode, `MachSpeedActual`, the `ProdProcessedCount` / `ProdDefectiveCount`
-production counters, and the `StateCurrentTime` / `AccTimeSinceReset` timers - so the sketch just
-drives commands and reads a status snapshot.
+Above the engine, the **owned service** (`protocore_packml_svc_*`) holds the PackTags that a real machine
+reports. They are the current state and unit mode, `MachSpeedActual`, and the `ProdProcessedCount` /
+`ProdDefectiveCount` production counters. They also include the `StateCurrentTime` / `AccTimeSinceReset`
+timer values. Thus the sketch only sends commands and reads a status snapshot.
 
 ## Run it
 
-No hardware beyond the ESP32 - the "machine" is simulated in `loop()` (acting states complete after
-a short dwell; a unit is produced each second while executing). Endpoints:
+No hardware other than the ESP32. `loop()` does a simulation of the "machine". Each `Acting` state completes
+after a short time, and the machine makes a unit each second in the Execute state. Endpoints:
 
 ```
 GET /packml            -> live PackTags JSON
@@ -83,9 +84,11 @@ put (e.g. `start` while `Stopped`).
 
 ## Annotated source
 
-The complete sketch is [PackML.ino](PackML.ino). The state engine + service are in
-[src/services/machine_tool/packml/packml.h](../../../src/services/machine_tool/packml/packml.h); the 17-state model, the
-`StateCurrent` numbers, the command set, and the transitions follow ISA-TR88.00.02. Pure codec,
-host-tested (`native_packml`, 16 cases). The real deployment surfaces the same PackTags over OPC UA;
-here they ride the library's HTTP server. Pairs with the [Umati](../Umati/README.md),
-[HaasMdc](../HaasMdc/README.md), and Fanuc FOCAS machine-tool examples.
+The complete sketch is [`PackML.ino`](PackML.ino). The state engine and the service are in
+[`src/services/machine_tool/packml/packml.h`](../../../src/services/machine_tool/packml/packml.h). The model
+of 17 states, the `StateCurrent` numbers, the command set and the transitions obey ISA-TR88.00.02. It is a
+pure codec, and the host test `native_packml` covers it.
+
+A real installation gives the same PackTags over OPC UA. Here they go over the HTTP server of the library.
+Use it with the [Umati](../Umati/README.md), [HaasMdc](../HaasMdc/README.md) and Fanuc FOCAS machine tool
+examples.

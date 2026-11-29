@@ -3,18 +3,18 @@
 //
 // Host tests for the dashboard widget table and its JSON serializers (server/web/dashboard/dashboard.h).
 //
-// Both documents are consumed by a browser, so RFC 8259 governs them and is what the expectations
-// are taken from: sec 4's object grammar, sec 5's array grammar, sec 6's number production (base
-// ten, no leading zeros), and sec 7's rule that a quotation mark, a reverse solidus and the control
-// characters U+0000..U+001F MUST be escaped inside a string.
+// A browser reads both documents. Thus RFC 8259 governs them, and the expectations come from it. They are the sec 4
+// object grammar, the sec 5 array grammar, and the sec 6 number production (base ten, no leading zeros). The last is
+// the sec 7 rule. Inside a string, an encoder MUST escape a quotation mark, a reverse solidus and the control
+// characters U+0000..U+001F.
 //
-// test_a_label_is_escaped_per_rfc8259_section_7 is the load-bearing case. A label and a unit are
-// the application's strings, not this module's, so a quote in one lands straight in the layout
-// document; if it is not escaped the page's JSON.parse throws and the whole dashboard is blank
-// rather than one widget being wrong.
+// The main case is test_a_label_is_escaped_per_rfc8259_section_7. A label and a unit are the application's strings, not
+// this module's. Thus a quote in one lands straight in the layout document. Without an escape, the page's JSON.parse
+// throws. Then the whole dashboard is blank, and not only one widget is wrong.
 
 #include "server/web/dashboard/dashboard.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -30,7 +30,7 @@ static int g_calls;
 
 static void on_control(const char *key, float value)
 {
-    strncpy(g_key, key, sizeof(g_key) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_key), .src = (key), .cap = (sizeof(g_key)));
     g_key[sizeof(g_key) - 1] = '\0';
     g_value = value;
     g_calls++;
@@ -69,8 +69,8 @@ static const char *values(void)
     return buf;
 }
 
-// RFC 8259 sec 5: the layout is one array of widget objects, commas between them and none after the
-// last. sec 6: the scale bounds are decimal numbers, so -40 and 125 are written as they are.
+// RFC 8259 sec 5: the layout is one array of widget objects, commas between them and none after the last. Sec 6: the
+// scale bounds are decimal numbers. Thus the layout writes -40 and 125 as they are.
 void test_layout_is_an_rfc8259_array_of_objects(void)
 {
     TEST_ASSERT_EQUAL_STRING("["
@@ -86,12 +86,12 @@ void test_layout_is_an_rfc8259_array_of_objects(void)
     DashboardV.layout_json_args.cap = (uint32_t)sizeof(buf);
     Dashboard.layout_json(protocore_dashboard_span());
     int32_t n = DashboardV.value;
-    TEST_ASSERT_EQUAL_INT32((int32_t)strlen(buf), n);
+    TEST_ASSERT_EQUAL_INT32((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 }
 
-// RFC 8259 sec 4: the values document is one flat object of key/number members. Every configured
-// widget appears, whether or not the application has fed it, so the page never has to guess whether
-// a missing key means zero or means no reading.
+// RFC 8259 sec 4: the values document is one flat object of key/number members. Every configured widget appears, with
+// or without a value from the application. Thus the page never has to guess whether an absent key means zero or means
+// no reading.
 void test_values_is_an_rfc8259_object_of_every_key(void)
 {
     TEST_ASSERT_EQUAL_STRING("{\"temp\":0,\"up\":0}", values());
@@ -116,8 +116,8 @@ void test_values_is_an_rfc8259_object_of_every_key(void)
     TEST_ASSERT_EQUAL_STRING("{\"temp\":-12.5,\"up\":0.25}", values());
 }
 
-// A reading is addressed by key, so a key the table does not declare is refused rather than landing
-// on a neighbouring widget.
+// A key addresses a reading. Thus the call refuses a key that the table does not declare, and the reading does not land
+// on an adjacent widget.
 void test_a_reading_for_an_undeclared_key_is_refused(void)
 {
     DashboardV.set_args.key = "nosuch";
@@ -135,7 +135,7 @@ void test_a_reading_for_an_undeclared_key_is_refused(void)
     TEST_ASSERT_EQUAL_STRING("{\"temp\":0,\"up\":0}", values());
 }
 
-// Rebinding the table resets every reading, so a value fed against the previous layout cannot show
+// Rebinding the table resets every reading. Thus a value fed against the previous layout cannot show
 // up under the new one.
 void test_rebinding_the_table_clears_the_readings(void)
 {
@@ -149,8 +149,8 @@ void test_rebinding_the_table_clears_the_readings(void)
     TEST_ASSERT_EQUAL_STRING("{\"temp\":0,\"up\":0}", values());
 }
 
-// Every widget style has its own name in the layout, and a style outside the enum is reported as
-// the plain readout rather than as nothing.
+// Every widget style has its own name in the layout. A style outside the enum shows as the plain readout, and not as
+// nothing.
 void test_every_widget_style_has_a_name(void)
 {
     static const protocore_widget ALL[] = {
@@ -172,12 +172,12 @@ void test_every_widget_style_has_a_name(void)
     const char *doc = layout();
     for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++)
     {
-        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(doc, NAMES[i]), NAMES[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX, .other = (NAMES[i]), .other_cap = MMGR_CARCER_MAX)), NAMES[i]);
     }
 }
 
-// RFC 8259 sec 7: a quotation mark and a reverse solidus inside a string MUST be escaped. Both come
-// straight from the application's widget table.
+// RFC 8259 sec 7: an encoder MUST escape a quotation mark and a reverse solidus inside a string. Both come straight
+// from the application's widget table.
 void test_a_label_is_escaped_per_rfc8259_section_7(void)
 {
     static const protocore_widget QUOTED[] = {
@@ -188,17 +188,17 @@ void test_a_label_is_escaped_per_rfc8259_section_7(void)
     Dashboard.configure(protocore_dashboard_span());
 
     const char *doc = layout();
-    TEST_ASSERT_NOT_NULL(strstr(doc, "\"label\":\"say \\\"hi\\\"\""));
-    TEST_ASSERT_NOT_NULL(strstr(doc, "\"key\":\"back\\\\slash\""));
-    TEST_ASSERT_NOT_NULL(strstr(doc, "\"unit\":\"\\\"\""));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX, .other = ("\"label\":\"say \\\"hi\\\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX, .other = ("\"key\":\"back\\\\slash\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX, .other = ("\"unit\":\"\\\"\""), .other_cap = MMGR_CARCER_MAX)));
 
-    // The same key reaches the values document, and is escaped there too.
-    TEST_ASSERT_NOT_NULL(strstr(values(), "\"back\\\\slash\":0"));
+    // The same key reaches the values document, and has an escape there too.
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (values()), .cap = MMGR_CARCER_MAX, .other = ("\"back\\\\slash\":0"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// RFC 8259 sec 7 names the control characters U+0000 through U+001F alongside the quote and the
-// reverse solidus as characters that MUST be escaped, so none of them may appear raw in the
-// document. Whether the escape is the two-character form or \u00XX is the encoder's choice.
+// RFC 8259 sec 7 names the control characters U+0000 through U+001F, with the quote and the reverse solidus. An encoder
+// MUST escape all of them. Thus none of them may appear raw in the document. The encoder chooses the two-character form
+// or \u00XX.
 void test_a_control_character_in_a_label_is_escaped(void)
 {
     static const protocore_widget CTRL[] = {
@@ -216,7 +216,7 @@ void test_a_control_character_in_a_label_is_escaped(void)
 }
 
 // A control message names one key and one number. The parser reports both, and it matches the
-// message's own quoted "k" / "v" rather than any occurrence of those letters inside a key.
+// message's own quoted "k" / "v" and not any occurrence of those letters inside a key.
 void test_a_control_message_yields_its_key_and_value(void)
 {
     char key[32];
@@ -231,7 +231,7 @@ void test_a_control_message_yields_its_key_and_value(void)
     TEST_ASSERT_EQUAL_STRING("temp", key);
     TEST_ASSERT_EQUAL_FLOAT(42.5f, v);
 
-    // A key beginning with the letters the parser searches for is not mistaken for them.
+    // A key that begins with the letters that the parser searches for does not match them.
     DashboardV.parse_control_args.msg = "{\"k\":\"volts\",\"v\":-3.25}";
     DashboardV.parse_control_args.key_out = key;
     DashboardV.parse_control_args.key_cap = sizeof(key);
@@ -241,7 +241,7 @@ void test_a_control_message_yields_its_key_and_value(void)
     TEST_ASSERT_EQUAL_STRING("volts", key);
     TEST_ASSERT_EQUAL_FLOAT(-3.25f, v);
 
-    // Whitespace around the separators is skipped.
+    // The parser skips whitespace around the separators.
     DashboardV.parse_control_args.msg = "{\"k\" : \"led\", \"v\" : 1}";
     DashboardV.parse_control_args.key_out = key;
     DashboardV.parse_control_args.key_cap = sizeof(key);
@@ -262,8 +262,8 @@ void test_a_control_message_yields_its_key_and_value(void)
     TEST_ASSERT_EQUAL_FLOAT(7.0f, v);
 }
 
-// A message missing either member, carrying no number, or with an unterminated key is refused: a
-// control that reached a device with a guessed value would move real hardware.
+// The parser refuses a message without either member, without a number, or with an unterminated key. A control that
+// reached a device with a guessed value would move real hardware.
 void test_a_malformed_control_message_is_refused(void)
 {
     char key[32];
@@ -306,7 +306,7 @@ void test_a_malformed_control_message_is_refused(void)
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
 
-    // A key longer than the destination is refused rather than silently shortened into another key.
+    // The parser refuses a key longer than the destination, and does not silently shorten it into another key.
     char small[4];
     DashboardV.parse_control_args.msg = "{\"k\":\"toolong\",\"v\":1}";
     DashboardV.parse_control_args.key_out = small;
@@ -367,8 +367,8 @@ void test_dispatch_reaches_the_registered_callback(void)
     TEST_ASSERT_EQUAL_INT(1, g_calls);
 }
 
-// A table larger than the compile-time widget limit is clamped to it rather than serialized past
-// the value array it is indexed against.
+// The call clamps a table larger than the compile-time widget limit to that limit. It does not serialize past the value
+// array that gives its indexes.
 void test_a_table_past_the_widget_limit_is_clamped(void)
 {
     static protocore_widget many[PROTOCORE_DASHBOARD_MAX_WIDGETS + 4];
@@ -389,7 +389,7 @@ void test_a_table_past_the_widget_limit_is_clamped(void)
     DashboardV.configure_args.count = (uint8_t)(sizeof(many) / sizeof(many[0]));
     Dashboard.configure(protocore_dashboard_span());
 
-    // One member per widget means one colon per widget, so counting them counts the widgets.
+    // One member per widget means one colon per widget. Thus counting them counts the widgets.
     const char *doc = values();
     int colons = 0;
     for (const char *p = doc; *p; p++)
@@ -443,9 +443,9 @@ void test_serializing_with_nothing_to_serialize_is_refused(void)
     TEST_ASSERT_FALSE(DashboardV.ok);
 }
 
-// A buffer too small for the whole document reports 0 and is left empty: half an array is not
-// JSON, and a caller that measures the buffer instead of reading the count would ship the fragment
-// to the page, which fails to parse it rather than rendering a short dashboard.
+// A buffer too small for the whole document reports 0 and stays empty. Half an array is not JSON. A caller can measure
+// the buffer and not read the count. That caller ships the fragment to the page, and the page fails to parse it. It
+// does not render a short dashboard.
 void test_a_short_buffer_fails_closed(void)
 {
     char full[512];
@@ -467,7 +467,7 @@ void test_a_short_buffer_fails_closed(void)
     Dashboard.layout_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(n, DashboardV.value);
 
-    // Room for the opening bracket but not the first widget, so the failure lands mid-document.
+    // Room for the opening bracket but not the first widget. Thus the failure lands mid-document.
     char tiny[4];
     DashboardV.layout_json_args.out = tiny;
     DashboardV.layout_json_args.cap = sizeof(tiny);

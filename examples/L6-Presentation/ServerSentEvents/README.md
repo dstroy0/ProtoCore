@@ -4,34 +4,34 @@
 
 ## What this example teaches
 
-Server-Sent Events is the simplest way to push data to a browser: a long-lived
-`text/event-stream` response over which the server emits named events whenever it
-likes. This example registers an SSE endpoint, greets each subscriber, and
-broadcasts a counter to all of them once a second.
+Server-Sent Events is the simplest way to push data to a browser. It is a `text/event-stream` response with
+a long life, and the server sends named events over it when it wants. This example registers an SSE
+endpoint, sends a first message to each subscriber, and broadcasts a counter to all of them once each
+second.
 
-**Registering the endpoint + greeting one subscriber.** `on_sse(path, cb)` makes
-`/events` an SSE endpoint; the connect callback fires per new subscriber, where
-`protocore_sse_send()` pushes to just that client:
+**Register the endpoint, and send to one subscriber.** `on_sse(path, cb)` makes `/events` an SSE endpoint.
+The connect callback runs for each new subscriber, and there `protocore_sse_send()` pushes to only that
+client:
 
 ```cpp
 void protocore_sse_connect(uint8_t protocore_sse_id) {
-    server.protocore_sse_send(protocore_sse_id, "subscribed", "tick");   // (data, event-name) to this subscriber
+    protocore_sse_send(protocore_sse_id, "subscribed", "tick");   // (data, event-name) to this subscriber
 }
-server.on_sse("/events", protocore_sse_connect);
+on_sse("/events", protocore_sse_connect);
 ```
 
-**Broadcasting to everyone.** From `loop()`, `protocore_sse_broadcast(path, data, event)`
+**Broadcast to all.** From `loop()`, `protocore_sse_broadcast(path, data, event)`
 sends to every subscriber of that endpoint - here a counter every second:
 
 ```cpp
 char buf[24]; snprintf(buf, sizeof(buf), "%lu", n++);
-server.protocore_sse_broadcast("/events", buf, "tick");
+protocore_sse_broadcast("/events", buf, "tick");
 ```
 
-The third argument names the event, so the browser listens with
-`source.addEventListener('tick', ...)`. Each subscriber occupies one connection
-slot for the life of the stream (capped at `MAX_SSE_CONNS`). The test page at `/`
-opens an `EventSource` and appends each tick.
+The third argument names the event. Thus the browser listens with
+`source.addEventListener('tick', ...)`. Each subscriber uses one connection
+slot for the life of the stream (with the limit `MAX_SSE_CONNS`). The test page at `/` opens an
+`EventSource`, and adds each tick to the page.
 
 For SSE over TLS, see [SecureWebSocket](../SecureWebSocket); for full
 bidirectional messaging, see [WebSocket](../WebSocket).
@@ -48,12 +48,23 @@ Flash, then browse to `http://<ip>/` and watch the counter stream in.
 
 ## Annotated source
 
-The complete sketch ([ServerSentEvents.ino](ServerSentEvents.ino)),
-reproduced verbatim with added explanatory comments:
+The complete sketch ([`ServerSentEvents.ino`](ServerSentEvents.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file ServerSentEvents.ino
+ * @brief Server-Sent Events (text/event-stream) push via on_sse() + protocore_sse_broadcast().
+ *
+ * Subscribes browsers at /events; the loop pushes a counter to every subscriber
+ * once a second with protocore_sse_broadcast(). A test page at / shows the live stream.
+ *
+ * Flash, open Serial @ 115200 for the IP, then browse to http://<ip>/.
+ */
+
+#define PROTOCORE_ENABLE_SSE 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
@@ -61,17 +72,14 @@ reproduced verbatim with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
-// Test page: open an EventSource and append every "tick" event's data.
 static const char PAGE[] = "<!doctype html><meta charset=utf-8><title>SSE</title><pre id=o></pre><script>"
                            "var s=new EventSource('/events');"
                            "s.addEventListener('tick',function(e){o.textContent+=e.data+'\\n'})</script>";
 
-// Fires once per new subscriber; greet just this client.
 void protocore_sse_connect(uint8_t protocore_sse_id)
 {
-    server.protocore_sse_send(protocore_sse_id, "subscribed", "tick"); // (data, event name)
+    protocore_sse_send(protocore_sse_id, "subscribed", "tick", NULL);
 }
 
 void setup()
@@ -87,19 +95,18 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/html", PAGE); });
-    server.on_sse("/events", protocore_sse_connect); // register the SSE endpoint
-    server.begin(80);
+    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
+    on_sse("/events", protocore_sse_connect);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 
-    // Push a counter to every /events subscriber once a second.
     static unsigned long last = 0;
     static unsigned long n = 0;
     if (millis() - last >= 1000)
@@ -107,7 +114,7 @@ void loop()
         last = millis();
         char buf[24];
         snprintf(buf, sizeof(buf), "%lu", n++);
-        server.protocore_sse_broadcast("/events", buf, "tick"); // (path, data, event name)
+        protocore_sse_broadcast("/events", buf, "tick", NULL);
     }
 }
 ```

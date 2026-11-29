@@ -6,7 +6,7 @@
 #if PROTOCORE_ENABLE_IFACE_BRIDGE
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "server/net/iface_bridge/iface_bridge/iface_bridge.h"
 #include "shared/ip/ip.h"
 
@@ -19,17 +19,17 @@ typedef struct
     uint8_t count;
 } BridgeCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define IFACE_BRIDGE_OFF_CTX 0u
 static_assert(IFACE_BRIDGE_OFF_CTX + sizeof(BridgeCtx) <= PROTOCORE_IFACE_BRIDGE_BORROW,
               "PROTOCORE_IFACE_BRIDGE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     IFACE_BRIDGE_OFF_CTX % _Alignof(BridgeCtx) == 0,
     "IFACE_BRIDGE_OFF_CTX is not a multiple of alignof(BridgeCtx) - IFACE_BRIDGE_CTX() would return a misaligned "
@@ -41,7 +41,7 @@ static_assert(
         const uint8_t *: (const BridgeCtx *)(const void *)((w) + IFACE_BRIDGE_OFF_CTX),                                \
         default: (BridgeCtx *)(void *)((w) + IFACE_BRIDGE_OFF_CTX))
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 void protocore_iface_bridge_find(uint8_t *work);
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -54,12 +54,17 @@ typedef struct
 } IfaceBridgeOwnCtx;
 static IfaceBridgeOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(iface_bridge_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_IFACE_BRIDGE_BORROW));
+LocusCarcerum(iface_bridge_span_site, MMGR_MAXIMUM_SECURITY(iface_bridge_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_iface_bridge_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_IFACE_BRIDGE_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&iface_bridge_span_site.iface_bridge_span_cells,
+                                                              PROTOCORE_IFACE_BRIDGE_BORROW);
     }
     return s_own.span;
 }

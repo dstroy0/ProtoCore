@@ -1,10 +1,10 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// transport/phase_machine.c: the order RFC 4253 puts its messages in, as the one place that decides
-// what a slot will accept next. sec 4.2 identification, sec 7.1 negotiation, sec 8 exchange,
-// sec 7.3 NEWKEYS, sec 10 service request, RFC 4252 authentication, and sec 9 re-exchange - which
-// runs the same sequence again without disturbing what sits above it.
+// The file transport/phase_machine.c: the order of the RFC 4253 messages. It is the only location that decides what a
+// connection accepts next. Sec 4.2 identification, sec 7.1 negotiation, sec 8 exchange, sec 7.3 NEWKEYS, and sec 10
+// service request. Then RFC 4252 authentication, and sec 9 re-exchange, which runs the same sequence again, and does
+// not change the layers above it.
 
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h"
@@ -26,9 +26,9 @@ void tearDown(void)
 {
 }
 
-// An exchange is running from the moment the slot opens (ssh_transport_init) and stops when NEWKEYS
-// crosses. That flag lives in the session, not in this machine, and ssh_phase_admits_rekey reads
-// both - so these two mirror what the transport does either side of the phase advance.
+// An exchange runs from the open of the connection (ssh_transport_init), and stops when NEWKEYS crosses. That flag
+// lives in the session, and not in this machine. ssh_phase_admits_rekey reads both. Thus these two do what the
+// transport does on each side of the phase advance.
 static void begin_exchange(void)
 {
     ssh_sess[0].kex_active = EMBED_TRUE;
@@ -40,8 +40,8 @@ static void newkeys_crossed(void)
     PhaseMachine.newkeys_done(phase_machine_work);
 }
 
-// Drive a slot to the point where authentication completed, which is where sec 9 says a
-// re-exchange must leave the connection undisturbed.
+// Drive a connection to the point where authentication completed. There, sec 9 says that a re-exchange must not change
+// the connection.
 static void run_to_open(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
@@ -61,8 +61,8 @@ static void run_to_open(void)
 // the sequence, in the order the sections come
 // ---------------------------------------------------------------------------
 
-// sec 4.2: the identification string is exchanged "before" anything else, so a fresh slot is
-// waiting for it and for nothing else.
+// Sec 4.2: the two sides exchange the identification string "before" all other data. Thus a fresh connection waits only
+// for it.
 void test_sec4_2_a_reset_slot_awaits_the_identification_string(void)
 {
     PhaseMachineV.is_args.i = 0;
@@ -89,8 +89,7 @@ void test_sec4_2_a_reset_slot_awaits_the_identification_string(void)
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
 }
 
-// sec 7.1: "Key exchange begins by each side sending... SSH_MSG_KEXINIT", which is what the
-// identification string being whole opens the door to.
+// Sec 7.1: key exchange begins when each side sends SSH_MSG_KEXINIT. A whole identification string permits that step.
 void test_sec7_1_identification_opens_negotiation(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
@@ -107,7 +106,7 @@ void test_sec7_1_identification_opens_negotiation(void)
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
 }
 
-// sec 8: the exchange's own messages follow negotiation, not precede it.
+// Sec 8: the own messages of the exchange follow negotiation, and do not come before it.
 void test_sec8_negotiation_opens_the_exchange(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
@@ -126,7 +125,7 @@ void test_sec8_negotiation_opens_the_exchange(void)
     TEST_ASSERT_FALSE(PhaseMachineV.ok); // an exchange is already running (sec 9)
 }
 
-// sec 7.3: "Key exchange ends by each side sending an SSH_MSG_NEWKEYS message."
+// Sec 7.3: key exchange ends when each side sends an SSH_MSG_NEWKEYS message.
 void test_sec7_3_the_exchange_ends_at_newkeys(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
@@ -147,8 +146,8 @@ void test_sec7_3_the_exchange_ends_at_newkeys(void)
     TEST_ASSERT_FALSE(PhaseMachineV.ok); // not until NEWKEYS crosses
 }
 
-// sec 10: "the client sends a service request once a secure transport layer connection has been
-// established" - so it is admitted after NEWKEYS and not before.
+// Sec 10: the client sends a service request when a secure transport layer connection exists. Thus the machine accepts
+// it after NEWKEYS, and not before.
 void test_sec10_newkeys_opens_the_service_request(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
@@ -200,7 +199,7 @@ void test_rfc4252_service_opens_authentication(void)
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
 }
 
-// RFC 4254 runs over the authentication protocol, so the connection protocol opens only after it.
+// RFC 4254 runs over the authentication protocol. Thus the connection protocol opens only after it.
 void test_rfc4254_authentication_opens_the_connection_protocol(void)
 {
     run_to_open();
@@ -220,8 +219,8 @@ void test_rfc4254_authentication_opens_the_connection_protocol(void)
 // sec 9  Key Re-Exchange
 // ---------------------------------------------------------------------------
 
-// "Key re-exchange is started by sending an SSH_MSG_KEXINIT packet when not already doing a key
-// exchange." An open connection is not, so one may start.
+// A side starts key re-exchange when it sends an SSH_MSG_KEXINIT packet, if no key exchange is in progress. An open
+// connection has none in progress. Thus one can start.
 void test_sec9_an_open_connection_admits_a_re_exchange(void)
 {
     run_to_open();
@@ -233,8 +232,7 @@ void test_sec9_an_open_connection_admits_a_re_exchange(void)
     TEST_ASSERT_TRUE(PhaseMachineV.ok);
 }
 
-// "when not already doing a key exchange" - one is running from KEXINIT through NEWKEYS, and a
-// second cannot start inside it.
+// "If no key exchange is in progress": one runs from KEXINIT through NEWKEYS, and a second cannot start inside it.
 void test_sec9_no_second_exchange_while_one_runs(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
@@ -262,7 +260,7 @@ void test_sec9_no_re_exchange_before_identification(void)
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
 }
 
-// "Re-exchange is processed identically to the initial key exchange" - it runs the same sequence.
+// The machine processes a re-exchange the same as the initial key exchange, and runs the same sequence.
 void test_sec9_re_exchange_runs_the_same_sequence(void)
 {
     run_to_open();
@@ -286,8 +284,8 @@ void test_sec9_re_exchange_runs_the_same_sequence(void)
     TEST_ASSERT_TRUE(PhaseMachineV.ok);
 }
 
-// "key exchange does not affect the protocols that lie above the SSH transport layer." A
-// re-exchange from OPEN ends back at OPEN, not at the service request.
+// Key exchange does not affect the protocols above the SSH transport layer. A re-exchange from OPEN ends back at OPEN,
+// and not at the service request.
 void test_sec9_re_exchange_from_open_returns_to_open(void)
 {
     run_to_open();
@@ -308,8 +306,8 @@ void test_sec9_re_exchange_from_open_returns_to_open(void)
     TEST_ASSERT_TRUE(PhaseMachineV.ok);
 }
 
-// The same rule mid-authentication: a re-exchange begun while a userauth request is in flight puts
-// the connection back into authentication, not back to the service request it already answered.
+// The same rule in the middle of authentication. A re-exchange that starts while a userauth request is in flight puts
+// the connection back into authentication. It does not go back to the service request that it already answered.
 void test_sec9_re_exchange_mid_authentication_returns_to_authentication(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
@@ -393,7 +391,7 @@ void test_sec9_authentication_survives_a_re_exchange(void)
 }
 
 // ---------------------------------------------------------------------------
-// sec 7.1  answering a KEXINIT
+// sec 7.1  the answer to a KEXINIT
 // ---------------------------------------------------------------------------
 // "a party MUST respond with its own SSH_MSG_KEXINIT message, except when the received
 // SSH_MSG_KEXINIT already was a reply."
@@ -411,7 +409,7 @@ void test_sec7_1_a_kexinit_that_was_a_reply_is_not_answered(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
     PhaseMachine.ident_done(phase_machine_work);
-    ssh_sess[0].kexinit_sent = EMBED_TRUE; // ours is already out, so the peer's is the reply
+    ssh_sess[0].kexinit_sent = EMBED_TRUE; // ours is already out. Thus the peer's is the reply
     PhaseMachineV.kexinit_needs_reply_args.i = 0;
     PhaseMachine.kexinit_needs_reply(phase_machine_work);
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
@@ -421,9 +419,9 @@ void test_sec7_1_a_kexinit_that_was_a_reply_is_not_answered(void)
 // reset, and the pool's edge
 // ---------------------------------------------------------------------------
 
-// sec 4.2 again: a reset puts the sequence back at the identification string. It moves the phase
-// and nothing else - whether the slot is still authenticated belongs to the session the transport
-// zeroes when it hands the slot out, not to this machine.
+// Sec 4.2 again: a reset puts the sequence back at the identification string. It moves only the phase. The session
+// holds the authentication state of the connection, and the transport zeroes the session when it gives the connection
+// out. This machine does not hold it.
 void test_reset_returns_to_the_identification_string(void)
 {
     run_to_open();
@@ -444,8 +442,8 @@ void test_reset_returns_to_the_identification_string(void)
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
 }
 
-// A reset also drops whatever a re-exchange would have resumed into: the first exchange on a fresh
-// slot ends at the sec 10 service request, not at a phase the previous connection reached.
+// A reset also drops the phase that a re-exchange returns to. The first exchange on a fresh connection ends at the sec
+// 10 service request. It does not end at a phase that the previous connection got to.
 void test_reset_resumes_a_first_exchange_at_the_service_request(void)
 {
     run_to_open();
@@ -464,7 +462,7 @@ void test_reset_resumes_a_first_exchange_at_the_service_request(void)
     TEST_ASSERT_TRUE(PhaseMachineV.ok);
 }
 
-// Every query answers false for a slot outside the pool rather than reading past it.
+// Every query answers false for a connection index outside the pool, and does not read past the pool.
 void test_slot_past_the_pool_admits_nothing(void)
 {
     const uint8_t bad = MAX_SSH_CONNS;
@@ -504,7 +502,7 @@ void test_slot_past_the_pool_admits_nothing(void)
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
 }
 
-// Advancing a slot outside the pool touches nothing inside it.
+// An advance of a connection index outside the pool touches nothing inside it.
 void test_advancing_a_bad_slot_is_inert(void)
 {
     run_to_open();
@@ -531,7 +529,7 @@ void test_advancing_a_bad_slot_is_inert(void)
     TEST_ASSERT_TRUE(PhaseMachineV.ok);
 }
 
-// The phases are held per slot, so one connection's progress is not another's.
+// Each connection keeps its own phase. Thus the progress of one connection is not the progress of another.
 void test_phases_are_per_slot(void)
 {
     if (MAX_SSH_CONNS < 2)

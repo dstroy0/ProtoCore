@@ -26,13 +26,15 @@
  * also see. The `#define` below documents intent, but for PlatformIO you must
  * enable it for the whole build, e.g. in platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_COAP=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.) A define in the
- * sketch alone does not reach the separately-compiled library .cpp.
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.) A define in the
+ * sketch alone does not reach the separately compiled library .cpp.
  */
 
 #define PROTOCORE_ENABLE_COAP 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/iot/coap/coap/coap.h"
 
@@ -49,8 +51,7 @@ static int g_led_state = 0;
 static void coap_info(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    int n = snprintf((char *)resp->payload, resp->payload_cap, "{\"uptime_ms\":%lu,\"free_heap\":%u}",
-                     (unsigned long)millis(), (unsigned)ESP.getFreeHeap());
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (size_t)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
     if (n < 0)
     {
         n = 0;
@@ -88,7 +89,7 @@ static void coap_hello(const CoapRequest *req, CoapResponse *resp)
     {
         n = resp->payload_cap;
     }
-    memcpy(resp->payload, msg, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = (msg), .bytes = (n));
     resp->payload_len = n;
     resp->content_format = COAP_CF_TEXT;
     resp->code = (uint8_t)COAP_RSP_CONTENT;

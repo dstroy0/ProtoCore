@@ -2,7 +2,7 @@
 
     uatree.py <root BrowseName> <depth> <NodeSet2.xml> [more.xml ...]
 
-Instance-of and subtype-of are followed, so what prints is what a client browsing that node actually
+Instance-of and subtype-of are followed. Thus what prints is what a client browsing that node actually
 sees, not just what the one file spelled out under it. Each line is the reference, the BrowseName,
 the NodeClass and the TypeDefinition - the four things a ReferenceDescription carries and the four a
 hand-built model has to match.

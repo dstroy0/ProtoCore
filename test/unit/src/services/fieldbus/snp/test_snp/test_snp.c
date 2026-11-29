@@ -12,11 +12,11 @@
 // and the rotate that a plain sum or a plain XOR would both get wrong.
 //
 // SNP_ENQ / SNP_ACK / SNP_NAK / SNP_SOH / SNP_EOT are checked against Table 7-1 of the same manual.
-// The [control][length][data][BCC] framing itself is this library's own carrier rather than a form
-// GFK-0582D publishes, so those cases are category-3 properties: round trip, fail-closed refusal.
+// The [control][length][data][BCC] framing itself is this library's own carrier and not a form
+// GFK-0582D publishes. Thus those cases are category-3 properties: round trip, fail-closed refusal.
 
 #include "services/fieldbus/snp/snp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -30,6 +30,8 @@ void tearDown(void)
 }
 
 // GFK-0582D p. 7-73, "Explanation of X-Attach Command", byte by byte:
+//
+// ```
 //   1     1B                        start of message
 //   2     58                        SNP-X command 'X'
 //   3-10  41 42 43 44 45 46 00 00   SNP ID of the target slave
@@ -38,6 +40,8 @@ void tearDown(void)
 //   19    17                        end of block
 //   20-23 00 00 00 00               not used
 //   24    B2                        "Computed Block Check Code for this example"
+// ```
+//
 // and p. 7-74 prints the broadcast form (SNP ID FF x8) inline as "17 00 00 00 00 79".
 void test_published_x_attach_block_check_codes(void)
 {
@@ -77,9 +81,12 @@ void test_rotate_wraps_the_top_bit_into_the_bottom(void)
     TEST_ASSERT_EQUAL_HEX8(0x01, SnpV.value);
 
     // 'A' 'B' 'C', stepped through the same algorithm:
+    //
+    // ```
     //   0x00 ^ 0x41 = 0x41, rot -> 0x82
     //   0x82 ^ 0x42 = 0xC0, rot -> 0x81
     //   0x81 ^ 0x43 = 0xC2, rot -> 0x85
+    // ```
     static const uint8_t ABC[] = {0x41, 0x42, 0x43};
     SnpV.bcc_args.bytes = ABC;
     SnpV.bcc_args.len = sizeof(ABC);
@@ -87,7 +94,7 @@ void test_rotate_wraps_the_top_bit_into_the_bottom(void)
     TEST_ASSERT_EQUAL_HEX8(0x85, SnpV.value);
 }
 
-// The seed is zero, so an empty range checks to zero.
+// The seed is zero. Thus an empty range checks to zero.
 void test_empty_range_is_the_seed(void)
 {
     SnpV.bcc_args.bytes = NULL;
@@ -102,7 +109,7 @@ void test_byte_order_changes_the_code(void)
 {
     static const uint8_t A[] = {0x01, 0x02, 0x04};
     static const uint8_t B[] = {0x04, 0x02, 0x01};
-    // One result member, so the first code is taken into a local before the second call lands.
+    // One result member. Thus the first code is taken into a local before the second call lands.
     SnpV.bcc_args.bytes = A;
     SnpV.bcc_args.len = sizeof(A);
     Snp.bcc(snp_work);
@@ -187,7 +194,7 @@ void test_round_trip(void)
     }
 }
 
-// A single bit flipped anywhere in the frame is caught: the parse fails rather than delivering the
+// A single bit flipped anywhere in the frame is caught: the parse fails and not delivering the
 // corrupted payload. Walked over every byte and every bit of a short frame.
 void test_any_single_bit_flip_is_refused(void)
 {
@@ -206,7 +213,7 @@ void test_any_single_bit_flip_is_refused(void)
         {
             uint8_t bad[16];
             SnpFrame f;
-            memcpy(bad, good, n);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
             bad[i] ^= (uint8_t)(1u << bit);
             if (i == 1)
             {
@@ -221,8 +228,8 @@ void test_any_single_bit_flip_is_refused(void)
     }
 }
 
-// The length byte is what the parser trusts for the frame's extent, so a frame shorter than that
-// length declares is refused rather than read past its end.
+// The length byte is what the parser trusts for the frame's extent. Thus a frame shorter than that
+// length declares is refused and not read past its end.
 void test_truncation_is_refused(void)
 {
     static const uint8_t DATA[] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -274,14 +281,14 @@ void test_trailing_bytes_are_ignored(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(DATA), f.data_len);
 }
 
-// The builder refuses rather than truncating: one byte short of the exact need reports 0, and a
+// The builder refuses and not truncating: one byte short of the exact need reports 0, and a
 // payload longer than the 8-bit length field can name is refused outright.
 void test_builder_refuses_bad_arguments(void)
 {
     static const uint8_t DATA[] = {1, 2, 3};
     uint8_t out[16];
     uint8_t big[300];
-    memset(big, 0, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0), .bytes = (sizeof(big)));
 
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;

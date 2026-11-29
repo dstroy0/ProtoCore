@@ -14,11 +14,11 @@ EMBED_BEGIN_DECLS
  * @brief In-place multipart/form-data parser (RFC 7578).
  *
  * Parses the body already stored in `HttpReq::body[]`.  The parser modifies
- * the body buffer in-place by inserting null terminators, so `part->data`
+ * the body buffer in-place by inserting null terminators. Thus `part->data`
  * pointers are valid only while the `HttpReq` lives (before `http_reset()`).
  *
  * The scan is length-bounded over `HttpReq::body_len` and matches the full
- * `\r\n--boundary` delimiter (RFC 2046), so a **binary** part is safe: embedded
+ * `\r\n--boundary` delimiter (RFC 2046). Thus a **binary** part is safe: embedded
  * NUL bytes and even the raw boundary string inside the payload do not truncate it
  * (only the true `CRLF--boundary` delimiter ends a part). Read a binary part via
  * `part->data` + `part->data_len` (the in-place NUL terminator is a convenience for
@@ -31,17 +31,16 @@ EMBED_BEGIN_DECLS
  * other parameters are ignored.
  * - Boundary value must be ≤ `MAX_BOUNDARY_LEN` bytes (RFC 2046 cap: 70).
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_MULTIPART_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /**
  * @brief One parsed part from a multipart body.
@@ -67,7 +66,7 @@ typedef struct
     int part_count;                           ///< Number of valid entries in parts[].
 } MultipartBody;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*parse)(const uint8_t *, HttpReq *, MultipartBody *);
@@ -77,7 +76,7 @@ PROTOCORE_NS_LAYOUT(MultipartNs, parse, get_field);
 
 /**
  * @brief Scan req's body as multipart/form-data, reading the boundary from.
- * @param work PROTOCORE_MULTIPART_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MULTIPART_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Req
  * @param mp Mp
  * @return EMBED_TRUE on success.
@@ -85,7 +84,7 @@ PROTOCORE_NS_LAYOUT(MultipartNs, parse, get_field);
 embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, MultipartBody *mp);
 /**
  * @brief The data pointer of the first part whose name matches field, or.
- * @param work PROTOCORE_MULTIPART_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MULTIPART_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mp Mp
  * @param field Field
  * @return The const char *.

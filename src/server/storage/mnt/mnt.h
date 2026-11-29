@@ -43,7 +43,7 @@ EMBED_BEGIN_DECLS
  * @brief Open modes.
  *
  * PROTOCORE_MNT_RDWR is the only one that admits a seek before a write. Under PROTOCORE_MNT_APPEND a write lands
- * at end-of-file whatever the position says, which is what O_APPEND means on a real filesystem, so a
+ * at end-of-file whatever the position says, which is what O_APPEND means on a real filesystem. Thus a
  * caller that overwrites in place has to ask for RDWR and a backend that cannot offer it answers -1.
  */
 EMBED_ENUM_BYTE(protocore_mnt_mode,
@@ -59,7 +59,7 @@ EMBED_ENUM_BYTE(protocore_mnt_mode,
  * The name is deliberately absent. A name buffer welded into this struct would set one length for
  * every consumer, and the consumers do not agree: the SFTP codec sizes its entry scratch from what
  * one NAME response must hold, WebDAV from an href, the RAM backend from its own file table. Each
- * translation unit derives the length it needs and passes a buffer, so this type stays the four
+ * translation unit derives the length it needs and passes a buffer. Thus this type stays the four
  * facts and carries no policy.
  *
  * Stat and readdir share it because they answer the same question about the same directory record
@@ -79,7 +79,7 @@ typedef struct
  * Implement this to add a store; the built-in RAM disk publishes one through
  * @ref MntRamNs::backend (server/storage/mnt_ram).
  *
- * Every call here is one node. mnt is blind - it does not know what a path means, so it cannot know
+ * Every call here is one node. mnt is blind - it does not know what a path means. Thus it cannot know
  * what a subtree is, and nothing here takes one. A whole-tree operation is composed from these by
  * the accessor (server/storage/filesystem.h), which is the seam that does know.
  */
@@ -106,17 +106,17 @@ typedef struct protocore_mnt_backend
      *
      * This is the durability barrier, and it is the one call here whose absence is not the same as
      * failure: a log that orders its writes around a barrier is only power-loss-safe if the barrier
-     * is real, so a backend that cannot make the promise says so with NULL and the caller refuses to
-     * mount rather than running as though it had one. Returning true without doing anything would
+     * is real. Thus a backend that cannot make the promise says so with NULL and the caller refuses to
+     * mount and not running as though it had one. Returning true without doing anything would
      * make an unsafe store indistinguishable from a safe one.
      */
     embed_bool (*sync)(int handle);
 } protocore_mnt_backend;
 
 // Everything above and the two calls below are the HAL: the shape of a store, and which one is
-// mounted. All declarations plus one pointer, so a feature that reads through the seam pays nothing
+// mounted. All declarations plus one pointer. Thus a feature that reads through the seam pays nothing
 // and never has to enable a service just to name a type. The seam fails closed when nothing is
-// mounted, which is the honest answer rather than an error.
+// mounted, which is the honest answer and not an error.
 /** @brief Mount the active backend (call once at setup; NULL unmounts). */
 /** @brief The id a route carries when it serves no mount point. */
 #define PROTOCORE_MNT_NONE 0xFFu
@@ -178,8 +178,8 @@ typedef struct
     void (*const active)(const uint8_t *work);
 } MntNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in MntV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in MntV, or a region of the borrow at a fixed offset.
 void protocore_mnt_point_add(const uint8_t *work);
 void protocore_mnt_point_of(const uint8_t *work);
 void protocore_mnt_root_of(const uint8_t *work);
@@ -187,10 +187,10 @@ void protocore_mnt_reset(const uint8_t *work);
 void protocore_mnt_mount(const uint8_t *work);
 void protocore_mnt_active(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Mnt.point_add(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Mnt.point_add(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const MntNs Mnt __attribute__((unused)) = {
     .point_add = protocore_mnt_point_add,
     .point_of = protocore_mnt_point_of,

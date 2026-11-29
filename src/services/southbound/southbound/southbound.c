@@ -11,7 +11,7 @@
 #if PROTOCORE_ENABLE_SOUTHBOUND
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.eq: the driver registry name lookup
-#include "server/core/worker/worker.h"           // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h"           // The cellblock that holds the state of this module.
 #include "services/southbound/southbound/southbound.h"
 
 EMBED_BEGIN_DECLS
@@ -23,7 +23,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The whole registry: the bounded driver table and its count.
  *
- * All of it BSS, so a registration costs no heap.
+ * All of it BSS. Thus a registration costs no heap.
  */
 struct SouthboundStorage
 {
@@ -32,7 +32,7 @@ struct SouthboundStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SOUTHBOUND_OFF_CTX 0u
 static_assert(SOUTHBOUND_OFF_CTX + sizeof(struct SouthboundStorage) <= PROTOCORE_SOUTHBOUND_BORROW,
@@ -55,12 +55,17 @@ typedef struct
 } SouthboundOwnCtx;
 static SouthboundOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(southbound_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SOUTHBOUND_BORROW));
+LocusCarcerum(southbound_span_site, MMGR_MINIMUM_SECURITY(southbound_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_southbound_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_SOUTHBOUND_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&southbound_span_site.southbound_span_cells,
+                                                             PROTOCORE_SOUTHBOUND_BORROW);
     }
     return s_own.span;
 }
@@ -71,7 +76,7 @@ uint8_t *protocore_southbound_span(void)
 // null for i < count, because add() only ever stores a drv already proven non-null (its own !drv
 // check) in the same statement that increments count, and clear() resets the whole array and count
 // together - no public-API path leaves a live index holding a null pointer. The second arm
-// (drivers[i]->name) is NOT similarly guaranteed: the registry stores a *borrowed* pointer, so a
+// (drivers[i]->name) is NOT similarly guaranteed: the registry stores a *borrowed* pointer. Thus a
 // caller can null out a registered driver's name field after registration (see
 // test_find_skips_driver_mutated_name_null) - that guard is live, tested defensive code, not dead
 // code; the exclusion below covers only the first arm's genuinely dead branch.
@@ -219,7 +224,7 @@ void protocore_southbound_write_block(uint8_t *work)
     SouthboundV.i32 = d->write_block(d->ctx, SouthboundV.block.first, SouthboundV.block.in, SouthboundV.block.n);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SouthboundVars SouthboundV;
 

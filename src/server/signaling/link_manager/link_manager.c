@@ -84,7 +84,7 @@ void protocore_link_set(const uint8_t *work)
     LinkV.changed = (m->active != prev);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 LinkVars LinkV;
 

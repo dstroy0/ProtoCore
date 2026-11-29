@@ -3,7 +3,7 @@
 //
 #include "server/net/iface_bridge/iface_bridge/iface_bridge.h"
 #include "shared/ip/ip.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -18,7 +18,7 @@ void tearDown()
 static BridgeTarget uart_target()
 {
     BridgeTarget t;
-    memset(&t, 0, sizeof(t));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
     t.bus = BRIDGE_BUS_UART;
     t.mode = BRIDGE_MODE_STREAM;
     t.unit = 1;
@@ -29,7 +29,7 @@ static BridgeTarget uart_target()
 static BridgeTarget i2c_target(uint16_t addr)
 {
     BridgeTarget t;
-    memset(&t, 0, sizeof(t));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
     t.bus = BRIDGE_BUS_I2C;
     t.mode = BRIDGE_MODE_TRANSACTION;
     t.unit = 0;

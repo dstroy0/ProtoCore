@@ -3,69 +3,59 @@
 
 /**
  * @file HTTPS.ino
- * @brief HTTPS via the deterministic static-pool mbedTLS engine (PROTOCORE_ENABLE_TLS).
+ * @brief HTTPS through the TLS 1.3 engine of the library (PROTOCORE_ENABLE_TLS).
  *
- * Serves the same routes over TLS on port 443. mbedTLS is pointed at a fixed BSS
- * arena (PROTOCORE_TLS_ARENA_SIZE) through a custom allocator, so there is no heap
- * use and the determinism guarantee holds. The RNG is the ESP32 hardware CSPRNG.
+ * Serves the same routes over TLS on port 443. The engine takes its state from the secure pool, and thus
+ * the handshake and the session use no heap. The server credential is an Ed25519 raw public key
+ * (RFC 7250): a 32-byte public key and the 32-byte seed that matches it.
  *
- * NOTE: optional services are gated by a compile flag the *library* sources must
- * also see, so for PlatformIO enable it for the whole build, e.g.:
+ * NOTE: the library sources must also see the compile flag of an optional service. Thus for PlatformIO,
+ * turn it on for the whole build, for example:
  *     build_flags = -DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.) The `#define`
- * below alone does not reach the separately-compiled library .cpp.
+ * (Arduino IDE: the build_opt.h beside this sketch already sets it, and thus it builds as it is.) The
+ * `#define` below does not get to the library sources, which compile separately.
  *
- * Flash, open Serial @ 115200 for the IP, then (the cert is self-signed, so -k):
+ * Flash, open Serial at 115200 for the IP, then (the client cannot check a raw public key, thus -k):
  *   curl -k https://<ip>/
  *   openssl s_client -connect <ip>:443        # inspect the handshake
  *
- * WARNING: the certificate and PRIVATE KEY below are a throwaway self-signed
- * pair committed for the demo - the key is public. NEVER use them in production;
- * generate your own and keep the key secret.
+ * WARNING: the key pair below is the public test key of RFC 8032 sec 7.1, TEST 1. Each person can read
+ * it. NEVER use it in production. Make your own key, and keep the seed secret.
  */
 
 #define PROTOCORE_ENABLE_TLS 1
 #define PROTOCORE_ENABLE_TLS_RPK 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-// Test-only self-signed ECDSA (P-256) server certificate + key. DEMO ONLY.
-static const char CERT_PEM[] = R"PEM(-----BEGIN CERTIFICATE-----
-MIIBgjCCASegAwIBAgIUG3IKbVV5bjxjp4KYseqV+rhoZBwwCgYIKoZIzj0EAwIw
-FjEUMBIGA1UEAwwLZXNwMzItZGV0d3MwHhcNMjYwNjIzMjMzMTU1WhcNMzYwNjIw
-MjMzMTU1WjAWMRQwEgYDVQQDDAtlc3AzMi1kZXR3czBZMBMGByqGSM49AgEGCCqG
-SM49AwEHA0IABBxkn1YSRR6zDM1sjmbv8KxT6c9UX25aU96TFUkoyce26FjFoG2b
-ztF3D8WKXlBEiorylWNhai5T8dpniXuou2ujUzBRMB0GA1UdDgQWBBQW3pb8dDtr
-15Ul1QyLl2WF/cVQ5DAfBgNVHSMEGDAWgBQW3pb8dDtr15Ul1QyLl2WF/cVQ5DAP
-BgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0kAMEYCIQC1Mj9PLsbiu0zY+haX
-IaYPYb8erMPadAi+h71aG2JCpwIhAJ/mMzrtrTT4GJ0x+Ijpm8Mc0kU3KR9sNipX
-wxUQ6Sfd
------END CERTIFICATE-----
-)PEM";
+// The Ed25519 public key (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
+static const uint8_t SERVER_PUBLIC_KEY[32] = {
+    0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe, 0xd3, 0xc9, 0x64, 0x07, 0x3a,
+    0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6, 0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a,
+};
 
-static const char KEY_PEM[] = R"PEM(-----BEGIN EC PRIVATE KEY-----
-MHcCAQEEIECeRrZswSjVISz/EEkAK02Jf39SRWTPRBOcbqIhSolQoAoGCCqGSM49
-AwEHoUQDQgAEHGSfVhJFHrMMzWyOZu/wrFPpz1RfblpT3pMVSSjJx7boWMWgbZvO
-0XcPxYpeUESKivKVY2FqLlPx2meJe6i7aw==
------END EC PRIVATE KEY-----
-)PEM";
-
+// The 32-byte seed that matches it (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
+static const uint8_t SERVER_SEED[32] = {
+    0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
+    0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
+};
 
 void handle_root(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
-    send_text(slot_id, 200, "text/plain", "hello over TLS (deterministic, static-pool mbedTLS)\n");
+    send_text(slot_id, 200, "text/plain", "hello over TLS (the TLS 1.3 engine, no heap)\n");
 }
 
 void handle_status(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
     char body[96];
-    snprintf(body, sizeof(body), "{\"tls\":true,\"uptime_ms\":%lu,\"free_heap\":%u}", millis(), ESP.getFreeHeap());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"tls\":true,\"uptime_ms\":") - 1u), "{\"tls\":true,\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(millis())), MMGR_VU64((uint64_t)(ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
@@ -89,12 +79,12 @@ void setup()
     on_http("/", HTTP_GET, handle_root);
     on_http("/status", HTTP_GET, handle_status);
 
-    // Load cert/key into the static-pool TLS engine and listen on 443.
+    // Give the key pair to the TLS engine, and listen on 443.
     int32_t result =
-        begin_tls(443, (const uint8_t *)CERT_PEM, sizeof(CERT_PEM), (const uint8_t *)KEY_PEM, sizeof(KEY_PEM), NULL);
+        begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), NULL);
     if (result < 0)
     {
-        Serial.printf("begin_tls() failed (error %d) - check the cert/key and arena size\n", result);
+        Serial.printf("begin_tls() failed (error %d) - check the key and the seed\n", result);
         return;
     }
     Serial.println("HTTPS server started on port 443  (curl -k https://<ip>/)");

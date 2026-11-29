@@ -5,14 +5,18 @@
 //
 // The frame check sequence is CRC-16/X-25, the HDLC FCS of ISO/IEC 13239, cataloged by the CRC
 // RevEng catalogue as CRC-16/IBM-SDLC:
+//
+// ```
 //   width=16 poly=0x1021 init=0xffff refin=true refout=true xorout=0xffff check=0x906e
+// ```
+//
 // test_published_check_value pins the catalogue's own check value, the CRC of the ASCII string
 // "123456789". A reflected CRC is the one implementations most often get wrong in exactly the way
 // a round-trip test cannot see, because building and checking with the same wrong polynomial still
-// agrees with itself, so this single published number is what makes the codec interoperable.
+// agrees with itself. Thus this single published number is what makes the codec interoperable.
 
 #include "services/fieldbus/mbplus/mbplus.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -79,7 +83,7 @@ void test_frame_layout(void)
     TEST_ASSERT_EQUAL_HEX8((uint8_t)(crc >> 8), out[7]);
 
     MbPlusFrame f;
-    memset(&f, 0, sizeof(f));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
     MbplusV.parse_args.frame = out;
     MbplusV.parse_args.len = n;
     MbplusV.parse_args.out = &f;
@@ -107,7 +111,7 @@ void test_token_frame_has_no_payload(void)
     TEST_ASSERT_EQUAL_HEX8(MBPLUS_CTRL_TOKEN, out[2]);
 
     MbPlusFrame f;
-    memset(&f, 0, sizeof(f));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
     MbplusV.parse_args.frame = out;
     MbplusV.parse_args.len = n;
     MbplusV.parse_args.out = &f;
@@ -139,7 +143,7 @@ void test_round_trip(void)
             TEST_ASSERT_EQUAL_size_t(len + 6u, n);
 
             MbPlusFrame f;
-            memset(&f, 0, sizeof(f));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
             MbplusV.parse_args.frame = frame;
             MbplusV.parse_args.len = n;
             MbplusV.parse_args.out = &f;
@@ -156,7 +160,7 @@ void test_round_trip(void)
 }
 
 // A single-bit change in the address, control, payload or CRC breaks the check and the frame is
-// dropped. This is the whole reason the data link carries a CRC-16 rather than a parity octet.
+// dropped. This is the whole reason the data link carries a CRC-16 and not a parity octet.
 void test_single_bit_corruption_is_refused(void)
 {
     static const uint8_t PAYLOAD[4] = {0x11, 0x22, 0x33, 0x44};
@@ -175,7 +179,7 @@ void test_single_bit_corruption_is_refused(void)
         for (int bit = 0; bit < 8; bit++)
         {
             uint8_t bad[16];
-            memcpy(bad, frame, len);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
             bad[i] ^= (uint8_t)(1u << bit);
             MbPlusFrame f;
             MbplusV.parse_args.frame = bad;
@@ -208,7 +212,7 @@ void test_parse_rejects_bad_framing(void)
     TEST_ASSERT_TRUE(MbplusV.ok);
 
     uint8_t bad[16];
-    memcpy(bad, frame, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
     bad[0] = 0x00;
     MbplusV.parse_args.frame = bad;
     MbplusV.parse_args.len = len;
@@ -216,7 +220,7 @@ void test_parse_rejects_bad_framing(void)
     Mbplus.parse(mbplus_work);
     TEST_ASSERT_FALSE(MbplusV.ok); // no opening flag
 
-    memcpy(bad, frame, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
     bad[len - 1] = 0x00;
     MbplusV.parse_args.frame = bad;
     MbplusV.parse_args.len = len;
@@ -241,7 +245,7 @@ void test_parse_rejects_bad_framing(void)
     TEST_ASSERT_FALSE(MbplusV.ok);
 }
 
-// The token walks 1, 2, ... max, then back to 1, so N steps from any station return to it and no
+// The token walks 1, 2, ... max, then back to 1. Thus N steps from any station return to it and no
 // station is ever skipped or visited twice in one lap.
 void test_token_ring_rotation(void)
 {
@@ -252,7 +256,7 @@ void test_token_ring_rotation(void)
         for (uint8_t start = 1; start <= max; start++)
         {
             uint8_t seen[MBPLUS_MAX_STATION + 1];
-            memset(seen, 0, sizeof(seen));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (seen), .val = (uint8_t)(0), .bytes = (sizeof(seen)));
             uint8_t at = start;
             for (uint8_t step = 0; step < max; step++)
             {
@@ -289,7 +293,7 @@ void test_token_ring_rotation(void)
 }
 
 // Station 0 and station 65 are off the segment, and a buffer that cannot hold the whole frame
-// yields 0 rather than a frame with no closing flag.
+// yields 0 and not a frame with no closing flag.
 void test_build_refuses_bad_arguments(void)
 {
     static const uint8_t PAYLOAD[2] = {0xAA, 0xBB};

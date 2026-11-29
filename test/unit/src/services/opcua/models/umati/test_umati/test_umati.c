@@ -13,20 +13,20 @@
 // FeedOverride, ChannelState and IsRotating.
 //
 // test_objects_folder_organizes_the_machine_tool is the load-bearing case: a client reaches this
-// whole model by browsing ns0 i=85, so if that one reference carries the wrong ReferenceType or the
+// whole model by browsing ns0 i=85. Thus if that one reference carries the wrong ReferenceType or the
 // wrong NodeClass the machine is invisible no matter how correct the rest of the tree is.
 //
 // The OperationMode / ChannelState numeric enumerations of OPC 40501-1 were NOT obtainable (the
 // document is behind registration and the published NodeIds file names the enum without its
-// values), so those are covered as a round-trip property - the bound value is what a Read returns -
-// rather than as published numbers.
+// values). Thus those are covered as a round-trip property - the bound value is what a Read returns -
+// and not as published numbers.
 
-// The .c, so the Read and Browse resolvers are reachable: they answer the OPC UA server's
+// The .c. Thus the Read and Browse resolvers are reachable: they answer the OPC UA server's
 // handler contract (Part 4 sec 5.9.2 / sec 5.11.2). So they are internal to the module and the
 // env does not build this .c itself.
 #include "services/opcua/models/umati/umati.c"
 #include "services/opcua/opcua.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -43,8 +43,8 @@ static OpcUaReference g_ref[REF_MAX];
 
 void setUp(void)
 {
-    memset(&g_mt, 0, sizeof(g_mt));
-    memset(g_ref, 0, sizeof(g_ref));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mt), .val = (uint8_t)(0), .bytes = (sizeof(g_mt)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ref), .val = (uint8_t)(0), .bytes = (sizeof(g_ref)));
     g_mt.name = "VMC-1";
     g_mt.ident.manufacturer = "Acme";
     g_mt.ident.model = "VMC-500";
@@ -113,7 +113,7 @@ static void assert_ref(int32_t i, const char *name, uint32_t node_class)
 }
 
 // Unity's double assertions are off in this build; every value here is exactly representable in
-// float, so the comparison is exact.
+// float. Thus the comparison is exact.
 static void assert_f64(double want, double got)
 {
     TEST_ASSERT_EQUAL_FLOAT((float)want, (float)got);
@@ -122,7 +122,7 @@ static void assert_f64(double want, double got)
 static OpcUaVariant read_ok(uint32_t id)
 {
     OpcUaVariant v;
-    memset(&v, 0, sizeof(v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
     TEST_ASSERT_TRUE(umati_read(model_ns(), id, OPCUA_ATTR_VALUE, &v));
     return v;
 }
@@ -158,8 +158,8 @@ void test_machine_tool_components(void)
     for (int32_t i = 0; i < 4; i++)
     {
         TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[i].node_class);
-        // Identification is an add-in (Part 3), which is how Machinery and MachineTool both attach
-        // it; the other three are components. All four carry their own ObjectType.
+        // Identification is an add-in (Part 3), and Machinery and MachineTool both attach it as an add-in; the other
+        // three are components. All four carry their own ObjectType.
         TEST_ASSERT_EQUAL_UINT32(i == 0 ? OPCUA_REFTYPE_HAS_ADDIN : OPCUA_REFTYPE_HAS_COMPONENT, g_ref[i].ref_type_id);
         TEST_ASSERT_EQUAL_UINT16(model_ns(), g_ref[i].type_def_ns);
         TEST_ASSERT_NOT_EQUAL_UINT32(OPCUA_TYPEDEF_BASE_OBJECT, g_ref[i].type_def_id);
@@ -276,9 +276,8 @@ void test_production_and_notification(void)
     uint32_t prod = g_ref[2].target_id;
     uint32_t notif = g_ref[3].target_id;
 
-    // ProductionType holds two Objects, not two values: ActiveProgram is a
-    // ProductionActiveProgramType whose Name carries the program, and the part counter is
-    // Statistics/PartsProducedInLifetime.
+    // ProductionType has two Objects, and not two values: ActiveProgram is a ProductionActiveProgramType whose Name
+    // carries the program, and the part counter is Statistics/PartsProducedInLifetime.
     browse(prod, 2);
     TEST_ASSERT_EQUAL_STRING("ActiveProgram", g_ref[0].browse_name);
     TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[0].node_class);
@@ -323,7 +322,7 @@ void test_null_strings_read_as_empty(void)
 }
 
 // A Read outside the model, in another namespace, or of another attribute is a clean miss: the
-// server answers BadNodeIdUnknown rather than inventing a value.
+// server answers BadNodeIdUnknown and not inventing a value.
 void test_reads_outside_the_model_are_refused(void)
 {
     OpcUaVariant v;
@@ -384,7 +383,7 @@ void test_every_reference_resolves(void)
         int32_t n = umati_browse(model_ns(), id, g_ref, REF_MAX);
         TEST_ASSERT_TRUE(n > 0);
         OpcUaReference kids[REF_MAX];
-        memcpy(kids, g_ref, sizeof(kids));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (kids), .src = (g_ref), .bytes = (sizeof(kids)));
         for (int32_t i = 0; i < n; i++)
         {
             if (kids[i].node_class == OPCUA_NODECLASS_VARIABLE)

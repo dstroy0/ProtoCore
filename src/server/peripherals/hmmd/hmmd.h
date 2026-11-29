@@ -15,7 +15,7 @@
  *   command: FD FC FB FA | len(2) | word(2)   | [value]                               | 04 03 02 01
  * @endcode
  *
- * A report's intra-frame length is @ref PROTOCORE_HMMD_REPORT_LEN (1 + 2 + 16*2 = 35), so a whole report
+ * A report's intra-frame length is @ref PROTOCORE_HMMD_REPORT_LEN (1 + 2 + 16*2 = 35). Thus a whole report
  * frame is 4 + 2 + 35 + 4 = @ref PROTOCORE_HMMD_FRAME_MAX octets. Everything multi-octet is LITTLE-endian.
  * Unlike the LD2410 the payload carries no head/tail marker or check byte - the header, footer, and
  * the length agreeing with the buffer are the whole of the validation.
@@ -52,9 +52,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_HMMD_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_HMMD_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its arena. A
+// caller takes them once, and passes the pointer to every call. This module alone sets their layout, and this
+// file never names it.
 
 #define PROTOCORE_HMMD_GATES 16
 
@@ -209,7 +209,7 @@ typedef struct
  *   Hmmd.parse_report_args.len = ...;
  *   Hmmd.parse_report_args.out = ...;
  *   Hmmd.parse_report(work);
- *   // Hmmd.ok is what the call reports
+ *   // Result: Hmmd.ok
  * @endcode
  *
  * @var HmmdNs::parse_report_args
@@ -285,8 +285,8 @@ typedef struct
  * @var HmmdNs::last
  *                    the most recently decoded report, or NULL before the first one ...
  *
- * @c work is PROTOCORE_HMMD_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_HMMD_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
+ * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  */
 typedef struct
 {
@@ -336,9 +336,9 @@ extern HmmdNs Hmmd;
 /**
  * @brief The PROTOCORE_HMMD_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

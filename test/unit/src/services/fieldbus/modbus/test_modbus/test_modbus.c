@@ -3,15 +3,14 @@
 //
 // Host tests for the Modbus TCP / RTU slave core (services/fieldbus/modbus/modbus.h).
 //
-// The load-bearing case is test_map_published_pdu_examples: Modbus Application Protocol V1.1b3
-// prints, for every function code this server implements, a request PDU and the exact response PDU
-// a conforming server returns (sections 6.1 to 6.12, and section 7 for the exception form). Each of
-// those examples is loaded into the data model here and the server's answer is compared octet for
-// octet against the published one. Bit packing order, big-endian register order, byte counts and
-// the +0x80 exception function code are all pinned by that single table.
+// The main case is test_map_published_pdu_examples. For every function code that this server implements, Modbus
+// Application Protocol V1.1b3 prints a request PDU. It also prints the exact response PDU of a server that conforms
+// (sections 6.1 to 6.12, and section 7 for the exception form). This file loads each of those examples into the data
+// model. It compares the server's answer octet for octet against the published one. That single table pins bit packing
+// order, big-endian register order, byte counts and the +0x80 exception function code.
 
 #include "services/fieldbus/modbus/modbus/modbus.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -23,8 +22,8 @@ void tearDown(void)
 {
 }
 
-// Wrap a PDU in an MBAP header and run it, returning the response PDU length. The MBAP Length field
-// counts the Unit Identifier plus the PDU (Modbus Messaging on TCP/IP V1.0b section 3.1.3).
+// Wrap a PDU in an MBAP header and run it. Return the response PDU length. The MBAP Length field counts the Unit
+// Identifier plus the PDU (Modbus Messaging on TCP/IP V1.0b section 3.1.3).
 static uint8_t g_resp[MODBUS_ADU_MAX + 16];
 
 static size_t run_pdu(const uint8_t *pdu, size_t pdu_len, const uint8_t **out_pdu)
@@ -37,7 +36,7 @@ static size_t run_pdu(const uint8_t *pdu, size_t pdu_len, const uint8_t **out_pd
     adu[4] = (uint8_t)((1 + pdu_len) >> 8);
     adu[5] = (uint8_t)((1 + pdu_len) & 0xFF);
     adu[6] = 0x07; // Unit Identifier
-    memcpy(adu + 7, pdu, pdu_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (adu + 7), .src = (pdu), .bytes = (pdu_len));
 
     ModbusV.process_adu_args.req = adu;
     ModbusV.process_adu_args.req_len = 7 + pdu_len;
@@ -49,7 +48,7 @@ static size_t run_pdu(const uint8_t *pdu, size_t pdu_len, const uint8_t **out_pd
     {
         return 0;
     }
-    TEST_ASSERT_EQUAL_HEX8(0x12, g_resp[0]); // the Transaction Identifier is recopied
+    TEST_ASSERT_EQUAL_HEX8(0x12, g_resp[0]); // the Transaction Identifier comes back unchanged
     TEST_ASSERT_EQUAL_HEX8(0x34, g_resp[1]);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_resp[2]);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_resp[3]);
@@ -63,7 +62,7 @@ static size_t run_pdu(const uint8_t *pdu, size_t pdu_len, const uint8_t **out_pd
     return n - 7;
 }
 
-// Set a run of coils from a packed bitfield, LSB of the first byte being the lowest address.
+// Set a run of coils from a packed bitfield. The LSB of the first byte is the lowest address.
 static void load_coils(uint16_t start, uint16_t qty, const uint8_t *packed)
 {
     for (uint16_t i = 0; i < qty; i++)
@@ -147,8 +146,8 @@ void test_map_published_pdu_examples(void)
     Modbus.get_holding_reg(protocore_modbus_span());
     TEST_ASSERT_EQUAL_HEX16(0x0003, ModbusV.value);
 
-    // section 6.11, "write a series of 10 coils starting at coil 20": data CD 01, and the response
-    // is the function code, starting address and quantity only.
+    // Section 6.11: write a series of 10 coils from coil 20. The data is CD 01. The response is only the function code,
+    // `Starting Address` and quantity.
     static const uint8_t REQ_15[8] = {0x0F, 0x00, 0x13, 0x00, 0x0A, 0x02, 0xCD, 0x01};
     static const uint8_t RSP_15[5] = {0x0F, 0x00, 0x13, 0x00, 0x0A};
     TEST_ASSERT_EQUAL_UINT(sizeof(RSP_15), run_pdu(REQ_15, sizeof(REQ_15), &rsp));
@@ -165,7 +164,7 @@ void test_map_published_pdu_examples(void)
         TEST_ASSERT_EQUAL_INT(WANT_BITS[i], ModbusV.ok ? 1 : 0);
     }
 
-    // section 6.12, "write two registers starting at 2 to 000A and 0102 hex".
+    // Section 6.12: write two registers, from register 2, to 000A and 0102 hex.
     static const uint8_t REQ_16[10] = {0x10, 0x00, 0x01, 0x00, 0x02, 0x04, 0x00, 0x0A, 0x01, 0x02};
     static const uint8_t RSP_16[5] = {0x10, 0x00, 0x01, 0x00, 0x02};
     TEST_ASSERT_EQUAL_UINT(sizeof(RSP_16), run_pdu(REQ_16, sizeof(REQ_16), &rsp));
@@ -177,8 +176,8 @@ void test_map_published_pdu_examples(void)
     Modbus.get_holding_reg(protocore_modbus_span());
     TEST_ASSERT_EQUAL_HEX16(0x0102, ModbusV.value);
 
-    // section 7, the exception example: a Read Coils of address 04A1h (1185) that does not exist in
-    // the server answers function code 81h with exception code 02 (ILLEGAL DATA ADDRESS).
+    // Section 7, the exception example: a Read Coils of address 04A1h (1185), which does not exist in the server. The
+    // server answers function code 81h with exception code 02 (ILLEGAL DATA ADDRESS).
     static const uint8_t REQ_EX[5] = {0x01, 0x04, 0xA1, 0x00, 0x01};
     static const uint8_t RSP_EX[2] = {0x81, 0x02};
     TEST_ASSERT_EQUAL_UINT(sizeof(RSP_EX), run_pdu(REQ_EX, sizeof(REQ_EX), &rsp));
@@ -200,8 +199,8 @@ void test_unsupported_function_returns_illegal_function(void)
     }
 }
 
-// Modbus Application Protocol V1.1b3 figures 11-14: the quantity of coils/inputs must be 0001h to
-// 07D0h and the quantity of registers 0001h to 007Dh, else exception 03 (ILLEGAL DATA VALUE).
+// Modbus Application Protocol V1.1b3 figures 11-14: the quantity of coils/inputs must be 0001h to 07D0h. The quantity
+// of registers must be 0001h to 007Dh. If not, the answer is exception 03 (ILLEGAL DATA VALUE).
 void test_quantity_bounds(void)
 {
     const uint8_t *rsp = NULL;
@@ -252,8 +251,8 @@ void test_quantity_bounds(void)
     }
 }
 
-// Modbus Application Protocol V1.1b3 figures 11-14: "Starting Address + Quantity == OK" is one
-// check, so the last in-range element passes and one past it does not.
+// Modbus Application Protocol V1.1b3 figures 11-14: `Starting Address + Quantity == OK` is one check. Thus the last
+// in-range element passes, and one past it does not.
 void test_address_plus_quantity_boundary(void)
 {
     const uint8_t *rsp = NULL;
@@ -326,10 +325,14 @@ void test_write_multiple_quantity_limits(void)
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
 }
 
-// Modbus Application Protocol V1.1b3 section 6.16: Mask Write Register computes
+// Modbus Application Protocol V1.1b3 section 6.16: Mask Write Register computes this:
+//
+// ```
 //   Result = (Current AND And_Mask) OR (Or_Mask AND (NOT And_Mask))
-// and the spec's own worked line is Current 12h, And F2h, Or 25h giving 17h. The response echoes
-// the request.
+// ```
+//
+// The spec's own worked line is Current 12h, And F2h, Or 25h, with the result 17h. The response
+// echoes the request.
 void test_mask_write_register(void)
 {
     const uint8_t *rsp = NULL;
@@ -344,10 +347,9 @@ void test_mask_write_register(void)
     TEST_ASSERT_EQUAL_HEX16(0x0017, ModbusV.value);
 }
 
-// Modbus Application Protocol V1.1b3 section 6.17: the published example reads six registers
-// starting at register 4 (address 0003h) and writes three starting at register 15 (address 000Eh).
-// The spec also states "The write operation is performed before the read", so a second case reads
-// back through the span it just wrote.
+// Modbus Application Protocol V1.1b3 section 6.17: the published example reads six registers from register 4 (address
+// 0003h). It writes three from register 15 (address 000Eh). The spec also states that the write occurs before the read.
+// Thus a second case reads back through the span that it just wrote.
 void test_read_write_multiple_registers(void)
 {
     const uint8_t *rsp = NULL;
@@ -370,7 +372,7 @@ void test_read_write_multiple_registers(void)
         TEST_ASSERT_EQUAL_HEX16(0x00FF, ModbusV.value);
     }
 
-    // an overlapping transaction reads what the write in the same PDU just placed there
+    // a transaction with an overlap reads what the write in the same PDU just put there
     ModbusV.set_holding_reg_args.addr = 20;
     ModbusV.set_holding_reg_args.value = 0x1111;
     Modbus.set_holding_reg(protocore_modbus_span());
@@ -384,9 +386,8 @@ void test_read_write_multiple_registers(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, rsp, sizeof(WANT));
 }
 
-// Modbus Messaging on TCP/IP V1.0b section 3.1.3: "The MODBUS protocol is identified by the value
-// 0", and the Length field is a byte count of the following fields. A frame that breaks either is
-// not a Modbus frame, so nothing is sent.
+// Modbus Messaging on TCP/IP V1.0b section 3.1.3: the value 0 identifies the MODBUS protocol. The Length field is a
+// byte count of the fields after it. A frame that breaks either is not a Modbus frame. Thus the server sends nothing.
 void test_mbap_header_validation(void)
 {
     // Read Holding Registers, address 0, one register: MBAP Length 0006h = unit id + a 5-octet PDU.
@@ -400,7 +401,7 @@ void test_mbap_header_validation(void)
     TEST_ASSERT_EQUAL_UINT(11u, ModbusV.n); // MBAP + 4
 
     uint8_t bad[16];
-    memcpy(bad, adu, sizeof(adu));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (adu), .bytes = (sizeof(adu)));
     bad[3] = 0x01; // Protocol Identifier is not 0
     ModbusV.process_adu_args.req = bad;
     ModbusV.process_adu_args.req_len = 12;
@@ -409,7 +410,7 @@ void test_mbap_header_validation(void)
     Modbus.process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
 
-    memcpy(bad, adu, sizeof(adu));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (adu), .bytes = (sizeof(adu)));
     bad[5] = 0x20; // Length claims more octets than the frame carries
     ModbusV.process_adu_args.req = bad;
     ModbusV.process_adu_args.req_len = 12;
@@ -418,7 +419,7 @@ void test_mbap_header_validation(void)
     Modbus.process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
 
-    memcpy(bad, adu, sizeof(adu));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (adu), .bytes = (sizeof(adu)));
     bad[5] = 0x01; // Length below the unit id + one function code octet
     ModbusV.process_adu_args.req = bad;
     ModbusV.process_adu_args.req_len = 12;
@@ -528,11 +529,15 @@ void test_data_model_bounds_and_reset(void)
     TEST_ASSERT_EQUAL_HEX16(0, ModbusV.value);
 }
 
-// MODBUS over Serial Line V1.02 section 2.5.1: the RTU ADU is
+// MODBUS over Serial Line V1.02 section 2.5.1: the RTU ADU is as follows:
+//
+// ```
 //   [Address][PDU][CRC lo][CRC hi]
-// with the CRC-16 (init FFFFh, reflected polynomial A001h) over the address and the PDU, sent low
-// byte first. Feeding the server a frame it built itself must validate, and the address round trip
-// plus the low-byte-first order are what an RS-485 peer sees.
+// ```
+//
+// The CRC-16 (init FFFFh, reflected polynomial A001h) covers the address and the PDU, low byte
+// first. A frame that the server built itself must validate when it goes back in. An RS-485 peer
+// sees the address round trip and the low-byte-first order.
 #if PROTOCORE_ENABLE_MODBUS_RTU
 static uint16_t rtu_crc(const uint8_t *p, size_t n)
 {
@@ -578,9 +583,8 @@ void test_rtu_frame_round_trip(void)
     TEST_ASSERT_EQUAL_HEX8((uint8_t)(rcrc >> 8), resp[n - 1]);
 }
 
-// MODBUS over Serial Line V1.02 section 2.4.1: a frame failing the CRC is discarded with no reply,
-// a frame addressed to another slave is ignored, and a broadcast (address 0) is executed but draws
-// no response.
+// MODBUS over Serial Line V1.02 section 2.4.1: the slave discards a frame that fails the CRC, with no reply. It ignores
+// a frame for another slave. It executes a broadcast (address 0), but sends no response.
 void test_rtu_crc_address_and_broadcast(void)
 {
     uint8_t resp[MODBUS_ADU_MAX];

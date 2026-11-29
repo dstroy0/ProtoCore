@@ -101,7 +101,7 @@ void protocore_ota_rollback_tick(const uint8_t *work)
 
 #endif // PROTOCORE_HAS_VENDOR_OTA
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 OtaRollbackVars OtaRollbackV;
 

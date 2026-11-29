@@ -3,25 +3,26 @@
 //
 // Host tests for the MTConnect agent response codec (services/machine_tool/mtconnect/mtconnect.h).
 //
-// Two documents govern every expectation here, and both were obtained:
+// Two documents govern every expectation here:
 //
-//   The MTConnect 1.4 schemas, fetched from schemas.mtconnect.org/schemas/MTConnect<X>_1.4.xsd
-//   (Streams 165977, Devices 74721, Assets 79581, Error 28432 octets). They publish the four
-//   targetNamespace URNs verbatim, and they publish which attribute of which element is
-//   use="required" - which is what the six failing cases below are asserted against.
+// - The MTConnect 1.4 schemas, from schemas.mtconnect.org/schemas/MTConnect<X>_1.4.xsd (Streams
+//   165977, Devices 74721, Assets 79581, Error 28432 octets). They publish the four
+//   targetNamespace URNs verbatim. They also publish which attribute of which element has
+//   use="required". The six cases that fail below assert against that.
+// - XML 1.0 (Fifth Edition), from www.w3.org/TR/xml/. Sec 2.4: the ampersand (&) and the left
+//   angle bracket (<) MUST NOT appear in their literal form. They MUST have an escape: a numeric
+//   character reference, or &amp; and &lt;. Production [10]:
+//   `AttValue ::= '"' ([^<&"] | Reference)* '"'`. Sec 3, WFC Element Type Match: the Name in the
+//   end-tag of an element MUST match the element type in the start-tag.
 //
-//   XML 1.0 (Fifth Edition), fetched from www.w3.org/TR/xml/. Sec 2.4: "The ampersand character (&)
-//   and the left angle bracket (<) MUST NOT appear in their literal form ... they MUST be escaped
-//   using either numeric character references or the strings &amp; and &lt;". Production [10]
-//   AttValue ::= '"' ([^<&"] | Reference)* '"'. Sec 3, WFC Element Type Match: "The Name in an
-//   element's end-tag MUST match the element type in the start-tag."
+// No expectation is a golden copy of the output of the emitter. A checker written from those XML
+// 1.0 productions reads every document. Every attribute assertion names the xsd line that marks it
+// required. test_the_xml_checker_rejects_malformed_documents drives the checker with texts that XML
+// 1.0 rejects. Thus it cannot pass with a checker that accepts all texts.
 //
-// No expectation is a golden copy of the emitter's output: every document is run through a checker
-// written from those XML 1.0 productions, and every attribute assertion names the xsd line that
-// marks it required. test_the_xml_checker_rejects_malformed_documents drives the checker with texts
-// XML 1.0 rejects, so it cannot pass by accepting everything.
+// Six cases FAIL. Each is a document from the codec that the 1.4 schema rejects:
 //
-// Six cases are expected to FAIL. Each is a document the codec emits that the 1.4 schema rejects:
+// ```
 //   headers               - MTConnectStreams_1.4.xsd HeaderType (lines 710-718) marks version,
 //                           creationTime, nextSequence, lastSequence, firstSequence, instanceId,
 //                           sender and bufferSize required; Devices (757-764), Assets (680-686) and
@@ -33,21 +34,23 @@
 //                           mtconnect.c:143 emits component only.
 //   category grouping     - ComponentStreamType (809-831) is an xs:sequence of Samples, Events,
 //                           Condition, each maxOccurs="1"; mtconnect.c:155-193 opens a fresh wrapper
-//                           per observation, so two samples emit two <Samples> and an event before a
+//                           per observation. Thus two samples emit two <Samples> and an event before a
 //                           sample emits them out of order.
 //   CutterStatus          - MTConnectAssets_1.4.xsd CuttingToolLifeCycleType requires CutterStatus
 //                           (minOccurs='1', line 1237); mtconnect.c never emits it.
 //   ToolLife              - LifeType (1750-1754) requires type, countDirection, limit AND initial;
 //                           mtconnect.c:364-377 has no initial at all and treats limit as optional.
+// ```
 //
-// The sample-cursor cases are the window arithmetic mtconnect.h lines 162-199 states, with the
-// subtraction shown in the comment that carries it.
+// The sample-cursor cases are the window arithmetic that mtconnect.h lines 162-199 states. The
+// comment that carries each case shows the subtraction.
 
-// The running context and the observation ring are the module's, carved out of the borrow, so the
-// cases that check the sequence bookkeeping reach them through MTC_CTX. That is in the .c, which is
-// included here and therefore not built by the env itself.
+// The running context and the observation ring belong to the module, and come out of the borrow.
+// Thus the cases that check the sequence count get to them through MTC_CTX. That is in the .c. This
+// file includes the .c. Thus the env itself does not build it.
 #include "services/machine_tool/mtconnect/mtconnect.c"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -114,9 +117,9 @@ static const char *xml_ref(const char *p)
     return (*p == ';') ? p + 1 : NULL;
 }
 
-// One root element, every end-tag matching its start-tag (sec 3 WFC Element Type Match), attribute
-// values holding no raw < & or " (production [10]), and character data holding no raw < or & (sec
-// 2.4). A leading XML declaration is skipped as the prolog.
+// One root element. Every end-tag matches its start-tag (sec 3 WFC Element Type Match). Attribute values hold no raw <
+// & or " (production [10]). Character data holds no raw < or & (sec 2.4). The checker skips an XML declaration at the
+// start as the prolog.
 static int xml_wf(const char *s)
 {
     const char *p = s;
@@ -125,9 +128,9 @@ static int xml_wf(const char *s)
     int depth = 0;
     int rooted = 0;
 
-    if (strncmp(p, "<?xml", 5) == 0)
+    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = ("<?xml"), .cap = (5), .ci = EMBED_FALSE) < (size_t)(5)) == 0)
     {
-        p = strstr(p, "?>");
+        p = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX, .other = ("?>"), .other_cap = MMGR_CARCER_MAX));
         if (!p)
         {
             return 0;
@@ -149,7 +152,7 @@ static int xml_wf(const char *s)
                 q++;
             }
             depth--;
-            if ((size_t)(q - b) != nlen[depth] || strncmp(b, nbeg[depth], nlen[depth]) != 0)
+            if ((size_t)(q - b) != nlen[depth] || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (b), .other = (nbeg[depth]), .cap = (nlen[depth]), .ci = EMBED_FALSE) < (size_t)(nlen[depth])) != 0)
             {
                 return 0;
             }
@@ -268,10 +271,10 @@ static int xml_wf(const char *s)
 // The first start-tag named @p name, at its '<'.
 static const char *find_tag_from(const char *p, const char *name)
 {
-    const size_t n = strlen(name);
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
     for (; *p; p++)
     {
-        if (*p != '<' || strncmp(p + 1, name, n) != 0)
+        if (*p != '<' || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (name), .cap = (n), .ci = EMBED_FALSE) < (size_t)(n)) != 0)
         {
             continue;
         }
@@ -297,7 +300,7 @@ static int count_tag(const char *doc, const char *name)
 // Whether the start-tag at @p tag carries @p attr, stepping over quoted values.
 static int attr_present(const char *tag, const char *attr)
 {
-    const size_t n = strlen(attr);
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (attr), .cap = MMGR_CARCER_MAX);
     for (const char *p = tag + 1; *p && *p != '>'; p++)
     {
         if (*p == '"')
@@ -313,7 +316,7 @@ static int attr_present(const char *tag, const char *attr)
             }
             continue;
         }
-        if (xml_space(*p) && strncmp(p + 1, attr, n) == 0 && p[1 + n] == '=')
+        if (xml_space(*p) && (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (attr), .cap = (n), .ci = EMBED_FALSE) < (size_t)(n)) == 0 && p[1 + n] == '=')
         {
             return 1;
         }
@@ -325,7 +328,7 @@ static int attr_present(const char *tag, const char *attr)
 static void attr_value(const char *tag, const char *attr, char *out, size_t cap)
 {
     out[0] = '\0';
-    const size_t n = strlen(attr);
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (attr), .cap = MMGR_CARCER_MAX);
     for (const char *p = tag + 1; *p && *p != '>'; p++)
     {
         if (*p == '"')
@@ -341,7 +344,7 @@ static void attr_value(const char *tag, const char *attr, char *out, size_t cap)
             }
             continue;
         }
-        if (!xml_space(*p) || strncmp(p + 1, attr, n) != 0 || p[1 + n] != '=' || p[2 + n] != '"')
+        if (!xml_space(*p) || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (attr), .cap = (n), .ci = EMBED_FALSE) < (size_t)(n)) != 0 || p[1 + n] != '=' || p[2 + n] != '"')
         {
             continue;
         }
@@ -351,31 +354,31 @@ static void attr_value(const char *tag, const char *attr, char *out, size_t cap)
         {
             if (*v == '&')
             {
-                if (strncmp(v, "&amp;", 5) == 0)
+                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&amp;"), .cap = (5), .ci = EMBED_FALSE) < (size_t)(5)) == 0)
                 {
                     out[k++] = '&';
                     v += 5;
                     continue;
                 }
-                if (strncmp(v, "&lt;", 4) == 0)
+                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&lt;"), .cap = (4), .ci = EMBED_FALSE) < (size_t)(4)) == 0)
                 {
                     out[k++] = '<';
                     v += 4;
                     continue;
                 }
-                if (strncmp(v, "&gt;", 4) == 0)
+                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&gt;"), .cap = (4), .ci = EMBED_FALSE) < (size_t)(4)) == 0)
                 {
                     out[k++] = '>';
                     v += 4;
                     continue;
                 }
-                if (strncmp(v, "&quot;", 6) == 0)
+                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&quot;"), .cap = (6), .ci = EMBED_FALSE) < (size_t)(6)) == 0)
                 {
                     out[k++] = '"';
                     v += 6;
                     continue;
                 }
-                if (strncmp(v, "&apos;", 6) == 0)
+                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&apos;"), .cap = (6), .ci = EMBED_FALSE) < (size_t)(6)) == 0)
                 {
                     out[k++] = '\'';
                     v += 6;
@@ -398,7 +401,7 @@ static void text_of(const char *doc, const char *name, char *out, size_t cap)
     {
         return;
     }
-    const char *v = strchr(tag, '>');
+    const char *v = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (tag), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('>')));
     if (!v)
     {
         return;
@@ -409,31 +412,31 @@ static void text_of(const char *doc, const char *name, char *out, size_t cap)
     {
         if (*v == '&')
         {
-            if (strncmp(v, "&amp;", 5) == 0)
+            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&amp;"), .cap = (5), .ci = EMBED_FALSE) < (size_t)(5)) == 0)
             {
                 out[k++] = '&';
                 v += 5;
                 continue;
             }
-            if (strncmp(v, "&lt;", 4) == 0)
+            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&lt;"), .cap = (4), .ci = EMBED_FALSE) < (size_t)(4)) == 0)
             {
                 out[k++] = '<';
                 v += 4;
                 continue;
             }
-            if (strncmp(v, "&gt;", 4) == 0)
+            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&gt;"), .cap = (4), .ci = EMBED_FALSE) < (size_t)(4)) == 0)
             {
                 out[k++] = '>';
                 v += 4;
                 continue;
             }
-            if (strncmp(v, "&quot;", 6) == 0)
+            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&quot;"), .cap = (6), .ci = EMBED_FALSE) < (size_t)(6)) == 0)
             {
                 out[k++] = '"';
                 v += 6;
                 continue;
             }
-            if (strncmp(v, "&apos;", 6) == 0)
+            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&apos;"), .cap = (6), .ci = EMBED_FALSE) < (size_t)(6)) == 0)
             {
                 out[k++] = '\'';
                 v += 6;
@@ -445,7 +448,7 @@ static void text_of(const char *doc, const char *name, char *out, size_t cap)
     out[k] = '\0';
 }
 
-// Collects "<element>:<attribute>" for every required attribute a document left out, so one
+// Collects "<element>:<attribute>" for every required attribute a document left out. Thus one
 // assertion reports the whole gap instead of the first one met.
 static char g_missing[512];
 
@@ -456,7 +459,7 @@ static void missing_reset(void)
 
 static void missing_put(const char *s)
 {
-    size_t n = strlen(g_missing);
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_missing), .cap = MMGR_CARCER_MAX);
     while (*s && n + 1 < sizeof(g_missing))
     {
         g_missing[n++] = *s++;
@@ -493,10 +496,10 @@ static void require_attrs(const char *doc, const char *tag_name, const char *lab
 // Cases
 // ---------------------------------------------------------------------------
 
-// A checker that accepts everything certifies nothing, so drive it with what XML 1.0 rejects: an
-// end-tag naming another element (sec 3 WFC Element Type Match), an unclosed element, a second root
-// element, a raw & or < in character data or in an attribute value (sec 2.4, production [10]), and
-// an unquoted attribute value.
+// A checker that accepts all texts certifies nothing. Thus drive it with what XML 1.0 rejects. That is an end-tag that
+// names another element (sec 3 WFC Element Type Match), an element with no end, and a second root element. It is also a
+// raw & or < in character data or in an attribute value (sec 2.4, production [10]), and an attribute value with no
+// quotes.
 void test_the_xml_checker_rejects_malformed_documents(void)
 {
     static const char *const GOOD[] = {
@@ -508,18 +511,19 @@ void test_the_xml_checker_rejects_malformed_documents(void)
         "<a>]]&gt;</a>",
     };
     static const char *const BAD[] = {
-        "<a></b>",        // WFC Element Type Match
-        "<a>",            // unclosed
-        "</a>",           // end-tag with no start-tag
-        "<a/><b/>",       // one root element
-        "<a>x&y</a>",     // sec 2.4: a raw ampersand
-        "<a>x<y</a>",     // sec 2.4: a raw left angle bracket
-        "<a b=\"x&y\"/>", // production [10]: AttValue takes no raw ampersand
-        "<a b=\"x<y\"/>", // production [10]: AttValue takes no raw left angle bracket
-        "<a b=1/>",       // production [10]: AttValue is quoted
-        "<a b/>",         // an attribute is Name Eq AttValue
-        "<a>x&amp</a>",   // a Reference is closed by a semicolon
-        "text",           // no element
+        "<a></b>",    // WFC Element Type Match.
+        "<a>",        // No end-tag.
+        "</a>",       // An end-tag with no start-tag.
+        "<a/><b/>",   // One root element.
+        "<a>x&y</a>", // Sec 2.4: a raw ampersand.
+        "<a>x<y</a>", // Sec 2.4: a raw left angle bracket.
+
+        "<a b=\"x&y\"/>", // Production [10]: AttValue takes no raw ampersand.
+        "<a b=\"x<y\"/>", // Production [10]: AttValue takes no raw left angle bracket.
+        "<a b=1/>",       // Production [10]: AttValue has quotes.
+        "<a b/>",         // An attribute is Name Eq AttValue.
+        "<a>x&amp</a>",   // A semicolon closes a Reference.
+        "text",           // No element.
         "",               //
     };
     for (size_t i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
@@ -686,9 +690,9 @@ void test_root_namespaces_are_the_published_target_namespaces(void)
     TEST_ASSERT_EQUAL_STRING("urn:mtconnect.org:MTConnectError:1.4", v);
 }
 
-// Each root complexType is an xs:sequence: Header then Streams (MTConnectStreamsType, Streams xsd
-// 728-742), Header then Devices, Header then Assets (AssetsType 697-710), Header then Errors
-// (Error xsd 696-711). A sequence is ordered, so the Header cannot follow its payload.
+// Each root complexType is an xs:sequence: Header then Streams (MTConnectStreamsType, Streams xsd 728-742), Header then
+// Devices, Header then Assets (AssetsType 697-710), Header then Errors (Error xsd 696-711). A sequence has an order.
+// Thus the Header cannot follow its payload.
 void test_each_root_is_a_header_followed_by_its_payload(void)
 {
     static const char *const PAYLOAD[4] = {"Streams", "Devices", "Assets", "Errors"};
@@ -718,10 +722,9 @@ void test_each_root_is_a_header_followed_by_its_payload(void)
     }
 }
 
-// MTConnectStreams_1.4.xsd HeaderType lines 710-718, MTConnectDevices_1.4.xsd 757-764,
-// MTConnectAssets_1.4.xsd 680-686 and MTConnectError_1.4.xsd 680-685: every attribute below is
-// use="required". A Header short of one of them is not a valid response, and an agent that answers
-// with it is answering with a document its own schema rejects.
+// MTConnectStreams_1.4.xsd HeaderType lines 710-718, MTConnectDevices_1.4.xsd 757-764, MTConnectAssets_1.4.xsd 680-686
+// and MTConnectError_1.4.xsd 680-685: every attribute below is use="required". A Header without one of them is not a
+// valid response. An agent that answers with it gives a document that its own schema rejects.
 void test_every_header_carries_the_attributes_its_schema_marks_required(void)
 {
     static const char *const STREAMS[] = {"version",       "creationTime", "nextSequence", "lastSequence",
@@ -806,9 +809,9 @@ void test_the_device_stream_carries_name_and_uuid(void)
     TEST_ASSERT_EQUAL_STRING("", g_missing);
 }
 
-// ComponentStreamType (Streams xsd lines 832-835) marks componentId and component required.
-// componentId is the id from the probe response that ties the observation back to a component;
-// without it a client cannot tell which of a device's components reported.
+// ComponentStreamType (Streams xsd lines 832-835) marks componentId and component required. componentId is the id from
+// the probe response that ties the observation back to a component. Without it, a client cannot tell which component of
+// a device reported.
 void test_the_component_stream_carries_component_and_component_id(void)
 {
     static const char *const REQ[] = {"componentId", "component"};
@@ -820,9 +823,8 @@ void test_the_component_stream_carries_component_and_component_id(void)
     TEST_ASSERT_EQUAL_STRING("", g_missing);
 }
 
-// ComponentStreamType (Streams xsd lines 809-831) is an xs:sequence of Samples, Events and
-// Condition, each with maxOccurs="1". So a component reports at most one of each container, and in
-// that order, however many observations it carries.
+// ComponentStreamType (Streams xsd lines 809-831) is an xs:sequence of Samples, Events and Condition, each with
+// maxOccurs="1". Thus a component reports at most one of each container, in that order, for each count of observations.
 void test_the_component_stream_groups_each_category_once_and_in_order(void)
 {
     MtConnectV.doc.sender = "agent-1";
@@ -881,9 +883,9 @@ void test_the_component_stream_groups_each_category_once_and_in_order(void)
     TEST_ASSERT_TRUE_MESSAGE(events < condition, "the sequence puts Events before Condition");
 }
 
-// ResultType (Streams xsd lines 876-880) marks sequence, timestamp and dataItemId required on every
-// Sample and Event, and the element itself is the DataItem type name the probe published
-// (Position at line 1340, Execution at 3229). The value is the element's character data.
+// ResultType (Streams xsd lines 876-880) marks sequence, timestamp and dataItemId required on every Sample and Event.
+// The element itself is the DataItem type name that the probe published (Position at line 1340, Execution at 3229). The
+// value is the character data of the element.
 void test_a_sample_and_an_event_carry_the_required_result_attributes(void)
 {
     static const char *const REQ[] = {"sequence", "timestamp", "dataItemId"};
@@ -933,10 +935,9 @@ void test_a_sample_and_an_event_carry_the_required_result_attributes(void)
     TEST_ASSERT_EQUAL_STRING("ACTIVE", v);
 }
 
-// The Condition substitution group publishes exactly four elements: Unavailable (Streams xsd line
-// 4318), Normal (4336), Warning (4355) and Fault (4376). ConditionType (4287-4292) marks sequence,
-// timestamp, dataItemId and type required on each, and the DataItem type moves into the type
-// attribute because the element name is the condition state instead.
+// The Condition substitution group publishes exactly four elements: Unavailable (Streams xsd line 4318), Normal (4336),
+// Warning (4355) and Fault (4376). ConditionType (4287-4292) marks sequence, timestamp, dataItemId and type required on
+// each. The DataItem type moves into the type attribute, because the element name is the condition state.
 void test_a_condition_is_one_of_the_four_published_states(void)
 {
     static const char *const STATE[] = {"Unavailable", "Normal", "Warning", "Fault"};
@@ -1008,9 +1009,9 @@ void test_a_condition_is_one_of_the_four_published_states(void)
     TEST_ASSERT_EQUAL_INT(1, found);
 }
 
-// DataItemType (Devices xsd lines 1870-1877) marks id, type and category required and name / units
-// optional, and CategoryType (1773-1775) publishes the only three category values. An optional
-// attribute is left out rather than written empty: an empty NameType is not the absence of a name.
+// DataItemType (Devices xsd lines 1870-1877) marks id, type and category required, and name / units optional.
+// CategoryType (1773-1775) publishes the only three category values. The codec omits an optional attribute, and does
+// not write it empty, because an empty NameType is not the absence of a name.
 void test_a_data_item_carries_its_required_attributes_and_a_published_category(void)
 {
     static const char *const REQ[] = {"id", "type", "category"};
@@ -1068,8 +1069,8 @@ void test_a_data_item_carries_its_required_attributes_and_a_published_category(v
     }
     TEST_ASSERT_EQUAL_STRING("", g_missing);
 
-    TEST_ASSERT_NULL(strstr(g_buf, "name=\"\""));
-    TEST_ASSERT_NULL(strstr(g_buf, "units=\"\""));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX, .other = ("name=\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX, .other = ("units=\"\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // DeviceType (Devices xsd lines 1043-1044) marks uuid and name required and ComponentType (line
@@ -1091,9 +1092,9 @@ void test_the_probed_device_carries_id_name_and_uuid(void)
     TEST_ASSERT_EQUAL_STRING("uuid-1", v);
 }
 
-// XML 1.0 sec 2.4 keeps & and < out of character data and production [10] keeps <, & and the
-// delimiting quotation mark out of an attribute value. A machine name or an operator message is
-// arbitrary text, so the check that matters is that it comes back out of the document unchanged.
+// XML 1.0 sec 2.4 keeps & and < out of character data. Production [10] keeps <, & and the quotation mark of the
+// delimiter out of an attribute value. A machine name or an operator message is arbitrary text. Thus the important
+// check is that it comes back out of the document unchanged.
 void test_markup_characters_in_values_are_escaped(void)
 {
     static const char *const NAME = "A&B<C>\"D\"";
@@ -1148,9 +1149,9 @@ void test_the_cutting_tool_life_cycle_carries_a_cutter_status(void)
     TEST_ASSERT_TRUE_MESSAGE(status < find_tag_from(g_buf, "ToolLife"), "CutterStatus precedes ToolLife");
 }
 
-// MTConnectAssets_1.4.xsd LifeType (lines 1750-1754) marks type, countDirection, limit and initial
-// required. A count with no limit and no initial does not say how much life the tool started with
-// or where it ends, which is the whole content of the element.
+// MTConnectAssets_1.4.xsd LifeType (lines 1750-1754) marks type, countDirection, limit and initial required. A count
+// with no limit and no initial does not say the start life of the tool, or where it ends. The element exists to tell
+// those two facts.
 void test_tool_life_carries_the_attributes_the_schema_marks_required(void)
 {
     static const char *const REQ[] = {"type", "countDirection", "limit", "initial"};
@@ -1175,8 +1176,8 @@ void test_tool_life_carries_the_attributes_the_schema_marks_required(void)
     TEST_ASSERT_EQUAL_STRING("", g_missing);
 }
 
-// The CuttingTool carries the caller's asset id and the ToolLife carries its value as character
-// data, which is what a client reads the remaining life out of.
+// The CuttingTool carries the asset id of the caller. The ToolLife carries its value as character data, and a client
+// reads the life that stays from it.
 void test_the_cutting_tool_reports_its_asset_id_and_life_values(void)
 {
     TEST_ASSERT_TRUE(build_assets() > 0);
@@ -1200,9 +1201,8 @@ void test_the_cutting_tool_reports_its_asset_id_and_life_values(void)
     TEST_ASSERT_EQUAL_STRING("12", v);
 }
 
-// mtconnect.h documents every closer as "@return length, or 0 on overflow" and ok as "cleared on any
-// overflow". A truncated XML document is not a document, so a caller that only checks the length
-// must not be handed one.
+// mtconnect.h documents every closer as "@return length, or 0 on overflow", and ok as "cleared on any overflow". A
+// truncated XML document is not a document. Thus a caller that only checks the length must not get one.
 void test_overflow_reports_zero_length(void)
 {
     char small[64];
@@ -1265,12 +1265,11 @@ void test_overflow_reports_zero_length(void)
     TEST_ASSERT_EQUAL_size_t(0u, MtConnectV.n);
 
     TEST_ASSERT_TRUE(build_streams() > 0);
-    TEST_ASSERT_EQUAL_size_t(strlen(g_buf), build_streams());
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX), build_streams());
 }
 
-// mtconnect.h line 181: "the first sequence number the agent will assign (0 is treated as 1)", and
-// line 189: each add assigns the next one. Three adds from 1000 therefore assign 1000, 1001, 1002
-// and leave next_seq one past the newest.
+// mtconnect.h line 181: the first sequence number that the agent assigns, with 0 read as 1. Line 189: each add assigns
+// the next one. Thus three adds from 1000 assign 1000, 1001, 1002, and leave next_seq one past the newest.
 void test_sample_buffer_assigns_monotonic_sequences(void)
 {
     MtConnectV.streams.next_seq = 1000;
@@ -1301,7 +1300,7 @@ void test_sample_buffer_assigns_monotonic_sequences(void)
 }
 
 // mtconnect.h lines 164-167: the retained window is always [first_seq, next_seq), holding at most
-// PROTOCORE_MTC_SAMPLE_BUFFER observations. One add past full evicts the oldest, so with the ring
+// PROTOCORE_MTC_SAMPLE_BUFFER observations. One add past full evicts the oldest. Thus with the ring
 // filled from 1000 the window is [1001, 1000 + BUFFER + 1) and its width is the count.
 void test_sample_buffer_eviction_advances_the_window(void)
 {
@@ -1325,10 +1324,10 @@ void test_sample_buffer_eviction_advances_the_window(void)
                                  MTC_CTX(protocore_mtconnect_span())->first_seq);
 }
 
-// mtconnect.h lines 193-199: the query emits up to count observations from `from` onward and reports
-// a nextSequence one past the last one returned. Three observations from 1000 with count 10 return
-// all three, so nextSequence = 1000 + 3 = 1003; asking from 1001 with count 1 returns one, so
-// nextSequence = 1001 + 1 = 1002 and neither neighbour appears.
+// mtconnect.h lines 193-199: the query writes up to count observations from `from` onward. It reports a nextSequence
+// one past the last one that it returned. Three observations from 1000 with count 10 return all three. Thus
+// nextSequence = 1000 + 3 = 1003. A query from 1001 with count 1 returns one. Thus nextSequence = 1001 + 1 = 1002, and
+// neither neighbor appears.
 void test_sample_query_replays_the_requested_window(void)
 {
     char v[64];
@@ -1399,9 +1398,9 @@ void test_sample_query_replays_the_requested_window(void)
     TEST_ASSERT_EQUAL_STRING("2.0", v);
 }
 
-// mtconnect.h lines 195-197: "a from below the retained firstSequence is clamped up to it ... and
-// the header firstSequence tells it data was dropped". After one eviction the oldest kept is 1001,
-// so from 0 with count 2 replays 1001 and 1002 and resumes at 1001 + 2 = 1003.
+// mtconnect.h lines 195-197: the agent clamps a from below the kept firstSequence up to it. The header firstSequence
+// then tells the client that data dropped. After one eviction, the oldest kept number is 1001. Thus from 0 with count 2
+// replays 1001 and 1002, and continues at 1001 + 2 = 1003.
 void test_sample_query_clamps_a_stale_from(void)
 {
     char v[64];
@@ -1439,9 +1438,9 @@ void test_sample_query_clamps_a_stale_from(void)
     TEST_ASSERT_EQUAL_STRING("1001", v);
 }
 
-// mtconnect.h lines 197-199: a from at or past the newest returns nothing and resumes at the
-// buffer's own nextSequence. With one observation at 1000 the buffer's next is 1001, and an empty
-// buffer started at 1000 reports lastSequence = next - 1 = 999, the width [1000, 1000) being zero.
+// mtconnect.h lines 197-199: a from at or past the newest returns nothing, and continues at the own nextSequence of the
+// buffer. With one observation at 1000, the next of the buffer is 1001. An empty buffer started at 1000 reports
+// lastSequence = next - 1 = 999, because the width [1000, 1000) is zero.
 void test_sample_query_past_the_newest_returns_no_observations(void)
 {
     char v[64];

@@ -15,13 +15,19 @@
  *
  * C++, because WiFi and ETH are Arduino objects whose methods cannot be named from C
  * (docs/SYMBOLS.md section 4). physical.h declares everything this file defines between
- * EMBED_BEGIN_DECLS and EMBED_END_DECLS, so the names it exports are C names.
+ * EMBED_BEGIN_DECLS and EMBED_END_DECLS. Thus the names it exports are C names.
  */
 
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 
 #if PROTOCORE_VENDOR_ESP
 
+extern "C" {
+#include "test/core_setup/hal/esp/esp_wifi_link.h" // the station as the link of idemIP
+#include "vendor/idemip/idemip_net.h"               // the address of interface 0
+}
 #include "lwip/ip_addr.h"
 #include "lwip/netif.h"
 #include <WiFi.h>
@@ -36,13 +42,14 @@
 
 embed_bool init_wifi_physical(const char *ssid, const char *password)
 {
-    WiFi.begin(ssid, password);
-    return EMBED_TRUE;
+    // The station runs with no lwIP interface. Its frames go to idemIP, and the DHCP client gets the address.
+    return protocore_esp_wifi_link_start(ssid, password);
 }
 
 embed_bool wifi_ready()
 {
-    return WiFi.isConnected();
+    uint32_t address = 0u;
+    return protocore_esp_wifi_link_up() && protocore_net_get_addr4(&address, NULL, NULL) && address != 0u;
 }
 
 embed_bool init_wifi_radio_physical(uint8_t channel)
@@ -124,7 +131,7 @@ embed_bool net_global_ipv6(protocore_ip *out)
             continue;
         }
         out->family = PROTOCORE_IP_V6;
-        memcpy(out->bytes, a6->addr, 16); // lwIP holds the 16 bytes in network order
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out->bytes), .src = (a6->addr), .bytes = (16)); // lwIP holds the 16 bytes in network order
         return EMBED_TRUE;
     }
     return EMBED_FALSE;
@@ -152,8 +159,16 @@ embed_bool protocore_ipv6_ready(void)
 
 uint32_t protocore_net_egress_ip(void)
 {
-    // netif_default is the current default-route interface (the egress).
-    return netif_default ? ip4_addr_get_u32(ip_2_ip4(&netif_default->ip_addr)) : 0;
+    // Interface 0 of idemIP is the egress. The caller reads the word as lwIP gave it: network order in memory.
+    uint32_t address = 0u;
+    if (!protocore_net_get_addr4(&address, NULL, NULL) || address == 0u)
+    {
+        return 0u;
+    }
+    protocore_net_ip a;
+    protocore_net_ip4_set(&a, (uint8_t)(address >> 24), (uint8_t)(address >> 16), (uint8_t)(address >> 8),
+                          (uint8_t)address);
+    return protocore_net_ip4_u32(&a);
 }
 
 protocore_if_kind protocore_net_egress(void)
@@ -163,7 +178,7 @@ protocore_if_kind protocore_net_egress(void)
     {
         return PROTOCORE_IF_ANY;
     }
-    uint32_t sta = WiFi.isConnected() ? (uint32_t)WiFi.localIP() : 0;
+    uint32_t sta = protocore_esp_wifi_link_up() ? egress : 0;
     uint32_t ap = protocore_net_ap_ip();
     return protocore_net_classify_ip(egress, sta, ap);
 }
@@ -175,7 +190,8 @@ uint32_t protocore_net_ap_ip(void)
 
 int8_t protocore_net_rssi(void)
 {
-    return WiFi.isConnected() ? (int8_t)WiFi.RSSI() : 0;
+    wifi_ap_record_t info;
+    return (protocore_esp_wifi_link_up() && esp_wifi_sta_get_ap_info(&info) == ESP_OK) ? (int8_t)info.rssi : 0;
 }
 
 embed_bool protocore_net_mac(uint8_t out[6])
@@ -184,20 +200,14 @@ embed_bool protocore_net_mac(uint8_t out[6])
     {
         return EMBED_FALSE;
     }
-    WiFi.macAddress(out);
-    return EMBED_TRUE;
+    return esp_wifi_get_mac(WIFI_IF_STA, out) == ESP_OK;
 }
 
 embed_bool protocore_net_egress_mac(uint8_t out[6])
 {
     // The egress interface's own link-layer address, straight off the live default netif - the Ethernet PHY's
     // MAC on a wired link, the WiFi STA MAC on a wireless one. Independent of which driver started.
-    if (!out || !netif_default || netif_default->hwaddr_len < 6)
-    {
-        return EMBED_FALSE;
-    }
-    memcpy(out, netif_default->hwaddr, 6);
-    return EMBED_TRUE;
+    return out != NULL && esp_wifi_get_mac(WIFI_IF_STA, out) == ESP_OK;
 }
 
 size_t protocore_net_ssid(char *out, size_t cap)
@@ -212,19 +222,21 @@ size_t protocore_net_ssid(char *out, size_t cap)
         out[0] = '\0';
         return 0;
     }
-    size_t n = strnlen((const char *)info.ssid, sizeof(info.ssid));
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ((const char *)info.ssid), .cap = (sizeof(info.ssid)));
     if (n >= cap)
     {
         n = cap - 1;
     }
-    memcpy(out, info.ssid, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (info.ssid), .bytes = (n));
     out[n] = '\0';
     return n;
 }
 
 uint8_t protocore_net_channel(void)
 {
-    return (uint8_t)WiFi.channel();
+    uint8_t primary = 0u;
+    wifi_second_chan_t second = WIFI_SECOND_CHAN_NONE;
+    return esp_wifi_get_channel(&primary, &second) == ESP_OK ? primary : 0u;
 }
 
 /* ------------------------------------------------------------------ radio control (L1 contract)
@@ -294,7 +306,7 @@ protocore_phy_ps protocore_phy_ps_get(void)
 
 embed_bool protocore_phy_tx_power_set(int8_t dbm)
 {
-    // The vendor API takes quarter-dBm; that unit is vendor detail, so it converts here.
+    // The vendor API takes quarter-dBm; that unit is vendor detail. Thus it converts here.
     return esp_wifi_set_max_tx_power((int8_t)(dbm * 4)) == ESP_OK;
 }
 

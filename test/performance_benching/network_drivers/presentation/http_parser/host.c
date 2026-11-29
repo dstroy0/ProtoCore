@@ -6,19 +6,22 @@
 // host ns/op + MB/s baseline that complements the on-device ESP32-S3 numbers. The host figure is
 // a relative baseline (a fast RPi core), not the device cost. Build + run (same include roots as
 // the native test env):
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENFORCE_HOST_HEADER=0
 //   test/performance_benching/network_drivers/presentation/http_parser/host.c
 //   src/network_drivers/presentation/http/http_parser/http_parser.c
 //   src/network_drivers/presentation/codec/json/json.c src/shared/ip/ip.c
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 //   src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/br && /tmp/br
+// ```
 
 #include "network_drivers/presentation/codec/json/json.h"
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t json_work[16]; // the borrow an entry takes; Json never reads it
 
@@ -59,7 +62,7 @@ int main(void)
 
     // --- HTTP parse: GET (headers only) ---
     {
-        const size_t n = strlen(GET_REQ);
+        const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GET_REQ), .cap = MMGR_CARCER_MAX);
         volatile int sink = 0;
         double ns = 0.0;
         HBENCH_NS(200000, sink += (int)parse_all(&req, GET_REQ, n), ns);
@@ -69,7 +72,7 @@ int main(void)
 
     // --- HTTP parse: POST + JSON body ---
     {
-        const size_t n = strlen(POST_REQ);
+        const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (POST_REQ), .cap = MMGR_CARCER_MAX);
         volatile int sink = 0;
         double ns = 0.0;
         HBENCH_NS(200000, sink += (int)parse_all(&req, POST_REQ, n), ns);
@@ -140,7 +143,7 @@ int main(void)
     // --- JSON decode: top-level field reads over a body ---
     {
         const char *body = "{\"ssid\":\"lab-net\",\"port\":8080,\"tls\":true,\"chan\":6}";
-        const size_t n = strlen(body);
+        const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX);
         char ssid[33];
         long port = 0;
         long chan = 0;

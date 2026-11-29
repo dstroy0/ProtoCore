@@ -20,13 +20,13 @@
  * (sec 6, `NILVALUE = "-"`). MSG is MSG-ANY, the caller's octets with no leading BOM (sec 6.4).
  *
  * RFC 5426 sec 3.1: one syslog message per datagram, no additional data in the payload. Nothing is
- * acknowledged (RFC 5426 sec 4.1), so a send reports only that the stack took the octets.
+ * acknowledged (RFC 5426 sec 4.1). Thus a send reports only that the stack took the octets.
  *
  * @ref PROTOCORE_SYSLOG_MSG_MAX bounds the line a log builds; RFC 5426 sec 3.2 puts the receiver floor
  * at 480 octets for IPv4 and 1180 for IPv6. A line that does not fit reports 0 bytes and no
  * datagram leaves.
  *
- * HOSTNAME and APP-NAME are copied into fixed storage at init, so nothing a caller passes has to
+ * HOSTNAME and APP-NAME are copied into fixed storage at init. Thus nothing a caller passes has to
  * outlive the call.
  *
  * The module exports one symbol, @ref Syslog. Everything in syslog.c has internal linkage.
@@ -108,7 +108,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Syslog, and reads the outcome off
  * the same handle.
  *
- * No slot member: one originator sends to one collector, so no call names a row.
+ * No slot member: one originator sends to one collector. Thus no call names a row.
  *
  * @var SyslogVars::collector
  *                             the collector an init parses and a log sends to (RFC 5426 sec 3.3)
@@ -151,16 +151,16 @@ typedef struct
     void (*const log)(uint8_t *work);
 } SyslogNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SyslogV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SyslogV, or a region of the borrow at a fixed offset.
 void protocore_syslog_init(uint8_t *work);
 void protocore_syslog_format(const uint8_t *work);
 void protocore_syslog_log(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Syslog.init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Syslog.init(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const SyslogNs Syslog __attribute__((unused)) = {
     .init = protocore_syslog_init,
     .format = protocore_syslog_format,
@@ -170,9 +170,9 @@ static const SyslogNs Syslog __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_SYSLOG_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

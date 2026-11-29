@@ -14,7 +14,7 @@
 // DF028 16 for 168), which test_message_1005_field_offsets reads back bit offset by bit offset.
 
 #include "services/timing_position/gnss/rtcm3/rtcm3.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -78,7 +78,7 @@ void test_frame_header_layout(void)
     for (unsigned i = 0; i < 5; i++)
     {
         uint8_t payload[RTCM3_MAX_PAYLOAD];
-        memset(payload, 0x5A, LENGTHS[i]);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0x5A), .bytes = (LENGTHS[i]));
         uint8_t frame[RTCM3_MAX_FRAME];
         size_t n = protocore_rtcm3_frame_build(frame, sizeof(frame), LENGTHS[i] ? payload : NULL, LENGTHS[i]);
         TEST_ASSERT_EQUAL_UINT32((uint32_t)(RTCM3_HDR_LEN + LENGTHS[i] + RTCM3_CRC_LEN), (uint32_t)n);
@@ -93,7 +93,7 @@ void test_frame_header_layout(void)
     // 1023 is the widest a 10-bit length can name; one more does not fit the field.
     uint8_t big[RTCM3_MAX_PAYLOAD + 1];
     uint8_t out[RTCM3_MAX_FRAME + 8];
-    memset(big, 0, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0), .bytes = (sizeof(big)));
     TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_rtcm3_frame_build(out, sizeof(out), big, RTCM3_MAX_PAYLOAD + 1));
     // A buffer one octet short of the frame writes nothing.
     TEST_ASSERT_EQUAL_UINT32(
@@ -105,7 +105,7 @@ void test_frame_header_layout(void)
 void test_frame_parse_round_trip(void)
 {
     uint8_t payload[19];
-    memset(payload, 0, sizeof(payload));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0), .bytes = (sizeof(payload)));
     payload[0] = 0x3E; // 1005 = 0x3ED: the top twelve bits are 0011 1110 1101
     payload[1] = 0xD0;
 
@@ -121,7 +121,7 @@ void test_frame_parse_round_trip(void)
 
     // Extra bytes after the frame belong to the next one and are not consumed.
     uint8_t stream[RTCM3_MAX_FRAME + 4];
-    memcpy(stream, frame, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream), .src = (frame), .bytes = (n));
     stream[n] = 0xD3;
     stream[n + 1] = 0x00;
     TEST_ASSERT_EQUAL_UINT32((uint32_t)n, (uint32_t)protocore_rtcm3_frame_parse(stream, n + 2, &f));
@@ -156,7 +156,7 @@ void test_frame_parse_reports_a_bad_crc(void)
     for (size_t byte = RTCM3_HDR_LEN; byte < n; byte++)
     {
         uint8_t frame[RTCM3_MAX_FRAME];
-        memcpy(frame, good, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (good), .bytes = (n));
         frame[byte] ^= 0x01;
         Rtcm3Frame f;
         TEST_ASSERT_EQUAL_UINT32((uint32_t)n, (uint32_t)protocore_rtcm3_frame_parse(frame, n, &f));
@@ -181,7 +181,7 @@ void test_sync_finds_the_next_preamble(void)
 void test_bit_writer_is_msb_first(void)
 {
     uint8_t buf[8];
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
     RtcmBitWriter w;
     protocore_rtcm_bw_init(&w, buf, sizeof(buf));
     protocore_rtcm_bw_u(&w, 1005u, 12);
@@ -201,11 +201,11 @@ void test_bit_writer_is_msb_first(void)
     TEST_ASSERT_EQUAL_UINT64(0x0Au, protocore_rtcm_br_u(buf, &pos, 4));
 
     // A single bit, and the widest field the cursor takes.
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
     protocore_rtcm_bw_init(&w, buf, sizeof(buf));
     protocore_rtcm_bw_u(&w, 1u, 1);
     TEST_ASSERT_EQUAL_HEX8(0x80, buf[0]);
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
     protocore_rtcm_bw_init(&w, buf, sizeof(buf));
     protocore_rtcm_bw_u(&w, 0xFFFFFFFFFFFFFFFFull, 64);
     for (unsigned i = 0; i < 8; i++)
@@ -215,9 +215,9 @@ void test_bit_writer_is_msb_first(void)
     pos = 0;
     TEST_ASSERT_EQUAL_HEX64(0xFFFFFFFFFFFFFFFFull, protocore_rtcm_br_u(buf, &pos, 64));
 
-    // A write past the buffer clears ok rather than running off the end.
+    // A write past the buffer clears ok and not running off the end.
     uint8_t tiny[1];
-    memset(tiny, 0, sizeof(tiny));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (tiny), .val = (uint8_t)(0), .bytes = (sizeof(tiny)));
     protocore_rtcm_bw_init(&w, tiny, sizeof(tiny));
     protocore_rtcm_bw_u(&w, 0u, 8);
     TEST_ASSERT_TRUE(w.ok);
@@ -225,7 +225,7 @@ void test_bit_writer_is_msb_first(void)
     TEST_ASSERT_FALSE(w.ok);
 }
 
-// Signed fields are two's complement at the field's own width, so -1 is all ones however wide it is
+// Signed fields are two's complement at the field's own width. Thus -1 is all ones however wide it is
 // and the sign bit is the field's most significant bit.
 void test_bit_cursor_signed_fields(void)
 {
@@ -234,7 +234,7 @@ void test_bit_cursor_signed_fields(void)
     for (unsigned i = 0; i < 7; i++)
     {
         uint8_t buf[16];
-        memset(buf, 0, sizeof(buf));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
         RtcmBitWriter w;
         protocore_rtcm_bw_init(&w, buf, sizeof(buf));
         protocore_rtcm_bw_s(&w, VALUES[i], WIDTHS[i]);
@@ -247,7 +247,7 @@ void test_bit_cursor_signed_fields(void)
     // -1 in a 38-bit field is 38 set bits: the first four octets are 0xFF and the next six bits are
     // set too, leaving the low two bits of octet 4 clear.
     uint8_t buf[8];
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
     RtcmBitWriter w;
     protocore_rtcm_bw_init(&w, buf, sizeof(buf));
     protocore_rtcm_bw_s(&w, -1, 38);
@@ -301,7 +301,7 @@ void test_message_1005_field_offsets(void)
     TEST_ASSERT_EQUAL_UINT16(0, arp.antenna_height_01mm);
 }
 
-// Message 1006 is 1005 plus DF028, a 16-bit antenna height at bit 152, so its payload is 168 bits.
+// Message 1006 is 1005 plus DF028, a 16-bit antenna height at bit 152. Thus its payload is 168 bits.
 void test_message_1006_adds_the_antenna_height(void)
 {
     const uint16_t height = 1500; // 0.15 m in 0.1 mm units
@@ -329,7 +329,7 @@ void test_message_1006_adds_the_antenna_height(void)
     TEST_ASSERT_EQUAL_UINT16(height, arp.antenna_height_01mm);
 }
 
-// The ECEF fields are 38-bit signed, so they carry -2^37 through 2^37-1 (about +/- 13743.9 km at
+// The ECEF fields are 38-bit signed. Thus they carry -2^37 through 2^37-1 (about +/- 13743.9 km at
 // 0.1 mm resolution) and every one of those values survives the round trip.
 void test_ecef_coordinates_span_the_38_bit_range(void)
 {
@@ -361,7 +361,7 @@ void test_parse_1005_rejects_what_it_is_not(void)
     TEST_ASSERT_EQUAL_UINT32((uint32_t)n, (uint32_t)protocore_rtcm3_frame_parse(frame, n, &f));
 
     uint8_t payload[24];
-    memcpy(payload, f.payload, f.payload_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (payload), .src = (f.payload), .bytes = (f.payload_len));
     Rtcm3StationArp arp;
     TEST_ASSERT_TRUE(protocore_rtcm3_parse_1005(payload, 19, &arp));
     TEST_ASSERT_FALSE(protocore_rtcm3_parse_1005(payload, 18, &arp)); // one octet short of 1005
@@ -373,7 +373,7 @@ void test_parse_1005_rejects_what_it_is_not(void)
     TEST_ASSERT_FALSE(protocore_rtcm3_parse_1005(payload, 19, &arp));
 }
 
-// Build refuses rather than writing past the caller's buffer.
+// Build refuses and not writing past the caller's buffer.
 void test_build_capacity_is_respected(void)
 {
     uint8_t out[RTCM3_MAX_FRAME];

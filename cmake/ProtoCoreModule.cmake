@@ -21,12 +21,12 @@
 # was correct, and the module was in it. Saying the gate here cannot go quietly wrong that way - a
 # module either names one or is substrate, and both are visible in its own directory.
 #
-# DEPS name MODULES BY PATH, not targets. The target name is derived here, so a module never spells
+# DEPS name MODULES BY PATH, not targets. The target name is derived here. Thus a module never spells
 # `pc_mmgr_protomem` and cannot depend on something that is not a module.
 
 # The target that builds module <path>: its path with the separators flattened.
 #
-# Path-derived rather than the directory's own name, because six of them are not unique across the
+# Path-derived and not the directory's own name, because six of them are not unique across the
 # tree - auth, client, inflate, network, server and sse each name more than one module, and the
 # nesting by OSI layer is what tells them apart.
 function(protocore_module_target path out)
@@ -69,21 +69,21 @@ function(protocore_add_module path)
 
   target_link_libraries(${target} ${scope} pc_config)
 
-  # The -O level for this module's own translation units. Stated here rather than as a
+  # The -O level for this module's own translation units. Stated here and not as a
   # `#pragma GCC optimize` in the sources: GCC documents that pragma as not for production, it
   # interacts badly with inlining, and this tree builds with -flto. Meaningless without sources.
   if(ARG_OPT AND NOT ARG_HEADER_ONLY)
     target_compile_options(${target} PRIVATE -O${ARG_OPT})
   endif()
 
-  # PUBLIC, so a consumer that links this module also gets these headers and their own dependencies
+  # PUBLIC. Thus a consumer that links this module also gets these headers and their own dependencies
   # without naming them.
   foreach(dep IN LISTS ARG_DEPS)
     protocore_module_target("${dep}" _d)
     target_link_libraries(${target} ${scope} ${_d})
   endforeach()
 
-  # PRIVATE is for a module this one calls but does not expose in its own header, so a consumer does
+  # PRIVATE is for a module this one calls but does not expose in its own header. Thus a consumer does
   # not inherit it. It is recorded, not linked. A module's compile flags all come from pc_config,
   # which it links above, and one OBJECT library linking another carries no objects - so a private
   # edge would add nothing to the compile but an edge to the graph, and the halves of a layer that

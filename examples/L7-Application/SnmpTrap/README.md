@@ -4,12 +4,12 @@
 
 ## What this example teaches
 
-[SNMP](../SNMP) answered manager queries; this is the **outbound** direction.
-The device sends an SNMPv2c trap to a manager every few seconds carrying a custom
-enterprise trap OID and a `Gauge32` varbind (free heap) - the push side of network
-monitoring, where the device alerts the manager instead of waiting to be polled.
+[SNMP](../SNMP) answers the queries of a manager, and this is the **outbound** direction. The device sends
+an SNMPv2c trap to a manager each few seconds. The trap carries a custom enterprise trap OID and a
+`Gauge32` `varbind` (free heap). This is the push side of the network monitor: the device sends an alert to
+the manager, and does not wait for a poll.
 
-**Build the varbind, then fire the trap:**
+**Build the `varbind`, then send the trap:**
 
 ```cpp
 SnmpVarbind vb;
@@ -24,8 +24,8 @@ bool ok = protocore_snmp_trap_v2c(MANAGER, TRAP_PORT, "public",
 ```
 
 `protocore_snmp_trap_v2c(manager, port, community, trap_oid, trap_oid_len, varbinds, n)`
-sends one notification with `n` attached varbinds. Point `MANAGER` at your trap
-receiver (for example `snmptrapd` on UDP/162). For SNMPv3 traps, add
+sends one notification with `n` attached `varbind` values. Point `MANAGER` at your trap
+receiver (for example `snmptrapd` on UDP/162). For an SNMPv3 trap, add
 `-DPROTOCORE_ENABLE_SNMP_V3=1` and call `protocore_snmp_trap_v3` instead.
 
 ## Build and run
@@ -43,12 +43,27 @@ snmptrapd -f -Lo -c snmptrapd.conf   # snmptrapd.conf: authCommunity log,execute
 
 ## Annotated source
 
-The complete sketch ([SnmpTrap.ino](SnmpTrap.ino)), reproduced verbatim with
-added explanatory comments:
+The complete sketch ([`SnmpTrap.ino`](SnmpTrap.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file SnmpTrap.ino
+ * @brief Outbound SNMP notifications: the agent pushes traps to a manager.
+ *
+ * Sends an SNMPv2c trap to a manager every few seconds carrying a custom
+ * enterprise trap OID and a Gauge32 binding (free heap). Point MANAGER at your
+ * trap receiver (e.g. snmptrapd on UDP/162):
+ *     snmptrapd -f -Lo -c snmptrapd.conf   # with "authCommunity log,execute,net public"
+ *
+ * NOTE: optional services are gated by a compile flag the *library* sources must
+ * also see; for PlatformIO enable it for the whole build, e.g.:
+ *     build_flags = -DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_SNMP_TRAP=1
+ *     ; for SNMPv3 traps also: -DPROTOCORE_ENABLE_SNMP_V3=1 (then call protocore_snmp_trap_v3)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_SNMP 1
 #define PROTOCORE_ENABLE_SNMP_TRAP 1
@@ -82,7 +97,7 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 }
 
@@ -93,15 +108,22 @@ void loop()
     {
         last = millis();
 
-        // One Gauge32 varbind: the current free heap.
         SnmpVarbind vb;
         memset(&vb, 0, sizeof(vb));
         vb.oid = HEAP_OID;
         vb.oid_len = sizeof(HEAP_OID) / sizeof(uint32_t);
-        vb.type = SnmpVbType::SNMP_VB_GAUGE32;
+        vb.type = (uint8_t)SNMP_VB_GAUGE32;
         vb.ival = (long)ESP.getFreeHeap();
 
-        bool ok = protocore_snmp_trap_v2c(MANAGER, TRAP_PORT, "public", TRAP_OID, sizeof(TRAP_OID) / sizeof(uint32_t), &vb, 1);
+        SnmpNotifyV.dst.dst_ip = MANAGER;
+        SnmpNotifyV.dst.port = TRAP_PORT;
+        SnmpNotifyV.dst.community = "public";
+        SnmpNotifyV.pdu.trap_oid = TRAP_OID;
+        SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(uint32_t);
+        SnmpNotifyV.pdu.vbs = &vb;
+        SnmpNotifyV.pdu.vb_count = 1;
+        SnmpNotify.trap_v2c(protocore_snmp_notify_span());
+        bool ok = SnmpNotifyV.ok;
         Serial.printf("trap -> %s : %s (heap=%ld)\n", MANAGER, ok ? "sent" : "failed", vb.ival);
     }
 }

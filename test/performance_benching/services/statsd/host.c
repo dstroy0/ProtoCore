@@ -3,22 +3,24 @@
 //
 // Host-side microbenchmark for the StatsD metrics client: protocore_statsd_format() builds one `name:value|type
 // [|@rate][|#tags]` line - the per-metric hot op the device runs before each protocore_udp_sendto(). Pure (no
-// socket, no heap). statsd.c also holds the emit helpers which reference protocore_udp_sendto(), so link udp.c
+// socket, no heap). statsd.c also holds the emit helpers which reference protocore_udp_sendto(). Thus link udp.c
 // for the host no-op UDP stubs. The device number comes from the rig /bench protocore_statsd_format op; this
 // host ns/op + MB/s is a relative baseline:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_STATSD=1 test/performance_benching/services/statsd/host.c
 //   src/services/iot/statsd/statsd.c src/network_drivers/transport/udp.c
 //   src/network_drivers/transport/udp/udp_listener.c src/network_drivers/transport/udp/udp_client.c
 //   src/network_drivers/transport/net_addr.c src/memoria_operor/memoria_operor.h.c src/shared/ip/ip.c
 //   -o /tmp/bst && /tmp/bst
+// ```
 
 #define PROTOCORE_ENABLE_STATSD 1
 #include "services/iot/statsd/statsd.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 /** @brief Format one sampled, tagged counter line into @p out; the octets written. */
 static size_t statsd_counter_line(char *out, size_t cap)

@@ -25,17 +25,16 @@ EMBED_BEGIN_DECLS
  * concatenated with the 8-byte explicit IV. Padding right-aligns Pad Length + Next Header to a 4-octet
  * boundary and holds the RFC 4303 monotonic bytes 1, 2, 3 ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_ESP_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief ESP header size: SPI(4) + Sequence Number(4). */
 #define PROTOCORE_ESP_HDR_LEN 8
@@ -63,7 +62,7 @@ typedef struct
     embed_bool seen_any; ///< false until the first packet is accepted
 } EspReplay;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*gcm_encapsulate)(const uint8_t *, uint32_t, uint32_t, const uint8_t *, const uint8_t *, const uint8_t *,
@@ -77,7 +76,7 @@ PROTOCORE_NS_LAYOUT(EspNs, gcm_encapsulate, gcm_decapsulate, replay_init, replay
 
 /**
  * @brief Encapsulate payload in an RFC 4303 ESP packet with AES-256-GCM. .
- * @param work PROTOCORE_ESP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ESP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param spi Spi
  * @param seq Seq
  * @param key 32-byte AES-256 key (SK_ei / SK_er without the salt) PROTOCORE_ESP_KEY_LEN bytes
@@ -94,8 +93,8 @@ size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t
                                      const uint8_t *salt, const uint8_t *iv, uint8_t next_header,
                                      const uint8_t *payload, size_t payload_len, uint8_t *out, size_t out_cap);
 /**
- * @brief Verify + decapsulate an ESP packet in place (the ciphertext is decrypted within @p packet).
- * @param work PROTOCORE_ESP_BORROW bytes the caller took. Not held past the call.
+ * @brief Verify + decapsulate an ESP packet in place (the call decrypts the ciphertext in @p packet).
+ * @param work PROTOCORE_ESP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param key PROTOCORE_ESP_KEY_LEN bytes
  * @param salt PROTOCORE_ESP_SALT_LEN bytes
  * @param packet the ESP packet (mutated: decrypted in place). payload_out points into it on success
@@ -112,13 +111,13 @@ embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key
                                          const uint8_t **payload_out, size_t *payload_len_out);
 /**
  * @brief Reset an anti-replay window (no packets seen yet).
- * @param work PROTOCORE_ESP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ESP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param r R
  */
 void protocore_esp_replay_init(const uint8_t *work, EspReplay *r);
 /**
  * @brief Anti-replay check + record for a received sequence number seq (RFC .
- * @param work PROTOCORE_ESP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ESP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param r R
  * @param seq Seq
  * @return EMBED_TRUE on success.

@@ -6,19 +6,24 @@
 // lane and a dedicated, core-pinned task drains it. This bench times the PRODUCER hot path - the
 // three post entry points (back / urgent-to-front / ISR-style) plus the pure per-lane priority
 // lookup the scheduler uses. Every op here is in-memory FreeRTOS queue work. There is NO hardware,
-// bus, or socket involved, so nothing is stubbed - the real production code path runs.
+// bus, or socket involved. Thus nothing is stubbed - the real production code path runs.
 //
 // To keep the fixed PROTOCORE_PQ_DEPTH=4 lane from saturating (which would collapse every post into the
 // fail-closed early-return), a high-priority sink task drains the lane concurrently on the OTHER
 // core (core 0) while this bench task posts from core 1 - the "hardware event -> process now" shape
 // the service exists for. Draining on device is done by that task; PreemptQueue.drain() is a no-op
-// here (host-only), so we never call it. Items are 4-byte u32s, matching PROTOCORE_PQ_ITEM_SIZE=4 and the
+// here (host-only). Thus we never call it. Items are 4-byte u32s, matching PROTOCORE_PQ_ITEM_SIZE=4 and the
 // known-good payloads in test/test_preempt_queue/test_preempt_queue.cpp.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/preempt_queue -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "server/core/preempt_queue/preempt_queue.h"
 
@@ -33,7 +38,7 @@ static void pq_drain_handler(const void *item, void *ctx)
 {
     (void)ctx;
     uint32_t v;
-    memcpy(&v, item, sizeof(v));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&v), .src = (item), .bytes = (sizeof(v)));
     g_drained += v;
 }
 

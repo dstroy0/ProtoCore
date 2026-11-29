@@ -5,15 +5,19 @@
 // framer (4-byte big-endian payload-length prefix + 4-char mnemonic + payload), the typed request
 // builders (login A_LG, filename command R_FL, run-info R_RI), the stream parser that slices one
 // complete telegram off a byte buffer, and the error-response decoder (T_ER class+code). All pure
-// (no heap, no sockets), so every call here exercises the real production code path - like
+// (no heap, no sockets). Thus every call here exercises the real production code path - like
 // performance_benching/device/modbus, a pure protocol codec with no hardware involved. The TCP/serial link to the
-// control (default port 19000) is the application's, so nothing here does any I/O: out of scope on
+// control (default port 19000) is the application's. Thus nothing here does any I/O: out of scope on
 // this rig, which has no peripherals attached.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/lsv2 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/machine_tool/lsv2/lsv2.h"
 

@@ -1,0 +1,469 @@
+// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Host tests for TLS 1.3 session resumption in the stream handshake driver (network_drivers/tls/tls.h).
+//
+// The two ends of the driver run against each other in one process, as in test_tls_conn. The key
+// material is the published RFC 8448 sec 3 X25519 pairs and the RFC 8032 sec 7.1 TEST 1 Ed25519
+// credential. The resumption rules come from RFC 8446. They are the NewSessionTicket of sec 4.6.1, the
+// pre_shared_key and its binder of sec 4.2.11 and 4.2.11.2, and the psk_dhe_ke mode of sec 4.2.9. The
+// flight of sec 2.2 leaves out the Certificate and the CertificateVerify.
+
+#include "crypto/aead/aesgcm/aesgcm.h"
+#include "crypto/hash/sha256/sha256.h"
+#include "network_drivers/tls/key_schedule/key_schedule.h"
+#include "network_drivers/tls/record/record.h"
+#include "network_drivers/tls/tls.h"
+#include "rfc8448_resumption_vectors.h"
+#include "memoria_operor/memoria_operor.h"
+
+#include <unity.h>
+
+// RFC 8448 sec 3, the client and server ephemeral X25519 private keys.
+static const uint8_t CLIENT_X25519_PRIVATE[32] = {0x49, 0xaf, 0x42, 0xba, 0x7f, 0x79, 0x94, 0x85, 0x2d, 0x71, 0x3e,
+                                                  0xf2, 0x78, 0x4b, 0xcb, 0xca, 0xa7, 0x91, 0x1d, 0xe2, 0x6a, 0xdc,
+                                                  0x56, 0x42, 0xcb, 0x63, 0x45, 0x40, 0xe7, 0xea, 0x50, 0x05};
+static const uint8_t SERVER_X25519_PRIVATE[32] = {0xb1, 0x58, 0x0e, 0xea, 0xdf, 0x6d, 0xd5, 0x89, 0xb8, 0xef, 0x4f,
+                                                  0x2d, 0x56, 0x52, 0x57, 0x8c, 0xc8, 0x10, 0xe9, 0x98, 0x01, 0x91,
+                                                  0xec, 0x8d, 0x05, 0x83, 0x08, 0xce, 0xa2, 0x16, 0xa2, 0x1e};
+
+// RFC 8032 sec 7.1 TEST 1: the SECRET KEY and the PUBLIC KEY that it gives.
+static const uint8_t SERVER_ED25519_SEED[32] = {0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a,
+                                                0xf4, 0x92, 0xec, 0x2c, 0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32,
+                                                0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60};
+static const uint8_t SERVER_ED25519_PUBLIC[32] = {0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe,
+                                                  0xd3, 0xc9, 0x64, 0x07, 0x3a, 0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6,
+                                                  0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a};
+
+// RFC 8448 sec 3, the ServerHello Random. Any 32 bytes serve as a hello random here.
+static const uint8_t HELLO_RANDOM[32] = {0xa6, 0xaf, 0x06, 0xa4, 0x12, 0x18, 0x60, 0xdc, 0x5e, 0x6e, 0x60,
+                                         0x24, 0x9c, 0xd3, 0x4c, 0x95, 0x93, 0x0c, 0x8a, 0xc5, 0xcb, 0x14,
+                                         0x34, 0xda, 0xc1, 0x55, 0x77, 0x2e, 0xd3, 0xe2, 0x69, 0x28};
+
+// Two AES-256-GCM ticket keys and the fresh bytes of a ticket. The values are arbitrary test values.
+static const uint8_t TICKET_KEY_ONE[PROTOCORE_AESGCM_KEY_LEN] = {
+    0x01u, 0x02u, 0x03u, 0x04u, 0x05u, 0x06u, 0x07u, 0x08u, 0x09u, 0x0au, 0x0bu, 0x0cu, 0x0du, 0x0eu, 0x0fu, 0x10u,
+    0x11u, 0x12u, 0x13u, 0x14u, 0x15u, 0x16u, 0x17u, 0x18u, 0x19u, 0x1au, 0x1bu, 0x1cu, 0x1du, 0x1eu, 0x1fu, 0x20u};
+static const uint8_t TICKET_KEY_TWO[PROTOCORE_AESGCM_KEY_LEN] = {
+    0xa1u, 0xa2u, 0xa3u, 0xa4u, 0xa5u, 0xa6u, 0xa7u, 0xa8u, 0xa9u, 0xaau, 0xabu, 0xacu, 0xadu, 0xaeu, 0xafu, 0xb0u,
+    0xb1u, 0xb2u, 0xb3u, 0xb4u, 0xb5u, 0xb6u, 0xb7u, 0xb8u, 0xb9u, 0xbau, 0xbbu, 0xbcu, 0xbdu, 0xbeu, 0xbfu, 0xc0u};
+static const uint8_t TICKET_RANDOM[PROTOCORE_TLS_TICKET_RANDOM_LEN] = {
+    0x5au, 0x4bu, 0x3cu, 0x2du, 0x1eu, 0x0fu, 0x6au, 0x7bu, 0x8cu, 0x9du, 0xaeu, 0xbfu, 0x12u, 0x34u, 0x56u, 0x78u};
+
+// RFC 8446 sec 6.2 AlertDescription code point.
+#define ALERT_DECRYPT_ERROR 51u
+
+// The seconds on the clocks of the two ends when the first ticket arrives.
+#define ISSUE_SECONDS 1000u
+
+static TlsConn g_server_conn;
+static TlsConnConfig g_server_config;
+static TlsConn g_client_conn;
+static TlsConnConfig g_client_config;
+static uint8_t g_server_out[2048];
+static uint8_t g_client_out[2048];
+static uint8_t g_ticket_key_one[PROTOCORE_AESGCM_BORROW] __attribute__((aligned(8)));
+static uint8_t g_ticket_key_two[PROTOCORE_AESGCM_BORROW] __attribute__((aligned(8)));
+static TlsTicket g_ticket;
+static TlsTicket g_next_ticket;
+
+static void ticket_key_init(uint8_t *context, const uint8_t *key)
+{
+    AesGcmV.key_args.key = key;
+    AesGcm.key_init(context);
+}
+
+void setUp(void)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_server_config), .val = (uint8_t)(0), .bytes = (sizeof(g_server_config)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_client_config), .val = (uint8_t)(0), .bytes = (sizeof(g_client_config)));
+    ticket_key_init(g_ticket_key_one, TICKET_KEY_ONE);
+    ticket_key_init(g_ticket_key_two, TICKET_KEY_TWO);
+
+    g_server_config.ed25519_seed = SERVER_ED25519_SEED;
+    g_server_config.ed25519_pub = SERVER_ED25519_PUBLIC;
+    g_server_config.ephemeral_priv = SERVER_X25519_PRIVATE;
+    g_server_config.random = HELLO_RANDOM;
+    g_server_config.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
+    g_server_config.ticket_key = g_ticket_key_one;
+    g_server_config.ticket_random = TICKET_RANDOM;
+    g_server_config.now_seconds = ISSUE_SECONDS;
+
+    g_client_config.ephemeral_priv = CLIENT_X25519_PRIVATE;
+    g_client_config.random = HELLO_RANDOM;
+    g_client_config.peer_pub = SERVER_ED25519_PUBLIC;
+    g_client_config.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
+    g_client_config.now_seconds = ISSUE_SECONDS;
+}
+
+void tearDown(void)
+{
+    AesGcm.key_wipe(g_ticket_key_one);
+    AesGcm.key_wipe(g_ticket_key_two);
+}
+
+// A TLS record is content_type(1) legacy_record_version(2) length(2), then that many bytes (RFC 8446
+// sec 5.1).
+static size_t record_length(const uint8_t *record, size_t available)
+{
+    if (available < 5u)
+    {
+        return 0u;
+    }
+    const size_t length = 5u + (((size_t)record[3] << 8u) | (size_t)record[4]);
+    return length <= available ? length : 0u;
+}
+
+// Feed each record of a flight to one end, and give back the bytes that the end wrote. The result is
+// -1 when the end refused a record.
+static int records_feed(TlsConn *into, const uint8_t *flight, size_t flight_length, uint8_t *out, size_t out_cap)
+{
+    size_t written = 0u;
+    size_t offset = 0u;
+    while (offset < flight_length)
+    {
+        const size_t length = record_length(flight + offset, flight_length - offset);
+        TEST_ASSERT_NOT_EQUAL_MESSAGE(0u, length, "a record ran past the flight");
+        TlsConnectionV.conn = into;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (into->rx), .src = (flight + offset), .bytes = (length));
+        TlsConnectionV.io.rx_len = length;
+        TlsConnectionV.out_args.out = out + written;
+        TlsConnectionV.out_args.out_cap = out_cap - written;
+        TlsConnection.process(NULL);
+        if (TlsConnectionV.i32 < 0)
+        {
+            return -1;
+        }
+        written += (size_t)TlsConnectionV.i32;
+        offset += length;
+    }
+    return (int)written;
+}
+
+static embed_bool established(TlsConn *conn)
+{
+    TlsConnectionV.conn = conn;
+    TlsConnection.established(NULL);
+    return TlsConnectionV.ok;
+}
+
+static uint8_t alert_of(TlsConn *conn)
+{
+    TlsConnectionV.conn = conn;
+    TlsConnection.alert(NULL);
+    return TlsConnectionV.u8;
+}
+
+static void ends_init(void)
+{
+    TlsConnectionV.conn = &g_client_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_CLIENT;
+    TlsConnectionV.init_args.cfg = &g_client_config;
+    TlsConnection.init(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+    TlsConnectionV.conn = &g_server_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_SERVER;
+    TlsConnectionV.init_args.cfg = &g_server_config;
+    TlsConnection.init(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+}
+
+static size_t client_hello_write(void)
+{
+    TlsConnectionV.conn = &g_client_conn;
+    TlsConnectionV.out_args.out = g_client_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_client_out);
+    TlsConnection.start(NULL);
+    const size_t hello_length = TlsConnectionV.n;
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(0u, hello_length, "the client wrote no ClientHello");
+    return hello_length;
+}
+
+// The flight of the server, the Finished of the client, and the NewSessionTicket that the server
+// sends after it. The result is the length of the ticket record.
+static size_t handshake_run(size_t hello_length)
+{
+    const int flight = records_feed(&g_server_conn, g_client_out, hello_length, g_server_out, sizeof(g_server_out));
+    TEST_ASSERT_GREATER_THAN_MESSAGE(0, flight, "the server wrote no flight");
+    const int finished = records_feed(&g_client_conn, g_server_out, (size_t)flight, g_client_out, sizeof(g_client_out));
+    TEST_ASSERT_GREATER_THAN_MESSAGE(0, finished, "the client wrote no Finished");
+    TEST_ASSERT_TRUE_MESSAGE(established(&g_client_conn), "the client did not complete");
+    const int ticket = records_feed(&g_server_conn, g_client_out, (size_t)finished, g_server_out, sizeof(g_server_out));
+    TEST_ASSERT_TRUE_MESSAGE(established(&g_server_conn), "the server did not complete");
+    TEST_ASSERT_EQUAL_UINT8(0u, alert_of(&g_server_conn));
+    TEST_ASSERT_GREATER_OR_EQUAL(0, ticket);
+    return (size_t)ticket;
+}
+
+// Open one record of the server on the client, and give back the count of its application bytes.
+static size_t client_open(const uint8_t *record, size_t length)
+{
+    static uint8_t plain[512];
+    size_t plain_length = 99u;
+    TlsConnectionV.conn = &g_client_conn;
+    TlsConnectionV.io.rec = record;
+    TlsConnectionV.io.rec_len = length;
+    TlsConnectionV.out_args.out = plain;
+    TlsConnectionV.out_args.out_cap = sizeof(plain);
+    TlsConnectionV.out_args.out_len = &plain_length;
+    TlsConnection.open_app(NULL);
+    TEST_ASSERT_TRUE_MESSAGE(TlsConnectionV.ok, "the client refused a record of the server");
+    return plain_length;
+}
+
+// Application data both ways under the keys that the handshake installed.
+static void application_data_check(void)
+{
+    static const uint8_t PING[11] = "hello world";
+    uint8_t record[256];
+    uint8_t plain[256];
+    size_t plain_length = 0u;
+
+    TlsConnectionV.conn = &g_client_conn;
+    TlsConnectionV.io.data = PING;
+    TlsConnectionV.io.len = sizeof(PING);
+    TlsConnectionV.out_args.out = record;
+    TlsConnectionV.out_args.out_cap = sizeof(record);
+    TlsConnection.seal_app(NULL);
+    const size_t sealed = TlsConnectionV.n;
+    TEST_ASSERT_NOT_EQUAL(0u, sealed);
+    TlsConnectionV.conn = &g_server_conn;
+    TlsConnectionV.io.rec = record;
+    TlsConnectionV.io.rec_len = sealed;
+    TlsConnectionV.out_args.out = plain;
+    TlsConnectionV.out_args.out_cap = sizeof(plain);
+    TlsConnectionV.out_args.out_len = &plain_length;
+    TlsConnection.open_app(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+    TEST_ASSERT_EQUAL_UINT(sizeof(PING), plain_length);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(PING, plain, sizeof(PING));
+
+    TlsConnectionV.conn = &g_server_conn;
+    TlsConnectionV.io.data = PING;
+    TlsConnectionV.io.len = sizeof(PING);
+    TlsConnectionV.out_args.out = record;
+    TlsConnectionV.out_args.out_cap = sizeof(record);
+    TlsConnection.seal_app(NULL);
+    const size_t sealed_back = TlsConnectionV.n;
+    TEST_ASSERT_NOT_EQUAL(0u, sealed_back);
+    TEST_ASSERT_EQUAL_UINT(sizeof(PING), client_open(record, sealed_back));
+}
+
+// A full handshake, and the ticket that it gives the client in g_ticket.
+static void first_ticket_get(void)
+{
+    g_client_config.ticket_store = &g_ticket;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_ticket), .val = (uint8_t)(0), .bytes = (sizeof(g_ticket)));
+    ends_init();
+    const size_t ticket_length = handshake_run(client_hello_write());
+    TEST_ASSERT_GREATER_THAN_MESSAGE(0u, ticket_length, "the server sent no NewSessionTicket");
+    TEST_ASSERT_EQUAL_UINT(0u, client_open(g_server_out, ticket_length));
+    // A SHA-256 ticket of this server: the 12-byte nonce, 11 bytes of fields, the 32-byte PSK, the
+    // 16-byte tag.
+    TEST_ASSERT_EQUAL_UINT(71u, g_ticket.ticket_length);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_TLS_TICKET_LIFETIME_S, g_ticket.lifetime_seconds);
+    TEST_ASSERT_EQUAL_UINT32(ISSUE_SECONDS, g_ticket.received_seconds);
+    TEST_ASSERT_EQUAL_UINT8(TLS_CIPHER_AES_128_GCM_SHA256, g_ticket.cipher);
+    // The ticket_age_add is the last 4 of the fresh bytes, in network byte order.
+    TEST_ASSERT_EQUAL_HEX32(0x12345678u, g_ticket.age_add);
+}
+
+// RFC 8446 sec 4.6.1: the server sends a NewSessionTicket after the client Finished, and the client
+// derives the PSK of the ticket from the resumption_master_secret. The full handshake still sends the
+// Certificate and the CertificateVerify.
+void test_a_full_handshake_issues_a_ticket(void)
+{
+    first_ticket_get();
+    TEST_ASSERT_FALSE(g_client_conn.psk_resumed);
+    TEST_ASSERT_FALSE(g_server_conn.psk_resumed);
+    TEST_ASSERT_TRUE(g_client_conn.peer_verified);
+    application_data_check();
+}
+
+// RFC 8446 sec 2.2: a handshake from the PSK of a ticket sends no Certificate and no
+// CertificateVerify. Both ends get to application data under keys from the PSK and the ECDHE.
+void test_a_ticket_resumes_the_session(void)
+{
+    first_ticket_get();
+    g_server_config.now_seconds = ISSUE_SECONDS + 10u;
+    g_client_config.now_seconds = ISSUE_SECONDS + 10u;
+    g_client_config.resume_ticket = &g_ticket;
+    g_client_config.ticket_store = &g_next_ticket;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_next_ticket), .val = (uint8_t)(0), .bytes = (sizeof(g_next_ticket)));
+    ends_init();
+    const size_t ticket_length = handshake_run(client_hello_write());
+    TEST_ASSERT_TRUE_MESSAGE(g_server_conn.psk_resumed, "the server did not accept the ticket");
+    TEST_ASSERT_TRUE_MESSAGE(g_client_conn.psk_resumed, "the client did not see the PSK selected");
+    TEST_ASSERT_FALSE_MESSAGE(g_client_conn.peer_verified, "a resumed flight carried a CertificateVerify");
+    // The resumed connection gets a ticket of its own. Its record comes first in the sequence of the
+    // server, and thus the client opens it first.
+    TEST_ASSERT_GREATER_THAN(0u, ticket_length);
+    TEST_ASSERT_EQUAL_UINT(0u, client_open(g_server_out, ticket_length));
+    TEST_ASSERT_EQUAL_UINT(71u, g_next_ticket.ticket_length);
+    application_data_check();
+}
+
+// RFC 8446 sec 4.2.11 makes the server abort the handshake when the binder does not validate. sec 6.2
+// names decrypt_error for a PSK binder that does not validate. The last byte of
+// the ClientHello is the last byte of the binder, and the record carries the hello whole.
+void test_a_binder_that_does_not_verify_is_decrypt_error(void)
+{
+    first_ticket_get();
+    g_client_config.resume_ticket = &g_ticket;
+    ends_init();
+    const size_t hello_length = client_hello_write();
+    g_client_out[hello_length - 1u] ^= 0x01u;
+    TEST_ASSERT_EQUAL_INT(-1,
+                          records_feed(&g_server_conn, g_client_out, hello_length, g_server_out, sizeof(g_server_out)));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, alert_of(&g_server_conn));
+}
+
+// A ticket that no key of the server opens gives a full handshake (RFC 8446 sec 4.2.11). The server
+// sends its Certificate, and the client goes back to the early secret with no PSK.
+void test_a_ticket_under_an_unknown_key_gives_a_full_handshake(void)
+{
+    first_ticket_get();
+    g_server_config.ticket_key = g_ticket_key_two;
+    g_server_config.ticket_key_previous = NULL;
+    g_client_config.resume_ticket = &g_ticket;
+    ends_init();
+    const size_t ticket_length = handshake_run(client_hello_write());
+    TEST_ASSERT_FALSE(g_server_conn.psk_resumed);
+    TEST_ASSERT_FALSE(g_client_conn.psk_resumed);
+    TEST_ASSERT_TRUE(g_client_conn.peer_verified);
+    TEST_ASSERT_EQUAL_UINT(0u, client_open(g_server_out, ticket_length));
+    application_data_check();
+}
+
+// The server refuses a ticket whose lifetime ended (RFC 8446 sec 4.6.1), and the handshake runs in
+// full. The clock of the client lags here, and thus the client still offers the ticket.
+void test_a_ticket_past_its_lifetime_gives_a_full_handshake(void)
+{
+    first_ticket_get();
+    g_server_config.now_seconds = ISSUE_SECONDS + PROTOCORE_TLS_TICKET_LIFETIME_S + 1u;
+    g_client_config.resume_ticket = &g_ticket;
+    ends_init();
+    (void)handshake_run(client_hello_write());
+    TEST_ASSERT_TRUE(g_client_conn.psk_offered);
+    TEST_ASSERT_FALSE(g_server_conn.psk_resumed);
+    TEST_ASSERT_FALSE(g_client_conn.psk_resumed);
+}
+
+// After a rotation the key before the current one still opens the tickets that it sealed.
+void test_the_previous_key_opens_its_tickets(void)
+{
+    first_ticket_get();
+    g_server_config.ticket_key = g_ticket_key_two;
+    g_server_config.ticket_key_previous = g_ticket_key_one;
+    g_client_config.resume_ticket = &g_ticket;
+    ends_init();
+    const size_t ticket_length = handshake_run(client_hello_write());
+    TEST_ASSERT_TRUE(g_server_conn.psk_resumed);
+    TEST_ASSERT_TRUE(g_client_conn.psk_resumed);
+    TEST_ASSERT_EQUAL_UINT(0u, client_open(g_server_out, ticket_length));
+    application_data_check();
+}
+
+// The key schedule of a resumption, on the published octets of RFC 8448 sec 4. The PSK is
+// HKDF-Expand-Label(resumption_master_secret, "resumption", ticket_nonce 00 00, 32), with a context
+// of 2 bytes and not of Hash.length. The early secret extracts that PSK, and the binder key is
+// Derive-Secret(early, "res binder", "").
+void test_rfc8448_resumption_key_schedule(void)
+{
+    static uint8_t schedule_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
+    static Tls13KeySchedule schedule;
+    static const uint8_t TICKET_NONCE[2] = {0x00u, 0x00u};
+    const size_t nonce_length = sizeof(TICKET_NONCE);
+    uint8_t psk[32];
+    uint8_t binder_key[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (schedule_bytes), .val = (uint8_t)(0), .bytes = (sizeof(schedule_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&schedule), .val = (uint8_t)(0), .bytes = (sizeof(schedule)));
+
+    // The early step with no PSK binds the schedule, and the derivations then run under it.
+    Tls13KsV.bind.kdf = &TLS13_KDF;
+    Tls13KsV.bind.ks = &schedule;
+    Tls13KsV.bind.s = schedule_bytes;
+    Tls13KsV.bind.is384 = EMBED_FALSE;
+    Tls13Ks.early(NULL);
+    TEST_ASSERT_TRUE(Tls13KsV.ok);
+
+    Tls13KsV.derive_args.work = schedule.s + TLS13_KS_WORK;
+    Tls13KsV.derive_args.secret = RFC8448_RESUMPTION_MASTER;
+    Tls13KsV.derive_args.label = "resumption";
+    Tls13KsV.derive_args.transcript_hash = TICKET_NONCE;
+    Tls13KsV.derive_args.p_context_length = &nonce_length;
+    Tls13KsV.derive_args.out = psk;
+    Tls13Ks.derive_secret(NULL);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMPTION_PSK, psk, sizeof(psk));
+    TEST_ASSERT_NULL_MESSAGE(Tls13KsV.derive_args.p_context_length, "the derive kept the context length");
+
+    Tls13KsV.bind.ks = &schedule;
+    Tls13KsV.psk = psk;
+    Tls13Ks.early(NULL);
+    TEST_ASSERT_TRUE(Tls13KsV.ok);
+    TEST_ASSERT_NULL_MESSAGE(Tls13KsV.psk, "the early step kept the PSK");
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_EARLY_SECRET, schedule.s + TLS13_KS_EARLY, 32u);
+
+    Tls13KsV.derive_args.work = schedule.s + TLS13_KS_WORK;
+    Tls13KsV.derive_args.secret = schedule.s + TLS13_KS_EARLY;
+    Tls13KsV.derive_args.label = "res binder";
+    Tls13KsV.derive_args.transcript_hash = schedule.s + TLS13_KS_EMPTY_HASH;
+    Tls13KsV.derive_args.out = binder_key;
+    Tls13Ks.derive_secret(NULL);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER_KEY, binder_key, sizeof(binder_key));
+}
+
+// The ClientHello of RFC 8448 sec 4 offers a PSK. The parser finds its binders list at octet 477, as
+// the "ClientHello prefix (477 octets)" of the trace shows. The binder is a Finished MAC under the
+// binder key over the hash of that prefix (RFC 8446 sec 4.2.11.2).
+void test_rfc8448_resumed_client_hello_binder(void)
+{
+    static uint8_t hash_work[PROTOCORE_SHA256_BORROW] __attribute__((aligned(4)));
+    static uint8_t schedule_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
+    static Tls13KeySchedule schedule;
+    static Tls13ClientHello hello;
+    uint8_t prefix_hash[32];
+    uint8_t binder[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (schedule_bytes), .val = (uint8_t)(0), .bytes = (sizeof(schedule_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&schedule), .val = (uint8_t)(0), .bytes = (sizeof(schedule)));
+
+    Tls13MsgV.parse_client_hello_args.msg = RFC8448_RESUMED_CLIENT_HELLO;
+    Tls13MsgV.parse_client_hello_args.len = sizeof(RFC8448_RESUMED_CLIENT_HELLO);
+    Tls13MsgV.parse_client_hello_args.out = &hello;
+    Tls13MsgV.parse_client_hello_args.dtls = EMBED_FALSE;
+    Tls13Msg.parse_client_hello(NULL);
+    TEST_ASSERT_TRUE_MESSAGE(Tls13MsgV.ok, "the ClientHello of RFC 8448 sec 4 did not parse");
+    TEST_ASSERT_TRUE(hello.offers_psk_dhe_ke);
+    TEST_ASSERT_EQUAL_UINT(477u, hello.psk_binders_offset);
+    // The one identity is 0xb2 = 178 bytes, and its obfuscated_ticket_age is fa d6 aa cb.
+    TEST_ASSERT_EQUAL_UINT(178u, hello.psk_identity_length);
+    TEST_ASSERT_EQUAL_HEX32(0xfad6aacbu, hello.psk_obfuscated_age);
+    TEST_ASSERT_EQUAL_UINT(32u, hello.psk_binder_length);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER, hello.psk_binder, 32u);
+
+    Sha256.hash(hash_work, RFC8448_RESUMED_CLIENT_HELLO, hello.psk_binders_offset, prefix_hash);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER_HASH, prefix_hash, sizeof(prefix_hash));
+
+    Tls13KsV.bind.kdf = &TLS13_KDF;
+    Tls13KsV.bind.ks = &schedule;
+    Tls13KsV.bind.s = schedule_bytes;
+    Tls13KsV.bind.is384 = EMBED_FALSE;
+    Tls13Ks.early(NULL);
+    Tls13KsV.bind.ks = &schedule;
+    Tls13KsV.finished_args.base_secret = RFC8448_BINDER_KEY;
+    Tls13KsV.finished_args.transcript_hash = prefix_hash;
+    Tls13KsV.finished_args.out = binder;
+    Tls13Ks.finished_mac(NULL);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER, binder, sizeof(binder));
+}
+
+// A client that keeps no ticket reads the NewSessionTicket and goes on (RFC 8446 sec 4.6.1). The
+// record gives no application bytes, and the connection stays up.
+void test_a_client_that_keeps_no_ticket_reads_it_and_goes_on(void)
+{
+    ends_init();
+    const size_t ticket_length = handshake_run(client_hello_write());
+    TEST_ASSERT_GREATER_THAN(0u, ticket_length);
+    TEST_ASSERT_EQUAL_UINT(0u, client_open(g_server_out, ticket_length));
+    application_data_check();
+}

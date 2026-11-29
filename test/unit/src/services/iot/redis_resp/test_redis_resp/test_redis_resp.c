@@ -3,16 +3,17 @@
 //
 // Host tests for the RESP codec (services/iot/redis_resp/redis_resp.h).
 //
-// RESP carries no RFC. The governing document is the Redis project's "Redis serialization protocol
-// specification", whose per-type sections print the wire encoding of each example. Every expected
-// string below is one of those printed examples.
+// RESP carries no RFC. The standard is the Redis project's "Redis serialization protocol specification". Its per-type
+// sections print the wire encoding of each example. Every expected string below is one of those printed examples.
 //
-// test_sending_commands_to_a_redis_server is load-bearing: the specification's own worked exchange
-// says the client sends `LLEN mylist` as `*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n` "as a whole", and an
-// encoder that gets a single length prefix wrong sends a command the server cannot parse at all.
+// The main case is test_sending_commands_to_a_redis_server. The specification's own worked exchange says that the
+// client sends `LLEN mylist` as `*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n` "as a whole". An encoder that gets a single
+// length prefix wrong sends a command that the server cannot parse at all.
 
 #include "services/iot/redis_resp/redis_resp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -25,7 +26,7 @@ void tearDown(void)
 {
 }
 
-// Unity's double assertions are compiled out in this build, so a Number is compared by hand.
+// This build has no Unity double assertions. Thus the case compares a Number by hand.
 static void assert_near(double want, double got, double eps, const char *what)
 {
     const double d = (want > got) ? (want - got) : (got - want);
@@ -36,7 +37,7 @@ static char g_out[256];
 
 static size_t encode(const char *const *argv, size_t argc, const size_t *argv_len)
 {
-    memset(g_out, 0, sizeof(g_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (sizeof(g_out)));
     RespV.command.argv = argv;
     RespV.command.argv_len = argv_len;
     RespV.command.argc = argc;
@@ -56,12 +57,11 @@ static embed_bool parse(const char *wire, size_t len)
 
 static embed_bool parse_z(const char *wire)
 {
-    return parse(wire, strlen(wire));
+    return parse(wire, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (wire), .cap = MMGR_CARCER_MAX));
 }
 
-// "Sending commands to a Redis server": the client sends an array consisting of only bulk strings,
-// the command's name first. The specification's own exchange for `LLEN mylist` is
-// `*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n`.
+// The section on commands to a Redis server: the client sends only bulk strings in one array, the command's name first.
+// The specification's own exchange for `LLEN mylist` is `*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n`.
 void test_sending_commands_to_a_redis_server(void)
 {
     static const char *const ARGV[2] = {"LLEN", "mylist"};
@@ -77,8 +77,8 @@ void test_sending_commands_to_a_redis_server(void)
     TEST_ASSERT_EQUAL_UINT(8u, RespV.n);
 }
 
-// An argument holding a NUL or a CR is still one bulk string: the length prefix is what delimits it,
-// so the explicit per-argument lengths carry binary data the NUL-terminated form cannot.
+// An argument with a NUL or a CR is still one bulk string, because the length prefix delimits it. Thus the explicit
+// per-argument lengths carry binary data that the NUL-terminated form cannot carry.
 void test_binary_safe_arguments(void)
 {
     static const char BINARY[] = {'a', '\0', '\r', '\n', 'b'};
@@ -117,8 +117,8 @@ void test_simple_strings_and_errors(void)
     TEST_ASSERT_EQUAL_MEMORY("ERR unknown command 'asdf'", RespV.reply.str, 26);
 
     static const char WRONGTYPE[] = "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n";
-    // The message is the line less the leading '-' and the trailing CRLF, so three of the octets the
-    // literal holds, plus the NUL sizeof counts.
+    // The message is the line less the leading '-' and the CRLF at the end. Thus three of the octets that the literal
+    // holds, plus the NUL that sizeof counts.
     TEST_ASSERT_TRUE(parse(WRONGTYPE, sizeof(WRONGTYPE) - 1));
     TEST_ASSERT_EQUAL_UINT(sizeof(WRONGTYPE) - 4, RespV.reply.str_len);
     TEST_ASSERT_EQUAL_MEMORY("WRONGTYPE Operation", RespV.reply.str, 19);
@@ -144,14 +144,14 @@ void test_integers(void)
         TEST_ASSERT_TRUE_MESSAGE(parse_z(CASES[i].wire), CASES[i].wire);
         TEST_ASSERT_EQUAL_INT(RESP_INTEGER, RespV.reply.type);
         TEST_ASSERT_EQUAL_INT64_MESSAGE(CASES[i].value, RespV.reply.ival, CASES[i].wire);
-        TEST_ASSERT_EQUAL_UINT(strlen(CASES[i].wire), RespV.n);
+        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].wire), .cap = MMGR_CARCER_MAX), RespV.n);
     }
-    // A value that is not a base-10 run is refused rather than read as zero.
+    // The parser refuses a value that is not a base-10 run, and does not read it as zero.
     TEST_ASSERT_FALSE(parse_z(":12x\r\n"));
     TEST_ASSERT_FALSE(parse_z(":\r\n"));
 }
 
-// "Bulk strings": `$<length>\r\n<data>\r\n`, so "hello" is `$5\r\nhello\r\n` and the empty string is
+// "Bulk strings": `$<length>\r\n<data>\r\n`. Thus "hello" is `$5\r\nhello\r\n` and the empty string is
 // `$0\r\n\r\n`. "Null bulk strings": `$-1\r\n`.
 void test_bulk_strings(void)
 {
@@ -178,13 +178,13 @@ void test_bulk_strings(void)
     TEST_ASSERT_EQUAL_MEMORY("a\r\nb", RespV.reply.str, 4);
     TEST_ASSERT_EQUAL_UINT(sizeof(EMBEDDED) - 1, RespV.n);
 
-    // The terminator has to sit where the length puts it, and the whole body has to be buffered.
+    // The terminator has to sit where the length puts it, and the whole body has to be in the buffer.
     TEST_ASSERT_FALSE(parse_z("$5\r\nhelloXX"));
     TEST_ASSERT_FALSE(parse_z("$5\r\nhel\r\n"));
     TEST_ASSERT_FALSE(parse_z("$-2\r\n")); // only -1 is the Null bulk string
 }
 
-// "Arrays": `*<number-of-elements>\r\n<element-1>...<element-n>`, so `*0\r\n` is empty and
+// "Arrays": `*<number-of-elements>\r\n<element-1>...<element-n>`. Thus `*0\r\n` is empty and
 // `*2\r\n$5\r\nhello\r\n$5\r\nworld\r\n` is two bulk strings. The header alone is one parse, and the
 // caller walks the elements from the octets behind it. "Null arrays": `*-1\r\n`.
 void test_arrays_walk_element_by_element(void)
@@ -229,8 +229,8 @@ void test_arrays_walk_element_by_element(void)
     }
     TEST_ASSERT_EQUAL_UINT(sizeof(THREE) - 1, off);
 
-    // "All of the aggregate RESP types support nesting": the specification's nested example, an array
-    // of an array of three integers and an array of a simple string and an error.
+    // All of the aggregate RESP types support nested values. This is the specification's nested example. One array
+    // holds two arrays: three integers, and a simple string with an error.
     static const char NESTED[] = "*2\r\n*3\r\n:1\r\n:2\r\n:3\r\n*2\r\n+Hello\r\n-World\r\n";
     off = 0;
     TEST_ASSERT_TRUE(parse(NESTED, sizeof(NESTED) - 1));
@@ -325,9 +325,9 @@ void test_resp3_simple_types(void)
     TEST_ASSERT_TRUE(RespV.reply.dval != RespV.reply.dval); // NaN is the only value unequal to itself
 }
 
-// "Bulk errors": `!<length>\r\n<error>\r\n`, with the printed example `!21\r\nSYNTAX invalid syntax
-// \r\n`. "Verbatim strings": `=<length>\r\n<encoding>:<data>\r\n`, with `=15\r\ntxt:Some string\r\n`,
-// where the three-byte encoding and its colon are part of the counted length.
+// "Bulk errors": `!<length>\r\n<error>\r\n`, with the printed example `!21\r\nSYNTAX invalid syntax \r\n`. "Verbatim
+// strings": `=<length>\r\n<encoding>:<data>\r\n`, with `=15\r\ntxt:Some string\r\n`. The three-byte encoding and its
+// colon are part of the counted length.
 void test_bulk_errors_and_verbatim_strings(void)
 {
     TEST_ASSERT_TRUE(parse_z("!21\r\nSYNTAX invalid syntax\r\n"));
@@ -350,7 +350,7 @@ void test_bulk_errors_and_verbatim_strings(void)
     TEST_ASSERT_FALSE(parse_z("=-1\r\n"));
 }
 
-// "Maps": `%<number-of-entries>\r\n<key-1><value-1>...`, so the specification's
+// "Maps": `%<number-of-entries>\r\n<key-1><value-1>...`. Thus the specification's
 // `%2\r\n+first\r\n:1\r\n+second\r\n:2\r\n` is two entries and therefore four children.
 void test_maps_report_two_children_per_entry(void)
 {
@@ -381,8 +381,8 @@ void test_maps_report_two_children_per_entry(void)
     TEST_ASSERT_FALSE(parse_z("%-1\r\n")); // a Map has no null form
 }
 
-// "Sets" (~) and "Pushes" (>) are encoded like Arrays, "differing only in their first byte", so the
-// header reports the element count and the children follow.
+// The encoding of "Sets" (~) and "Pushes" (>) is the encoding of Arrays, with a different first byte only. Thus the
+// header reports the element count, and the children follow.
 void test_sets_and_pushes(void)
 {
     static const char SET[] = "~3\r\n+orange\r\n+apple\r\n#t\r\n";
@@ -417,8 +417,8 @@ void test_sets_and_pushes(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(PUSH) - 1, off);
 }
 
-// The Attributes type (|) is the one first byte in the table this parser does not carry, and any
-// first byte outside the table is refused rather than guessed at.
+// The Attributes type (|) is the only first byte in the table that this parser does not carry. The parser refuses any
+// first byte outside the table, and does not guess at it.
 void test_unknown_first_bytes_are_refused(void)
 {
     TEST_ASSERT_FALSE(parse_z("|1\r\n+key-popularity\r\n"));
@@ -430,8 +430,8 @@ void test_unknown_first_bytes_are_refused(void)
     }
 }
 
-// A parse reports true only once the whole value is buffered, so a value split across two reads is
-// waited for rather than half decoded.
+// A parse reports true only when the whole value is in the buffer. Thus the parser waits for a value split across two
+// reads, and does not decode half of it.
 void test_parse_waits_for_the_whole_value(void)
 {
     static const char WIRE[] = "$5\r\nhello\r\n";
@@ -449,7 +449,7 @@ void test_parse_waits_for_the_whole_value(void)
     TEST_ASSERT_FALSE(parse(NULL, 8));
 }
 
-// An encode that cannot fit the whole command reports 0 octets rather than a truncated array, which
+// An encode that cannot fit the whole command reports 0 octets and not a truncated array, which
 // a server would read as a different command.
 void test_encode_fails_closed(void)
 {
@@ -464,7 +464,7 @@ void test_encode_fails_closed(void)
     TEST_ASSERT_FALSE(RespV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
 
-    // An argument array with a hole in it is refused.
+    // The encoder refuses an argument array with a hole in it.
     static const char *const HOLE[2] = {"LLEN", NULL};
     TEST_ASSERT_EQUAL_UINT(0u, encode(HOLE, 2, NULL));
     TEST_ASSERT_FALSE(RespV.ok);
@@ -487,8 +487,8 @@ void test_encode_fails_closed(void)
     TEST_ASSERT_FALSE(RespV.ok);
 }
 
-// A command of many arguments keeps the array count and every length prefix in step, which is what
-// pipelining several commands into one write depends on.
+// A command of many arguments keeps the array count and every length prefix in step. A pipeline of several commands in
+// one write depends on that.
 void test_multi_argument_command(void)
 {
     static const char *const ARGV[5] = {"HSET", "myhash", "field1", "value1", "x"};
@@ -506,8 +506,8 @@ void test_multi_argument_command(void)
     {
         TEST_ASSERT_TRUE(parse(g_out + off, sizeof(WANT) - 1 - off));
         TEST_ASSERT_EQUAL_INT(RESP_BULK_STRING, RespV.reply.type);
-        TEST_ASSERT_EQUAL_UINT(strlen(ARGV[i]), RespV.reply.str_len);
-        TEST_ASSERT_EQUAL_MEMORY(ARGV[i], RespV.reply.str, strlen(ARGV[i]));
+        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ARGV[i]), .cap = MMGR_CARCER_MAX), RespV.reply.str_len);
+        TEST_ASSERT_EQUAL_MEMORY(ARGV[i], RespV.reply.str, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ARGV[i]), .cap = MMGR_CARCER_MAX));
         off += RespV.n;
     }
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, off);

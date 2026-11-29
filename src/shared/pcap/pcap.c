@@ -5,7 +5,7 @@
  * @file pcap.c
  * @brief The two libpcap headers a capture file is built from. See pcap.h.
  *
- * Pure: both headers are written into the caller's buffer and nothing is held between calls, so
+ * Pure: both headers are written into the caller's buffer and nothing is held between calls. Thus
  * there is no storage member.
  */
 

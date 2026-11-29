@@ -1,6 +1,6 @@
 # Project
 
-Where it has been and where it is going.
+Where the project is now, and where it goes next.
 
 - @subpage md_docs_2ROADMAP "Roadmap"
 - @subpage md_docs_2TODO "TODO / known fixes"

@@ -7,7 +7,7 @@
  *
  * Registers a POST endpoint that streams a firmware image straight into the
  * platform update API via the parser's streaming-body hook
- * (http_parser_set_stream_hooks), so the image never has to fit in RAM. On a
+ * (http_parser_set_stream_hooks). Thus the image never has to fit in RAM. On a
  * successful flash the device responds and reboots into the new firmware.
  * Compiled to a no-op stub when PROTOCORE_ENABLE_OTA is 0 or the platform has no updater.
  *
@@ -70,14 +70,14 @@ typedef struct
     void (*const begin)(uint8_t *work);
 } OtaServiceNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in OtaServiceV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in OtaServiceV, or a region of the borrow at a fixed offset.
 void protocore_ota_service_begin(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `OtaService.begin(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `OtaService.begin(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const OtaServiceNs OtaService __attribute__((unused)) = {
     .begin = protocore_ota_service_begin,
 };

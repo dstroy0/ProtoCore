@@ -18,19 +18,20 @@ EMBED_BEGIN_DECLS
  * stale-entry revalidation suspends the client request and drives the origin fetch from the slot's poll,
  * so the worker never stalls. Every failure path fails open. Purge + stats round it out.
  *
- * @c work is PROTOCORE_EDGE_PROXY_BORROW bytes the CALLER took, at an address it knows. It is not held past the call,
- * so nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_EDGE_PROXY_BORROW bytes the CALLER took, at an address it knows. The module does not keep it
+ * after the call. Thus nothing here points into it. This module decides how to divide those bytes, and this header does
+ * not name the division.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // Named at file scope first: a struct whose first mention is a parameter list is scoped to that one
-// prototype, so the table's members and the functions below would each name a different type.
+// prototype. Thus the table's members and the functions below would each name a different type.
 struct protocore_dbm;
 struct EdgeCacheStats;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*enable)(uint8_t *);
@@ -47,12 +48,12 @@ PROTOCORE_NS_LAYOUT(EdgeProxyNs, enable, map, bind_sd, add_peer, mesh_serve, res
 
 /**
  * @brief Enable the edge cache on server: register the cache middleware + .
- * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. The call does not keep it after it returns.
  */
 void protocore_edge_proxy_enable(uint8_t *work);
 /**
  * @brief Map a request path prefix to an upstream origin (e.g. "/cdn/" -> .
- * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param path_prefix Path prefix
  * @param origin_base_url Origin base url
  * @return EMBED_TRUE on success.
@@ -60,13 +61,13 @@ void protocore_edge_proxy_enable(uint8_t *work);
 embed_bool protocore_edge_proxy_map(uint8_t *work, const char *path_prefix, const char *origin_base_url);
 /**
  * @brief Bind an L2 persistent tier: an opened dbm handle (on a mounted WAL .
- * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param dbm Dbm
  */
 void protocore_edge_proxy_bind_sd(uint8_t *work, struct protocore_dbm *dbm);
 /**
  * @brief Add a sibling peer to query on a full local miss before hitting the .
- * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param host Host
  * @param port Port
  * @return EMBED_TRUE on success.
@@ -74,31 +75,31 @@ void protocore_edge_proxy_bind_sd(uint8_t *work, struct protocore_dbm *dbm);
 embed_bool protocore_edge_proxy_add_peer(uint8_t *work, const char *host, uint16_t port);
 /**
  * @brief Serve sibling queries: register the PROTO_MESH handler so this node .
- * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. The call does not keep it after it returns.
  */
 void protocore_edge_proxy_mesh_serve(uint8_t *work);
 /**
  * @brief Clear the L1 store, the L2 store (if bound), all route maps, and .
- * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. The call does not keep it after it returns.
  */
 void protocore_edge_proxy_reset(uint8_t *work);
 /**
  * @brief Invalidate a single canonical key. true if an entry was purged.
- * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param canonical_key Canonical key
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_edge_proxy_purge(uint8_t *work, const char *canonical_key);
 /**
  * @brief Invalidate every entry whose request path begins with prefix. the .
- * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param path_prefix Path prefix
  * @return The uint32_t.
  */
 uint32_t protocore_edge_proxy_purge_prefix(uint8_t *work, const char *path_prefix);
 /**
  * @brief Snapshot the cache counters.
- * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_PROXY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  */
 void protocore_edge_proxy_stats(uint8_t *work, struct EdgeCacheStats *out);
@@ -106,9 +107,9 @@ void protocore_edge_proxy_stats(uint8_t *work, struct EdgeCacheStats *out);
 /**
  * @brief The PROTOCORE_EDGE_PROXY_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

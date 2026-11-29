@@ -4,13 +4,13 @@
 
 ## What this example teaches
 
-A huge installed base of bench instruments speaks only **IEEE-488 (GPIB)** and will never
-talk SCPI-over-TCP directly. A **Prologix GPIB-Ethernet** adapter bridges them onto the LAN:
-you open a raw TCP socket (port 1234) and speak the Prologix `++` command language.
-`services/gpib` is a pure codec for that command set; the sketch owns the socket.
+A very large number of bench instruments use only **IEEE-488 (GPIB)**, and never use SCPI over TCP
+directly. A **Prologix GPIB-Ethernet** adapter is a bridge from them to the LAN. You open a raw TCP socket
+(port 1234), and use the Prologix `++` command language. `services/instrumentation/gpib` is a pure codec
+for that command set, and the sketch owns the socket.
 
-A line starting with `++` is a controller command; anything else is data forwarded over GPIB
-to the addressed instrument. Configure the adapter, then send SCPI as data:
+A line that starts with `++` is a controller command. Each other line is data, which the adapter sends
+over GPIB to the addressed instrument. Configure the adapter, then send SCPI as data:
 
 ```cpp
 protocore_gpib_command(cmd, sizeof(cmd), "mode 1");            // controller-in-charge
@@ -21,17 +21,19 @@ protocore_gpib_build_data(data, sizeof(data), (const uint8_t *)"*IDN?", 5);  // 
 protocore_gpib_read(cmd, sizeof(cmd), GpibRead::UNTIL_EOI, 0); // ++read eoi -> read the reply
 ```
 
-The data escaping is the subtle part: each CR / LF / ESC / `+` byte in the payload is preceded
-by an ESC (27) so it is not eaten as a line terminator or mistaken for a command - verified
-byte-exact against the Prologix manual's binary example. Response parsers cover the serial-poll
-status byte (`protocore_gpib_parse_decimal` after `++spoll`), the address, and the `++ver` string.
+The escape of the data is the difficult part. An ESC (27) goes before each CR / LF / ESC / `+` byte in
+the payload. Thus the adapter does not read it as the end of a line, or as a command. A check against the
+binary example of the Prologix manual gives the same bytes.
+
+The response parse functions cover the serial poll status byte (`protocore_gpib_parse_decimal` after
+`++spoll`), the address and the `++ver` string.
 
 ## Prerequisites (a Prologix adapter)
 
 Point `ADAPTER_IP` at a Prologix GPIB-Ethernet controller (or an
 [AR488](https://github.com/Twilight-Logic/AR488)-Ethernet build) with a GPIB instrument at
-`INSTRUMENT_ADDR`. No adapter handy? A Prologix-emulating socket server on a host works for a
-dry run.
+`INSTRUMENT_ADDR`. With no adapter, use a socket server on a host that acts as a Prologix adapter, for a
+test.
 
 ## Build and run
 
@@ -52,7 +54,7 @@ IP: 192.168.1.42
 
 ## Annotated source
 
-The complete sketch is [Gpib.ino](Gpib.ino). The codec itself is in
-[src/services/instrumentation/gpib/gpib.h](../../../src/services/instrumentation/gpib/gpib.h); the command set, the `++eos`
-mapping, the data-escaping rule, and the TCP port are verified against the Prologix GPIB-Ethernet
-and GPIB-USB controller manuals (cross-checked with AR488).
+The complete sketch is [`Gpib.ino`](Gpib.ino). The codec itself is in
+[`src/services/instrumentation/gpib/gpib.h`](../../../src/services/instrumentation/gpib/gpib.h). A check
+against the Prologix GPIB-Ethernet and GPIB-USB controller manual verifies the command set and the `++eos`
+map. It also verifies the escape rule of the data and the TCP port. A check against AR488 gives the same result.

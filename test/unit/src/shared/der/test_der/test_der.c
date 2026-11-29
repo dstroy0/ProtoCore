@@ -1,19 +1,18 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for src/shared/der/der.h - the ASN.1 DER reader X.509 is parsed with.
+// Host tests for src/shared/der/der.h, the ASN.1 DER reader that parses X.509.
 //
-// X.690 sec 10 makes DER a canonical subset of BER: one encoding per value. That is what most of
-// these cases are about. A reader that also accepts the BER spellings accepts two encodings of the
-// same certificate, and a signature covers only one of them - so an attacker who can get the second
-// one accepted has a certificate that verifies as something it is not. Each refusal below names the
-// clause it comes from.
+// X.690 sec 10 makes DER a canonical subset of BER: one encoding per value. Most of these cases test that rule. A
+// reader that also accepts the BER forms accepts two encodings of the same certificate. A signature covers only one of
+// them. Thus an attacker who gets the reader to accept the second one has a certificate that verifies as something it
+// is not. Each refusal below names the clause it comes from.
 //
-// The accepting cases are read off the encodings the RFCs print, not composed here: RFC 5280
-// sec 4.1's Certificate SEQUENCE, and the times sec 4.1.2.5 spells out.
+// The cases that accept come from the encodings that the RFCs print, and this file does not compose them. They are the
+// Certificate SEQUENCE of RFC 5280 sec 4.1, and the times that sec 4.1.2.5 gives.
 
 #include "shared/der/der.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -24,7 +23,7 @@ void tearDown(void)
 {
 }
 
-// One read at @p pos over @p buf, so a case reads as one call.
+// One read at @p pos over @p buf. Thus a case reads as one call.
 static embed_bool read_at(const uint8_t *buf, size_t len, size_t pos)
 {
     DerV.read_args.buf = buf;
@@ -53,7 +52,7 @@ void test_a_short_form_value_reports_its_content_and_successor(void)
 void test_a_long_form_length_is_read(void)
 {
     uint8_t v[4 + 200];
-    memset(v, 0, sizeof(v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
     v[0] = PROTOCORE_DER_OCTET_STRING;
     v[1] = 0x81; // long form, one length octet
     v[2] = 200;
@@ -62,8 +61,8 @@ void test_a_long_form_length_is_read(void)
     TEST_ASSERT_EQUAL_UINT(203, DerV.tlv.next);
 }
 
-// X.690 sec 10.1: the length is the shortest form that fits. 200 needs the long form, but a value
-// under 128 does not, and spelling it long is a second encoding of the same value.
+// X.690 sec 10.1: the length is the shortest form that fits. 200 needs the long form, but a value under 128 does not.
+// The long form of such a value is a second encoding of the same value.
 void test_a_long_form_that_fits_the_short_one_is_refused(void)
 {
     const uint8_t v[] = {0x02, 0x81, 0x01, 0x2A};
@@ -77,32 +76,32 @@ void test_a_long_form_with_a_leading_zero_is_refused(void)
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
 }
 
-// X.690 sec 8.1.3.6: the indefinite form is BER, and sec 10.1 forbids it in DER. Accepting it would
-// mean scanning for an end-of-contents marker inside attacker-supplied bytes.
+// X.690 sec 8.1.3.6: the indefinite form is BER, and sec 10.1 forbids it in DER. To accept it, the reader would scan
+// for an end-of-contents marker inside bytes from an attacker.
 void test_an_indefinite_length_is_refused(void)
 {
     const uint8_t v[] = {0x30, 0x80, 0x02, 0x01, 0x2A, 0x00, 0x00};
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
 }
 
-// A length that runs past the buffer is refused rather than clamped: the content would otherwise be
-// whatever follows the caller's bytes.
+// The reader refuses a length that runs past the buffer, and does not clamp it. If not, the content would be whatever
+// follows the caller's bytes.
 void test_a_length_past_the_buffer_is_refused(void)
 {
     const uint8_t v[] = {0x04, 0x10, 0x01, 0x02};
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
 }
 
-// The sum of position and length must not be allowed to wrap: on a 64-bit host a length octet run
-// can spell a number that wraps the address space.
+// The sum of position and length must not wrap. On a 64-bit host, a run of length octets can give a number that wraps
+// the address space.
 void test_a_length_that_would_wrap_is_refused(void)
 {
     const uint8_t v[] = {0x04, 0x88, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
 }
 
-// X.690 sec 8.1.2.4: tag number 31 introduces the multi-octet form. No X.509 field this profile
-// reads uses one, so it is refused rather than walked past.
+// X.690 sec 8.1.2.4: tag number 31 introduces the multi-octet form. No X.509 field that this profile reads uses one.
+// Thus the reader refuses it, and does not walk past it.
 void test_a_multi_octet_tag_is_refused(void)
 {
     const uint8_t v[] = {0x1F, 0x81, 0x00, 0x01, 0x00};
@@ -121,15 +120,15 @@ void test_an_empty_or_truncated_buffer_is_refused(void)
 // Stepping inside: RFC 5280 sec 4.1's Certificate SEQUENCE
 // ---------------------------------------------------------------------------
 
-// Certificate ::= SEQUENCE { tbsCertificate, signatureAlgorithm, signatureValue }. Entering it puts
-// the reader on the first field, and each field's `next` walks to the one after it.
+// Certificate ::= SEQUENCE { tbsCertificate, signatureAlgorithm, signatureValue }. An enter of it puts the reader on
+// the first field, and each field's `next` walks to the field after it.
 void test_entering_a_sequence_lands_on_its_first_field(void)
 {
     const uint8_t cert[] = {
-        0x30, 0x09,                   // Certificate SEQUENCE, 9 octets
-        0x30, 0x03, 0x02, 0x01, 0x02, // tbsCertificate SEQUENCE { INTEGER 2 }
-        0x02, 0x01, 0x07,             // signatureAlgorithm, standing in as INTEGER 7
-        0x03, 0x01, 0x00,             // signatureValue BIT STRING, empty
+        0x30, 0x09,                   // The Certificate SEQUENCE, 9 octets.
+        0x30, 0x03, 0x02, 0x01, 0x02, // The tbsCertificate SEQUENCE { INTEGER 2 }.
+        0x02, 0x01, 0x07,             // The signatureAlgorithm, as INTEGER 7 for the test.
+        0x03, 0x01, 0x00,             // The signatureValue BIT STRING, empty.
     };
     DerV.read_args.buf = cert;
     DerV.read_args.len = sizeof(cert);
@@ -145,8 +144,8 @@ void test_entering_a_sequence_lands_on_its_first_field(void)
     TEST_ASSERT_EQUAL_HEX8(0x07, DerV.tlv.content[0]);
 }
 
-// X.690 sec 8.1.2.5: only a constructed value holds other values, so entering a primitive is a
-// caller error rather than a read of whatever the content happens to spell.
+// X.690 sec 8.1.2.5: only a constructed value holds other values. Thus an enter of a primitive is a caller error, and
+// not a read of the content.
 void test_entering_a_primitive_is_refused(void)
 {
     const uint8_t v[] = {0x02, 0x03, 0x30, 0x01, 0x00};
@@ -167,8 +166,8 @@ void test_entering_an_empty_sequence_is_refused(void)
     TEST_ASSERT_FALSE(DerV.ok);
 }
 
-// A context-specific constructed tag is what X.509 spells its optional fields with: version is
-// [0] EXPLICIT, extensions are [3] EXPLICIT.
+// X.509 writes its optional fields with a context-specific constructed tag: version is [0] EXPLICIT, extensions are [3]
+// EXPLICIT.
 void test_a_context_tag_is_entered_like_any_constructed_value(void)
 {
     const uint8_t v[] = {0xA0, 0x03, 0x02, 0x01, 0x02}; // [0] EXPLICIT { INTEGER 2 } - version v3
@@ -225,7 +224,7 @@ void test_a_redundant_leading_zero_is_refused(void)
     TEST_ASSERT_FALSE(uint_at(v, sizeof(v)));
 }
 
-// sec 8.3.3: the encoding is two's complement, so a set high bit is a negative number. No X.509
+// sec 8.3.3: the encoding is two's complement. Thus a set high bit is a negative number. No X.509
 // field this profile reads is one, and reading it as unsigned would turn -1 into a huge positive.
 void test_a_negative_integer_is_refused(void)
 {
@@ -233,8 +232,8 @@ void test_a_negative_integer_is_refused(void)
     TEST_ASSERT_FALSE(uint_at(v, sizeof(v)));
 }
 
-// A serial number is up to 20 octets (RFC 5280 sec 4.1.2.2), which does not fit the value this
-// reports, so it is refused rather than truncated to its low 8 octets.
+// A serial number is up to 20 octets (RFC 5280 sec 4.1.2.2), which does not fit the value that this call reports. Thus
+// the call refuses it, and does not truncate it to its low 8 octets.
 void test_an_integer_wider_than_the_value_is_refused(void)
 {
     const uint8_t v[] = {0x02, 0x09, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
@@ -252,7 +251,7 @@ void test_an_empty_integer_is_refused(void)
 // ---------------------------------------------------------------------------
 
 // sec 8.6.2.2: the first content octet counts the unused bits in the last one. A key and a
-// signature are whole octets, so the reader hands back the content past that octet.
+// signature are whole octets. Thus the reader hands back the content past that octet.
 void test_a_bit_string_yields_its_octets_past_the_unused_count(void)
 {
     const uint8_t v[] = {0x03, 0x04, 0x00, 0xDE, 0xAD, 0xBE};
@@ -266,8 +265,8 @@ void test_a_bit_string_yields_its_octets_past_the_unused_count(void)
     TEST_ASSERT_EQUAL_HEX8(0xBE, DerV.tlv.content[2]);
 }
 
-// A non-zero count would mean the last octet is partial. A key is not, so rather than shift the
-// bits out and hand back something that is nearly the key, it is refused.
+// A non-zero count would mean that the last octet is partial. A key is not. Thus the reader refuses it. It does not
+// shift the bits out and hand back something that is nearly the key.
 void test_a_bit_string_with_unused_bits_is_refused(void)
 {
     const uint8_t v[] = {0x03, 0x03, 0x04, 0xDE, 0xA0};
@@ -361,18 +360,18 @@ void test_a_utc_time_below_the_pivot_is_this_century(void)
     TEST_ASSERT_EQUAL_UINT64(1787011200ULL, DerV.u64); // 2026-08-18T00:00:00Z
 }
 
-// And YY >= 50 is 19YY. The pivot is the one thing a reader can get silently wrong: a certificate
-// that expired in 1998 would otherwise read as valid until 2098.
+// And YY >= 50 is 19YY. The pivot is the main risk: a reader can get it silently wrong. Then a certificate that expired
+// in 1998 would read as valid until 2098.
 void test_a_utc_time_at_or_above_the_pivot_is_last_century(void)
 {
     const uint8_t v[] = {0x17, 0x0D, '9', '8', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_TRUE(time_at(v, sizeof(v)));
     TEST_ASSERT_EQUAL_UINT64(883612800ULL, DerV.u64); // 1998-01-01T00:00:00Z
 
-    // At the pivot itself: 50 is 1950, which is before the epoch this reports seconds from, so it
-    // is refused rather than reported as 2050. That confusion is the whole reason the pivot exists,
-    // and sec 4.1.2.5 requires GeneralizedTime for 2050 and later anyway - the next case is that
-    // path. A real certificate's dates are well inside the representable range: 1998 above is one.
+    // At the pivot itself: 50 is 1950, which is before the epoch of the seconds that this call reports. Thus the call
+    // refuses it, and does not report it as 2050. That confusion is the whole reason for the pivot. Sec 4.1.2.5 also
+    // requires GeneralizedTime for 2050 and later, and the next case tests that path. A real certificate's dates are
+    // well inside the representable range: 1998 above is one.
     const uint8_t pivot[] = {0x17, 0x0D, '5', '0', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_FALSE(time_at(pivot, sizeof(pivot)));
 }
@@ -385,7 +384,7 @@ void test_a_generalized_time_carries_its_whole_year(void)
     TEST_ASSERT_EQUAL_UINT64(2524608000ULL, DerV.u64); // 2050-01-01T00:00:00Z
 }
 
-// A leap day is a real date, and the year-2000 rule is the one most leap tests get wrong.
+// A leap day is a real date, and most leap tests get the year-2000 rule wrong.
 void test_a_leap_day_is_counted(void)
 {
     const uint8_t v[] = {0x17, 0x0D, '0', '0', '0', '2', '2', '9', '0', '0', '0', '0', '0', '0', 'Z'};
@@ -393,8 +392,8 @@ void test_a_leap_day_is_counted(void)
     TEST_ASSERT_EQUAL_UINT64(951782400ULL, DerV.u64); // 2000-02-29T00:00:00Z
 }
 
-// sec 4.1.2.5.1 requires seconds and Zulu. A time without them, or with a differential, is a second
-// spelling and is refused.
+// Sec 4.1.2.5.1 requires seconds and Zulu. A time without them, or with a differential, is a second form, and the
+// reader refuses it.
 void test_a_time_missing_its_seconds_or_zone_is_refused(void)
 {
     const uint8_t no_z[] = {0x17, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', '+'};

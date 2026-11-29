@@ -42,7 +42,7 @@ OUT_DIR = os.path.join(REPO_ROOT, "src", "network_drivers", "application", "web_
 # Extension -> output type (header/source base name).
 EXT_TYPE = {".html": "html", ".css": "css", ".json": "json", ".xml": "xml", ".svg": "svg", ".js": "js", ".txt": "text"}
 
-# The module gate: web_assets.h and .c are both wrapped in it, so a build that does not serve the
+# The module gate: web_assets.h and .c are both wrapped in it. Thus a build that does not serve the
 # built-in pages does not carry them in flash.
 GATE = "PROTOCORE_ENABLE_WEB_ASSETS"
 
@@ -62,7 +62,7 @@ KNOWN_DIRECTIVES = {"brief", "theme", "minify"}
 
 
 def directive_pattern(asset_type):
-    # A trailing newline is consumed too, so a directive on its own line leaves no
+    # A trailing newline is consumed too. Thus a directive on its own line leaves no
     # blank line behind (the served bytes stay exactly the authored content).
     if asset_type in ("css", "js"):
         return re.compile(r"/\*#(\w+)(?:[ \t]+(.*?))?\*/\n?", re.DOTALL)
@@ -110,7 +110,7 @@ def inject_theme(html, name, warn):
 
 def minify_js(js):
     """Collapse the layout whitespace of inline JS *safely*: strip each line's leading indentation
-    and trailing whitespace, and drop blank lines. Newlines and every token are preserved, so
+    and trailing whitespace, and drop blank lines. Newlines and every token are preserved. Thus
     semantics - including automatic semicolon insertion - are unchanged. Deliberately conservative
     because these documents are user-editable; it removes pretty-print bloat without risking a
     user's JS (no comment stripping, no token joining across lines)."""
@@ -118,7 +118,7 @@ def minify_js(js):
 
 
 def minify_html(html):
-    """Collapse whitespace in the markup, the CSS in <style>, and (safely) the JS in <script>, so
+    """Collapse whitespace in the markup, the CSS in <style>, and (safely) the JS in <script>. Thus
     the source document can stay human-readable while the served body is compact."""
     parts = re.split(r"(<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>)", html, flags=re.DOTALL | re.IGNORECASE)
     out = []
@@ -344,7 +344,7 @@ def load_assets():
 # ---------------------------------------------------------------------------
 
 # All assets land in one translation unit (web.{h,cpp}). The source file's
-# extension only selects lint/transforms - it does NOT name an output file, so a
+# extension only selects lint/transforms - it does NOT name an output file. Thus a
 # document type can never collide with a module of the same name (e.g. the JSON
 # codec at presentation/json/json.h).
 ASSET_BASENAME = "web_assets"

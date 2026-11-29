@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """SunSpec interop: read the device's SunSpec Common model over Modbus TCP with pysunspec2.
 
-Role: the *device is the server* (a SunSpec Modbus slave). The rig seeds a SunSpec device-information map
-into its Modbus holding registers - the "SunS" marker, the Common model (ID 1, 66-register body: Mn / Md /
-Opt / Vr / SN / DA), and the end model - at a base register clear of the plain-Modbus interop's low regs.
-This peer uses **pysunspec2** (the reference SunSpec Alliance Python implementation) to connect over Modbus
-TCP, scan the model chain, and read the Common model, asserting the manufacturer / model / serial / version.
-That validates the device's SunSpec model codec + register layout against the reference SunSpec client.
+Role: the *device is the server* (a SunSpec Modbus slave). The rig puts a SunSpec device-information map into its Modbus
+holding registers. The map is the "SunS" marker, the Common model (ID 1, 66-register body: Mn / Md / Opt / Vr / SN /
+DA), and the end model. It starts at a base register above the low registers of the plain Modbus interop.
+
+This peer uses **pysunspec2** (the reference SunSpec Alliance Python implementation) to connect over Modbus TCP, scan
+the model chain, and read the Common model. It asserts the manufacturer, model, serial and version. That validates the
+SunSpec model codec and the register layout of the device against the reference SunSpec client.
 """
 
 from __future__ import annotations

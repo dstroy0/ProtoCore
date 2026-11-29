@@ -16,7 +16,7 @@ Each differing function is put in one bucket, checked in this order:
   registers    the set of peripheral registers it touches changed
   structural   instructions were added or removed beyond the above
 
-Reads the instruction streams `blob_diff.py` extracts, so the two agree by construction.
+Reads the instruction streams `blob_diff.py` extracts. Thus the two agree by construction.
 
 Usage:  python -m test.reverse_engineering.esp32_mac.blob_behavior [--lib libphy.a] [--chip esp32]
 """
@@ -59,7 +59,7 @@ def calls(stream):
 
     A relocation against a section (`.text.foo+0x20`, `.literal`, `.rodata`) is this function
     pointing at its own literal pool or constants: the offset moves whenever anything above it in
-    the object moves, so counting those reports placement as a behavior change.
+    the object moves. Thus counting those reports placement as a behavior change.
     """
     out = Counter()
     for e in stream:

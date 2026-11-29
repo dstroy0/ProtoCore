@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Where the repo root is, for every script under src/, examples/, test/core_setup/, tools/ and test/.
 
-Searches upward from this file for `library.json` + `src`. This file sits at the root, so the
+Searches upward from this file for `library.json` + `src`. This file sits at the root. Thus the
 answer does not depend on the caller's depth, its working directory, or how it was launched.
 
     import findroot

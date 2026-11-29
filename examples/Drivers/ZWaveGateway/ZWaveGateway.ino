@@ -17,6 +17,7 @@
 // Build flags (whole build): PROTOCORE_ENABLE_ZWAVE=1 PROTOCORE_ENABLE_GATEWAY=1
 
 #include "protocore.h" // discovers the library (adds src/ to the include path)
+#include "memoria_operor/memoria_operor.h"
 #include "server/net/gateway/gateway.h"
 #include "services/radio/zwave/zwave.h"
 
@@ -41,7 +42,7 @@ static bool northbound_publish(const protocore_gateway_msg *m, void *)
 
 static void drop_front(uint16_t n)
 {
-    memmove(g_buf, g_buf + n, g_len - n);
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (g_buf), .src = (g_buf + n), .bytes = (g_len - n));
     g_len = (uint16_t)(g_len - n);
 }
 

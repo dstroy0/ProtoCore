@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "server/web/edge_cache/edge_fetch/edge_fetch.h"
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -53,7 +55,7 @@ static size_t m_read(void *c, int cid, uint8_t *buf, size_t cap)
     {
         n = m->throttle;
     }
-    memcpy(buf, m->data + m->cursor, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (m->data + m->cursor), .bytes = (n));
     m->cursor += n;
     return n;
 }
@@ -101,7 +103,7 @@ static EdgeFetchStatus run_fetch(EdgeFetch *f, const EdgeFetchTransport *t, uint
 void test_fetch_content_length()
 {
     static const char *R = "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Type: text/plain\r\n\r\nhello";
-    MockOrigin m = {(const uint8_t *)R, strlen(R), 0, 4, EMBED_TRUE, 7};
+    MockOrigin m = {(const uint8_t *)R, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (R), .cap = MMGR_CARCER_MAX), 0, 4, EMBED_TRUE, 7};
     EdgeFetchTransport t = make_transport(&m);
     EdgeFetch f;
     EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
@@ -115,7 +117,7 @@ void test_fetch_chunked()
 {
     static const char *R =
         "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
-    MockOrigin m = {(const uint8_t *)R, strlen(R), 0, 3, EMBED_TRUE, 9};
+    MockOrigin m = {(const uint8_t *)R, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (R), .cap = MMGR_CARCER_MAX), 0, 3, EMBED_TRUE, 9};
     EdgeFetchTransport t = make_transport(&m);
     EdgeFetch f;
     EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
@@ -128,7 +130,7 @@ void test_fetch_chunked()
 void test_fetch_close_delimited()
 {
     static const char *R = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nbody-till-close";
-    MockOrigin m = {(const uint8_t *)R, strlen(R), 0, 0, EMBED_TRUE, 5};
+    MockOrigin m = {(const uint8_t *)R, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (R), .cap = MMGR_CARCER_MAX), 0, 0, EMBED_TRUE, 5};
     EdgeFetchTransport t = make_transport(&m);
     EdgeFetch f;
     EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
@@ -141,9 +143,9 @@ void test_fetch_oversize()
 {
     static uint8_t big[PROTOCORE_EDGE_FETCH_BUF + 1024];
     const char *head = "HTTP/1.1 200 OK\r\nContent-Length: 6000\r\n\r\n";
-    size_t hl = strlen(head);
-    memcpy(big, head, hl);
-    memset(big + hl, 'x', sizeof(big) - hl);
+    size_t hl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (head), .cap = MMGR_CARCER_MAX);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (big), .src = (head), .bytes = (hl));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big + hl), .val = (uint8_t)('x'), .bytes = (sizeof(big) - hl));
     MockOrigin m = {big, sizeof(big), 0, 0, EMBED_FALSE, 3};
     EdgeFetchTransport t = make_transport(&m);
     EdgeFetch f;
@@ -154,7 +156,7 @@ void test_fetch_oversize()
 void test_fetch_timeout()
 {
     static const char *R = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\npartial";
-    MockOrigin m = {(const uint8_t *)R, strlen(R), 0, 0, EMBED_FALSE, 2};
+    MockOrigin m = {(const uint8_t *)R, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (R), .cap = MMGR_CARCER_MAX), 0, 0, EMBED_FALSE, 2};
     EdgeFetchTransport t = make_transport(&m);
     EdgeFetch f;
     EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
@@ -179,34 +181,34 @@ void test_resp_complete_unit()
     size_t hl = 0;
     const char *partial = "HTTP/1.1 200 OK\r\nContent-Len";
     embed_bool edge_fetcher_ok =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)partial, strlen(partial), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)partial, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (partial), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok);
     TEST_ASSERT_EQUAL_UINT(0, hl);
 
     const char *cl = "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc";
     embed_bool edge_fetcher_ok2 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cl, strlen(cl), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cl, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cl), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok2);
     const char *cl_short = "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nab";
     embed_bool edge_fetcher_ok3 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cl_short, strlen(cl_short), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cl_short, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cl_short), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok3);
 
     const char *ch_inc = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n";
     embed_bool edge_fetcher_ok4 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)ch_inc, strlen(ch_inc), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)ch_inc, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ch_inc), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok4);
     const char *ch_ok = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
     embed_bool edge_fetcher_ok5 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)ch_ok, strlen(ch_ok), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)ch_ok, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ch_ok), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok5);
 
     const char *cd = "HTTP/1.1 200 OK\r\n\r\nsome body";
     embed_bool edge_fetcher_ok6 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cd, strlen(cd), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cd, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cd), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok6);
     embed_bool edge_fetcher_ok7 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cd, strlen(cd), EMBED_TRUE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cd, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cd), .cap = MMGR_CARCER_MAX), EMBED_TRUE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok7);
 }
 
@@ -226,7 +228,7 @@ void test_fetch_send_fail()
 void test_fetch_end_releases_once()
 {
     static const char *R = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi";
-    MockOrigin m = {(const uint8_t *)R, strlen(R), 0, 0, EMBED_TRUE, 11};
+    MockOrigin m = {(const uint8_t *)R, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (R), .cap = MMGR_CARCER_MAX), 0, 0, EMBED_TRUE, 11};
     EdgeFetchTransport t = make_transport(&m);
     EdgeFetch f;
     EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
@@ -249,7 +251,7 @@ void test_fetch_end_releases_once()
 void test_fetch_pump_after_terminal_is_inert()
 {
     static const char *R = "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n";
-    MockOrigin m = {(const uint8_t *)R, strlen(R), 0, 0, EMBED_TRUE, 6};
+    MockOrigin m = {(const uint8_t *)R, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (R), .cap = MMGR_CARCER_MAX), 0, 0, EMBED_TRUE, 6};
     EdgeFetchTransport t = make_transport(&m);
     EdgeFetch f;
     EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
@@ -263,7 +265,7 @@ void test_fetch_pump_after_terminal_is_inert()
 void test_fetch_malformed_status_line()
 {
     static const char *R = "NOT-HTTP AT ALL\r\nX: y\r\n\r\nbody";
-    MockOrigin m = {(const uint8_t *)R, strlen(R), 0, 0, EMBED_TRUE, 3};
+    MockOrigin m = {(const uint8_t *)R, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (R), .cap = MMGR_CARCER_MAX), 0, 0, EMBED_TRUE, 3};
     EdgeFetchTransport t = make_transport(&m);
     EdgeFetch f;
     EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
@@ -273,7 +275,7 @@ void test_fetch_malformed_status_line()
 void test_fetch_closed_before_complete()
 {
     static const char *R = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nonly-this";
-    MockOrigin m = {(const uint8_t *)R, strlen(R), 0, 0, EMBED_TRUE, 8};
+    MockOrigin m = {(const uint8_t *)R, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (R), .cap = MMGR_CARCER_MAX), 0, 0, EMBED_TRUE, 8};
     EdgeFetchTransport t = make_transport(&m);
     EdgeFetch f;
     EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
@@ -286,26 +288,26 @@ void test_chunked_hex_sizes()
     size_t hl = 0;
     const char *lower = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\na\r\n0123456789\r\n0\r\n\r\n";
     embed_bool edge_fetcher_ok =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)lower, strlen(lower), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)lower, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (lower), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok);
     const char *upper = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nB\r\n0123456789a\r\n0\r\n\r\n";
     embed_bool edge_fetcher_ok2 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)upper, strlen(upper), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)upper, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (upper), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok2);
 
     const char *no_lf = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1f";
     embed_bool edge_fetcher_ok3 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)no_lf, strlen(no_lf), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)no_lf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (no_lf), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok3);
 
     const char *short_data = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhel";
     embed_bool edge_fetcher_ok4 = EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)short_data,
-                                                                 strlen(short_data), EMBED_FALSE, &hl);
+                                                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (short_data), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok4);
 
     const char *not_hex = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n";
     embed_bool edge_fetcher_ok5 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)not_hex, strlen(not_hex), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)not_hex, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (not_hex), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok5);
 }
 
@@ -315,29 +317,29 @@ void test_chunked_trailers()
     const char *trailers = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
                            "5\r\nhello\r\n0\r\nX-Checksum: abc\r\nX-Extra: 1\r\n\r\n";
     embed_bool edge_fetcher_ok =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)trailers, strlen(trailers), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)trailers, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (trailers), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok);
 
     const char *cut = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
                       "5\r\nhello\r\n0\r\nX-Checksum: abc\r\n";
     embed_bool edge_fetcher_ok2 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cut, strlen(cut), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cut, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cut), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok2);
 
     const char *unterminated = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
                                "0\r\nX-Checksum: abc";
     embed_bool edge_fetcher_ok3 = EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)unterminated,
-                                                                 strlen(unterminated), EMBED_FALSE, &hl);
+                                                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (unterminated), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok3);
 
     const char *at_end = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n";
     embed_bool edge_fetcher_ok4 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)at_end, strlen(at_end), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)at_end, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (at_end), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok4);
 
     const char *bare_cr = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\rX\r\n\r\n";
     embed_bool edge_fetcher_ok5 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)bare_cr, strlen(bare_cr), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)bare_cr, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (bare_cr), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok5);
 }
 
@@ -346,16 +348,16 @@ void test_head_end_near_miss_separators()
     size_t hl = 0;
     const char *lone_cr = "HTTP/1.1 200 OK\rX: y\r\n";
     embed_bool edge_fetcher_ok =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)lone_cr, strlen(lone_cr), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)lone_cr, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (lone_cr), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok);
     TEST_ASSERT_EQUAL_UINT(0, hl);
     const char *crlf_cr = "HTTP/1.1 200 OK\r\n\rX";
     embed_bool edge_fetcher_ok2 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)crlf_cr, strlen(crlf_cr), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)crlf_cr, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (crlf_cr), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok2);
     const char *lflf = "HTTP/1.1 200 OK\n\nbody";
     embed_bool edge_fetcher_ok3 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)lflf, strlen(lflf), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)lflf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (lflf), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok3);
 }
 
@@ -365,23 +367,23 @@ void test_unusable_framing_headers_fall_through()
 
     const char *bad_cl = "HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\nbody";
     embed_bool edge_fetcher_ok =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)bad_cl, strlen(bad_cl), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)bad_cl, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (bad_cl), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok);
     embed_bool edge_fetcher_ok2 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)bad_cl, strlen(bad_cl), EMBED_TRUE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)bad_cl, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (bad_cl), .cap = MMGR_CARCER_MAX), EMBED_TRUE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok2);
 
     const char *cl_junk = "HTTP/1.1 200 OK\r\nContent-Length: 4bogus\r\n\r\nabcd";
     embed_bool edge_fetcher_ok3 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cl_junk, strlen(cl_junk), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)cl_junk, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cl_junk), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok3);
 
     const char *te_gzip = "HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\nrawbytes";
     embed_bool edge_fetcher_ok4 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)te_gzip, strlen(te_gzip), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)te_gzip, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (te_gzip), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok4);
     embed_bool edge_fetcher_ok5 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)te_gzip, strlen(te_gzip), EMBED_TRUE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)te_gzip, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (te_gzip), .cap = MMGR_CARCER_MAX), EMBED_TRUE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok5);
 }
 
@@ -390,21 +392,21 @@ void test_transfer_encoding_case_and_length_bounds()
     size_t hl = 0;
     const char *mixed = "HTTP/1.1 200 OK\r\nTransfer-Encoding: ChUnKeD\r\n\r\n0\r\n\r\n";
     embed_bool edge_fetcher_ok =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)mixed, strlen(mixed), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)mixed, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (mixed), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok);
 
     const char *punct = "HTTP/1.1 200 OK\r\nTransfer-Encoding: x-1_2, chunked\r\n\r\n0\r\n\r\n";
     embed_bool edge_fetcher_ok2 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)punct, strlen(punct), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)punct, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (punct), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok2);
 
     const char *overlong = "HTTP/1.1 200 OK\r\n"
                            "Transfer-Encoding: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, chunked\r\n"
                            "\r\nbody";
     embed_bool edge_fetcher_ok3 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)overlong, strlen(overlong), EMBED_FALSE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)overlong, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (overlong), .cap = MMGR_CARCER_MAX), EMBED_FALSE, &hl);
     TEST_ASSERT_FALSE(edge_fetcher_ok3);
     embed_bool edge_fetcher_ok4 =
-        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)overlong, strlen(overlong), EMBED_TRUE, &hl);
+        EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)overlong, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (overlong), .cap = MMGR_CARCER_MAX), EMBED_TRUE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok4);
 }

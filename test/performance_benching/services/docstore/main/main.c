@@ -4,24 +4,31 @@
 // On-device CCOUNT microbenchmark for the docstore JSON document store (services/storage/docstore): put
 // (overwrite an existing document), get, and the two top-level field queries (find_str / find_int) that
 // scan the live document set through the zero-heap JSON reader - all pure CPU-side work (dbm index probe
-// + JSON parse/compare) with no flash/SD hardware involved. Docstore is a thin layer over dbm (dbm.h), so
+// + JSON parse/compare) with no flash/SD hardware involved. Docstore is a thin layer over dbm (dbm.h). Thus
 // - exactly like performance_benching/device/dbm - the WAL's block-device seam (WalDev) is backed by a plain static RAM
 // buffer here, the same way test/test_docstore/test_docstore.cpp drives it on the host (a RamDisk with
-// read/write/sync function pointers): this rig has no SD card attached, so the durable-storage half of the
+// read/write/sync function pointers): this rig has no SD card attached. Thus the durable-storage half of the
 // stack (FS/SPI) is out of scope everywhere; only the deterministic codec above that seam is benched.
-// put appends one WAL record and the field-query fill seeds NUM_DOCS more, so the RAM disk is reformatted
+// put appends one WAL record and the field-query fill seeds NUM_DOCS more. Thus the RAM disk is reformatted
 // at the top of every pass to keep each run's log growth bounded and repeatable.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/docstore -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a capture
-// opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/docstore/docstore.h"
 #include "services/storage/wal/wal_store/wal_store.h"
 
-#include <stdio.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -42,7 +49,7 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     {
         return 0;
     }
-    memcpy(buf, d->buf + off, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
 static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
@@ -52,7 +59,7 @@ static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
     {
         return 0;
     }
-    memcpy(d->buf + off, buf, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (d->buf + off), .src = (buf), .bytes = (len));
     return len;
 }
 static bool ram_sync(void *)
@@ -79,11 +86,11 @@ static protocore_doc_store g_ds;
 
 static bool put_s(const char *id, const char *json)
 {
-    return protocore_docstore_put(&g_ds, id, (uint16_t)strlen(id), (const uint8_t *)json, (uint32_t)strlen(json));
+    return protocore_docstore_put(&g_ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX), (const uint8_t *)json, (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX));
 }
 
 // Field-query fill: NUM_DOCS documents split 2:1 paris/lyon, bodies lifted verbatim from
-// test_docstore.cpp's test_find_by_field, so protocore_docstore_find_str/find_int below scan a realistic-sized
+// test_docstore.cpp's test_find_by_field. Thus protocore_docstore_find_str/find_int below scan a realistic-sized
 // live set instead of a single document.
 #define NUM_DOCS 60
 static const char *doc_paris = "{\"name\":\"alice\",\"age\":30,\"city\":\"paris\"}"; // test_find_by_field
@@ -95,7 +102,7 @@ void dbench_run(void)
 
     for (;;)
     {
-        // Fresh log + index + docstore each pass, so a repeating run never accumulates dead space or
+        // Fresh log + index + docstore each pass. Thus a repeating run never accumulates dead space or
         // exhausts g_disk across cycles (same reformat-per-pass pattern as performance_benching/device/dbm).
         g_dev = dev_over(&g_ramdisk);
         protocore_wal_store_format(&g_wal, &g_dev);
@@ -106,7 +113,7 @@ void dbench_run(void)
         for (int i = 0; i < NUM_DOCS; i++)
         {
             char id[8];
-            snprintf(id, sizeof(id), "d%03d", i);
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (size_t)(sizeof(id)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("d") - 1u), "d"}, {MMGR_FK_DEC, 3u, 0u, NULL}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
             put_s(id, (i % 3 == 0) ? doc_lyon : doc_paris);
         }
         // Seed the put/get target (same id + literal body as test_put_get_del).
@@ -121,15 +128,15 @@ void dbench_run(void)
         // Replacement body for the overwrite bench below (test_put_get_del's "alice2" update) - length
         // computed once per pass, outside the timed expr.
         static const char *put_update_json = "{\"name\":\"alice2\",\"age\":31}";
-        const uint32_t put_update_len = (uint32_t)strlen(put_update_json);
+        const uint32_t put_update_len = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (put_update_json), .cap = MMGR_CARCER_MAX);
 
-        // Overwrite an existing document: protocore_docstore_put is protocore_dbm_put underneath, so this still
+        // Overwrite an existing document: protocore_docstore_put is protocore_dbm_put underneath. Thus this still
         // appends one WAL record per call - N is sized to stay well inside one pass's g_disk capacity.
         DBENCH_OP("protocore_docstore_put (overwrite)", 1000,
                   sinkb = protocore_docstore_put(&g_ds, "u1", 2, (const uint8_t *)put_update_json, put_update_len));
 
         // Read path: dbm index lookup + a pread of the JSON body back out of the WAL data region. Does
-        // not append, so it is free to run at a much larger N.
+        // not append. Thus it is free to run at a much larger N.
         DBENCH_OP("protocore_docstore_get (existing id)", 50000,
                   sinkl = protocore_docstore_get(&g_ds, "u1", 2, getbuf, sizeof(getbuf)));
 

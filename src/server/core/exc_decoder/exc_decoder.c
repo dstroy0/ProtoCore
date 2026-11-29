@@ -353,7 +353,7 @@ void protocore_exc_json(const uint8_t *work)
 
 #if PROTOCORE_HAS_VENDOR_COREDUMP
 // The image half lives in exc_coredump.c, the arm that has one to read. It is bound here so the
-// whole surface is one initializer rather than a runtime install with an order to get wrong.
+// whole surface is one initializer and not a runtime install with an order to get wrong.
 void protocore_exc_present(const uint8_t *work);
 void protocore_exc_summary(const uint8_t *work);
 void protocore_exc_read(const uint8_t *work);
@@ -361,7 +361,7 @@ void protocore_exc_save(const uint8_t *work);
 void protocore_exc_erase(const uint8_t *work);
 #endif
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 ExcVars ExcV;
 

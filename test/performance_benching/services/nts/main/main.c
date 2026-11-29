@@ -8,14 +8,19 @@
 // wire framing - zero heap, no stdlib, no sockets - so every call here exercises the real production
 // code path (like performance_benching/device/modbus, and unlike a peripheral driver). Deliberately out of scope: the
 // AES-SIV-CMAC-256 AEAD (RFC 5297) and the TLS-exporter key derivation that sit on top of this framing
-// are crypto integration, not part of this codec, so they are not benched here. The NTS-KE parse
+// are crypto integration, not part of this codec. Thus they are not benched here. The NTS-KE parse
 // callback (protocore_nts_ke_cb) is satisfied by a tiny local no-op sink - it is a required function pointer,
 // not a hardware/transport dependency.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/nts -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "network_drivers/application/nts/nts.h"
 
@@ -44,10 +49,10 @@ void dbench_run(void)
     // 32-byte "random" for a Unique Identifier EF (RFC 8915 sec 5.3 requires >= 32 bytes). The exact
     // byte fill matches test/test_nts/test_nts.cpp (0xAB) so this is known-good, spec-conformant data.
     static uint8_t uid[32];
-    memset(uid, 0xAB, sizeof(uid));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (uid), .val = (uint8_t)(0xAB), .bytes = (sizeof(uid)));
     // A representative NTS cookie blob (server-opaque; length is what drives the padding math).
     static uint8_t cookie[64];
-    memset(cookie, 0x5A, sizeof(cookie));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cookie), .val = (uint8_t)(0x5A), .bytes = (sizeof(cookie)));
     // A 2-byte AEAD-algorithm body, as carried by one critical NTS-KE record.
     static const uint8_t aead_body[2] = {0x00, 0x0F}; // AES-SIV-CMAC-256 = 15
 

@@ -2,7 +2,7 @@
 //
 // A UART radio plugin (see RadioGateway): an OpenThread radio co-processor (RCP - an
 // nRF52840 / EFR32, or an ESP32-C6 running ot_rcp) speaks spinel over the HDLC-lite framing
-// on a UART, so an 802.15.4 / Thread mesh is bridged to IP and the web. This decodes the
+// on a UART. Thus an 802.15.4 / Thread mesh is bridged to IP and the web. This decodes the
 // HDLC-lite frames and both (a) decodes the named spinel property each one carries and (b)
 // bridges the raw spinel payload northbound.
 //
@@ -16,11 +16,12 @@
 // The HDLC-lite framing (byte-stuffing + CRC-16/X-25 FCS), the spinel command layer, and the
 // property registry + typed value accessors are services/radio/thread, host-tested in
 // test/test_thread. This sketch queries NCP_VERSION / PROTOCOL_VERSION at boot and prints
-// each inbound property update by name, so the value semantics are exercised end to end.
+// each inbound property update by name. Thus the value semantics are exercised end to end.
 //
 // Build flags (whole build): PROTOCORE_ENABLE_THREAD=1 PROTOCORE_ENABLE_GATEWAY=1
 
 #include "protocore.h" // discovers the library (adds src/ to the include path)
+#include "memoria_operor/memoria_operor.h"
 #include "server/net/gateway/gateway.h"
 #include "services/radio/thread/thread.h"
 
@@ -42,7 +43,7 @@ static bool northbound_publish(const protocore_gateway_msg *m, void *)
 
 static void drop_front(uint16_t n)
 {
-    memmove(g_buf, g_buf + n, g_len - n);
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (g_buf), .src = (g_buf + n), .bytes = (g_len - n));
     g_len = (uint16_t)(g_len - n);
 }
 

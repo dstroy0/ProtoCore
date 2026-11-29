@@ -6,7 +6,7 @@
 // The load-bearing case is test_published_poll_frames. u-blox publishes the poll requests for
 // UBX-MON-VER and UBX-CFG-PRT as literal octet strings, and the CFG-RATE / CFG-MSG commands in
 // test_published_cfg_frames are likewise the published forms. Each frame's two checksum octets are
-// re-derived here from the 8-bit Fletcher definition in the comment that carries it, so neither the
+// re-derived here from the 8-bit Fletcher definition in the comment that carries it. Thus neither the
 // framing nor the checksum can be wrong and still reproduce them.
 //
 // The message decoders are anchored on the field offsets the u-blox interface description publishes
@@ -14,7 +14,7 @@
 // value at a published offset and asserts the decoder reads it from there.
 
 #include "services/timing_position/ubx/ubx.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -41,12 +41,16 @@ static void put_u32(uint8_t *p, size_t off, uint32_t v)
 
 // The two published poll frames, octet for octet.
 //
-// A poll is the frame with a zero-length payload. The checksum spans class..payload end, so for
+// A poll is the frame with a zero-length payload. The checksum spans class..payload end. Thus for
 // MON-VER that span is 0A 04 00 00 and the 8-bit Fletcher runs:
+//
+// ```
 //   a = 0x0A            b = 0x0A
 //   a = 0x0A+0x04=0x0E  b = 0x0A+0x0E=0x18
 //   a = 0x0E            b = 0x18+0x0E=0x26
 //   a = 0x0E            b = 0x26+0x0E=0x34   -> CK_A 0x0E, CK_B 0x34
+// ```
+//
 // and for CFG-PRT the span 06 00 00 00 gives a = 0x06 throughout and b = 0x06,0x0C,0x12,0x18
 //   -> CK_A 0x06, CK_B 0x18.
 void test_published_poll_frames(void)
@@ -79,12 +83,12 @@ void test_fletcher_checksum_over_the_published_span(void)
 
 // CFG-RATE at 1 Hz and CFG-MSG enabling NAV-PVT every solution, both published commands.
 //
-// CFG-RATE payload is measRate(U2) navRate(U2) timeRef(U2) little-endian, so 1000 ms / 1 / GPS is
+// CFG-RATE payload is measRate(U2) navRate(U2) timeRef(U2) little-endian. Thus 1000 ms / 1 / GPS is
 // E8 03 01 00 01 00. Over the span 06 08 06 00 E8 03 01 00 01 00 the Fletcher accumulators run
 //   a: 06 0E 14 14 FC FF 00 00 01 01
 //   b: 06 14 28 3C 38 37 37 37 38 39   -> CK_A 0x01, CK_B 0x39
 //
-// CFG-MSG's short form is msgClass msgID rate, so NAV(0x01) PVT(0x07) at rate 1 is 01 07 01. Over
+// CFG-MSG's short form is msgClass msgID rate. Thus NAV(0x01) PVT(0x07) at rate 1 is 01 07 01. Over
 // the span 06 01 03 00 01 07 01 the accumulators run
 //   a: 06 07 0A 0A 0B 12 13
 //   b: 06 0D 17 21 2C 3E 51           -> CK_A 0x13, CK_B 0x51
@@ -108,7 +112,7 @@ void test_length_field_is_little_endian(void)
 {
     uint8_t payload[258];
     uint8_t buf[512];
-    memset(payload, 0x5A, sizeof(payload));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0x5A), .bytes = (sizeof(payload)));
 
     size_t n = protocore_ubx_build(buf, sizeof(buf), 0x01, 0x07, payload, (uint16_t)sizeof(payload));
     TEST_ASSERT_EQUAL_UINT(8u + sizeof(payload), n);
@@ -152,14 +156,14 @@ void test_parse_refuses_a_corrupted_frame(void)
     {
         for (int bit = 0; bit < 8; bit++)
         {
-            memcpy(bad, good, n);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
             bad[i] ^= (uint8_t)(1u << bit);
             TEST_ASSERT_FALSE(protocore_ubx_parse(bad, n, &m));
         }
     }
 }
 
-// Short, unsynchronized and truncated inputs are refused rather than read past.
+// Short, unsynchronized and truncated inputs are refused and not read past.
 void test_parse_refuses_malformed_input(void)
 {
     static const uint8_t PL[4] = {0x01, 0x02, 0x03, 0x04};
@@ -232,7 +236,7 @@ void test_nav_pvt_published_field_offsets(void)
     uint8_t pl[PROTOCORE_UBX_NAV_PVT_LEN];
     protocore_ubx m = {PROTOCORE_UBX_CLASS_NAV, PROTOCORE_UBX_NAV_PVT, PROTOCORE_UBX_NAV_PVT_LEN, pl};
     protocore_ubx_nav_pvt pvt;
-    memset(pl, 0, sizeof(pl));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (uint8_t)(0), .bytes = (sizeof(pl)));
 
     put_u32(pl, 0, 432000000u); // iTOW: noon of the GPS week in ms
     put_u16(pl, 4, 2026u);
@@ -309,7 +313,7 @@ void test_nav_timeutc_published_field_offsets(void)
     uint8_t pl[PROTOCORE_UBX_NAV_TIMEUTC_LEN];
     protocore_ubx m = {PROTOCORE_UBX_CLASS_NAV, PROTOCORE_UBX_NAV_TIMEUTC, PROTOCORE_UBX_NAV_TIMEUTC_LEN, pl};
     protocore_ubx_nav_time_utc t;
-    memset(pl, 0, sizeof(pl));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (uint8_t)(0), .bytes = (sizeof(pl)));
 
     put_u32(pl, 0, 86400000u);
     put_u32(pl, 4, 30u);
@@ -334,7 +338,7 @@ void test_nav_timeutc_published_field_offsets(void)
     TEST_ASSERT_EQUAL_UINT8(60, t.second);
     TEST_ASSERT_TRUE(t.utc_valid);
 
-    // Without the UTC-valid bit the leap seconds are unresolved, so the convenience flag is false.
+    // Without the UTC-valid bit the leap seconds are unresolved. Thus the convenience flag is false.
     pl[19] = PROTOCORE_UBX_TIMEUTC_VALID_TOW | PROTOCORE_UBX_TIMEUTC_VALID_WKN;
     TEST_ASSERT_TRUE(protocore_ubx_parse_nav_timeutc(&m, &t));
     TEST_ASSERT_FALSE(t.utc_valid);
@@ -351,7 +355,7 @@ void test_nav_sat_header_and_blocks(void)
     protocore_ubx m = {PROTOCORE_UBX_CLASS_NAV, PROTOCORE_UBX_NAV_SAT, (uint16_t)sizeof(pl), pl};
     protocore_ubx_nav_sat_hdr hdr;
     protocore_ubx_sat sat;
-    memset(pl, 0, sizeof(pl));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (uint8_t)(0), .bytes = (sizeof(pl)));
 
     put_u32(pl, 0, 100u);
     pl[4] = 1; // version
@@ -402,7 +406,7 @@ void test_nav_sat_header_and_blocks(void)
 }
 
 // The demux hands back every octet that is not part of a UBX frame, and reports the frame when the
-// checksum agrees. A receiver multiplexes ASCII NMEA with UBX on one UART, so both must survive.
+// checksum agrees. A receiver multiplexes ASCII NMEA with UBX on one UART. Thus both must survive.
 void test_stream_separates_nmea_from_ubx(void)
 {
     static const char NMEA[] = "$GPGGA,";
@@ -431,7 +435,7 @@ void test_stream_separates_nmea_from_ubx(void)
     TEST_ASSERT_EQUAL_UINT16(sizeof(PL), out.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PL, out.payload, sizeof(PL));
 
-    // and the demux is back to hunting, so the next stray octet passes through
+    // and the demux is back to hunting. Thus the next stray octet passes through
     pass = 0;
     TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, 'A', &out, &pass));
     TEST_ASSERT_EQUAL_HEX8('A', pass);
@@ -457,7 +461,7 @@ void test_stream_doubled_sync1_still_opens_a_frame(void)
     TEST_ASSERT_EQUAL_HEX8(0x05, out.cls);
 }
 
-// A bad checksum is discarded rather than reported, and the demux resumes hunting for sync.
+// A bad checksum is discarded and not reported, and the demux resumes hunting for sync.
 void test_stream_discards_a_bad_checksum(void)
 {
     static const uint8_t PL[2] = {0xAA, 0xBB};
@@ -507,7 +511,7 @@ void test_stream_skips_an_over_long_frame(void)
     TEST_ASSERT_EQUAL_HEX8('Q', pass);
 }
 
-// A zero-length frame carries no payload octets, so the demux goes straight from the length to the
+// A zero-length frame carries no payload octets. Thus the demux goes straight from the length to the
 // checksum: the poll frames a receiver echoes back look exactly like this.
 void test_stream_accepts_a_zero_length_frame(void)
 {

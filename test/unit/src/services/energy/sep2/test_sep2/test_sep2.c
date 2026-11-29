@@ -3,7 +3,7 @@
 //
 // Host tests for the IEEE 2030.5 (Smart Energy Profile 2.0) resource codec (services/energy/sep2/sep2.h).
 //
-// IEEE 2030.5 is not freely distributable, so the element and attribute names come from the module's
+// IEEE 2030.5 is not freely distributable. Thus the element and attribute names come from the module's
 // own documented resource shapes. Two things here are standard and are asserted as such: the XML
 // namespace name "urn:ieee:std:2030.5:ns", which IEEE 2030.5 publishes as the namespace every one of
 // its documents lives in, and XML 1.0 sec 2.4 - "the ampersand character and the left angle bracket
@@ -12,10 +12,11 @@
 //
 // test_xml_special_characters_are_escaped is the load-bearing case: an href or an mRID carrying an
 // ampersand is exactly how a real deployment produces a document that is not well-formed XML, and a
-// 2030.5 client answers that with a parse failure rather than with a curtailment.
+// 2030.5 client answers that with a parse failure and not with a curtailment.
 
 #include "services/energy/sep2/sep2.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -41,12 +42,12 @@ void test_device_capability_document(void)
                                   "<DERProgramListLink href=\"/derp\"/>"
                                   "</DeviceCapability>",
                              g_out);
-    TEST_ASSERT_EQUAL_UINT(strlen(g_out), n);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "urn:ieee:std:2030.5:ns"));
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("urn:ieee:std:2030.5:ns"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // The device registration: its href attribute plus the short-form and long-form identifiers. The sFDI
-// is decimal and wider than 32 bits, so it is written through the 64-bit path.
+// is decimal and wider than 32 bits. Thus it is written through the 64-bit path.
 void test_end_device_document(void)
 {
     size_t n = protocore_sep2_end_device(68719476735u, "3E4F5A6B7C8D9E0F", "/edev/1", g_out, sizeof(g_out));
@@ -55,15 +56,15 @@ void test_end_device_document(void)
                                   "<lFDI>3E4F5A6B7C8D9E0F</lFDI>"
                                   "</EndDevice>",
                              g_out);
-    TEST_ASSERT_EQUAL_UINT(strlen(g_out), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 
     // 2^36 - 1 above and 0 here bracket the range the identifier is defined over.
     TEST_ASSERT_TRUE(protocore_sep2_end_device(0u, "00", "/edev/0", g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<sFDI>0</sFDI>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<sFDI>0</sFDI>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // The control event: the message RID, the interval it applies over, and the real-power setpoint. A
-// negative setpoint is how the DER is told to absorb rather than export, so its sign has to survive.
+// negative setpoint is how the DER is told to absorb and not export. Thus its sign has to survive.
 void test_der_control_document(void)
 {
     size_t n = protocore_sep2_der_control("ABC123", 1700000000u, 3600u, -1500, g_out, sizeof(g_out));
@@ -73,17 +74,17 @@ void test_der_control_document(void)
                                   "<DERControlBase><opModFixedW>-1500</opModFixedW></DERControlBase>"
                                   "</DERControl>",
                              g_out);
-    TEST_ASSERT_EQUAL_UINT(strlen(g_out), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 
     TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 0u, 0u, 0, g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<opModFixedW>0</opModFixedW>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<opModFixedW>0</opModFixedW>"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 0u, 0u, 2147483647, g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<opModFixedW>2147483647</opModFixedW>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<opModFixedW>2147483647</opModFixedW>"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 0u, 0u, -2147483647 - 1, g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<opModFixedW>-2147483648</opModFixedW>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<opModFixedW>-2147483648</opModFixedW>"), .other_cap = MMGR_CARCER_MAX)));
     // The interval spans the full 32-bit epoch range the fields are defined over.
     TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 4294967295u, 4294967295u, 0, g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<start>4294967295</start><duration>4294967295</duration>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<start>4294967295</start><duration>4294967295</duration>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // XML 1.0 sec 2.4: '&' and '<' must never appear literally, '>' is escaped for compatibility, and a
@@ -93,47 +94,47 @@ void test_xml_special_characters_are_escaped(void)
 {
     size_t n = protocore_sep2_device_capability(1u, "/a&b", "/c<d>e\"f", g_out, sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<EndDeviceListLink href=\"/a&amp;b\"/>"));
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<DERProgramListLink href=\"/c&lt;d&gt;e&quot;f\"/>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<EndDeviceListLink href=\"/a&amp;b\"/>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<DERProgramListLink href=\"/c&lt;d&gt;e&quot;f\"/>"), .other_cap = MMGR_CARCER_MAX)));
 
     n = protocore_sep2_der_control("A&B<C>", 0u, 0u, 0, g_out, sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<mRID>A&amp;B&lt;C&gt;</mRID>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<mRID>A&amp;B&lt;C&gt;</mRID>"), .other_cap = MMGR_CARCER_MAX)));
 
     n = protocore_sep2_end_device(1u, "x&y", "/edev/\"1\"", g_out, sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "href=\"/edev/&quot;1&quot;\""));
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<lFDI>x&amp;y</lFDI>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("href=\"/edev/&quot;1&quot;\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<lFDI>x&amp;y</lFDI>"), .other_cap = MMGR_CARCER_MAX)));
 
     // No literal '&' or '<' survives from the caller's text into the document body.
     for (size_t i = 0; i < n; i++)
     {
         if (g_out[i] == '&')
         {
-            TEST_ASSERT_TRUE_MESSAGE(strncmp(g_out + i, "&amp;", 5) == 0 || strncmp(g_out + i, "&lt;", 4) == 0 ||
-                                         strncmp(g_out + i, "&gt;", 4) == 0 || strncmp(g_out + i, "&quot;", 6) == 0,
+            TEST_ASSERT_TRUE_MESSAGE((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (g_out + i), .other = ("&amp;"), .cap = (5), .ci = EMBED_FALSE) < (size_t)(5)) == 0 || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (g_out + i), .other = ("&lt;"), .cap = (4), .ci = EMBED_FALSE) < (size_t)(4)) == 0 ||
+                                         (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (g_out + i), .other = ("&gt;"), .cap = (4), .ci = EMBED_FALSE) < (size_t)(4)) == 0 || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (g_out + i), .other = ("&quot;"), .cap = (6), .ci = EMBED_FALSE) < (size_t)(6)) == 0,
                                      "bare ampersand in XML output");
         }
     }
 }
 
-// A null string member contributes nothing rather than being dereferenced, so the document stays
+// A null string member contributes nothing and not being dereferenced. Thus the document stays
 // well-formed with an empty attribute or element.
 void test_null_strings_render_as_empty(void)
 {
     TEST_ASSERT_TRUE(protocore_sep2_device_capability(60u, NULL, NULL, g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<EndDeviceListLink href=\"\"/>"));
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<DERProgramListLink href=\"\"/>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<EndDeviceListLink href=\"\"/>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<DERProgramListLink href=\"\"/>"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_TRUE(protocore_sep2_end_device(1u, NULL, NULL, g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "href=\"\""));
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<lFDI></lFDI>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("href=\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<lFDI></lFDI>"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_TRUE(protocore_sep2_der_control(NULL, 0u, 0u, 0, g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "<mRID></mRID>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("<mRID></mRID>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// A buffer that cannot hold the whole document reports 0 rather than a truncated one: a half-written
+// A buffer that cannot hold the whole document reports 0 and not a truncated one: a half-written
 // XML document is not parseable, and the length a caller would send with it would be a lie.
 void test_overflow_reports_zero(void)
 {

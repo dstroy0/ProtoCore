@@ -3,22 +3,24 @@
 
 /**
  * @file relay.h
- * @brief TCP relay / DNAT port forwarding (PROTOCORE_ENABLE_RELAY) - a bidirectional byte pump.
+ * @brief TCP port forwarding / DNAT (PROTOCORE_ENABLE_RELAY): a bidirectional byte pump.
  *
- * Publishes an internal `host:port` through the server: an inbound (accepted) connection is relayed
- * to an origin (an outbound connection to the internal service), moving bytes in both directions.
- * The engine is pure - it touches the two sockets only through send/recv seams - so it is
- * host-testable and rides `protocore_client` on the device. The app drives it: each poll tick (or whenever
- * a socket is readable/writable) it calls protocore_relay_step() until the relay reports DONE, then closes
- * both sockets.
+ * Publishes an internal `host:port` through the server. The pump forwards an inbound (accepted) connection to an
+ * origin, which is an outbound connection to the internal service. Bytes move in both directions. The engine is pure,
+ * and touches the two sockets only through send/recv seams. Thus it is host-testable, and uses `protocore_client` on
+ * the device.
+ *
+ * The app drives it. On each poll tick, or when a socket is readable or writable, it calls protocore_relay_step(). When
+ * the pump reports DONE, the app closes both sockets.
  *
  * Correctness details:
- *  - **Backpressure**: a `send` seam may accept fewer bytes than offered. The un-accepted bytes are
- *    carried in a per-direction buffer and retried on the next step before more are read.
+ *  - **Backpressure**: a `send` seam may accept fewer bytes than offered. A per-direction buffer
+ *    keeps the bytes that the seam did not accept. The next step tries them again, before it reads
+ *    more.
  *  - **Independent half-close**: each direction finishes when its source signals EOF and its buffer
- *    drains. When a direction finishes, the opposite peer's optional `shutdown` seam is called once
- *    (propagating the half-close so the origin sees the client's FIN). The relay is DONE only when
- *    both directions finished.
+ *    drains. When a direction finishes, the pump calls the optional `shutdown` seam of the other
+ *    peer once. That call carries the half-close forward, and the origin sees the client's FIN. The
+ *    pump reports DONE only when both directions finished.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -33,14 +35,13 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief protocore_relay_step() outcome. */
 EMBED_ENUM_BYTE(protocore_relay_status,
                 PROTOCORE_RELAY_ERROR = -1,  ///< a send/recv seam reported an error; the caller should close both sides
-                PROTOCORE_RELAY_RUNNING = 0, ///< still relaying (keep stepping)
+                PROTOCORE_RELAY_RUNNING = 0, ///< the pump still runs (step again)
                 PROTOCORE_RELAY_DONE = 1,    ///< both directions finished (EOF + drained); the caller closes both sides
 );
 
@@ -53,15 +54,14 @@ typedef int (*protocore_relay_recv_fn)(void *ctx, uint8_t *buf, size_t cap);
 
 /**
  * @brief Write up to @p len bytes to the peer.
- * @return bytes accepted (> 0, may be < @p len under backpressure), 0 if none can be accepted right
- *         now, or < 0 on error.
+ * @return bytes accepted (> 0, may be < @p len under backpressure), 0 if the seam can accept none now, or < 0 on error.
  */
 typedef int (*protocore_relay_send_fn)(void *ctx, const uint8_t *buf, size_t len);
 
-/** @brief Optional: signal the peer that no more data will be sent to it (a write-side half-close). */
+/** @brief Optional: signal the peer that no more data comes (a write-side half-close). */
 typedef void (*protocore_relay_shutdown_fn)(void *ctx);
 
-/** @brief One end of a relay (a socket, behind seams). @p shutdown may be null. */
+/** @brief One end of the pump (a socket, behind seams). @p shutdown may be null. */
 typedef struct
 {
     protocore_relay_recv_fn recv;
@@ -70,7 +70,7 @@ typedef struct
     void *ctx;
 } protocore_relay_end;
 
-/** @brief A relay between two ends. Owns the per-direction carry buffers; zero heap. */
+/** @brief The pump between two ends. Owns the per-direction carry buffers; zero heap. */
 typedef struct
 {
     protocore_relay_end a;
@@ -81,14 +81,14 @@ typedef struct
     uint16_t a2b_off; ///< how many of those already sent
     uint16_t b2a_len;
     uint16_t b2a_off;
-    embed_bool a_eof;       ///< the recv side of a has hit EOF
-    embed_bool b_eof;       ///< the recv side of b has hit EOF
+    embed_bool a_eof;       ///< the recv side of a saw EOF
+    embed_bool b_eof;       ///< the recv side of b saw EOF
     embed_bool a2b_done;    ///< the a->b direction finished (EOF + drained)
     embed_bool b2a_done;    ///< the b->a direction finished (EOF + drained)
-    embed_bool a_shut_sent; ///< the shutdown seam of a has been called
-    embed_bool b_shut_sent; ///< the shutdown seam of b has been called
-    uint32_t bytes_a2b;     ///< bytes relayed a->b (observability)
-    uint32_t bytes_b2a;     ///< bytes relayed b->a (observability)
+    embed_bool a_shut_sent; ///< the pump called the shutdown seam of a
+    embed_bool b_shut_sent; ///< the pump called the shutdown seam of b
+    uint32_t bytes_a2b;     ///< bytes forwarded a->b (observability)
+    uint32_t bytes_b2a;     ///< bytes forwarded b->a (observability)
 } protocore_relay;
 
 /** @brief What init takes: r, client, origin. */
@@ -113,18 +113,18 @@ typedef struct
 } RelayNoteEofArgs;
 
 /**
- * @brief TCP relay / DNAT port forwarding (PROTOCORE_ENABLE_RELAY) - a bidirectional byte pump. Publishes an internal
+ * @brief TCP port forwarding / DNAT (PROTOCORE_ENABLE_RELAY): a bidirectional byte pump. Publishes an internal
  * ...
  *
- * A caller sets the members a call takes, invokes it through ::Relay with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members a call takes, and invokes it through @ref Relay with the bytes it runs out of. It reads the
+ * outcome off the same handle.
  *
- * @code{.c}
+ * ```c
  *   Relay.init_args.r = ...;
  *   Relay.init_args.client = ...;
  *   Relay.init_args.origin = ...;
  *   Relay.init(work);
- * @endcode
+ * ```
  *
  * @var RelayVars::init_args
  *                            what init takes: r, client, origin
@@ -137,15 +137,14 @@ typedef struct
  * @var RelayVars::status
  *                         a ::protocore_relay_status. Call repeatedly (per poll tick) until ...
  * @var RelayNs::init
- *                     initialize a relay between client (the inbound connection) and ...
+ *                     initialize a pump between client (the inbound connection) and ...
  * @var RelayNs::step
- *                     do one non-blocking pass: flush any pending bytes and read more, in ...
+ *                     do one pass that does not block: flush any pending bytes and read more, in ...
  * @var RelayNs::note_eof
  *                         signal that a peer's send side closed, when the transport ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -167,16 +166,16 @@ typedef struct
     void (*const note_eof)(const uint8_t *work);
 } RelayNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in RelayV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in RelayV, or a region of the borrow at a fixed offset.
 void protocore_relay_init(const uint8_t *work);
 void protocore_relay_step(const uint8_t *work);
 void protocore_relay_note_eof(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Relay.init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Relay.init(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const RelayNs Relay __attribute__((unused)) = {
     .init = protocore_relay_init,
     .step = protocore_relay_step,

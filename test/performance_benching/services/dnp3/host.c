@@ -1,21 +1,25 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the DNP3 (IEEE 1815) data-link frame codec: the CRC-16/DNP inner op (run
-// once per 16-octet block), the zero-heap frame builder (header block + CRC'd data blocks), and the
-// CRC-validating de-blocking parser. Pure (no socket), so it links standalone. The device figure comes
-// from the rig /bench op; this host ns/op + MB/s is a relative baseline. Build + run:
+// Host-side microbenchmark for the DNP3 (IEEE 1815) data-link frame codec. It covers the CRC-16/DNP inner op (run once
+// per 16-octet block), and the zero-heap frame builder (header block + CRC'd data blocks). It also covers the parser
+// that validates each CRC and removes the blocks. Pure (no socket). Thus it links standalone. The device figure comes
+// from the rig /bench op; this host ns/op + MB/s is a relative baseline.
+//
+// Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_DNP3=1 test/performance_benching/services/dnp3/host.c
 //   src/services/energy/dnp3/dnp3.c src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c
 //   -o /tmp/bd && /tmp/bd
+// ```
 
 #define PROTOCORE_ENABLE_DNP3 1
 #include "services/energy/dnp3/dnp3.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 int main(void)
 {
@@ -26,7 +30,7 @@ int main(void)
         user[i] = (uint8_t)(i * 5 + 1);
     }
     uint8_t block[DNP3_BLOCK_LEN];
-    memcpy(block, user, DNP3_BLOCK_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (block), .src = (user), .bytes = (DNP3_BLOCK_LEN));
 
     uint8_t frame[512];
     size_t frame_len = protocore_dnp3_build_frame(frame, sizeof(frame), 0x44, 0x0001, 0x0002, user, sizeof(user));
@@ -51,7 +55,8 @@ int main(void)
         (void)sink;
     }
 
-    // Parse + CRC-validate the frame, de-blocking the user data (every block CRC checked) - the receive op.
+    // Parse + CRC-validate the frame, and take the user data out of its blocks (every block CRC checked) - the receive
+    // op.
     {
         volatile size_t sink = 0;
         double ns = 0.0;

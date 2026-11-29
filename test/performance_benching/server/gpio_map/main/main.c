@@ -8,13 +8,17 @@
 // control POST body), and protocore_gpio_is_output() (the guard that gates a drive). All four are pure and
 // touch no peripheral. The digital half - protocore_gpio_begin_pins/read/write (pinMode / digitalRead /
 // digitalWrite) - is deliberately out of scope: this rig maps no real pins, and those calls do live
-// bus/pin I/O, so they are never invoked here (contrast performance_benching/device/modbus, a codec with no hardware
+// bus/pin I/O. Thus they are never invoked here (contrast performance_benching/device/modbus, a codec with no hardware
 // at all; here only the codec half of a hardware feature is benched).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/gpio_map -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/signaling/gpio_map/gpio_map.h"
 
@@ -94,7 +98,7 @@ void dbench_run(void)
         DBENCH_OP("GpioMap.dir_name", 200000, csink = gpio_dir_name(pins[3].dir));
 
         // Serialize the whole pin table to JSON (the browser GET path). This is the heaviest op
-        // (per-pin fmtbuf formatting), so bench it two ways: cyc/op and throughput over the bytes it
+        // (per-pin fmtbuf formatting). Thus bench it two ways: cyc/op and throughput over the bytes it
         // emits.
         DBENCH_OP("GpioMap.json (4 pins)", 20000, sink = (size_t)gpio_json(pins, kCount, json, sizeof(json)));
         {

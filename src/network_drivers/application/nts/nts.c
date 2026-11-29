@@ -27,8 +27,8 @@ static uint16_t get_u16(const uint8_t *p)
     return (uint16_t)((p[0] << 8) | p[1]);
 }
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -152,7 +152,7 @@ void protocore_nts_ke_parse(const uint8_t *work)
         off += 4 + blen;
         if (type == NTS_KE_END_OF_MESSAGE)
         {
-            // RFC 8915 sec 4.1.1: End of Message is the final record, so octets past it are malformed.
+            // RFC 8915 sec 4.1.1: End of Message is the final record. Thus octets past it are malformed.
             NtsV.ok = off == len ? EMBED_TRUE : EMBED_FALSE;
             return;
         }

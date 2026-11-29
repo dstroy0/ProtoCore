@@ -13,7 +13,7 @@
  *
  *     [messageType : 1][destination node : 1][source node : 1][payload...]
  *
- * This builds and parses those frames (the four cyclic message types + the node addressing), so the MN
+ * This builds and parses those frames (the four cyclic message types + the node addressing). Thus the MN
  * schedules the cycle and a CN answers with its PRes process image. Pure, zero heap, no stdlib,
  * host-testable; the raw-L2 transmit + the isochronous timing (the preempting-task model) are the device
  * step.
@@ -28,12 +28,11 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief EPL message types (EPSG DS 301). */
-// POWERLINK message types + node ids: wire bytes, so integer constants in a namespacing struct.
+// POWERLINK message types + node ids: wire bytes. Thus integer constants in a namespacing struct.
 #define EPL_MSG_SOC 0x01        ///< Start of Cycle (MN -> all, multicast).
 #define EPL_MSG_PREQ 0x03       ///< Poll Request (MN -> CN, unicast).
 #define EPL_MSG_PRES 0x04       ///< Poll Response (CN -> all, multicast, carries process data).
@@ -137,7 +136,7 @@ typedef struct
  *   Powerlink.build_args.out = ...;
  *   Powerlink.build_args.cap = ...;
  *   Powerlink.build(work);
- *   // Powerlink.n is what the call reports
+ *   // Result: Powerlink.n
  * @endcode
  *
  * @var PowerlinkVars::build_args
@@ -173,9 +172,8 @@ typedef struct
  * @var PowerlinkNs::parse
  *                          parse an EPL basic frame. true if len >= 3 and the message type is ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -205,8 +203,8 @@ typedef struct
     void (*const parse)(const uint8_t *work);
 } PowerlinkNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in PowerlinkV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in PowerlinkV, or a region of the borrow at a fixed offset.
 void protocore_powerlink_build(const uint8_t *work);
 void protocore_powerlink_soc(const uint8_t *work);
 void protocore_powerlink_preq(const uint8_t *work);
@@ -215,10 +213,10 @@ void protocore_powerlink_soa(const uint8_t *work);
 void protocore_powerlink_asnd(const uint8_t *work);
 void protocore_powerlink_parse(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Powerlink.build(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Powerlink.build(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const PowerlinkNs Powerlink __attribute__((unused)) = {
     .build = protocore_powerlink_build,
     .soc = protocore_powerlink_soc,

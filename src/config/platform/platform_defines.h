@@ -10,7 +10,7 @@
  */
 
 // The stored image's state, in the order a rollback walks it. These values are the library's own;
-// each arm maps its vendor's onto them, so a caller reads one set whatever it is running on.
+// each arm maps its vendor's onto them. Thus a caller reads one set whatever it is running on.
 #define PROTOCORE_PLATFORM_IMG_NEW 0
 #define PROTOCORE_PLATFORM_IMG_PENDING_VERIFY 1
 #define PROTOCORE_PLATFORM_IMG_VALID 2

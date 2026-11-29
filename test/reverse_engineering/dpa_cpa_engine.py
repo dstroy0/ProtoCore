@@ -33,7 +33,7 @@ Techniques implemented, and why:
     ePrint 2015/260) - needed because the DAQ side streams continuously; holding every trace
     in memory to batch-process at the end does not scale to a real capture campaign.
   - Full AES-128 key recovery (all 16 SubBytes bytes, independent Hamming-distance CPA per
-    byte) rather than the single target byte the original one-shot script demonstrated.
+    byte) and not the single target byte the original one-shot script demonstrated.
   - Second-order CPA (centered-product combining over a candidate points-of-interest pair)
     for first-order-masked targets - masking is the standard algorithmic countermeasure, and
     a first-order CPA alone reads as pure noise against it; see the Ledger Donjon writeups on
@@ -327,7 +327,7 @@ def align_trace_jitter(traces, reference_trace, max_shift=15):
 
 def bandpass_filter(traces, sample_rate_hz, lowcut_hz, highcut_hz, order=5):
     """Zero-phase (filtfilt) Butterworth bandpass - strips DC bias + RF harmonics with no
-    phase shift, so filtering never reintroduces apparent jitter."""
+    phase shift. Thus filtering never reintroduces apparent jitter."""
     nyquist = 0.5 * sample_rate_hz
     sos = butter(order, [lowcut_hz / nyquist, highcut_hz / nyquist], btype="band", output="sos")
     return sosfiltfilt(sos, traces, axis=1)
@@ -387,7 +387,7 @@ class IncrementalCPA:
     """Streaming Pearson-correlation CPA: update() consumes one batch of (traces,
     hypotheses) at a time and folds it into running sums; correlation() reads the current
     matrix off those sums in closed form (Le Bouder et al., IACR ePrint 2015/260) - no
-    trace matrix is ever held in full, so this scales to however long the DAQ link runs.
+    trace matrix is ever held in full. Thus this scales to however long the DAQ link runs.
     """
 
     def __init__(self, n_samples, n_key_guesses=256):
@@ -449,7 +449,7 @@ def compute_second_order_cpa(traces, hypotheses, poi_indices):
     the standard counter to first-order masking (the mask cancels in E[(t1-mean)(t2-mean)]
     only when t1, t2 are the masked share and the mask itself). O(len(poi_indices)^2) pairs,
     so pre-select poi_indices with signal_to_noise_ratio() or a coarse first-order CPA scan
-    rather than passing every sample in the window.
+    and not passing every sample in the window.
     """
     centered = traces[:, poi_indices] - traces[:, poi_indices].mean(axis=0)
     n_poi = len(poi_indices)
@@ -484,7 +484,7 @@ if __name__ == "__main__":
     # align_trace_jitter() is a real, independently-correct implementation (verified against a
     # clean, noiseless shifted reference), but its reliability - like any cross-correlation
     # aligner - depends on a common deterministic waveform shape dominating the noise floor. A
-    # bare noise-plus-single-sample-leak model has no such shape to lock onto, so injecting
+    # bare noise-plus-single-sample-leak model has no such shape to lock onto. Thus injecting
     # synthetic jitter here would just demonstrate alignment failing on an unrealistic input, not
     # validate anything - skip it and go straight to the filter, matching a well-triggered
     # (low-jitter) capture.

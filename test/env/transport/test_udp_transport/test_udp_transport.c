@@ -5,7 +5,7 @@
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "shared/ip/ip.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -33,7 +33,7 @@ static void on_datagram(const uint8_t *data, size_t len, const struct protocore_
     g_calls++;
     g_ctx_seen = ctx;
     g_last_len = (len < sizeof(g_last)) ? len : sizeof(g_last) - 1;
-    memcpy(g_last, data, g_last_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_last), .src = (data), .bytes = (g_last_len));
     g_last[g_last_len] = '\0';
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = g_src_ip;
@@ -140,6 +140,30 @@ void test_counts_repeated_announcements()
         inject(5353, "192.168.1.5", 5353, (const uint8_t *)"x", 1);
     }
     TEST_ASSERT_EQUAL_INT(12, g_calls);
+}
+
+// An IPv6 group joins through MLD: the stack reports its membership (RFC 2710 sec 4), and a datagram to the group
+// reaches the handler. ff02::fb is the group of Multicast DNS (RFC 6762 sec 3).
+void test_an_ipv6_group_is_joined_and_its_datagram_reaches_the_handler()
+{
+    static const uint8_t group[16] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0xFBu};
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    UdpListenerV.port = 5353;
+    UdpListenerV.bind.group_ip = "ff02::fb";
+    UdpListenerV.bind.handler = on_datagram;
+    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListener.listen_multicast(protocore_udp_listener_span());
+    TEST_ASSERT_TRUE(UdpListenerV.ok);
+    TEST_ASSERT_TRUE(host_peer_mld_reported(group));
+
+    host_peer_udp6_send(group, 5353, 5353, "q", 1u);
+    UdpListener.poll(protocore_udp_listener_span());
+    TEST_ASSERT_EQUAL_INT(1, g_calls);
+    TEST_ASSERT_EQUAL_STRING("q", g_last);
+
+    UdpListenerV.port = 5353;
+    UdpListener.leave_multicast(protocore_udp_listener_span());
+    TEST_ASSERT_TRUE(UdpListenerV.ok);
 }
 
 void test_rejects_non_multicast_group()
@@ -365,13 +389,13 @@ void test_multicast_group_too_long_for_buffer_rejected()
 {
     char group[64];
     size_t n = 0;
-    memcpy(group + n, "224.", 4);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (group + n), .src = ("224."), .bytes = (4));
     n += 4;
     for (int i = 0; i < 20; i++)
     {
         group[n++] = '0';
     }
-    memcpy(group + n, ".0.0", 4);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (group + n), .src = (".0.0"), .bytes = (4));
     n += 4;
     group[n] = '\0';
     TEST_ASSERT_TRUE(n >= 16);
@@ -492,7 +516,7 @@ void test_send_paths_are_captured()
     inject(5683, "192.168.1.30", 5683, (const uint8_t *)"q", 1);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_UINT(5, (unsigned)sent_len());
-    TEST_ASSERT_EQUAL_INT(0, memcmp("reply", sent_bytes(), 5));
+    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("reply"), .other = (sent_bytes()), .bytes = (5))));
 
     TEST_ASSERT_EQUAL_UINT16(5683, protocore_net_host_udp_at(protocore_net_host_udp_count() - 1)->dst_port);
 
@@ -517,7 +541,7 @@ void test_send_paths_are_captured()
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     TEST_ASSERT_EQUAL_UINT(6, (unsigned)sent_len());
-    TEST_ASSERT_EQUAL_INT(0, memcmp("notify", sent_bytes(), 6));
+    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("notify"), .other = (sent_bytes()), .bytes = (6))));
 }
 
 void test_a_refused_send_reports_the_refusal()
@@ -528,7 +552,8 @@ void test_a_refused_send_reports_the_refusal()
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
-    mock_udp_send_fail_after(0);
+    // The link is down, and the stack refuses the send.
+    host_peer_link_set(EMBED_FALSE);
     UdpListenerV.port = 5683;
     UdpListenerV.send_args.dst = addr("192.168.1.20");
     UdpListenerV.send_args.dst_port = 5683;
@@ -539,7 +564,7 @@ void test_a_refused_send_reports_the_refusal()
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     TEST_ASSERT_EQUAL_size_t(0, protocore_net_host_udp_count());
 
-    mock_udp_send_fail_after(-1);
+    host_peer_link_set(EMBED_TRUE);
     UdpListenerV.port = 5683;
     UdpListenerV.send_args.dst = addr("192.168.1.20");
     UdpListenerV.send_args.dst_port = 5683;
@@ -606,15 +631,33 @@ void test_inject_skips_a_listener_with_no_handler()
     TEST_ASSERT_EQUAL_INT(0, g_calls);
 }
 
-void test_an_untagged_source_address_carries_no_address()
+// The text of an IPv6 source that fits the buffer of the caller is the source (RFC 5952 sec 4).
+void test_an_ipv6_source_address_is_its_text()
 {
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
     UdpListenerV.port = 7001;
     UdpListenerV.bind.handler = on_datagram;
     UdpListenerV.bind.handler_ctx = NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
-    inject(7001, NULL, 1, (const uint8_t *)"x", 1);
+    inject(7001, "2001:db8::1", 1, (const uint8_t *)"x", 1);
+    TEST_ASSERT_EQUAL_INT(1, g_calls);
+    TEST_ASSERT_EQUAL_STRING("2001:db8::1", g_src_ip);
+}
+
+// A source whose text is longer than the buffer of the caller carries no address: the datagram still arrives, and
+// the text is empty. The buffer here is 16 octets, and the text of this source is 17 characters.
+void test_a_source_longer_than_the_buffer_carries_no_address()
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    UdpListenerV.port = 7001;
+    UdpListenerV.bind.handler = on_datagram;
+    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListener.listen(protocore_udp_listener_span());
+
+    TEST_ASSERT_TRUE(UdpListenerV.ok);
+    inject(7001, "2001:db8::1:2:3:4", 1, (const uint8_t *)"x", 1);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_STRING("", g_src_ip);
 }

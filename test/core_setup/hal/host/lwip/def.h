@@ -8,7 +8,7 @@
 
 #include <stdint.h>
 
-// Also defined by the tcp mock; C permits a repeated typedef of the same type, so either or both
+// Also defined by the tcp mock; C permits a repeated typedef of the same type. Thus either or both
 // may be included.
 typedef int8_t err_t;
 

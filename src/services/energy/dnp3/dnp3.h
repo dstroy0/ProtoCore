@@ -12,7 +12,7 @@
  *   [<=16 user-data octets][CRC(2)] ...                      // data blocks, each CRC'd
  * @endcode
  *  - LEN counts CTRL + DEST + SRC + user data (the start word, LEN itself, and the CRCs are
- *    excluded), so LEN = 5 + user_data_len; min 5, max 255 (<= 250 user-data octets).
+ *    excluded). Thus LEN = 5 + user_data_len; min 5, max 255 (<= 250 user-data octets).
  *  - Addresses are little-endian (LSB first). User data is carried in blocks of up to 16
  *    octets, each followed by its own CRC; the header is its own CRC'd block.
  *  - CRC is CRC-16/DNP (poly 0x3D65, init 0x0000, reflected in/out, final XOR 0xFFFF),

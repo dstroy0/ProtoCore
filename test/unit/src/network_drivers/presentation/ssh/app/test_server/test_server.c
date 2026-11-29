@@ -162,7 +162,7 @@ static embed_bool classify(const char *rtype, uint32_t rtype_len, const char *ar
 // ---------------------------------------------------------------------------
 
 // "a subsystem with a host-independent name" - the name is what selects the program, and it is not
-// in the base accept set, so the classifier is what accepts it.
+// in the base accept set. Thus the classifier is what accepts it.
 static void test_sec6_5_sftp_subsystem_is_accepted_and_bound(void)
 {
     const uint32_t ch = open_session_channel();
@@ -212,7 +212,7 @@ static void test_sec6_5_subsystem_without_its_argument_is_not_accepted(void)
 // ---------------------------------------------------------------------------
 
 // "This message will request that the server start the execution of the given command." The command
-// names scp, so the channel is bound to that service and the command goes with it.
+// names scp. Thus the channel is bound to that service and the command goes with it.
 static void test_sec6_5_scp_exec_binds_and_carries_the_command(void)
 {
     const uint32_t ch = open_session_channel();

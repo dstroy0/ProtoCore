@@ -17,17 +17,16 @@ EMBED_BEGIN_DECLS
  * SETTINGS, GOAWAY), reads a SETTINGS payload, and flags the reserved HTTP/2 frame types that
  * must be treated as a connection error. Pure and host-tested.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_H3_FRAME_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief HTTP/3 frame types (RFC 9114 sec 7.2 / 11.2.1). */
 #define H3_DATA 0x00
@@ -84,7 +83,7 @@ typedef struct
     uint64_t qpack_blocked_streams;    ///< default 0
 } H3Settings;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*parse_header)(const uint8_t *, const uint8_t *, size_t, H3FrameHeader *);
@@ -102,7 +101,7 @@ PROTOCORE_NS_LAYOUT(H3FrameNs, parse_header, write_header, type_reserved, settin
 
 /**
  * @brief Parse a frame header (type + length varints) at buf. false if .
- * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
  * @param out Out
@@ -111,7 +110,7 @@ PROTOCORE_NS_LAYOUT(H3FrameNs, parse_header, write_header, type_reserved, settin
 embed_bool protocore_h3_frame_parse_header(const uint8_t *work, const uint8_t *buf, size_t len, H3FrameHeader *out);
 /**
  * @brief Write a frame header (type + length varints). bytes written, or 0 .
- * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param type Type
@@ -121,20 +120,20 @@ embed_bool protocore_h3_frame_parse_header(const uint8_t *work, const uint8_t *b
 size_t protocore_h3_frame_write_header(const uint8_t *work, uint8_t *out, size_t cap, uint64_t type, uint64_t length);
 /**
  * @brief True if type is a reserved HTTP/2 frame type (0x02/0x06/0x08/0x09) .
- * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param type Type
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_h3_frame_type_reserved(const uint8_t *work, uint64_t type);
 /**
  * @brief Fill s with the RFC default settings.
- * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param s S
  */
 void protocore_h3_frame_settings_defaults(const uint8_t *work, H3Settings *s);
 /**
  * @brief Apply a SETTINGS payload (id, value varint pairs) to s. false if .
- * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param payload Payload
  * @param len Len
  * @param s S
@@ -143,7 +142,7 @@ void protocore_h3_frame_settings_defaults(const uint8_t *work, H3Settings *s);
 embed_bool protocore_h3_frame_parse_settings(const uint8_t *work, const uint8_t *payload, size_t len, H3Settings *s);
 /**
  * @brief DATA frame wrapping data.
- * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param data Data
@@ -153,7 +152,7 @@ embed_bool protocore_h3_frame_parse_settings(const uint8_t *work, const uint8_t 
 size_t protocore_h3_frame_build_data(uint8_t *work, uint8_t *out, size_t cap, const uint8_t *data, size_t len);
 /**
  * @brief HEADERS frame wrapping a QPACK-encoded field section block.
- * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param block Block
@@ -163,7 +162,7 @@ size_t protocore_h3_frame_build_data(uint8_t *work, uint8_t *out, size_t cap, co
 size_t protocore_h3_frame_build_headers(uint8_t *work, uint8_t *out, size_t cap, const uint8_t *block, size_t len);
 /**
  * @brief SETTINGS frame from n (id, value) pairs.
- * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param ids Ids
@@ -175,7 +174,7 @@ size_t protocore_h3_frame_build_settings(uint8_t *work, uint8_t *out, size_t cap
                                          const uint64_t *vals, size_t n);
 /**
  * @brief GOAWAY frame carrying stream_id (RFC 9114 sec 7.2.6).
- * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param stream_id Stream id

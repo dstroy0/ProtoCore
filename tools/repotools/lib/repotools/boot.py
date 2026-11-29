@@ -22,7 +22,7 @@ The other way counts directories:
 
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib"))
 
-A count fixes the distance of a script from the root, so the script stops working when it moves one
+A count fixes the distance of a script from the root. Thus the script stops working when it moves one
 level. The walk finds the root from any depth.
 
 THE LOOP GUARD
@@ -35,7 +35,7 @@ an import failure at a known line.
 import os
 
 # A directory is the root of tools/repotools when it holds both of these. `lib` alone matches most Python
-# projects, and `code` alone matches many trees, so the root needs both.
+# projects, and `code` alone matches many trees. Thus the root needs both.
 TOOLKIT_MARKERS = ("lib/repotools", "code")
 
 
@@ -43,7 +43,7 @@ def toolkit_root(start=None):
     """Absolute path to the tools/repotools directory that holds this package.
 
     The walk goes up from this file, or from `start` when one is given, to a directory that holds each
-    entry in TOOLKIT_MARKERS. It raises when it reaches the filesystem root, so a tree that cannot find
+    entry in TOOLKIT_MARKERS. It raises when it reaches the filesystem root. Thus a tree that cannot find
     itself fails at import, and not at the first read of a template.
     """
     at = os.path.dirname(os.path.abspath(start or __file__))

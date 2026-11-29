@@ -17,7 +17,7 @@
 #include "memoria_operor/memoria_operor.h"       // memor.chr: a span scan, for the decoded credential that carries NULs
 #include "network_drivers/presentation/codec/base64/base64.h" // Base64.decode (Basic)
 #include "network_drivers/presentation/http/http.h"
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the slot a challenge writes on
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the connection entry that a challenge writes on
 #include "protocore.h"
 #include "proximus_operor/proximus_operor.h"
 #include "server/clock/clock.h"        // protocore_millis() for the stateless nonce
@@ -38,9 +38,8 @@ EMBED_BEGIN_DECLS
 // so "nc" does not match inside "cnonce", etc.
 static embed_bool digest_field(const char *hdr, size_t hdr_cap, const char *key, char *out, size_t out_size)
 {
-    // Every step is measured against `end` rather than against the capacity: a remaining length
-    // computed as cap-minus-offset underflows the moment a cursor passes the end, and an unsigned
-    // underflow hands the search a bound of nearly the whole address space.
+    // Every step compares against `end`, and not against the capacity. A length computed as cap minus offset underflows
+    // when a cursor passes the end. An unsigned underflow gives the search a bound of nearly the whole address space.
     const size_t klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = 32);
     const char *const end = hdr + hdr_cap;
     const char *p = hdr;
@@ -106,9 +105,9 @@ static embed_bool digest_field(const char *hdr, size_t hdr_cap, const char *key,
     return EMBED_FALSE;
 }
 
-// One credential set: what a challenge announces and what a submitted credential is checked
-// against. `digest` is the scheme the set was registered for, so nothing above this file has to
-// know which of the two checks applies.
+// One credential set: what a challenge announces, and what the check of a submitted credential compares against. The
+// member `digest` is the scheme of the set at its registration. Thus nothing above this file has to know which of the
+// two checks applies.
 typedef struct
 {
     char realm[MAX_AUTH_LEN];
@@ -117,20 +116,19 @@ typedef struct
     embed_bool digest;
 } AuthCred;
 
-// The module's storage: the keying secret and every credential set. It is borrowed from the
-// secure pool rather than declared, because these are the bytes an attacker wants and that pool
-// is the one that wipes on release. One table serves every route, so a route slot carries an id
-// rather than a copy of the credential.
+// The module's storage: the key secret and every credential set. The module borrows it from the secure pool, and does
+// not declare it. These are the bytes that an attacker wants, and that pool wipes on release. One table serves every
+// route. Thus a route entry carries an id, and not a copy of the credential.
 struct AuthStorage
 {
-    uint8_t digest_secret[16]; ///< the Digest keying secret; never leaves this file
+    uint8_t digest_secret[16]; ///< the Digest key secret; never leaves this file
     AuthCred cred[MAX_ROUTES]; ///< every credential set, indexed by the id a route carries
-    uint8_t count;             ///< how many rows are recorded
+    uint8_t count;             ///< the count of recorded rows
 };
 
-// The caller's borrow, split: the credential table, then the bytes SHA-256 runs out of. The table
-// persists between calls and the hash scratch does not. So they are two regions of one span rather
-// than two borrows - the worst case over everything an entry here reaches, taken once.
+// The caller's borrow, split: the credential table, then the bytes SHA-256 runs out of. The table persists between
+// calls and the hash scratch does not. Thus they are two regions of one span, and not two borrows. The span is the
+// worst case over everything that an entry here reaches, taken once.
 #define AUTH_OFF_TABLE 0u
 #define AUTH_OFF_SHA (AUTH_OFF_TABLE + sizeof(struct AuthStorage))
 static_assert(AUTH_OFF_SHA + PROTOCORE_SHA256_BORROW <= PROTOCORE_HTTP_AUTH_BORROW,
@@ -160,21 +158,25 @@ static void sha256_hex(uint8_t *work, const uint8_t *data, size_t len, char out[
 // The one owned instance, private to this TU: the pointer to the bytes taken for the table.
 static uint8_t *s_span;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from. Registration, the
-// rekey and every request read one table, so the bytes are the module's rather than any one
-// caller's. Taken from the persistent end, which no mark walks and no release reclaims, and it comes
-// back zeroed.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(http_auth_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_AUTH_BORROW));
+LocusCarcerum(http_auth_span_site, MMGR_MAXIMUM_SECURITY(http_auth_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow. Registration, the rekey
+// and every request read one table. Thus the bytes are the module's and not any one caller's. Taken from the persistent
+// end, which no mark walks and no release reclaims, and it comes back zeroed.
 uint8_t *protocore_http_auth_span(void)
 {
     if (s_span == NULL)
     {
-        s_span = (uint8_t *)protocore_secure_persist(PROTOCORE_HTTP_AUTH_BORROW);
+        s_span = (uint8_t *)protocore_secure_persist_from(&http_auth_span_site.http_auth_span_cells,
+                                                          PROTOCORE_HTTP_AUTH_BORROW);
     }
     return s_span;
 }
 
-// The set ns->id names, or NULL when it names nothing - an unregistered id, or a pool that could
-// not be borrowed. Every caller fails closed on NULL.
+// The set that ns->id names, or NULL when it names nothing. That is an unregistered id, or a pool with no bytes for the
+// borrow. Every caller fails closed on NULL.
 static const AuthCred *cred_at(uint8_t *work, uint8_t id)
 {
     const struct AuthStorage *a = AUTH_TABLE(work);
@@ -185,8 +187,8 @@ static const AuthCred *cred_at(uint8_t *work, uint8_t id)
     return &a->cred[id];
 }
 
-// Record one credential set and return the id that names it, or PROTOCORE_AUTH_NONE when the table is
-// full. Registration runs at setup, so there is no release path and none is offered.
+// Record one credential set and return the id that names it, or PROTOCORE_AUTH_NONE when the table is full.
+// Registration runs at setup. Thus there is no release path, and the module offers none.
 void protocore_auth_add(uint8_t *work)
 {
     struct AuthStorage *a = AUTH_TABLE(work);
@@ -206,11 +208,10 @@ void protocore_auth_add(uint8_t *work)
 void protocore_auth_rekey(uint8_t *work)
 {
     struct AuthStorage *a = AUTH_TABLE(work);
-    // Seed a 128-bit keying secret from the hardware CSPRNG (protocore_platform_rand_u32() on
-    // ESP32; a non-crypto mock on native test builds), folded through SHA-256 with
-    // a counter + millis() so even a weak host RNG yields distinct values across
-    // calls. The secret keys every timestamped nonce this server issues; it lives
-    // only in BSS and is never sent on the wire.
+    // Seed a 128-bit key secret from the hardware CSPRNG: protocore_platform_rand_u32() on ESP32, and a non-crypto mock
+    // on native test builds. SHA-256 folds it with a counter + millis(). Thus even a weak host RNG gives distinct
+    // values across calls. The secret is the key of every timestamped nonce that this server issues. It lives only in
+    // the secure pool, and never goes on the wire.
     static uint32_t counter = 0;
     counter++;
     uint8_t seed[24];
@@ -229,11 +230,10 @@ void protocore_auth_rekey(uint8_t *work)
                .size = sizeof(a->digest_secret)); // first 128 bits
 }
 
-// Stateless Digest nonce (RFC 7616 3.3): "<issue_ms_hex>.<mac_hex>" where the MAC
-// is SHA-256(secret || issue_ms) truncated to 128 bits. The server holds no
-// per-nonce state - it recomputes the MAC to authenticate a returned nonce and
-// reads the embedded issue time to age it - so the scheme is safe under the
-// shared-nothing worker model (the secret is set once at begin(), read-only after).
+// Stateless Digest nonce (RFC 7616 3.3): "<issue_ms_hex>.<mac_hex>", where the MAC is SHA-256(secret || issue_ms)
+// truncated to 128 bits. The server keeps no per-nonce state. It computes the MAC again to authenticate a returned
+// nonce, and reads the issue time in it to get its age. Thus the scheme is safe under the worker model, where workers
+// share nothing. The begin() call sets the secret once, and it is read-only after that.
 static uint32_t digest_nonce_mac(uint8_t *work, const uint8_t *secret, uint32_t issue, char *mac_hex)
 {
     uint8_t material[20];
@@ -333,7 +333,7 @@ void protocore_auth_challenge(uint8_t *work)
     }
 
     // Sized for the worst-case Digest challenge without truncation: the fixed field text (~76) + a
-    // max-length realm (MAX_AUTH_LEN-1) + the fixed 41-char nonce ("8hex.32hex") + ", stale=true" (12)
+    // max-length `realm` (MAX_AUTH_LEN-1) + the fixed 41-char nonce ("8hex.32hex") + ", stale=true" (12)
     // + NUL is ~161 bytes; MAX_AUTH_LEN + 160 clears that with margin. (A truncated WWW-Authenticate
     // would be a malformed challenge that breaks Digest auth - a real, if narrow, defect.)
     char challenge[MAX_AUTH_LEN + 160];
@@ -405,8 +405,8 @@ void protocore_auth_challenge(uint8_t *work)
     int hlen =
         (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header);
 
-    // The flush rides the final write, so the challenge leaves in one marshal whether or not a body
-    // follows the header.
+    // The flush rides the final write. Thus the challenge leaves in one marshal, with or without a body after the
+    // header.
     HttpV.slot = slot_id;
     Http.req_is_head(protocore_http_span());
     if (!HttpV.ok)
@@ -442,8 +442,8 @@ static embed_bool check_basic(uint8_t slot_id, HttpReq *req, const AuthCred *c)
     }
 
     uint8_t decoded[MAX_AUTH_LEN * 2 + 2];
-    // Bound the write to leave room for the null terminator at decoded[n]; an
-    // over-long Authorization value now fails the decode instead of overrunning.
+    // Bound the write to leave room for the null terminator at decoded[n]. An over-long Authorization value fails the
+    // decode, and does not overrun.
     Base64V.decode_args.src = auth_hdr + 6;
     Base64V.decode_args.dst = decoded;
     Base64V.decode_args.dst_cap = sizeof(decoded) - 1;
@@ -465,9 +465,9 @@ static embed_bool check_basic(uint8_t slot_id, HttpReq *req, const AuthCred *c)
     const char *pass = colon + 1;
     size_t plen = n - (size_t)(pass - (const char *)decoded); // real password byte length (may hold NULs)
 
-    // Length-bounded, constant-time compare of BOTH fields (never strcmp): an embedded NUL in the decoded
-    // credential must not truncate the submitted password ("pass\0junk" must not equal "pass"), and the
-    // byte compare must run to completion so it does not leak how many leading bytes matched.
+    // Length-bounded, constant-time compare of BOTH fields (never strcmp). An embedded NUL in the decoded credential
+    // must not truncate the submitted password ("pass\0junk" must not equal "pass"). The byte compare must run to
+    // completion. Thus it does not leak how many leading bytes matched.
     embed_bool user_ok = (ulen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->user, .cap = MAX_AUTH_LEN)) &&
                          protocore_ct_eq(decoded, c->user, ulen);
     embed_bool pass_ok = (plen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->pass, .cap = MAX_AUTH_LEN)) &&
@@ -475,14 +475,13 @@ static embed_bool check_basic(uint8_t slot_id, HttpReq *req, const AuthCred *c)
     return user_ok && pass_ok;
 }
 
-// Validate an Authorization: Digest header (RFC 7616, SHA-256, qop=auth).
-// HA1 = SHA256(user:realm:pass), HA2 = SHA256(method:uri),
-// response = SHA256(HA1:nonce:nc:cnonce:qop:HA2).
+// Validate an Authorization: Digest header (RFC 7616, SHA-256, qop=auth). HA1 = `SHA256(user:realm:pass)`, HA2 =
+// `SHA256(method:uri)`, response = `SHA256(HA1:nonce:nc:cnonce:qop:HA2)`.
 static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, const AuthCred *c, embed_bool *stale)
 {
     (void)slot_id;
-    // Use the full-length Authorization capture (the scratch header value is
-    // capped at MAX_VAL_LEN, far shorter than a Digest header).
+    // Use the full-length Authorization capture. MAX_VAL_LEN caps the scratch header value, which is far shorter than a
+    // Digest header.
     const char *hdr = req->authorization;
     if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = hdr, .other = "Digest ", .cap = sizeof("Digest "),
                     .ci = EMBED_FALSE))
@@ -515,9 +514,8 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     {
         return EMBED_FALSE;
     }
-    // The nonce must be one this server minted (authentic MAC). A stale (expired)
-    // nonce is still authentic - we finish the credential check below and let the
-    // caller reissue with stale=true rather than rejecting outright (RFC 7616 3.3).
+    // The nonce must come from this server (authentic MAC). A stale (expired) nonce is still authentic. Thus the check
+    // below finishes, and the caller reissues with stale=true and does not refuse outright (RFC 7616 3.3).
     AuthV.nonce_args.nonce = nonce;
     protocore_auth_verify_nonce(work);
     const embed_bool nonce_expired = AuthV.expired;
@@ -530,9 +528,9 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
         return EMBED_FALSE;
     }
 
-    // RFC 7616 3.4: the resource named by the "uri" parameter MUST be the same as the
-    // request target; otherwise a Digest response captured for one route could be
-    // replayed against another route under the same realm/nonce.
+    // RFC 7616 3.4: the resource that the "uri" parameter names MUST be the same as the request target. If not, an
+    // attacker can capture a Digest response for one route. The attacker can then replay it against another route under
+    // the same `realm` and nonce.
     char target[MAX_PATH_LEN + MAX_QUERY_LEN + 2];
     if (req->query[0])
     {
@@ -624,15 +622,15 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     }
     if (nonce_expired)
     {
-        // Correct credentials but an aged nonce: signal a transparent retry so the
-        // client recomputes against a fresh challenge without re-prompting the user.
+        // Correct credentials but an aged nonce: signal a transparent retry. The client then computes again against a
+        // fresh challenge, and does not ask the user again.
         *stale = EMBED_TRUE;
         return EMBED_FALSE;
     }
     return EMBED_TRUE;
 }
 
-// The scheme belongs to the credential, so the caller states which credential set applies and
+// The scheme belongs to the credential. Thus the caller states which credential set applies and
 // nothing above this file has to know whether that set is Basic or Digest.
 void protocore_auth_check(uint8_t *work)
 {
@@ -650,15 +648,15 @@ void protocore_auth_check(uint8_t *work)
     AuthV.ok = check_basic(AuthV.slot, AuthV.req, c);
 }
 
-// The count is the table, and a row is wiped on hand-out, so nothing below the count can carry a
-// previous tenant's credential and there is nothing to wipe here. The keying secret survives: it is
-// the server's, not a route's, and rekey() is what replaces it.
+// The count is the table, and the hand-out of a row wipes it. Thus nothing below the count can carry a previous
+// tenant's credential, and there is nothing to wipe here. The key secret survives. It belongs to the server and not to
+// a route, and rekey() replaces it.
 void protocore_auth_reset(uint8_t *work)
 {
     AUTH_TABLE(work)->count = 0;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 AuthVars AuthV;
 

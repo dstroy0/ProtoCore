@@ -35,9 +35,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define EIP_HEADER_SIZE 24
 
@@ -72,7 +71,7 @@ typedef struct
 
 /** @brief The device identity decoded from a ListIdentity response item. @ref product_name points INTO the
  *  source buffer and is NOT NUL-terminated. The 16-octet CIP socket address is skipped (its sin_* fields are
- *  network-order, unlike the little-endian encapsulation, so this codec does not reinterpret them). */
+ *  network-order, unlike the little-endian encapsulation. Thus this codec does not reinterpret them). */
 typedef struct
 {
     uint16_t protocol_version; ///< encapsulation protocol version (1)
@@ -176,7 +175,7 @@ typedef struct
  *   Enip.build_args.data = ...;
  *   Enip.build_args.data_len = ...;
  *   Enip.build(work);
- *   // Enip.n is what the call reports
+ *   // Result: Enip.n
  * @endcode
  *
  * @var EnipVars::build_args
@@ -216,9 +215,8 @@ typedef struct
  * @var EnipNs::parse_list_identity
  *                                   parse a ListIdentity response command-data block (the octets after ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -250,8 +248,8 @@ typedef struct
     void (*const parse_list_identity)(const uint8_t *work);
 } EnipNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in EnipV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in EnipV, or a region of the borrow at a fixed offset.
 void protocore_enip_build(const uint8_t *work);
 void protocore_enip_parse(const uint8_t *work);
 void protocore_enip_build_register_session(const uint8_t *work);
@@ -261,10 +259,10 @@ void protocore_enip_parse_send_rr_data(const uint8_t *work);
 void protocore_enip_build_list_identity(const uint8_t *work);
 void protocore_enip_parse_list_identity(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Enip.build(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Enip.build(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const EnipNs Enip __attribute__((unused)) = {
     .build = protocore_enip_build,
     .parse = protocore_enip_parse,

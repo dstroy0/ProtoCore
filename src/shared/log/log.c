@@ -10,7 +10,7 @@
  */
 
 #include "shared/log/log.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 #include "numeros_scribo/numeros_scribo.h" // numer.build: the line is a spec, not a format string
 #include <stdarg.h>
@@ -28,12 +28,16 @@ typedef struct
 } LogOwnCtx;
 static LogOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(log_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LOG_BORROW));
+LocusCarcerum(log_span_site, MMGR_MINIMUM_SECURITY(log_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_log_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_LOG_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&log_span_site.log_span_cells, PROTOCORE_LOG_BORROW);
     }
     return s_own.span;
 }
@@ -49,7 +53,7 @@ struct LogStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define LOG_OFF_CTX 0u
 static_assert(LOG_OFF_CTX + sizeof(struct LogStorage) <= PROTOCORE_LOG_BORROW,
@@ -79,7 +83,7 @@ void protocore_log_emit(const uint8_t *work)
 
     // One line's worth of stack, matching what the ring can store. A spec whose worst case exceeds
     // it is a spec that was written wrong, not a runtime condition to absorb: every log frame
-    // states its literals' lengths and bounds its string fields, so whether a message fits is
+    // states its literals' lengths and bounds its string fields. Thus whether a message fits is
     // settled when the frame is declared. Nothing here decides it from the data.
     char line[PROTOCORE_LOG_LINE_LEN];
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = line, .cap = sizeof(line), .spec = spec, .vals = LogV.frame.v,
@@ -96,7 +100,7 @@ void protocore_log_emit(const uint8_t *work)
     }
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 LogVars LogV;
 

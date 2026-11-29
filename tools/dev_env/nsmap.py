@@ -2,7 +2,7 @@
 
 goldenize.py converts a module and its call sites in one pass. A module converted in an earlier pass
 leaves call sites behind - in a suite that did not build, in a bench, in another module - and by then
-the flat declarations are gone, so goldenize has nothing to scan. This takes the map instead.
+the flat declarations are gone. Thus goldenize has nothing to scan. This takes the map instead.
 
 goldenize's own rewriter stages into `<entry>_args.<param>`, which only fits a module whose argument
 groups are named after its entries. A module that groups by concern (identity, bind, msg, dgram)
@@ -28,8 +28,8 @@ An entry may also state `"seed": {"member.path": "<literal>"}`, written before t
 A flat name that carried a constant its longer sibling took as a parameter - count against
 count_sampled - needs it, because the namespace keeps what the previous call left in that member.
 
-Placement goes through nsconv, so it is literal-aware, hoists to the statement rather than the line,
-and refuses what it cannot rewrite faithfully rather than guessing: a loop condition, a call inside a
+Placement goes through nsconv. Thus it is literal-aware, hoists to the statement and not the line,
+and refuses what it cannot rewrite faithfully and not guessing: a loop condition, a call inside a
 macro that re-evaluates its argument, the right operand of && or ||, and two calls to one namespace
 in one statement. A call whose argument count does not match the map is reported, not rewritten -
 that is the signature having changed shape (an out-parameter that became a result member), which is
@@ -53,8 +53,8 @@ def call_pattern(names):
 
     A key may be a flat function (`protocore_coap_server_reset`) or one already spelled through its
     namespace but still handed the old argument list (`UdpListener.sendto`) - a rename that stopped
-    half way. The flat form must not match the tail of a member access, so it keeps the `.`
-    lookbehind; the dotted form is a member access, so it cannot.
+    half way. The flat form must not match the tail of a member access. Thus it keeps the `.`
+    lookbehind; the dotted form is a member access. Thus it cannot.
     """
     flat = [re.escape(k) for k in names if "." not in k]
     dotted = [re.escape(k) for k in names if "." in k]
@@ -94,7 +94,7 @@ def convert(path, spec, dry):
         args = [a.strip() for a in N.split_args(s[m.end() : end - 1])]
         args = [a for a in args if a]
         members = e.get("members", [])
-        # A dotted key names the call in its converted form too, and a rewrite restarts the scan, so
+        # A dotted key names the call in its converted form too, and a rewrite restarts the scan. Thus
         # the tool meets its own output. One argument, and it is the ctx: already done.
         if len(args) == 1 and args[0] == ctx:
             at = m.end()
@@ -105,7 +105,7 @@ def convert(path, spec, dry):
             )
             at = m.end()
             continue
-        # Seeds first, so an argument naming the same member overwrites the constant rather than
+        # Seeds first. Thus an argument naming the same member overwrites the constant and not
         # the other way round.
         staging = ["%s.%s = %s;" % (obj, mem, val) for mem, val in sorted(e.get("seed", {}).items())]
         staging += ["%s.%s = %s;" % (obj, mem, val) for mem, val in zip(members, args)]
@@ -120,7 +120,7 @@ def convert(path, spec, dry):
             at = m.end()
     if n and not dry:
         io.open(path, "w", encoding="utf-8", newline="").write(s)
-    # A rewrite restarts the scan, so every call already refused is met again on each pass. Report
+    # A rewrite restarts the scan. Thus every call already refused is met again on each pass. Report
     # each one once.
     return n, sorted(set(skipped))
 

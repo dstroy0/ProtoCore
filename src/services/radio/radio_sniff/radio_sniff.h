@@ -22,19 +22,18 @@ EMBED_BEGIN_DECLS
  * ::protocore_radiosniff_tap_record writes one record (TAP header + RSSI/channel TLVs + the MAC frame). The
  * radio drivers own the receive; this owns the on-wire capture bytes. No heap, no stdlib, host-testable.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
 // PROTOCORE_RADIO_SNIFF_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief The TAP pseudo-header length this codec emits: 4 header + RSSI TLV(8) + channel TLV(8). */
 #define RADIO_SNIFF_TAP_LEN 20
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*global_header)(const uint8_t *, uint8_t *, size_t);
@@ -46,7 +45,7 @@ PROTOCORE_NS_LAYOUT(RadioSniffNs, global_header, i2f32, tap_record);
 
 /**
  * @brief Write the pcap global header for a TAP-framed 802.15.4 sniff. 24, .
- * @param work PROTOCORE_RADIO_SNIFF_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_RADIO_SNIFF_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @return The size_t.
@@ -54,14 +53,14 @@ PROTOCORE_NS_LAYOUT(RadioSniffNs, global_header, i2f32, tap_record);
 size_t protocore_radio_sniff_global_header(const uint8_t *work, uint8_t *out, size_t cap);
 /**
  * @brief Encode a signed integer dBm value as an IEEE-754 float32 .
- * @param work PROTOCORE_RADIO_SNIFF_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_RADIO_SNIFF_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param dbm Dbm
  * @return The uint32_t.
  */
 uint32_t protocore_radio_sniff_i2f32(const uint8_t *work, int32_t dbm);
 /**
  * @brief Write one capture record: a pcap record header, the 802.15.4 TAP .
- * @param work PROTOCORE_RADIO_SNIFF_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_RADIO_SNIFF_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param frame Frame

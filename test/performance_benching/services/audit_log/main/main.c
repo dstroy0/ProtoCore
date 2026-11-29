@@ -5,15 +5,19 @@
 // protocore_audit_append() (SHA-256 chain-hash a new record onto the ring, protocore_sha256 HW-accelerated
 // on ESP32), protocore_audit_verify() (recompute the chain over the retained window), and the JSON
 // renderers protocore_audit_format()/protocore_audit_dump_json() - all pure (fixed RAM ring, no heap, no
-// storage/network sink attached), so every call here exercises the real production code path.
+// storage/network sink attached). Thus every call here exercises the real production code path.
 // Worked example for performance_benching/device/<service>/: a pure protocol/state codec with no hardware
 // involved (contrast with performance_benching/device/ads1115, a peripheral driver where the bus transaction
 // itself is stubbed).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/audit_log -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/security/audit_log/audit_log.h"
 

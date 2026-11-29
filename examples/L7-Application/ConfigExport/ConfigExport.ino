@@ -12,13 +12,14 @@
  *
  * NOTE: enable both flags for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_CONFIG_STORE=1 -DPROTOCORE_ENABLE_CONFIG_IO=1
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_CONFIG_STORE 1
 #define PROTOCORE_ENABLE_CONFIG_IO 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/storage/config_io/config_io.h"
 #include "server/storage/config_store/config_store.h"
@@ -83,7 +84,7 @@ void setup()
         ConfigIo.import_lines(config_io_work);
         int n = ConfigIoV.n;
         char msg[48];
-        snprintf(msg, sizeof(msg), "imported %d field(s)\n", n);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("imported ") - 1u), "imported "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" field(s)\n") - 1u), " field(s)\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "text/plain", msg);
     });
     begin_http(80, NULL);

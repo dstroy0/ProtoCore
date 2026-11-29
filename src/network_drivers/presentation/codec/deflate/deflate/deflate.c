@@ -8,7 +8,7 @@
  * Fixed-Huffman (BTYPE=01) encoding with greedy LZ77 matching over a bounded
  * window. Hash chains (head[]/prev[]) locate candidate matches; the chain depth
  * and the window are both capped so the per-byte cost is bounded - deterministic
- * rather than maximal compression, which suits the small messages this serves.
+ * and not maximal compression, which suits the small messages this serves.
  * The static code tables are generated from the RFC 1951 sec 3.2.6 code lengths
  * (the same lengths inflate's fixed() builds) so the two stay in lock-step.
  *
@@ -154,7 +154,7 @@ DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, siz
 
         // Step over the consumed bytes, inserting each into the hash chains so
         // later positions can reference them (only where PROTOCORE_MIN_MATCH bytes remain).
-        // The byte comparison above always validates a candidate before use, so a
+        // The byte comparison above always validates a candidate before use. Thus a
         // stale insert can only cost ratio, never correctness.
         size_t end = i + advance;
         while (i < end)

@@ -16,7 +16,7 @@
  *   - 501 Not Implemented  : Transfer-Encoding present (chunked not supported)
  *
  * This file is also the README's quick-start block, generated from it verbatim
- * by ci_tooling/generate/gen_readme_intro.py, so the two can never disagree.
+ * by ci_tooling/generate/gen_readme_intro.py. Thus the two can never disagree.
  *
  * Flash to any ESP32 board, open Serial @ 115200 for the IP, then:
  *   curl http://<ip>/
@@ -56,7 +56,7 @@ void setup()
     on_http("/", HTTP_GET, handle_root);
 
     // begin() returns 1 on success and a negative value on failure (listener
-    // pool full or lwIP error). -1 is truthy, so test for "< 0", not "!result".
+    // pool full or lwIP error). -1 is truthy. Thus test for "< 0", not "!result".
     int32_t result = begin_http(80, NULL);
     if (result < 0)
     {
@@ -73,6 +73,6 @@ void loop()
     //   2. Event queue drain (TCP connect/data/disconnect events)
     //   3. HttpRoute dispatch for completed requests
     //   4. Auto-sends 400 / 413 / 414 / 501 for parser error states
-    // No request is processed off this call, so loop() must never block.
+    // No request is processed off this call. Thus loop() must never block.
     handle();
 }

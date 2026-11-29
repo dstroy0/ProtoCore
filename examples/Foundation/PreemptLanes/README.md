@@ -5,7 +5,7 @@
 ## What this example teaches
 
 The preempting work queue ([PreemptQueue](../PreemptQueue/README.md)) is not one
-queue but several named **lanes**, each with its own task at its own priority:
+queue. It has a named **lane** for each kind of work, each with its own task at its own priority:
 
 | Lane                        | Role                                              | Priority |
 | --------------------------- | ------------------------------------------------- | -------- |
@@ -14,10 +14,11 @@ queue but several named **lanes**, each with its own task at its own priority:
 | `PROTOCORE_PQ_LANE_DEVICE`  | internal: device access                           | high     |
 | `PROTOCORE_PQ_LANE_USER`    | **exposed to your app** (no-arg `protocore_pq_*`) | lowest   |
 
-The internal lanes run **above** the user lane (base `PROTOCORE_PQ_INTERNAL_PRIORITY`, DMA
-highest) and below the lwIP tcpip / WiFi tasks. So the library's own real-time ingest
-(a DMA transfer, a forwarded frame, a device event) always preempts user "process now"
-work, and neither starves networking.
+Each internal lane runs **above** the user lane (base `PROTOCORE_PQ_INTERNAL_PRIORITY`, with DMA the
+highest), and below the lwIP `tcpip` / WiFi tasks. Thus the real time input of the library itself can always
+preempt the "process now" work of the user. That input is a DMA transfer, a forwarded frame or a device
+event. And
+neither of them stops the network tasks.
 
 ```cpp
 // internal lane (priority 0 -> the lane default, above the user lane):
@@ -31,19 +32,20 @@ protocore_pq_start(&user);
 protocore_pq_post(&item, 0);
 ```
 
-`protocore_pq_lane_priority(lane)` returns a lane's default priority, so you can confirm the
-ordering. Each lane is independent: separate queue, separate task, separate
-`PreemptQueue.high_water()`. Queue storage is static (zero heap); a lane's task stack is
-created only when you start it, so lanes you never start cost only their queue storage.
+`PreemptQueue.priority()` returns the default priority of a lane, and thus you can confirm the order. Each
+lane is separate: a separate queue, a separate task and a separate `PreemptQueue.high_water()`. The queue
+storage is static (no heap). The code makes the task stack of a lane only when you start it. Thus a lane
+that you never start costs only its queue storage.
 
 ## Zero heap, fail-closed
 
-Same guarantees as one lane: `PROTOCORE_PQ_DEPTH` x `PROTOCORE_PQ_ITEM_SIZE` static storage per
-lane, fail-closed on a full queue, no hot-path locks.
+The guarantees are the same as for one lane. Each lane has `PROTOCORE_PQ_DEPTH` x
+`PROTOCORE_PQ_ITEM_SIZE` static storage. It fails closed on a full queue, and there are no locks on the hot
+path.
 
-## Build-flag note
+## A note on the build flag
 
-`PROTOCORE_ENABLE_PREEMPT_QUEUE` must reach the library build, so pass it as a build flag:
+`PROTOCORE_ENABLE_PREEMPT_QUEUE` must get to the library build. Thus give it as a build flag:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

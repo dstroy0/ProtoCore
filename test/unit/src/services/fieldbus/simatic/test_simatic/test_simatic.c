@@ -3,24 +3,24 @@
 //
 // Host tests for the Siemens SIMATIC serial link (services/fieldbus/simatic/simatic.h).
 //
-// The load-bearing case is test_bcc_covers_stuffed_data_and_terminator. The Siemens SIMATIC S7-300
-// CP 341 manual, "Block Checksum", defines the 3964R BCC as "the even longitudinal parity (EXOR
-// operation on all data bytes)" whose "calculation begins with the first byte of user data ... and
-// ends after the DLE ETX code", and adds "If DLE duplication occurs, the DLE code is accounted for
-// twice in the BCC calculation". Those three sentences fix the operation, the range and the
-// treatment of the doubled DLE, and a receiver that disagrees on any one of them NAKs every block.
+// The main case is test_bcc_covers_stuffed_data_and_terminator. The Siemens SIMATIC S7-300 CP 341 manual defines the
+// 3964R BCC in its "Block Checksum" section. The BCC is the even longitudinal parity, an EXOR of all data bytes. The
+// calculation begins with the first byte of user data, and ends after the DLE ETX code. When DLE duplication occurs,
+// the BCC calculation counts the DLE code twice.
 //
-// The RK512 command / area byte values are NOT published in a text obtainable here (the CP-module
-// manual is not online in full), so the telegram cases are category-3 properties: field ORDER,
-// big-endian word encoding (Siemens words are big-endian), build-parse round trip, and fail-closed
-// refusals. They are marked as such where they appear.
+// Those three rules fix the operation, the range and the treatment of the doubled DLE. A receiver that disagrees on any
+// one of them NAKs every block.
+//
+// No text that this project has publishes the RK512 command / area byte values, and the CP-module manual is not online
+// in full. Thus the telegram cases are category-3 properties: field ORDER, big-endian word encoding (Siemens words are
+// big-endian), build-parse round trip, and fail-closed refusals. A note marks each one where it appears.
 
 #include "services/fieldbus/simatic/simatic.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
-// The state machine writes bytes through tx and delivers blocks through rx; both are captured here.
+// The state machine writes bytes through tx and delivers blocks through rx; this file captures both.
 static uint8_t g_tx[512];
 static size_t g_tx_n;
 static uint8_t g_rx[512];
@@ -41,7 +41,7 @@ static void cap_rx(void *user, const uint8_t *d, size_t n)
     (void)user;
     g_rx_calls++;
     g_rx_n = n < sizeof(g_rx) ? n : sizeof(g_rx);
-    memcpy(g_rx, d, g_rx_n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_rx), .src = (d), .bytes = (g_rx_n));
 }
 
 void setUp(void)
@@ -61,13 +61,15 @@ void tearDown(void)
 // CP 341 "Block Checksum": EXOR over the block from the first user-data byte through DLE ETX, with
 // a duplicated DLE counted twice.
 //
-// Payload 'A' DLE 'B' stuffs to 41 10 10 42, so the checked range is
-//   41 10 10 42 10 03
-// and the expected BCC follows from the definition alone:
+// Payload 'A' DLE 'B' stuffs to 41 10 10 42. Thus the checked range is 41 10 10 42 10 03. The
+// expected BCC follows from the definition alone:
+//
+// ```
 //   0x41 ^ 0x10 ^ 0x10 ^ 0x42 ^ 0x10 ^ 0x03
 //   = 0x41 ^ 0x42 = 0x03          (the DLE pair cancels: 0x10 ^ 0x10 = 0)
 //   0x03 ^ 0x10 = 0x13
 //   0x13 ^ 0x03 = 0x10
+// ```
 void test_bcc_covers_stuffed_data_and_terminator(void)
 {
     static const uint8_t DATA[] = {0x41, SIMATIC_DLE, 0x42};
@@ -91,7 +93,7 @@ void test_bcc_covers_stuffed_data_and_terminator(void)
     TEST_ASSERT_EQUAL_HEX8(0x10, SimaticV.value);
 }
 
-// The doubled DLE contributes 0x10 ^ 0x10 = 0, so stuffing cannot change the checksum. Two payloads
+// The doubled DLE contributes 0x10 ^ 0x10 = 0. Thus stuffing cannot change the checksum. Two payloads
 // that differ only by an embedded DLE therefore share a BCC over their stuffed forms.
 void test_doubled_dle_is_checksum_neutral(void)
 {
@@ -106,7 +108,7 @@ void test_doubled_dle_is_checksum_neutral(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, SimaticV.value); // empty range: the zero seed
 }
 
-// Without the "R" the block is the stuffed data plus DLE ETX and nothing else.
+// Without the "R", the block is only the stuffed data plus DLE ETX.
 void test_block_without_bcc_ends_at_dle_etx(void)
 {
     static const uint8_t DATA[] = {0x41, 0x42};
@@ -123,8 +125,8 @@ void test_block_without_bcc_ends_at_dle_etx(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
 }
 
-// Transparency is what stuffing buys: any payload, including one that is entirely control bytes,
-// survives build then parse unchanged.
+// Stuffing gives transparency. Any payload, even one that is entirely control bytes, survives build then parse
+// unchanged.
 void test_block_round_trip_is_transparent(void)
 {
     static const uint8_t PAYLOADS[][6] = {
@@ -176,7 +178,7 @@ void test_single_bit_flip_changes_the_bcc(void)
         for (int bit = 0; bit < 8; bit++)
         {
             uint8_t copy[sizeof(BASE)];
-            memcpy(copy, BASE, sizeof(BASE));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (copy), .src = (BASE), .bytes = (sizeof(BASE)));
             copy[i] ^= (uint8_t)(1u << bit);
             SimaticV.bcc_3964r_args.data = copy;
             SimaticV.bcc_3964r_args.len = sizeof(copy);
@@ -186,7 +188,7 @@ void test_single_bit_flip_changes_the_bcc(void)
     }
 }
 
-// A corrupted BCC is refused rather than delivered: the check is fail-closed.
+// The parser refuses a corrupted BCC, and does not deliver the block. The check fails closed.
 void test_parse_refuses_a_wrong_bcc(void)
 {
     static const uint8_t DATA[] = {0x41, 0x42, 0x43};
@@ -219,8 +221,8 @@ void test_parse_refuses_a_wrong_bcc(void)
     TEST_ASSERT_FALSE(SimaticV.ok);
 }
 
-// Framing errors are refused: a dangling DLE, DLE followed by a byte that is neither DLE nor ETX,
-// no terminator at all, and a missing BCC byte.
+// The parser refuses framing errors. They are a DLE at the end, and a DLE before a byte that is neither DLE nor ETX.
+// Others are no terminator at all, and no BCC byte.
 void test_parse_refuses_bad_framing(void)
 {
     uint8_t out[16];
@@ -267,8 +269,8 @@ void test_parse_refuses_bad_framing(void)
     TEST_ASSERT_FALSE(SimaticV.ok);
 }
 
-// A payload that will not fit the caller's destination is refused rather than truncated, and a
-// block that will not fit the build buffer reports 0.
+// The parser refuses a payload that does not fit the caller's destination, and does not truncate it. A block that does
+// not fit the build buffer reports 0.
 void test_bounds_are_refusals_not_truncations(void)
 {
     static const uint8_t DATA[] = {0x41, 0x42, 0x43, 0x44};
@@ -353,8 +355,8 @@ void test_bounds_are_refusals_not_truncations(void)
 // 3964R link state machine
 // ---------------------------------------------------------------------------
 
-// The interactive handshake, in the order the procedure defines it: STX out, partner's DLE in, then
-// the block, then the partner's DLE ends the job and the link returns to idle.
+// The interactive handshake, in the order that the procedure defines. STX goes out and the partner's DLE comes in, then
+// the block. Then the partner's DLE ends the job, and the link returns to idle.
 void test_send_handshake_order(void)
 {
     Simatic3964Ctx ctx;
@@ -396,8 +398,8 @@ void test_send_handshake_order(void)
     TEST_ASSERT_TRUE(SimaticV.ok);
 }
 
-// The receive half: a partner STX is answered with DLE, the block is collected, and a valid block
-// is acked with DLE and handed up exactly once.
+// The receive half. The link answers a partner STX with DLE, and collects the block. It acks a valid block with DLE,
+// and hands it up exactly once.
 void test_receive_acks_and_delivers(void)
 {
     Simatic3964Ctx ctx;
@@ -442,7 +444,7 @@ void test_receive_acks_and_delivers(void)
     TEST_ASSERT_TRUE(SimaticV.ok);
 }
 
-// A block whose BCC does not match is NAKed and never handed up.
+// The link NAKs a block whose BCC does not match, and never hands it up.
 void test_receive_naks_a_bad_bcc(void)
 {
     Simatic3964Ctx ctx;
@@ -483,8 +485,8 @@ void test_receive_naks_a_bad_bcc(void)
     TEST_ASSERT_TRUE(SimaticV.ok);
 }
 
-// On a simultaneous STX the low-priority station yields to receive and the high-priority one holds
-// its send. One end of a link is configured each way, so exactly one block moves.
+// On a simultaneous STX the low-priority station yields to receive and the high-priority one holds its send. The
+// configuration sets one end of a link each way. Thus exactly one block moves.
 void test_priority_arbitration_on_an_stx_collision(void)
 {
     Simatic3964Ctx low;
@@ -528,11 +530,11 @@ void test_priority_arbitration_on_an_stx_collision(void)
     SimaticV.rx_byte_3964r_args.b = SIMATIC_STX;
     SimaticV.rx_byte_3964r_args.now_ms = 1;
     Simatic.rx_byte_3964r(protocore_simatic_span());
-    TEST_ASSERT_EQUAL_UINT(1u, g_tx_n); // held: still only its own STX
+    TEST_ASSERT_EQUAL_UINT(1u, g_tx_n); // the send waits: still only its own STX
 }
 
-// A NAK on the block restarts the transfer from STX, and the retry count is bounded: after
-// SIMATIC_MAX_BLOCK_RETRY attempts the link gives up rather than retrying forever.
+// A NAK on the block restarts the transfer from STX, and the retry count has a bound. After SIMATIC_MAX_BLOCK_RETRY
+// attempts, the link gives up and does not retry forever.
 void test_block_nak_retries_are_bounded(void)
 {
     Simatic3964Ctx ctx;
@@ -581,8 +583,8 @@ void test_block_nak_retries_are_bounded(void)
     TEST_ASSERT_EQUAL_INT(SIMATIC_MAX_BLOCK_RETRY, stx_count);
 }
 
-// QVZ: no connect DLE inside the acknowledgement-delay window re-sends STX; the reattempts are
-// bounded the same way and the link ends idle.
+// QVZ: no connect DLE inside the acknowledgement-delay window re-sends STX. The same bound applies to the reattempts,
+// and the link ends idle.
 void test_qvz_timeout_retries_then_gives_up(void)
 {
     Simatic3964Ctx ctx;
@@ -655,13 +657,13 @@ void test_zvz_inter_character_timeout_naks(void)
     TEST_ASSERT_EQUAL_INT(0, g_rx_calls);
 }
 
-// Half-duplex: one job at a time, and a payload the block buffer cannot hold is refused up front.
+// Half-duplex: one job at a time. The link refuses a payload that the block buffer cannot hold, up front.
 void test_send_refuses_when_busy_or_unframeable(void)
 {
     Simatic3964Ctx ctx;
     static const uint8_t DATA[] = {0x41};
     uint8_t big[PROTOCORE_SIMATIC_BLOCK_MAX];
-    memset(big, 0x41, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x41), .bytes = (sizeof(big)));
 
     SimaticV.init_3964r_args.ctx = &ctx;
     SimaticV.init_3964r_args.high_priority = EMBED_TRUE;
@@ -698,7 +700,7 @@ void test_send_refuses_when_busy_or_unframeable(void)
     TEST_ASSERT_FALSE(SimaticV.ok); // no room for DLE ETX BCC
 }
 
-// init leaves the link idle with no bytes emitted, and null callbacks are not called through.
+// The call init leaves the link idle with no bytes out, and does not call through null callbacks.
 void test_init_is_idle_and_null_callbacks_are_safe(void)
 {
     Simatic3964Ctx ctx;
@@ -733,7 +735,7 @@ void test_init_is_idle_and_null_callbacks_are_safe(void)
     TEST_ASSERT_EQUAL_UINT(0u, g_tx_n); // nothing captured: the sink was null
 }
 
-// A tick while idle is a no-op, so a caller may drive it unconditionally.
+// A tick while idle is a no-op. Thus a caller may drive it unconditionally.
 void test_tick_while_idle_does_nothing(void)
 {
     Simatic3964Ctx ctx;
@@ -760,7 +762,7 @@ void test_tick_while_idle_does_nothing(void)
 // RK512 telegrams - category-3 properties (see the file header)
 // ---------------------------------------------------------------------------
 
-// Siemens words are big-endian, so a word's high octet precedes its low octet everywhere in the
+// Siemens words are big-endian. Thus a word's high octet precedes its low octet everywhere in the
 // telegram: in the address field, the count field and every data word.
 void test_rk512_words_are_big_endian(void)
 {
@@ -963,7 +965,7 @@ void test_rk512_parsers_fail_closed(void)
     TEST_ASSERT_FALSE(SimaticV.ok);
 }
 
-// The builders refuse rather than overflow: one byte short of the exact need reports 0.
+// The builders refuse and not overflow: one byte short of the exact need reports 0.
 void test_rk512_builders_refuse_a_short_buffer(void)
 {
     static const uint16_t W[] = {0x0001, 0x0002};
@@ -1047,8 +1049,8 @@ void test_rk512_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, SimaticV.n);
 }
 
-// An RK512 telegram is carried as a 3964R block payload, so a SEND whose words contain a DLE octet
-// must arrive with those octets intact. This is the two layers composed.
+// A 3964R block payload carries an RK512 telegram. Thus a SEND whose words contain a DLE octet must arrive with those
+// octets intact. This case composes the two layers.
 void test_rk512_telegram_survives_3964r_framing(void)
 {
     static const uint16_t WORDS[] = {0x1010, 0x0310}; // DLE and ETX octets inside the data

@@ -6,7 +6,7 @@
  * @brief Modbus-master southbound driver adapter (PROTOCORE_ENABLE_SOUTHBOUND && PROTOCORE_ENABLE_MODBUS_MASTER).
  *
  * Binds the transport-agnostic Modbus TCP master codec (services/fieldbus/modbus/modbus_master) into the
- * southbound driver framework (services/southbound), so an app addresses a Modbus slave the same way
+ * southbound driver framework (services/southbound). Thus an app addresses a Modbus slave the same way
  * as any other field device: register the driver, then read/write *points* (register addresses) by name
  * through the one facade. A point id is a register address. The block (matrix) path is the atomic
  * multi-register transfer a single Modbus request satisfies (read up to 125, write up to 123 registers).
@@ -45,7 +45,7 @@ EMBED_BEGIN_DECLS
  *
  * Send the @p req_len request ADU, receive the reply into @p resp (capacity @p resp_cap).
  * @return the reply length in bytes (> 0), or a negative transport error - the negative is propagated
- *         through the SouthboundDriver read call unchanged, so the app can tell a transport failure
+ *         through the SouthboundDriver read call unchanged. Thus the app can tell a transport failure
  *         from a Modbus-level one (see PROTOCORE_SB_MODBUS_EXCEPTION).
  */
 typedef int (*protocore_sb_modbus_txn)(void *io, const uint8_t *req, size_t req_len, uint8_t *resp, size_t resp_cap);
@@ -116,15 +116,15 @@ typedef struct
     void (*const driver)(const uint8_t *work);
 } SbModbusNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SbModbusV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SbModbusV, or a region of the borrow at a fixed offset.
 void protocore_sb_modbus_init(const uint8_t *work);
 void protocore_sb_modbus_driver(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SbModbus.init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SbModbus.init(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const SbModbusNs SbModbus __attribute__((unused)) = {
     .init = protocore_sb_modbus_init,
     .driver = protocore_sb_modbus_driver,

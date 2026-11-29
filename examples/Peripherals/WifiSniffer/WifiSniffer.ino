@@ -1,21 +1,21 @@
-// WifiSniffer - channel-hopping 802.11 traffic analyzer + channel-agility roaming decision.
+// WifiSniffer - 802.11 traffic analyzer with a channel hop, and a channel agility roam decision.
 //
-// A passive RF-diagnostics panel: sweep the 2.4 GHz channels, decode every 802.11 MAC header the
-// radio hears, tally frames by type, and keep a per-channel survey of the strongest AP. That
-// survey is what a channel-agility roam decides on - "is another channel enough better than mine
-// to be worth moving?" (protocore_wifi_should_roam's RSSI hysteresis).
+// A passive RF diagnostics panel. It goes across the 2.4 GHz channels, and decodes each 802.11 MAC
+// header that the radio receives. It counts the frames by type, and holds a survey of the strongest
+// AP on each channel. A channel agility roam uses that survey: "is another channel sufficiently
+// stronger than mine to change to it?" (the RSSI hysteresis of WifiSniffer.should_roam).
 //
-//   Wi-Fi radio --protocore_promisc_begin--> sink --protocore_wifi_parse--> stats tally
-//                                                            \-> per-channel survey -> roam decision
+//   Wi-Fi radio --protocore_promisc_begin--> sink --WifiSniffer.parse--> stats count
+//                                                         \-> survey of each channel -> roam decision
 //                     ^                                                                    |
-//                     +----------------- protocore_wifi_sniffer_tick() hops on the dwell --------+
+//                     +----------------- WifiSniffer.tick() goes to the next channel ------+
 //
-// The capture itself is owned by services/radio/promisc (one owner for the radio); services/radio/wifi_sniffer
-// adds the decode, the tally, the channel-hop schedule, and the survey. Everything except the thin
-// radio binding is pure and host-tested in test/test_wifi_sniffer.
+// network_drivers/datalink/promisc owns the capture itself (one owner for the radio). services/radio/wifi_sniffer
+// adds the decode, the count, the channel hop schedule and the survey. All parts other than the thin
+// radio binding are pure, and the host test test_wifi_sniffer covers them.
 //
-// Strictly passive: no injection, no association. Sniffing a network you do not administer may be
-// unlawful where you are - point it at your own.
+// Only passive: no injection, no association. A capture of a network that you do not manage can be
+// against the law where you are. Use it on your own network.
 //
 // Build flags (whole build): PROTOCORE_ENABLE_WIFI_SNIFFER=1 PROTOCORE_ENABLE_PROMISC=1
 

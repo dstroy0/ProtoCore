@@ -9,17 +9,21 @@
 //                                  header into a caller buffer.
 //   - protocore_delivery_sw_manifest():  serializes the versioned {"version":..,"precache":[..]} JSON a
 //                                  generated service worker precaches the app shell from.
-// All three are pure math/string-building, so every call here exercises the real production code
+// All three are pure math/string-building. Thus every call here exercises the real production code
 // path - like performance_benching/device/modbus, a pure codec with no hardware involved. The Arduino-only route
 // registration half (protocore_delivery_serve_sw, http_delivery_routes.cpp) needs a live PC server + real
 // sockets and is deliberately OUT OF SCOPE on this rig. Only the deterministic cores are benched.
-// Byte-range/206 serving is network_drivers/application/http_range.h's job, not this service's, so it is not benched
+// Byte-range/206 serving is network_drivers/application/http_range.h's job, not this service's. Thus it is not benched
 // here.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/http_delivery -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/file_transfer/http_delivery/http_delivery.h"
 

@@ -12,7 +12,7 @@
  *
  * Overflow is tracked, not crashed on: writes past the buffer set the overflow
  * flag and stop, while the span's pos keeps counting the bytes the full payload would
- * need, so a caller can size the buffer and check spat.ok().
+ * need. Thus a caller can size the buffer and check spat.ok().
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026

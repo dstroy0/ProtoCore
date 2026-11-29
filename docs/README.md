@@ -1,16 +1,24 @@
 # Documentation
 
-A vendor agnostic, multi-protocol network server with a fully deterministic memory footprint, RFC 7230 compliant request parsing, and an OSI-layered architecture. It serves HTTP/1.1 and HTTP/2 (with HTTP/3 over QUIC, host-tested), WebSocket, and Server-Sent Events, with optional HTTPS/TLS, SSH, Telnet, SNMP, CoAP, Modbus TCP, MQTT, and OPC UA.
+A network server for many protocols, with no dependency on a vendor. Its memory footprint is fully
+deterministic, its request parse obeys RFC 7230, and its architecture follows the OSI layers. It serves
+HTTP/1.1 and HTTP/2, and HTTP/3 over QUIC, which a host test covers. It also serves WebSocket and
+Server-Sent Events. Optional features add HTTPS/TLS, SSH, Telnet, SNMP, CoAP, Modbus TCP, MQTT and OPC UA.
 
 ## Features
 
-A compile-time menu grouped by the OSI layer each feature lives at, alphabetized within each layer: each cell is an optional `PROTOCORE_ENABLE_*` subsystem (core HTTP/1.1, routing, middleware, JSON, templating, and chunked responses are always on). **Hover an entry for its summary; click through to [FEATURES.md](FEATURES.md) for the full description.** The tables are generated from [FEATURES.md](FEATURES.md) by `tools/ci_tooling/generate/gen_feature_tables.py`, so they never drift.
+A menu of the compile time features, in groups by the OSI layer of each feature. Each layer is in the
+order of the alphabet. Each cell is an optional `PROTOCORE_ENABLE_*` subsystem. The core HTTP/1.1, the
+routes, the middleware, JSON, the templates and the chunked responses are always on. **Put the mouse on
+an entry for its summary, and click to go to [FEATURES.md](FEATURES.md) for the full description.**
+`tools/ci_tooling/generate/gen_feature_tables.py` makes the tables from [FEATURES.md](FEATURES.md), and
+thus they never drift.
 
 <!-- BEGIN GENERATED FEATURE TABLES (tools/ci_tooling/generate/gen_feature_tables.py) -->
 
 <!-- prettier-ignore-start -->
 
-**261 features**, every one a compile-time `PROTOCORE_ENABLE_*` flag that is off unless you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templating and chunked responses are always on and are not flags.
+**261 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
 
 <a href="https://dstroy0.github.io/ProtoCore/features.html" title="Browse every feature">
   <img alt="Feature map: the OSI stack and the feature groups on each layer" src="diagrams/features_map.svg" width="100%">
@@ -26,7 +34,7 @@ A compile-time menu grouped by the OSI layer each feature lives at, alphabetized
 | **Presentation (L6)** | 21 | Auth, Auth Lockout, CBOR, CloudEvents, … |
 | **Application (L7)** | 172 | AD9238, Adaptive mDNS, ADS (Beckhoff), AMQP, … |
 
-**[Browse all of them →](https://dstroy0.github.io/ProtoCore/features.html)** - filterable, grouped by layer, one line each. Full descriptions live in [FEATURES.md](FEATURES.md); both are generated from it, so they cannot drift.
+**[Browse all of them →](https://dstroy0.github.io/ProtoCore/features.html)**: a filter, a group for each layer and one line for each feature. The full descriptions are in [FEATURES.md](FEATURES.md). Both pages come from it, and thus they cannot drift.
 
 <!-- prettier-ignore-end -->
 
@@ -35,21 +43,20 @@ A compile-time menu grouped by the OSI layer each feature lives at, alphabetized
 
 ## New to this? Start here
 
-If networking is new to you, the [**learn series**](learn/) is a from-scratch on-ramp
-that assumes no prior knowledge: the [OSI model](learn/osi-model.md),
-[TCP/IP](learn/tcp-ip.md), and [a primer on every language](learn/languages.md) in the
-project - each tied back to the code below. Every protocol the library implements is
-mapped to its authoritative spec in [STANDARDS.md](STANDARDS.md).
+If networks are new to you, the [**learn series**](learn/) starts from zero, and it needs no knowledge
+from you. It has [the OSI model](learn/osi-model.md), [TCP/IP](learn/tcp-ip.md) and
+[an introduction to each language](learn/languages.md) of the project. Each page connects back to the code
+below. [STANDARDS.md](STANDARDS.md) maps each protocol of the library to its authoritative specification.
 
 ## Architecture
 
-Each OSI layer lives in its own subdirectory under `src/network_drivers/`:
+Each OSI layer has its own directory under `src/network_drivers/`:
 
 <details>
 <summary><b>View Directory and OSI Layer Layout</b></summary>
 
 ```
-L7  include/protocore.h  src/protocore.c         Public API, dispatch, send_text()
+L7  include/protocore.h  src/protocore/protocore.c  Public API, dispatch, send_text()
 L6  src/network_drivers/presentation/
         presentation.c/.h                         Drains ring buffer → parser
         http/http_parser/http_parser.c/.h         RFC 7230 byte-stream state machine
@@ -70,19 +77,18 @@ L1  src/network_drivers/physical/
         physical.c/.h                             WiFi.begin() wrapper
 
     src/crypto/hash/sha1.c/.h                     SHA-1 for the WebSocket handshake
-    src/network_drivers/tls/                      mbedTLS over a fixed static pool (HTTPS / wss)
+    src/network_drivers/tls/                      The TLS 1.3 engine, from the secure pool (HTTPS / wss)
     src/network_drivers/application/              Generated web assets (dashboard, terminal)
     src/web_assets/                               The editable sources those blobs are built from
     src/network_drivers/presentation/ssh/         Zero-heap SSH-2.0 server
     src/services/                                 Optional L7 subsystems, grouped by domain:
-        fieldbus/{modbus, opcua, opcua_client}, iot/{mqtt, coap, graphql},
+        fieldbus/modbus, opcua/{opcua_client, models}, iot/{mqtt, coap, graphql},
         net/snmp, security/{oidc, oauth2, totp}, radio/espnow, ...  (see FEATURES.md)
 ```
 
-The conceptual layer map above is a summary. The complete file layout is generated
-below from `src/` by `tools/ci_tooling/generate/gen_readme_sections.py` (single-`.h`/`.c`
-service folders are collapsed to their name; generated web-asset blobs are counted,
-not listed).
+The map of layers above is a summary. `tools/ci_tooling/generate/gen_readme_sections.py` makes the
+complete file layout below from `src/`. A service directory with a single `.h`/`.c` pair shows only its
+name. The tree gives the count of the generated web asset blobs, and does not list them.
 
 <details>
 <summary><b>Full source tree (every library file)</b></summary>
@@ -1802,9 +1808,9 @@ src/
 
 ### Build Footprint
 
-Measured flash + static RAM for each optional feature, built in isolation over the
-base server on `esp32dev`. Generated from `docs/footprints.json` (produced by the
-RPi build matrix) by `tools/ci_tooling/generate/gen_readme_sections.py`.
+The measured flash and static RAM of each optional feature, built alone over the base server on
+`esp32dev`. `tools/ci_tooling/generate/gen_readme_sections.py` makes it from `docs/footprints.json`, which
+the build matrix on the RPi makes.
 
 <details>
 <summary><b>Per-feature build footprint</b></summary>
@@ -1813,128 +1819,146 @@ RPi build matrix) by `tools/ci_tooling/generate/gen_readme_sections.py`.
 
 <!-- prettier-ignore-start -->
 
-Measured on `esp32dev` from each feature's isolated example (one feature enabled over the
-base server). Flash is the program image; RAM is static `.data + .bss`. Regenerated by the
-Feature Tables workflow from `docs/footprints.json`.
+Measured on `esp32dev`, from the example of each feature alone (one feature on, over the base
+server). Flash is the program image, and RAM is the static `.data + .bss`. The Feature Tables
+workflow makes this table again from `docs/footprints.json`.
 
 | Feature | Example | Flash (bytes) | Static RAM (bytes) |
 | :------ | :------ | ------------: | -----------------: |
-| `SIGFOX` | `Drivers/SigfoxUplink` | 364,588 | 29,004 |
-| `NMEA0183+UBX` | `Drivers/UbloxGnss` | 368,824 | 29,956 |
-| `SEN0192` | `Drivers/Sen0192` | 382,916 | 46,092 |
-| `DMA+PREEMPT_QUEUE+DMA_SIMULATE` | `Peripherals/DmaIngest` | 383,340 | 54,092 |
-| `ZWAVE+GATEWAY` | `Drivers/ZWaveGateway` | 383,464 | 46,588 |
-| `ENOCEAN+GATEWAY` | `Drivers/EnOceanGateway` | 383,548 | 46,612 |
-| `ZIGBEE+GATEWAY` | `Drivers/ZigbeeGateway` | 384,252 | 46,868 |
-| `DMA+PREEMPT_QUEUE+GATEWAY+DMA_SIMULATE` | `Drivers/RadioGateway` | 384,968 | 54,412 |
-| `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE` | `Foundation/InterfaceForward` | 385,636 | 55,220 |
-| `LD2410` | `Drivers/Ld2410` | 385,676 | 46,540 |
-| `THREAD+GATEWAY` | `Drivers/ThreadGateway` | 386,840 | 47,380 |
-| `NRF24+GATEWAY` | `Drivers/Nrf24Gateway` | 387,376 | 46,332 |
-| `LORA+GATEWAY` | `Drivers/LoRaGateway` | 387,632 | 46,332 |
-| `PREEMPT_QUEUE` | `Foundation/PreemptQueue` | 388,384 | 48,940 |
-| `PCA9685` | `Drivers/Pca9685` | 391,444 | 49,220 |
-| `MPR121` | `Drivers/Mpr121` | 392,572 | 49,292 |
-| `ADS1115` | `Drivers/Ads1115` | 392,736 | 49,196 |
-| `INA219` | `Drivers/Ina219` | 392,916 | 49,228 |
-| `SHT3X` | `Drivers/Sht3x` | 392,928 | 49,220 |
+| `SIGFOX` | `Drivers/SigfoxUplink` | 363,888 | 28,676 |
+| `NMEA0183+UBX` | `Drivers/UbloxGnss` | 368,128 | 29,628 |
+| `SEN0192` | `Drivers/Sen0192` | 382,220 | 45,788 |
+| `DMA+PREEMPT_QUEUE+DMA_SIMULATE` | `Peripherals/DmaIngest` | 382,644 | 53,788 |
+| `ZWAVE+GATEWAY` | `Drivers/ZWaveGateway` | 382,764 | 46,284 |
+| `ENOCEAN+GATEWAY` | `Drivers/EnOceanGateway` | 382,848 | 46,308 |
+| `ZIGBEE+GATEWAY` | `Drivers/ZigbeeGateway` | 383,480 | 46,564 |
+| `DMA+PREEMPT_QUEUE+GATEWAY+DMA_SIMULATE` | `Drivers/RadioGateway` | 384,236 | 54,108 |
+| `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE` | `Foundation/InterfaceForward` | 384,900 | 54,916 |
+| `LD2410` | `Drivers/Ld2410` | 384,956 | 46,236 |
+| `THREAD+GATEWAY` | `Drivers/ThreadGateway` | 386,124 | 47,076 |
+| `NRF24+GATEWAY` | `Drivers/Nrf24Gateway` | 386,668 | 46,028 |
+| `LORA+GATEWAY` | `Drivers/LoRaGateway` | 386,904 | 46,028 |
+| `PREEMPT_QUEUE` | `Foundation/PreemptQueue` | 387,612 | 48,628 |
+| `PCA9685` | `Drivers/Pca9685` | 390,712 | 48,916 |
+| `MPR121` | `Drivers/Mpr121` | 391,848 | 48,988 |
+| `ADS1115` | `Drivers/Ads1115` | 392,008 | 48,884 |
+| `INA219` | `Drivers/Ina219` | 392,200 | 48,916 |
+| `SHT3X` | `Drivers/Sht3x` | 392,216 | 48,916 |
 | `core/SSHCryptoSelfTest` | `L5-Session/SSHCryptoSelfTest` | 408,692 | 66,068 |
-| `PN532+GATEWAY` | `Drivers/NfcGateway` | 414,608 | 47,788 |
-| `ETHERNET` | `Peripherals/Ethernet` | 552,596 | 57,484 |
-| `ETHERNET+ETH_W5500+ETH_W5500_CS+ETH_W5500_RST+ETH_W5500_INT+ETH_W5500_SCK+ETH_W5500_MISO+ETH_W5500_MOSI` | `Peripherals/EthernetW5500` | 588,762 | 58,128 |
-| `IDEMIP` | `Foundation/IdemIpPing` | 863,396 | 119,624 |
-| `WIFI_SNIFFER+PROMISC` | `Peripherals/WifiSniffer` | 921,964 | 63,984 |
-| `STATSD+UDP` | `L7-Application/StatsdMetrics` | 922,868 | 71,016 |
-| `SNMP+SNMP_TRAP+UDP` | `L7-Application/SnmpTrap` | 923,520 | 85,488 |
-| `DNS_SERVER+UDP` | `L7-Application/DnsServer` | 925,576 | 71,824 |
-| `NTP_SERVER+TIME_SOURCE+NMEA0183+NTP+UDP` | `L7-Application/NtpServer` | 928,004 | 70,896 |
-| `COAP+COAP_BLOCK+COAP_MAX_PAYLOAD+UDP` | `L7-Application/CoapBlock` | 930,484 | 76,624 |
-| `COAP+COAP_OBSERVE+UDP` | `L7-Application/CoapObserve` | 931,724 | 74,536 |
-| `UDP_TELEMETRY+UDP` | `L7-Application/UdpTelemetry` | 932,456 | 70,648 |
-| `IKEV2` | `L5-Session/IKEv2` | 942,796 | 84,736 |
-| `DNC+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EthernetDnc` | 952,544 | 112,032 |
-| `DNS_RESOLVER+TCP_CLIENT+LSV2` | `L7-Application/HeidenhainLsv2` | 952,616 | 112,672 |
-| `DNS_RESOLVER+TCP_CLIENT+SCPI` | `L7-Application/Scpi` | 953,128 | 112,416 |
-| `DNS_RESOLVER+TCP_CLIENT+HAAS_MDC` | `L7-Application/HaasMdc` | 954,208 | 112,056 |
-| `DNS_RESOLVER+TCP_CLIENT+VXI11` | `L7-Application/Vxi11` | 954,460 | 112,800 |
+| `PN532+GATEWAY` | `Drivers/NfcGateway` | 413,872 | 47,484 |
+| `ETHERNET` | `Peripherals/Ethernet` | 551,848 | 57,180 |
+| `ETHERNET+ETH_W5500+ETH_W5500_CS+ETH_W5500_RST+ETH_W5500_INT+ETH_W5500_SCK+ETH_W5500_MISO+ETH_W5500_MOSI` | `Peripherals/EthernetW5500` | 587,946 | 57,824 |
+| `IDEMIP` | `Foundation/IdemIpPing` | 862,616 | 119,320 |
+| `WIFI_SNIFFER+PROMISC` | `Peripherals/WifiSniffer` | 921,252 | 63,672 |
+| `IKEV2` | `L5-Session/IKEv2` | 922,068 | 66,264 |
+| `STATSD+UDP` | `L7-Application/StatsdMetrics` | 922,168 | 70,712 |
+| `SNMP+SNMP_TRAP+UDP` | `L7-Application/SnmpTrap` | 922,800 | 85,184 |
+| `DNS_SERVER+UDP` | `L7-Application/DnsServer` | 924,860 | 71,520 |
+| `ESPNOW` | `L7-Application/EspNow` | 926,484 | 63,488 |
+| `NTP_SERVER+TIME_SOURCE+NMEA0183+NTP+UDP` | `L7-Application/NtpServer` | 927,288 | 70,584 |
+| `COAP+COAP_BLOCK+COAP_MAX_PAYLOAD+UDP` | `L7-Application/CoapBlock` | 929,776 | 76,312 |
+| `COAP+COAP_OBSERVE+UDP` | `L7-Application/CoapObserve` | 931,012 | 74,224 |
+| `DNC+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EthernetDnc` | 931,472 | 85,848 |
+| `DNS_RESOLVER+TCP_CLIENT+LSV2` | `L7-Application/HeidenhainLsv2` | 931,556 | 86,488 |
+| `UDP_TELEMETRY+UDP` | `L7-Application/UdpTelemetry` | 931,740 | 70,344 |
+| `DNS_RESOLVER+TCP_CLIENT+SCPI` | `L7-Application/Scpi` | 932,040 | 86,232 |
+| `DNS_RESOLVER+TCP_CLIENT+HISLIP` | `L7-Application/HiSlip` | 932,256 | 86,488 |
+| `DNS_RESOLVER+TCP_CLIENT+HAAS_MDC` | `L7-Application/HaasMdc` | 933,108 | 85,872 |
+| `DNS_RESOLVER+TCP_CLIENT+VXI11` | `L7-Application/Vxi11` | 933,404 | 86,616 |
+| `DNS_RESOLVER+TCP_CLIENT+GPIB` | `L7-Application/Gpib` | 934,288 | 86,008 |
+| `RTC+TIME_SOURCE+NTP+UDP` | `Drivers/Rtc` | 936,852 | 73,560 |
+| `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/HttpClient` | 936,952 | 89,512 |
+| `DNS_RESOLVER+TCP_CLIENT+ADS` | `L7-Application/AdsClient` | 951,992 | 86,928 |
 | `MQTT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/MqttClient` | 956,008 | 112,704 |
 | `RTC+TIME_SOURCE+NTP` | `Drivers/Rtc` | 957,884 | 86,960 |
-| `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/HttpClient` | 958,016 | 115,704 |
-| `core/Basic` | `Foundation/Basic` | 962,340 | 72,960 |
-| `ACCEPT_THROTTLE` | `L4-Transport/AcceptThrottle` | 962,380 | 72,960 |
-| `core/MediaStreaming` | `L7-Application/MediaStreaming` | 962,620 | 72,960 |
-| `core/CORS` | `L7-Application/CORS` | 962,628 | 72,960 |
-| `core/RegexRoutes` | `L7-Application/RegexRoutes` | 962,676 | 72,960 |
-| `OTA_ROLLBACK` | `L7-Application/OtaRollback` | 962,720 | 72,992 |
-| `core/PathParams` | `L7-Application/PathParams` | 962,780 | 72,960 |
-| `core/Middleware` | `L7-Application/Middleware` | 962,800 | 72,968 |
-| `core/NetEgress` | `L7-Application/NetEgress` | 962,836 | 72,960 |
-| `core/ResponseHeaders` | `L7-Application/ResponseHeaders` | 962,992 | 72,960 |
-| `RADIO_POWER+RADIO_WIFI_PS` | `L7-Application/RadioPower` | 963,020 | 73,040 |
-| `LOGBUF` | `L7-Application/LogBuffer` | 963,096 | 76,584 |
-| `PER_IP_THROTTLE` | `L4-Transport/PerIpThrottle` | 963,152 | 73,000 |
-| `core/ChunkedResponse` | `L7-Application/ChunkedResponse` | 963,240 | 72,976 |
-| `KEEPALIVE` | `L4-Transport/KeepAlive` | 963,284 | 72,960 |
-| `GUARDRAILS` | `L7-Application/Guardrails` | 963,352 | 73,016 |
-| `core/Templating` | `L7-Application/Templating` | 963,756 | 73,000 |
-| `PARTITION_MONITOR` | `L7-Application/PartitionMonitor` | 963,764 | 73,040 |
-| `core/InterfaceFilter` | `L7-Application/InterfaceFilter` | 964,104 | 72,960 |
-| `core/Expert` | `Foundation/Expert` | 964,132 | 72,976 |
-| `STATS+WEB_ASSETS` | `L7-Application/Stats` | 964,188 | 73,040 |
-| `core/FormParams` | `L6-Presentation/FormParams` | 964,244 | 72,960 |
-| `IP_ALLOWLIST` | `L4-Transport/IpAllowlist` | 964,296 | 73,000 |
-| `DIAG` | `L7-Application/Diagnostics` | 964,364 | 72,960 |
-| `SSE` | `L6-Presentation/ServerSentEvents` | 964,452 | 73,576 |
-| `PACKML` | `L7-Application/PackML` | 964,488 | 73,008 |
-| `MODBUS` | `L7-Application/ModbusTcp` | 964,604 | 73,352 |
-| `CONTROL` | `L7-Application/PidTuning` | 964,720 | 81,192 |
-| `IPV6` | `Foundation/IPv6` | 964,720 | 73,016 |
-| `TELNET` | `L5-Session/Telnet` | 964,856 | 74,592 |
-| `SIMATIC` | `L7-Application/SimaticSerial` | 965,080 | 74,688 |
-| `MULTIPART` | `L6-Presentation/Multipart` | 965,088 | 72,976 |
-| `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 965,400 | 73,360 |
-| `SPA_ROUTER` | `L7-Application/SpaFallback` | 965,468 | 73,040 |
-| `POWER_MGMT` | `L7-Application/PowerGovernor` | 965,648 | 73,100 |
-| `GPIO_MAP` | `L7-Application/GpioMap` | 965,812 | 73,104 |
-| `CBOR` | `L6-Presentation/Cbor` | 965,840 | 73,032 |
-| `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 966,288 | 73,088 |
-| `GRAPHQL` | `L7-Application/GraphQL` | 966,464 | 78,232 |
-| `MSGPACK` | `L6-Presentation/MsgPack` | 966,768 | 73,032 |
-| `CONFIG_STORE+CONFIG_IO` | `L7-Application/ConfigExport` | 966,824 | 73,176 |
-| `JSON` | `L6-Presentation/Json` | 966,888 | 73,168 |
-| `SYSLOG+UDP` | `L7-Application/Syslog` | 967,468 | 80,480 |
-| `TELEMETRY` | `L7-Application/Telemetry` | 970,432 | 73,264 |
-| `COAP+UDP` | `L7-Application/CoAP` | 971,988 | 83,600 |
-| `DNS_RESOLVER+TCP_CLIENT+ADS` | `L7-Application/AdsClient` | 973,028 | 113,112 |
-| `SNMP+UDP` | `L7-Application/SNMP` | 973,616 | 93,408 |
-| `core/Sysadmin` | `Foundation/Sysadmin` | 975,200 | 72,968 |
-| `OPCUA` | `L7-Application/OpcUa` | 980,564 | 83,280 |
-| `DEVICE_ID` | `L7-Application/DeviceUuid` | 984,660 | 114,192 |
-| `TOTP` | `L7-Application/Totp` | 985,384 | 114,264 |
+| `core/Basic` | `Foundation/Basic` | 961,512 | 72,656 |
+| `ACCEPT_THROTTLE` | `L4-Transport/AcceptThrottle` | 961,540 | 72,656 |
+| `core/MediaStreaming` | `L7-Application/MediaStreaming` | 961,784 | 72,656 |
+| `core/CORS` | `L7-Application/CORS` | 961,796 | 72,656 |
+| `DIFFSERV` | `L4-Transport/DiffServ` | 961,836 | 72,664 |
+| `core/RegexRoutes` | `L7-Application/RegexRoutes` | 961,852 | 72,656 |
+| `OTA_ROLLBACK` | `L7-Application/OtaRollback` | 961,904 | 72,688 |
+| `core/PathParams` | `L7-Application/PathParams` | 961,956 | 72,656 |
+| `core/Middleware` | `L7-Application/Middleware` | 961,972 | 72,656 |
+| `core/NetEgress` | `L7-Application/NetEgress` | 962,040 | 72,656 |
+| `core/ResponseHeaders` | `L7-Application/ResponseHeaders` | 962,200 | 72,656 |
+| `RADIO_POWER+RADIO_WIFI_PS` | `L7-Application/RadioPower` | 962,240 | 72,736 |
+| `LOGBUF` | `L7-Application/LogBuffer` | 962,332 | 76,280 |
+| `PER_IP_THROTTLE` | `L4-Transport/PerIpThrottle` | 962,384 | 72,696 |
+| `core/ChunkedResponse` | `L7-Application/ChunkedResponse` | 962,496 | 72,664 |
+| `KEEPALIVE` | `L4-Transport/KeepAlive` | 962,508 | 72,656 |
+| `GUARDRAILS` | `L7-Application/Guardrails` | 962,568 | 72,704 |
+| `PARTITION_MONITOR` | `L7-Application/PartitionMonitor` | 962,984 | 72,736 |
+| `core/Templating` | `L7-Application/Templating` | 962,984 | 72,696 |
+| `core/InterfaceFilter` | `L7-Application/InterfaceFilter` | 963,312 | 72,656 |
+| `DEVICE_ID` | `L7-Application/DeviceUuid` | 963,340 | 72,880 |
+| `core/Expert` | `Foundation/Expert` | 963,368 | 72,672 |
+| `STATS+WEB_ASSETS` | `L7-Application/Stats` | 963,416 | 72,736 |
+| `core/FormParams` | `L6-Presentation/FormParams` | 963,460 | 72,656 |
+| `DIAG` | `L7-Application/Diagnostics` | 963,524 | 72,656 |
+| `IP_ALLOWLIST` | `L4-Transport/IpAllowlist` | 963,536 | 72,696 |
+| `PACKML` | `L7-Application/PackML` | 963,724 | 72,696 |
+| `SSE` | `L6-Presentation/ServerSentEvents` | 963,752 | 73,272 |
+| `MODBUS` | `L7-Application/ModbusTcp` | 963,828 | 73,040 |
+| `CONTROL` | `L7-Application/PidTuning` | 963,948 | 80,888 |
+| `IPV6` | `Foundation/IPv6` | 963,948 | 72,712 |
+| `TOTP` | `L7-Application/Totp` | 964,040 | 72,952 |
+| `TELNET` | `L5-Session/Telnet` | 964,092 | 74,288 |
+| `SIMATIC` | `L7-Application/SimaticSerial` | 964,292 | 74,376 |
+| `MULTIPART` | `L6-Presentation/Multipart` | 964,308 | 72,672 |
+| `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 964,612 | 73,056 |
+| `SPA_ROUTER` | `L7-Application/SpaFallback` | 964,688 | 72,728 |
+| `POWER_MGMT` | `L7-Application/PowerGovernor` | 964,876 | 72,796 |
+| `GPIO_MAP` | `L7-Application/GpioMap` | 965,032 | 72,792 |
+| `CBOR` | `L6-Presentation/Cbor` | 965,040 | 72,728 |
+| `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 965,504 | 72,776 |
+| `GRAPHQL` | `L7-Application/GraphQL` | 965,720 | 77,928 |
+| `MSGPACK` | `L6-Presentation/MsgPack` | 966,016 | 72,728 |
+| `JSON` | `L6-Presentation/Json` | 966,108 | 72,864 |
+| `CONFIG_STORE+CONFIG_IO` | `L7-Application/ConfigExport` | 966,140 | 72,840 |
+| `SYSLOG+UDP` | `L7-Application/Syslog` | 966,720 | 80,176 |
+| `OTA` | `L7-Application/OTA` | 968,092 | 124,184 |
+| `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
+| `NTP+TIME_SOURCE+UDP` | `L7-Application/TimeSourceFallback` | 968,932 | 79,816 |
+| `CSRF` | `L7-Application/Csrf` | 969,184 | 73,968 |
+| `AUDIT_LOG` | `L7-Application/AuditLog` | 969,572 | 77,720 |
+| `TELEMETRY` | `L7-Application/Telemetry` | 969,656 | 72,960 |
+| `WEBSOCKET` | `L6-Presentation/WebSocket` | 969,660 | 75,736 |
+| `JWT` | `L6-Presentation/JWTAuth` | 969,924 | 73,848 |
+| `core/Advanced` | `Foundation/Advanced` | 970,780 | 72,784 |
+| `COAP+UDP` | `L7-Application/CoAP` | 971,156 | 83,296 |
+| `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
+| `SNMP+UDP` | `L7-Application/SNMP` | 972,904 | 93,104 |
+| `AUTH` | `L6-Presentation/DigestAuth` | 972,956 | 75,504 |
+| `WEB_ASSETS+WEB_TERMINAL+WEBSOCKET` | `L6-Presentation/WebTerminal` | 973,396 | 75,864 |
+| `PROVISIONING+UDP+WEB_ASSETS` | `L7-Application/Provisioning` | 973,452 | 79,632 |
+| `core/Sysadmin` | `Foundation/Sysadmin` | 974,424 | 72,664 |
+| `DEFLATE_RFC1951+WEBSOCKET+WS_DEFLATE` | `L6-Presentation/WebSocketCompression` | 974,460 | 75,896 |
+| `AUTH+AUTH_LOCKOUT` | `L6-Presentation/AuthLockout` | 974,516 | 76,328 |
+| `SMB+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/SmbFileClient` | 978,072 | 95,704 |
+| `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 978,596 | 76,432 |
+| `OPCUA` | `L7-Application/OpcUa` | 979,740 | 82,976 |
+| `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 982,216 | 93,256 |
+| `OIDC` | `L7-Application/OidcAuth` | 982,640 | 80,072 |
+| `OPCUA+UMATI` | `L7-Application/Umati` | 987,696 | 83,120 |
+| `OPCUA+ROBOTICS` | `L7-Application/Robotics` | 987,800 | 83,368 |
+| `OPCUA+EUROMAP77` | `L7-Application/Euromap77` | 987,812 | 83,152 |
 | `NTP+TIME_SOURCE` | `L7-Application/TimeSourceFallback` | 988,336 | 114,400 |
-| `OPCUA+UMATI` | `L7-Application/Umati` | 988,496 | 83,424 |
-| `OPCUA+ROBOTICS` | `L7-Application/Robotics` | 988,580 | 83,672 |
-| `OPCUA+EUROMAP77` | `L7-Application/Euromap77` | 988,612 | 83,456 |
-| `DNS_RESOLVER` | `L7-Application/DnsResolver` | 989,392 | 115,624 |
-| `CSRF` | `L7-Application/Csrf` | 990,780 | 115,144 |
-| `AUDIT_LOG` | `L7-Application/AuditLog` | 991,200 | 118,936 |
-| `WEBSOCKET` | `L6-Presentation/WebSocket` | 991,272 | 117,056 |
-| `JWT` | `L6-Presentation/JWTAuth` | 991,596 | 118,520 |
-| `core/Advanced` | `Foundation/Advanced` | 992,128 | 114,240 |
-| `AUTH` | `L6-Presentation/DigestAuth` | 994,784 | 119,296 |
-| `WEB_ASSETS+WEB_TERMINAL+WEBSOCKET` | `L6-Presentation/WebTerminal` | 995,112 | 117,176 |
-| `DEFLATE_RFC1951+WEBSOCKET+WS_DEFLATE` | `L6-Presentation/WebSocketCompression` | 996,172 | 117,184 |
-| `AUTH+AUTH_LOCKOUT` | `L6-Presentation/AuthLockout` | 996,448 | 120,128 |
-| `MDNS` | `L7-Application/mDNS` | 997,408 | 75,376 |
-| `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 998,558 | 78,044 |
-| `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 999,652 | 75,888 |
-| `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 1,000,660 | 120,224 |
-| `MNT` | `L7-Application/Mnt` | 1,012,816 | 73,464 |
-| `FILE_SERVING+MNT` | `L7-Application/FileServing` | 1,016,140 | 73,720 |
-| `MNT+RANGE+FILE_SERVING` | `L7-Application/Range` | 1,018,664 | 73,720 |
-| `ETAG+FILE_SERVING+MNT` | `L7-Application/ETag` | 1,019,876 | 73,776 |
-| `HOTSWAP` | `L7-Application/HotSwapStorage` | 1,045,522 | 73,924 |
-| `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 1,061,522 | 74,412 |
+| `DNS_RESOLVER+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 994,176 | 104,616 |
+| `MDNS` | `L7-Application/mDNS` | 996,584 | 75,072 |
+| `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 997,822 | 77,740 |
+| `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 998,888 | 75,576 |
+| `MNT` | `L7-Application/Mnt` | 1,012,016 | 73,152 |
+| `FILE_SERVING+MNT` | `L7-Application/FileServing` | 1,015,320 | 73,416 |
+| `FILE_SERVING+MNT+UPLOAD` | `L7-Application/FileUpload` | 1,016,156 | 102,184 |
+| `MNT+RANGE+FILE_SERVING` | `L7-Application/Range` | 1,017,804 | 73,416 |
+| `ETAG+FILE_SERVING+MNT` | `L7-Application/ETag` | 1,019,060 | 73,464 |
+| `TLS+TLS_RESUMPTION+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/TlsResumption` | 1,023,648 | 121,344 |
+| `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
+| `SSH` | `L5-Session/SSHHostKey` | 1,039,112 | 107,632 |
+| `HOTSWAP` | `L7-Application/HotSwapStorage` | 1,044,790 | 73,620 |
+| `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 1,060,686 | 74,108 |
+| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,101,056 | 119,872 |
 
 <!-- prettier-ignore-end -->
 
@@ -1944,7 +1968,7 @@ Feature Tables workflow from `docs/footprints.json`.
 
 ## Zero Heap Allocation
 
-Every byte of memory the library uses is accounted for at compile time:
+The compile time configuration gives each byte of memory that the library uses:
 
 <details>
 <summary><b>View Zero Heap Allocation Storage Details</b></summary>
@@ -1961,41 +1985,52 @@ Every byte of memory the library uses is accounted for at compile time:
 
 </details>
 
-`proto_begin()` creates each listener's event queue through `protocore_platform_queue_create` (`xQueueCreateStatic` on FreeRTOS) - no `pvPortMalloc`, no fragmentation risk. The library makes no heap allocations.
+`proto_begin()` makes the event queue of each listener through `protocore_platform_queue_create`
+(`xQueueCreateStatic` on FreeRTOS). There is no `pvPortMalloc`, and no risk of fragmentation. The library
+makes no heap allocation.
 
-The only post-`proto_begin()` allocation that can occur is inside the Arduino `fs::File` construction in the mount backend `serve_file()` reaches (`test/core_setup/hal/esp/esp_mnt_fs.cpp`), which is an Arduino FS implementation detail outside the library's control.
+After `proto_begin()`, only one allocation can occur. It is inside the construction of the Arduino
+`fs::File`, in the mount backend that `serve_file()` uses (`test/core_setup/hal/esp/esp_mnt_fs.cpp`). That
+is a detail of the Arduino FS implementation, and the library does not control it.
 
-Every pool above is a fixed BSS array sized from the compile-time constants, so the memory cost is exactly what the configuration says - it never grows at runtime. For the measured flash and static-RAM cost of each optional feature, see the [Build Footprint](#build-footprint) table above.
+Each pool above is a fixed BSS array, with a size from the compile time constants. Thus the memory cost
+is exactly what the configuration says, and it never grows at run time. For the measured flash and static
+RAM cost of each optional feature, see the [Build Footprint](#build-footprint) table above.
 
 ## Feature Flags & Configuration
 
 > [!IMPORTANT]
 > **Use Build Flags (`-D...`), Not Sketch `#define`s!**
->
-> Because PlatformIO (and standard Arduino IDE builds) compiles the library's source files (`.cpp`) independently from your sketch (`.ino` / `.cpp`), `#define` macros inside your sketch files **do not propagate** to the library's pre-compiled objects.
->
-> Declaring configuration or feature macros like `#define PROTOCORE_ENABLE_PROVISIONING 1` inside your `.ino` sketch file before the `#include` will result in configuration mismatches, linker errors (such as undefined symbols), or unstable behavior at runtime.
->
-> To enable/disable features or override configuration constants, you **must** pass them as compiler build flags. For example, in PlatformIO, define them inside `platformio.ini` under `build_flags`:
->
-> ```ini
-> [env:esp32dev]
-> platform = espressif32
-> board = esp32dev
-> framework = arduino
-> build_flags =
->     -DPROTOCORE_ENABLE_PROVISIONING=1
->     -DPROTOCORE_ENABLE_WEBSOCKET=0
->     -DMAX_CONNS=6
-> ```
 
-Any feature flag set to `0` strips the corresponding code and its includes from the build entirely.
+PlatformIO (and a standard Arduino IDE build) does the compile of the source files of the library (`.c`) separately
+from your sketch (`.ino` / `.cpp`). Thus a `#define` macro in your sketch files does **not go** to the
+objects of the library.
+
+Do not put a configuration or feature macro such as `#define PROTOCORE_ENABLE_PROVISIONING 1` in your
+`.ino` sketch file before the `#include`. That gives a mismatch of configuration, linker errors (for
+example undefined symbols), or behavior that is not stable at run time.
+
+To turn a feature on or off, or to change a configuration constant, you **must** give it as a compiler
+build flag. For example, in PlatformIO, define each one in `platformio.ini` under `build_flags`:
+>
+```ini
+[env:esp32dev]
+platform = espressif32
+board = esp32dev
+framework = arduino
+build_flags =
+    -DPROTOCORE_ENABLE_PROVISIONING=1
+    -DPROTOCORE_ENABLE_WEBSOCKET=0
+    -DMAX_CONNS=6
+```
+
+A feature flag set to `0` removes the matching code and its includes from the build completely.
 
 ### Feature Flags
 
-The complete set of `PROTOCORE_ENABLE_*` flags and their defaults, scraped from
-`src/protocore_config.h` by `tools/ci_tooling/generate/gen_readme_sections.py` (see
-[FEATURES.md](FEATURES.md) for the full description of each):
+The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
+`tools/ci_tooling/generate/gen_readme_sections.py` reads them from `src/protocore_config.h`. See
+[FEATURES.md](FEATURES.md) for the full description of each:
 
 <details>
 <summary><b>All feature flags and their defaults</b></summary>
@@ -2287,20 +2322,21 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their defaults, scraped from
 
 </details>
 
-Illegal combinations (e.g. `MAX_WS_CONNS + MAX_SSE_CONNS > MAX_CONNS`) produce `#error` messages at compile time with a descriptive reason string.
+An illegal combination (for example `MAX_WS_CONNS + MAX_SSE_CONNS > MAX_CONNS`) gives an `#error` message
+at compile time, with a reason string that tells the problem.
 
 ## Configuration Overrides
 
-All constants can be overridden using compiler build flags (e.g. `-DMAX_CONNS=6`). Default limits and sizes reside in [protocore_config.h](@ref protocore_config.h).
+You can change each constant with a compiler build flag (for example `-DMAX_CONNS=6`). The default limits
+and sizes are in [protocore_config.h](@ref protocore_config.h).
 
 <details>
 <summary><b>Expand Configuration constants and options</b></summary>
 
-The full list of tunable `#define` constants and their defaults, scraped from
-`src/protocore_config.h` and `src/config/memory_sizing/buffer_sizing.h` by
-`tools/ci_tooling/generate/gen_readme_sections.py`. Override any
-with a build flag (e.g. `-DMAX_CONNS=6`); illegal combinations are caught by `#error`
-guards at compile time.
+The full list of the `#define` constants that you can set, and their default values.
+`tools/ci_tooling/generate/gen_readme_sections.py` reads them from `src/protocore_config.h` and
+`src/config/memory_sizing/buffer_sizing.h`. You can change each one with a build flag (for example
+`-DMAX_CONNS=6`). At compile time, `#error` guards stop each illegal combination.
 
 <!-- BEGIN GENERATED CONFIG-OVERRIDES (tools/ci_tooling/generate/gen_readme_sections.py) -->
 
@@ -2316,24 +2352,24 @@ guards at compile time.
 | `DIGEST_AUTH_HDR_MAX` | `384` | Capacity for the full `Authorization` header value (Digest auth). |
 | `EXTRA_HDR_BUF_SIZE` | `256` | Per-connection buffer for app-supplied custom response headers and cookies. |
 | `FILE_CHUNK_SIZE` | `1024` | Bytes read from the filesystem and passed to tcp_write() per loop(). |
-| `JSON_MAX_DEPTH` | `8` | Maximum object/array nesting depth for the JsonWriter (see json.h). |
+| `JSON_MAX_DEPTH` | `8` | Maximum object/array depth for the JsonWriter (see json.h). |
 | `MAX_AUTH_LEN` | `32` | Maximum username or password length for HTTP Basic Authentication. |
 | `MAX_BOUNDARY_LEN` | `72` | Maximum MIME boundary length (RFC 2046 allows up to 70 characters). |
-| `MAX_CONNS` | `8` | Maximum simultaneous TCP connections (fixed static pool; ~3.95 KB of internal RAM per slot). |
+| `MAX_CONNS` | `8` | Maximum simultaneous TCP connections (fixed static pool; ~3.95 KB of internal RAM for each connection). |
 | `MAX_HEADERS` | `8` | Maximum HTTP headers stored per request. |
 | `MAX_KEY_LEN` | `32` | Maximum header field-name length (e.g. |
 | `MAX_LISTENERS` | `3` | Maximum number of simultaneously active listener ports. |
 | `MAX_MIDDLEWARE` | `4` | Maximum globally-registered middleware functions. |
 | `MAX_MULTIPART_PARTS` | `4` | Maximum simultaneously parsed multipart parts per request. |
-| `MAX_PATH_LEN` | `64` | Maximum URL path length (including leading `/`). |
+| `MAX_PATH_LEN` | `64` | Maximum URL path length, with the leading `/`. |
 | `MAX_PATH_PARAMS` | `4` | Maximum number of `:name` path parameters captured per route match. |
-| `MAX_QUERY_LEN` | `128` | Maximum raw query-string length (everything after `?`). |
-| `MAX_QUERY_PARAMS` | `8` | Maximum number of parsed query-string parameters. |
+| `MAX_QUERY_LEN` | `128` | Maximum raw length of the query (all text after `?`). |
+| `MAX_QUERY_PARAMS` | `8` | Maximum number of parsed query parameters. |
 | `MAX_ROUTES` | `16` | Maximum simultaneously registered routes. |
 | `MAX_SSE_CONNS` | `2` | Maximum simultaneous SSE connections. |
 | `MAX_SSH_CONNS` | `1` | Maximum simultaneous SSH connections. |
 | `MAX_TELNET_CONNS` | `2` | Maximum simultaneous Telnet connections. |
-| `MAX_TLS_CONNS` | `1` | Maximum simultaneous TLS connections (each holds mbedTLS record buffers). |
+| `MAX_TLS_CONNS` | `1` | The maximum number of TLS connections at the same time. |
 | `MAX_VAL_LEN` | `48` | Maximum header field-value length. |
 | `MAX_WS_CONNS` | `2` | Maximum simultaneous WebSocket connections. |
 | `PROTOCORE_ACCEPT_THROTTLE_MAX` | `20` | Max accepted connections per throttle window (see PROTOCORE_ENABLE_ACCEPT_THROTTLE). |
@@ -2343,23 +2379,23 @@ guards at compile time.
 | `PROTOCORE_AUTH_LOCKOUT_BASE_MS` | `1000` | First lockout duration in ms; doubles on each further failure. |
 | `PROTOCORE_AUTH_LOCKOUT_MAX_MS` | `300000` | Maximum lockout duration in ms (the exponential backoff cap). |
 | `PROTOCORE_AUTH_LOCKOUT_SLOTS` | `16` | Number of source IPs the auth lockout tracks (BSS bucket table). |
-| `PROTOCORE_AUTH_LOCKOUT_THRESHOLD` | `5` | Consecutive failed auths from one IP before it is locked out. |
+| `PROTOCORE_AUTH_LOCKOUT_THRESHOLD` | `5` | Consecutive failed auths from one IP before the server locks it out. |
 | `PROTOCORE_BASE64_SWAR` | `1` | Use the SWAR base64 decoder (classify 4 characters per 32-bit word). |
-| `PROTOCORE_BRIDGE_MAX_DRAIN` | `8` | Chunks a STREAM target moves per poll before yielding, bounding the UART drain loop. |
+| `PROTOCORE_BRIDGE_MAX_DRAIN` | `8` | Chunks that a STREAM target moves on each poll before it yields. |
 | `PROTOCORE_BRIDGE_MAX_RULES` | `8` | Max concurrent address:port -> bus rules (server/net/iface_bridge). |
 | `PROTOCORE_BRIDGE_STREAM_CHUNK` | `256` | STREAM (UART) pipe chunk size (bytes) for server/net/iface_bridge - one socket<->UART hop. |
 | `PROTOCORE_BRIDGE_TXN_MAX` | `256` | Max write / read payload (bytes) per TRANSACTION frame (server/net/iface_bridge). |
 | `PROTOCORE_BRIDGE_UART_TXN_MS` | `50` | UART TRANSACTION read window (ms): how long a write-then-read waits for the read_len reply. |
 | `PROTOCORE_CLIENT_RX_BUF` | `8192` | Per-connection wire receive ring size (bytes). |
-| `PROTOCORE_CLOSING_TIMEOUT_MS` | `2000` | Upper bound (ms) a slot may dwell in CONN_CLOSING after a graceful close before the idle sweep force-aborts it. |
+| `PROTOCORE_CLOSING_TIMEOUT_MS` | `2000` | Upper bound (ms) for a connection in CONN_CLOSING after a graceful close, before the idle sweep aborts it. |
 | `PROTOCORE_COAPS_SERVER_BORROW` | `34816u` |  |
 | `PROTOCORE_COAP_BLOCK1_MAX` | `1024` | Reassembly buffer for a block-wise (Block1) request upload, in bytes. |
 | `PROTOCORE_COAP_BLOCK_SZX_MAX` | `6` | Largest block-size exponent (SZX) the server will use: block size = 2^(SZX+4) bytes, SZX 0..6 (16..1024). |
 | `PROTOCORE_COAP_DEDUP_ENTRIES` | `4` | CoAP message de-duplication cache size (RFC 7252 sec 4.5). |
-| `PROTOCORE_COAP_DEDUP_LIFETIME_MS` | `247000u` | How long (ms) a dedup entry stays fresh - RFC 7252 EXCHANGE_LIFETIME (~247 s) by default, past which a repeat Message-ID is treated as a new exchange. |
-| `PROTOCORE_COAP_DEDUP_RESP_MAX` | `256` | Largest cached response the dedup cache retains per entry; a bigger response is not cached (a retransmission re-processes it, fine for the idempotent GET whose block-wise reply exceeds this). |
-| `PROTOCORE_COAP_MAX_OBSERVERS` | `4` | Maximum simultaneous CoAP observers (one slot per observed resource per client). |
-| `PROTOCORE_COAP_MAX_PATH` | `64` | Maximum reconstructed Uri-Path length, including separators and the leading '/'. |
+| `PROTOCORE_COAP_DEDUP_LIFETIME_MS` | `247000u` | How long (ms) a dedup entry stays fresh, by default RFC 7252 EXCHANGE_LIFETIME (~247 s). |
+| `PROTOCORE_COAP_DEDUP_RESP_MAX` | `256` | Largest response that the dedup cache keeps for each entry. |
+| `PROTOCORE_COAP_MAX_OBSERVERS` | `4` | Maximum simultaneous CoAP observers (one entry for each observed resource of each client). |
+| `PROTOCORE_COAP_MAX_PATH` | `64` | Maximum length of the reconstructed Uri-Path, with the separators and the leading '/'. |
 | `PROTOCORE_COAP_MAX_PAYLOAD` | `256` | Maximum CoAP request/response payload in bytes. |
 | `PROTOCORE_COAP_MAX_QUERY` | `64` | Maximum reconstructed Uri-Query length (segments joined by '&'). |
 | `PROTOCORE_COAP_MAX_RESOURCES` | `8` | Maximum registered CoAP resources (the server's fixed routing table). |
@@ -2369,16 +2405,16 @@ guards at compile time.
 | `PROTOCORE_CONFIG_VAL_MAX` | `2048` | Max value bytes per entry in the host (test) config backend. |
 | `PROTOCORE_DASHBOARD_JSON_BUF` | `1024` | Stack buffer for the dashboard layout / values JSON (bytes). |
 | `PROTOCORE_DASHBOARD_MAX_WIDGETS` | `16` | Maximum widgets in the dashboard table (BSS value array). |
-| `PROTOCORE_DAV_MAX_DEPTH` | `8` | Deepest tree a WebDAV DELETE / COPY walks before refusing (see PROTOCORE_ENABLE_WEBDAV). |
+| `PROTOCORE_DAV_MAX_DEPTH` | `8` | Deepest tree that a WebDAV DELETE / COPY walks before it refuses (see PROTOCORE_ENABLE_WEBDAV). |
 | `PROTOCORE_DEBUG_CHECKS` | `0` | Compile the library's internal debug checks (default 0 = off). |
 | `PROTOCORE_DEFER_QUEUE_DEPTH` | `8` | Depth of each worker's deferred-callback queue. |
-| `PROTOCORE_DELIVERY_MANIFEST_BUF` | `512` | Buffer the precache manifest JSON is built into. |
+| `PROTOCORE_DELIVERY_MANIFEST_BUF` | `512` | Buffer for the build of the precache manifest JSON. |
 | `PROTOCORE_DELIVERY_PRECACHE_MAX` | `16` | Most asset paths a service-worker precache manifest may list. |
-| `PROTOCORE_DMA_BUF_SIZE` | `256` | Bytes per DMA transfer buffer (RX is double-buffered at this size). |
+| `PROTOCORE_DMA_BUF_SIZE` | `256` | Bytes in each DMA transfer buffer. |
 | `PROTOCORE_DMA_CHANNELS` | `2` | Number of DMA channels (static-allocated; each is one peripheral link). |
 | `PROTOCORE_DNC_LEADER_LEN` | `32` | Default leader/trailer runout length for the DNC encoder. |
 | `PROTOCORE_DNC_LINE_MAX` | `128` | Largest G-code block (one line) the DNC decoder reassembles. |
-| `PROTOCORE_DNC_XOFF_MAX_POLLS` | `200000` | Safety cap on how many times the DNC stream engine polls the reverse channel while paused by an XOFF, before giving up with an I/O error. |
+| `PROTOCORE_DNC_XOFF_MAX_POLLS` | `200000` | Safety cap on the polls of the reverse channel while an XOFF pauses the DNC stream engine. |
 | `PROTOCORE_DNS_CLIENT_PORT` | `1153` | Local UDP port the portable resolver asks from and hears the answer on. |
 | `PROTOCORE_DNS_NAME_MAX` | `128` | Max length of a queried/stored DNS name (bytes, incl NUL). |
 | `PROTOCORE_DNS_SERVER_MAX_RECORDS` | `8` | Max A records in the DNS server's fixed table. |
@@ -2393,7 +2429,7 @@ guards at compile time.
 | `PROTOCORE_ENFORCE_HOST_HEADER` | `1` | Enforce the RFC 7230 §5.4 Host-header requirement (default on). |
 | `PROTOCORE_ENOCEAN_MAX_DATA` | `512` | Reject an ESP3 telegram whose declared data length exceeds this (framing sanity). |
 | `PROTOCORE_ETH_W5500` | `0` |  |
-| `PROTOCORE_EXC_COREDUMP_CHUNK` | `512` | Chunk the core-dump image is streamed out of flash in. |
+| `PROTOCORE_EXC_COREDUMP_CHUNK` | `512` | Chunk size of the core-dump stream out of flash. |
 | `PROTOCORE_FAILSAFE_BORROW` | `256u` |  |
 | `PROTOCORE_FAILSAFE_MAX_LIFELINES` | `8` | Max monitored lifelines in the fail-safe registry (static, zero-heap). |
 | `PROTOCORE_FDC2214_I2C_ADDR` | `0x2A` | I2C address of the FDC2214, set by the ADDR pin: 0x2A when it is low, 0x2B when it is high. |
@@ -2407,7 +2443,7 @@ guards at compile time.
 | `PROTOCORE_FTP_SESSION_BORROW` | `1536u` |  |
 | `PROTOCORE_FTP_TIMEOUT_MS` | `8000` | Per-step timeout for the FTP session driver: connect, and each control reply. |
 | `PROTOCORE_FWD_ACL_PATLEN` | `4` | Bytes an ACL entry can match (its pattern / mask length). |
-| `PROTOCORE_FWD_INSPECT` | `0` | Build-time toggle for the forwarding-path inspection hook (default off, for cost + privacy). |
+| `PROTOCORE_FWD_INSPECT` | `0` | Build-time toggle for the inspection hook of the forward path (default off, for cost + privacy). |
 | `PROTOCORE_FWD_MAX_ACL` | `8` | Max ingress access-control entries (byte-pattern permit/deny; static). |
 | `PROTOCORE_FWD_MAX_ROUTES` | `8` | Max policy routes (byte-pattern -> egress interface; static). |
 | `PROTOCORE_FWD_MAX_RULES` | `8` | Max forwarding rules (src -> dst allow/deny + rate cap; static-allocated). |
@@ -2421,7 +2457,7 @@ guards at compile time.
 | `PROTOCORE_GW_MAX_PORTS` | `4` | Max southbound gateway ports (radios / buses; static-allocated). |
 | `PROTOCORE_H2_HDR_BLOCK` | `4096` | Header-block reassembly buffer for HTTP/2 requests that span HEADERS + CONTINUATION frames (a single END_HEADERS frame decodes in place and needs no copy). |
 | `PROTOCORE_H2_MAX_CONTINUATION` | `8` | CONTINUATION frames one header block may span (RFC 9113 sec 6.10). |
-| `PROTOCORE_H2_MAX_FRAME` | `16384` | Largest HTTP/2 frame we accept, in bytes (advertised as SETTINGS_MAX_FRAME_SIZE). |
+| `PROTOCORE_H2_MAX_FRAME` | `16384` | Largest HTTP/2 frame that the server accepts, in bytes (advertised as SETTINGS_MAX_FRAME_SIZE). |
 | `PROTOCORE_H2_MAX_STREAMS` | `8` | Max concurrent HTTP/2 streams per connection (advertised as MAX_CONCURRENT_STREAMS). |
 | `PROTOCORE_H2_POOL_IN_PSRAM` | `0` | Place the HTTP/2 connection-engine pool in external PSRAM (ESP32). |
 | `PROTOCORE_H3_CRYPTO_BUF` | `2048` | Maximum bytes of one QUIC/TLS handshake CRYPTO flight (RFC 9001). |
@@ -2429,7 +2465,7 @@ guards at compile time.
 | `PROTOCORE_H3_QPACK_BLOCK` | `256` |  |
 | `PROTOCORE_H3_QPACK_SCRATCH` | `512` |  |
 | `PROTOCORE_HMMD_BAUD` | `115200` | HMMD UART baud rate (the module's factory default is 115200). |
-| `PROTOCORE_HMMD_UART` | `2` | UART unit the HMMD is wired to. |
+| `PROTOCORE_HMMD_UART` | `2` | UART unit of the HMMD wires. |
 | `PROTOCORE_HOTSWAP_FAIL_THRESHOLD` | `3` | Consecutive I/O failures that declare a removable volume gone. |
 | `PROTOCORE_HOTSWAP_PROBE_MS` | `2000` | Minimum gap between remount attempts while a volume is absent or faulted (ms). |
 | `PROTOCORE_HPACK_MAX_ENTRIES` | `128` | Max HPACK dynamic-table entries (>= PROTOCORE_HPACK_TABLE_BYTES / 32, the min entry size). |
@@ -2446,13 +2482,13 @@ guards at compile time.
 | `PROTOCORE_INA219_SHUNT_MOHM` | `100` | Default INA219 shunt resistance in milliohms (calibration input). |
 | `PROTOCORE_IP_ALLOWLIST_SLOTS` | `8` | Number of CIDR rules the source-IP allowlist can hold (BSS table). |
 | `PROTOCORE_JWT_MAX_LEN` | `512` | Maximum accepted JWT length in bytes (header.payload.signature). |
-| `PROTOCORE_KEEPALIVE_MAX_REQUESTS` | `100` | Maximum requests served on one keep-alive connection before it is closed. |
+| `PROTOCORE_KEEPALIVE_MAX_REQUESTS` | `100` | Maximum requests on one keep-alive connection, before the server closes it. |
 | `PROTOCORE_LD2410_BAUD` | `256000` | LD2410 UART baud rate (the module's fixed factory default is 256000). |
-| `PROTOCORE_LD2410_UART` | `2` | UART unit the LD2410 is wired to. |
+| `PROTOCORE_LD2410_UART` | `2` | UART unit of the LD2410 wires. |
 | `PROTOCORE_LDC1614_I2C_ADDR` | `0x2A` | I2C address of the LDC1614, set by the ADDR pin: 0x2A when it is low, 0x2B when it is high. |
 | `PROTOCORE_LOGBUF_BORROW` | `3584u` |  |
 | `PROTOCORE_LOG_LINES` | `32` | Number of log lines retained in the ring. |
-| `PROTOCORE_LOG_LINE_LEN` | `96` | Maximum length of one stored log line (bytes, including null). |
+| `PROTOCORE_LOG_LINE_LEN` | `96` | Maximum length of one stored log line (bytes, with the null). |
 | `PROTOCORE_LORA_MAX_PAYLOAD` | `251` | Max LoRa payload bytes (SX127x FIFO is 256; RadioHead uses 251 + 4 header). |
 | `PROTOCORE_LWM2M_TLV_BORROW` | `128u` |  |
 | `PROTOCORE_MAX_UDP_LISTENERS` | `2` | Maximum simultaneously bound UDP ports (transport-layer UDP service). |
@@ -2470,14 +2506,14 @@ guards at compile time.
 | `PROTOCORE_MPR121_RELEASE_THRESHOLD` | `6` | MPR121 per-electrode release threshold (delta counts; should be below the touch threshold). |
 | `PROTOCORE_MPR121_TOUCH_THRESHOLD` | `12` | MPR121 per-electrode touch threshold (delta counts from baseline; NXP AN3944 suggests ~4..12). |
 | `PROTOCORE_MQTT_BORROW` | `512u` |  |
-| `PROTOCORE_MQTT_BUF_SIZE` | `1024` | MQTT packet buffer size in bytes (bounds one outgoing/incoming packet). |
-| `PROTOCORE_MQTT_CONNECT_MS` | `8000` | What the whole MQTT connect is given, in milliseconds. |
-| `PROTOCORE_MQTT_CT_BUF_SIZE` | `4096` | Ciphertext receive-ring size for MQTTS (draining ring; must exceed one TCP_MSS). |
+| `PROTOCORE_MQTT_BUF_SIZE` | `1024` | MQTT packet buffer size in bytes (bounds one outbound or inbound packet). |
+| `PROTOCORE_MQTT_CONNECT_MS` | `8000` | The time for the whole MQTT connect, in milliseconds. |
+| `PROTOCORE_MQTT_CT_BUF_SIZE` | `4096` | Ciphertext receive ring size for MQTTS. |
 | `PROTOCORE_MQTT_KEEPALIVE_S` | `30` | Default MQTT keep-alive interval in seconds (PINGREQ cadence / CONNECT field). |
-| `PROTOCORE_MQTT_MAX_INFLIGHT` | `4` | Outbound QoS 1/2 in-flight slots (unacknowledged exchanges awaiting their acknowledgement). |
-| `PROTOCORE_MQTT_MAX_TOPIC` | `128` | Maximum inbound MQTT topic length (including NUL) delivered to the callback. |
+| `PROTOCORE_MQTT_MAX_INFLIGHT` | `4` | Outbound QoS 1/2 in-flight entries: exchanges that wait for their acknowledgement. |
+| `PROTOCORE_MQTT_MAX_TOPIC` | `128` | Maximum inbound MQTT topic length (with the NUL) for the callback. |
 | `PROTOCORE_MQTT_RETRANSMIT_MS` | `5000` | Retransmit timeout (ms) for an unacknowledged in-flight QoS 1/2 message. |
-| `PROTOCORE_MQTT_RX_QOS2_SLOTS` | `8` | Inbound QoS 2 packet-id de-duplication ring depth (PUBREC-acknowledged, awaiting PUBREL). |
+| `PROTOCORE_MQTT_RX_QOS2_SLOTS` | `8` | Inbound QoS 2 packet-id de-duplication ring depth: PUBREC sent, and the wait for PUBREL. |
 | `PROTOCORE_MTLS_SUBJECT_MAX` | `128` | Maximum length of a verified mTLS peer subject DN string (incl. |
 | `PROTOCORE_NRF24_PAYLOAD` | `32` | nRF24 fixed payload width in bytes (1..32; the chip's static payload size). |
 | `PROTOCORE_NTP_CLIENT_PORT` | `1123` | Local UDP port the portable SNTP client asks from. |
@@ -2501,17 +2537,17 @@ guards at compile time.
 | `PROTOCORE_PHY_MAX_IFACES` | `4` | Interfaces layer 1 can carry: wifi station and softAP, ethernet, a bridged bus, a radio. |
 | `PROTOCORE_PLAINTEXT_SCRATCH` | `10240` |  |
 | `PROTOCORE_PN532_MAX_DATA` | `254` | Reject a PN532 normal frame whose declared length exceeds this (framing sanity). |
-| `PROTOCORE_POWER_BUSY_PCT` | `40` | Load percentage at/above which the ceiling clock is used. |
+| `PROTOCORE_POWER_BUSY_PCT` | `40` | Load percentage at/above which the governor uses the ceiling clock. |
 | `PROTOCORE_POWER_MGMT_BORROW` | `8u` |  |
 | `PROTOCORE_POWER_MHZ_MAX` | `240` | CPU clock (MHz) when there is work to do. |
-| `PROTOCORE_POWER_MHZ_MIN` | `80` | CPU clock (MHz) when idle, thermally throttled, or recovering from a brownout. |
-| `PROTOCORE_POWER_RECOVER_MS` | `10000` | How long (ms) to hold the floor clock after a brownout reset before ramping back up. |
-| `PROTOCORE_POWER_TEMP_COOL_C` | `70` | Die temperature (C) at/below which the throttle is released. |
-| `PROTOCORE_POWER_TEMP_HOT_C` | `80` | Die temperature (C) at/above which the clock is throttled. |
+| `PROTOCORE_POWER_MHZ_MIN` | `80` | CPU clock (MHz) when idle, under a thermal throttle, or in recovery from a brownout. |
+| `PROTOCORE_POWER_RECOVER_MS` | `10000` | How long (ms) to keep the floor clock after a brownout reset, before the clock goes back up. |
+| `PROTOCORE_POWER_TEMP_COOL_C` | `70` | Die temperature (C) at/below which the governor releases the throttle. |
+| `PROTOCORE_POWER_TEMP_HOT_C` | `80` | Die temperature (C) at/above which the governor throttles the clock. |
 | `PROTOCORE_PQ_DEPTH` | `16` | Capacity of the preempting queue in items (static-allocated). |
-| `PROTOCORE_PQ_INTERNAL_PRIORITY` | `8` | Base FreeRTOS priority for the internal preempting lanes (DMA / forwarding / device access). |
+| `PROTOCORE_PQ_INTERNAL_PRIORITY` | `8` | Base FreeRTOS priority for the internal preempt lanes (DMA / forward / device access). |
 | `PROTOCORE_PQ_ITEM_SIZE` | `32` | Bytes per preempting-queue item (the posted item must fit). |
-| `PROTOCORE_PQ_STACK` | `4096` | Stack (bytes) for each preempting-queue processing task (ESP32). |
+| `PROTOCORE_PQ_STACK` | `4096` | Stack (bytes) for each task of the preempt queue (ESP32). |
 | `PROTOCORE_PROTOBUF_BORROW` | `512u` |  |
 | `PROTOCORE_QUIC_INGEST_RING` | `8` | Datagrams buffered from the lwIP thread until the server poll drains them. |
 | `PROTOCORE_QUIC_MAX_CONNS` | `2` | Simultaneous HTTP/3 connections. |
@@ -2519,21 +2555,21 @@ guards at compile time.
 | `PROTOCORE_RADIO_MAX_TX_DBM` | `0` | Max TX power cap in dBm (2..20); 0 = leave the platform default. |
 | `PROTOCORE_RADIO_WIFI_PS` | `0` | WiFi modem-sleep mode: 0 = none (max perf), 1 = min modem, 2 = max modem. |
 | `PROTOCORE_RCWL0516_BORROW` | `32u` |  |
-| `PROTOCORE_RELAY_BUF` | `2048` | Per-direction relay buffer size (bytes) for server/net/relay. |
-| `PROTOCORE_RELAY_CONNECT_MS` | `5000` | Blocking connect timeout (ms) when the relay listener dials the origin on a new inbound. |
-| `PROTOCORE_RELAY_DRAIN_MAX` | `8` | Max protocore_relay_step passes per poll for the relay listener. |
+| `PROTOCORE_RELAY_BUF` | `2048` | Per-direction buffer size (bytes) of the port forward in `server/net/relay`. |
+| `PROTOCORE_RELAY_CONNECT_MS` | `5000` | Connect timeout (ms) of the blocking dial to the origin, when the forward listener gets a new inbound. |
+| `PROTOCORE_RELAY_DRAIN_MAX` | `8` | Max protocore_relay_step passes on each poll of the forward listener. |
 | `PROTOCORE_RELAY_HOST_MAX` | `64` | Max origin hostname length (bytes, incl. |
-| `PROTOCORE_RELAY_MAX_CONNS` | `4` | Max concurrent relayed connections (bridge table size) for the relay listener. |
-| `PROTOCORE_RELAY_MAX_PUBLISH` | `4` | Max published relay ports (bind table size) for the relay listener. |
+| `PROTOCORE_RELAY_MAX_CONNS` | `4` | Max concurrent forward connections (bridge table size) of the forward listener. |
+| `PROTOCORE_RELAY_MAX_PUBLISH` | `4` | Max published forward ports (bind table size) of the forward listener. |
 | `PROTOCORE_REQUEST_TIMEOUT_MS` | `10000` | Request-header read deadline in milliseconds (slow-loris defense). |
 | `PROTOCORE_ROBOTICS_AXES` | `6` | Number of Axes the robotics MotionDevice exposes (default 6; must fit PROTOCORE_OPCUA_REF_MAX). |
 | `PROTOCORE_ROBOTICS_NS` | `1` | NamespaceIndex the robotics MotionDeviceSystem nodes live at (default 1). |
-| `PROTOCORE_RTC_I2C_ADDR` | `0x68` | I2C address of the RTC (DS1307/DS3231 are fixed at 0x68). |
+| `PROTOCORE_RTC_I2C_ADDR` | `0x68` | I2C address of the RTC (the DS1307/DS3231 address is always 0x68). |
 | `PROTOCORE_SCPI_ERR_QUEUE` | `8` | SCPI error/event queue depth (entries). |
 | `PROTOCORE_SEN0192_ACTIVE_HIGH` | `1` | SEN0192 OUT polarity: 1 = the OUT line reads HIGH on motion, 0 = active-LOW. |
 | `PROTOCORE_SEN0192_BORROW` | `32u` |  |
-| `PROTOCORE_SEN0192_HOLD_MS` | `2000` | Presence is held this many ms after the last active (motion) sample before it clears. |
-| `PROTOCORE_SEN0192_PIN` | `4` | GPIO the SEN0192 OUT line is wired to. |
+| `PROTOCORE_SEN0192_HOLD_MS` | `2000` | Presence stays on for this many ms after the last active (motion) sample, and then clears. |
+| `PROTOCORE_SEN0192_PIN` | `4` | GPIO of the SEN0192 OUT line. |
 | `PROTOCORE_SFTP_MAX_HANDLES` | `4` | Max concurrent open SFTP handles (files + dirs) per SSH connection. |
 | `PROTOCORE_SFTP_MAX_READ` | `1024` | Largest PROTOCORE_SSH_FXP_DATA payload returned for one READ (a short read - the client re-requests). |
 | `PROTOCORE_SFTP_PKT_BUF` | `2048` | SFTP packet-assembly buffer per SFTP channel (bytes); bounds one non-streamed request/response. |
@@ -2542,13 +2578,13 @@ guards at compile time.
 | `PROTOCORE_SIGNALING_BORROW` | `64u` |  |
 | `PROTOCORE_SIMATIC_BLOCK_MAX` | `256` | 3964R block-body buffer size (built/received bytes: DLE-stuffed payload + DLE ETX + BCC). |
 | `PROTOCORE_SIMATIC_QVZ_MS` | `2000` | 3964R QVZ (Quittungsverzugszeit): handshake acknowledge-delay timeout, ms. |
-| `PROTOCORE_SIMATIC_ZVZ_MS` | `220` | 3964R ZVZ (Zeichenverzugszeit): inter-character timeout while receiving a block, ms. |
+| `PROTOCORE_SIMATIC_ZVZ_MS` | `220` | 3964R ZVZ (Zeichenverzugszeit): inter-character timeout in the receipt of a block, ms. |
 | `PROTOCORE_SMB_BUF` | `1024` | SMB2 client work-buffer size (bytes) for smb_client's request/response framing. |
 | `PROTOCORE_SMTP_BORROW` | `3584u` |  |
-| `PROTOCORE_SMTP_CT_BUF_SIZE` | `4096` | Ciphertext receive-ring size for SMTPS, bytes (only used when the message is TLS). |
+| `PROTOCORE_SMTP_CT_BUF_SIZE` | `4096` | Ciphertext receive ring size for SMTPS, in bytes, only for a TLS message. |
 | `PROTOCORE_SMTP_LINE_MAX` | `256` | Max length of one SMTP command / address line (bytes, incl. |
 | `PROTOCORE_SMTP_MSG_MAX` | `2048` | Max size of the assembled DATA payload (headers + dot-stuffed body), bytes. |
-| `PROTOCORE_SMTP_REPLY_MAX` | `512` | Max size of one (possibly multi-line) server reply held while parsing, bytes. |
+| `PROTOCORE_SMTP_REPLY_MAX` | `512` | Max size of one server reply, which can have more than one line, during the parse, in bytes. |
 | `PROTOCORE_SMTP_TIMEOUT_MS` | `10000` | SMTP connect / per-reply timeout in milliseconds. |
 | `PROTOCORE_SNMP_AGENT_BORROW` | `13312u` |  |
 | `PROTOCORE_SNMP_NOTIFY_BORROW` | `1536u` |  |
@@ -2562,17 +2598,17 @@ guards at compile time.
 | `PROTOCORE_SSH_COMP_SLOT_BYTES` | `81000u` | One SSH connection's zlib@openssh.com compressor: both streams and their windows. |
 | `PROTOCORE_SSH_FWD_CHUNK` | `1024` | Max bytes moved per forward channel per poll, target -> client (<= SSH_PKT_BUF_SIZE). |
 | `PROTOCORE_SSH_FWD_CONNECT_MS` | `3000` | Blocking connect timeout (ms) when opening a forward target. |
-| `PROTOCORE_SSH_FWD_HOST_MAX` | `64` | Maximum forward target hostname length including null terminator. |
+| `PROTOCORE_SSH_FWD_HOST_MAX` | `64` | Maximum forward target hostname length, with the null terminator. |
 | `PROTOCORE_SSH_FWD_MAX` | `2` | Maximum concurrent forwarded TCP connections (must be <= PROTOCORE_CLIENT_CONNS). |
 | `PROTOCORE_SSH_PORT_FORWARD` | `0` | SSH TCP port forwarding (`direct-tcpip`, i.e. |
 | `PROTOCORE_SSH_PTY_TERM_MAX` | `24` | Max stored TERM value from a pty-req (RFC 4254 sec 6.2). |
 | `PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS` | `60000u` |  |
 | `PROTOCORE_SSH_RFWD_BRIDGE_MAX` | `2` | Maximum concurrent bridged connections across all remote forwards. |
 | `PROTOCORE_SSH_RFWD_MAX` | `1` | Maximum concurrent remote-forward listeners (`ssh -R` / `tcpip-forward`). |
-| `PROTOCORE_SSH_SLOT_BYTES` | `20096u` | One connection's whole span: the wire, the session, the exchange, the packet and the rx regions end to end, which ssh.c hands out one slot at a time. |
-| `PROTOCORE_SSH_ZLIB_ACK_DRAM` | `0` | Acknowledge placing the SSH compressor in internal DRAM (no PSRAM). |
+| `PROTOCORE_SSH_SLOT_BYTES` | `20096u` | The whole span of one connection: the wire, the session, the exchange, the packet and the rx regions, end to end. |
+| `PROTOCORE_SSH_ZLIB_ACK_DRAM` | `0` | Acknowledge that the SSH compressor is in internal DRAM (no PSRAM). |
 | `PROTOCORE_SSH_ZLIB_IN_PSRAM` | `0` | Place the per-connection SSH compression state in external PSRAM (ESP32). |
-| `PROTOCORE_SSH_ZLIB_MAX_IN` | `2048` | Largest uncompressed payload the s2c compressor accepts in one call (bytes). |
+| `PROTOCORE_SSH_ZLIB_MAX_IN` | `2048` | Largest uncompressed payload that the s2c compressor accepts in one call (bytes). |
 | `PROTOCORE_SSH_ZLIB_WINDOW` | `8192` | SSH s2c DEFLATE sliding-window size in bytes (max back-reference distance). |
 | `PROTOCORE_STACK_NET_ARP_RETRY_MS` | `1000u` | The milliseconds between two ARP requests of one active open. |
 | `PROTOCORE_STACK_NET_ARP_WAIT_MS` | `3000u` | The milliseconds that an active open waits for the ARP row of its next hop. |
@@ -2590,24 +2626,25 @@ guards at compile time.
 | `PROTOCORE_STATSD_BORROW` | `512u` |  |
 | `PROTOCORE_STATSD_LINE_MAX` | `256` | Stack buffer for one StatsD line (bytes; caps metric name + value + tags). |
 | `PROTOCORE_STATSD_PORT` | `8125` | Default StatsD collector UDP port (StatsD/Graphite standard). |
-| `PROTOCORE_STOMP_MAX_HEADERS` | `16` | Max header lines parsed per STOMP frame (extras beyond this are ignored). |
+| `PROTOCORE_STOMP_MAX_HEADERS` | `16` | Max header lines parsed for each STOMP frame. |
 | `PROTOCORE_SYSLOG_BORROW` | `512u` |  |
 | `PROTOCORE_SYSLOG_DEFAULT_PORT` | `514` | Default syslog collector UDP port (RFC 5426 well-known 514; overridable at runtime via Syslog.collector.port + Syslog.init and here for a non-standard collector). |
-| `PROTOCORE_SYSLOG_FIELD_MAX` | `32` | Maximum syslog HOSTNAME / APP-NAME field length (including NUL). |
+| `PROTOCORE_SYSLOG_FIELD_MAX` | `32` | Maximum syslog HOSTNAME / APP-NAME field length (with the NUL). |
 | `PROTOCORE_SYSLOG_MSG_MAX` | `256` | Maximum formatted syslog datagram length in bytes (RFC 5424 line). |
 | `PROTOCORE_TCP_NODELAY` | `1` | Disable Nagle's algorithm (set TCP_NODELAY) on every accepted connection. |
 | `PROTOCORE_TC_MAX_WINDOW_SAMPLES` | `4096` | Max samples a window may hold (pretrigger_samples + posttrigger_samples), static-allocated. |
 | `PROTOCORE_THEMES_INCLUDE_TRADEMARKED` | `1` | Include the trademark-named themes in the embedded set (default on / open-source). |
 | `PROTOCORE_THREAD_MAX_DATA` | `256` | Max spinel payload bytes carried in one HDLC-lite frame. |
 | `PROTOCORE_TIME_SOURCE_MAX` | `4` | Maximum registered time sources. |
-| `PROTOCORE_TLS_ACK_MULTI_CONN_DRAM` | `0` | Acknowledge that a MAX_TLS_CONNS > 1 build has been sized to fit. |
+| `PROTOCORE_TLS_ACK_MULTI_CONN_DRAM` | `0` | Acknowledge that a MAX_TLS_CONNS > 1 build has a size that fits. |
 | `PROTOCORE_TLS_ARENA_IN_PSRAM` | `0` | Place the TLS arena in external PSRAM instead of internal DRAM (ESP32). |
 | `PROTOCORE_TLS_MAX_FRAG_LEN` | `0` | Cap TLS records via the Maximum Fragment Length extension (RFC 6066). |
-| `PROTOCORE_TLS_TICKET_LIFETIME_S` | `86400` | Session-ticket lifetime / key-rotation period in seconds (see PROTOCORE_ENABLE_TLS_RESUMPTION). |
+| `PROTOCORE_TLS_TICKET_LIFETIME_S` | `86400u` | The ticket_lifetime of a session ticket in seconds, and the time between two ticket keys. |
+| `PROTOCORE_TLS_TICKET_MAX` | `256u` | The largest session ticket that a client keeps, in bytes (RFC 8446 sec 4.6.1). |
 | `PROTOCORE_TRACE_CAPTURE_BORROW` | `256u` |  |
 | `PROTOCORE_TRUSTED_PROXY_MAX` | `2` | Number of trusted-upstream CIDR rules the forwarded-client resolver holds (BSS table). |
 | `PROTOCORE_UDP_RX_BUF_SIZE` | `1472` | Largest UDP datagram a bound port accepts, in bytes. |
-| `PROTOCORE_UDP_RX_RING` | `2048` | Per-slot UDP receive ring, in bytes. |
+| `PROTOCORE_UDP_RX_RING` | `2048` | UDP receive ring of each port, in bytes. |
 | `PROTOCORE_UDP_TELEMETRY_BORROW` | `128u` |  |
 | `PROTOCORE_UDP_TELEMETRY_BUF` | `256` | Stack buffer for one telemetry line (bytes). |
 | `PROTOCORE_UMATI_NS` | `1` | NamespaceIndex the umati MachineTool nodes live at (default 1). |
@@ -2618,14 +2655,14 @@ guards at compile time.
 | `PROTOCORE_WEBDAV_MAX_PROPS` | `16` | Maximum properties echoed in a WebDAV PROPPATCH 207 response (bounds the response). |
 | `PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS` | `14` | Channels tracked by the WiFi sniffer's per-channel survey. |
 | `PROTOCORE_WORKER_CORE` | `1` | Core that worker 0 pins to (ESP32). |
-| `PROTOCORE_WORKER_COUNT` | `1` | Number of server worker tasks (slots partitioned i % N). |
+| `PROTOCORE_WORKER_COUNT` | `1` | Number of server worker tasks (connections partitioned i % N). |
 | `PROTOCORE_WORKER_POLL_TICKS` | `1` | Idle-sweep timeout, in FreeRTOS ticks, that a worker blocks between service iterations when no events are pending. |
-| `PROTOCORE_WORKER_STACK_CURVE_MIN` | `12288` | Minimum worker-task stack (bytes) required once SSH is compiled in. |
-| `PROTOCORE_WORKER_STACK_RSA_MIN` | `8192` | Minimum worker-task stack (bytes) required once an RSA-2048 verifier is compiled in (OIDC / SSH). |
+| `PROTOCORE_WORKER_STACK_CURVE_MIN` | `12288` | Minimum worker-task stack (bytes) for a build with SSH. |
+| `PROTOCORE_WORKER_STACK_RSA_MIN` | `8192` | Minimum worker-task stack (bytes) for a build with an RSA-2048 verifier (OIDC / SSH). |
 | `PROTOCORE_WORKER_TASK_PRIORITY` | `5` | FreeRTOS priority for each server worker task (ESP32). |
 | `PROTOCORE_WS_CLIENT_BORROW` | `4608u` |  |
 | `PROTOCORE_WS_CLIENT_BUF_SIZE` | `1024` | WebSocket client send/receive buffer size in bytes (bounds one frame). |
-| `PROTOCORE_WS_CLIENT_CT_BUF_SIZE` | `4096` | Ciphertext receive-ring size for wss:// (draining ring; must exceed one TCP_MSS). |
+| `PROTOCORE_WS_CLIENT_CT_BUF_SIZE` | `4096` | Ciphertext receive ring size for wss://. |
 | `PROTOCORE_WS_FRAG_SIZE` | `0` | WebSocket outbound fragmentation size (RFC 6455 sec 5.4), in payload bytes. |
 | `PROTOCORE_ZIGBEE_MAX_DATA` | `128` | Max ASH payload bytes (an EZSP frame; the ASH data field caps near 128). |
 | `PROTOCORE_ZWAVE_MAX_DATA` | `64` | Reject a Z-Wave frame whose declared length exceeds this data cap (sanity). |
@@ -2633,28 +2670,28 @@ guards at compile time.
 | `QUERY_VAL_LEN` | `48` | Maximum query-parameter value length. |
 | `RESP_HDR_BUF_SIZE` | `768` | Stack buffer for HTTP response header lines in send() / send_empty() / send_unauth() / serve_file(). |
 | `RE_MAX_STEPS` | `2000` | Step budget for the regex route matcher (see on_regex()). |
-| `RX_BUF_SIZE` | `1024` | Ring-buffer capacity in bytes per connection slot (feature floors enforced last, in derived_sizing.h - a value below what an enabled feature needs is raised there). |
-| `SNMP_COMMUNITY_MAX` | `32` | Maximum SNMP community-string length (including null terminator). |
+| `RX_BUF_SIZE` | `1024` | Ring-buffer capacity in bytes for each connection. |
+| `SNMP_COMMUNITY_MAX` | `32` | Maximum length of the SNMP community name, with the null terminator. |
 | `SNMP_MAX_MIB_ENTRIES` | `16` | Maximum registered MIB objects (the agent's fixed OID table). |
 | `SNMP_MAX_OID_LEN` | `32` | Maximum sub-identifiers (arcs) in an SNMP object identifier. |
 | `SNMP_MAX_VARBINDS` | `16` | Maximum variable bindings the agent will emit in one response. |
 | `SNMP_MSG_BUF_SIZE` | `1472` | Static request/response datagram buffers for the SNMP UDP agent. |
 | `SNMP_V3_ENGINEID_MAX` | `32` | Maximum SNMPv3 authoritative engine-ID length in bytes (RFC 3411 allows 5..32). |
-| `SNMP_V3_USER_MAX` | `32` | Maximum SNMPv3 USM user-name length (including null terminator). |
+| `SNMP_V3_USER_MAX` | `32` | Maximum length of the SNMPv3 USM user name, with the null terminator. |
 | `SSE_BUF_SIZE` | `256` | Output buffer size in bytes for a single SSE event. |
 | `SSH_AUTH_ALGO_MAX` | `20` | Max stored public-key algorithm name ("rsa-sha2-512", "ecdsa-sha2-nistp256", RFC 4253 sec 6.6). |
 | `SSH_AUTH_PASS_MAX` | `64` | Max stored password length. |
-| `SSH_AUTH_TIMEOUT_MS` | `600000u` | How long a connection may stay unauthenticated before it is disconnected, milliseconds. |
+| `SSH_AUTH_TIMEOUT_MS` | `600000u` | How long a connection can stay unauthenticated, before the server disconnects it, in milliseconds. |
 | `SSH_AUTH_USER_MAX` | `32` | Max stored user name (RFC 4252 imposes no limit; we cap for BSS). |
 | `SSH_CHAN_WINDOW` | `32768u` | Initial receive window the SSH server advertises (RFC 4254 §5.1). |
 | `SSH_KEXINIT_MAX` | `2048` | Max stored size of the CLIENT KEXINIT payload (I_C, for the exchange hash). |
 | `SSH_MAX_AUTH_ATTEMPTS` | `6` | Maximum failed SSH authentication attempts per connection. |
-| `SSH_MAX_PASSWORD_LEN` | `64` | Maximum SSH password length including null terminator. |
-| `SSH_MAX_USERNAME_LEN` | `32` | Maximum SSH username length including null terminator. |
+| `SSH_MAX_PASSWORD_LEN` | `64` | Maximum SSH password length, with the null terminator. |
+| `SSH_MAX_USERNAME_LEN` | `32` | Maximum SSH username length, with the null terminator. |
 | `SSH_PKT_BUF_SIZE` | `2048` | Packet assembly buffer per SSH connection (bytes). |
 | `SSH_REKEY_TIME_MS` | `3600000u` | Elapsed-time re-key trigger in milliseconds (RFC 4253 §9: "after each hour"). |
 | `TELNET_BUF_SIZE` | `256` | Stack buffer for one Telnet I/O chunk. |
-| `TERM_TX_BUF_SIZE` | `256` | Stack scratch for protocore_web_terminal_println() line building. |
+| `TERM_TX_BUF_SIZE` | `256` | Stack scratch for the line build of protocore_web_terminal_println(). |
 | `WS_FRAME_SIZE` | `512` | Maximum WebSocket frame payload in bytes. |
 | `WS_HDR_BUF_SIZE` | `256` | Stack buffer for the HTTP 101 Switching Protocols response sent during the WebSocket handshake. |
 
@@ -2662,9 +2699,9 @@ guards at compile time.
 
 <!-- END GENERATED CONFIG-OVERRIDES -->
 
-**Runtime Config**
+**Run time configuration**
 
-The connection idle timeout can be changed without a rebuild:
+You can change the idle time limit of a connection, and you do not need to build again:
 
 ```c
 const WebServerConfig cfg PROGMEM = { .conn_timeout_ms = 10000 }; // flash, no RAM cost
@@ -2769,26 +2806,27 @@ const char *http_get_query (const HttpReq *req, const char *key); // case-sensit
 
 ## RFC Compliance
 
-The core HTTP/1.1 parser enforces RFC 7230 byte-by-byte; the dispatcher returns the
-correct status codes (400/404/405/413/414/426/501) with `Allow` / `Sec-WebSocket-Version`
-headers where required; the WebSocket layer enforces RFC 6455 framing. HTTP/2 (RFC 9113 +
-HPACK RFC 7541) and the HTTP/3 stack (RFC 9114 over QUIC, RFC 9000) follow
-their own specs, and every optional protocol is implemented against its authoritative
-standard.
+The core HTTP/1.1 parser enforces RFC 7230, byte by byte. The dispatch code returns the correct status
+codes (400/404/405/413/414/426/501), with the `Allow` / `Sec-WebSocket-Version` headers where they are
+necessary. The WebSocket layer enforces the frame format of RFC 6455.
 
-See **[RFC.md](RFC.md)** for the HTTP / WebSocket / error-response conformance tables and
-**[STANDARDS.md](STANDARDS.md)** for the complete per-protocol standards map.
+HTTP/2 (RFC 9113, and HPACK of RFC 7541) and the HTTP/3 stack (RFC 9114 over QUIC, RFC 9000) follow their
+own specifications. Each optional protocol follows its authoritative standard.
+
+See **[RFC.md](RFC.md)** for the conformance tables of HTTP, WebSocket and the error responses. See
+**[STANDARDS.md](STANDARDS.md)** for the complete map of the standard of each protocol.
 
 ## SSH Support
 
-ProtoCore includes a **complete SSH-2.0 server** -
-banner exchange → `KEXINIT` negotiation → key exchange → `NEWKEYS` → user
-authentication (**publickey** and password) → `ssh-connection` session channel,
-with per-direction NEWKEYS and transparent in-session re-keys. Key exchange offers
-Curve25519 ECDH (`curve25519-sha256`) and `diffie-hellman-group14-sha256`; host keys
-are Ed25519 (`ssh-ed25519`) and RSA (`rsa-sha2-256` / `ssh-rsa`). All state is static
-(BSS), the host private key never touches static scratch memory, and password auth can
-be compiled out (`PROTOCORE_SSH_ALLOW_PASSWORD=0`) for publickey-only hardening.
+ProtoCore has a **complete SSH-2.0 server**: the banner exchange → the `KEXINIT` negotiation → the key
+exchange → `NEWKEYS` → the user authentication (**`publickey`** and password) → the `ssh-connection`
+session channel. It has NEWKEYS for each direction, and it does each re-key in the session, and the
+session continues.
+
+The key exchange offers Curve25519 ECDH (`curve25519-sha256`) and `diffie-hellman-group14-sha256`. The
+host keys are Ed25519 (`ssh-ed25519`) and RSA (`rsa-sha2-256` / `ssh-rsa`). All state is static (BSS),
+and the host private key never touches static memory. You can remove the password authentication from
+the build (`PROTOCORE_SSH_ALLOW_PASSWORD=0`), and thus allow only `publickey`.
 
 See **[SSH.md](SSH.md)** for the feature summary, RFC/FIPS compliance
 table, authentication/hardening details, and memory footprint, and
@@ -2796,9 +2834,9 @@ table, authentication/hardening details, and memory footprint, and
 
 ## Utility Tools
 
-Python tooling for generating documentation and building the embedded web assets. The
-documentation generators run in CI (the Feature Tables workflow) so their output never
-drifts; run any of them locally from the repo root.
+The Python tools that make the documentation and build the embedded web assets. The documentation
+generators run in CI (the Feature Tables workflow), and thus their output never drifts. You can run each
+of them locally from the root of the repository.
 
 <details>
 <summary><b>Expand Utility Tools and Scripts Guide</b></summary>
@@ -2815,9 +2853,11 @@ drifts; run any of them locally from the repo root.
 | `gen_examples.py`        | the example index in `EXAMPLES.md`                                                   |
 | `decorate_changelog.py`  | wraps each release in `CHANGELOG.md` in a collapsible block (CI)                     |
 
-The suite's own generator is a subcommand of the test entry point: `python test/harness.py readme gen` refreshes the env matrix + per-test directory in [`test/README.md`](../test/README.md).
+The test suite has its own generator, which is a command of the test entry point.
+`python test/harness.py readme gen` makes the environment matrix and the directory of each test in
+[`test/README.md`](../test/README.md) again.
 
-**Web-asset build** (`src/web_assets/wizard/`)
+**Web asset build** (`src/web_assets/wizard/`)
 
 | Script               | Purpose                                                                                       |
 | -------------------- | ----------------------------------------------------------------------------------------------- |
@@ -2835,9 +2875,9 @@ python -m src.web_assets.wizard.build_assets              # rebuild the embedded
 
 ## Testing
 
-**2,300+ Unity tests** across the native suites, all runnable on a native x86/x64 host
-(no hardware required). See **[TEST_REPORT.md](../test/TEST_REPORT.md)** for the current
-per-suite breakdown and totals. Run a representative subset with:
+**2,300+ Unity tests** across each native suite. You can run all of them on a native x86/x64 host, and
+they need no hardware. See **[TEST_REPORT.md](../test/TEST_REPORT.md)** for the current count of each
+suite and the total. Run a typical subset with:
 
 ```
 python test/harness.py run native_ssh native_ssh_conn native_compliance
@@ -2845,10 +2885,9 @@ python test/harness.py run native_ssh native_ssh_conn native_compliance
 
 Every test activity starts at `test/harness.py`; `python test/harness.py help` is its whole surface.
 
-See the **[test suite README](../test/README.md)** for the suite
-breakdown, environment matrix, and per-test directory, and
-**[TEST_REPORT.md](../test/TEST_REPORT.md)** for the latest results
-(auto-generated by the _Test Report_ GitHub workflow).
+See the **[test suite README](../test/README.md)** for the parts of the suite, the environment matrix and
+the directory of each test. See **[TEST_REPORT.md](../test/TEST_REPORT.md)** for the latest results,
+which the _Test Report_ GitHub workflow makes.
 
 ## Documentation
 
@@ -2857,8 +2896,8 @@ Other documentation files in this repository:
 <details>
 <summary><b>View Documentation Reference Directory</b></summary>
 
-**The house law** - the rules every `src/` file obeys. Each states the no-heap guarantee for its
-own reason; they do not overlap by accident.
+**The house law**: the rules that each `src/` file obeys. Each states the guarantee of no heap for its own
+reason. The overlap is by design.
 
 | Document                     | Contents                                                                  |
 | ---------------------------- | ------------------------------------------------------------------------- |
@@ -2884,7 +2923,7 @@ own reason; they do not overlap by accident.
 | [HARDWARE_HOOKUP.md](HARDWARE_HOOKUP.md)         | Wiring and settings for codecs that talk to external hardware   |
 | [reference/README.md](reference/README.md)       | SoC datasheets backing the per-variant board profiles           |
 
-**Generated galleries** - regenerated from the tree, never hand-edited:
+**Generated gallery pages**: the tools make them from the tree, and nobody changes them by hand:
 
 | Document                       | Contents                                                        |
 | ------------------------------ | --------------------------------------------------------------- |
@@ -2909,13 +2948,13 @@ own reason; they do not overlap by accident.
 
 ### Generating Docs Locally
 
-To generate the HTML API documentation locally, run the following command from the repository root:
+To make the HTML API documentation locally, run this command from the root of the repository:
 
 ```bash
 doxygen docs/Doxyfile
 ```
 
-The output will be generated in `docs/html/index.html`.
+The output goes to `docs/html/index.html`.
 
 If you view the offline version of this documentation, you can access the latest online version at the [GitHub Pages documentation site](https://dstroy0.github.io/ProtoCore/).
 
@@ -2927,7 +2966,7 @@ This library is dual-licensed.
 
 **Commercial.** For teams and applications that cannot meet the AGPLv3 copyleft requirements, a commercial license is available. Contact: Douglas Quigg (dstroy0), dquigg123@gmail.com
 
-**Educators.** Teaching with this? We'd love that. **SERIOUSLY**. Squirty is meant to keep children engaged on the docs page. The docs and styling are set up to appeal to them, hobbyists, and anyone who wants to learn but doesn't know how to style things or glue services together. The library documentation is extensive, extremely thorough, and useful to professionals as well as educators as a teaching tool/classroom prop. If sharing your source under the AGPLv3 isn't practical for a classroom or lab, or you have concerns that have stopped you from using copyleft licensed software before, email Douglas Quigg (dstroy0) at dquigg123@gmail.com from your school address and we'll see what we can do. ESP32 boards are cheap and a hands-on HTTP / IoT-edge stack is a great way into embedded networking, so we're glad to look at education-focused requests one by one. We can't promise an exception for every situation, but please ask. (This is just for genuine educational use; for products, see the commercial option above.) I can help you set up a github repo your students can push to that will help you review their submissions, and walk you through setting up flags for your rubric items. We really need to make an effort to get as many people as possible into the profession, looking at how things work, figuring out how they work on a deeper level, and entering the profession, we need their ideas, we need them now. All great discoveries have come from fresh perspective.
+**Educators.** Teaching with this? We'd love that. **SERIOUSLY**. Squirty is meant to keep children engaged on the docs page. The docs and styling are set up to appeal to them, hobbyists, and anyone who wants to learn but doesn't know how to style things or glue services together. The library documentation is extensive, extremely thorough, and useful to professionals as well as educators as a teaching tool/classroom prop. If sharing your source under the AGPLv3 isn't practical for a classroom or lab, or you have concerns that have stopped you from using copyleft licensed software before, email Douglas Quigg (dstroy0) at dquigg123@gmail.com from your school address and we'll see what we can do. ESP32 boards are cheap and a hands-on HTTP / IoT-edge stack is a great way into embedded networking. Thus we're glad to look at education-focused requests one by one. We can't promise an exception for every situation, but please ask. (This is just for genuine educational use; for products, see the commercial option above.) I can help you set up a github repo your students can push to that will help you review their submissions, and walk you through setting up flags for your rubric items. We really need to make an effort to get as many people as possible into the profession, looking at how things work, figuring out how they work on a deeper level, and entering the profession, we need their ideas, we need them now. All great discoveries have come from fresh perspective.
 
 ---
 

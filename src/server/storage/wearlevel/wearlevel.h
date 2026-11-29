@@ -5,10 +5,10 @@
  * @file wearlevel.h
  * @brief Flash wear-leveling slot selector (PROTOCORE_ENABLE_WEARLEVEL).
  *
- * Flash/NVS cells wear out after a bounded number of erase cycles, so a device that repeatedly writes a
+ * Flash/NVS cells wear out after a bounded number of erase cycles. Thus a device that repeatedly writes a
  * record (a log line, a config snapshot, a counter) to the *same* location burns that block out early.
  * This is the pure core of wear leveling: given a per-slot erase/write count, `protocore_wearlevel_pick`
- * returns the least-worn slot to write next, so writes spread evenly and the whole region ages together.
+ * returns the least-worn slot to write next. Thus writes spread evenly and the whole region ages together.
  *
  * The app owns the actual slots (NVS keys, flash sectors, VFS files) and the persisted counts. This core
  * just decides *where* the next write goes and reports the wear imbalance. Pure, zero heap, no stdlib,
@@ -49,7 +49,7 @@ typedef struct
  * @var WearlevelNs::pick
  *                             the least-worn slot to write next
  * @var WearlevelNs::mark
- *                             record a write to args.idx (saturating, so a count never wraps to 0)
+ *                             record a write to args.idx (saturating. Thus a count never wraps to 0)
  * @var WearlevelNs::imbalance
  *                             max count - min count across the slots (0 = perfectly level)
  *
@@ -78,16 +78,16 @@ typedef struct
     void (*const imbalance)(const uint8_t *work);
 } WearlevelNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in WearlevelV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in WearlevelV, or a region of the borrow at a fixed offset.
 void protocore_wearlevel_pick(const uint8_t *work);
 void protocore_wearlevel_mark(const uint8_t *work);
 void protocore_wearlevel_imbalance(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Wearlevel.pick(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Wearlevel.pick(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const WearlevelNs Wearlevel __attribute__((unused)) = {
     .pick = protocore_wearlevel_pick,
     .mark = protocore_wearlevel_mark,

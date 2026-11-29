@@ -2,22 +2,24 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-bare.py - cross-compile the core as a bare-metal image and report what it cannot satisfy.
+bare.py - cross-compile the core as a bare-metal image, and report what it cannot satisfy.
 
+```
   bare.py build [env...]   compile and link each env for a cross target; report the gaps
   bare.py arches           the cross targets, their toolchains, and whether each is installed
   bare.py runtime          the files the image carries under the env, and what each supplies
   bare.py help [command]   the whole surface, or one command's
+```
 
-The point is not the binary: it is the symbol list. A host build answers a question about the
-machine that compiled it, and its answers hide behind the host arm's own header inlines - the
-reason an earlier survey counted clock_gettime and longjmp as library needs when both came from
-test/core_setup/hal/host. Building with the cross compiler and -ffreestanding asks the question the
-device asks, and whatever is still undefined is what bare metal actually owes.
+The purpose is the symbol list, and not the binary. A host build answers a question about the
+machine that compiled it. Its answers hide behind the own header inlines of the host arm. Thus a
+host build can count clock_gettime and longjmp as library needs, when both come from
+test/core_setup/hal/host. A build with the cross compiler and `-ffreestanding` asks the question of
+the device. The symbols that are still undefined are what bare metal really needs.
 
-The env list and the flags come from the same platformio.ini the native suite reads, through
-harness.py, so an env is described in one place and this tool cannot drift from it.
-`harness.py bare` is the same code reached through the test harness.
+The env list and the flags come from the same platformio.ini as the native suite, through
+harness.py. Thus one place describes an env, and this tool cannot drift from it. `harness.py bare`
+is the same code, through the test harness.
 """
 
 import argparse
@@ -33,13 +35,13 @@ import harness  # noqa: E402
 
 ROOT = harness.ROOT
 
-# The two cross toolchains PlatformIO already installed, and the flags each part wants. They are off
-# PATH, so they are named by absolute path the way every other automation here does.
+# The two cross toolchains that PlatformIO already installed, and the flags that each part wants. They are not on PATH.
+# Thus the code names them by absolute path, as every other automation here does.
 PIO_PKGS = os.path.join(os.path.expanduser("~"), ".platformio", "packages")
 
-# The memory map every arch is linked against. Not any real part's: a semantic bringup only needs
-# regions that exist, are the right shape, and do not overlap, so the image is measurable on the
-# host. Real numbers per board are a separate job.
+# The memory map that every arch links against. It is not the map of a real part. A semantic bringup only needs regions
+# that exist, have the right shape, and do not overlap. Thus the image is measurable on the host. Real numbers per board
+# are a separate job.
 REGIONS_ARM = [
     "-DPROTOCORE_LINK_FLASH_ORIGIN=0x08000000",
     "-DPROTOCORE_LINK_FLASH_LEN=1M",
@@ -63,17 +65,17 @@ REGIONS_RISCV = [
     "-DPROTOCORE_LINK_DMA_ALIGN=32",
 ]
 
-# The ESP32-C3 map, read out of ESP-IDF's own components/esp_system/ld/esp32c3/memory.ld.in rather
-# than recalled: SRAM_IRAM_START 0x4037C000 and SRAM_DRAM_START 0x3FC7C000 are the same physical
-# SRAM seen through the instruction and the data port, ICACHE_SIZE 0x4000 is carved off the front of
-# both, and SRAM_DRAM_END is 0x403CE710 - (0x4037C000 - 0x3FC7C000). So the usable window is
-# 0x40380000 / 0x3FC80000 for 0x4E710 bytes.
+# The ESP32-C3 map, read from the own components/esp_system/ld/esp32c3/memory.ld.in of ESP-IDF, and not from memory.
+# SRAM_IRAM_START 0x4037C000 and SRAM_DRAM_START 0x3FC7C000 are the same physical SRAM, seen through the instruction
+# port and the data port. ICACHE_SIZE 0x4000 comes off the front of both. SRAM_DRAM_END is 0x403CE710 - (0x4037C000 -
+# 0x3FC7C000). Thus the usable window is 0x40380000 / 0x3FC80000 for 0x4E710 bytes.
 #
-# An image booted straight under QEMU has no second-stage bootloader, so the flash cache MMU is
-# never programmed and 0x42000020 addresses nothing. Everything therefore lives in SRAM: the FLASH
-# region below is the front of IRAM, where the read-only content is placed, and the writable region
-# is the rest of it addressed through the data port. .data is still copied from one to the other at
-# reset, which costs a memcpy inside RAM and keeps one startup path for both real flash and the sim.
+# An image that boots directly under QEMU has no second-stage bootloader. Thus nothing programs the flash cache MMU, and
+# 0x42000020 addresses nothing. Thus all data is in SRAM. The FLASH region below is the front of IRAM, with the
+# read-only content. The writable region is the rest of it, through the data port.
+#
+# The reset code still copies .data from one to the other. That costs a memcpy inside RAM, and keeps one startup path
+# for both real flash and the sim.
 ESP32C3_IRAM = 0x40380000
 ESP32C3_DRAM = 0x3FC80000
 ESP32C3_SIZE = 0x4E710
@@ -95,10 +97,14 @@ REGIONS_ESP32C3 = [
 ARM_BIN = os.path.join(PIO_PKGS, "toolchain-gccarmnoneeabi", "bin")
 RV_BIN = os.path.join(PIO_PKGS, "toolchain-riscv32-esp", "bin")
 
-# Espressif's QEMU fork, installed by
+# The QEMU fork of Espressif. This command installs it:
+#
+# ```
 #   python <framework-espidf>/tools/idf_tools.py install qemu-xtensa qemu-riscv32
-# It is a different binary from an upstream qemu on PATH: only the fork carries the esp32, esp32s3
-# and esp32c3 machines, and with them the AES / SHA / RSA / RNG blocks a vendor-crypto build needs.
+# ```
+#
+# It is a different binary from an upstream qemu on PATH. Only the fork carries the esp32, esp32s3
+# and esp32c3 machines, and with them the AES / SHA / RSA / RNG blocks of a vendor-crypto build.
 ESP_QEMU = os.path.join(os.path.expanduser("~"), ".espressif", "tools")
 QEMU_VER = "esp_develop_9.0.0_20240606"
 
@@ -112,10 +118,9 @@ BARE_ARCH = {
         "regions": REGIONS_ARM,
         "why": "the reference ARM target: has LDREX/STREX, so a read-modify-write is an instruction",
     },
-    # armv6-m has no LDREX/STREX and rv32imc has no LR/SC, so a read-modify-write is a call into
-    # __atomic_*_4 rather than an instruction. The ring claims and releases its slots with
-    # atomic_fetch_or / atomic_fetch_and, which is where this library's locking actually is, so
-    # these two are the arches that prove test/core_setup/boot/protocore_atomic.c covers it.
+    # armv6-m has no LDREX/STREX, and rv32imc has no LR/SC. Thus a read-modify-write is a call into __atomic_*_4, and
+    # not an instruction. The ring claims and releases its entries with atomic_fetch_or / atomic_fetch_and. That is the
+    # real lock of this library. Thus these two arches prove that test/core_setup/boot/protocore_atomic.c covers it.
     "cortex-m0": {
         "cc": os.path.join(ARM_BIN, "arm-none-eabi-gcc.exe"),
         "objdump": os.path.join(ARM_BIN, "arm-none-eabi-objdump.exe"),
@@ -143,8 +148,8 @@ BARE_ARCH = {
         "regions": REGIONS_RISCV,
         "why": "the reference RISC-V target: the A extension inlines the read-modify-write",
     },
-    # A real part rather than a shape: same instruction set as riscv32, but the addresses are the
-    # ESP32-C3's, so the image is one QEMU will actually boot.
+    # A real part and not a shape: same instruction set as riscv32, but the addresses are the
+    # ESP32-C3's. Thus the image is one QEMU will actually boot.
     "esp32c3": {
         "cc": os.path.join(RV_BIN, "riscv32-esp-elf-gcc.exe"),
         "objdump": os.path.join(RV_BIN, "riscv32-esp-elf-objdump.exe"),
@@ -158,8 +163,8 @@ BARE_ARCH = {
     },
 }
 
-# The runtime the image needs under it, beside whatever the env builds: the reset path, and the
-# things a freestanding compile emits calls to that no library provides.
+# The runtime that the image needs under it, beside what the env builds. That is the reset path, and the calls of a
+# `-ffreestanding` compile that no library provides.
 BARE_RUNTIME = [
     "test/core_setup/boot/protocore_boot.c",
     "test/core_setup/boot/startup_common.c",
@@ -167,19 +172,17 @@ BARE_RUNTIME = [
     "test/core_setup/boot/protocore_atomic.c",
     "test/core_setup/boot/protocore_trap.c",
     "test/core_setup/boot/protocore_memfns.c",
-    "test/core_setup/boot/protocore_time.c",
     "src/mmgr/protomem.c",
     "src/mmgr/rawmemcpy.c",
     "src/mmgr/swar.c",
 ]
 
-# A TU that only wants the network arm's types is waiting on idemIP (test/core_setup/idemIP), which is
-# the low-level stack and is not written yet. A TU that only wants the scheduler seam is waiting on
-# a platform task arm. Both are known holes rather than findings, so they are counted apart from a
-# TU that fails for its own reasons.
+# A TU that only wants the types of the network arm waits for idemIP (test/core_setup/idemIP). That is the low-level
+# stack, and it does not exist yet. A TU that only wants the scheduler seam waits for a platform task arm. Both are
+# holes that we know of, and not findings. Thus the count keeps them apart from a TU that fails for its own reasons.
 NET_PENDING = re.compile(r"'(protocore_net_err|protocore_pcb|protocore_net_ip|protocore_pbuf|protocore_net_call)'")
 SCHED_PENDING = re.compile(
-    r"'(protocore_platform_task|protocore_platform_queue|protocore_platform_mutex|"
+    r"'(protocore_platform_task|protocore_platform_queue|"
     r"protocore_platform_ticks|protocore_platform_status)[a-z_]*'"
 )
 
@@ -189,10 +192,10 @@ MAIN_STUB = (
     "int main(void)\n{\n    for (;;)\n    {\n    }\n}\n"
 )
 
-# The sim's main. A build that only links proves the symbols resolve; this proves the reset path
-# ran, the linker script put the regions where the part has memory, and .data arrived - so it
-# reports the stack headroom the painted pattern still shows and the addresses it was linked at,
-# then stops. Anything other than these lines means the image did not get that far.
+# The main of the sim. A build that only links proves that the symbols resolve. This proves that the reset path ran, the
+# linker script put the regions where the part has memory, and .data arrived. Thus it reports the stack headroom that
+# the painted pattern still shows, and its link addresses, then stops. Other output means that the image did not get
+# that far.
 SIM_MAIN = """// Generated by bare.py sim: what the image says once it is running on the part.
 #include <stdint.h>
 
@@ -229,8 +232,8 @@ int main(void)
 def env_sources(e, arch, out_dir, sim=False):
     """Every TU the image compiles: the env's own, the bare runtime, the reset path, and a main.
 
-    Most envs already list the mmgr sources the runtime rests on, and one object per source is what
-    the linker wants: a second copy is a duplicate symbol, not a second definition.
+    Most envs already list the mmgr sources of the runtime. The linker wants one object per source. A second copy is a
+    duplicate symbol, and not a second definition.
     """
     extra = ["test/core_setup/boot/protocore_sim_uart.c"] if sim else []
     srcs, seen = [], set()
@@ -240,9 +243,9 @@ def env_sources(e, arch, out_dir, sim=False):
             seen.add(k)
             srcs.append(s)
 
-    # The reset path calls main() and the library has no application entry, so the gate supplies
-    # one. Without it the link fails on `main` alone and no image is produced - which is a fact
-    # about this build having no application, not about the core.
+    # The reset path calls main(), and the library has no application entry. Thus the gate supplies one. Without it, the
+    # link fails on `main` alone, and no image results. That failure tells only that this build has no application. It
+    # tells nothing about the core.
     stub = os.path.join(out_dir, "_sim_main.c" if sim else "_bare_main.c")
     with open(stub, "w", encoding="utf-8") as fh:
         fh.write(SIM_MAIN if sim else MAIN_STUB)
@@ -257,8 +260,8 @@ def compile_all(base, defs, incs, srcs, out_dir, name):
         obj = os.path.join(out_dir, name + "__" + s.replace("/", "_").replace("\\", "_") + ".o")
         p = subprocess.run(base + defs + incs + [s, "-o", obj], capture_output=True, text=True, cwd=ROOT)
         if p.returncode != 0:
-            # The first stderr line is "In file included from ...", which names the include chain
-            # rather than the fault. The first line carrying `error:` is the fault.
+            # The first stderr line is "In file included from ...", which names the include chain, and not the fault.
+            # The first line with `error:` is the fault.
             msg = "?"
             for ln in p.stderr.split("\n"):
                 if ": error:" in ln or ": fatal error:" in ln:
@@ -280,9 +283,9 @@ def link(arch, objs, out_dir, name):
         cwd=ROOT,
     )
     elf = os.path.join(out_dir, name + ".elf")
-    # -lgcc is the compiler's own runtime (64-bit shifts, soft float, __aeabi_*). The toolchain
-    # ships it and a real image links it, so an image missing it says nothing about the core.
-    # `main` is the application's, which a library build does not carry.
+    # -lgcc is the own runtime of the compiler (64-bit shifts, soft float, __aeabi_*). The toolchain ships it, and a
+    # real image links it. Thus an image without it says nothing about the core. `main` belongs to the application, and
+    # a library build does not carry it.
     l = subprocess.run(
         [arch["cc"]] + arch["march"] + ["-nostdlib", "-nostartfiles", "-T", ldout] + objs + ["-o", elf, "-lgcc"],
         capture_output=True,
@@ -316,7 +319,7 @@ def cmd_build(a):
     out_dir = os.path.join(ROOT, ".pio", "bare", a.arch)
     os.makedirs(out_dir, exist_ok=True)
 
-    # The bare-metal include set: the host arm is deliberately absent, which is the whole point.
+    # The bare-metal include set. The host arm is intentionally absent, and that is the purpose.
     incs = ["-I" + os.path.join(ROOT, p) for p in (".", "src", "include")]
     base = [arch["cc"], "-std=c11", "-Os", "-w", "-ffreestanding", "-fno-builtin", "-c"] + arch["march"]
 
@@ -394,10 +397,11 @@ def build_one(arch, name, e, out_dir, sim=False):
 def flash_image(arch, elf, out_dir, name, mb=None):
     """Wrap the ELF as an ESP image and pad it into a flash file. Returns (path, note).
 
-    The machine boots the way the part does: the ROM reads the second-stage image from flash offset
-    0 and loads its segments. It does NOT start at the ELF entry, which is why -kernel alone leaves
-    the CPU at the ROM vector 0x40000000. There is no IDF bootloader here and no partition table -
-    the image the ROM finds at offset 0 is ours. So it is loaded and jumped to directly.
+    The machine boots as the part does. The ROM reads the second-stage image from flash offset 0, and loads its
+    segments. It does NOT start at the ELF entry. Thus -kernel alone leaves the CPU at the ROM vector 0x40000000.
+
+    There is no IDF bootloader here, and no partition table. The image that the ROM finds at offset 0 is ours. Thus the ROM
+    loads it, and jumps to it directly.
     """
     esptool = os.path.join(PIO_PKGS, "tool-esptoolpy", "esptool.py")
     if not os.path.isfile(esptool):
@@ -426,15 +430,16 @@ def flash_image(arch, elf, out_dir, name, mb=None):
 def cmd_sim(a):
     """Boot an env's image on the real SoC model and report what it says over UART.
 
-    `build` proves the symbols resolve. This proves the image runs: the reset path reached main, the
-    regions the linker script named are memory the part actually has, and .data survived the copy.
-    Nothing here is a stand-in - the machine is Espressif's own model of the chip, with its AES, SHA,
-    RSA and RNG blocks, which is the one question a host build can never answer.
+    `build` proves that the symbols resolve. This proves that the image runs. The reset path got to main, and the
+    regions that the linker script named are real memory of the part. Also, .data survived the copy.
+
+    Nothing here is a stand-in. The machine is the own model of the chip from Espressif, with its AES, SHA, RSA and RNG blocks. A host
+    build can never answer that question.
     """
     arch = BARE_ARCH[a.arch]
     if "qemu" not in arch:
         print(
-            "%s is a shape, not a part: no machine to boot it on. Try: %s"
+            "%s is only a shape, and has no machine to boot it on. Try: %s"
             % (a.arch, ", ".join(sorted(k for k in BARE_ARCH if "qemu" in BARE_ARCH[k])))
         )
         return 2
@@ -473,9 +478,9 @@ def cmd_sim(a):
             print("[%d/%d] %-30s NO FLASH IMAGE   %s" % (i, len(names), name, note))
             rc = 1
             continue
-        # The guest's UART goes to a file, not to stdio: -nographic multiplexes QEMU's own monitor
-        # onto stdio, so reading stdout returns the monitor prompt rather than anything the image
-        # printed. -display none plus -monitor none leaves the serial line as the only output.
+        # The UART of the guest goes to a file, and not to stdio, because -nographic puts the own monitor of QEMU onto
+        # stdio. Thus a read of stdout returns the monitor prompt. It does not return the output of the image. -display none plus
+        # -monitor none leaves the serial line as the only output.
         uart = os.path.join(out_dir, name + ".uart")
         if os.path.isfile(uart):
             os.remove(uart)
@@ -524,7 +529,7 @@ def cmd_arches(a):
 
 
 def brief_of(path):
-    """A file's @brief line, which is what it says it supplies."""
+    """The @brief line of a file, which tells what it supplies."""
     full = os.path.join(ROOT, path)
     if not os.path.isfile(full):
         return "MISSING"
@@ -556,8 +561,8 @@ def _subcommands(parser):
 def cmd_help(a):
     """Every command's own help in one call, or one command's.
 
-    `-h` prints usage one level at a time, so reading the whole surface means invoking it once per
-    subcommand. This prints all of it.
+    `-h` prints usage one level at a time. Thus a read of the whole surface needs one call per subcommand. This prints
+    all of it.
     """
     subs = _subcommands(build_parser())
     if a.command:

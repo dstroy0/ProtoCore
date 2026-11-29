@@ -27,7 +27,7 @@ EMBED_BEGIN_DECLS
 /** @brief SHA-1 digest length in bytes. */
 #define PROTOCORE_SHA1_DIGEST_LEN 20
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*hash)(uint8_t *, const uint8_t *, size_t, uint8_t *);
@@ -36,7 +36,7 @@ PROTOCORE_NS_LAYOUT(Sha1Ns, hash);
 
 /**
  * @brief Digest the whole message in one call.
- * @param work PROTOCORE_SHA1_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SHA1_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param data the bytes
  * @param len how many
  * @param out PROTOCORE_SHA1_DIGEST_LEN bytes

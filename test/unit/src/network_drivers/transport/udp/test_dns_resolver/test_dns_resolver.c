@@ -1,7 +1,7 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the DNS resolver (network_drivers/network/dns/dns_resolver.h).
+// Host tests for the DNS resolver (network_drivers/application/dns/dns_resolver.h).
 //
 // RFC 1035 governs the wire: sec 4.1.1 the header, sec 4.1.2 the question, sec 4.1.3 a resource
 // record, sec 4.1.4 the name compression pointer, sec 3.4.1 the four-octet A RDATA, sec 4.2.1 the
@@ -10,13 +10,13 @@
 // Registry (RFC 6890 sec 2.2.2) and the host group range (RFC 1112 sec 4).
 //
 // test_rfc1035_published_qname is the load-bearing case: sec 4.1.4 prints the octets of F.ISI.ARPA
-// on the wire, so the builder's QNAME is checked against a name the standard itself lays out rather
+// on the wire. Thus the builder's QNAME is checked against a name the standard itself lays out rather
 // than against this encoder's own idea of one.
 
-#include "network_drivers/network/dns/dns_resolver/dns_resolver.h"
+#include "network_drivers/application/dns/dns_resolver/dns_resolver.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore_net_host.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -30,7 +30,7 @@ void setUp(void)
     Resolver.set_server(protocore_dns_resolver_span());
 }
 
-// The module holds one query across calls, so a case that left one in flight releases it here by
+// The module holds one query across calls. Thus a case that left one in flight releases it here by
 // walking past its deadline. Otherwise the next case inherits it.
 void tearDown(void)
 {
@@ -151,14 +151,14 @@ static size_t put_rr(uint8_t *o, size_t n, uint16_t type, uint16_t cls, const ui
     o[n++] = 60; // TTL
     o[n++] = (uint8_t)(rdlen >> 8);
     o[n++] = (uint8_t)rdlen;
-    memcpy(o + n, rd, rdlen);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (o + n), .src = (rd), .bytes = (rdlen));
     return n + rdlen;
 }
 
 // RFC 1035 sec 4.1.1 header, then the echoed question (sec 4.1.2), QTYPE A, QCLASS IN.
 static size_t put_response_head(uint8_t *o, uint16_t id, uint16_t flags, uint16_t ancount)
 {
-    memset(o, 0, 12);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (o), .val = (uint8_t)(0), .bytes = (12));
     o[0] = (uint8_t)(id >> 8);
     o[1] = (uint8_t)id;
     o[2] = (uint8_t)(flags >> 8);
@@ -235,7 +235,7 @@ void test_answer_parse_reads_the_a_record(void)
     TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ip);
 }
 
-// An alias answers with the CNAME first and the address behind it, so the first record is not the
+// An alias answers with the CNAME first and the address behind it. Thus the first record is not the
 // one to read.
 void test_answer_parse_walks_past_other_types(void)
 {
@@ -362,13 +362,13 @@ void test_verify_refuses_what_cannot_be_a_remote_host(void)
 
 // --- the resolve -------------------------------------------------------------------------------
 
-// A dotted quad is already an address, so nothing is asked and no port is bound.
+// A dotted quad is already an address. Thus nothing is asked and no port is bound.
 void test_a_literal_answers_itself(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_READY, resolve("192.168.4.7"));
     TEST_ASSERT_EQUAL_HEX32(IPV4(192, 168, 4, 7), ResolverV.u32);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
-    TEST_ASSERT_NULL(protocore_net_host_udp_pcb(PROTOCORE_DNS_CLIENT_PORT));
+    TEST_ASSERT_FALSE(host_peer_udp_bound(PROTOCORE_DNS_CLIENT_PORT));
     TEST_ASSERT_FALSE(busy());
 }
 
@@ -440,7 +440,7 @@ void test_a_foreign_response_does_not_end_the_query(void)
     TEST_ASSERT_TRUE(busy());
 }
 
-// Nothing answers, so the query ends at its own deadline and the module is free again.
+// Nothing answers. Thus the query ends at its own deadline and the module is free again.
 void test_the_query_ends_at_its_deadline(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
@@ -459,15 +459,68 @@ void test_set_server_takes_only_an_address(void)
     TEST_ASSERT_FALSE(set_server("999.1.1.1"));
     TEST_ASSERT_TRUE(set_server("192.0.2.53"));
 
-    TEST_ASSERT_FALSE(set_server("256.0.0.1")); // refused, so the last good one is still asked
+    TEST_ASSERT_FALSE(set_server("256.0.0.1")); // refused. Thus the last good one is still asked
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
     const protocore_net_host_dgram *d = protocore_net_host_udp_at(0);
     TEST_ASSERT_EQUAL_UINT8(192, d->addr[0]);
     TEST_ASSERT_EQUAL_UINT8(53, d->addr[3]);
 }
 
-// The verified resolve applies the classifier to whatever came back, so an answer that points at
-// this host or at a group is refused rather than reported.
+// --- the nameserver of the lease ---------------------------------------------------------------
+
+// The address that the one question of the case went to, host order.
+static uint32_t asked_server(void)
+{
+    const protocore_net_host_dgram *d = protocore_net_host_udp_at(0);
+    TEST_ASSERT_NOT_NULL(d);
+    TEST_ASSERT_EQUAL_UINT16(53, d->dst_port);
+    return IPV4(d->addr[0], d->addr[1], d->addr[2], d->addr[3]);
+}
+
+// RFC 2132 sec 3.8: option 6 lists the name servers "in order of preference". The first server of the DHCPACK takes the
+// place of the one that set_server gave.
+void test_the_lease_names_the_server_the_resolver_asks(void)
+{
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, IPV4(192, 0, 2, 53)));
+    protocore_net_host_udp_reset();
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
+    TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 53), asked_server());
+}
+
+// The server that set_server gives after the lease takes the place of the server of the lease.
+void test_set_server_after_the_lease_takes_its_place(void)
+{
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, IPV4(192, 0, 2, 53)));
+    TEST_ASSERT_TRUE(set_server("198.51.100.53"));
+    protocore_net_host_udp_reset();
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
+    TEST_ASSERT_EQUAL_HEX32(IPV4(198, 51, 100, 53), asked_server());
+}
+
+// A lease with no option 6 names no server. Thus the server that set_server gave stands.
+void test_a_lease_with_no_server_leaves_the_server_standing(void)
+{
+    TEST_ASSERT_TRUE(set_server("198.51.100.53"));
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    protocore_net_host_udp_reset();
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
+    TEST_ASSERT_EQUAL_HEX32(IPV4(198, 51, 100, 53), asked_server());
+}
+
+// A stack that holds no server, from a lease or from set_server, has the resolver ask PROTOCORE_DNS_SERVER.
+void test_with_no_server_the_resolver_asks_the_default(void)
+{
+    TEST_ASSERT_TRUE(set_server("198.51.100.53"));
+    protocore_net_host_reset();
+    protocore_net_ip fallback;
+    TEST_ASSERT_TRUE(protocore_net_ip_parse(PROTOCORE_DNS_SERVER, &fallback));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
+    TEST_ASSERT_EQUAL_HEX32(IPV4(fallback.bytes[0], fallback.bytes[1], fallback.bytes[2], fallback.bytes[3]),
+                            asked_server());
+}
+
+// The verified resolve applies the classifier to whatever came back. Thus an answer that points at
+// this host or at a group is refused and not reported.
 void test_resolve_verified_refuses_an_implausible_answer(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_FAILED, resolve_verified("127.0.0.1"));

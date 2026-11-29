@@ -11,7 +11,7 @@
 // early makes a device read the block data as its own length, which is what this case pins down.
 
 #include "services/fieldbus/profinet/profinet.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -88,7 +88,7 @@ void test_dcp_header_layout(void)
     TEST_ASSERT_EQUAL_UINT16(0x0008, h.data_length);
 }
 
-// Every header field is carried at its full width, so the extremes of each survive the round trip.
+// Every header field is carried at its full width. Thus the extremes of each survive the round trip.
 void test_dcp_header_field_widths(void)
 {
     uint8_t out[16];
@@ -136,13 +136,13 @@ void test_dcp_header_field_widths(void)
 }
 
 // A DCP block is option(1) suboption(1) blockLength(2) then the value, and "if we have an odd
-// number of bytes in this block, add a padding byte". The pad is not counted in blockLength, so an
+// number of bytes in this block, add a padding byte". The pad is not counted in blockLength. Thus an
 // odd-length value makes a block one octet longer than the length field says.
 void test_dcp_block_layout_and_padding(void)
 {
     uint8_t out[64];
 
-    // "et200sp" is seven octets, so the block declares 7 and occupies 4 + 7 + 1 = 12
+    // "et200sp" is seven octets. Thus the block declares 7 and occupies 4 + 7 + 1 = 12
     const char *name = "et200sp";
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
@@ -224,7 +224,7 @@ void test_dcp_walk_steps_over_the_pad(void)
     ProfinetV.dcp_block_args.cap = sizeof(blocks) - off;
     Profinet.dcp_block(profinet_work);
     off += ProfinetV.n;
-    static const uint8_t DEVID[5] = {0x01, 0x2A, 0x03, 0x04, 0x05}; // odd, so this block is padded
+    static const uint8_t DEVID[5] = {0x01, 0x2A, 0x03, 0x04, 0x05}; // odd. Thus this block is padded
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_ID;
     ProfinetV.dcp_block_args.value = DEVID;
@@ -244,7 +244,7 @@ void test_dcp_walk_steps_over_the_pad(void)
     off += ProfinetV.n;
     TEST_ASSERT_EQUAL_UINT(8u + 10u + 16u, off);
 
-    memset(&g_walk, 0, sizeof(g_walk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (uint8_t)(0), .bytes = (sizeof(g_walk)));
     ProfinetV.dcp_walk_args.blocks = blocks;
     ProfinetV.dcp_walk_args.len = off;
     ProfinetV.dcp_walk_args.cb = collect;
@@ -305,7 +305,7 @@ void test_identify_response_frame(void)
     Profinet.dcp_header(profinet_work);
     size_t hlen = ProfinetV.n;
     TEST_ASSERT_EQUAL_UINT(PN_DCP_HDR_LEN, hlen);
-    memcpy(frame + hlen, blocks, blen);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame + hlen), .src = (blocks), .bytes = (blen));
 
     PnDcpHeader h;
     ProfinetV.dcp_parse_header_args.frame = frame;
@@ -320,7 +320,7 @@ void test_identify_response_frame(void)
     TEST_ASSERT_EQUAL_UINT16((uint16_t)blen, h.data_length);
     TEST_ASSERT_EQUAL_UINT(hlen + h.data_length, hlen + blen);
 
-    memset(&g_walk, 0, sizeof(g_walk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (uint8_t)(0), .bytes = (sizeof(g_walk)));
     ProfinetV.dcp_walk_args.blocks = frame + hlen;
     ProfinetV.dcp_walk_args.len = h.data_length;
     ProfinetV.dcp_walk_args.cb = collect;
@@ -332,7 +332,7 @@ void test_identify_response_frame(void)
     TEST_ASSERT_EQUAL_UINT(12u, g_walk.len[1]);
 }
 
-// A block whose declared length runs past the end of the data is refused rather than read past it.
+// A block whose declared length runs past the end of the data is refused and not read past it.
 void test_dcp_walk_refuses_an_overrun(void)
 {
     static const uint8_t OVERRUN[8] = {0x02, 0x02, 0x00, 0x10, 'a', 'b', 'c', 'd'}; // claims 16, carries 4
@@ -345,7 +345,7 @@ void test_dcp_walk_refuses_an_overrun(void)
 
     // a trailing fragment shorter than a block header is simply the end of the blocks
     static const uint8_t TRAILING[10] = {0x02, 0x02, 0x00, 0x04, 'p', 'l', 'c', '1', 0x02, 0x03};
-    memset(&g_walk, 0, sizeof(g_walk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (uint8_t)(0), .bytes = (sizeof(g_walk)));
     ProfinetV.dcp_walk_args.blocks = TRAILING;
     ProfinetV.dcp_walk_args.len = sizeof(TRAILING);
     ProfinetV.dcp_walk_args.cb = collect;
@@ -438,7 +438,7 @@ void test_bounds_refusals(void)
     TEST_ASSERT_EQUAL_UINT(0u, ProfinetV.n);
 
     uint8_t frame[PN_DCP_HDR_LEN];
-    memset(frame, 0, sizeof(frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0), .bytes = (sizeof(frame)));
     for (size_t n = 0; n < PN_DCP_HDR_LEN; n++)
     {
         ProfinetV.dcp_parse_header_args.frame = frame;

@@ -14,7 +14,7 @@ demands be unique are folded.
 
     python3 -m tools.ci_tooling.coverage.dedupe_sonar_cov test/coverage.xml
 
-Idempotent, so it is safe to run over an already-clean report.
+Idempotent. Thus it is safe to run over an already-clean report.
 """
 
 import os

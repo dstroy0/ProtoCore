@@ -7,6 +7,7 @@ bench.py - the one entry point for the microbenchmark matrix.
 The counterpart to test/harness.py: same discipline, same shape, for
 test/performance_benching instead of the native test suite. `bench.py help` is the whole surface:
 
+```
   help    every command's help in one call, or one command's
   add     splice a new bench into bench_matrix.json
   update  change an existing bench's flags / src / desc
@@ -15,10 +16,12 @@ test/performance_benching instead of the native test suite. `bench.py help` is t
   deps    fill each bench's src list from the include closure of its main.c
   run     build and run benches on the host, through test/core_setup/hal/host
   flash   build and upload one bench to a device, through pio
+```
 
-bench_matrix.json is the single source of truth. It is never hand-edited: every mutation takes the
-table's lock, splices the change as text so the file is not reformatted, and re-parses to prove no
-other bench moved. Each project's platformio.ini is generated - editing one is discarded by `gen`.
+bench_matrix.json is the single source of truth. Nobody edits it by hand. Every change takes the
+lock of the table, and splices the change as text. Thus the file keeps its format. The change then
+parses the file again, to prove that no other bench moved. `gen` generates the platformio.ini of
+each project, and discards each hand edit.
 """
 
 import argparse
@@ -107,8 +110,8 @@ def cmd_add(a):
 
 
 def cmd_rename(a):
-    """Change a bench's key. A module that moves takes its bench's name with it, and the name is
-    stored rather than derived, so without this the table keeps naming the tree the module left."""
+    """Change the key of a bench. A module that moves takes the name of its bench with it. The table stores the name,
+    and does not derive it. Thus with no change here, the table continues to name the old tree of the module."""
     lock = lock_acquire(TABLE)
     if not lock:
         print("could not take the bench table lock")
@@ -123,7 +126,7 @@ def cmd_rename(a):
             print("bench already present:", a.to)
             return 1
         entry = json.loads(json.dumps(envs[a.name]))
-        # The key is spliced as text so nothing else in the table is reformatted.
+        # The code splices the key as text. Thus the rest of the table keeps its format.
         old_key = '    "%s": {' % a.name
         if text.count(old_key) != 1:
             print("the key is not unique in the table:", a.name)
@@ -231,16 +234,16 @@ def cmd_list(a):
 # ---------------------------------------------------------------------------
 
 
-# The host branch of the platform seam. These answer the calls src/ makes through
-# protocore_platform.h and the crypto, NVS and PHY seams: the arm is
-# chosen by vendor, so it sits nowhere near the header and no include closure reaches it. The unit
-# envs name the same files in their build_src_filter; a bench's src list is derived, so they are
-# named here.
+# The host branch of the platform seam. These answer the calls that src/ makes through protocore_platform.h, and through
+# the crypto, NVS and PHY seams. The vendor chooses the arm. Thus it is far from the header, and no include closure gets
+# to it.
 #
-# They go in an archive rather than on the link line, so the linker takes only the members that
-# resolve something. A bench that never reaches the crypto seam then does not drag the AES arm in
-# and does not have to link what the AES arm itself needs. Built per bench: a body behind a
-# PROTOCORE_ENABLE_* flag is present or empty depending on what that bench defines.
+# The unit envs name the same files in their build_src_filter. The code derives the src list of a bench. Thus this
+# code names them here.
+#
+# They go in an archive, and not on the link line. Thus the linker takes only the members that resolve a symbol. A bench
+# that never gets to the crypto seam does not pull the AES arm in. It also does not link the needs of the AES arm. Built
+# per bench: a body behind a PROTOCORE_ENABLE_* flag is present or empty, by the definitions of that bench.
 HOST_ARMS = [
     "test/core_setup/hal/portable/portable_platform.c",
     "test/core_setup/hal/portable/portable_bignum.c",
@@ -251,11 +254,9 @@ HOST_ARMS = [
 
 
 def host_flags(entry):
-    # The host has no bounded DRAM, so the arenas are sized far past any bench's worst case, the
-    # same way the test envs do it. A failed span is then a defect, not a budget.
-    # include/ is where protocore.h lives. Every TU that names it compiles. What the umbrella
-    # reaches is kept out of the source list by _mm_headers pruning its subtree, not by leaving the
-    # path off.
+    # The host has no bounded DRAM. Thus the arena sizes are far past the worst case of each bench, as in the test envs.
+    # A failed span is then a defect, and not a budget. protocore.h is in include/. Every TU that names it compiles.
+    # _mm_headers prunes the subtree under the umbrella, and keeps it out of the source list. The include path stays.
     incs = [
         "-Itest/core_setup/hal/host",
         "-Itest/support",
@@ -269,7 +270,7 @@ def host_flags(entry):
     return incs, defs
 
 
-# The umbrella header. It names every module in the library, so what it reaches says nothing about
+# The umbrella header. It names every module in the library. Thus what it reaches says nothing about
 # what a bench measures.
 UMBRELLA = "include/protocore.h"
 
@@ -277,11 +278,10 @@ UMBRELLA = "include/protocore.h"
 def _mm_headers(cc, entry, main_c):
     """The src/ headers a TU pulls in on its own account, from the compiler's include tree.
 
-    Read as a tree (-H) rather than a flat list (-MM) so the subtree under the umbrella can be
-    pruned. A bench measures one module; reaching protocore.h through any header would otherwise
-    make the whole server its source list - server_gpio_map went 10 -> 288 translation units that
-    way, for the same measured numbers. Pruning the subtree keeps the path available so every TU
-    still compiles, and only the membership question ignores it.
+    Read as a tree (-H), and not a flat list (-MM). Thus the code can prune the subtree under the umbrella. A bench
+    measures one module. With no prune, a header that includes protocore.h makes the whole server its source list, for
+    the same measured numbers. The prune keeps the path available, and every TU still compiles. Only the membership
+    question ignores it.
     """
     incs, defs = host_flags(entry)
     cmd = [cc, "-H", "-fsyntax-only", "-std=c11", "-D_POSIX_C_SOURCE=200809L"] + defs + incs + [main_c]
@@ -311,15 +311,14 @@ def _mm_headers(cc, entry, main_c):
 def _siblings_of(header):
     """The other .c files in a header's own directory that include it.
 
-    One module is not always one .c: exc_decoder.h is served by exc_decoder.c and exc_coredump.c,
-    and the namespace one defines points at calls the other holds. Naming the header is what makes
-    such a file part of the module, so that is the test - a .c in the same directory that does not
-    include the header is a different module and is not taken.
+    One module is not always one .c. The files exc_decoder.c and exc_coredump.c both implement exc_decoder.h, and the namespace of
+    one points at calls in the other. The test: a file that includes the header is a part of the module. A .c in the
+    same directory that does not include the header is a different module. The code does not take it.
     """
     d = os.path.dirname(header)
     base = os.path.basename(header)
-    # An include names the header from an include-path root, not from the repo root: src/ is one of
-    # those roots, so both spellings are accepted.
+    # An include names the header from an include-path root, and not from the repo root. src/ is one of those roots.
+    # Thus the code accepts both forms.
     wants = ['#include "' + header + '"', '#include "' + header[4:] + '"', '#include "' + base + '"']
     out = []
     for f in sorted(os.listdir(os.path.join(ROOT, d))):
@@ -333,34 +332,33 @@ def _siblings_of(header):
     return out
 
 
-# A file-scope definition: a return type at column 0, then a name, then the parameter list. `static`
-# is kept rather than skipped - a definition behind a feature gate is still the file that would
-# provide the symbol, and reading it wrong costs nothing here (see symbol_index).
+# A file-scope definition: a return type at column 0, then a name, then the parameter list. The pattern keeps `static`,
+# and does not skip it. A definition behind a feature gate is still in the file that supplies the symbol. A wrong read
+# costs nothing here (see symbol_index).
 DEFN = re.compile(r"^[A-Za-z_][\w\s\*]*?\b(\w+)\s*\([^;]*$", re.M)
 
-# A file-scope object: a type at column 0, a name, then an initializer. Every module exports its
-# namespace as one of these (`HttpNs Http = {...}`), and a link that is missing `Http` misses an
-# object, not a function - DEFN alone never sees it and the closure stalls with the name unresolved.
+# A file-scope object: a type at column 0, a name, then an initializer. Every module exports its namespace as one of
+# these (`HttpNs Http = {...}`). A link with no `Http` lacks an object, and not a function. DEFN alone never sees it,
+# and the closure stops with the name unresolved.
 OBJDEFN = re.compile(r"^[A-Za-z_][\w\s\*]*?\b(\w+)\s*(?:\[[^\]]*\])?\s*=[^=]", re.M)
 
 
 def _defines(path):
     """The names a .c appears to define at file scope, read from its text.
 
-    Compiling each source and reading nm is exact but costs minutes over the whole tree, and the
-    exactness buys nothing: this table is only ever consulted for a symbol a real link has already
-    reported missing, so a name it lists that the file does not actually define is never looked up.
-    Reading the text is the same answer for this purpose, at a thousandth of the cost.
+    A compile of each source and a read of nm is exact, but costs minutes over the whole tree. The precision gives
+    nothing. The code asks this table only for a symbol that a real link already reported as absent. Thus the code never
+    looks up a listed name that the file does not really define. A read of the text gives the same answer here, at a
+    thousandth of the cost.
     """
     with open(os.path.join(ROOT, path), "r", encoding="utf-8", errors="replace") as f:
         text = f.read()
     return set(DEFN.findall(text)) | set(OBJDEFN.findall(text))
 
 
-# symbol -> the src/ .c that defines it. Built once per run; the answer does not depend on which
-# bench is asking. Feature gates are ignored on purpose: a symbol only ever reaches this table
-# because a link reported it missing, so listing more than a given build defines cannot pull
-# anything in that the linker did not ask for.
+# symbol -> the src/ .c that defines it. Built one time per run. The answer does not depend on the bench that asks. The
+# code ignores feature gates by design. A symbol gets to this table only after a link reported it as absent. Thus a list
+# of more than a given build defines cannot pull in a file that the linker did not ask for.
 _SYM_INDEX = None
 
 
@@ -380,18 +378,19 @@ def symbol_index():
 
 
 def symbol_closure(cc, entry, incs, defs, srcs, out_dir, name, index, rounds=12):
-    """Add the .c files that define what the link is still missing, until it is missing nothing.
+    """Add the .c files that define the symbols that the link still lacks, until it lacks nothing.
 
-    An include closure finds a module's own translation unit, and the sibling rule finds the other
-    .c files of that module. Neither finds a definition that lives in a different module with no
-    header of its own on the path - response.c's send_text, regex.c's regex_match, the pcap and
-    uuid helpers. The linker is the only thing that knows what is actually missing, so it is asked:
-    link, read the undefined names, and add whatever src/ file defines each one.
+    An include closure finds the own translation unit of a module. The sibling rule finds the other .c files of that
+    module. Neither finds a definition in a different module with no header of its own on the path. Examples are
+    send_text of response.c, regex_match of regex.c, and the pcap and uuid helpers.
+
+    Only the linker knows what is really absent. Thus the code asks it. Link, read the undefined names, and add the src/
+    file that defines each one.
     """
     exe = os.path.join(out_dir, "_deps_" + name + ".exe")
     main_c = os.path.relpath(os.path.join(bench_dir(entry), "main", "main.c"), ROOT).replace("\\", "/")
-    # Built once, not once per round: the arms depend on this bench's flags, and those do not
-    # change while its source list is being closed over.
+    # Built one time, and not one time per round. The arms depend on the flags of this bench, and those do not change
+    # during the closure of its source list.
     lib, _err = host_arm_archive(cc, entry, incs, defs, out_dir, name)
     for _ in range(rounds):
         cmd = [cc, "-std=c11", "-D_POSIX_C_SOURCE=200809L", "-O0"] + defs + incs + [main_c] + srcs
@@ -415,10 +414,9 @@ def symbol_closure(cc, entry, incs, defs, srcs, out_dir, name, index, rounds=12)
 def cmd_deps(a):
     """A header that has a .c beside it is a translation unit the bench has to link.
 
-    Iterated to a fixpoint: a .c pulled in for main.c has its own include closure, and the
-    definitions it needs (protomem, swar, ...) are only reachable from there. Whatever the link is
-    still missing after that is resolved by symbol, which is the only way to reach a definition
-    that no header on the path declares.
+    Iterated to a fixpoint. A .c pulled in for main.c has its own include closure, and only that closure gets to the
+    definitions that it needs (protomem, swar, ...). After that, the code resolves by symbol the names that the link
+    still lacks. That is the only way to get to a definition that no header on the path declares.
     """
     cc = shutil.which("gcc") or shutil.which("cc")
     if not cc:
@@ -448,11 +446,10 @@ def cmd_deps(a):
                 if tu == main_c:
                     failed = err
                     break
-                # A TU that does not preprocess under this bench's flags contributes nothing, and
-                # leaving it in the list makes the build fail on its includes. The sibling rule
-                # takes every .c that names the header; symbol_closure puts back any of them the
-                # link actually needs. Recorded, because the same header is reached from more than
-                # one TU and the sibling rule would otherwise add it back on the next visit.
+                # A TU that does not preprocess under the flags of this bench adds nothing. In the list, it makes the
+                # build fail on its includes. The sibling rule takes every .c that names the header. symbol_closure puts
+                # back each of them that the link really needs. Recorded, because more than one TU gets to the same
+                # header. With no record, the sibling rule adds it back on the next visit.
                 dropped.add(tu)
                 if tu in srcs:
                     srcs.remove(tu)
@@ -562,9 +559,9 @@ def cmd_run(a):
             failed.append(name)
             continue
         incs, defs = host_flags(e)
-        # 'host' leaves both rates unstated, so the counter is the host CPU's own and the bench
-        # measures it once and reports against it - the host runs all the way. A number pins the
-        # reported rate instead, for comparing a host figure against a part's.
+        # 'host' leaves both rates unstated. Thus the counter belongs to the host CPU. The bench measures it one time,
+        # and reports against it, with the host at full speed. A number pins the reported rate, to compare a host figure
+        # with the figure of a part.
         if str(getattr(a, "mhz", "host")).lower() != "host":
             defs += ["-DPROTOCORE_HOST_CYCLE_MHZ=%du" % int(a.mhz), "-DDBENCH_CPU_MHZ=%du" % int(a.mhz)]
         main_c = os.path.relpath(os.path.join(bench_dir(e), "main", "main.c"), ROOT).replace("\\", "/")
@@ -640,8 +637,8 @@ def _subcommands(parser):
 def cmd_help(a):
     """Every command's own help in one call, or one command's.
 
-    `-h` prints usage one level at a time, so reading the whole surface means invoking it once per
-    subcommand. This prints all of it.
+    `-h` prints usage one level at a time. Thus a read of the whole surface needs one call per subcommand. This prints
+    all of it.
     """
     subs = _subcommands(build_parser())
     if a.command:

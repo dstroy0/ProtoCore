@@ -169,7 +169,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Mqttsn, and reads the outcome off the
  * same handle.
  *
- * No slot member: every call works on the buffer the caller lends, so no call names a row.
+ * No slot member: every call works on the buffer the caller lends. Thus no call names a row.
  *
  * @var MqttsnVars::flags
  *                          the six fields the Flags octet packs (sec 5.3.4)
@@ -271,8 +271,8 @@ typedef struct
     void (*const parse_register)(const uint8_t *work);
 } MqttsnNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in MqttsnV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in MqttsnV, or a region of the borrow at a fixed offset.
 void protocore_mqttsn_make_flags(const uint8_t *work);
 void protocore_mqttsn_build_connect(const uint8_t *work);
 void protocore_mqttsn_build_register(const uint8_t *work);
@@ -292,10 +292,10 @@ void protocore_mqttsn_parse_suback(const uint8_t *work);
 void protocore_mqttsn_parse_publish(const uint8_t *work);
 void protocore_mqttsn_parse_register(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Mqttsn.make_flags(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Mqttsn.make_flags(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const MqttsnNs Mqttsn __attribute__((unused)) = {
     .make_flags = protocore_mqttsn_make_flags,
     .build_connect = protocore_mqttsn_build_connect,

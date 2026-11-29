@@ -6,7 +6,7 @@
  * @brief ESP32-C61 die profile - single RISC-V, 320 KB SRAM, cost-optimized Wi-Fi 6 + BLE 5.0.
  *
  * A cost-optimized Wi-Fi 6 part (no 802.15.4). 320 KB SRAM is tighter than the classic ESP32's
- * usable DRAM, so it stays at the conservative floor - no sizing bump. Reduced crypto like the C2:
+ * usable DRAM. Thus it stays at the conservative floor - no sizing bump. Reduced crypto like the C2:
  * SHA + ECC + ECDSA only - NO general-purpose AES peripheral (AES is XTS-flash-only) and NO
  * RSA/MPI, HMAC or DS. Supports in-package Quad PSRAM. classic_defaults.h is the sizing floor;
  * every macro is `#ifndef`-guarded.

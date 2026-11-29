@@ -2,12 +2,12 @@
 
 Which radio entry points every ESP die has in common, and which belong to one part. Read
 from the archives' symbol tables with each variant's own `objdump`: the C and H series are
-RISC-V rather than xtensa, so one cross-toolchain does not read all of them. Names only,
+RISC-V and not xtensa. Thus one cross-toolchain does not read all of them. Names only,
 no code.
 
 Sourced from ESP-IDF's `esp_phy` and `esp_wifi` component libraries, which carry a blob set
 per target. The Arduino SDK stops at esp32 / s2 / s3 / c3 and leaves out every die shipped
-since, so it cannot answer this question.
+since. Thus it cannot answer this question.
 
 Regenerate with `python tools/dev_env/blob_parity.py .`.
 
@@ -86,7 +86,7 @@ from somewhere else, and `-` is absent entirely.
 
 ## What the blobs import on every variant
 
-Symbols no variant's blobs define, so a replacement has to supply them. This is the
+Symbols no variant's blobs define. Thus a replacement has to supply them. This is the
 porting surface that is the same everywhere.
 
 41 symbols.

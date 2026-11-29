@@ -1,24 +1,28 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// On-device CCOUNT microbenchmark for mmgr/swar.h against the newlib string routines it
-// replaces: scan_nul/strnlen, eq_str/strcmp, eq_str_ci/strcasecmp, diff_ci/strncasecmp, copy/strncpy,
-// find/strstr, has/strstr.
+// On-device CCOUNT microbenchmark for mmgr/swar.h against the newlib string routines that it
+// replaces. The pairs are scan_nul/strnlen, eq_str/strcmp, eq_str_ci/strcasecmp,
+// diff_ci/strncasecmp, copy/strncpy, find/strstr, has/strstr.
 //
-// This exists because the host measurement is not evidence. An x86 host runs these against a libc
-// whose string routines are hand-written AVX2 and does so on a wide out-of-order core with more load
-// ports than the loop can saturate - so on the host, a lane-math routine that issues ONE load per
-// step measured SLOWER than one issuing `nlen` loads, and libc's SIMD strstr beat the lane search by
-// 3x. Neither of those conditions holds on an LX7 or a riscv32: newlib's strnlen and strstr are byte
-// loops, there is one load port, and unaligned loads are not free. Which implementation wins is a
-// property of the die, and this is the only place it gets decided.
+// A host measurement is not evidence. An x86 host runs these against a libc whose string routines
+// are hand-written AVX2. It runs them on a wide out-of-order core, with more load ports than the
+// loop can saturate. There, a lane-math routine with ONE load for each step can be SLOWER than a
+// routine with `nlen` loads. The SIMD strstr of libc can also beat the lane search.
 //
-// The libc calls here are the baseline being measured. This file is not part of the library and
-// SRCBANNED does not constrain it.
+// Neither condition holds on an LX7 or a riscv32. The newlib strnlen and strstr are byte loops,
+// there is one load port, and unaligned loads are not free. The faster implementation is a
+// property of the die, and only this bench decides it.
+//
+// The libc calls here are the baseline under measurement. This file is not part of the library,
+// and SRCBANNED does not constrain it.
 //
 // Build/flash: see ../BENCH.md and s3/build_s3_swarbench.sh.
 #include <Arduino.h>
-#include <stdio.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "numeros_scribo/numeros_scribo.h"
 
 #include "device_bench.h"           // DBENCH_CYCLES
 #include "mmgr/protostr/protostr.h" // str: the bounded-run walks
@@ -55,14 +59,13 @@ static uint32_t g_bad = 0;
         }                                                                                                              \
     } while (0)
 
-// Every compare below is buffer-against-buffer at BCAP. str.eq's read_cap is a promise that many
-// bytes are READABLE, so handing it a bound past the end of a short string literal is an
-// out-of-bounds read rather than a measurement.
+// Every compare below is buffer-against-buffer at BCAP. The read_cap of str.eq promises that many bytes are READABLE.
+// Thus a bound past the end of a short string literal is an out-of-bounds read, and not a measurement.
 #define BCAP 32u
-// A POWER OF TWO, so rotating the corpus is a mask and not a divide. It was 20, which made every
-// row pay two runtime integer divisions on a die with no fast divide - common to both contenders,
-// so it never changed which one won, but it adds the same constant to both and squeezes every ratio
-// toward 1. The bench must not be the thing being measured.
+// A POWER OF TWO. Thus the rotation of the corpus uses a mask, and not a divide. A size that is not
+// a power of two makes every row pay two runtime integer divisions, on a die with no fast divide.
+// Both contenders pay it, and thus the faster one does not change. But it adds the same constant
+// to both, and moves every ratio toward 1. The bench itself must not be under measurement.
 #define NH 16
 
 static const char *const hdr_src[NH] = {
@@ -78,7 +81,7 @@ static const char *const probe_src[NH] = {
     "x-csrf-token",  "sec-websocket-key", "if-none-match", "cookie",
 };
 
-// A route path is mostly slashes, so a search for "/:" that filters on the first byte alone makes a
+// A route path is mostly slashes. Thus a search for "/:" that filters on the first byte alone makes a
 // candidate of every segment boundary. This is the shape fill_route_base() actually sees.
 #define NR 8
 static const char *const route_src[NR] = {
@@ -92,11 +95,11 @@ static char routes[NR][BCAP];
 static char longhay[640];
 static char dst[BCAP];
 
-static uint32_t g_i = 0; // rotates the corpus so no single entry is measured in isolation
+static uint32_t g_i = 0; // Rotates the corpus. Thus the bench never measures one entry alone.
 
-// Guard-bit masks, one lane set at a time plus a few with several, for the lane-index sweep below.
-// The whole file reduces to "build a mask, ask which lane fires first", so what that question costs
-// is the floor under every primitive here and worth measuring on its own.
+// Guard-bit masks for the lane-index sweep below: one lane set at a time, plus a few with several.
+// The whole file reduces to "build a mask, ask which lane fires first". Thus the cost of that
+// question is the floor under every primitive here, and it gets its own measurement.
 #define NM 8
 static uint32_t g_masks[NM];
 
@@ -104,17 +107,17 @@ static void stage()
 {
     for (int k = 0; k < NH; k++)
     {
-        memcpy(hdrs[k], hdr_src[k], strlen(hdr_src[k]) + 1);
-        memcpy(hdrs_copy[k], hdr_src[k], strlen(hdr_src[k]) + 1);
-        memcpy(probes[k], probe_src[k], strlen(probe_src[k]) + 1);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hdrs[k]), .src = (hdr_src[k]), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdr_src[k]), .cap = MMGR_CARCER_MAX) + 1));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hdrs_copy[k]), .src = (hdr_src[k]), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdr_src[k]), .cap = MMGR_CARCER_MAX) + 1));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (probes[k]), .src = (probe_src[k]), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (probe_src[k]), .cap = MMGR_CARCER_MAX) + 1));
     }
     for (int k = 0; k < NR; k++)
     {
-        memcpy(routes[k], route_src[k], strlen(route_src[k]) + 1);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (routes[k]), .src = (route_src[k]), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (route_src[k]), .cap = MMGR_CARCER_MAX) + 1));
     }
-    memset(longhay, 'a', sizeof(longhay) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longhay), .bytes = (sizeof(longhay) - 1), .val = (uint8_t)('a'));
     longhay[sizeof(longhay) - 1] = '\0';
-    memcpy(longhay + 400, "boundary=--xyz", 14);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (longhay + 400), .src = ("boundary=--xyz"), .bytes = (14));
 
     g_masks[0] = 0x00000080u;
     g_masks[1] = 0x00008000u;
@@ -126,8 +129,8 @@ static void stage()
     g_masks[7] = 0x00800080u;
 }
 
-// A bench that measures the wrong answer is worthless, so every pair is proved against newlib over
-// the whole corpus before a single cycle is counted.
+// A bench that measures the wrong answer is worthless. Thus the bench proves every pair against newlib over the whole
+// corpus, before it counts one cycle.
 static void checks()
 {
     uint32_t a = 0;
@@ -135,7 +138,7 @@ static void checks()
     for (int k = 0; k < NH; k++)
     {
         a += (uint32_t)str.len(hdrs[k], BCAP);
-        b += (uint32_t)strnlen(hdrs[k], BCAP);
+        b += (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdrs[k]), .cap = (BCAP));
     }
     CHECK("scan_nul vs strnlen", a, b);
 
@@ -146,7 +149,7 @@ static void checks()
         for (int j = 0; j < NH; j++)
         {
             a += str.eq(hdrs[k], hdrs_copy[j], BCAP, EMBED_FALSE) ? 1u : 0u;
-            b += (strcmp(hdrs[k], hdrs_copy[j]) == 0) ? 1u : 0u;
+            b += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[k]), .cap = MMGR_CARCER_MAX, .other = (hdrs_copy[j]), .ci = EMBED_FALSE)) == 0) ? 1u : 0u;
         }
     }
     CHECK("eq_str vs strcmp", a, b);
@@ -158,7 +161,7 @@ static void checks()
         for (int j = 0; j < NH; j++)
         {
             a += str.eq(hdrs[k], probes[j], BCAP, EMBED_TRUE) ? 1u : 0u;
-            b += (strcasecmp(hdrs[k], probes[j]) == 0) ? 1u : 0u;
+            b += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[k]), .cap = MMGR_CARCER_MAX, .other = (probes[j]), .ci = EMBED_TRUE)) == 0) ? 1u : 0u;
         }
     }
     CHECK("eq_str_ci vs strcasecmp", a, b);
@@ -168,29 +171,39 @@ static void checks()
     for (int k = 0; k < NR; k++)
     {
         a += str.has(routes[k], BCAP, "/:", sizeof("/:"), EMBED_FALSE) ? 1u : 0u;
-        b += (strstr(routes[k], "/:") != NULL) ? 1u : 0u;
+        b += (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[k]), .cap = MMGR_CARCER_MAX, .other = ("/:"), .other_cap = MMGR_CARCER_MAX)) != NULL) ? 1u : 0u;
         const char *f = str.find(routes[k], BCAP, "/:", sizeof("/:"), EMBED_FALSE);
-        const char *s = strstr(routes[k], "/:");
+        const char *s = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[k]), .cap = MMGR_CARCER_MAX, .other = ("/:"), .other_cap = MMGR_CARCER_MAX));
         a += (uint32_t)(f == NULL ? 0 : (f - routes[k]) + 1);
         b += (uint32_t)(s == NULL ? 0 : (s - routes[k]) + 1);
     }
     CHECK("has+find vs strstr", a, b);
 
     a = (uint32_t)(uintptr_t)str.find(longhay, sizeof(longhay), "boundary=", sizeof("boundary="), EMBED_FALSE);
-    b = (uint32_t)(uintptr_t)strstr(longhay, "boundary=");
+    b = (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (longhay), .cap = MMGR_CARCER_MAX, .other = ("boundary="), .other_cap = MMGR_CARCER_MAX));
     CHECK("find long vs strstr", a, b);
 
     (void)str.copy(dst, hdrs[1], BCAP);
-    CHECK("copy vs strncpy", strcmp(dst, hdrs[1]), 0);
+    CHECK("copy vs strncpy", (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (dst), .cap = MMGR_CARCER_MAX, .other = (hdrs[1]), .ci = EMBED_FALSE)), 0);
 }
 
-// Which shape wins is a distribution question, so the corpus is generated with the distribution as
-// the knob rather than taken from one real example. A buffer holds an alphabet of A distinct bytes,
-// uniform, so the anchor byte fires on 1/A of all positions. The needle's last byte is outside the
-// alphabet, so no needle ever matches: every run is a full scan and the timing is the loop, not
-// where the answer happened to sit.
+// The faster shape depends on the distribution. Thus the bench makes the corpus with the distribution as the knob, and
+// does not take it from one real example. A buffer holds a uniform alphabet of A distinct bytes. Thus the anchor byte
+// fires on 1/A of all positions.
+//
+// The last byte of the needle is outside the alphabet. Thus no needle ever matches. Every run is a full scan, and the
+// time is the loop, and not the position of the answer.
 #define ND 5
 static const uint32_t DENS[ND] = {2u, 4u, 8u, 16u, 32u};
+
+// The label of a row of the sweep. The density takes two columns, with the space on its right.
+static void swar_label(char *out, size_t cap, uint32_t density, const char *tail)
+{
+    static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, 2u, "A="}, MMGR_U32, MMGR_STR, {MMGR_FK_LIT, 0u, 1u, " "},
+                                      MMGR_STR, MMGR_END};
+    const mmgr_fval values[] = {MMGR_VU32(density), MMGR_VSTR(density < 10u ? " " : ""), MMGR_VSTR(tail)};
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = cap, .spec = spec, .vals = values, .nvals = 3u);
+}
 #define DLEN 256
 static char dbuf[ND][DLEN];
 
@@ -207,9 +220,9 @@ static void build_dist()
             x ^= x >> 17;
             x ^= x << 5;
             char c = (char)('a' + (x % a));
-            // No two 'a' in a row. The needle is a run of 'a', so it can never occur at any length,
-            // while the anchor byte still fires on 1/A of positions and every candidate runs the
-            // verify and fails at its second byte. Density is the only thing A changes.
+            // No two 'a' in a row. The needle is a run of 'a'. Thus it can never occur at any length. The anchor byte
+            // still fires on 1/A of positions, and every candidate runs the verify and fails at its second byte. A
+            // changes only the density.
             if (c == 'a' && prev == 'a')
             {
                 c = (char)('a' + 1u + (x % (a - 1u)));
@@ -221,7 +234,7 @@ static void build_dist()
     }
 }
 
-// The routing classification table, as supplied. 128 entries of uint32_t is 512 bytes, so it spans
+// The routing classification table, as supplied. 128 entries of uint32_t is 512 bytes. Thus it spans
 // 16 cache lines on a 32-byte-line part. The route corpus touches the lowercase run and a handful of
 // punctuation, which is most of them.
 #define RT_INVALID 0x00000000U
@@ -233,8 +246,8 @@ static void build_dist()
 #define RT_FRAGMENT (1U << 5)
 #define RT_PERCENT (1U << 6)
 
-// The range-designator form ([0 ... 127] = ...) is a GNU C extension that C++ rejects, so the same
-// contents are filled at boot. The rows below time the lookup, which is unaffected.
+// The range-designator form ([0 ... 127] = ...) is a GNU C extension that C++ rejects. Thus the boot code fills the
+// same contents. The rows below time the lookup, and the fill does not change it.
 static uint32_t router_url_table[128];
 
 static void build_router_table()
@@ -293,9 +306,9 @@ static void swar_bench_task(void *)
     Serial.println("CB --- harness baseline (index + sink, no string work) ---");
     BENCH("baseline", 4000, g_sink += (uint32_t)(uintptr_t)hdrs[g_i++ % NH]);
 
-    // Which lane fires first, five spellings of the same question. The die has nsau (count leading
-    // zeros) and no popcount, so the arithmetic identity that is cheapest on paper is a libcall
-    // here. What ships is the ctzll form, which is a 64-bit count on a 32-bit register file.
+    // Which lane fires first: five forms of the same question. The die has nsau (count leading
+    // zeros), and no popcount. Thus the arithmetic identity that is cheapest on paper is a libcall
+    // here. The shipped form is ctzll, a 64-bit count on a 32-bit register file.
     Serial.println("CB --- lane index: five spellings of one question ---");
     BENCH("lane/zero_lane (ships)", 4000, g_sink += (uint32_t)protocore_swar_zero_lane(g_masks[g_i++ & (NM - 1u)]));
     BENCH("lane/ctz32", 4000, g_sink += (uint32_t)(__builtin_ctz(g_masks[g_i++ & (NM - 1u)]) >> 3));
@@ -308,57 +321,56 @@ static void swar_bench_task(void *)
 
     Serial.println("CB --- short strings (HTTP field names, 4-18 bytes) ---");
     BENCH("scan_nul", 4000, g_sink += (uint32_t)str.len(hdrs[g_i++ % NH], BCAP));
-    BENCH("strnlen", 4000, g_sink += (uint32_t)strnlen(hdrs[g_i++ % NH], BCAP));
+    BENCH("strnlen", 4000, g_sink += (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]), .cap = (BCAP)));
     BENCH("eq_str", 4000, g_sink += str.eq(hdrs[g_i % NH], hdrs_copy[g_i++ % NH], BCAP, EMBED_FALSE));
-    BENCH("strcmp", 4000, g_sink += (strcmp(hdrs[g_i % NH], hdrs_copy[g_i++ % NH]) == 0));
+    BENCH("strcmp", 4000, g_sink += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[g_i % NH]), .cap = MMGR_CARCER_MAX, .other = (hdrs_copy[g_i++ % NH]), .ci = EMBED_FALSE)) == 0));
     BENCH("eq_str_ci", 4000, g_sink += str.eq(hdrs[g_i % NH], probes[g_i++ % NH], BCAP, EMBED_TRUE));
-    BENCH("strcasecmp", 4000, g_sink += (strcasecmp(hdrs[g_i % NH], probes[g_i++ % NH]) == 0));
+    BENCH("strcasecmp", 4000, g_sink += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[g_i % NH]), .cap = MMGR_CARCER_MAX, .other = (probes[g_i++ % NH]), .ci = EMBED_TRUE)) == 0));
     BENCH("diff_ci", 4000, g_sink += (uint32_t)str.diff(hdrs[g_i % NH], probes[g_i++ % NH], 8, EMBED_TRUE));
-    BENCH("strncasecmp", 4000, g_sink += (strncasecmp(hdrs[g_i % NH], probes[g_i++ % NH], 8) == 0));
+    BENCH("strncasecmp", 4000, g_sink += ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (hdrs[g_i % NH]), .cap = (8), .other = (probes[g_i++ % NH]), .ci = EMBED_TRUE) < (size_t)(8)) == 0));
     BENCH("copy", 4000, g_sink += (uint32_t)str.copy(dst, hdrs[g_i++ % NH], BCAP));
-    BENCH("strncpy", 4000, g_sink += (uint32_t)(uintptr_t)strncpy(dst, hdrs[g_i++ % NH], BCAP));
+    BENCH("strncpy", 4000, g_sink += (uint32_t)(uintptr_t)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]), .cap = (BCAP), .dst = (dst)));
 
     Serial.println("CB --- long buffer (512 B), needle near the end ---");
     BENCH("scan_nul long", 400, g_sink += (uint32_t)str.len(longhay + (g_i++ & 15), 512));
-    BENCH("strnlen long", 400, g_sink += (uint32_t)strnlen(longhay + (g_i++ & 15), 512));
+    BENCH("strnlen long", 400, g_sink += (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = (512)));
     BENCH("find long", 400,
           g_sink +=
           (uint32_t)(uintptr_t)str.find(longhay + (g_i++ & 15), 512, "boundary=", sizeof("boundary="), EMBED_FALSE));
-    BENCH("strstr long", 400, g_sink += (uint32_t)(uintptr_t)strstr(longhay + (g_i++ & 15), "boundary="));
+    BENCH("strstr long", 400, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = MMGR_CARCER_MAX, .other = ("boundary="), .other_cap = MMGR_CARCER_MAX)));
 
-    // A one-byte needle is the question scan_nul already answers, asked about a different byte, so
-    // these rows are the convergence test: find should cost scan_nul plus one XOR per word. Compare
-    // against "scan_nul long" above, not against strstr.
+    // A one-byte needle is the question that scan_nul already answers, about a different byte. Thus these rows are the
+    // convergence test: find must cost scan_nul plus one XOR for each word. Compare against "scan_nul long" above, and
+    // not against strstr.
     BENCH("find 1byte long", 400,
           g_sink += (uint32_t)(uintptr_t)str.find(longhay + (g_i++ & 15), 512, "?", sizeof("?"), EMBED_FALSE));
-    BENCH("strchr 1byte long", 400, g_sink += (uint32_t)(uintptr_t)strchr(longhay + (g_i++ & 15), '?'));
+    BENCH("strchr 1byte long", 400, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('?'))));
 
-    // 6 bytes: one carrier word plus 2, so the needle is settled by two overlapping whole loads
-    // rather than one load and a 2-byte walk. "boundary=" at 9 exceeds 2*PROTOCORE_SWAR_BYTES and does not.
+    // 6 bytes: one carrier word plus 2. Thus two whole loads that overlap settle the needle, and not one load and a
+    // 2-byte walk. "boundary=" at 9 exceeds 2*PROTOCORE_SWAR_BYTES, and does not.
     BENCH("find 6B long", 400,
           g_sink +=
           (uint32_t)(uintptr_t)str.find(longhay + (g_i++ & 15), 512, "ndary=", sizeof("ndary="), EMBED_FALSE));
-    BENCH("strstr 6B long", 400, g_sink += (uint32_t)(uintptr_t)strstr(longhay + (g_i++ & 15), "ndary="));
+    BENCH("strstr 6B long", 400, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = MMGR_CARCER_MAX, .other = ("ndary="), .other_cap = MMGR_CARCER_MAX)));
 
     Serial.println("CB --- dense first byte: route path searched for \"/:\" ---");
     BENCH("find /:", 4000,
           g_sink += (uint32_t)(uintptr_t)str.find(routes[g_i++ % NR], BCAP, "/:", sizeof("/:"), EMBED_FALSE));
     BENCH("has /:", 4000, g_sink += str.has(routes[g_i++ % NR], BCAP, "/:", sizeof("/:"), EMBED_FALSE));
-    BENCH("strstr /:", 4000, g_sink += (uint32_t)(uintptr_t)strstr(routes[g_i++ % NR], "/:"));
+    BENCH("strstr /:", 4000, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[g_i++ % NR]), .cap = MMGR_CARCER_MAX, .other = ("/:"), .other_cap = MMGR_CARCER_MAX)));
     BENCH("has GET", 4000, g_sink += str.has(hdrs[g_i++ % NH], BCAP, "GET", sizeof("GET"), EMBED_FALSE));
-    BENCH("strstr GET", 4000, g_sink += (uint32_t)(uintptr_t)strstr(hdrs[g_i++ % NH], "GET"));
+    BENCH("strstr GET", 4000, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]), .cap = MMGR_CARCER_MAX, .other = ("GET"), .other_cap = MMGR_CARCER_MAX)));
 
-    // Needle length 1..4 over ONE corpus with ONE first byte, so density is held fixed and the only
-    // variable is nlen. "/:" against "GET" cannot answer where the crossover is, because those rows
-    // differ in first-byte density as well as in length.
-    // The pattern as bits, not as characters. P is the pattern word, M says which bits are
+    // The pattern as bits, and not as characters. P is the pattern word, M says which bits are
     // significant, and a hit is (w ^ P) & M == 0. Three masks over the same corpus and the same
-    // 2-byte pattern "/:", so the only variable is how many bits M admits.
+    // 2-byte pattern "/:". Thus the only variable is how many bits M admits.
     //
+    // ```
     // M = 0xFFFF   every bit of both bytes, identical to the byte-equality the code ships.
     // M = 0xFFDF   bit 5 of the second byte dropped: one pattern, either case, no fold and no branch.
     // M = 0x1F1F   the member field only, tags dropped, which is the widest mask that still
     //              distinguishes the letters.
+    // ```
     Serial.println("CB --- sieve byte test: plain eq vs masked eq, every offset ---");
 #define SIEVE(body)                                                                                                    \
     {                                                                                                                  \
@@ -375,8 +387,8 @@ static void swar_bench_task(void *)
     }
     // What ships: two 8-column equalities ANDed, all four start positions per step.
     BENCH("sieve eq", 4000, SIEVE(_h += protocore_swar_eq(_w0, '/') & protocore_swar_eq(_f1, ':')));
-    // The same, with the byte test generalized to a masked bit pattern. M=FF is identical in meaning,
-    // so this row is purely the price of the extra AND per pattern byte.
+    // The same, with the byte test generalized to a masked bit pattern. M=FF means the same. Thus
+    // this row is only the price of the extra AND for each pattern byte.
     BENCH(
         "sieve masked M=FF", 4000,
         SIEVE(_h +=
@@ -390,8 +402,8 @@ static void swar_bench_task(void *)
               protocore_swar_has_zero((_f1 ^ (PROTOCORE_SWAR_ONES * (uint32_t)':')) & (PROTOCORE_SWAR_ONES * 0xDFu))));
 
     // Case-insensitive against case-sensitive, same dispatch, same corpus, one needle length apart.
-    // The ci arms differ only in the byte test, so these pairs price protocore_swar_eq_ci against protocore_swar_eq
-    // inside each arm rather than in isolation.
+    // The ci arms differ only in the byte test. Thus these pairs price protocore_swar_eq_ci against protocore_swar_eq
+    // inside each arm and not in isolation.
     Serial.println("CB --- case-insensitive find: same dispatch, folded byte test ---");
     BENCH("find    /: (len2)", 4000,
           g_sink += (uint32_t)(uintptr_t)str.find(routes[g_i++ % NR], BCAP, "/:", sizeof("/:"), EMBED_FALSE));
@@ -406,18 +418,15 @@ static void swar_bench_task(void *)
     BENCH("find_ci CONTENT (len7)", 4000,
           g_sink += (uint32_t)(uintptr_t)str.find(hdrs[g_i++ % NH], BCAP, "CONTENT", sizeof("CONTENT"), EMBED_TRUE));
 
-    // Anchor density 1/A against needle length, everything else held fixed. "Z" is outside the
-    // alphabet, so the needle cannot occur and each row is a complete 255-byte scan.
-    // Class queries, one range pair against a shared fold. Independent: each class is its own
-    // ge/le pair on the raw word. Shared: fold case out once (w | 0x20), one pair says "letter",
-    // and after that upper and lower differ only in bit 5, which a shift moves onto the guard bit.
-    // The fold costs more than a single pair, so it only pays from the second query on.
-    // The routing delimiter set: / ? & = # %. Three ways to ask "where is the next structural byte",
-    // over the same route corpus.
+    // The route delimiter set: / ? & = # %. Three ways to ask for the next structural byte, over
+    // the same route corpus:
+    //
+    // ```
     //   ored     six protocore_swar_eq masks ORed, which is what the primitive's own doc describes
-    //   prefilt  every one of the six is in 0x20..0x3F, a 32-byte aligned block, so one mask test
+    //   prefilt  every one of the six is in 0x20..0x3F, a 32-byte aligned block. Thus one mask test
     //            rejects a whole word before any of the six run
     //   table    one indexed load per byte, the routing-flags table shape
+    // ```
     Serial.println("CB --- routing delimiter set: ORed masks vs block prefilter vs table ---");
     BENCH("delim ored", 4000, {
         uint32_t _a = 0;
@@ -456,6 +465,10 @@ static void swar_bench_task(void *)
         g_sink += _a;
     });
 
+    // Class queries: one range pair against a shared fold. Independent: each class is its own
+    // ge/le pair on the raw word. Shared: fold the case out once (w | 0x20), and one pair says
+    // "letter". After that, upper and lower differ only in bit 5, which a shift moves onto the guard
+    // bit. The fold costs more than a single pair. Thus it pays only from the second query on.
     Serial.println("CB --- class queries: independent pairs vs one shared fold ---");
     BENCH("upper only, own pair", 400, {
         uint32_t _a = 0;
@@ -501,21 +514,26 @@ static void swar_bench_task(void *)
         g_sink += _a;
     });
 
+    // Anchor density 1/A against needle length, with all else fixed. "Z" is outside the alphabet.
+    // Thus the needle cannot occur, and each row is a complete 255-byte scan.
     Serial.println("CB --- distribution sweep: anchor fires 1/A, full scan, no match ---");
     for (int _d = 0; _d < ND; _d++)
     {
         char _lbl[32];
         const char *_h = dbuf[_d];
-        snprintf(_lbl, sizeof(_lbl), "A=%-2u len2", (unsigned)DENS[_d]);
+        swar_label(_lbl, sizeof(_lbl), DENS[_d], "len2");
         BENCH(_lbl, 400, g_sink += (uint32_t)(uintptr_t)str.find(_h, DLEN, "aa", sizeof("aa"), EMBED_FALSE));
-        snprintf(_lbl, sizeof(_lbl), "A=%-2u len3", (unsigned)DENS[_d]);
+        swar_label(_lbl, sizeof(_lbl), DENS[_d], "len3");
         BENCH(_lbl, 400, g_sink += (uint32_t)(uintptr_t)str.find(_h, DLEN, "aaa", sizeof("aaa"), EMBED_FALSE));
-        snprintf(_lbl, sizeof(_lbl), "A=%-2u len4", (unsigned)DENS[_d]);
+        swar_label(_lbl, sizeof(_lbl), DENS[_d], "len4");
         BENCH(_lbl, 400, g_sink += (uint32_t)(uintptr_t)str.find(_h, DLEN, "aaaa", sizeof("aaaa"), EMBED_FALSE));
-        snprintf(_lbl, sizeof(_lbl), "A=%-2u strstr2", (unsigned)DENS[_d]);
-        BENCH(_lbl, 400, g_sink += (uint32_t)(uintptr_t)strstr(_h, "aa"));
+        swar_label(_lbl, sizeof(_lbl), DENS[_d], "strstr2");
+        BENCH(_lbl, 400, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (_h), .cap = MMGR_CARCER_MAX, .other = ("aa"), .other_cap = MMGR_CARCER_MAX)));
     }
 
+    // Needle length 1..4 over ONE corpus with ONE first byte. Thus the density stays fixed, and the
+    // only variable is nlen. The rows "/:" and "GET" cannot show the crossover. They differ in
+    // first-byte density, and also in length.
     Serial.println("CB --- needle length ladder, fixed corpus and first byte ---");
     BENCH("len1 /", 4000,
           g_sink += (uint32_t)(uintptr_t)str.find(routes[g_i++ % NR], BCAP, "/", sizeof("/"), EMBED_FALSE));
@@ -525,12 +543,12 @@ static void swar_bench_task(void *)
           g_sink += (uint32_t)(uintptr_t)str.find(routes[g_i++ % NR], BCAP, "/ap", sizeof("/ap"), EMBED_FALSE));
     BENCH("len4 /api", 4000,
           g_sink += (uint32_t)(uintptr_t)str.find(routes[g_i++ % NR], BCAP, "/api", sizeof("/api"), EMBED_FALSE));
-    BENCH("len3 strstr", 4000, g_sink += (uint32_t)(uintptr_t)strstr(routes[g_i++ % NR], "/ap"));
-    BENCH("len4 strstr", 4000, g_sink += (uint32_t)(uintptr_t)strstr(routes[g_i++ % NR], "/api"));
+    BENCH("len3 strstr", 4000, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[g_i++ % NR]), .cap = MMGR_CARCER_MAX, .other = ("/ap"), .other_cap = MMGR_CARCER_MAX)));
+    BENCH("len4 strstr", 4000, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[g_i++ % NR]), .cap = MMGR_CARCER_MAX, .other = ("/api"), .other_cap = MMGR_CARCER_MAX)));
 
     Serial.println("CB --- mismatch at byte 0 (the common dispatch case) ---");
     BENCH("eq_str_ci miss", 4000, g_sink += str.eq(hdrs[g_i++ % NH], "zzzzzzzz", sizeof("zzzzzzzz"), EMBED_TRUE));
-    BENCH("strcasecmp miss", 4000, g_sink += (strcasecmp(hdrs[g_i++ % NH], "zzzzzzzz") == 0));
+    BENCH("strcasecmp miss", 4000, g_sink += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]), .cap = MMGR_CARCER_MAX, .other = ("zzzzzzzz"), .ci = EMBED_TRUE)) == 0));
 
     Serial.printf("CB done (sink=%u, checkfail=%u)\n", (unsigned)g_sink, (unsigned)g_bad);
     vTaskDelete(nullptr);

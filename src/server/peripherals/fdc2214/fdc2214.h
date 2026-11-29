@@ -6,7 +6,7 @@
  * @brief TI FDC2114/2214 capacitance-to-digital field-sensing codec (PROTOCORE_ENABLE_FDC2214).
  *
  * The FDC2x14 measures the resonant frequency of an external LC tank; a capacitance shift (a finger
- * near the electrode, a liquid rising past it, a material change) moves that frequency, so watching the
+ * near the electrode, a liquid rising past it, a material change) moves that frequency. Thus watching the
  * 28-bit conversion result gives proximity / level / material sensing without contact. Each channel's
  * result is two 16-bit registers - a DATA MSB register whose top 4 bits are error flags and low 12 bits
  * are the data MSB, and a DATA LSB register - which combine into the 28-bit reading. `f_sensor =
@@ -28,9 +28,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_I2C_DEVICE_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_I2C_DEVICE_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its
+// arena. A caller takes them once, and passes the pointer to every call. This module alone sets their layout,
+// and this file never names it.
 
 #define FDC2214_REG_DATA_CH0_MSB 0x00
 
@@ -115,7 +115,7 @@ typedef struct
  *   Fdc2214.data_args.msb_reg = ...;
  *   Fdc2214.data_args.lsb_reg = ...;
  *   Fdc2214.data(work);
- *   // Fdc2214.value is what the call reports
+ *   // Result: Fdc2214.value
  * @endcode
  *
  * @var Fdc2214Vars::data_args
@@ -153,8 +153,9 @@ typedef struct
  * @var Fdc2214Ns::read_ch0
  *                           read channel 0's 28-bit conversion result into out. false on I2C ...
  *
- * @c work is PROTOCORE_I2C_DEVICE_BORROW bytes the CALLER took, at an address it knows. It is not held past the call,
- * so nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_I2C_DEVICE_BORROW bytes the CALLER took, at an address it knows. The module does not keep it
+ * after the call. Thus nothing here points into it. This module decides how to divide those bytes, and this header does
+ * not name the division.
  */
 typedef struct
 {
@@ -185,8 +186,8 @@ typedef struct
     void (*const read_ch0)(uint8_t *work);
 } Fdc2214Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Fdc2214V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Fdc2214V, or a region of the borrow at a fixed offset.
 void protocore_fdc2214_data(const uint8_t *work);
 void protocore_fdc2214_error(const uint8_t *work);
 void protocore_fdc2214_sensor_freq_hz(const uint8_t *work);
@@ -194,10 +195,10 @@ void protocore_fdc2214_build_config(const uint8_t *work);
 void protocore_fdc2214_begin(uint8_t *work);
 void protocore_fdc2214_read_ch0(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Fdc2214.data(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Fdc2214.data(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const Fdc2214Ns Fdc2214 __attribute__((unused)) = {
     .data = protocore_fdc2214_data,
     .error = protocore_fdc2214_error,
@@ -210,9 +211,9 @@ static const Fdc2214Ns Fdc2214 __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_I2C_DEVICE_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

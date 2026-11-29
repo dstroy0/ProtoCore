@@ -9,7 +9,7 @@
  * UA-TCP (UACP) framing, the Hello/Acknowledge handshake, the SecureChannel
  * (OpenSecureChannel, SecurityPolicy None), the Session (CreateSession +
  * ActivateSession), the Read service, the Browse service, and CloseSession /
- * CloseSecureChannel - so a client (UaExpert, open62541, Python asyncua, ...)
+ * CloseSecureChannel. Thus a client (UaExpert, open62541, Python asyncua, ...)
  * completes the handshake, opens a secure channel, activates a session, browses the
  * Objects folder, and reads node values, all via registered resolvers.
  *
@@ -20,7 +20,7 @@
  *
  * NOTE: enable it for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_OPCUA=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_OPCUA 1

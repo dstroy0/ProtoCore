@@ -45,8 +45,8 @@ static embed_bool put_stuffed(uint8_t *out, uint16_t *p, uint16_t cap, uint8_t b
     return EMBED_TRUE;
 }
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.

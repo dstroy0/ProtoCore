@@ -14,7 +14,7 @@
 // wrong constant or a wrong unit scaling cannot land on it.
 
 // The bus cases at the bottom drive a datasheet model of the part (test/core_setup/hal/host/devices/
-// ina219_device.h) rather than a primed byte queue: a suite applies a shunt drop and a bus
+// ina219_device.h) and not a primed byte queue: a suite applies a shunt drop and a bus
 // voltage, the driver programs its own calibration and composes its own transfers, and the part
 // computes current and power from them by the datasheet's own equations.
 
@@ -79,7 +79,7 @@ void test_sbos448_bus_status_bits_do_not_reach_the_voltage(void)
     }
 }
 
-// SBOS448: the shunt voltage is signed with a 10 uV LSB, so the register is a two's-complement
+// SBOS448: the shunt voltage is signed with a 10 uV LSB. Thus the register is a two's-complement
 // count of 10 uV steps.
 void test_sbos448_shunt_voltage_register(void)
 {
@@ -114,11 +114,15 @@ void test_sbos448_shunt_voltage_register(void)
 
 // SBOS448: "Cal = trunc(0.04096 / (Current_LSB x R_SHUNT))", with Current_LSB in amps and R_SHUNT
 // in ohms. In the units this codec takes that is 40960000 / (lsb_uA * shunt_mOhm):
+//
+// ```
 //   100 uA/bit over 100 mohm  -> 0.04096 / (0.0001 * 0.1)  = 4096
 //    50 uA/bit over 100 mohm  -> 0.04096 / (0.00005 * 0.1) = 8192
 //    10 uA/bit over 100 mohm  -> 0.04096 / (0.00001 * 0.1) = 40960
 //   100 uA/bit over  10 mohm  -> 0.04096 / (0.0001 * 0.01) = 40960
 //   400 uA/bit over 100 mohm  -> 0.04096 / (0.0004 * 0.1)  = 1024
+// ```
+//
 //  1000 uA/bit over   2 mohm  -> 0.04096 / (0.001 * 0.002) = 20480
 void test_sbos448_calibration_equation(void)
 {
@@ -156,7 +160,7 @@ void test_calibration_truncates_and_clamps_to_sixteen_bits(void)
     Ina219V.calibration_args.shunt_mohm = 100u;
     Ina219.calibration(protocore_ina219_span());
     TEST_ASSERT_EQUAL_HEX16(58514u, Ina219V.cal);
-    // anything at or beyond 65535 saturates rather than wrapping into a small calibration
+    // anything at or beyond 65535 saturates and not wrapping into a small calibration
     Ina219V.calibration_args.current_lsb_ua = 3u;
     Ina219V.calibration_args.shunt_mohm = 100u;
     Ina219.calibration(protocore_ina219_span());
@@ -165,7 +169,7 @@ void test_calibration_truncates_and_clamps_to_sixteen_bits(void)
     Ina219V.calibration_args.shunt_mohm = 1u;
     Ina219.calibration(protocore_ina219_span());
     TEST_ASSERT_EQUAL_HEX16(0xFFFFu, Ina219V.cal);
-    // 40960000 / 625 = 65536, one past the register, so it saturates too
+    // 40960000 / 625 = 65536, one past the register. Thus it saturates too
     Ina219V.calibration_args.current_lsb_ua = 25u;
     Ina219V.calibration_args.shunt_mohm = 25u;
     Ina219.calibration(protocore_ina219_span());
@@ -177,7 +181,7 @@ void test_calibration_truncates_and_clamps_to_sixteen_bits(void)
     TEST_ASSERT_EQUAL_HEX16(65431u, Ina219V.cal);
 }
 
-// A zero denominator has no calibration, so it reports 0 rather than dividing by zero.
+// A zero denominator has no calibration. Thus it reports 0 and not dividing by zero.
 void test_calibration_zero_denominator(void)
 {
     Ina219V.calibration_args.current_lsb_ua = 0u;
@@ -209,7 +213,7 @@ void test_calibration_falls_as_the_denominator_grows(void)
         prev = cal;
     }
     // The smaller shunt is captured before the larger one runs: both report through the one
-    // namespace, so comparing them in a single expression would compare the second with itself.
+    // namespace. Thus comparing them in a single expression would compare the second with itself.
     Ina219V.calibration_args.current_lsb_ua = 100u;
     Ina219V.calibration_args.shunt_mohm = 10u;
     Ina219.calibration(protocore_ina219_span());
@@ -220,7 +224,7 @@ void test_calibration_falls_as_the_denominator_grows(void)
     TEST_ASSERT_TRUE(small_shunt > Ina219V.cal);
 }
 
-// SBOS448: the current register is a count of Current_LSB, so microamps is that count times the
+// SBOS448: the current register is a count of Current_LSB. Thus microamps is that count times the
 // LSB in microamps.
 void test_sbos448_current_scaling(void)
 {
@@ -253,7 +257,7 @@ void test_sbos448_current_scaling(void)
     TEST_ASSERT_EQUAL_INT32(-3276800, Ina219V.value);
 }
 
-// SBOS448: "Power_LSB = 20 x Current_LSB", so a power count is worth twenty times what the same
+// SBOS448: "Power_LSB = 20 x Current_LSB". Thus a power count is worth twenty times what the same
 // current count is.
 void test_sbos448_power_lsb_is_twenty_times_the_current_lsb(void)
 {
@@ -284,13 +288,13 @@ void test_sbos448_power_lsb_is_twenty_times_the_current_lsb(void)
     }
 }
 
-// Both scalings are linear through zero, so they are odd about it.
+// Both scalings are linear through zero. Thus they are odd about it.
 void test_current_and_power_are_odd_about_zero(void)
 {
     for (int32_t raw = 1; raw <= 32767; raw += 991)
     {
         // Each positive reading is captured before its negative runs: both report through the one
-        // namespace, so testing them in a single expression would test the second one twice.
+        // namespace. Thus testing them in a single expression would test the second one twice.
         Ina219V.current_ua_args.raw = (int16_t)raw;
         Ina219V.current_ua_args.current_lsb_ua = 250u;
         Ina219.current_ua(protocore_ina219_span());
@@ -485,7 +489,7 @@ void test_sbos448g_power_is_the_bus_voltage_times_the_current(void)
 }
 
 // SBOS448G 8.5.3: without a programmed calibration the current and power registers are not
-// available, so a reading taken before begin() is zero however much current is flowing.
+// available. Thus a reading taken before begin() is zero however much current is flowing.
 void test_sbos448g_current_reads_zero_until_the_calibration_is_programmed(void)
 {
     s_part.shunt_uv = 100000;
@@ -547,7 +551,7 @@ void test_begin_sends_later_transfers_to_the_address_it_was_given(void)
     TEST_ASSERT_EQUAL_HEX16(PROTOCORE_INA219_I2C_ADDR, protocore_bus_host_log[protocore_bus_host_log_len - 1u].target);
 }
 
-// A part at another address does not answer, so the reading returns nothing rather than someone
+// A part at another address does not answer. Thus the reading returns nothing and not someone
 // else's bytes.
 void test_a_part_at_another_address_is_not_read(void)
 {
@@ -561,7 +565,7 @@ void test_a_part_at_another_address_is_not_read(void)
     TEST_ASSERT_EQUAL_INT32(0, mv);
 }
 
-// A refused transfer is reported rather than handed back as a reading.
+// A refused transfer is reported and not handed back as a reading.
 void test_a_refused_transfer_fails_the_reading(void)
 {
     s_part.bus_uv = 12000000;

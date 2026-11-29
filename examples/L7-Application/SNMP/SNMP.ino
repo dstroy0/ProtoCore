@@ -8,8 +8,8 @@
  * Exposes the standard MIB-II system group plus a few private objects under an
  * enterprise subtree (1.3.6.1.4.1.49374): a read-only free-heap gauge and a
  * writable LED-state integer. The agent is a raw lwIP UDP socket - callback
- * driven, no per-loop servicing - and all of its buffers are static (no heap),
- * so it preserves the library's determinism guarantee.
+ * driven, with no work on each loop. Each of its buffers is static (no heap). Thus
+ * it keeps the determinism guarantee of the library.
  *
  * Flash, open Serial @ 115200 for the IP, then from a host with net-snmp:
  *   snmpget   -v2c -c public  <ip> sysDescr.0
@@ -23,8 +23,8 @@
  * also see. The `#define` below documents intent, but for PlatformIO you must
  * enable it for the whole build, e.g. in platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_SNMP=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.) A define in the
- * sketch alone does not reach the separately-compiled library .cpp.
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.) A define in the
+ * sketch alone does not reach the separately compiled library .cpp.
  */
 
 #define PROTOCORE_ENABLE_SNMP 1
@@ -36,7 +36,10 @@
 // SNMPv3 (USM) is an additional gated layer. Enable it for the whole build with
 //     build_flags = -DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_SNMP_V3=1
 // then query with authPriv (HMAC-SHA-256 auth + AES-128 privacy), e.g.:
+//
+// ```
 //   snmpget -v3 -u pc -l authPriv -a SHA-256 -A authpass12 -x AES -X privpass12 <ip> sysDescr.0
+// ```
 #if PROTOCORE_ENABLE_SNMP_V3
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
 #endif

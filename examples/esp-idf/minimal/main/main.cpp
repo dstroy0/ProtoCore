@@ -1,7 +1,7 @@
 // Minimal ESP-IDF + arduino-esp32 sketch: a one-route web server on the ProtoCore
 // library, built with the ESP-IDF CMake toolchain (idf.py) instead of Arduino/PlatformIO.
 //
-// Arduino autostart is enabled (CONFIG_AUTOSTART_ARDUINO=y in sdkconfig.defaults), so the arduino-esp32
+// Arduino autostart is enabled (CONFIG_AUTOSTART_ARDUINO=y in sdkconfig.defaults). Thus the arduino-esp32
 // component calls setup() once and loop() forever - the same shape as an .ino sketch. Set your Wi-Fi
 // credentials below and flash with `idf.py flash monitor`.
 #include "network_drivers/physical/physical/physical.h" // Physical: the Wi-Fi bring-up

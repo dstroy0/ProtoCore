@@ -9,9 +9,9 @@ that crosses a comment boundary splices the sentence into the code. Removing the
 makes the rewrite mechanical.
 
 What is preserved:
-  - the leading copyright / SPDX block, which states a licence rather than describing code
-  - string and character literals, including escapes, so "http://x" is not read as a comment
-  - the line count of block comments, so a compiler error still points at the right line
+  - the leading copyright / SPDX block, which states a licence and not describing code
+  - string and character literals, including escapes. Thus "http://x" is not read as a comment
+  - the line count of block comments. Thus a compiler error still points at the right line
 
 Usage:
     python tools/dev_env/strip_comments.py PATH [PATH ...]      # dry run: report only
@@ -21,7 +21,7 @@ Usage:
     --no-header     strip the leading copyright / SPDX block too. It is kept by default
     --exclude PAT   skip any path containing PAT (repeatable)
 
-A file is only rewritten when the result differs, so a second run is a no-op.
+A file is only rewritten when the result differs. Thus a second run is a no-op.
 """
 
 import argparse
@@ -81,7 +81,7 @@ def header_of(text):
     head = []
 
     # The block form, which has to be taken whole: the copyright and the SPDX identifier sit on
-    # continuation lines inside one comment, so matching line by line would keep the opener and drop
+    # continuation lines inside one comment. Thus matching line by line would keep the opener and drop
     # the identifier.
     first = lines[0].strip() if lines else ""
     if first.startswith("/*"):

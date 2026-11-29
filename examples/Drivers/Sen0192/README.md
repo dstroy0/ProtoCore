@@ -1,16 +1,18 @@
 # 77. SEN0192 microwave motion sensor
 
 Detect motion with a **DFRobot SEN0192** - a 10.525 GHz microwave Doppler sensor (`PROTOCORE_ENABLE_SEN0192`).
-It's a 3-pin part (V / G / digital OUT) whose OUT line asserts while it senses movement within its
-adjustable range. Unlike a PIR it works **through thin non-metal enclosures** and is unaffected by ambient
-light or temperature.
+It is a 3-pin part (V / G / digital OUT). Its OUT line is active while it senses movement in its range,
+which you can adjust. Different from a PIR, it works **through a thin enclosure that is not metal**. Ambient
+light or temperature has no effect on it.
 
-The sensor has no protocol - just one digital line - so `services/sen0192` tracks it as a **debounced
-presence signal**: presence asserts on motion and is held for `PROTOCORE_SEN0192_HOLD_MS` after the last
-motion sample, so brief gaps between Doppler returns don't make presence flap. The presence state machine
-is pure and host-tested (`native_sen0192`); only the GPIO read touches hardware.
+The sensor has no protocol, only one digital line. Thus `services/sensor/sen0192` tracks it as a **presence
+signal with debounce**. Presence becomes active on motion. It stays active for `PROTOCORE_SEN0192_HOLD_MS`
+after the last motion sample. Thus short gaps between Doppler returns do not make presence change again and
+again. The presence state machine is pure, and the host test `native_sen0192` covers it.
 
-This sketch lights the onboard LED while motion is present and prints each detection over Serial.
+Only the GPIO read touches hardware.
+
+This sketch turns on the LED of the board while there is motion, and writes each detection over Serial.
 
 ## Wiring
 
@@ -20,12 +22,12 @@ This sketch lights the onboard LED while motion is present and prints each detec
 | VCC     | 5V                               |
 | GND     | GND                              |
 
-The input pin, hold time, and OUT polarity are **ServerConfig** knobs, so a driver's pin assignment lives
-in one place - override them with build flags, no code change:
+The input pin, the hold time and the OUT polarity are **ServerConfig** values. Thus the pin assignment of a
+driver is in one place. Set them with build flags, with no code change:
 
 - `PROTOCORE_SEN0192_PIN` (default `4`) - the GPIO the OUT line is on
-- `PROTOCORE_SEN0192_HOLD_MS` (default `2000`) - how long presence is held after the last motion
-- `PROTOCORE_SEN0192_ACTIVE_HIGH` (default `1`) - set `0` if your module's OUT idles high and drops on motion
+- `PROTOCORE_SEN0192_HOLD_MS` (default `2000`) - how long presence stays active after the last motion
+- `PROTOCORE_SEN0192_ACTIVE_HIGH` (default `1`) - set `0` if the OUT of your module is high at rest and goes low on motion
 
 ## Build and flash
 
@@ -45,4 +47,5 @@ SEN0192 microwave motion ready on GPIO4 - walk in front of it
 [motion] DETECTED  (event #2)
 ```
 
-Adjust the module's range with its onboard potentiometer (MIN shortens, MAX lengthens, 2–16 m).
+Adjust the range of the module with its potentiometer on the board (MIN makes it shorter, MAX makes it
+longer, 2–16 m).

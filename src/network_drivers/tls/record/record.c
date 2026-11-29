@@ -40,7 +40,7 @@ static void build_nonce(TlsRecordKeys *keys)
 
 // The two record suites, and the four places they differ: the key length, the keyed context, the seal
 // and the open. Everything else about a record - the header, the nonce, the padding, the inner type -
-// is the same either way, so the suite is read here and nowhere else.
+// is the same either way. Thus the suite is read here and nowhere else.
 static_assert(PROTOCORE_AES128GCM_BORROW <= PROTOCORE_TLS_RECORD_AEAD_BORROW &&
                   PROTOCORE_AESGCM_BORROW <= PROTOCORE_TLS_RECORD_AEAD_BORROW,
               "PROTOCORE_TLS_RECORD_AEAD_BORROW must cover both record AEAD contexts - raise it in "
@@ -182,7 +182,7 @@ void protocore_tls_record_keys_derive(uint8_t *work)
     // The suite's key and a 12-byte IV, each HKDF-Expand-Label of the traffic secret under the
     // "tls13 " prefix (RFC 8446 sec 7.3): 16 octets of key for AEAD_AES_128_GCM, 32 for
     // AEAD_AES_256_GCM. The key is borrowed and wiped: the expanded schedule is what the AEAD needs
-    // afterwards, so no raw key stays resident. The HKDF's own bytes are the wider suite's, since the
+    // afterwards. Thus no raw key stays resident. The HKDF's own bytes are the wider suite's, since the
     // schedule under a SHA-384 connection runs HKDF-SHA384.
     const size_t key_len = cipher_key_len(out->cipher);
     mmgr_span k =
@@ -300,7 +300,7 @@ void protocore_tls_record_protect(const uint8_t *work)
     }
 
     // The header carries application_data(23) whatever the real type is, and the length of the sealed
-    // body. It is the associated data, so it is written before the seal reads it.
+    // body. It is the associated data. Thus it is written before the seal reads it.
     hdr_write(out, PROTOCORE_TLS_CT_APPLICATION_DATA, body_len);
 
     // Assemble the inner plaintext where it will be sealed (seal permits out == pt).

@@ -15,10 +15,9 @@
 
 EMBED_BEGIN_DECLS
 
-// GFK-0582D p. 7-62: seed zero, then per byte XOR into the accumulator and rotate it left one bit
-// with the top bit wrapping into the bottom.
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// GFK-0582D p. 7-62: seed zero, then per byte XOR into the accumulator and rotate it left one bit with the top bit
+// wrapping into the bottom. The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.

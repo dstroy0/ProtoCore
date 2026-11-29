@@ -6,7 +6,7 @@
  * @brief GNSS survey-in: WGS84 geodetic <-> ECEF + fixed-position averaging (PROTOCORE_ENABLE_NTRIP_CASTER).
  *
  * An RTK / DGPS base must advertise its own antenna position precisely. A stationary receiver's
- * single-epoch fixes scatter by meters, so the base "surveys in": it averages many fixes into one mean
+ * single-epoch fixes scatter by meters. Thus the base "surveys in": it averages many fixes into one mean
  * position and only trusts it once enough observations landed and their spread is small enough. That
  * mean position, in ECEF, is what the caster puts in an RTCM3 1005/1006 message (see rtcm3.h).
  *

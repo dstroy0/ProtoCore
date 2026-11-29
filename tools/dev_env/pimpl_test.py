@@ -106,7 +106,7 @@ print(s)
 check("header entries take the borrow", "void (*const init)(uint8_t *restrict work);" in h)
 check("header drops the handle member", "struct FooInternal *internal;" not in h)
 check("header drops the forward declaration", "struct FooInternal;" not in h)
-# The optional doc block ahead of that declaration was unanchored, so it started at the file's own
+# The optional doc block ahead of that declaration was unanchored. Thus it started at the file's own
 # @file comment and took the include guard, the gate and every args struct with it: auth.h went
 # from 107 lines to 5.
 check("the file's own doc block stays", "@file foo.h" in h)

@@ -4,17 +4,23 @@
 // Host tests for the standalone HTTP/1.1 request parser
 // (network_drivers/presentation/http/http_parser/http_parser.h).
 //
-// RFC 9112 sec 6.3 is the load-bearing section: message-body length is what separates one request
-// from the next on a persistent connection, and every request-smuggling bug is a disagreement about
-// it. test_rfc9112_6_3_body_framing walks its numbered rules - rule 7 (no Content-Length means no
-// body), rule 6 (a valid Content-Length is the octet count), rule 5 (an invalid or self-contradicting
-// Content-Length is unrecoverable), rule 3 (Transfer-Encoding beside Content-Length is an error) -
-// and the rest of the file pins the sec 2.1 message grammar, the sec 3 request-line, and the sec 5
-// field-line rules the framing decisions are read out of.
+// RFC 9112 sec 6.3 is the main section. The message-body length separates one request from the next on a persistent
+// connection. Every request smuggle bug is a disagreement about it. test_rfc9112_6_3_body_framing walks its numbered
+// rules:
+//
+// - rule 7: no Content-Length means no body.
+//
+// - rule 6: a valid Content-Length is the octet count.
+//
+// - rule 5: an invalid Content-Length, or one that contradicts itself, is unrecoverable.
+//
+// - rule 3: Transfer-Encoding beside Content-Length is an error.
+//
+// The rest of the file pins the sec 2.1 message grammar, the sec 3 request-line, and the sec 5 field-line rules. The
+// frame decisions come from those rules.
 
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 #include "shared/ip/ip.h" // PROTOCORE_IP_STR_MAX for the recovered-client buffer
-#include <string.h>
 
 #include <unity.h>
 
@@ -30,7 +36,7 @@ void tearDown(void)
 {
 }
 
-// Feed every octet of @p raw into slot 0 and hand the request back.
+// Feed every octet of @p raw into connection 0, and give the request back.
 static HttpReq *feed(const char *raw)
 {
     HttpReq *r = &http_pool[0];
@@ -42,8 +48,8 @@ static HttpReq *feed(const char *raw)
     return r;
 }
 
-// RFC 9112 sec 2.1: "HTTP-message = start-line CRLF *( field-line CRLF ) CRLF [ message-body ]".
-// The shortest conforming request is a request-line, no field lines, and the empty line.
+// RFC 9112 sec 2.1: `HTTP-message = start-line CRLF *( field-line CRLF ) CRLF [ message-body ]`. The shortest request
+// that conforms is a request-line, no field lines, and the empty line.
 void test_rfc9112_2_1_message_grammar(void)
 {
     HttpReq *r = feed("GET / HTTP/1.1\r\n\r\n");
@@ -54,7 +60,7 @@ void test_rfc9112_2_1_message_grammar(void)
     TEST_ASSERT_EQUAL_UINT(0u, (unsigned)r->header_count);
     TEST_ASSERT_EQUAL_UINT(0u, r->body_len);
 
-    // The empty line is required. Stopping one CRLF short leaves the parser mid-message.
+    // The message requires the empty line. A stop one CRLF short leaves the parser in the middle of the message.
     r = feed("GET / HTTP/1.1\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_HEADER_KEY, r->parse_state);
 }
@@ -62,8 +68,8 @@ void test_rfc9112_2_1_message_grammar(void)
 // RFC 9112 sec 6.3, the numbered rules for message body length, in the order they take precedence.
 void test_rfc9112_6_3_body_framing(void)
 {
-    // Rule 7: "If this is a request message and none of the above are true, then the message body
-    // length is zero (no message body is present)."
+    // Rule 7: for a request message where none of the rules above apply, the message body length is zero. No message
+    // body is present.
     HttpReq *r = feed("GET /x HTTP/1.1\r\nHost: a\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
     TEST_ASSERT_EQUAL_UINT(0u, r->content_length);
@@ -81,9 +87,8 @@ void test_rfc9112_6_3_body_framing(void)
     r = feed("POST /x HTTP/1.1\r\nContent-Length: 5\r\n\r\nhell");
     TEST_ASSERT_EQUAL_INT(PARSE_BODY, r->parse_state);
 
-    // Rule 5: "If a message is received without Transfer-Encoding and with an invalid Content-Length
-    // header field, then the message framing is invalid and the recipient MUST treat it as an
-    // unrecoverable error". RFC 9110 sec 8.6: "Content-Length = 1*DIGIT".
+    // Rule 5: a message with no Transfer-Encoding and an invalid Content-Length header field has an invalid frame. The
+    // recipient MUST treat it as an unrecoverable error. RFC 9110 sec 8.6: `Content-Length = 1*DIGIT`.
     r = feed("POST /x HTTP/1.1\r\nContent-Length: abc\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
     r = feed("POST /x HTTP/1.1\r\nContent-Length: \r\n\r\n");
@@ -91,22 +96,21 @@ void test_rfc9112_6_3_body_framing(void)
     r = feed("POST /x HTTP/1.1\r\nContent-Length: 5x\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
 
-    // Rule 5's escape hatch: repeated values are accepted only when "all values in the list are the
-    // same"; two that disagree are the unrecoverable error.
+    // The exception in rule 5: the parser accepts repeated values only when all values in the list are the same. Two
+    // that disagree are the unrecoverable error.
     r = feed("POST /x HTTP/1.1\r\nContent-Length: 3\r\nContent-Length: 3\r\n\r\nabc");
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
     TEST_ASSERT_EQUAL_UINT(3u, r->content_length);
     r = feed("POST /x HTTP/1.1\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabc");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
 
-    // Rule 3: "If a message is received with both a Transfer-Encoding and a Content-Length header
-    // field ... ought to be handled as an error." This parser decodes no transfer coding at all, so
-    // it fails closed on any Transfer-Encoding.
+    // Rule 3: a message with both a Transfer-Encoding and a Content-Length header field is an error. This parser
+    // decodes no transfer coding. Thus it fails closed on each Transfer-Encoding.
     r = feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
     r = feed("POST /x HTTP/1.1\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\nabc");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
-    // Field names are case-insensitive (RFC 9110 sec 5.1), so the lower-case spelling fails too.
+    // Field names are case-insensitive (RFC 9110 sec 5.1). Thus the lower-case form also fails.
     r = feed("POST /x HTTP/1.1\r\ntransfer-encoding: gzip\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
 }
@@ -120,13 +124,13 @@ void test_rfc9112_3_request_line(void)
     TEST_ASSERT_EQUAL_STRING("DELETE", r->method);
     TEST_ASSERT_EQUAL_STRING("/a/b/c", r->path);
 
-    // The method is stored as sent: "get" is a different token from "GET".
+    // The parser stores the method as sent: "get" is a different token from "GET".
     r = feed("get / HTTP/1.1\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
     TEST_ASSERT_EQUAL_STRING("get", r->method);
 
-    // sec 3.1: "method = token"; RFC 9110 sec 5.6.2 excludes the delimiters "(),/:;<=>?@[\]{}" and
-    // DQUOTE from tchar, so a method carrying one is malformed.
+    // sec 3.1: `method = token`. RFC 9110 sec 5.6.2 excludes the delimiters `(),/:;<=>?@[\]{}` and DQUOTE from tchar.
+    // Thus a method with one of them is malformed.
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("GE(T / HTTP/1.1\r\n\r\n")->parse_state);
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("G/T / HTTP/1.1\r\n\r\n")->parse_state);
 
@@ -186,9 +190,8 @@ void test_rfc9112_5_field_lines(void)
     const char *http_parser_text5 = HttpParser.get_header(protocore_http_parser_span(), r, "X-Absent");
     TEST_ASSERT_NULL(http_parser_text5);
 
-    // sec 5.1: "OWS occurring before the first non-whitespace octet of the field line value, or
-    // after the last non-whitespace octet ... is excluded by parsers when extracting the field line
-    // value". Both spellings below therefore carry the same field value.
+    // sec 5.1: a parser removes the OWS before the first non-whitespace octet of the field line value, and after the
+    // last one. Thus both forms below carry the same field value.
     r = feed("GET / HTTP/1.1\r\nX-A:\tone\r\nX-B:   two   \r\nX-C:three\r\n\r\n");
     const char *http_parser_text6 = HttpParser.get_header(protocore_http_parser_span(), r, "X-A");
     TEST_ASSERT_EQUAL_STRING("one", http_parser_text6);
@@ -204,15 +207,14 @@ void test_rfc9112_5_field_lines(void)
     TEST_ASSERT_EQUAL_STRING("", http_parser_text9);
 }
 
-// RFC 9112 sec 5.1: "No whitespace is allowed between the field name and colon ... A server MUST
-// reject, with a response status code of 400 (Bad Request), any received request message that
-// contains whitespace between a header field name and colon."
+// RFC 9112 sec 5.1: no whitespace can be between the field name and colon. A server MUST reject each request message
+// with whitespace between a header field name and colon. It uses the response status code 400 (Bad Request).
 void test_rfc9112_5_1_space_before_colon_is_rejected(void)
 {
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("GET / HTTP/1.1\r\nHost : a\r\n\r\n")->parse_state);
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("GET / HTTP/1.1\r\nHost\t: a\r\n\r\n")->parse_state);
 
-    // RFC 9110 sec 5.6.2: a field name is a token, so a delimiter inside it is malformed too.
+    // RFC 9110 sec 5.6.2: a field name is a token. Thus a delimiter inside it is malformed too.
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("GET / HTTP/1.1\r\nHo(st: a\r\n\r\n")->parse_state);
 }
 
@@ -227,27 +229,27 @@ void test_rfc9112_3_2_duplicate_host_is_rejected(void)
     r = feed("GET / HTTP/1.1\r\nHost: a.example\r\nHost: b.example\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
 
-    // The count is name-case-insensitive, so a mixed-case second line is still a second Host.
+    // The count is name-case-insensitive. Thus a mixed-case second line is still a second Host.
     r = feed("GET / HTTP/1.1\r\nHost: a.example\r\nhOsT: b.example\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
 }
 
-// RFC 9112 sec 2.2: the line terminator for the start-line and fields "is the sequence CRLF". The
-// same section makes recognizing a bare LF a MAY, which this parser declines. A CR not followed by
-// its LF is malformed, and a message terminated only by LF never completes.
+// RFC 9112 sec 2.2: the line terminator for the start-line and fields is the sequence CRLF. The same section lets a
+// recipient accept a bare LF (a MAY), and this parser declines that. A CR with no LF after it is malformed. A message
+// with only LF terminators never completes.
 void test_rfc9112_2_2_requires_crlf(void)
 {
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("GET / HTTP/1.1\rX")->parse_state);
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("GET / HTTP/1.1\r\nHost: a\r\n\rX")->parse_state);
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("GET / HTTP/1.1\r\nHost: a\r\rX")->parse_state);
 
-    // LF alone terminates nothing, so the message stays unfinished rather than being accepted.
+    // LF alone terminates nothing. Thus the message stays unfinished, and the parser does not accept it.
     TEST_ASSERT_NOT_EQUAL(PARSE_COMPLETE, feed("GET / HTTP/1.1\nHost: a\n\n")->parse_state);
 }
 
-// RFC 9110 sec 15.5.15 (414 URI Too Long) and sec 15.5.14 (413 Content Too Large): a request-target
-// or a declared content length past this build's storage is reported as its own terminal state, not
-// as a generic parse error, so the caller can answer with the right status code.
+// RFC 9110 sec 15.5.15 (414 URI Too Long) and sec 15.5.14 (413 Content Too Large). The parser reports a request-target,
+// or a declared content length, past the storage of this build as its own terminal state. It does not report it as a
+// generic parse error. Thus the caller can answer with the right status code.
 void test_capacity_limits_get_their_own_terminal_states(void)
 {
     // MAX_PATH_LEN-1 path octets fit; one more is 414.
@@ -283,16 +285,16 @@ void test_capacity_limits_get_their_own_terminal_states(void)
     r = feed(req);
     TEST_ASSERT_EQUAL_INT(PARSE_URI_TOO_LONG, r->parse_state);
 
-    // A Content-Length past BODY_BUF_SIZE is 413, decided at the blank line before any body octet
-    // is read. BODY_BUF_SIZE is 256 here, so 257 is the first refused length.
+    // A Content-Length past BODY_BUF_SIZE is 413. The parser decides it at the blank line, before it reads a body
+    // octet. BODY_BUF_SIZE is 256 here. Thus 257 is the first refused length.
     r = feed("POST / HTTP/1.1\r\nContent-Length: 257\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_ENTITY_TOO_LARGE, r->parse_state);
     r = feed("POST / HTTP/1.1\r\nContent-Length: 256\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_BODY, r->parse_state);
 }
 
-// Once a message reached a terminal state, later octets belong to the next message and must not
-// move this one: a pipelined second request would otherwise be folded into the first.
+// After a message reaches a terminal state, later octets belong to the next message, and must not move this one. If
+// they do, a pipelined second request goes into the first.
 void test_terminal_states_ignore_further_octets(void)
 {
     HttpReq *r = feed("GET / HTTP/1.1\r\n\r\n");
@@ -313,9 +315,9 @@ void test_terminal_states_ignore_further_octets(void)
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
 }
 
-// http_parser_reset returns a context to the start state and clears every field it accumulated,
-// keeping only the slot identity: a recycled connection must not carry the previous request's
-// method, path, headers, or body into the next one.
+// http_parser_reset returns a context to the start state, and clears every field that it collected. It keeps only the
+// connection identity. A connection used again must not carry the method, path, headers, or body of the previous
+// request into the next one.
 void test_reset_clears_everything_but_the_slot(void)
 {
     HttpReq *r = &http_pool[3];
@@ -341,8 +343,8 @@ void test_reset_clears_everything_but_the_slot(void)
     TEST_ASSERT_EQUAL_INT(HTTP_UNKNOWN, r->version);
 }
 
-// Feeding the same message one octet at a time and in one run are the same message: the parser
-// keeps no state outside the context, so a segment boundary anywhere is invisible.
+// The same message fed one octet at a time, and in one run, is the same message. The parser keeps no state outside the
+// context. Thus the parser cannot see a segment boundary, at each position.
 void test_segmentation_does_not_change_the_parse(void)
 {
     static const char REQ[] = "POST /api/v1?a=1 HTTP/1.1\r\n"
@@ -354,7 +356,7 @@ void test_segmentation_does_not_change_the_parse(void)
     HttpReq *whole = feed(REQ);
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, whole->parse_state);
 
-    // Same octets, but the second context is inspected after every single feed call.
+    // Same octets, but the test inspects the second context after every single feed call.
     HttpReq *bit = &http_pool[1];
     HttpParser.reset(protocore_http_parser_span(), bit);
     for (size_t i = 0; REQ[i]; i++)
@@ -371,9 +373,9 @@ void test_segmentation_does_not_change_the_parse(void)
     TEST_ASSERT_EQUAL_UINT((unsigned)whole->header_count, (unsigned)bit->header_count);
 }
 
-// Storage caps are capacity limits, not protocol errors: headers past MAX_HEADERS are not stored,
-// but Host and Content-Length are still counted from every field line, because sec 3.2 and sec 6.3
-// enforcement cannot depend on how many slots happen to be free.
+// Storage caps are capacity limits, and not protocol errors. The parser does not store headers past MAX_HEADERS. It
+// still counts Host and Content-Length from every field line. The enforcement of sec 3.2 and sec 6.3 cannot depend on
+// the count of free header entries.
 void test_headers_past_the_cap_still_frame_the_message(void)
 {
     HttpReq *r = feed("POST / HTTP/1.1\r\n"
@@ -389,7 +391,7 @@ void test_headers_past_the_cap_still_frame_the_message(void)
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), r, "Content-Length");
     TEST_ASSERT_NULL(http_parser_text); // past the cap: counted, not stored
 
-    // The same for Host: the duplicate is caught even when neither line was stored.
+    // The same for Host: the parser catches the duplicate, also when it stored neither line.
     r = feed("GET / HTTP/1.1\r\n"
              "X-1: 1\r\nX-2: 2\r\nX-3: 3\r\nX-4: 4\r\n"
              "X-5: 5\r\nX-6: 6\r\nX-7: 7\r\nX-8: 8\r\n"
@@ -397,8 +399,8 @@ void test_headers_past_the_cap_still_frame_the_message(void)
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
 }
 
-// RFC 6265 sec 4.2.1: "cookie-string = cookie-pair *( ';' SP cookie-pair )". Cookie names are
-// case-sensitive (sec 4.1.1 nests the name in a token, matched literally).
+// RFC 6265 sec 4.2.1: `cookie-string = cookie-pair *( ';' SP cookie-pair )`. Cookie names are case-sensitive. Sec 4.1.1
+// puts the name in a token, with a literal match.
 void test_rfc6265_cookie_extraction(void)
 {
     char out[64];
@@ -438,10 +440,9 @@ void test_rfc6265_cookie_extraction(void)
     TEST_ASSERT_FALSE(http_parser_ok8);
 }
 
-// RFC 7239 sec 4 publishes the Forwarded examples verbatim; sec 6 defines the node identifier as an
-// IPv4address, a bracketed IPv6address, "unknown", or an obfnode beginning with "_". Only the first
-// two name a client, and sec 6.1 says the IPv6 form "SHOULD comply with ... [RFC5952]", which is the
-// canonical text this returns.
+// RFC 7239 sec 4 publishes the Forwarded examples verbatim. Sec 6 defines the node identifier as an IPv4address, a
+// bracketed IPv6address, "unknown", or an obfnode that starts with "_". Only the first two name a client. Sec 6.1 says
+// that the IPv6 form SHOULD comply with RFC 5952, and this returns that canonical text.
 void test_rfc7239_forwarded_client(void)
 {
     char ip[PROTOCORE_IP_STR_MAX];
@@ -474,7 +475,7 @@ void test_rfc7239_forwarded_client(void)
     TEST_ASSERT_TRUE(http_parser_ok4);
     TEST_ASSERT_TRUE(https);
 
-    // sec 6.2 "unknown" and sec 6.3 obfuscated "_gazonk" name no address, so neither is returned.
+    // sec 6.2 "unknown" and sec 6.3 obfuscated "_gazonk" name no address. Thus the parser returns neither.
     r = feed("GET / HTTP/1.1\r\nForwarded: for=unknown\r\n\r\n");
     embed_bool http_parser_ok5 = HttpParser.forwarded_client(protocore_http_parser_span(), r, ip, sizeof(ip), &https);
     TEST_ASSERT_FALSE(http_parser_ok5);
@@ -507,8 +508,8 @@ void test_rfc7239_forwarded_client(void)
     TEST_ASSERT_FALSE(http_parser_ok10);
 }
 
-// An application/x-www-form-urlencoded body is the same "&"-separated key=value list the query
-// string uses, so a field is read out of the body the same way one is read out of the query.
+// An application/x-www-form-urlencoded body is the same "&"-separated key=value list as the query string. Thus the
+// parser reads a field from the body in the same way as from the query.
 void test_urlencoded_form_fields(void)
 {
     char out[64];
@@ -550,7 +551,7 @@ void test_urlencoded_form_fields(void)
     TEST_ASSERT_FALSE(http_parser_ok6);
 }
 
-// The lookup helpers refuse a null destination or a zero capacity rather than writing through it.
+// The lookup helpers refuse a null destination or a zero capacity and not writing through it.
 void test_lookup_helpers_refuse_a_null_destination(void)
 {
     char out[8];

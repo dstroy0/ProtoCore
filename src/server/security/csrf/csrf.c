@@ -7,7 +7,7 @@
  *
  * The context is this file's. The module's own borrow is split by offset into the secret and the
  * nonce counter, then the region the nested HMAC-SHA256 runs out of. The secret is key material the
- * caller keeps for the life of the program, so those bytes are the span it took once rather than
+ * caller keeps for the life of the program. Thus those bytes are the span it took once and not
  * storage declared here.
  */
 
@@ -29,11 +29,11 @@ EMBED_BEGIN_DECLS
 // nonce-hex "." signature-hex
 static const mmgr_field CSRF_TOKEN[] = {MMGR_STR, {MMGR_FK_LIT, 0, 1, "."}, MMGR_STR, MMGR_END};
 
-// The one definition, private to this TU. It sits at CSRF_OFF_CTX in the caller's borrow, so its
+// The one definition, private to this TU. It sits at CSRF_OFF_CTX in the caller's borrow. Thus its
 // size never leaves this file and no consumer can name it.
 //
 // Only what is not derivable: the secret, its length, and the monotonic nonce counter. The region
-// the nested HMAC runs out of lives at a fixed offset, so a macro computes it from the pointer.
+// the nested HMAC runs out of lives at a fixed offset. Thus a macro computes it from the pointer.
 typedef struct
 {
     uint8_t secret[32];
@@ -42,7 +42,7 @@ typedef struct
 } CsrfCtx;
 
 // The caller's borrow, split: the context, then the region the nested HMAC-SHA256 runs out of. That
-// one is driven through its own namespace, so this borrow carries a region for it rather than
+// one is driven through its own namespace. Thus this borrow carries a region for it and not
 // naming any term of it.
 #define CSRF_OFF_CTX 0u
 #define CSRF_OFF_MAC (CSRF_OFF_CTX + sizeof(CsrfCtx))
@@ -50,10 +50,10 @@ static_assert(CSRF_OFF_MAC + PROTOCORE_HMAC_SHA256_BORROW <= PROTOCORE_CSRF_BORR
               "PROTOCORE_CSRF_BORROW is short of the secret, the counter and the nested HMAC borrow - raise "
               "it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(CSRF_OFF_CTX % _Alignof(CsrfCtx) == 0,
               "CSRF_OFF_CTX is not a multiple of alignof(CsrfCtx) - CSRF_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -94,14 +94,18 @@ typedef struct
 } CsrfOwnCtx;
 static CsrfOwnCtx s_csrf;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from. Stated flat, as
-// bn_expmod_group14 is stated beside BignumNs, so the namespace keeps the one shape every module has
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(csrf_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_CSRF_BORROW));
+LocusCarcerum(csrf_span_site, MMGR_MAXIMUM_SECURITY(csrf_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow. It is flat, as
+// bn_expmod_group14 is flat beside BignumNs. Thus the namespace keeps the one shape every module has
 // - args in, ok out, every entry over the caller's bytes - and storage stays off it.
 uint8_t *protocore_csrf_span(void)
 {
     if (s_csrf.span == NULL)
     {
-        s_csrf.span = (uint8_t *)protocore_secure_persist(PROTOCORE_CSRF_BORROW);
+        s_csrf.span = (uint8_t *)protocore_secure_persist_from(&csrf_span_site.csrf_span_cells, PROTOCORE_CSRF_BORROW);
     }
     return s_csrf.span;
 }

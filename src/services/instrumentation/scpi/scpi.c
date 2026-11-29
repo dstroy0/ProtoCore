@@ -192,7 +192,7 @@ static embed_bool scan_exponent(const char *s, size_t len, size_t *i, int *exp)
     return EMBED_TRUE;
 }
 
-// Repeated multiply/divide rather than pow(): no libm dependency, and the digit counts here are small.
+// Repeated multiply/divide and not pow(): no libm dependency, and the digit counts here are small.
 static double apply_scale(double v, int scale)
 {
     for (int k = 0; k < scale; k++)
@@ -613,7 +613,7 @@ static embed_bool match_node(const char *i, size_t ilen, const char *p, size_t p
     size_t pshort = 0;
     // ">= 'A'" false is unreachable: every byte here already passed is_alpha() in the palpha loop above,
     // and both alpha ranges ('A'-'Z', 'a'-'z') satisfy >= 'A'; the branch data for a multi-line "&&" chain
-    // lands on the line each sub-test's operator sits on, so the marker must sit on this line, not the
+    // lands on the line each sub-test's operator sits on. Thus the marker must sit on this line, not the
     // "<= 'Z'" continuation below, to actually take effect.
     while (pshort < palpha && p[pshort] >= 'A' && p[pshort] <= 'Z')
     {

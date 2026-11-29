@@ -8,19 +8,19 @@ ProtoCore ships three build paths that all compile the same `src/`:
 | PlatformIO          | `library.json`                         | `pio run`               |
 | **ESP-IDF (CMake)** | `CMakeLists.txt` + `idf_component.yml` | `idf.py build`          |
 
-This folder documents the **ESP-IDF** path. The library calls a few Arduino APIs (Wi-Fi, `millis`,
-`Serial`), so under ESP-IDF it is built with **arduino-esp32 as a component** - the officially
-supported way to use Arduino libraries from `idf.py`. The ESP Component Manager pulls arduino-esp32
-in for you (it is declared in the repo-root `idf_component.yml`).
+This directory documents the **ESP-IDF** path. The library calls some Arduino APIs (Wi-Fi, `millis`,
+`Serial`). Thus under ESP-IDF, it builds with **arduino-esp32 as a component**. That is the official way
+to use Arduino libraries from `idf.py`. The ESP Component Manager gets arduino-esp32 for you, as the
+`idf_component.yml` at the root of the repository says.
 
 ## What you need
 
 - **ESP-IDF 5.3, 5.4, or 5.5** (arduino-esp32 3.3.x targets that range). Install it the usual way:
   <https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/>.
-- A target of **esp32** or **esp32s3** (what this library is tested on).
+- A target of **esp32** or **esp32s3** (the targets of the tests of this library).
 
-Two sdkconfig options are required for Arduino-as-a-component (already set in
-[`minimal/sdkconfig.defaults`](minimal/sdkconfig.defaults)):
+Arduino as a component needs two `sdkconfig` options. [`minimal/sdkconfig.defaults`](minimal/sdkconfig.defaults)
+already sets them:
 
 ```
 CONFIG_FREERTOS_HZ=1000     # Arduino needs a 1 kHz tick
@@ -31,12 +31,12 @@ CONFIG_AUTOSTART_ARDUINO=y  # runs setup()/loop() like an .ino sketch
 
 Two projects here build the library straight from this checkout (no download of the library itself):
 
-- [`minimal/`](minimal/) - a one-route web server, the smallest possible sketch.
+- [`minimal/`](minimal/) - a web server with one route, the smallest possible sketch.
 - [`Industrial_ESPIDF/`](Industrial_ESPIDF/) - an **industrial edge gateway**: a web dashboard **plus** a
-  Modbus TCP slave **plus** an SNMP agent, one device fronting a control network. It also shows how to
+  Modbus TCP slave **plus** an SNMP agent, one device in front of a control network. It also shows how to
   turn `PROTOCORE_ENABLE_*` features on for an `idf.py` build (`add_compile_definitions`, see below).
 
-Build `minimal/` (the industrial one is identical, just `cd` into its folder instead):
+Build `minimal/`. The industrial example is the same: `cd` into its directory in its place:
 
 ```sh
 cd examples/esp-idf/minimal
@@ -51,7 +51,7 @@ You should see the device join Wi-Fi, print its IP, and serve `Hello ...` at `ht
 ## Use the library in your own ESP-IDF project
 
 **Option A - local checkout (what the example does).** Point IDF at the repo root, which is itself
-the component, in your project's top-level `CMakeLists.txt` (before `project()`):
+the component, in the top level `CMakeLists.txt` of your project (before `project()`):
 
 ```cmake
 set(EXTRA_COMPONENT_DIRS "/path/to/ProtoCore")
@@ -72,19 +72,20 @@ idf_component_register(SRCS "main.cpp" INCLUDE_DIRS "."
                        REQUIRES arduino-esp32 ProtoCore)
 ```
 
-(`ProtoCore` is the component name; with Option A it is the repo-root folder
-name, so keep the folder named that or derive it as the example's `main/CMakeLists.txt` shows.)
+`ProtoCore` is the component name. With Option A, it is the name of the directory at the root of the
+repository. Thus keep that name for the directory, or get it as the `main/CMakeLists.txt` of the example
+shows.
 
 ## Turning features on
 
-Every subsystem is behind a `PROTOCORE_ENABLE_*` flag and defaults off (only the core HTTP server is on).
-Set the flags for a build by adding compile definitions in your project's top `CMakeLists.txt`, before
-`project()`:
+Each subsystem is behind a `PROTOCORE_ENABLE_*` flag, which is off by default (only the core HTTP server
+is on). To set the flags for a build, add compile definitions in the top `CMakeLists.txt` of your project,
+before `project()`:
 
 ```cmake
 add_compile_definitions(PROTOCORE_ENABLE_WEBSOCKET=1 PROTOCORE_ENABLE_TLS=1)
 ```
 
-The full flag list and what each pulls in is in [`src/protocore_config.h`](../../src/protocore_config.h) and
-the online docs. TLS, HTTP/2, and HTTP/3 additionally need PSRAM (build for `esp32s3` with PSRAM
-enabled in `menuconfig`).
+[`src/protocore_config.h`](../../src/protocore_config.h) and the online documentation have the full flag
+list, and what each flag adds. TLS, HTTP/2 and HTTP/3 also need PSRAM (build for `esp32s3`, with PSRAM on
+in `menuconfig`).

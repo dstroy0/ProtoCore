@@ -21,14 +21,14 @@ static uint8_t partition_monitor_work[16]; // the borrow an entry takes; Partiti
 EMBED_BEGIN_DECLS
 
 // All partition-monitor-routes state, owned by one instance (internal linkage): the server
-// handle. (The route handler is a fixed-signature callback, so it reaches this owner directly.)
+// handle. (The route handler is a fixed-signature callback. Thus it reaches this owner directly.)
 typedef struct
 {
 } PartitionRoutesCtx;
 static PartitionRoutesCtx s_partr;
 
 // External linkage: the entry that installs this route is in partition_monitor.c, with the rest of
-// the namespace, so the whole surface is one initializer.
+// the namespace. Thus the whole surface is one initializer.
 void partition_route_handler(uint8_t slot_id, HttpReq *req)
 {
     (void)req;

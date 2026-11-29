@@ -29,8 +29,8 @@ void tearDown(void)
 
 // Section 7.3 / Figure 4: bits [15:11] are N, an 11-bit two's complement Y sits in bits [10:0].
 //   0xD300 -> N = 0xD300 >> 11 = 0b11010 = 26, and 26 - 32 = -6
-//             Y = 0xD300 & 0x7FF = 0x300 = 768 (bit 10 clear, so positive)
-//   0x07FF -> N = 0, Y = 0x7FF = 2047 with bit 10 set, so 2047 - 2048 = -1
+//             Y = 0xD300 & 0x7FF = 0x300 = 768 (bit 10 clear. Thus positive)
+//   0x07FF -> N = 0, Y = 0x7FF = 2047 with bit 10 set. Thus 2047 - 2048 = -1
 //   0x0400 -> Y = 1024 with bit 10 set: 1024 - 2048 = -1024, the most negative mantissa
 //   0x03FF -> Y = 1023, the largest positive mantissa
 void test_linear11_field_layout(void)
@@ -102,8 +102,8 @@ void test_linear11_decode(void)
     TEST_ASSERT_EQUAL_INT32(0, Pmbus.micro);
 }
 
-// Section 7.3 says devices "must accept and be able to process any value of N", so a word whose
-// exponent scales the value out of an int32 of micro-units is reported invalid rather than wrapped
+// Section 7.3 says devices "must accept and be able to process any value of N". Thus a word whose
+// exponent scales the value out of an int32 of micro-units is reported invalid and not wrapped
 // into a small, plausible-looking reading.
 void test_linear11_out_of_range_is_refused(void)
 {
@@ -115,13 +115,13 @@ void test_linear11_out_of_range_is_refused(void)
     Pmbus.linear11_micro_args.word = (uint16_t)((15u << 11) | 0x400u);
     Pmbus.linear11_micro(pmbus_work);
     TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);
-    // 2147 A would fit; 2148 A would not, so the boundary is real rather than a blanket refusal
+    // 2147 A would fit; 2148 A would not. Thus the boundary is real and not a blanket refusal
     Pmbus.linear11_micro_args.word = (uint16_t)((1u << 11) | 1023u);
     Pmbus.linear11_micro(pmbus_work);
     TEST_ASSERT_EQUAL_INT32(2046000000, Pmbus.micro);
 }
 
-// The encoder picks the exponent that keeps the most significant mantissa bits, so a round trip
+// The encoder picks the exponent that keeps the most significant mantissa bits. Thus a round trip
 // returns the value to within the 11 signed bits the format has - not to some coarser step.
 void test_linear11_round_trip_keeps_the_mantissa_resolution(void)
 {
@@ -223,7 +223,7 @@ void test_ulinear16_decode(void)
     Pmbus.linear16_micro_args.exponent = -9;
     Pmbus.linear16_micro(pmbus_work);
     TEST_ASSERT_EQUAL_INT32(0, Pmbus.micro);
-    // section 8.1.1 restricts ULINEAR16 to positive values, so the mantissa is unsigned throughout.
+    // section 8.1.1 restricts ULINEAR16 to positive values. Thus the mantissa is unsigned throughout.
     // Full scale is one step short of 2^16 * 2^-9 = 128 V: 65535 / 512 = 128 - 1/512 = 127.998046875,
     // which truncates to 127 998 046 micro-volts.
     Pmbus.linear16_micro_args.word = 65535;
@@ -296,7 +296,7 @@ void test_direct_format(void)
     Pmbus.direct_micro_args.r = -1;
     Pmbus.direct_micro(pmbus_work);
     TEST_ASSERT_EQUAL_INT32(500000000, Pmbus.micro);
-    // Y is two's complement, so a word above 0x7FFF is a negative reading
+    // Y is two's complement. Thus a word above 0x7FFF is a negative reading
     Pmbus.direct_micro_args.word = 0xFFFB;
     Pmbus.direct_micro_args.m = 1;
     Pmbus.direct_micro_args.b = 0;
@@ -314,7 +314,7 @@ void test_direct_format(void)
 
 // Table 15: STATUS_BYTE bit 7 BUSY, 6 OFF, 5 VOUT_OV_FAULT, 4 IOUT_OC_FAULT, 3 VIN_UV_FAULT,
 // 2 TEMPERATURE, 1 CML, 0 NONE_OF_THE_ABOVE. Section 17.2: the STATUS_WORD's low byte is the same
-// register, so a host reading the word finds these bits unmoved in its lower half.
+// register. Thus a host reading the word finds these bits unmoved in its lower half.
 void test_status_byte_bits(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x01, PROTOCORE_PMBUS_ST_NONE_ABOVE);
@@ -335,7 +335,7 @@ void test_status_byte_bits(void)
 }
 
 // Table 31, Appendix I: the command codes. A wrong code reads some other parameter and the value
-// still decodes, so nothing downstream can tell.
+// still decodes. Thus nothing downstream can tell.
 void test_command_codes(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x00, PROTOCORE_PMBUS_PAGE);

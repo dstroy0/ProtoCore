@@ -5,7 +5,7 @@
 // the v1 (text) and v2 (binary) TCP/IPv4 header builders and the unified parser a server uses to
 // recover the real client IPv4 when it sits behind a load balancer. Every operation here is pure
 // (no sockets, no heap, no transport) - the header bytes are prepended once before the proxied
-// stream, so parsing/building them is the entire CPU cost, and it is exactly what this rig times.
+// stream. Thus parsing/building them is the entire CPU cost, and it is exactly what this rig times.
 // The transport that would carry these bytes is out of scope (this codec never touches a socket).
 //
 // Benched (realistic sample data lifted verbatim from test/test_proxy_protocol/test_proxy_protocol.cpp:
@@ -15,10 +15,14 @@
 //   - proxy_parse v1  : detect + tokenize + parse a complete v1 text header back to a ProxyInfo
 //   - proxy_parse v2  : detect the 12-octet signature + unpack the v2 binary address block
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/proxy_protocol -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "network_drivers/transport/proxy_protocol/proxy_protocol.h"
 
@@ -40,7 +44,7 @@ void dbench_run(void)
     ProxyInfo info;
     size_t consumed = 0;
 
-    // Pre-build a canonical v1 text header and a v2 binary header once, so the parse benches
+    // Pre-build a canonical v1 text header and a v2 binary header once. Thus the parse benches
     // time only the parser (not the builder that produced their input).
     static uint8_t v1hdr[64];
     static uint8_t v2hdr[32];
@@ -67,14 +71,14 @@ void dbench_run(void)
         volatile size_t sink = 0;
 
         // v1 (text) build: dotted-quad snprintf formatting - the more expensive builder. Staged
-        // inside the argument: DBENCH_OP re-evaluates it, so the operands belong in the timed
-        // expression rather than above it.
+        // inside the argument: DBENCH_OP re-evaluates it. Thus the operands belong in the timed
+        // expression and not above it.
         DBENCH_OP("ProxyProtocol.v1_build (TCP4 text)", 50000,
                   (ProxyProtocolV.v1_build_args.buf = v1buf, ProxyProtocolV.v1_build_args.cap = sizeof(v1buf),
                    ProxyProtocolV.v1_build_args.src_addr = SRC, ProxyProtocolV.v1_build_args.dst_addr = DST,
                    ProxyProtocolV.v1_build_args.src_port = 12345, ProxyProtocolV.v1_build_args.dst_port = 80,
                    ProxyProtocol.v1_build(proxy_protocol_work), sink += ProxyProtocolV.n));
-        // v2 (binary) build: signature memcpy + big-endian pack - cheap, so a large N.
+        // v2 (binary) build: signature memcpy + big-endian pack - cheap. Thus a large N.
         DBENCH_OP("ProxyProtocol.v2_build (TCP4 binary)", 200000,
                   (ProxyProtocolV.v2_build_args.buf = v2buf, ProxyProtocolV.v2_build_args.cap = sizeof(v2buf),
                    ProxyProtocolV.v2_build_args.src_addr = SRC, ProxyProtocolV.v2_build_args.dst_addr = DST,

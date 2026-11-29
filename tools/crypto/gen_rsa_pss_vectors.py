@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # RSASSA-PSS signatures over the same key and messages openssl_rsa_2048_sign.json already carries,
-# signed by openssl rather than by anything in this tree. PSS draws a random salt, so a signature
+# signed by openssl and not by anything in this tree. PSS draws a random salt. Thus a signature
 # cannot be recomputed and compared - a verifier is the only thing that can check one, which is
 # exactly why the signer has to be an implementation we did not write.
 #
-# The key is read out of the committed PKCS#1 v1.5 vectors, so this needs no network and no
+# The key is read out of the committed PKCS#1 v1.5 vectors. Thus this needs no network and no
 # checkout: same modulus, same messages, different padding.
 #
 #   python tools/harness.py crypto pss
@@ -101,7 +101,7 @@ def main():
         tc += 1
 
     # One row the verifier must REFUSE: a good signature with one flipped octet. PSS rejects it in
-    # the data block, not by a compare, so it exercises the recovery path rather than an equality.
+    # the data block, not by a compare. Thus it exercises the recovery path and not an equality.
     bad = bytearray(bytes.fromhex(out[0]["sig"]))
     bad[0] ^= 0x01
     out.append(

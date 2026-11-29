@@ -5,8 +5,8 @@
 ## What this example teaches
 
 A **Z-Wave** mesh plugged into the [gateway](../RadioGateway/README.md) through a
-Silicon Labs 500 / 700-series controller speaking its **Serial API** over UART. When a node
-reports, we pull the source node id + payload and publish it northbound.
+Silicon Labs 500 / 700 series controller, which uses its **Serial API** over UART. When a node reports,
+we get the source node id and the payload, and publish them to the network side.
 
 ```
 Z-Wave mesh --UART--> protocore_zwave_parse_frame() --> node + payload -> protocore_gateway_uplink()
@@ -16,9 +16,8 @@ Z-Wave mesh --UART--> protocore_zwave_parse_frame() --> node + payload -> protoc
                                                       northbound publish (MQTT/HTTP/WS)
 ```
 
-A Serial API **data frame** is `SOF | LEN | Type | Command | Data | Checksum`, and each is
-acknowledged by a single **ACK** byte (or NAK / CAN). `services/zwave` frames + verifies
-them:
+A Serial API **data frame** is `SOF | LEN | Type | Command | Data | Checksum`. The receiver answers each one with a
+single **ACK** byte (or NAK / CAN). `services/radio/zwave` makes the frames and verifies them:
 
 ```cpp
 uint8_t type, cmd, pdlen; const uint8_t *pd;
@@ -30,9 +29,9 @@ if (n > 0) {
 }
 ```
 
-`protocore_zwave_build_frame()` assembles a command the same way (this sketch sends GetVersion at
-boot). The checksum is `0xFF` XOR-folded over LEN..last-data. The codec is host-tested
-against the documented GetVersion frame (`01 03 00 15 E9`) in `test/test_zwave`.
+`protocore_zwave_build_frame()` puts a command together in the same way (this sketch sends GetVersion at
+boot). The checksum is `0xFF`, with an XOR of each byte from LEN to the last data byte. A host test checks
+the codec against the documented GetVersion frame (`01 03 00 15 E9`) in `test/test_zwave`.
 
 ## Wiring (ESP32 <-> Z-Wave controller)
 
@@ -43,11 +42,11 @@ against the documented GetVersion frame (`01 03 00 15 E9`) in `test/test_zwave`.
 | VCC        | 3V3          |
 | GND        | GND          |
 
-115200 8N1 (a ZM5304 / EFR32 module or a UZB stick's UART).
+115200 8N1 (a ZM5304 / EFR32 module, or the UART of a UZB stick).
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

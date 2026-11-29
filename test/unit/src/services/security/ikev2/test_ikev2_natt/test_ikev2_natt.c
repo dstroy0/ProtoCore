@@ -5,17 +5,17 @@
 //
 // test_rfc7296_detection_notify_layout is the load-bearing case: RFC 7296 sec 3.10 fixes the Notify
 // payload's octets and sec 3.10.1 assigns NAT_DETECTION_SOURCE_IP 16388 and
-// NAT_DETECTION_DESTINATION_IP 16389, so the whole 28-octet payload can be written out from the
+// NAT_DETECTION_DESTINATION_IP 16389. Thus the whole 28-octet payload can be written out from the
 // registry and the field diagram alone. RFC 3948 sec 2.2 gives the four-zero-octet Non-ESP Marker
 // and sec 2.3 the one-octet 0xFF keepalive.
 //
-// No standard publishes a worked NAT-detection digest, so the SHA-1 cases here are properties: the
+// No standard publishes a worked NAT-detection digest. Thus the SHA-1 cases here are properties: the
 // digest is 20 octets, it covers SPIi then SPIr then the address then the port big endian, and every
-// one of those four inputs changes it. That is stated rather than glossed - the digest value itself
+// one of those four inputs changes it. That is stated and not glossed - the digest value itself
 // is not pinned to a published number.
 
 #include "services/security/ikev2/ikev2_natt/ikev2_natt.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -47,7 +47,7 @@ static size_t digest_of(const uint8_t *spi_i, const uint8_t *spi_r, const uint8_
 }
 
 // RFC 7296 sec 3.10: Next Payload, C+RESERVED, Payload Length, Protocol ID, SPI Size, Notify Message
-// Type, then the Notification Data. A detection payload names no SA, so Protocol ID and SPI Size are
+// Type, then the Notification Data. A detection payload names no SA. Thus Protocol ID and SPI Size are
 // zero and the payload is 4 + 4 + 20 = 28 octets. Sec 3.10.1 assigns 16388 = 0x4004 to
 // NAT_DETECTION_SOURCE_IP and 16389 = 0x4005 to NAT_DETECTION_DESTINATION_IP.
 void test_rfc7296_detection_notify_layout(void)
@@ -102,38 +102,38 @@ void test_every_digest_input_matters(void)
 
     // A different initiator SPI.
     uint8_t spi[8];
-    memcpy(spi, SPI_I, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (spi), .src = (SPI_I), .bytes = (8));
     spi[7] = (uint8_t)(spi[7] ^ 0x01);
     digest_of(spi, SPI_R, IP4, sizeof(IP4), 500, other);
-    TEST_ASSERT_TRUE(memcmp(base, other, 20) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
 
     // A different responder SPI.
-    memcpy(spi, SPI_R, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (spi), .src = (SPI_R), .bytes = (8));
     spi[7] = (uint8_t)(spi[7] ^ 0x01);
     digest_of(SPI_I, spi, IP4, sizeof(IP4), 500, other);
-    TEST_ASSERT_TRUE(memcmp(base, other, 20) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
 
-    // The SPIs swapped: the header order is part of the digest, so this is a different value.
+    // The SPIs swapped: the header order is part of the digest. Thus this is a different value.
     digest_of(SPI_R, SPI_I, IP4, sizeof(IP4), 500, other);
-    TEST_ASSERT_TRUE(memcmp(base, other, 20) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
 
     // A different address, which is what a NAT rewrote.
     uint8_t ip[4];
-    memcpy(ip, IP4, 4);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ip), .src = (IP4), .bytes = (4));
     ip[3] = (uint8_t)(ip[3] ^ 0x01);
     digest_of(SPI_I, SPI_R, ip, sizeof(ip), 500, other);
-    TEST_ASSERT_TRUE(memcmp(base, other, 20) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
 
     // A different port, which is what a port-translating NAT rewrote.
     digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 4500, other);
-    TEST_ASSERT_TRUE(memcmp(base, other, 20) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
 
-    // The port goes in big endian, so 0x0100 and 0x0001 are not the same input.
+    // The port goes in big endian. Thus 0x0100 and 0x0001 are not the same input.
     uint8_t a[20];
     uint8_t b[20];
     digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 0x0100, a);
     digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 0x0001, b);
-    TEST_ASSERT_TRUE(memcmp(a, b, 20) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (20))) != 0);
 
     // The same inputs always give the same digest.
     digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 500, other);
@@ -217,7 +217,7 @@ void test_nat_detection_verdicts(void)
     IkeNatt.self_behind_nat(ikev2_natt_work);
     TEST_ASSERT_FALSE(IkeNattV.ok);
 
-    // Nothing received is no match, so it reads as a NAT rather than as agreement.
+    // Nothing received is no match. Thus it reads as a NAT and not as agreement.
     IkeNattV.digest.received = NULL;
     IkeNatt.match(ikev2_natt_work);
     TEST_ASSERT_FALSE(IkeNattV.ok);
@@ -289,7 +289,7 @@ void test_rfc3948_keepalive(void)
 }
 
 // RFC 3948 sec 2.2: an IKE message on port 4500 carries four zero octets aligned with the ESP SPI
-// field, and sec 2.1 forbids a zero ESP SPI, so a leading zero word tells the two apart.
+// field, and sec 2.1 forbids a zero ESP SPI. Thus a leading zero word tells the two apart.
 void test_rfc3948_non_esp_marker(void)
 {
     TEST_ASSERT_EQUAL_INT(4500, PROTOCORE_NATT_PORT);
@@ -302,7 +302,7 @@ void test_rfc3948_non_esp_marker(void)
     IkeNatt.is_ike(ikev2_natt_work);
     TEST_ASSERT_TRUE(IkeNattV.ok);
 
-    // An ESP packet leads with its non-zero SPI, so any of the four octets being set says ESP.
+    // An ESP packet leads with its non-zero SPI. Thus any of the four octets being set says ESP.
     for (size_t i = 0; i < 4; i++)
     {
         uint8_t esp[12] = {0, 0, 0, 0, 0x00, 0x00, 0x00, 0x01, 0, 0, 0, 0};

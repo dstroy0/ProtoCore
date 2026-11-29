@@ -21,17 +21,16 @@ EMBED_BEGIN_DECLS
  * Packet protection (AEAD) and header protection are layered on top by the QUIC crypto module.
  * Pure, zero heap, host-tested against the RFC worked examples.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_QUIC_PACKET_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 #define QUIC_VERSION_1 0x00000001u ///< RFC 9000
 #define QUIC_MAX_CID_LEN 20        ///< maximum connection-ID length in QUIC version 1
@@ -67,7 +66,7 @@ typedef struct
     size_t hdr_len;                 ///< bytes up to the (protected) Packet Number field
 } QuicShortHeader;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*is_long_header)(const uint8_t *, uint8_t);
@@ -86,14 +85,14 @@ PROTOCORE_NS_LAYOUT(QuicPacketNs, is_long_header, parse_long_header, build_long_
 
 /**
  * @brief True if byte 0 selects the long header form (0x80 set).
- * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param first First
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_quic_packet_is_long_header(const uint8_t *work, uint8_t first);
 /**
  * @brief Parse a long header. false if truncated or a connection ID exceeds .
- * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
  * @param out Out
@@ -103,7 +102,7 @@ embed_bool protocore_quic_packet_parse_long_header(const uint8_t *work, const ui
                                                    QuicLongHeader *out);
 /**
  * @brief Build a long header's invariant fields (first byte .. Source .
- * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param type Type
@@ -120,7 +119,7 @@ size_t protocore_quic_packet_build_long_header(const uint8_t *work, uint8_t *out
                                                const uint8_t *scid, uint8_t scid_len, uint8_t pn_len);
 /**
  * @brief Parse a short (1-RTT) header given the locally chosen dcid_len. .
- * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
  * @param dcid_len Dcid len
@@ -131,7 +130,7 @@ embed_bool protocore_quic_packet_parse_short_header(const uint8_t *work, const u
                                                     uint8_t dcid_len, QuicShortHeader *out);
 /**
  * @brief Build a Version Negotiation packet (RFC 9000 sec 17.2.1): Version 0 .
- * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param dcid Dcid
@@ -147,7 +146,7 @@ size_t protocore_quic_packet_build_version_negotiation(const uint8_t *work, uint
                                                        uint8_t scid_len, const uint32_t *versions, size_t nversions);
 /**
  * @brief Packet-number length in bytes (1..4) for full_pn; largest_acked < 0 .
- * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param full_pn Full pn
  * @param largest_acked Largest acked
  * @return The uint8_t.
@@ -155,7 +154,7 @@ size_t protocore_quic_packet_build_version_negotiation(const uint8_t *work, uint
 uint8_t protocore_quic_packet_pn_length(const uint8_t *work, uint64_t full_pn, int64_t largest_acked);
 /**
  * @brief Encode full_pn truncated to ::QuicPacketNs::pn_length bytes, .
- * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param full_pn Full pn
@@ -166,7 +165,7 @@ size_t protocore_quic_packet_pn_encode(const uint8_t *work, uint8_t *out, size_t
                                        int64_t largest_acked);
 /**
  * @brief Recover the full packet number from a truncated_pn of pn_nbits bits .
- * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_PACKET_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param largest_pn Largest pn
  * @param truncated_pn Truncated pn
  * @param pn_nbits Pn nbits

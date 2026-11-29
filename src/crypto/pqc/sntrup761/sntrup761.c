@@ -7,21 +7,21 @@
  *
  * Ported from OpenSSH's embedded sntrup761 reference (public domain; D. J. Bernstein,
  * C. Chuengsatiansup, T. Lange, C. van Vredendaal). We target a known set of platforms (the ESP32
- * variants + native), so the constant-time integer helpers are written directly with our int widths
+ * variants + native). Thus the constant-time integer helpers are written directly with our int widths
  * instead of the reference's portable crypto_int layer. The generic sntrup761_encode/sntrup761_decode take a scratch
- * arena rather than the reference's variable-length recursion arrays, so the stack stays bounded.
+ * arena and not the reference's variable-length recursion arrays. Thus the stack stays bounded.
  * SHA-512 runs through @ref Sha512Ns and the randomness through protocore_rand_fill(); byte encodings
- * and the hashing (prefix bytes 1/2/3/4) match OpenSSH exactly, so a ciphertext produced here
+ * and the hashing (prefix bytes 1/2/3/4) match OpenSSH exactly. Thus a ciphertext produced here
  * decapsulates on a real peer and a public key generated here encapsulates on one - verified
  * byte-exact against the reference both ways.
  *
  * The module's own borrow carries one region: the bytes the nested SHA-512 runs out of. Nothing
- * crosses a call, so there is no context.
+ * crosses a call. Thus there is no context.
  *
  * Everything NOT called out above tracks upstream line for line on purpose - crypto_sort_int32 is
  * upstream's own vendored djbsort (supercop crypto_sort/int32/portable4), and R3_recip / Rq_recip3
  * are unchanged. The way this file gets re-audited when a new sntrup revision lands is to diff it
- * against upstream, so inherited lines keep upstream's shape even where our style rules differ
+ * against upstream. Thus inherited lines keep upstream's shape even where our style rules differ
  * (multi-declarator locals, the sort's goto, its nesting depth). sonar-project.properties carries
  * the matching rule carve-outs, scoped to this file; the project-written wrappers below follow
  * house style normally.
@@ -37,8 +37,8 @@
 #include "memoria_operor/memoria_operor.h"
 
 // The caller's borrow, split: the region the nested SHA-512 runs out of. That hash is driven through
-// its own namespace, so this borrow carries a region for it rather than naming any term of its split.
-// Nothing is kept between calls, so there is no context here: what a call needs beyond the hash lives
+// its own namespace. Thus this borrow carries a region for it and not naming any term of its split.
+// Nothing is kept between calls. Thus there is no context here: what a call needs beyond the hash lives
 // and dies inside it.
 #define SNTRUP761_OFF_SHA512 0u
 static_assert(SNTRUP761_OFF_SHA512 + PROTOCORE_SHA512_BORROW <= PROTOCORE_SNTRUP761_BORROW,
@@ -198,7 +198,7 @@ static void sntrup761_decode(uint16_t *out, const uint8_t *S, const uint16_t *M,
         else if (m >= 16384)
         // caller moduli (Q or (Q+2)/3) and P = 761 alone, never of decoded data;
         // for both configurations m never drops below 16384 at any recursion
-        // level, so the else below is unreachable from any host input.
+        // level. Thus the else below is unreachable from any host input.
         {
             bottomt[i / 2] = 256;
             bottomr[i / 2] = S[0];
@@ -287,7 +287,7 @@ static void crypto_sort_int32(int32_t *x, long long n)
 {
     long long top, p, q, r, i, j;
     // The sole caller (crypto_sort_uint32, itself only called from Short_fromlist) always passes
-    // n = P = 761, a fixed compile-time constant, so n < 2 can never hold for any host input.
+    // n = P = 761, a fixed compile-time constant. Thus n < 2 can never hold for any host input.
     if (n < 2)
     {
         return;

@@ -3,31 +3,29 @@
 //
 // Host pcb driver: the target's scheduler + TCP/UDP surface, implemented for the test build.
 //
-// src/protocore_platform.h aliases that surface onto the vendor's calls on
-// the hot path. On the test build there is no vendor, so this file supplies the same names, the
-// same shapes, and the same member layout the core reads. That is what lets a transport TU be
-// compiled and driven on the host instead of only on silicon.
+// src/protocore_platform.h aliases that surface onto the calls of the vendor on the hot path. On the test build there
+// is no vendor. Thus this file supplies the same names, the same shapes, and the same member layout that the core
+// reads. Thus the build can compile a transport TU and drive it on the host, and not only on silicon.
 //
-// Pcbs come from a fixed table, sends are captured, and callbacks are
-// stored so a test can fire them. Nothing here talks to a socket. A test that wants behavior
-// drives it through the protocore_net_host_* entry points at the bottom.
+// Pcbs come from a fixed table. The file captures sends, and keeps callbacks for a test to fire. Nothing here talks to
+// a socket. A test that wants behavior drives it through the protocore_net_host_* entry points at the bottom.
 //
-// Every mutable global below carries external linkage through a shared definition rather than
-// `static`. A `static` in a header is one object PER TRANSLATION UNIT, so the core wrote its own
-// copy of the send capture while the test read a different one and found it empty - the state is
-// only a seam if both sides reach the same bytes. PROTOCORE_HOST_SHARED lets every TU emit the
-// same definition and the linker keep exactly one.
+// Every mutable global below carries external linkage through a shared definition, and not `static`. A `static` in a
+// header is one object PER TRANSLATION UNIT. With it, the core writes its own copy of the send capture, and the test
+// reads a different, empty one. The state is a seam only if both sides get to the same bytes. PROTOCORE_HOST_SHARED
+// lets every TU write the same definition, and the linker keeps exactly one.
 //
-// test/ is exempt from the src/ style rules, so this reads as plain host C.
+// test/ is exempt from the src/ style rules. Thus this reads as plain host C.
 
 #ifndef PROTOCORE_PROTOCORE_NET_HOST_H
 #define PROTOCORE_PROTOCORE_NET_HOST_H
 
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include <Arduino.h> // the virtual clock the host time base reads: millis() / set_millis()
-#include <setjmp.h>  // how a task entry that never returns is unwound; see the task table below
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h> // memcpy / memset: the staging copies below
 
 #include <time.h>
 
@@ -35,9 +33,9 @@
 // Buses
 // ---------------------------------------------------------------------------
 //
-// Loopback, not silence: what the core writes is captured and can be read back, and a test can
-// preload what a read should return. That makes the bridge's framing and transaction logic
-// exercisable on the host instead of only on a wired rig.
+// Loopback, and not silence. The file captures what the core writes, and a test can read it back. A test can also
+// preload the bytes that a read returns. Thus the frame and transaction logic of the bridge run on the host, and not
+// only on a wired rig.
 
 #define PROTOCORE_UART_UNITS 3
 
@@ -98,7 +96,7 @@ typedef struct
     uint32_t woff;   /**< where this transfer's bytes start in the write stream */
     uint32_t wlen;
     uint32_t rlen;
-    uint32_t t_us; /**< when it ran, so the gap to the next one is assertable */
+    uint32_t t_us; /**< when it ran. Thus the gap to the next one is assertable */
 } protocore_bus_host_rec;
 
 PROTOCORE_HOST_SHARED protocore_bus_host_rec protocore_bus_host_log[PROTOCORE_BUS_HOST_MAX_TXN];
@@ -175,15 +173,14 @@ static inline void protocore_bus_host_fail_next(uint32_t n)
     protocore_bus_host_fail = n;
 }
 
-// Tells the bus owners a seam exists, so their host arm drives it and the capture below sees what
-// a driver actually composed rather than the owner refusing before the driver got that far.
+// Tells the bus owners that a seam exists. Thus their host arm drives it. The capture below then sees the bytes that a
+// driver composed, and not a refusal of the owner before the driver.
 #define PROTOCORE_PLATFORM_HAS_BUS 1
 
-// The vendor seams test/core_setup/hal/host/host_platform.c answers for. Declared here because this is
-// the header protocore_platform.h pulls in on the host arm, so the gates it computes below can read
-// them; the implementations and the setters a test states a fact through are in host_platform.c/.h.
-// Each one turns the owner's real hardware path on, so a host suite exercises the same code the
-// device runs instead of the refusing arm.
+// The vendor seams that test/core_setup/hal/host/host_platform.c supplies. Declared here, because protocore_platform.h
+// includes this header on the host arm. Thus the gates that it computes below can read them. The implementations, and
+// the setters that a test uses to state a fact, are in host_platform.c/.h. Each one turns on the real hardware path of
+// the owner. Thus a host suite runs the same code as the device, and not the arm that refuses.
 #define PROTOCORE_PLATFORM_HAS_VENDOR_MAC 1
 #define PROTOCORE_PLATFORM_HAS_VENDOR_HEAP_INFO 1
 #define PROTOCORE_PLATFORM_HAS_VENDOR_PM 1
@@ -282,8 +279,8 @@ static inline int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint
 // ---------------------------------------------------------------------------
 //
 // A part attached to an address answers its own transfers. The capture above says what the core
-// drove out; a model says what comes back, computed from the bytes this transfer carried, so a
-// read is the part's response to what the driver just wrote rather than a queue filled in
+// drove out; a model says what comes back, computed from the bytes this transfer carried. Thus a
+// read is the part's response to what the driver just wrote and not a queue filled in
 // transfer order. Each model lives in its own header under devices/ and holds its register file
 // in a context the suite owns.
 
@@ -291,13 +288,13 @@ static inline int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint
 #define PROTOCORE_BUS_HOST_MAX_DEV 8
 #endif
 
-// One transfer as the part sees it: wlen bytes arrived, rlen are wanted back. Returns how many it
-// supplied; the seam zero-fills the rest.
+// One transfer as the part sees it: wlen bytes arrived, and the caller wants rlen back. Returns the count that it
+// supplied. The seam zero-fills the rest.
 typedef uint32_t (*protocore_bus_host_dev_fn)(void *ctx, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen);
 
 typedef struct
 {
-    protocore_bus_host_dev_fn txn; /**< null in a free slot */
+    protocore_bus_host_dev_fn txn; /**< null in a free entry */
     void *ctx;                     /**< the model's register file, owned by whoever attached it */
     uint16_t addr;
     uint8_t kind; /**< PROTOCORE_BUS_HOST_I2C / _SPI / _UART */
@@ -319,7 +316,7 @@ static inline protocore_bus_host_dev *protocore_bus_host_dev_at(uint8_t kind, ui
     return 0;
 }
 
-/** @brief Put a model at one address, replacing any already there. 0 when the table is full. */
+/** @brief Put a model at one address, in place of a model already there. 0 when the table is full. */
 static inline int protocore_bus_host_attach(uint8_t kind, uint16_t addr, void *ctx, protocore_bus_host_dev_fn txn)
 {
     protocore_bus_host_dev *d = protocore_bus_host_dev_at(kind, addr);
@@ -350,9 +347,9 @@ static inline void protocore_bus_host_detach_all(void)
     }
 }
 
-// What a transfer reads back: the model at that address if one is attached, otherwise the
-// preloaded queue, zero-filled to the length asked for either way. A write is the same call with
-// rlen 0, which is how a model sees the bytes written to it.
+// What a transfer reads back: the model at that address, if there is one. If not, the preloaded queue. In both cases,
+// the seam zero-fills to the length that the caller asked for. A write is the same call with rlen 0. Thus a model sees
+// the bytes that the core wrote to it.
 static inline void protocore_bus_host_answer(uint8_t kind, uint16_t addr, const uint8_t *w, uint32_t wlen, uint8_t *r,
                                              uint32_t rlen)
 {
@@ -364,8 +361,8 @@ static inline void protocore_bus_host_answer(uint8_t kind, uint16_t addr, const 
     }
 }
 
-// I2C. The address a transfer went to is recorded ahead of its payload, so a suite can tell one
-// device's traffic from another's on a shared bus.
+// I2C. The seam records the address of a transfer before its payload. Thus a suite can tell the traffic of one device
+// from that of another on a shared bus.
 #define PROTOCORE_I2C_ADDR_10BIT 0x8000u
 #define PROTOCORE_I2C_ADDR_MASK 0x03FFu
 #define PROTOCORE_I2C_GENERAL_CALL 0x00u
@@ -427,7 +424,7 @@ static inline int protocore_platform_i2c_set_clock(uint8_t bus, uint32_t hz)
     return 1;
 }
 // A probe is an address cycle with no payload. An attached model answers it; a bare address does
-// not, so a scan finds exactly the parts a suite put on the bus.
+// not. Thus a scan finds exactly the parts a suite put on the bus.
 static inline int protocore_platform_i2c_probe(uint8_t bus, uint16_t addr, uint32_t ms)
 {
     (void)bus;
@@ -447,7 +444,7 @@ static inline int protocore_platform_i2c_recover(uint8_t bus, int sda, int scl)
     return 1;
 }
 
-/** @brief Bytes the core has driven onto any bus since the last reset. */
+/** @brief Bytes that the core drove onto each bus since the last reset. */
 static inline const uint8_t *protocore_bus_host_written(uint32_t *len)
 {
     if (len)
@@ -480,10 +477,9 @@ static inline void protocore_bus_host_reset(void)
 // Entropy
 // ---------------------------------------------------------------------------
 //
-// NOT a CSPRNG and not a stand-in for one. On the target this call reaches a true hardware
-// source (thermal / RF noise). Here it is a deterministic xorshift so a failing crypto test
-// reproduces exactly. Nothing built on this host build is secret, and no key produced here
-// should ever leave a test.
+// NOT a CSPRNG, and not a stand-in for one. On the target, this call gets to a true hardware source (thermal / RF
+// noise). Here it is a deterministic xorshift. Thus a crypto test that fails reproduces exactly. Nothing from this host
+// build is secret, and no key from here must ever leave a test.
 //
 // protocore_rand_host_seed() makes a run repeatable from a chosen point.
 
@@ -519,7 +515,7 @@ static inline void protocore_platform_rand_fill(void *buf, size_t len)
     }
 }
 
-/** @brief Restart the host generator from @p seed so a run reproduces. */
+/** @brief Start the host generator again from @p seed. Thus a run reproduces. */
 static inline void protocore_rand_host_seed(uint32_t seed)
 {
     protocore_rand_host_state = seed ? seed : 0x2545F491u;
@@ -529,8 +525,8 @@ static inline void protocore_rand_host_seed(uint32_t seed)
 // GPIO
 // ---------------------------------------------------------------------------
 //
-// A pin table rather than a no-op: a test sets an input level with protocore_gpio_host_set() and reads
-// back what the core drove with protocore_gpio_host_level(), so pin logic is exercised on the host.
+// A pin table, and not a no-op. A test sets an input level with protocore_gpio_host_set(), and reads back what the core
+// drove with protocore_gpio_host_level(). Thus pin logic runs on the host.
 
 // Tells the pin drivers a seam exists, the same way PROTOCORE_PLATFORM_HAS_BUS does for the bus owners.
 #define PROTOCORE_PLATFORM_HAS_GPIO 1
@@ -595,19 +591,19 @@ static inline uint8_t protocore_gpio_host_mode(uint8_t pin)
 // Time base
 // ---------------------------------------------------------------------------
 //
-// The host has no tick timer, so the platform default is the virtual clock in the Arduino mock:
-// set_millis() moves it and nothing else does. That makes the default path deterministic, which
-// is what a timeout test drives when it reverts an override with protocore_set_clock(NULL, 0).
+// The host has no tick timer. Thus the platform default is the virtual clock in the Arduino mock, and only set_millis()
+// moves it. Thus the default path is deterministic. A timeout test drives that path when it removes an override with
+// protocore_set_clock(NULL, 0).
 
 static inline uint32_t protocore_platform_millis(void)
 {
     return millis();
 }
 
-// Microseconds advance one per read on top of the millisecond base. The host has no timer below a
-// millisecond, so a sub-millisecond spin (a part's settle time, protocore_delay_us) would never see the
-// counter move and would not terminate. Advancing per read makes such a wait finish in bounded
-// time and makes the elapsed value deterministic, which is what a jitter assertion needs.
+// Microseconds increase by one on each read, on top of the millisecond base. The host has no timer below a millisecond.
+// Thus a sub-millisecond spin (the settle time of a part, protocore_delay_us) never sees the counter move, and does not
+// stop. A step on each read makes such a wait finish in bounded time. It also makes the elapsed value deterministic,
+// and a jitter assertion needs that.
 PROTOCORE_HOST_SHARED uint32_t protocore_host_us_tick;
 
 static inline uint32_t protocore_platform_micros(void)
@@ -615,14 +611,13 @@ static inline uint32_t protocore_platform_micros(void)
     protocore_host_us_tick++;
     return millis() * 1000u + protocore_host_us_tick;
 }
-// The cycle counter is the one time seam that must track real elapsed time. It is what the
-// microbenchmarks measure with, and millis() above is a virtual clock that only set_millis() moves.
-// The count is the host CPU's own, at the host CPU's own rate, and protocore_platform_cycle_mhz()
-// below reports that rate so a caller converts with the clock the count was taken on. It wraps at
-// 2^32 like the hardware counter, so only short deltas are meaningful.
+// The cycle counter is the only time seam that must follow real elapsed time. The microbenchmarks measure with it, and
+// millis() above is a virtual clock that only set_millis() moves. The count comes from the host CPU, at the rate of the
+// host CPU. protocore_platform_cycle_mhz() below reports that rate. Thus a caller converts with the clock of the count.
+// It wraps at 2^32, as the hardware counter does. Thus only short deltas are meaningful.
 //
 // On x86 the source is the timestamp counter, which ticks once per cycle. Elsewhere it is
-// CLOCK_MONOTONIC counted in nanoseconds, so the rate is 1000 MHz and a "cycle" is a nanosecond.
+// CLOCK_MONOTONIC counted in nanoseconds. Thus the rate is 1000 MHz and a "cycle" is a nanosecond.
 #if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
 #define PROTOCORE_HOST_CYCLE_TSC 1
 #else
@@ -631,10 +626,9 @@ static inline uint32_t protocore_platform_micros(void)
 
 static inline uint64_t protocore_host_ns_now(void);
 
-// Unpinned, the count is the CPU's own timestamp counter and the rate below is measured, so the
-// host runs all the way. Pinned with -DPROTOCORE_HOST_CYCLE_MHZ, the count is instead the elapsed
-// time expressed in cycles AT that rate, so the derived times stay real and only the cycle column
-// answers "what would this cost a part clocked that way".
+// When not pinned, the count is the own timestamp counter of the CPU, and the code measures the rate below. Thus the
+// host runs at full speed. When pinned with -DPROTOCORE_HOST_CYCLE_MHZ, the count is the elapsed time in cycles AT that
+// rate. Thus the derived times stay real. Only the cycle column then tells the cost on a part with that clock.
 static inline uint64_t protocore_host_cycle_raw(void)
 {
 #if defined(PROTOCORE_HOST_CYCLE_MHZ) || !PROTOCORE_HOST_CYCLE_TSC
@@ -661,9 +655,8 @@ static inline uint64_t protocore_host_ns_now(void)
 /**
  * @brief The rate protocore_platform_cycles() ticks at, in MHz.
  *
- * Measured once against CLOCK_MONOTONIC by busy-waiting a short window, because the host's clock
- * is not a compile-time fact the way a pinned rig clock is. Override with
- * -DPROTOCORE_HOST_CYCLE_MHZ=<n> to report against a fixed rate instead.
+ * Measured one time against CLOCK_MONOTONIC, with a busy wait over a short window. The host clock is not a compile-time
+ * fact, as a pinned rig clock is. Use -DPROTOCORE_HOST_CYCLE_MHZ=<n> to report against a fixed rate.
  */
 static inline uint32_t protocore_platform_cycle_mhz(void)
 {
@@ -706,10 +699,9 @@ static inline uint32_t protocore_platform_cycles(void)
 // Reboot
 // ---------------------------------------------------------------------------
 //
-// On silicon this does not return: the vendor arm is esp_restart(). A host process cannot restart
-// itself and must not exit, or the suite that asked for it dies before it can assert anything - so
-// the request is recorded and the caller carries on. What a test wants to know is that the core
-// asked, and how many times.
+// On silicon, this does not return, because the vendor arm is esp_restart(). A host process cannot restart itself, and
+// must not exit. If it exits, the suite that asked for it stops before an assert. Thus the call records the request,
+// and the caller continues. A test wants to know that the core asked, and the count of the requests.
 
 PROTOCORE_HOST_SHARED uint32_t protocore_host_restarts;
 
@@ -732,9 +724,8 @@ static inline void protocore_host_restart_reset(void)
 // Scheduler surface
 // ---------------------------------------------------------------------------
 
-// Tells the worker layer a scheduler exists, the same way PROTOCORE_PLATFORM_HAS_BUS does for the
-// bus owners: the queues and tasks below are the seam, so the pipeline's worker path runs here
-// instead of resolving to the inline arm.
+// Tells the worker layer that a scheduler exists, as PROTOCORE_PLATFORM_HAS_BUS does for the bus owners. The queues and
+// tasks below are the seam. Thus the worker path of the pipeline runs here, and not the inline arm.
 #define PROTOCORE_PLATFORM_HAS_SCHEDULER 1
 
 typedef void *protocore_platform_queue;
@@ -747,66 +738,22 @@ typedef void (*protocore_platform_task_fn)(void *);
 typedef int protocore_platform_status;
 typedef uint32_t protocore_platform_ticks;
 
-// A real lock, not a stand-in. The one caller (ssh_rsa) serializes signs on a single shared mbedtls
-// context because the sign mutates it, so a host arm that only pretended to lock would run the case
-// the mutex exists to prevent and still pass. The control block is the caller's, in BSS, the same
-// as the static FreeRTOS mutex it stands for.
-#include <pthread.h> // PROTOCORE_ALLOW_LATE_INCLUDE: host only, and only the scheduler surface uses it
-
-typedef void *protocore_platform_mutex;
-typedef struct
-{
-    pthread_mutex_t m;
-    int ready; ///< the block has been initialised; take/give on an uninitialised one refuses
-} protocore_platform_mutex_ctrl;
-
-static inline protocore_platform_mutex protocore_platform_mutex_create(protocore_platform_mutex_ctrl *ctrl)
-{
-    if (!ctrl || pthread_mutex_init(&ctrl->m, NULL) != 0)
-    {
-        return (protocore_platform_mutex)0;
-    }
-    ctrl->ready = 1;
-    return (protocore_platform_mutex)ctrl;
-}
-
-/// Blocks until the holder releases. The tick budget is the caller's on silicon; here it waits.
-static inline int protocore_platform_mutex_take(protocore_platform_mutex h, uint32_t ticks)
-{
-    (void)ticks;
-    protocore_platform_mutex_ctrl *c = (protocore_platform_mutex_ctrl *)h;
-    if (!c || !c->ready)
-    {
-        return 0;
-    }
-    return pthread_mutex_lock(&c->m) == 0;
-}
-
-static inline int protocore_platform_mutex_give(protocore_platform_mutex h)
-{
-    protocore_platform_mutex_ctrl *c = (protocore_platform_mutex_ctrl *)h;
-    if (!c || !c->ready)
-    {
-        return 0;
-    }
-    return pthread_mutex_unlock(&c->m) == 0;
-}
-
 #define PROTOCORE_PLATFORM_OK 1
 #define PROTOCORE_PLATFORM_PASS 1
 #define PROTOCORE_PLATFORM_FALSE 0
 #define PROTOCORE_PLATFORM_WAIT_FOREVER 0xFFFFFFFFu
 #define PROTOCORE_PLATFORM_CORES 1
 
-// Where a task entry is unwound to. A task entry does not return: it loops until the kernel deletes
-// it while it is blocked. Deleting a task abandons its frame, so the host does the same with
-// longjmp - the entry runs until it would block and control resumes in protocore_platform_host_task_run.
-// The depth is 0 outside a run, so a blocking call made by ordinary code cannot unwind.
-PROTOCORE_HOST_SHARED jmp_buf protocore_task_host_jmp;
+// The point that a task entry unwinds to. A task entry does not return. It loops until the kernel deletes it while it
+// waits. A delete of a task abandons its frame. Thus the host does the same with __builtin_longjmp of the compiler. The
+// entry runs until it must wait, and control continues in protocore_platform_host_task_run.
+//
+// The depth is 0 outside a run. Thus a call that waits, from ordinary code, cannot unwind.
+PROTOCORE_HOST_SHARED void *protocore_task_host_jmp[5]; // the five words that __builtin_setjmp keeps
 PROTOCORE_HOST_SHARED int protocore_task_host_depth;
 PROTOCORE_HOST_SHARED int protocore_task_host_budget;
 
-// How many timed waits one run allows before it unwinds. A task that waits on a timeout rather than
+// How many timed waits one run allows before it unwinds. A task that waits on a timeout and not
 // forever would spin, since nothing else runs here to make its condition true.
 #ifndef PROTOCORE_TASK_HOST_WAITS
 #define PROTOCORE_TASK_HOST_WAITS 1
@@ -816,12 +763,12 @@ static inline void protocore_task_host_yield(void)
 {
     if (protocore_task_host_depth > 0)
     {
-        longjmp(protocore_task_host_jmp, 1);
+        __builtin_longjmp(protocore_task_host_jmp, 1);
     }
 }
 
-// Keyed by the handle create hands back, so an enqueue is observable at its consumer and
-// per-worker routing is checkable here rather than only on hardware.
+// Keyed by the handle create hands back. Thus an enqueue is observable at its consumer and
+// per-worker routing is checkable here and not only on hardware.
 #define PROTOCORE_QUEUE_MAX 24
 #define PROTOCORE_QUEUE_DEPTH 32
 #define PROTOCORE_QUEUE_ITEM 64
@@ -830,7 +777,7 @@ typedef struct
 {
     void *handle[PROTOCORE_QUEUE_MAX];
     size_t item[PROTOCORE_QUEUE_MAX];
-    size_t depth[PROTOCORE_QUEUE_MAX]; // what create asked for, so a full queue fills where the core says
+    size_t depth[PROTOCORE_QUEUE_MAX]; // what create asked for. Thus a full queue fills where the core says
     size_t head[PROTOCORE_QUEUE_MAX];
     size_t tail[PROTOCORE_QUEUE_MAX];
     uint8_t buf[PROTOCORE_QUEUE_MAX][PROTOCORE_QUEUE_DEPTH * PROTOCORE_QUEUE_ITEM];
@@ -849,8 +796,8 @@ static inline int protocore_queue_slot(protocore_platform_queue q)
     return -1;
 }
 
-// One-shot creation failure: the next queue create reports no room, the way a kernel out of
-// queue objects does, so the caller has to unwind the listener it was building.
+// One-shot create failure: the next queue create reports no room, as a kernel with no queue objects does. Thus the
+// caller must unwind the listener that it started.
 PROTOCORE_HOST_SHARED int protocore_platform_queue_create_fail_once;
 
 static inline void mock_queue_create_fail_once(void)
@@ -907,7 +854,7 @@ static inline void mock_queue_send_fail_once(void)
     protocore_platform_queue_send_fail_once = 1;
 }
 
-// The two send entry points differ only in which end they write, so the bounds and the copy live here.
+// The two send entry points differ only in which end they write. Thus the bounds and the copy live here.
 static inline int protocore_queue_push(protocore_platform_queue q, const void *item, size_t at)
 {
     int slot = protocore_queue_slot(q);
@@ -919,8 +866,7 @@ static inline int protocore_queue_push(protocore_platform_queue q, const void *i
     {
         return PROTOCORE_PLATFORM_FALSE; // full at the depth create asked for, the way a kernel queue refuses
     }
-    memcpy(&g_protocore_queues.buf[slot][(at % PROTOCORE_QUEUE_DEPTH) * PROTOCORE_QUEUE_ITEM], item,
-           g_protocore_queues.item[slot]);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&g_protocore_queues.buf[slot][(at % PROTOCORE_QUEUE_DEPTH) * PROTOCORE_QUEUE_ITEM]), .src = (item), .bytes = (g_protocore_queues.item[slot]));
     return PROTOCORE_PLATFORM_OK;
 }
 
@@ -985,18 +931,15 @@ static inline int protocore_platform_queue_recv(protocore_platform_queue q, void
     int slot = protocore_queue_slot(q);
     if (slot < 0 || item == NULL || g_protocore_queues.head[slot] == g_protocore_queues.tail[slot])
     {
-        // A wait-forever on an empty queue is where a task parks. Nothing else runs here to fill
-        // it, so the entry unwinds instead; a timed or polling receive just reports empty.
+        // A task parks on a wait-forever on an empty queue. No other code runs here to fill it. Thus the entry unwinds.
+        // A timed receive, or a poll, only reports empty.
         if (ticks == PROTOCORE_PLATFORM_WAIT_FOREVER)
         {
             protocore_task_host_yield();
         }
         return 0;
     }
-    memcpy(
-        item,
-        &g_protocore_queues.buf[slot][(g_protocore_queues.tail[slot] % PROTOCORE_QUEUE_DEPTH) * PROTOCORE_QUEUE_ITEM],
-        g_protocore_queues.item[slot]);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item), .src = (&g_protocore_queues.buf[slot][(g_protocore_queues.tail[slot] % PROTOCORE_QUEUE_DEPTH) * PROTOCORE_QUEUE_ITEM]), .bytes = (g_protocore_queues.item[slot]));
     g_protocore_queues.tail[slot]++;
     return PROTOCORE_PLATFORM_OK;
 }
@@ -1031,7 +974,7 @@ typedef struct
     protocore_platform_task_fn fn[PROTOCORE_TASK_MAX];
     void *arg[PROTOCORE_TASK_MAX];
     void *handle[PROTOCORE_TASK_MAX];
-    const char *name[PROTOCORE_TASK_MAX]; // what start was given, so one task can be run by itself
+    const char *name[PROTOCORE_TASK_MAX]; // the name that start got. Thus a test can run one task by itself
     int started[PROTOCORE_TASK_MAX];
 } PcTaskTable;
 PROTOCORE_HOST_SHARED PcTaskTable g_protocore_tasks;
@@ -1048,8 +991,8 @@ static inline int protocore_task_slot(protocore_platform_task t)
     return -1;
 }
 
-// One-shot start failure: the next protocore_platform_task_start reports no room, the way a kernel out of
-// task control blocks does, so the caller has to unwind what it was bringing up.
+// One-shot start failure: the next protocore_platform_task_start reports no room, as a kernel with no task control
+// blocks does. Thus the caller must unwind what it started.
 PROTOCORE_HOST_SHARED int protocore_platform_task_start_fail_once;
 
 static inline void mock_task_start_fail_once(void)
@@ -1076,8 +1019,8 @@ static inline int protocore_platform_task_start(protocore_platform_task_fn fn, c
             g_protocore_tasks.fn[i] = fn;
             g_protocore_tasks.arg[i] = arg;
             g_protocore_tasks.name[i] = name;
-            // The handle is the slot, offset so it is never NULL: the core tests a task handle
-            // against NULL to decide there is one.
+            // The handle is the table entry plus an offset, and it is never NULL. The core tests a task handle against
+            // NULL to decide if there is one.
             g_protocore_tasks.handle[i] = (void *)(uintptr_t)(i + 1);
             g_protocore_tasks.started[i] = 1;
             if (out)
@@ -1101,8 +1044,8 @@ static inline void protocore_platform_task_stop(protocore_platform_task t)
 /**
  * @brief Run a started task's entry function on this thread until it would block.
  *
- * The entry runs until it waits on an empty queue forever, spends its timed-wait budget, or
- * returns. Returns 0 when no such task is started.
+ * The entry runs until it waits on an empty queue forever, spends its timed-wait budget, or returns. Returns 0 when no
+ * such task started.
  */
 static inline int protocore_platform_host_task_run(protocore_platform_task t)
 {
@@ -1113,7 +1056,7 @@ static inline int protocore_platform_host_task_run(protocore_platform_task t)
     }
     protocore_task_host_budget = PROTOCORE_TASK_HOST_WAITS;
     protocore_task_host_depth++;
-    if (setjmp(protocore_task_host_jmp) == 0)
+    if (__builtin_setjmp(protocore_task_host_jmp) == 0)
     {
         g_protocore_tasks.fn[slot](g_protocore_tasks.arg[slot]);
     }
@@ -1121,7 +1064,7 @@ static inline int protocore_platform_host_task_run(protocore_platform_task t)
     return 1;
 }
 
-/** @brief Run the started task that start was given @p name for. 0 when there is none. */
+/** @brief Run the started task whose start call had @p name. 0 when there is none. */
 static inline int protocore_platform_host_task_run_named(const char *name)
 {
     if (name == NULL)
@@ -1130,7 +1073,7 @@ static inline int protocore_platform_host_task_run_named(const char *name)
     }
     for (int i = 0; i < PROTOCORE_TASK_MAX; i++)
     {
-        if (g_protocore_tasks.started[i] && g_protocore_tasks.name[i] && strcmp(g_protocore_tasks.name[i], name) == 0)
+        if (g_protocore_tasks.started[i] && g_protocore_tasks.name[i] && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_protocore_tasks.name[i]), .other = (name), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             return protocore_platform_host_task_run(g_protocore_tasks.handle[i]);
         }
@@ -1138,7 +1081,7 @@ static inline int protocore_platform_host_task_run_named(const char *name)
     return 0;
 }
 
-/** @brief Run every started task's entry function once, lowest slot first. */
+/** @brief Run the entry function of every started task one time, lowest entry first. */
 static inline int protocore_platform_host_tasks_run_all(void)
 {
     int ran = 0;
@@ -1152,10 +1095,10 @@ static inline int protocore_platform_host_tasks_run_all(void)
     return ran;
 }
 
-/** @brief Forget every started task, so one case does not inherit another's. */
+/** @brief Forget every started task. Thus one case does not inherit another's. */
 static inline void protocore_platform_host_tasks_reset(void)
 {
-    memset(&g_protocore_tasks, 0, sizeof(g_protocore_tasks));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_tasks), .val = (uint8_t)(0), .bytes = (sizeof(g_protocore_tasks)));
     protocore_platform_task_start_fail_once = 0;
 }
 static inline void protocore_platform_task_notify(protocore_platform_task t)
@@ -1166,8 +1109,8 @@ static inline uint32_t protocore_platform_task_wait(int clear, uint32_t ticks)
 {
     (void)clear;
     (void)ticks;
-    // A timed wait returns on the target when its timeout expires, so it reports here too. Nothing
-    // else runs to notify it, so a task looping on one spends its budget and unwinds.
+    // A timed wait returns on the target at the end of its timeout. Thus it reports here too. No other code runs to
+    // notify it. Thus a task that loops on one spends its budget, and unwinds.
     protocore_task_host_budget--;
     if (protocore_task_host_budget < 0)
     {
@@ -1175,12 +1118,13 @@ static inline uint32_t protocore_platform_task_wait(int clear, uint32_t ticks)
     }
     return 0;
 }
-// Advances the virtual clock by the tick count. The host has no tick timer, so a wait that hands
-// off here is what moves time forward; leaving this inert made any driver's pcdelay spin on a
-// millisecond count that never changed. A test that drives the clock itself with set_millis is
-// unaffected, since nothing calls this unless code under test is waiting.
-// What runs while the code under test waits. The pcb table is declared below this point, so the
-// peer that answers a send is reached through a pointer rather than named here. Null unless a test
+// protocore_platform_task_delay() moves the virtual clock forward by the tick count. The host has
+// no tick timer. Thus a wait that passes through here moves time forward. With no step, the pcdelay
+// of a driver spins on a millisecond count that never changes. A test that drives the clock with
+// set_millis sees no change, because only code under test that waits calls this.
+//
+// The hook below is what runs while the code under test waits. The pcb table is below this point.
+// Thus the peer that answers a send goes through a pointer, and has no name here. Null unless a test
 // armed a reply.
 typedef void (*protocore_net_host_wait_fn)(void);
 PROTOCORE_HOST_SHARED protocore_net_host_wait_fn protocore_net_host_on_wait;
@@ -1205,984 +1149,7 @@ static inline protocore_platform_task protocore_platform_task_self(void)
     return (void *)1;
 }
 
-// With PROTOCORE_ENABLE_IDEMIP, the stack module of the network layer answers each protocore_net_* call, and
-// the imitation below stays out.
-#if !defined(PROTOCORE_ENABLE_IDEMIP) || !PROTOCORE_ENABLE_IDEMIP
-
-// ---------------------------------------------------------------------------
-// Address
-// ---------------------------------------------------------------------------
-
-#define PROTOCORE_NET_TYPE_ANY 0
-#define PROTOCORE_NET_TYPE_V4 4
-#define PROTOCORE_NET_TYPE_V6 6
-
-typedef struct
-{
-    uint8_t type;      // PROTOCORE_NET_TYPE_*
-    uint8_t bytes[16]; // network order; v4 in the first 4
-} protocore_net_ip;
-
-// Behind a function rather than a file-scope object: this header reaches every translation unit,
-// and a static variable most of them never name warns in each one.
-static inline protocore_net_ip *protocore_net_host_any(void)
-{
-    static protocore_net_ip any;
-    return &any;
-}
-#define PROTOCORE_NET_ADDR_ANY protocore_net_host_any()
-#define PROTOCORE_NET_ADDR_ANY4 protocore_net_host_any()
-#define PROTOCORE_NET_ADDR_ANY4_P protocore_net_host_any()
-
-#define protocore_net_ip_is_v4(a) ((a) && (a)->type == PROTOCORE_NET_TYPE_V4)
-#define protocore_net_ip_is_v6(a) ((a) && (a)->type == PROTOCORE_NET_TYPE_V6)
-#define protocore_net_ip_as_v4(a) (a)
-#define protocore_net_ip_as_v6(a) (a)
-
-// The v6 address as bytes, and the v6 tag: lwIP keeps four network-order words, this keeps the
-// sixteen bytes those words hold, so both answer the same question.
-#define protocore_net_ip6_bytes(a) ((const uint8_t *)(a)->bytes)
-#define protocore_net_ip6_wbytes(a) ((uint8_t *)(a)->bytes)
-#define protocore_net_ip6_mark(a) ((a)->type = PROTOCORE_NET_TYPE_V6)
-
-// The four octets as a word, the way lwIP's ip4_addr_get_u32 hands them back: the word's memory
-// bytes are the address in network order. Composing the value arithmetically instead would byte
-// reverse it on a little-endian host, and every caller here reads it as lwIP's.
-static inline uint32_t protocore_net_ip4_u32(const protocore_net_ip *a)
-{
-    uint32_t v = 0;
-    if (!a)
-    {
-        return 0;
-    }
-    memcpy(&v, a->bytes, 4);
-    return v;
-}
-static inline void protocore_net_ip4_set(protocore_net_ip *a, uint8_t b0, uint8_t b1, uint8_t b2, uint8_t b3)
-{
-    if (!a)
-    {
-        return;
-    }
-    memset(a, 0, sizeof(*a));
-    a->type = PROTOCORE_NET_TYPE_V4;
-    a->bytes[0] = b0;
-    a->bytes[1] = b1;
-    a->bytes[2] = b2;
-    a->bytes[3] = b3;
-}
-static inline int protocore_net_ip4_is_multicast(const protocore_net_ip *a)
-{
-    return a && a->type == PROTOCORE_NET_TYPE_V4 && (a->bytes[0] & 0xF0u) == 0xE0u;
-}
-// Dotted-quad only; the core's own RFC 4291 parser (network/ip.c) is what tests actually exercise.
-static inline int protocore_net_ip_parse(const char *s, protocore_net_ip *out)
-{
-    if (!s || !out)
-    {
-        return 0;
-    }
-    unsigned v[4] = {0, 0, 0, 0};
-    int n = 0, cur = 0, digits = 0;
-    for (const char *p = s;; p++)
-    {
-        if (*p >= '0' && *p <= '9')
-        {
-            cur = cur * 10 + (*p - '0');
-            digits++;
-        }
-        else if (*p == '.' || *p == '\0')
-        {
-            if (!digits || cur > 255 || n > 3)
-            {
-                return 0;
-            }
-            v[n++] = (unsigned)cur;
-            cur = 0;
-            digits = 0;
-            if (*p == '\0')
-            {
-                break;
-            }
-        }
-        else
-        {
-            return 0;
-        }
-    }
-    if (n != 4)
-    {
-        return 0;
-    }
-    protocore_net_ip4_set(out, (uint8_t)v[0], (uint8_t)v[1], (uint8_t)v[2], (uint8_t)v[3]);
-    return 1;
-}
-static inline char *protocore_net_ip_print(const protocore_net_ip *a, char *buf, int cap)
-{
-    if (!buf || cap <= 0)
-    {
-        return buf;
-    }
-    if (!a)
-    {
-        buf[0] = '\0';
-        return buf;
-    }
-    int w = 0;
-    for (int i = 0; i < 4 && w < cap - 1; i++)
-    {
-        unsigned b = a->bytes[i];
-        if (b >= 100 && w < cap - 1)
-        {
-            buf[w++] = (char)('0' + b / 100);
-        }
-        if (b >= 10 && w < cap - 1)
-        {
-            buf[w++] = (char)('0' + (b / 10) % 10);
-        }
-        if (w < cap - 1)
-        {
-            buf[w++] = (char)('0' + b % 10);
-        }
-        if (i != 3 && w < cap - 1)
-        {
-            buf[w++] = '.';
-        }
-    }
-    buf[w] = '\0';
-    return buf;
-}
-
-// ---------------------------------------------------------------------------
-// Packet buffer
-// ---------------------------------------------------------------------------
-
-#define PROTOCORE_NET_PBUF_TRANSPORT 0
-#define PROTOCORE_NET_PBUF_RAM 0
-
-typedef struct protocore_pbuf
-{
-    struct protocore_pbuf *next;
-    void *payload;
-    uint16_t tot_len;
-    uint16_t len;
-} protocore_pbuf;
-
-// ---------------------------------------------------------------------------
-// Result codes
-// ---------------------------------------------------------------------------
-
-typedef int8_t protocore_net_err;
-
-#define PROTOCORE_NET_OK 0
-#define PROTOCORE_NET_ERR_MEM (-1)
-#define PROTOCORE_NET_ERR_BUF (-2)
-#define PROTOCORE_NET_ERR_VAL (-6)
-#define PROTOCORE_NET_ERR_ARG (-16)
-#define PROTOCORE_NET_ERR_USE (-8)
-#define PROTOCORE_NET_ERR_CONN (-11)
-#define PROTOCORE_NET_ERR_CLSD (-15)
-#define PROTOCORE_NET_ERR_RST (-14)
-#define PROTOCORE_NET_ERR_ABRT (-13)
-
-#define PROTOCORE_NET_WRITE_COPY 0x01
-#define PROTOCORE_NET_OPT_REUSEADDR 0x04
-
-// ---------------------------------------------------------------------------
-// Control blocks
-// ---------------------------------------------------------------------------
-
-typedef struct protocore_pcb protocore_pcb;
-typedef struct protocore_udp_pcb protocore_udp_pcb;
-
-typedef protocore_net_err (*protocore_net_recv_fn)(void *, protocore_pcb *, protocore_pbuf *, protocore_net_err);
-typedef protocore_net_err (*protocore_net_sent_fn)(void *, protocore_pcb *, uint16_t);
-typedef protocore_net_err (*protocore_net_accept_fn)(void *, protocore_pcb *, protocore_net_err);
-typedef protocore_net_err (*protocore_net_connect_fn)(void *, protocore_pcb *, protocore_net_err);
-typedef void (*protocore_net_err_fn)(void *, protocore_net_err);
-typedef void (*protocore_net_udp_recv_fn)(void *, protocore_udp_pcb *, protocore_pbuf *, const protocore_net_ip *,
-                                          uint16_t);
-
-struct protocore_pcb
-{
-    uint8_t tos;
-    uint8_t ttl; // RFC 9293 sec 3.9.2 MUST-49: the TTL segments go out with, configurable
-    uint8_t state;
-    uint16_t local_port;
-    uint16_t remote_port;
-    protocore_net_ip local_ip;
-    protocore_net_ip remote_ip;
-    uint32_t so_options;
-    uint16_t snd_queuelen; // segments still unacknowledged; the core waits for this to drain
-    void *arg;
-    protocore_net_recv_fn on_recv;
-    protocore_net_sent_fn on_sent;
-    protocore_net_accept_fn on_accept;
-    protocore_net_err_fn on_err;
-    int in_use;
-};
-
-struct protocore_udp_pcb
-{
-    uint8_t tos;
-    uint16_t local_port;
-    void *arg;
-    protocore_net_udp_recv_fn on_recv;
-    uint32_t so_options;
-    int in_use;
-};
-
-// Fixed pools: no allocation, and a test can walk them to see what the core opened.
-#ifndef PROTOCORE_NET_HOST_PCBS
-#define PROTOCORE_NET_HOST_PCBS 16
-#endif
-PROTOCORE_HOST_SHARED protocore_pcb protocore_net_host_pcbs[PROTOCORE_NET_HOST_PCBS];
-PROTOCORE_HOST_SHARED protocore_udp_pcb protocore_net_host_udp_pcbs[PROTOCORE_NET_HOST_PCBS];
-
-/**
- * @brief A stable pcb a test can bind a slot to, when what it needs is only "this slot has one".
- *
- * Slot state that is set up by hand rather than by an accept still has to carry a non-null pcb,
- * because the core reads it to decide a connection is live. The last entry is reserved for that:
- * protocore_net_new() hands out from the front, so a test holding this one never collides with a pcb the
- * code under test allocated.
- */
-static inline protocore_pcb *protocore_net_host_pcb(void)
-{
-    return &protocore_net_host_pcbs[PROTOCORE_NET_HOST_PCBS - 1];
-}
-
-// One-shot allocation failure: the next protocore_net_new() reports the control-block pool spent.
-PROTOCORE_HOST_SHARED int protocore_net_host_new_fail_once;
-
-static inline void mock_new_pcb_fail_once(void)
-{
-    protocore_net_host_new_fail_once = 1;
-}
-
-static inline protocore_pcb *protocore_net_new(int type)
-{
-    (void)type;
-    if (protocore_net_host_new_fail_once)
-    {
-        protocore_net_host_new_fail_once = 0;
-        return NULL;
-    }
-    for (int i = 0; i < PROTOCORE_NET_HOST_PCBS; i++)
-    {
-        if (!protocore_net_host_pcbs[i].in_use)
-        {
-            memset(&protocore_net_host_pcbs[i], 0, sizeof(protocore_pcb));
-            protocore_net_host_pcbs[i].in_use = 1;
-            return &protocore_net_host_pcbs[i];
-        }
-    }
-    return NULL;
-}
-// One-shot bind failure: the next bind reports the address already in use.
-PROTOCORE_HOST_SHARED int protocore_net_host_bind_fail_once;
-
-static inline void mock_bind_fail_once(void)
-{
-    protocore_net_host_bind_fail_once = 1;
-}
-
-static inline protocore_net_err protocore_net_bind(protocore_pcb *p, const protocore_net_ip *a, uint16_t port)
-{
-    (void)a;
-    if (protocore_net_host_bind_fail_once)
-    {
-        protocore_net_host_bind_fail_once = 0;
-        return PROTOCORE_NET_ERR_USE;
-    }
-    if (!p)
-    {
-        return PROTOCORE_NET_ERR_ARG;
-    }
-    p->local_port = port;
-    return PROTOCORE_NET_OK;
-}
-// One-shot listen failure: the next listen reports no memory for the listen block.
-PROTOCORE_HOST_SHARED int protocore_net_host_listen_fail_once;
-
-static inline void mock_listen_fail_once(void)
-{
-    protocore_net_host_listen_fail_once = 1;
-}
-
-static inline protocore_pcb *protocore_net_listen(protocore_pcb *p, uint8_t backlog)
-{
-    (void)backlog;
-    if (protocore_net_host_listen_fail_once)
-    {
-        protocore_net_host_listen_fail_once = 0;
-        return NULL;
-    }
-    return p;
-}
-// One-shot connect refusal: the next protocore_net_connect() reports the peer unreachable and never
-// completes, the way a RST to the SYN does.
-PROTOCORE_HOST_SHARED int protocore_net_host_connect_fail_once;
-
-static inline void mock_connect_fail_once(void)
-{
-    protocore_net_host_connect_fail_once = 1;
-}
-
-// The connect completes inline, the way protocore_net_call_marshal runs an op inline: the caller's
-// callback fires before this returns, so a blocking open sees its flag on the first poll.
-static inline protocore_net_err protocore_net_connect(protocore_pcb *p, const protocore_net_ip *a, uint16_t port,
-                                                      protocore_net_connect_fn cb)
-{
-    if (!p)
-    {
-        return PROTOCORE_NET_ERR_ARG;
-    }
-    if (protocore_net_host_connect_fail_once)
-    {
-        protocore_net_host_connect_fail_once = 0;
-        return PROTOCORE_NET_ERR_CONN;
-    }
-    if (a)
-    {
-        p->remote_ip = *a;
-    }
-    p->remote_port = port;
-    if (cb)
-    {
-        cb(p->arg, p, PROTOCORE_NET_OK);
-    }
-    return PROTOCORE_NET_OK;
-}
-// One-shot close failure: the next protocore_net_close() reports no memory and leaves the pcb open, the
-// way a stack that cannot queue the FIN does. The caller has to keep the slot draining, not drop it.
-PROTOCORE_HOST_SHARED int protocore_net_host_close_fail_once;
-
-static inline void mock_close_fail_once(void)
-{
-    protocore_net_host_close_fail_once = 1;
-}
-
-static inline protocore_net_err protocore_net_close(protocore_pcb *p)
-{
-    if (protocore_net_host_close_fail_once)
-    {
-        protocore_net_host_close_fail_once = 0;
-        return PROTOCORE_NET_ERR_MEM;
-    }
-    if (p)
-    {
-        p->in_use = 0;
-    }
-    return PROTOCORE_NET_OK;
-}
-// How many aborts the code under test issued. A slot reaped by an accept gate or a timeout
-// sweep is only distinguishable from one closed cleanly by whether the stack was told to abort.
-PROTOCORE_HOST_SHARED int protocore_net_host_abort_calls;
-
-static inline int mock_abort_call_count(void)
-{
-    return protocore_net_host_abort_calls;
-}
-
-static inline void mock_abort_call_reset(void)
-{
-    protocore_net_host_abort_calls = 0;
-}
-
-static inline void protocore_net_abort(protocore_pcb *p)
-{
-    protocore_net_host_abort_calls++;
-    if (p)
-    {
-        p->in_use = 0;
-    }
-}
-static inline void protocore_net_arg(protocore_pcb *p, void *arg)
-{
-    if (p)
-    {
-        p->arg = arg;
-    }
-}
-static inline void protocore_net_on_recv(protocore_pcb *p, protocore_net_recv_fn fn)
-{
-    if (p)
-    {
-        p->on_recv = fn;
-    }
-}
-static inline void protocore_net_on_sent(protocore_pcb *p, protocore_net_sent_fn fn)
-{
-    if (p)
-    {
-        p->on_sent = fn;
-    }
-}
-static inline void protocore_net_on_accept(protocore_pcb *p, protocore_net_accept_fn fn)
-{
-    if (p)
-    {
-        p->on_accept = fn;
-    }
-}
-static inline void protocore_net_on_err(protocore_pcb *p, protocore_net_err_fn fn)
-{
-    if (p)
-    {
-        p->on_err = fn;
-    }
-}
-
-// Sends are captured, not transmitted; protocore_net_host_sent() is what a test asserts on.
-// Large enough to hold a multi-window file response whole: a test asserts on the body it sent, and
-// a capture that stops at one window would report a truncation the transport never made.
-#ifndef PROTOCORE_NET_HOST_TXCAP
-#define PROTOCORE_NET_HOST_TXCAP 65536
-#endif
-PROTOCORE_HOST_SHARED uint8_t protocore_net_host_tx[PROTOCORE_NET_HOST_TXCAP];
-PROTOCORE_HOST_SHARED size_t protocore_net_host_tx_len;
-
-// After this many successful writes the next protocore_net_write reports a full send buffer and queues
-// nothing, so a send pump takes its un-read-and-retry path. -1 never fails.
-PROTOCORE_HOST_SHARED int protocore_net_host_write_fail_after = -1;
-
-static inline void mock_send_fail_after(int n)
-{
-    protocore_net_host_write_fail_after = n;
-}
-
-static inline protocore_net_err protocore_net_write(protocore_pcb *p, const void *data, uint16_t len, uint8_t flags)
-{
-    (void)p;
-    (void)flags;
-    if (!data)
-    {
-        return PROTOCORE_NET_ERR_ARG;
-    }
-    if (protocore_net_host_write_fail_after == 0)
-    {
-        return PROTOCORE_NET_ERR_MEM;
-    }
-    if (protocore_net_host_write_fail_after > 0)
-    {
-        protocore_net_host_write_fail_after--;
-    }
-    if (protocore_net_host_tx_len + len > sizeof(protocore_net_host_tx))
-    {
-        return PROTOCORE_NET_ERR_MEM;
-    }
-    memcpy(protocore_net_host_tx + protocore_net_host_tx_len, data, len);
-    protocore_net_host_tx_len += len;
-    return PROTOCORE_NET_OK;
-}
-static inline protocore_net_err protocore_net_output(protocore_pcb *p)
-{
-    (void)p;
-    return PROTOCORE_NET_OK;
-}
-// Window reopening, captured. On the target this is what moves the right window edge; RFC 9293
-// section 3.8.6 makes the amount the assertable part (the receiver advertises RCV.BUFF - RCV.USER,
-// and SHLD-14 says it never moves that edge left), so a no-op here left the transport's
-// ack-on-consume model untestable. Records the call count, the running total, and the last length.
-PROTOCORE_HOST_SHARED int protocore_net_host_recved_calls;
-PROTOCORE_HOST_SHARED uint32_t protocore_net_host_recved_total;
-PROTOCORE_HOST_SHARED uint16_t protocore_net_host_recved_last;
-
-static inline void protocore_net_recved(protocore_pcb *p, uint16_t len)
-{
-    (void)p;
-    protocore_net_host_recved_calls++;
-    protocore_net_host_recved_total += len;
-    protocore_net_host_recved_last = len;
-}
-
-/** @brief How many window updates the code under test issued. */
-static inline int mock_recved_call_count(void)
-{
-    return protocore_net_host_recved_calls;
-}
-/** @brief Total bytes the window was reopened by since the last reset. */
-static inline uint32_t mock_recved_total(void)
-{
-    return protocore_net_host_recved_total;
-}
-/** @brief The length the most recent window update carried. */
-static inline uint16_t mock_recved_last(void)
-{
-    return protocore_net_host_recved_last;
-}
-static inline void mock_recved_reset(void)
-{
-    protocore_net_host_recved_calls = 0;
-    protocore_net_host_recved_total = 0;
-    protocore_net_host_recved_last = 0;
-}
-// How much room the stack reports for the next write. A test shrinks it to drive the
-// backpressure-and-resume path, where a response has to page out across several worker loops
-// instead of fitting one send.
-#define MOCK_SNDBUF_DEFAULT 5744 /* a typical lwIP TCP_SND_BUF */
-PROTOCORE_HOST_SHARED uint16_t protocore_net_host_sndbuf_val = MOCK_SNDBUF_DEFAULT;
-
-static inline void mock_sndbuf_set(uint16_t v)
-{
-    protocore_net_host_sndbuf_val = v;
-}
-
-static inline uint16_t protocore_net_sndbuf(protocore_pcb *p)
-{
-    (void)p;
-    return protocore_net_host_sndbuf_val;
-}
-static inline void protocore_net_nagle_disable(protocore_pcb *p)
-{
-    (void)p;
-}
-static inline void protocore_net_rcv_wnd_update(protocore_pcb *p, uint16_t len)
-{
-    (void)p;
-    (void)len;
-}
-static inline void protocore_net_opt_set(void *p, uint32_t opt)
-{
-    (void)p;
-    (void)opt;
-}
-
-// ---------------------------------------------------------------------------
-// Packet buffers and the UDP send capture
-// ---------------------------------------------------------------------------
-//
-// protocore_net_udp_sendto is where a datagram leaves the core, so it is the only place a test can see
-// what the wire would have carried. It records the destination, the ports and the payload. The
-// renderer in protocore_net_pcap.h turns that log into a .pcap the test parses and Wireshark opens.
-//
-// The log holds the fields rather than the pcap bytes because this header is parsed from inside
-// protocore_config.h, before shared/protocore_types.h supplies EMBED_INLINE - so pcap.h cannot be
-// included here.
-
-#ifndef PROTOCORE_NET_HOST_PBUFS
-#define PROTOCORE_NET_HOST_PBUFS 8
-#endif
-#ifndef PROTOCORE_NET_HOST_DGRAM_LEN
-#define PROTOCORE_NET_HOST_DGRAM_LEN 1472 // an Ethernet MTU less the IPv4 and UDP headers
-#endif
-#ifndef PROTOCORE_NET_HOST_DGRAMS
-#define PROTOCORE_NET_HOST_DGRAMS 64
-#endif
-
-typedef struct
-{
-    protocore_pbuf p;
-    uint8_t data[PROTOCORE_NET_HOST_DGRAM_LEN];
-    int in_use;
-} protocore_net_host_pbuf_slot;
-
-PROTOCORE_HOST_SHARED protocore_net_host_pbuf_slot protocore_net_host_pbuf_pool[PROTOCORE_NET_HOST_PBUFS];
-PROTOCORE_HOST_SHARED int protocore_net_host_pbuf_fail_once;
-
-/** @brief One datagram the core handed to the stack. */
-typedef struct
-{
-    uint8_t type;     // PROTOCORE_NET_TYPE_V4 / PROTOCORE_NET_TYPE_V6
-    uint8_t addr[16]; // destination, network order; v4 in the first four
-    uint16_t src_port;
-    uint16_t dst_port;
-    uint8_t tos;
-    uint32_t ms; // virtual-clock millisecond the send happened, the pcap record timestamp
-    uint16_t len;
-    uint8_t data[PROTOCORE_NET_HOST_DGRAM_LEN];
-} protocore_net_host_dgram;
-
-PROTOCORE_HOST_SHARED protocore_net_host_dgram protocore_net_host_dgrams[PROTOCORE_NET_HOST_DGRAMS];
-PROTOCORE_HOST_SHARED size_t protocore_net_host_dgram_n;    // records kept
-PROTOCORE_HOST_SHARED size_t protocore_net_host_dgram_sent; // sends seen, kept or not
-
-// The next protocore_net_pbuf_alloc() reports the pool spent, so the send path's refuse branch is reachable.
-static inline void mock_pbuf_fail_once(void)
-{
-    protocore_net_host_pbuf_fail_once = 1;
-}
-
-// A pbuf a test built on the stack is not in the pool, so it is left alone.
-static inline void protocore_net_pbuf_free(protocore_pbuf *p)
-{
-    for (int i = 0; i < PROTOCORE_NET_HOST_PBUFS; i++)
-    {
-        if (&protocore_net_host_pbuf_pool[i].p == p)
-        {
-            protocore_net_host_pbuf_pool[i].in_use = 0;
-            return;
-        }
-    }
-}
-static inline uint16_t protocore_net_pbuf_copy(const protocore_pbuf *p, void *dst, uint16_t len, uint16_t off)
-{
-    if (!p || !dst || !p->payload)
-    {
-        return 0;
-    }
-    uint16_t avail = (uint16_t)(p->len > off ? p->len - off : 0);
-    uint16_t n = len < avail ? len : avail;
-    memcpy(dst, (const uint8_t *)p->payload + off, n);
-    return n;
-}
-static inline protocore_pbuf *protocore_net_pbuf_alloc(int layer, uint16_t len, int type)
-{
-    (void)layer;
-    (void)type;
-    if (protocore_net_host_pbuf_fail_once)
-    {
-        protocore_net_host_pbuf_fail_once = 0;
-        return NULL;
-    }
-    if (len > PROTOCORE_NET_HOST_DGRAM_LEN)
-    {
-        return NULL;
-    }
-    for (int i = 0; i < PROTOCORE_NET_HOST_PBUFS; i++)
-    {
-        if (!protocore_net_host_pbuf_pool[i].in_use)
-        {
-            protocore_net_host_pbuf_pool[i].in_use = 1;
-            protocore_net_host_pbuf_pool[i].p.next = NULL;
-            protocore_net_host_pbuf_pool[i].p.payload = protocore_net_host_pbuf_pool[i].data;
-            protocore_net_host_pbuf_pool[i].p.len = len;
-            protocore_net_host_pbuf_pool[i].p.tot_len = len;
-            return &protocore_net_host_pbuf_pool[i].p;
-        }
-    }
-    return NULL;
-}
-
-// First member of the core's call record; fn casts back to that record. lwIP puts a semaphore here.
-typedef struct protocore_net_call
-{
-    int sem;
-} protocore_net_call;
-
-static inline protocore_net_err protocore_net_call_marshal(protocore_net_err (*fn)(protocore_net_call *),
-                                                           protocore_net_call *c)
-{
-    return fn ? fn(c) : PROTOCORE_NET_OK;
-}
-
-static inline protocore_udp_pcb *protocore_net_udp_new(void)
-{
-    for (int i = 0; i < PROTOCORE_NET_HOST_PCBS; i++)
-    {
-        if (!protocore_net_host_udp_pcbs[i].in_use)
-        {
-            memset(&protocore_net_host_udp_pcbs[i], 0, sizeof(protocore_udp_pcb));
-            protocore_net_host_udp_pcbs[i].in_use = 1;
-            return &protocore_net_host_udp_pcbs[i];
-        }
-    }
-    return NULL;
-}
-static inline protocore_net_err protocore_net_udp_bind(protocore_udp_pcb *p, const protocore_net_ip *a, uint16_t port)
-{
-    (void)a;
-    if (!p)
-    {
-        return PROTOCORE_NET_ERR_ARG;
-    }
-    p->local_port = port;
-    return PROTOCORE_NET_OK;
-}
-static inline void protocore_net_udp_recv(protocore_udp_pcb *p, protocore_net_udp_recv_fn fn, void *arg)
-{
-    if (p)
-    {
-        p->on_recv = fn;
-        p->arg = arg;
-    }
-}
-// After this many successful datagrams the next protocore_net_udp_sendto refuses and records nothing, the
-// way a stack with no route to the destination does. -1 never fails.
-PROTOCORE_HOST_SHARED int protocore_net_host_udp_fail_after = -1;
-
-static inline void mock_udp_send_fail_after(int n)
-{
-    protocore_net_host_udp_fail_after = n;
-}
-
-// Record the datagram. The count keeps rising past the log so a test can tell "sent more than the
-// log holds" from "stopped sending".
-static inline protocore_net_err protocore_net_udp_sendto(protocore_udp_pcb *p, protocore_pbuf *b,
-                                                         const protocore_net_ip *a, uint16_t port)
-{
-    if (!p || !b || !a)
-    {
-        return PROTOCORE_NET_ERR_ARG;
-    }
-    if (protocore_net_host_udp_fail_after == 0)
-    {
-        return PROTOCORE_NET_ERR_RST;
-    }
-    if (protocore_net_host_udp_fail_after > 0)
-    {
-        protocore_net_host_udp_fail_after--;
-    }
-    protocore_net_host_dgram_sent++;
-    if (protocore_net_host_dgram_n < PROTOCORE_NET_HOST_DGRAMS)
-    {
-        protocore_net_host_dgram *d = &protocore_net_host_dgrams[protocore_net_host_dgram_n];
-        memset(d, 0, sizeof(*d));
-        d->type = a->type;
-        memcpy(d->addr, a->bytes, sizeof(d->addr));
-        d->src_port = p->local_port;
-        d->dst_port = port;
-        d->tos = p->tos;
-        d->ms = (uint32_t)millis();
-        d->len = protocore_net_pbuf_copy(b, d->data, (uint16_t)sizeof(d->data), 0);
-        protocore_net_host_dgram_n++;
-    }
-    return PROTOCORE_NET_OK;
-}
-static inline void protocore_net_udp_remove(protocore_udp_pcb *p)
-{
-    if (p)
-    {
-        p->in_use = 0;
-    }
-}
-#define PROTOCORE_NET_HAS_IGMP 1
-#define PROTOCORE_NET_HAS_IPV6 1
-
-static inline protocore_net_err protocore_net_igmp_join(const protocore_net_ip *nif, const protocore_net_ip *grp)
-{
-    (void)nif;
-    (void)grp;
-    return PROTOCORE_NET_OK;
-}
-static inline protocore_net_err protocore_net_igmp_leave(const protocore_net_ip *nif, const protocore_net_ip *grp)
-{
-    (void)nif;
-    (void)grp;
-    return PROTOCORE_NET_OK;
-}
-
-// ---------------------------------------------------------------------------
-// Test entry points
-// ---------------------------------------------------------------------------
-
-/** @brief Bytes the core has written since the last reset, and how many. */
-static inline const uint8_t *protocore_net_host_sent(size_t *len)
-{
-    if (len)
-    {
-        *len = protocore_net_host_tx_len;
-    }
-    return protocore_net_host_tx;
-}
-
-/** @brief Datagrams held in the log. */
-static inline size_t protocore_net_host_udp_count(void)
-{
-    return protocore_net_host_dgram_n;
-}
-
-/** @brief Datagrams the core handed to the stack, whether or not the log had room. */
-static inline size_t protocore_net_host_udp_sent(void)
-{
-    return protocore_net_host_dgram_sent;
-}
-
-/** @brief Datagram @p i, or NULL past the end of the log. */
-static inline const protocore_net_host_dgram *protocore_net_host_udp_at(size_t i)
-{
-    if (i >= protocore_net_host_dgram_n)
-    {
-        return NULL;
-    }
-    return &protocore_net_host_dgrams[i];
-}
-
-/** @brief Drop the datagram log and release every pbuf. */
-static inline void protocore_net_host_udp_reset(void)
-{
-    protocore_net_host_dgram_n = 0;
-    protocore_net_host_dgram_sent = 0;
-    protocore_net_host_pbuf_fail_once = 0;
-    protocore_net_host_udp_fail_after = -1;
-    memset(protocore_net_host_pbuf_pool, 0, sizeof(protocore_net_host_pbuf_pool));
-}
-
-/** @brief Drop the capture and every pcb, so each test starts from a known state. */
-static inline void protocore_net_host_reset(void)
-{
-    protocore_net_host_tx_len = 0;
-    memset(protocore_net_host_pcbs, 0, sizeof(protocore_net_host_pcbs));
-    memset(protocore_net_host_udp_pcbs, 0, sizeof(protocore_net_host_udp_pcbs));
-    protocore_net_host_udp_reset();
-}
-
-// The same capture read as text. A response is a string for most of the suite - it asserts on a
-// status line or a header - so this NUL-terminates what was written and hands it back. The write
-// path bounds the length against the buffer, so there is always a byte left for the terminator.
-static inline void tcp_capture_reset(void)
-{
-    protocore_net_host_tx_len = 0;
-    protocore_net_host_tx[0] = '\0';
-    protocore_net_host_write_fail_after = -1; // clear a send failure a prior test armed
-}
-
-// The host always captures, so there is no capture to switch off. What a caller wants here is to
-// stop collecting and then read what was collected, so the buffer is left intact.
-static inline void tcp_capture_disable(void)
-{
-}
-
-static inline const char *tcp_captured(void)
-{
-    size_t n = protocore_net_host_tx_len < sizeof(protocore_net_host_tx) ? protocore_net_host_tx_len
-                                                                         : sizeof(protocore_net_host_tx) - 1;
-    protocore_net_host_tx[n] = '\0';
-    return (const char *)protocore_net_host_tx;
-}
-
-static inline size_t tcp_captured_len(void)
-{
-    return protocore_net_host_tx_len;
-}
-
-/** @brief Deliver @p n bytes to @p p's recv callback as one segment. */
-static inline protocore_net_err protocore_net_host_deliver(protocore_pcb *p, void *data, uint16_t n)
-{
-    if (!p || !p->on_recv)
-    {
-        return PROTOCORE_NET_ERR_ARG;
-    }
-    protocore_pbuf b;
-    memset(&b, 0, sizeof(b));
-    b.payload = data;
-    b.len = n;
-    b.tot_len = n;
-    return p->on_recv(p->arg, p, &b, PROTOCORE_NET_OK);
-}
-
-/** @brief Deliver a peer FIN (a null pbuf) to @p p's recv callback. */
-static inline protocore_net_err protocore_net_host_close_peer(protocore_pcb *p)
-{
-    if (!p || !p->on_recv)
-    {
-        return PROTOCORE_NET_ERR_ARG;
-    }
-    return p->on_recv(p->arg, p, NULL, PROTOCORE_NET_OK);
-}
-
-// ---------------------------------------------------------------------------
-// The peer that answers
-// ---------------------------------------------------------------------------
-//
-// An exchange that sends and then reads to a deadline runs straight through, so a test has no turn
-// in which to deliver the answer. Arming one here hands it over where the exchange waits: the
-// octets go to the connected pcb's recv callback, then a FIN, which is what ends a close-delimited
-// body.
-
-#ifndef PROTOCORE_NET_HOST_REPLYCAP
-#define PROTOCORE_NET_HOST_REPLYCAP 8192
-#endif
-PROTOCORE_HOST_SHARED uint8_t protocore_net_host_reply[PROTOCORE_NET_HOST_REPLYCAP];
-PROTOCORE_HOST_SHARED size_t protocore_net_host_reply_len;
-
-/** @brief The connected pcb: the one the pool handed out that carries a recv callback. */
-static inline protocore_pcb *protocore_net_host_wired(void)
-{
-    for (int i = 0; i < PROTOCORE_NET_HOST_PCBS; i++)
-    {
-        if (protocore_net_host_pcbs[i].in_use && protocore_net_host_pcbs[i].on_recv != NULL)
-        {
-            return &protocore_net_host_pcbs[i];
-        }
-    }
-    return NULL;
-}
-
-/** @brief Hand the armed reply over, once, after something was written to the peer. */
-static inline void protocore_net_host_pump_reply(void)
-{
-    if (protocore_net_host_reply_len == 0 || protocore_net_host_tx_len == 0)
-    {
-        return;
-    }
-    protocore_pcb *p = protocore_net_host_wired();
-    if (!p)
-    {
-        return;
-    }
-    const uint16_t n = (uint16_t)protocore_net_host_reply_len;
-    protocore_net_host_reply_len = 0;
-    protocore_net_host_on_wait = NULL;
-    protocore_net_host_deliver(p, protocore_net_host_reply, n);
-    protocore_net_host_close_peer(p);
-}
-
-/** @brief Arm what the peer answers with; delivered at the next wait, after the request went out. */
-static inline void protocore_net_host_arm_reply(const void *data, size_t len)
-{
-    if (len > sizeof(protocore_net_host_reply))
-    {
-        len = sizeof(protocore_net_host_reply);
-    }
-    memcpy(protocore_net_host_reply, data, len);
-    protocore_net_host_reply_len = len;
-    protocore_net_host_on_wait = protocore_net_host_pump_reply;
-}
-
-/** @brief Disarm, so a case that expects no answer does not inherit one. */
-static inline void protocore_net_host_reply_reset(void)
-{
-    protocore_net_host_reply_len = 0;
-    protocore_net_host_on_wait = NULL;
-}
-
-/** @brief The UDP pcb bound to @p port, or NULL when nothing bound it. */
-static inline protocore_udp_pcb *protocore_net_host_udp_pcb(uint16_t port)
-{
-    for (int i = 0; i < PROTOCORE_NET_HOST_PCBS; i++)
-    {
-        if (protocore_net_host_udp_pcbs[i].in_use && protocore_net_host_udp_pcbs[i].local_port == port)
-        {
-            return &protocore_net_host_udp_pcbs[i];
-        }
-    }
-    return NULL;
-}
-
-/**
- * @brief Deliver @p n bytes to the pcb bound to @p port, as one datagram from @p src_ip:@p src_port.
- *
- * Calls the recv callback the core armed, which is the stack's own producer, so what runs is the
- * receive path the target runs. Returns 0 when no pcb is bound to that port. The payload reaches
- * the handler on the next poll(), which drains the ring the callback filled.
- */
-static inline int protocore_net_host_udp_deliver(uint16_t port, const char *src_ip, uint16_t src_port, void *data,
-                                                 uint16_t n)
-{
-    protocore_udp_pcb *p = protocore_net_host_udp_pcb(port);
-    if (!p || !p->on_recv)
-    {
-        return 0;
-    }
-    protocore_net_ip src;
-    memset(&src, 0, sizeof(src));
-    if (src_ip)
-    {
-        protocore_net_ip_parse(src_ip, &src);
-    }
-    protocore_pbuf b;
-    memset(&b, 0, sizeof(b));
-    b.payload = data;
-    b.len = n;
-    b.tot_len = n;
-    p->on_recv(p->arg, p, &b, &src, src_port);
-    return 1;
-}
-
-#else
-#include "network_drivers/network/stack/stack_net/stack_net.h" // the protocore_net_* calls over idemIP
-#endif                                                         // PROTOCORE_ENABLE_IDEMIP
+#include "vendor/idemip/idemip_answers.h" // PROTOCORE_ALLOW_LATE_INCLUDE: ordered - the protocore_net_* calls over idemIP
+#include "test/core_setup/hal/host/host_peer.h" // PROTOCORE_ALLOW_LATE_INCLUDE: ordered - the peer the suites drive
 
 #endif // PROTOCORE_PROTOCORE_NET_HOST_H

@@ -10,15 +10,19 @@
 //     failures, step back up on a run of good transfers),
 //   - protocore_hwhealth_gpio_short(): driven-vs-readback short-circuit verdict,
 //   - protocore_hwhealth_cap_leak(): compare a measured RC decay time to expected (64-bit tolerance band).
-// All five are pure (zero heap, no stdlib, no peripheral touched), so every call here exercises the
+// All five are pure (zero heap, no stdlib, no peripheral touched). Thus every call here exercises the
 // real production code path. Deliberately out of scope: the ADC / SPI / GPIO reads that PRODUCE these
 // samples - this rig has no rig hardware attached, and the library never does that I/O itself anyway
 // (the app hands it numbers). No transport or linker stub is needed: nothing here calls out.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/hw_health -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/signaling/hw_health/hw_health.h"
 

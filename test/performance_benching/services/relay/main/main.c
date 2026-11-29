@@ -4,9 +4,10 @@
 // On-device CCOUNT microbenchmark for the byte relay (server/net/relay): protocore_relay_step() pumps bytes
 // between two ends (client <-> origin) through the per-direction carry buffers - the per-poll hot op
 // of a TCP proxy. Driven here over in-memory mock ends (recv always supplies a chunk, send always
-// accepts), so it measures the pure relay bookkeeping + copy cost. The real sockets are elsewhere.
+// accepts). Thus it measures the pure relay bookkeeping + copy cost. The real sockets are elsewhere.
 //
 // Build/flash:  idf.py -C test/performance_benching/relay -t upload --upload-port COM7
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "server/net/relay/relay/relay.h"
 
@@ -16,11 +17,11 @@
 
 static uint8_t relay_work[16]; // the borrow an entry takes; Relay never reads it
 
-// A mock end: recv fills the buffer (never EOF, so the relay keeps pumping), send is a sink.
+// A mock end: recv fills the buffer (never EOF. Thus the relay keeps pumping), send is a sink.
 static int mock_recv(void *, uint8_t *buf, size_t cap)
 {
     size_t n = cap > 256 ? 256 : cap;
-    memset(buf, 0xA5, n);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xA5), .bytes = (n));
     return (int)n;
 }
 static int mock_send(void *, const uint8_t *, size_t len)

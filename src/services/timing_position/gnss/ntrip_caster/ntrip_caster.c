@@ -98,7 +98,7 @@ static void scan_headers(const char *buf, const char *end, NtripRequest *out)
     {
         const char *le = line;
         // find_header_end only ever reports a block that ends ON the terminating '\n' (hend = i+4 past
-        // CRLFCRLF, or i+2 past LFLF), so end[-1] == '\n' and every line in [buf,end) is LF-terminated:
+        // CRLFCRLF, or i+2 past LFLF). Thus end[-1] == '\n' and every line in [buf,end) is LF-terminated:
         // the scan always stops on a newline and the `le < end` bound has no true exit to reach.
         while (le < end && *le != '\n')
         {
@@ -161,7 +161,7 @@ embed_bool protocore_ntrip_request_parse(const char *buf, size_t len, NtripReque
     out->is_get = EMBED_TRUE;
     p = skip_ws(p + 4, end);
     const char *target = p;
-    // Same invariant as scan_headers: end[-1] is the '\n' that closed the header block, so the target
+    // Same invariant as scan_headers: end[-1] is the '\n' that closed the header block. Thus the target
     // scan always stops on that newline at the latest and the `p < end` bound never fires.
     while (p < end && *p != ' ' && *p != '\r' && *p != '\n' && *p != '?')
     {
@@ -232,7 +232,7 @@ size_t protocore_ntrip_build_error_response(char *out, size_t cap, NtripVersion 
                              .text = "ERROR - Bad Request\r\n");
         n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out5);
     }
-    if (n == 0) // the frame is a fixed literal, so a zero length can only mean it did not fit
+    if (n == 0) // the frame is a fixed literal. Thus a zero length can only mean it did not fit
     {
         return 0;
     }
@@ -258,7 +258,7 @@ size_t protocore_ntrip_build_unauthorized_response(char *out, size_t cap, NtripV
                              .text = "ERROR - Bad Password\r\n");
         n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out7);
     }
-    if (n == 0) // the frame is a fixed literal, so a zero length can only mean it did not fit
+    if (n == 0) // the frame is a fixed literal. Thus a zero length can only mean it did not fit
     {
         return 0;
     }
@@ -359,7 +359,7 @@ size_t protocore_ntrip_build_sourcetable(char *out, size_t cap, NtripVersion ver
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out10, .text = "\r\n\r\n");
         hn = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out10);
     }
-    if (hn == 0) // the frame always has a literal prefix, so a zero length means it did not fit
+    if (hn == 0) // the frame always has a literal prefix. Thus a zero length means it did not fit
     {
         return 0;
     }

@@ -4,7 +4,7 @@
 """gen_dep_graph.py - build test/dep_graph.json from the CMake build's own dependency records.
 
 Every env target in build/native records, per translation unit, the exact set of headers the
-compiler read. Ninja keeps it in .ninja_deps and prints it with `ninja -t deps`, so the graph is
+compiler read. Ninja keeps it in .ninja_deps and prints it with `ninja -t deps`. Thus the graph is
 already there once the tree has been built:
 
     CMakeFiles/native_tcp.dir/.../tcp.c.obj: #deps 74, deps mtime ... (VALID)
@@ -26,8 +26,8 @@ processes - and then `g++ -MM` once per translation unit inside each, to recover
 build had already worked out and written down. One `ninja -t deps` reads the same data, needs no
 second toolchain, and cannot disagree with what was actually compiled.
 
-WHAT IT NEEDS. A current build/native. Dependencies exist for objects that have been built, so an
-env that has never been compiled is absent rather than empty, and the tool says which those are
+WHAT IT NEEDS. A current build/native. Dependencies exist for objects that have been built. Thus an
+env that has never been compiled is absent and not empty, and the tool says which those are
 instead of writing a graph with holes in it.
 
 Usage:
@@ -66,7 +66,7 @@ def base_env(target):
 
 
 def declared_envs():
-    """Every native env the matrix defines, so a missing one can be named.
+    """Every native env the matrix defines. Thus a missing one can be named.
 
     From test_matrix.json, not platformio.ini: the ini no longer renders the native envs - CMake
     builds them - so counting `[env:native_*]` headers there would find none and report that

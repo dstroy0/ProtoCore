@@ -16,7 +16,9 @@
 
 #include "crypto/hash/sha1/sha1.h"
 #include "server/signaling/device_id/device_id.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -43,8 +45,8 @@ static void uuid5(const uint8_t ns[16], const char *name, size_t name_len, char 
 {
     uint8_t in[16 + 64];
     TEST_ASSERT_TRUE(name_len <= sizeof(in) - 16u);
-    memcpy(in, ns, 16);
-    memcpy(in + 16, name, name_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in), .src = (ns), .bytes = (16));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in + 16), .src = (name), .bytes = (name_len));
 
     uint8_t h[PROTOCORE_SHA1_DIGEST_LEN];
     Sha1.hash(tw, in, 16 + name_len, h);
@@ -73,7 +75,7 @@ static void uuid5(const uint8_t ns[16], const char *name, size_t name_len, char 
 // The module's UUID for @p mac.
 static void uuid_of(const uint8_t mac[6], char out[PROTOCORE_UUID_STR_LEN])
 {
-    memset(out, '#', PROTOCORE_UUID_STR_LEN);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)('#'), .bytes = (PROTOCORE_UUID_STR_LEN));
     DeviceIdV.args.mac = mac;
     DeviceIdV.args.out = out;
     DeviceId.from_mac(device_id_work);
@@ -98,8 +100,8 @@ void test_rfc9562_published_uuidv5_vector(void)
                                                                  0x8b, 0x55, 0xe1, 0x26, 0x65, 0xa8, 0xae,
                                                                  0xa6, 0xa2, 0x2d, 0xee, 0x3e, 0x35};
     uint8_t in[16 + 15];
-    memcpy(in, NS_DNS, 16);
-    memcpy(in + 16, "www.example.com", 15);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in), .src = (NS_DNS), .bytes = (16));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in + 16), .src = ("www.example.com"), .bytes = (15));
     uint8_t got[PROTOCORE_SHA1_DIGEST_LEN];
     Sha1.hash(tw, in, sizeof(in), got);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_SHA1, got, sizeof(WANT_SHA1));
@@ -152,7 +154,7 @@ void test_the_text_form(void)
     char out[PROTOCORE_UUID_STR_LEN];
     uuid_of(MAC, out);
 
-    TEST_ASSERT_EQUAL_UINT(36u, (unsigned)strlen(out));
+    TEST_ASSERT_EQUAL_UINT(36u, (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_UINT(37u, (unsigned)PROTOCORE_UUID_STR_LEN);
     TEST_ASSERT_EQUAL_CHAR('\0', out[36]);
 
@@ -189,10 +191,10 @@ void test_the_uuid_is_stable_for_a_mac(void)
     uuid_of(B, other);
     uuid_of(A, again);
     TEST_ASSERT_EQUAL_STRING(first, again);
-    TEST_ASSERT_TRUE(strcmp(first, other) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (first), .other = (other), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
 }
 
-// Every octet of the MAC reaches the name, so no two addresses that differ anywhere share a UUID.
+// Every octet of the MAC reaches the name. Thus no two addresses that differ anywhere share a UUID.
 void test_every_mac_octet_changes_the_uuid(void)
 {
     static const uint8_t BASE[6] = {0x24, 0x0a, 0xc4, 0x11, 0x22, 0x33};
@@ -202,23 +204,23 @@ void test_every_mac_octet_changes_the_uuid(void)
     for (int i = 0; i < 6; i++)
     {
         uint8_t mac[6];
-        memcpy(mac, BASE, sizeof(mac));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BASE), .bytes = (sizeof(mac)));
         mac[i] ^= 0x01u;
         char out[PROTOCORE_UUID_STR_LEN];
         uuid_of(mac, out);
-        TEST_ASSERT_TRUE_MESSAGE(strcmp(base, out) != 0, out);
+        TEST_ASSERT_TRUE_MESSAGE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (base), .other = (out), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0, out);
     }
 
-    // and a single nibble is enough, so the hex name is not being truncated
+    // and a single nibble is enough. Thus the hex name is not being truncated
     uint8_t nib[6];
-    memcpy(nib, BASE, sizeof(nib));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nib), .src = (BASE), .bytes = (sizeof(nib)));
     nib[5] ^= 0xF0u;
     char out[PROTOCORE_UUID_STR_LEN];
     uuid_of(nib, out);
-    TEST_ASSERT_TRUE(strcmp(base, out) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (base), .other = (out), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
 }
 
-// The MAC hex is lowercase, so a name built with uppercase digits is a different name and would
+// The MAC hex is lowercase. Thus a name built with uppercase digits is a different name and would
 // yield a different UUID. This pins the case the module names an address in.
 void test_the_name_is_lowercase_hex(void)
 {
@@ -229,7 +231,7 @@ void test_the_name_is_lowercase_hex(void)
 
     uuid5(NS_DNS, "abcdef012345", 12, lower);
     uuid5(NS_DNS, "ABCDEF012345", 12, upper);
-    TEST_ASSERT_TRUE(strcmp(lower, upper) != 0); // the two names are not the same name
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (lower), .other = (upper), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0); // the two names are not the same name
 
     uuid_of(MAC, got);
     TEST_ASSERT_EQUAL_STRING(lower, got);

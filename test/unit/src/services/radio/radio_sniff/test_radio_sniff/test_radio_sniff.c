@@ -6,7 +6,7 @@
 //
 // test_ieee754_binary32_rss_encoding is the load-bearing case. The IEEE 802.15.4 TAP Link Type
 // Specification section 3.2 carries the received signal strength "in dBm as a IEEE-754 floating
-// point number", while a radio reports it as an integer, so this module builds the binary32 bit
+// point number", while a radio reports it as an integer. Thus this module builds the binary32 bit
 // pattern by hand. Each expected word below is derived from the IEEE 754 binary32 definition -
 // sign, an 8-bit exponent biased by 127, and a 23-bit significand with the leading 1 implicit -
 // with the arithmetic written beside it. A wrong bias or a mis-shifted significand yields a
@@ -18,7 +18,7 @@
 
 #include "services/radio/radio_sniff/radio_sniff.h"
 #include "shared/pcap/pcap.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -47,10 +47,13 @@ void test_ieee754_binary32_rss_encoding(void)
     TEST_ASSERT_EQUAL_HEX32(0x40000000u, radio_sniff_u32);
 
     // -40 dBm, a typical near-field reading:
+    //
+    // ```
     //     40 = 0b101000 = 1.01 * 2^5 -> exponent field 127 + 5 = 132 = 0x84
     //     significand 0.01b -> 0100 0000 0000 0000 0000 000 = 0x200000
     //     1 10000100 01000000000000000000000
     //       = 0x80000000 | (132 << 23) | 0x200000 = 0x80000000 | 0x42000000 | 0x00200000
+    // ```
     radio_sniff_u32 = RadioSniff.i2f32(radio_sniff_work, -40);
     TEST_ASSERT_EQUAL_HEX32(0xC2200000u, radio_sniff_u32);
 
@@ -93,7 +96,7 @@ void test_ieee754_binary32_wide_magnitude(void)
 void test_pcap_global_header_declares_the_tap_link_type(void)
 {
     uint8_t out[32];
-    memset(out, 0xAA, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
     size_t radio_sniff_n = RadioSniff.global_header(radio_sniff_work, out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_PCAP_GLOBAL_HDR_LEN, radio_sniff_n);
 
@@ -123,7 +126,7 @@ void test_tap_record_layout(void)
 {
     static const uint8_t FRAME[5] = {0x41, 0x88, 0x01, 0xCD, 0xAB};
     uint8_t out[64];
-    memset(out, 0xEE, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xEE), .bytes = (sizeof(out)));
 
     size_t radio_sniff_n =
         RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), FRAME, sizeof(FRAME), -40, 15, 0x01020304u, 999999u);
@@ -189,7 +192,7 @@ void test_tap_record_lengths_track_the_frame(void)
 {
     static uint8_t frame[128];
     uint8_t out[256];
-    memset(frame, 0x5A, sizeof(frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0x5A), .bytes = (sizeof(frame)));
 
     for (size_t flen = 1; flen <= sizeof(frame); flen *= 2)
     {
@@ -209,7 +212,7 @@ void test_tap_record_lengths_track_the_frame(void)
 }
 
 // The channel a sniffer is tuned to travels in the record, in the 16-bit field TAP section 3.4
-// gives it, so both octets carry.
+// gives it. Thus both octets carry.
 void test_tap_channel_assignment_is_sixteen_bits(void)
 {
     static const uint8_t FRAME[1] = {0x00};
@@ -223,7 +226,7 @@ void test_tap_channel_assignment_is_sixteen_bits(void)
     TEST_ASSERT_EQUAL_HEX8(0, out[base + 1]);
     TEST_ASSERT_EQUAL_HEX8(0, out[base + 2]); // channel page 0
 
-    // A channel number past 255 must occupy the high octet rather than wrapping.
+    // A channel number past 255 must occupy the high octet and not wrapping.
     radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), FRAME, 1, -55, 0x0123, 0, 0);
     TEST_ASSERT_TRUE(radio_sniff_n > 0);
     TEST_ASSERT_EQUAL_HEX8(0x23, out[base]);

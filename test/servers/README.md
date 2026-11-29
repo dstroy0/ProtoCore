@@ -1,16 +1,14 @@
 # Real-protocol interop harness
 
-This directory holds the **interop peers**: small launchers that test the device
-(running this library) against _genuine third-party reference implementations_ of
-each protocol, not just against our own round-trip. It turns the project's
-standing rule - _verify against an authoritative independent implementation_ -
-into one easy command.
+This directory holds the **interop peers**. They are small programs that test the device (with this
+library) against _real reference implementations from a third party_ of each protocol. They do not test
+only against a round trip in our own code. The project rule is: _verify against an authoritative independent
+implementation_. These peers make that rule one easy command.
 
-Why bother? A test that encodes a message with our code and decodes it with our
-code can be self-consistently wrong. Driving the device with `net-snmp`,
-`mosquitto`, `pymodbus`, `aiocoap`, `asyncua`, or the `websockets` library proves
-real-world interop: if a real manager/broker/client is happy, the wire format is
-right.
+Why? A test can write a message with our code and read it with our code. Then the two sides can have the
+same error. A test of the device with `net-snmp`, `mosquitto`, `pymodbus`, `aiocoap`, `asyncua` or
+the `websockets` library proves real interop. When a real manager, broker or client accepts it, the wire
+format is correct.
 
 ## What "client" and "server" mean here
 
@@ -20,11 +18,11 @@ runs. Two shapes:
 
 - **The device is the server** (HTTP, WebSocket, SNMP agent, Modbus slave, CoAP
   server, OPC-UA server). The harness runs a reference **client** that connects
-  to the device, exercises it, and prints PASS/FAIL. You give it `--host` (the
+  to the device, tests it, and writes PASS/FAIL. You give it `--host` (the
   device IP).
 - **The device is the client** (MQTT client, Modbus master, OPC-UA client). The
   harness runs a reference **server/broker** and waits; you point the device at
-  this machine's IP. These run until you press Ctrl-C.
+  the IP of this machine. These run until you press Ctrl-C.
 
 ```
  device-as-server:   [ ESP32 server ] <--- interop client (this harness) --- you
@@ -45,18 +43,16 @@ Two peers prefer a native binary on PATH (they are not Python packages):
 | `mqtt-broker` | `mosquitto` broker | `apt install mosquitto` / `choco install mosquitto` |
 
 `http` uses only the Python standard library. `snmp` falls back to the `pysnmp`
-package and `mqtt-broker` to the `amqtt` broker (both in requirements.txt) when the
-native tools are not on PATH, so those peers also work pip-only.
+package and `mqtt-broker` to the `amqtt` broker (both in `requirements.txt`) when the
+native tools are not on PATH. Thus those peers also work with only `pip` packages.
 
 ### Verified against hardware
 
-Driven against the device on real third-party stacks - all seven families:
-`http` (stdlib) 4/4, `ws` (`websockets`) 3/3, `coap` (`aiocoap`) 2/2,
-`modbus-client` (`pymodbus`) 6/6, `snmp` (`pysnmp`) 3/3, MQTT (device client ->
-real `mosquitto`), and `opcua-client` (`asyncua`) 3/3 (connect+session, browse
-Objects, read node). The MQTT check used the public `test.mosquitto.org` broker
-because this dev box blocks inbound 1883; on a host that accepts inbound,
-`mqtt-broker --seconds N` does the same check locally.
+The peers cover seven families. Each is against a real implementation from a third party: `http` (stdlib),
+`ws` (`websockets`), `coap` (`aiocoap`), `modbus-client` (`pymodbus`), `snmp` (`pysnmp`), MQTT (device
+client -> real `mosquitto`), and `opcua-client` (`asyncua`: connect and session, browse Objects, read
+node). On a host that accepts inbound connections on 1883, `mqtt-broker --seconds N` does the MQTT check
+locally.
 
 ## Usage
 
@@ -76,8 +72,8 @@ python test/servers/interop.py modbus-client --host 192.168.1.85 --unit 1
 python test/servers/interop.py opcua-client  --host 192.168.1.85
 ```
 
-Each prints a check list and exits `0` when all checks pass, `1` on an interop
-FAIL, `2` if a dependency is missing.
+Each writes a check list. It returns `0` when all checks pass, `1` on an interop FAIL, and `2` when a
+dependency is not there.
 
 ### Device-as-client peers (point the device at this machine)
 
@@ -92,17 +88,16 @@ echoes every topic the device publishes).
 
 ## Pointing the device at a peer
 
-For the device-as-client peers, set the device's target host to this machine's
-LAN IP (the rig in `C:\Users\Douglas\pio_fp` hard-codes test endpoints; edit its
-`main.cpp`). For device-as-server peers, flash the relevant feature
-(`PROTOCORE_ENABLE_*`), note the printed IP, and pass it as `--host`.
+For a peer where the device is the client, set the target host of the device to the LAN IP of this
+machine. For a peer where the device is the server, flash the feature (`PROTOCORE_ENABLE_*`), read the IP
+that it writes, and give it as `--host`.
 
 ## Adding a peer
 
-Drop a module in [peers/](peers/) exposing either module-level
-`NAME` / `HELP` / `add_args(parser)` / `run(args) -> bool`, or a `PEERS` list of
-objects with those attributes (for a client+server pair). Add it to `_MODULES`
-in [interop.py](interop.py). Use the shared `Probe` from
-[peers/\_common.py](peers/_common.py) so the output and exit codes stay uniform,
-and `require(...)` to fail with an install hint instead of a traceback when an
-optional dependency is absent.
+Put a module in [`peers/`](peers/). It gives `NAME` / `HELP` / `add_args(parser)` / `run(args) -> bool` at
+the module level, or a `PEERS` list of objects with those attributes (for a client and server pair). Add it
+to `_MODULES` in [`interop.py`](interop.py).
+
+Use the shared `Probe` from [`peers/_common.py`](peers/_common.py), and thus the output and the exit codes
+stay the same in each peer. Use `require(...)` to fail with an install note, and not a traceback, when an
+optional dependency is not there.

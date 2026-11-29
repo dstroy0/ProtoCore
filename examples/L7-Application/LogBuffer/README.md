@@ -4,11 +4,12 @@
 
 ## What this example teaches
 
-When there is no serial cable attached, you still want the last few log lines. This
-keeps the most recent `PROTOCORE_LOG_LINES` lines in a fixed RAM ring (oldest pruned on
-overflow), serves them at `GET /logs`, and fires a trap callback on WARN+ lines -
-here it just prints, but a real app could forward an SNMP trap
-([SnmpTrap](../SnmpTrap)) or a webhook ([Webhook](../Webhook)).
+With no serial cable, you still want the last few log lines. This holds the most recent
+`PROTOCORE_LOG_LINES` lines in a fixed RAM ring. On an overflow, it removes the oldest line. It serves the
+lines at `GET /logs`.
+
+It calls a trap callback on each WARN+ line. Here the callback only writes to the serial port. A real
+application could send an SNMP trap ([SnmpTrap](../SnmpTrap)) or a webhook ([Webhook](../Webhook)).
 
 **Set a severity trap, then log by level:**
 
@@ -17,8 +18,8 @@ protocore_log_set_trap(PROTOCORE_LOG_WARN, on_trap); // trap on WARN and ERROR
 protocore_log(PROTOCORE_LOG_INFO, "boot complete");
 ```
 
-The trap fires only for lines at or above the threshold, so criticals get pushed
-while routine INFO lines just accumulate in the ring:
+The trap runs only for lines at or above the threshold. Thus the critical lines go out, and the routine
+INFO lines only collect in the ring:
 
 ```cpp
 static void on_trap(uint8_t level, const char *line) {
@@ -26,17 +27,17 @@ static void on_trap(uint8_t level, const char *line) {
 }
 ```
 
-**Dump the ring on demand.** `protocore_logbuf_dump()` writes the whole buffer into a
-caller-owned array sized `PROTOCORE_LOG_LINES * PROTOCORE_LOG_LINE_LEN`:
+**Dump the ring on demand.** `protocore_logbuf_dump()` writes the whole buffer into an
+array that the caller owns, with the size `PROTOCORE_LOG_LINES * PROTOCORE_LOG_LINE_LEN`:
 
 ```cpp
 char buf[PROTOCORE_LOG_LINES * PROTOCORE_LOG_LINE_LEN];
 protocore_log_dump(buf, sizeof(buf));
-server.send(id, 200, "text/plain", buf);
+send_text(id, 200, "text/plain", buf);
 ```
 
-The loop logs a heap/uptime line every five seconds, escalating to WARN (which
-trips the trap) when heap runs low.
+The loop logs a heap and uptime line each five seconds. When the heap becomes low, the line goes up to
+WARN, which starts the trap.
 
 ## Build and run
 
@@ -52,12 +53,25 @@ curl http://<ip>/logs   # the last PROTOCORE_LOG_LINES lines, oldest first
 
 ## Annotated source
 
-The complete sketch ([LogBuffer.ino](LogBuffer.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`LogBuffer.ino`](LogBuffer.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file LogBuffer.ino
+ * @brief Fixed-RAM rotating log buffer with severity traps (PROTOCORE_ENABLE_LOGBUF).
+ *
+ * Keeps the last PROTOCORE_LOG_LINES log lines in RAM (oldest pruned on overflow),
+ * serves them at GET /logs, and fires a trap on WARN+ lines (here it just prints,
+ * but a real app could forward an SNMP trap or a webhook). Try: curl http://<ip>/logs
+ *
+ * NOTE: enable it for the whole build (a .ino #define does not reach the
+ * separately compiled library). In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_LOGBUF=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_LOGBUF 1
 
@@ -68,9 +82,7 @@ with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
-// Fired for every line at or above the trap threshold.
 static void on_trap(uint8_t level, const char *line)
 {
     Serial.printf("[trap] %s\n", line); // forward criticals here (SNMP trap / webhook)
@@ -84,21 +96,28 @@ void setup()
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
     while (!protocore_physical_wifi_up())
+    {
         delay(250);
-    Serial.print("IP: ");
+    }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    protocore_log_set_trap(PROTOCORE_LOG_WARN, on_trap); // trap on WARN and ERROR
-    protocore_log(PROTOCORE_LOG_INFO, "boot complete");
+    LogbufV.trap.threshold = PROTOCORE_LOG_WARN;
+    LogbufV.trap.cb = on_trap;
+    Logbuf.set_trap(protocore_logbuf_span()); // trap on WARN and ERROR
+    LogbufV.line.level = PROTOCORE_LOG_INFO;
+    LogbufV.line.msg = "boot complete";
+    Logbuf.put(protocore_logbuf_span());
 
-    server.on("/logs", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/logs", HTTP_GET, [](uint8_t id, HttpReq *) {
         char buf[PROTOCORE_LOG_LINES * PROTOCORE_LOG_LINE_LEN];
-        protocore_log_dump(buf, sizeof(buf));
-        server.send(id, 200, "text/plain", buf);
+        LogbufV.read.out = buf;
+        LogbufV.read.cap = sizeof(buf);
+        Logbuf.dump(protocore_logbuf_span());
+        send_text(id, 200, "text/plain", buf);
     });
-    server.begin(80);
+    begin_http(80, NULL);
 }
 
 void loop()
@@ -110,8 +129,10 @@ void loop()
         char msg[64];
         uint32_t heap = ESP.getFreeHeap();
         snprintf(msg, sizeof(msg), "heap=%u uptime=%lus", (unsigned)heap, millis() / 1000);
-        protocore_log(heap < 20000 ? PROTOCORE_LOG_WARN : PROTOCORE_LOG_INFO, msg); // WARN trips the trap
+        LogbufV.line.level = heap < 20000 ? PROTOCORE_LOG_WARN : PROTOCORE_LOG_INFO;
+        LogbufV.line.msg = msg;
+        Logbuf.put(protocore_logbuf_span());
     }
-    server.handle();
+    handle();
 }
 ```

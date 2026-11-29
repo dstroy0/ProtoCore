@@ -5,16 +5,16 @@
 //
 // MS-NLMP section 4.2 prints complete NTLMSSP messages octet for octet: 4.2.4.3 gives the
 // CHALLENGE_MESSAGE and the AUTHENTICATE_MESSAGE of the NTLMv2 example, and 4.2.2.3 / 4.2.3.3 give
-// the NTLMv1 ones. Those dumps are the oracle here, so the field offsets, the little-endian
+// the NTLMv1 ones. Those dumps are the oracle here. Thus the field offsets, the little-endian
 // Len/MaxLen/BufferOffset triplets and the UTF-16LE identity strings are all checked against bytes
-// Microsoft published rather than against what this encoder happens to emit.
+// Microsoft published and not against what this encoder happens to emit.
 //
 // test_msnlmp_challenge_message is the load-bearing case: the CHALLENGE is the only message this
 // module parses, it comes from the network, and everything downstream (the server challenge, the
 // AV_PAIR blob the NTLMv2 response is computed over) is read out of it at offsets that dump fixes.
 
 #include "network_drivers/application/smb/ntlmssp/ntlmssp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -50,13 +50,16 @@ static uint32_t le32(const uint8_t *p)
 // MS-NLMP 2.2.1.2 lays the CHALLENGE_MESSAGE out as Signature(8) @0, MessageType(4) @8,
 // TargetNameFields(8) @12, NegotiateFlags(4) @20, ServerChallenge(8) @24, Reserved(8) @32,
 // TargetInfoFields(8) @40, Version(8) @48, Payload @56. Reading 4.2.4.3's dump at those offsets:
+//
+// ```
 //   @0  "NTLMSSP\0"                          @20 33 82 8a e2   NegotiateFlags
 //   @8  02 00 00 00  MessageType = 2         @24 01 23 45 67 89 ab cd ef   ServerChallenge
 //   @40 24 00 24 00 44 00 00 00              TargetInfo: Len 0x24 = 36, at offset 0x44 = 68
+// ```
 void test_msnlmp_challenge_message(void)
 {
     NtlmChallenge c;
-    memset(&c, 0, sizeof(c));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (uint8_t)(0), .bytes = (sizeof(c)));
     embed_bool ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, CHALLENGE, sizeof(CHALLENGE), &c);
     TEST_ASSERT_TRUE(ntlmssp_ok);
 
@@ -81,7 +84,7 @@ void test_msnlmp_challenge_message(void)
 void test_negotiate_message_layout(void)
 {
     uint8_t buf[64];
-    memset(buf, 0xEE, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
     size_t ntlmssp_n = Ntlmssp.build_negotiate(ntlmssp_work, buf, sizeof(buf), NTLMSSP_CLIENT_DEFAULT_FLAGS);
     size_t n = ntlmssp_n;
     TEST_ASSERT_EQUAL_size_t(32, n);
@@ -123,8 +126,8 @@ void test_negotiate_flag_bits(void)
 
     TEST_ASSERT_EQUAL_HEX32(0x00088205u, NTLMSSP_CLIENT_DEFAULT_FLAGS);
 
-    // The example server's flags (0xe28a8233) carry Unicode, NTLM, ExtendedSessionSecurity and
-    // TargetInfo, which is what makes an NTLMv2 exchange possible at all.
+    // The example server's flags (0xe28a8233) carry Unicode, NTLM, ExtendedSessionSecurity and TargetInfo. An NTLMv2
+    // exchange needs these flags.
     static const uint32_t SERVER_FLAGS = 0xe28a8233u;
     TEST_ASSERT_TRUE((SERVER_FLAGS & NTLMSSP_NEGOTIATE_UNICODE) != 0);
     TEST_ASSERT_TRUE((SERVER_FLAGS & NTLMSSP_NEGOTIATE_NTLM) != 0);
@@ -134,7 +137,7 @@ void test_negotiate_flag_bits(void)
 
 // Read the field triplet at @p at and check that it locates @p want inside the message: Len and
 // MaxLen both equal the value's length and BufferOffset points at the value. MS-NLMP 2.2.1.3 makes
-// each field self-locating this way, so the payload order is the sender's choice and only the
+// each field self-locating this way. Thus the payload order is the sender's choice and only the
 // triplet has to agree with it.
 static void assert_field(const uint8_t *msg, size_t msg_len, size_t at, const uint8_t *want, size_t want_len)
 {
@@ -198,7 +201,7 @@ void test_msnlmp_authenticate_message(void)
     }
 }
 
-// MS-NLMP 2.2.1.3: with a MIC the fixed part grows by the 8-octet Version and the 16-octet MIC, so
+// MS-NLMP 2.2.1.3: with a MIC the fixed part grows by the 8-octet Version and the 16-octet MIC. Thus
 // the payload starts at 88 instead of 64. 3.1.5.1.2 requires the MIC field to be zero while the
 // digest over the three messages is taken, and 2.2.2.10's MsvAvFlags bit tells the server it is
 // there - which the caller can only honor if NTLMSSP_NEGOTIATE_VERSION is set as well.
@@ -206,7 +209,7 @@ void test_authenticate_with_mic_reserves_version_and_mic(void)
 {
     static const uint8_t NT_RESP[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     uint8_t buf[256];
-    memset(buf, 0xEE, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
     size_t ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), NULL, 0, NT_RESP, sizeof(NT_RESP),
                                                   "D", "U", NULL, NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_TRUE);
     size_t n = ntlmssp_n;
@@ -227,7 +230,7 @@ void test_authenticate_with_mic_reserves_version_and_mic(void)
         TEST_ASSERT_EQUAL_HEX8(0x00, buf[PROTOCORE_NTLMSSP_MIC_OFFSET + i]);
     }
 
-    // The Version field is present, so the flag that says so must be set whatever the caller passed.
+    // The Version field is present. Thus the flag that says so must be set whatever the caller passed.
     TEST_ASSERT_TRUE((le32(buf + 60) & NTLMSSP_NEGOTIATE_VERSION) != 0);
 
     // Without a MIC the fixed part is 64 and neither field is reserved.
@@ -243,7 +246,7 @@ void test_authenticate_with_mic_reserves_version_and_mic(void)
     TEST_ASSERT_TRUE((le32(buf + 60) & NTLMSSP_NEGOTIATE_VERSION) == 0);
 }
 
-// The CHALLENGE arrives from the network, so every way it can be wrong has to be a refusal: a bad
+// The CHALLENGE arrives from the network. Thus every way it can be wrong has to be a refusal: a bad
 // signature, the wrong MessageType, a message too short to hold the fixed fields, and a
 // TargetInfoFields triplet that points outside the message.
 void test_challenge_parse_fails_closed(void)
@@ -251,12 +254,12 @@ void test_challenge_parse_fails_closed(void)
     NtlmChallenge c;
     uint8_t bad[sizeof(CHALLENGE)];
 
-    memcpy(bad, CHALLENGE, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (sizeof(bad)));
     bad[0] = 'X'; // signature
     embed_bool ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &c);
     TEST_ASSERT_FALSE(ntlmssp_ok);
 
-    memcpy(bad, CHALLENGE, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (sizeof(bad)));
     bad[8] = 3; // MessageType 3 is an AUTHENTICATE, not a CHALLENGE
     ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &c);
     TEST_ASSERT_FALSE(ntlmssp_ok);
@@ -273,14 +276,14 @@ void test_challenge_parse_fails_closed(void)
     TEST_ASSERT_TRUE(ntlmssp_ok);
 
     // A target-info offset past the end of the message.
-    memcpy(bad, CHALLENGE, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (sizeof(bad)));
     bad[44] = 0xFF;
     bad[45] = 0xFF;
     ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &c);
     TEST_ASSERT_FALSE(ntlmssp_ok);
 
     // A target-info length that runs past the end.
-    memcpy(bad, CHALLENGE, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (sizeof(bad)));
     bad[40] = 0xFF;
     bad[41] = 0x00;
     ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &c);
@@ -293,12 +296,12 @@ void test_challenge_parse_fails_closed(void)
 }
 
 // A CHALLENGE with TargetInfoLen 0 is legal - the server simply offered no AV_PAIRs - and must
-// report an absent blob rather than a pointer into the message.
+// report an absent blob and not a pointer into the message.
 void test_challenge_without_target_info(void)
 {
     uint8_t msg[56];
-    memset(msg, 0, sizeof(msg));
-    memcpy(msg, "NTLMSSP\0", 8);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (uint8_t)(0), .bytes = (sizeof(msg)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg), .src = ("NTLMSSP\0"), .bytes = (8));
     msg[8] = 2;
     msg[24] = 0xDE;
     msg[31] = 0xAD;
@@ -331,7 +334,7 @@ void test_authenticate_fails_closed(void)
                                            0, EMBED_FALSE);
     TEST_ASSERT_EQUAL_size_t(0, ntlmssp_n);
 
-    // With a MIC the fixed part alone is 88, so anything under that cannot hold the message.
+    // With a MIC the fixed part alone is 88. Thus anything under that cannot hold the message.
     ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, 87, NULL, 0, NULL, 0, NULL, NULL, NULL, 0, EMBED_TRUE);
     TEST_ASSERT_EQUAL_size_t(0, ntlmssp_n);
     ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, 88, NULL, 0, NULL, 0, NULL, NULL, NULL, 0, EMBED_TRUE);

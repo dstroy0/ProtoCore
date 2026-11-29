@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """GraphQL interop: validate the device's query engine with the reference graphql-core library.
 
-Role: the *device is the server*. It runs a zero-heap, schema-free GraphQL *query* engine
-(protocore_graphql_execute) behind POST /graphql. This peer uses `graphql-core` - the reference Python
-GraphQL implementation - to PARSE + VALIDATE each query (which proves it is spec-valid GraphQL and yields
-the exact field shape the client asked for), sends the raw query to the device, and asserts the device's
-`{"data":{...}}` response MIRRORS that shape. That mirroring is the defining GraphQL property: the client
-picks the fields and the server returns exactly those, no more. It also checks the resolved values and that
-an argument on the path reaches the leaf resolver (`sensor(id: 7) { value }` -> 71), and that a malformed
-query fails closed with errors.
+Role: the *device is the server*. It runs a zero-heap, schema-free GraphQL *query* engine (protocore_graphql_execute)
+behind POST /graphql. This peer uses `graphql-core`, the reference Python GraphQL implementation, to PARSE and VALIDATE
+each query. Thus the query is valid GraphQL, and the peer knows the field shape that the client asked for.
+
+The peer sends the raw query to the device, and asserts that the `{"data":{...}}` response of the device has that same
+shape. That is the property of GraphQL: the client picks the fields, and the server returns those fields only. The peer
+also checks the resolved values, and that an argument on the path gets to the leaf resolver (`sensor(id: 7) { value }`
+-> 71). It checks that a malformed query fails closed with errors.
 """
 
 from __future__ import annotations
@@ -56,8 +56,8 @@ def run(args) -> bool:
     pr = Probe(f"graphql device={args.host}:{args.port}")
     gql = require("graphql")  # graphql-core
 
-    # The rig enforces CSRF on POST: fetch a signed token from GET /csrf and echo it in X-CSRF-Token
-    # (a no-op when CSRF is disabled). This is the standard rig POST preamble, not part of GraphQL.
+    # The rig enforces CSRF on POST. Thus fetch a signed token from GET /csrf, and send it back in X-CSRF-Token (this
+    # does nothing when CSRF is off). This is the usual POST start of the rig, and it is not a part of GraphQL.
     csrf = None
     try:
         c = http.client.HTTPConnection(args.host, args.port, timeout=args.timeout)
@@ -112,7 +112,7 @@ def run(args) -> bool:
     )
     pr.check("device.online true", dev.get("online") is True, f"online={dev.get('online')}")
 
-    # 2. THE GraphQL property: a subset query returns ONLY the requested field, not the whole object.
+    # 2. THE GraphQL property: a subset query returns ONLY the requested field, and not the whole object.
     q2 = "{ device { name } }"
     gql.parse(q2)
     _, raw2 = execute(q2)

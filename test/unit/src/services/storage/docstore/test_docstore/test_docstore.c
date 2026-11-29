@@ -1,12 +1,14 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "numeros_scribo/numeros_scribo.h"
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/docstore/docstore.h"
 #include "services/storage/wal/wal_store/wal_store.h"
 #include <stdint.h>
-#include <stdio.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -29,7 +31,7 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     {
         return 0;
     }
-    memcpy(buf, d->buf + off, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
 static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
@@ -39,7 +41,7 @@ static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
     {
         return 0;
     }
-    memcpy(d->buf + off, buf, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (d->buf + off), .src = (buf), .bytes = (len));
     return len;
 }
 static embed_bool ram_sync(void *)
@@ -90,17 +92,17 @@ static embed_bool reboot(void)
 
 static embed_bool put_doc(const char *id, const char *json)
 {
-    return protocore_docstore_put(&g_ds, id, (uint16_t)strlen(id), (const uint8_t *)json, (uint32_t)strlen(json));
+    return protocore_docstore_put(&g_ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX), (const uint8_t *)json, (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX));
 }
 static embed_bool get_eq(const char *id, const char *expect)
 {
     uint8_t buf[PROTOCORE_DBM_VAL_MAX + 1];
-    long n = protocore_docstore_get(&g_ds, id, (uint16_t)strlen(id), buf, sizeof(buf));
+    long n = protocore_docstore_get(&g_ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX), buf, sizeof(buf));
     if (n < 0)
     {
         return EMBED_FALSE;
     }
-    return (size_t)n == strlen(expect) && memcmp(buf, expect, n) == 0;
+    return (size_t)n == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX) && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (expect), .bytes = (n))) == 0;
 }
 
 typedef struct
@@ -115,7 +117,7 @@ static embed_bool collect(const char *id, uint16_t id_len, const uint8_t *json, 
     Collected *c = (Collected *)ctx;
     if (c->n < 8 && id_len < 16)
     {
-        memcpy(c->ids[c->n], id, id_len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (c->ids[c->n]), .src = (id), .bytes = (id_len));
         c->ids[c->n][id_len] = 0;
         c->n++;
     }
@@ -125,7 +127,7 @@ static embed_bool has_id(const Collected *c, const char *id)
 {
     for (int i = 0; i < c->n; i++)
     {
-        if (strcmp(c->ids[i], id) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (c->ids[i]), .other = (id), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             return EMBED_TRUE;
         }
@@ -228,8 +230,8 @@ void test_find_early_stop(void)
     for (int i = 0; i < 5; i++)
     {
         char id[8], doc[48];
-        snprintf(id, sizeof(id), "d%d", i);
-        snprintf(doc, sizeof(doc), "{\"grp\":\"x\",\"i\":%d}", i);
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (size_t)(sizeof(id)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("d") - 1u), "d"}, MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(doc), .cap = (size_t)(sizeof(doc)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"grp\":\"x\",\"i\":") - 1u), "{\"grp\":\"x\",\"i\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         put_doc(id, doc);
     }
 

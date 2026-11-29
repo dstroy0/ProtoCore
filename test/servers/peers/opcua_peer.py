@@ -41,7 +41,7 @@ class Client:
                 await cli.connect()
                 pr.check("connect + create session", True, url)
                 # Browse the Objects folder (ns=0;i=85), where a server organizes its
-                # user variables, rather than Root - so the check finds real content.
+                # user variables, and not Root - so the check finds real content.
                 children = await cli.nodes.objects.get_children()
                 pr.check("browse Objects folder", len(children) >= 1, f"{len(children)} children")
                 if args.node:

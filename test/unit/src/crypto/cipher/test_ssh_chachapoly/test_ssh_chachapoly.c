@@ -3,7 +3,7 @@
 //
 // Host tests for chacha20-poly1305@openssh.com (crypto/aead/chachapoly.h).
 //
-// OpenSSH's PROTOCOL.chacha20poly1305 publishes no test vectors, so the load-bearing case is built
+// OpenSSH's PROTOCOL.chacha20poly1305 publishes no test vectors. Thus the load-bearing case is built
 // from ones that are. RFC 8439 Appendix A.1 prints the ChaCha20 keystream for an all-zero key and
 // an all-zero nonce at block counter 0 and at block counter 1. The OpenSSH construction is exactly
 // those two blocks: the packet-length field is XORed with the header key's counter-0 block and the
@@ -19,7 +19,7 @@
 // properties instead: it verifies what it covers and refuses every change to it.
 
 #include "crypto/aead/chachapoly/chachapoly.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -85,17 +85,20 @@ static void make_plaintext(uint8_t *dst, uint32_t len, const uint8_t *payload)
     dst[1] = (uint8_t)(len >> 16);
     dst[2] = (uint8_t)(len >> 8);
     dst[3] = (uint8_t)len;
-    memcpy(dst + 4, payload, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (dst + 4), .src = (payload), .bytes = (len));
 }
 
-// key = 0^64 and seqnr = 0 put both ChaCha20 keys and both nonces at all-zero, so the module must
+// key = 0^64 and seqnr = 0 put both ChaCha20 keys and both nonces at all-zero. Thus the module must
 // emit precisely the RFC's two published blocks XORed with the plaintext:
+//
+// ```
 //   length field = KS_ZERO_CTR0 ^ 00 00 00 05   (header key, counter 0)
 //   payload      = KS_ZERO_CTR1 ^ "hello"       (main key, counter 1 - counter 0 is the Poly key)
+// ```
 void test_rfc8439_keystream_is_applied_as_openssh_splits_it(void)
 {
     uint8_t key[PROTOCORE_CHACHAPOLY_KEY_LEN];
-    memset(key, 0, sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0), .bytes = (sizeof(key)));
 
     uint8_t pt[4 + 5], ct[4 + 5 + PROTOCORE_CHACHAPOLY_TAG_LEN];
     make_plaintext(pt, 5, HELLO);
@@ -126,7 +129,7 @@ void test_rfc8439_keystream_is_applied_as_openssh_splits_it(void)
 void test_the_two_keys_are_not_interchangeable(void)
 {
     uint8_t key[PROTOCORE_CHACHAPOLY_KEY_LEN];
-    memset(key, 0, sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0), .bytes = (sizeof(key)));
     key[31] = 0x01; // K_main = the Test Vector #3 key; K_header stays all-zero
 
     uint8_t pt[4 + 5], ct[4 + 5 + PROTOCORE_CHACHAPOLY_TAG_LEN];
@@ -146,7 +149,7 @@ void test_the_two_keys_are_not_interchangeable(void)
     TEST_ASSERT_EQUAL_UINT32(5u, cp_get_length(key, 0, ct));
 }
 
-// The nonce is the sequence number, so the same packet under a different seqnr is a different
+// The nonce is the sequence number. Thus the same packet under a different seqnr is a different
 // ciphertext, and get_length reads the length only under the seqnr it was written with.
 void test_sequence_number_is_the_nonce(void)
 {
@@ -159,7 +162,7 @@ void test_sequence_number_is_the_nonce(void)
     make_plaintext(pt, 5, HELLO);
     cp_encrypt(key, 0, c0, pt, 5);
     cp_encrypt(key, 1, c1, pt, 5);
-    TEST_ASSERT_TRUE(memcmp(c0, c1, sizeof(c0)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (c0), .other = (c1), .bytes = (sizeof(c0)))) != 0);
 
     TEST_ASSERT_EQUAL_UINT32(5u, cp_get_length(key, 0, c0));
     TEST_ASSERT_EQUAL_UINT32(5u, cp_get_length(key, 1, c1));
@@ -184,13 +187,13 @@ void test_multi_block_payload_round_trip(void)
     make_plaintext(pt, n, payload);
 
     cp_encrypt(key, 42, ct, pt, n);
-    TEST_ASSERT_TRUE(memcmp(ct + 4, pt + 4, n) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ct + 4), .other = (pt + 4), .bytes = (n))) != 0);
     TEST_ASSERT_EQUAL_UINT32(n, cp_get_length(key, 42, ct));
     TEST_ASSERT_TRUE(cp_decrypt(key, 42, rt, ct, n));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, rt, 4 + n);
 }
 
-// The tag covers the encrypted length field and the encrypted payload, so a change to either, to
+// The tag covers the encrypted length field and the encrypted payload. Thus a change to either, to
 // the tag itself, or to the sequence number the tag key is derived from must fail the verification
 // and produce no plaintext.
 void test_decrypt_refuses_every_tampered_field(void)
@@ -210,7 +213,7 @@ void test_decrypt_refuses_every_tampered_field(void)
     make_plaintext(pt, n, payload);
     cp_encrypt(key, 0, ct, pt, n);
 
-    memset(rt, 0xCC, sizeof(rt));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rt), .val = (uint8_t)(0xCC), .bytes = (sizeof(rt)));
     ct[1] ^= 0x01; // the encrypted length field
     TEST_ASSERT_FALSE(cp_decrypt(key, 0, rt, ct, n));
     ct[1] ^= 0x01;
@@ -272,7 +275,7 @@ void test_in_place_encrypt_and_decrypt(void)
     make_plaintext(pt, n, payload);
 
     cp_encrypt(key, 9, sep, pt, n);
-    memcpy(buf, pt, 4 + n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (pt), .bytes = (4 + n));
     cp_encrypt(key, 9, buf, buf, n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(sep, buf, 4 + n + 16);
 
@@ -298,7 +301,7 @@ void test_length_is_readable_before_the_body(void)
         pt[2] = (uint8_t)(LENGTHS[i] >> 8);
         pt[3] = (uint8_t)LENGTHS[i];
         cp_encrypt(key, 5, ct, pt, 0);
-        memcpy(enc_len, ct, 4);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (enc_len), .src = (ct), .bytes = (4));
         TEST_ASSERT_EQUAL_UINT32(LENGTHS[i], cp_get_length(key, 5, enc_len));
     }
 }

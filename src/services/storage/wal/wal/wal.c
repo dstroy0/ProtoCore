@@ -52,7 +52,7 @@ static const uint32_t CRC32_TABLE[256] = {
     0xb40bbe37u, 0xc30c8ea1u, 0x5a05df1bu, 0x2d02ef8du,
 };
 
-// CRC-32 core with no init/final xor, so it composes across a header + payload in two steps.
+// CRC-32 core with no init/final xor. Thus it composes across a header + payload in two steps.
 static uint32_t crc32_step(uint32_t crc, const uint8_t *d, size_t n)
 {
     for (size_t i = 0; i < n; i++)

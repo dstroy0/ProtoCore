@@ -12,10 +12,14 @@
 // against real removable media, which this rig has none of, and it does no CPU work of its own worth
 // timing beyond the core transitions already measured below.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/hotswap -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/storage/hotswap/hotswap.h"
 
@@ -31,7 +35,7 @@ void dbench_run(void)
     static HotswapCore absent; // parked not-READY so due() exercises the wrap-safe unsigned delta
     static HotswapCore scratch;
     static char json[64];
-    // The bytes the module runs out of, taken once. Every entry below is called with it.
+    // The bytes of the module, taken once. Every entry below gets them.
     uint8_t *w = protocore_hotswap_span();
 
     for (;;)
@@ -56,16 +60,16 @@ void dbench_run(void)
         DBENCH_BANNER("hotswap");
         volatile uint32_t sink = 0;
 
-        // The steady-state per-write outcome: a success while READY clears the failure run and keeps
-        // the volume READY, so this is the exact branch a healthy filesystem write takes every time.
-        // The arguments are set outside the timed expression and the entry is called inside it, so
-        // what is timed is one call and not the staging that precedes it.
+        // The steady-state per-write outcome: a success while READY clears the failure run and keeps the volume READY.
+        // Thus this is the exact branch a healthy filesystem write takes every time. The bench sets the arguments
+        // outside the timed expression and calls the entry inside it. Thus the time is the time of one call, and not of
+        // the work before it.
         HotswapV.core_io_args.c = &ready;
         HotswapV.core_io_args.ok = true;
         DBENCH_OP("Hotswap.core_io ok", 200000, (Hotswap.core_io(w), sink += HotswapV.ok ? 1u : 0u));
 
         // A redundant probe of an already-mounted volume: the full mount-decision work with no
-        // transition, so it stays READY and repeats identically.
+        // transition. Thus it stays READY and repeats identically.
         HotswapV.core_probe_args.c = &ready;
         HotswapV.core_probe_args.present = true;
         HotswapV.core_probe_args.mounted = true;
@@ -73,7 +77,7 @@ void dbench_run(void)
         DBENCH_OP("Hotswap.core_probe mount", 200000, (Hotswap.core_probe(w), sink += HotswapV.ok ? 1u : 0u));
 
         // The cheap per-loop "is a remount due?" check; a not-READY core reaches the wrap-safe
-        // (now - last_probe_ms) >= interval delta rather than the READY early-out.
+        // (now - last_probe_ms) >= interval delta and not the READY early-out.
         HotswapV.core_due_args.c = &absent;
         HotswapV.core_due_args.now = 105000;
         DBENCH_OP("Hotswap.core_due", 200000, (Hotswap.core_due(w), sink += HotswapV.ok ? 1u : 0u));

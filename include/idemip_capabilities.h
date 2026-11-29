@@ -73,4 +73,10 @@
 #define IDEMIP_TCP_OOSEQ_SEGS 2u
 #endif
 
+// A UDP block of ProtoCore takes both IP versions, as a block of lwIP of the type IPADDR_TYPE_ANY does. Each block
+// thus holds one entry of idemIP for each version, and 8 blocks take 16 entries.
+#ifndef IDEMIP_UDP_PCBS
+#define IDEMIP_UDP_PCBS 16u
+#endif
+
 #endif // PROTOCORE_IDEMIP_CAPABILITIES_H

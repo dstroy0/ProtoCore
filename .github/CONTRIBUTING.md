@@ -115,15 +115,15 @@ these; a PR missing them will be sent back.
 - **Core** - a piece of a network layer rather than a service, i.e. code under
   `src/network_drivers/<layer>/`, `src/server/`, or `src/shared/` -
   lives in the appropriate layer directory and ships a **bench** in the mirrored
-  `performance_benching/` path (`performance_benching/network_drivers/<layer>/<name>/`, `performance_benching/server/<name>/`, or
-  `performance_benching/core/<name>/`, same `main/main.c` + `host.c` shape as a service), a **native
+  `test/performance_benching/` path (`test/performance_benching/network_drivers/<layer>/<name>/`, `test/performance_benching/server/<name>/`, or
+  `test/performance_benching/core/<name>/`, same `main/main.c` + `host.c` shape as a service), a **native
   test** (+ matrix entry), and an **example**, plus a
   [docs/FEATURES.md](../docs/FEATURES.md) entry **if it is user-facing** (a
   `PROTOCORE_ENABLE_*` flag or an observable behavior); purely internal plumbing may
   skip the FEATURES entry.
 
-`performance_benching/` mirrors `src/` exactly: `performance_benching/services/<name>/`,
-`performance_benching/network_drivers/<layer>/<name>/`, `performance_benching/server/<name>/`, `performance_benching/core/<name>/`,
+`test/performance_benching/` mirrors `src/` exactly: `test/performance_benching/services/<name>/`,
+`test/performance_benching/network_drivers/<layer>/<name>/`, `test/performance_benching/server/<name>/`, `test/performance_benching/core/<name>/`,
 each a uniform dir with an on-device CCOUNT bench (`main/main.c`, a `dbench_run()` using
 `#include "device_bench.h"`) and an optional `host.c`. Both are C11 - the benches build with the
 ESP-IDF and host toolchains, not Arduino. See

@@ -8,14 +8,18 @@
 // all pure dispatch/bookkeeping (no heap). Worked example for performance_benching/device/<service>/: a pure
 // protocol/dispatch codec, no hardware involved - the northbound publish and the southbound radio
 // transmit are both callbacks (the seam a real MQTT/HTTP binding or a real LoRa/nRF24/CC1101 driver
-// plugs into), so this rig benches the bridge itself with trivial stub callbacks standing in for
+// plugs into). Thus this rig benches the bridge itself with trivial stub callbacks standing in for
 // both, exactly as test/test_gateway/test_gateway.cpp does on the host. No radio/SPI/I2C/UART/socket
 // I/O occurs here - out of scope, same as the DMA + FORWARD-lane ingest that feeds a real port.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/gateway -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/net/gateway/gateway.h"
 
@@ -77,7 +81,7 @@ void dbench_run(void)
         volatile uint16_t sink16 = 0;
         DBENCH_OP("protocore_gateway_uplink (publish)", 50000,
                   sinkb = protocore_gateway_uplink(0, 0x42, up_payload, sizeof(up_payload), -50));
-        // Fail-closed reject: port 9 was never registered, so find_port() walks the whole table and
+        // Fail-closed reject: port 9 was never registered. Thus find_port() walks the whole table and
         // the frame is dropped + counted, never published (see test_uplink_unknown_port_drops()).
         DBENCH_OP("protocore_gateway_uplink (drop:port)", 50000,
                   sinkb = protocore_gateway_uplink(9, 0x42, up_payload, sizeof(up_payload), -50));

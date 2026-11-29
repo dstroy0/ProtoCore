@@ -10,13 +10,14 @@ feature that uses it is on. This tool finds those features in src/ and writes on
     #define PROTOCORE_ENABLE_SHA1 (PROTOCORE_ENABLE_WEBSOCKET || PROTOCORE_ENABLE_TOTP || ...)
     #endif
 
-A use is a token in src/ that equals a name that a header of the primitive's module defines: a macro, a type, a
-function, an extern object or a dispatch table. Its condition is the GATE of the module that holds the token,
+A use is a token in src/ that equals a name from a header of the module of the primitive. That name is a macro,
+a type, a function, an extern object or a dispatch table. Its condition is the GATE of the module that holds the token,
 with each #if, #ifdef, #ifndef, #elif and #else active at its line. A condition that another condition contains
-adds nothing to the OR, so it goes. A primitive with no use defaults to 0.
+adds nothing to the OR, and thus it goes. A primitive with no use defaults to 0.
 
-The macro expands where a source tests it, after each feature has its value, so the order of the headers does
-not matter. A primitive that another primitive uses appears in that one's OR, so the chain resolves by expansion.
+The macro expands where a source tests it, after each feature has its value, and thus the order of the headers
+does not matter. A primitive that another primitive uses appears in that one's OR, and thus the chain resolves by
+expansion.
 
     python -m tools.ci_tooling.generate.gen_profile_primitives          # rewrite the region
     python -m tools.ci_tooling.generate.gen_profile_primitives --check  # fail when the region is stale
@@ -149,7 +150,7 @@ def split_and(cond):
 
 
 def grouped(term):
-    """The term in parentheses when it holds an operator, so that it keeps its meaning inside && and ||."""
+    """The term in parentheses when it holds an operator, so that it keeps its sense inside && and ||."""
     return "(%s)" % term if re.search(r"\|\||&&|\?", term) else term
 
 

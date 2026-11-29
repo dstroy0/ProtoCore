@@ -8,13 +8,13 @@
 // keys, and sec 4.6 defines what resolving a Record means.
 //
 // test_rfc8428_section_5_1_1_example is load-bearing: sec 5.1.1 prints
-// [{"n":"urn:dev:ow:10e2073a01080063","u":"Cel","v":23.1}] as a complete Pack, so reproducing it
+// [{"n":"urn:dev:ow:10e2073a01080063","u":"Cel","v":23.1}] as a complete Pack. Thus reproducing it
 // character for character pins the array, the object, the label spelling, the member order and the
 // Number rendering all at once.
 
 #include "network_drivers/presentation/codec/cbor/cbor.h"
 #include "services/iot/senml/senml.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -27,7 +27,7 @@ void tearDown(void)
 {
 }
 
-// Unity's double assertions are compiled out in this build, so a Number is compared by hand.
+// Unity's double assertions are compiled out in this build. Thus a Number is compared by hand.
 static void assert_near(double want, double got, double eps, const char *what)
 {
     const double d = (want > got) ? (want - got) : (got - want);
@@ -40,7 +40,7 @@ static SenmlResolved g_resolved[8];
 
 static size_t json_build(const SenmlRecord *records, size_t count, size_t cap)
 {
-    memset(g_json, 0, sizeof(g_json));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_json), .val = (uint8_t)(0), .bytes = (sizeof(g_json)));
     SenmlV.pack.records = records;
     SenmlV.pack.count = count;
     SenmlV.json.buf = g_json;
@@ -51,7 +51,7 @@ static size_t json_build(const SenmlRecord *records, size_t count, size_t cap)
 
 static size_t binary_build(const SenmlRecord *records, size_t count, size_t cap)
 {
-    memset(g_bin, 0, sizeof(g_bin));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_bin), .val = (uint8_t)(0), .bytes = (sizeof(g_bin)));
     SenmlV.pack.records = records;
     SenmlV.pack.count = count;
     SenmlV.binary.codec = &Cbor;
@@ -63,7 +63,7 @@ static size_t binary_build(const SenmlRecord *records, size_t count, size_t cap)
 
 static size_t resolve(const SenmlRecord *records, size_t count)
 {
-    memset(g_resolved, 0, sizeof(g_resolved));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_resolved), .val = (uint8_t)(0), .bytes = (sizeof(g_resolved)));
     SenmlV.pack.records = records;
     SenmlV.pack.count = count;
     SenmlV.resolved.out = g_resolved;
@@ -73,9 +73,12 @@ static size_t resolve(const SenmlRecord *records, size_t count)
 }
 
 // RFC 8428 sec 5.1.1 "Single Data Point", printed in full:
+//
+// ```
 //   [
 //     {"n":"urn:dev:ow:10e2073a01080063","u":"Cel","v":23.1}
 //   ]
+// ```
 void test_rfc8428_section_5_1_1_example(void)
 {
     static const SenmlRecord PACK[1] = {{
@@ -91,10 +94,14 @@ void test_rfc8428_section_5_1_1_example(void)
 }
 
 // RFC 8428 sec 5.1.2 "Multiple Data Points", printed in full:
+//
+// ```
 //   [
 //     {"bn":"urn:dev:ow:10e2073a01080063:","n":"voltage","u":"V","v":120.1},
 //     {"n":"current","u":"A","v":1.2}
 //   ]
+// ```
+//
 // The member order is the sec 4.1 Base Fields ahead of the sec 4.2 Regular Fields, as printed.
 void test_rfc8428_section_5_1_2_example(void)
 {
@@ -120,7 +127,7 @@ void test_rfc8428_section_5_1_2_example(void)
     TEST_ASSERT_EQUAL_STRING(WANT, g_json);
 }
 
-// A Number that is integral is written as an integer, so a Time or a whole-numbered reading keeps
+// A Number that is integral is written as an integer. Thus a Time or a whole-numbered reading keeps
 // full precision instead of being rounded into a fixed number of significant digits. RFC 8428 sec 5
 // requires only that receivers handle the IEEE double-precision range, and sec 5.1.3 itself prints
 // `"v":20` for a whole reading.
@@ -204,7 +211,7 @@ void test_cbor_table_4_integer_map_keys(void)
 
 // A Number that is not integral is encoded as a floating-point item. RFC 8949 writes a single
 // precision float as 0xfa and four big-endian octets; 23.5 is exact in binary32 as sign 0,
-// exponent 4 + 127 = 131 = 0x83 and mantissa 0.46875 * 2^23 = 0x3C0000, so the bits are
+// exponent 4 + 127 = 131 = 0x83 and mantissa 0.46875 * 2^23 = 0x3C0000. Thus the bits are
 // (131 << 23) + 0x3C0000 = 0x41800000 + 0x003C0000 = 0x41BC0000.
 void test_cbor_non_integral_number_is_a_float(void)
 {
@@ -220,13 +227,16 @@ void test_cbor_non_integral_number_is_a_float(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_bin, sizeof(WANT));
 }
 
-// RFC 8428 sec 4.6: a resolved Record has no Base Fields and no relative Time, so its Name is the
+// RFC 8428 sec 4.6: a resolved Record has no Base Fields and no relative Time. Thus its Name is the
 // Base Name concatenated with the Name and its Time is the Base Time added to the Time. The Pack
 // below is the sec 5.1.2 third example, less the Base Unit and Base Version this module does not
 // carry:
+//
+// ```
 //   {"bn":"urn:dev:ow:10e2073a0108006:","bt":1.276020076001e+09,"n":"voltage","v":120.1},
 //   {"n":"current","t":-5,"v":1.2},
 //   {"n":"current","t":-4,"v":1.3}
+// ```
 void test_resolve_folds_base_name_and_base_time(void)
 {
     static const SenmlRecord PACK[3] = {
@@ -295,19 +305,19 @@ void test_resolve_overrides_and_absent_time(void)
     TEST_ASSERT_EQUAL_UINT(2u, SenmlV.n);
 }
 
-// A resolved Name longer than the array it lands in leaves an empty Name rather than a truncated one,
+// A resolved Name longer than the array it lands in leaves an empty Name and not a truncated one,
 // which would name a different resource.
 void test_resolve_refuses_to_truncate_a_name(void)
 {
     static char long_base[PROTOCORE_SENML_RESOLVED_NAME_MAX + 8];
-    memset(long_base, 'a', sizeof(long_base) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_base), .val = (uint8_t)('a'), .bytes = (sizeof(long_base) - 1));
     long_base[sizeof(long_base) - 1] = '\0';
     const SenmlRecord PACK[1] = {{.base_name = long_base, .name = "x", .value_kind = SENML_VALUE_NUMBER, .value = 1}};
     TEST_ASSERT_EQUAL_UINT(1u, resolve(PACK, 1));
     TEST_ASSERT_EQUAL_STRING("", g_resolved[0].name);
 }
 
-// Both builders report 0 bytes when the caller's buffer will not hold the whole Pack, so a consumer
+// Both builders report 0 bytes when the caller's buffer will not hold the whole Pack. Thus a consumer
 // never sees a Pack that ends mid-Record.
 void test_builders_report_zero_on_a_short_buffer(void)
 {
@@ -336,7 +346,7 @@ void test_builders_report_zero_on_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(bin_whole, binary_build(PACK, 1, bin_whole));
 }
 
-// A call with no destination, no Records behind a nonzero count, or no codec is refused rather than
+// A call with no destination, no Records behind a nonzero count, or no codec is refused and not
 // written through.
 void test_missing_arguments_are_refused(void)
 {

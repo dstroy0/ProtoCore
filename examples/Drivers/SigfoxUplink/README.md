@@ -4,11 +4,11 @@
 
 ## What this example teaches
 
-The one radio that runs the _opposite_ direction from the gateway examples. Instead of
-bridging a southbound radio northbound, the device itself **uplinks** a tiny message
-(<= 12 bytes, ~140 per day) over the **Sigfox** 0G network straight to the cloud -
-ultra-low-power telemetry from places with no Wi-Fi. A Wisol / Murata Sigfox modem is
-driven by **AT commands** over UART; the only hardware-specific code is the UART carry.
+The one radio that goes in the _opposite_ direction from the gateway examples. The device does not send a
+radio to the network side. It sends a very small **uplink** message itself (<= 12 bytes, ~140 each day),
+over the **Sigfox** 0G network directly to the cloud. That is telemetry at very low power, from places with
+no Wi-Fi. **AT commands** over UART drive a Wisol / Murata Sigfox modem. The only code for this hardware is
+the UART carry.
 
 ```
 reading --protocore_sigfox_build_uplink()--> "AT$SF=<hex>" --UART--> modem --> Sigfox cloud
@@ -26,8 +26,8 @@ Serial2.write(cmd, n);                    // "AT$SF=xxxxxxxx\r\n"
 protocore_sigfox_result r = protocore_sigfox_parse_response(buf, len);  // SIGFOX_OK / _ERROR / _PENDING
 ```
 
-The payload is hex-encoded (uppercase, two nibbles per byte), and the response is
-classified as OK, ERROR, or still pending. The codec is host-tested in `test/test_sigfox`.
+The payload is in hexadecimal (capital letters, two digits for each byte). The response goes into a class:
+OK, ERROR, or not complete yet. The host test `test/test_sigfox` covers the codec.
 
 ## Wiring (ESP32 <-> Sigfox modem)
 
@@ -38,12 +38,12 @@ classified as OK, ERROR, or still pending. The codec is host-tested in `test/tes
 | VCC   | 3V3          |
 | GND   | GND          |
 
-9600 8N1. Needs a Sigfox modem and an active Sigfox subscription for the region to
-actually transmit.
+9600 8N1. To actually transmit, it needs a Sigfox modem, and an active Sigfox
+contract for the region.
 
-## Build-flag note
+## A note on the build flag
 
-The flag must reach the library build, so pass it as a build flag:
+The flag must reach the library build. Thus pass it as a build flag:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

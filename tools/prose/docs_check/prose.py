@@ -211,30 +211,51 @@ def prose_only(path, lines, ledger=None):
 
     retained = []
     in_block = False
+    in_data = False
+    # An .html page carries its argument only in the comments of its script blocks. The text and
+    # markup outside them are not comments. A `//` in a URL or a `/*` in page text must not open a
+    # comment there, because each code line after it then reads as prose.
+    in_script = not path.endswith(".html")
     for line in lines:
         stripped = line.strip()
+        if not in_script:
+            in_script = "<script" in line and "</script>" not in line
+            retained.append("")
+            continue
+        if "</script>" in line:
+            in_script = False
+            in_block = False
+            retained.append("")
+            continue
         if path.endswith(".py"):
-            # Count the markers on the line instead of testing how it starts and ends. The earlier
-            # form closed a block by testing that the line was longer than five characters. A
-            # closing triple quote on its own line measured three and reopened the block it was
-            # closing. Every code line after the first multi-line docstring in a file was then read
-            # as prose. EM_DASH = "-" then reported itself as an em dash, and a
-            # `for row in summary` reported itself as the filler phrase.
+            # Count the markers on the line, and do not test how it starts and ends. A closing
+            # triple quote on its own line is three characters long. A length test reads it as an
+            # open, and each code line after the docstring then reads as prose.
             marks = stripped.count('"""') + stripped.count("'''")
             if marks:
-                retained.append(line)
+                # A block that opens after an `=`, a `(` or a `,` is a string value, and not a
+                # docstring. Its text is data, such as a C template, and it is not prose.
+                opens = stripped.split('"""', 1)[0] if '"""' in stripped else stripped.split("'''", 1)[0]
+                if not in_block and marks % 2 and opens.rstrip().endswith(("=", "(", ",")):
+                    in_data = True
+                retained.append("" if in_data else line)
                 # An odd count opens or closes. An even count is a docstring written on one line.
                 if marks % 2:
                     in_block = not in_block
+                    if not in_block:
+                        in_data = False
                 continue
-            retained.append(line if (in_block or stripped.startswith("#")) else "")
+            retained.append(line if ((in_block and not in_data) or stripped.startswith("#")) else "")
             continue
 
-        # C and its headers.
-        if "/*" in line:
+        # C and its headers. Outside a comment block, a /* or */ inside a string or character literal is
+        # code and does not open or close a block. A route such as "/api/*" holds a /*. With the raw line,
+        # it opens a block, and each code line after it reads as prose until the next */.
+        marks = line if in_block else STRING_SPAN.sub('""', line)
+        if "/*" in marks:
             in_block = True
         was = in_block
-        if "*/" in line:
+        if "*/" in marks:
             in_block = False
         if was or stripped.startswith("//"):
             retained.append(line)

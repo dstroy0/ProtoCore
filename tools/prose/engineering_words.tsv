@@ -72,6 +72,7 @@ acs	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archive
 acse	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 activex	NordVPN, Cybersecurity glossary, the 24 categories
 actor	NIST Computer Security Resource Center, Glossary, the term and definition export
+actuated	NTCIP 1202, Object Definitions for Actuated Signal Controllers
 actuator	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 actuators	NIST Computer Security Resource Center, Glossary, the term and definition export
 acu	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -262,6 +263,7 @@ anti-replay	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the
 anti-spam	NordVPN, Cybersecurity glossary, the 24 categories
 anti-spoof	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 anti-spyware	NordVPN, Cybersecurity glossary, the 24 categories
+anti-windup	National Instruments, PID and Fuzzy Logic Toolkit, Glossary
 antispam	Juniper Networks, Glossary
 antivirus	NIST Computer Security Resource Center, Glossary, the term and definition export
 anvm	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -478,6 +480,7 @@ b-channel	Juniper Networks, Glossary
 b-mac	Juniper Networks, Glossary
 b-ras	Juniper Networks, Glossary
 b-tag	Juniper Networks, Glossary
+b-tree	SQLite, Database File Format, 1.6 B-tree Pages
 b-vid	Juniper Networks, Glossary
 b1	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 b1q	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -496,10 +499,12 @@ backhauling	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the
 backoff	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 backplane	Juniper Networks, Glossary
 backporting	NordVPN, Cybersecurity glossary, the 24 categories
+backpressure	Node.js Documentation, Guides, Backpressuring in Streams
 backquote	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
 backscattering	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 backslash	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
 backspace	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
+backtrace	GNU Project, Debugging with GDB, Backtraces
 backup	NIST Computer Security Resource Center, Glossary, the term and definition export
 backups	NIST Computer Security Resource Center, Glossary, the term and definition export
 bacnet	NordVPN, Cybersecurity glossary, the 24 categories
@@ -523,6 +528,7 @@ banker	NordVPN, Cybersecurity glossary, the 24 categories
 banner	NIST Computer Security Resource Center, Glossary, the term and definition export
 banyan	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 barlow's	Wikipedia, Glossary of electrical and electronics engineering
+barometric	SAE J1939-71, Vehicle Application Layer, the parameter names
 barrage	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 barretter	Wikipedia, Glossary of electrical and electronics engineering
 barrnet	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -719,6 +725,7 @@ brainstorm	Vocabulary.com, Engineering - Introductory
 brand	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 bre	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
 breach	NIST Computer Security Resource Center, Glossary, the term and definition export
+breadboard	All About Circuits, Textbook, Volume VI, Experiments, Breadboard
 breadcrumb	MDN Web Docs, Glossary
 breadcrumbs	Juniper Networks, Glossary
 breadth	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -746,6 +753,7 @@ broadly	NIST Computer Security Resource Center, Glossary, the term and definitio
 broker	NIST Computer Security Resource Center, Glossary, the term and definition export
 brotli	MDN Web Docs, Glossary
 brouter	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
+brownout	Wikipedia, Glossary of electrical and electronics engineering
 browser	NIST Computer Security Resource Center, Glossary, the term and definition export
 browsers	NIST Computer Security Resource Center, Glossary, the term and definition export
 browsing	MDN Web Docs, Glossary
@@ -804,6 +812,8 @@ c-vlan	Juniper Networks, Glossary
 c1	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 c2	NIST Computer Security Resource Center, Glossary, the term and definition export
 c99	M. Barr, Embedded Systems Glossary, Netrino, the archived pages A to R
+cab	SAE J1939-71, Vehicle Application Layer, the parameter names
+cabinet	NEMA TS 2, Traffic Controller Assemblies with NTCIP Requirements
 cabling	Wikipedia, Glossary of electrical and electronics engineering
 cac	Juniper Networks, Glossary
 cache	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -860,6 +870,7 @@ cas	NIST Computer Security Resource Center, Glossary, the term and definition ex
 cascade	Juniper Networks, Glossary
 cash	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 cassegrain	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+caster	RTCM 10410.1, Networked Transport of RTCM via Internet Protocol (Ntrip)
 cat's-whisker	Wikipedia, Glossary of electrical and electronics engineering
 categorization	NIST Computer Security Resource Center, Glossary, the term and definition export
 categorizations	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -922,6 +933,7 @@ cef	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archive
 cell-relay	Juniper Networks, Glossary
 cellular	NIST Computer Security Resource Center, Glossary, the term and definition export
 celp	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
+celsius	BIPM, The International System of Units (SI) Brochure, Table 4
 cen	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 cenelec	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 centos	Juniper Networks, Glossary
@@ -978,6 +990,7 @@ charter	ISTQB, Glossary of software testing terms
 chassis	Juniper Networks, Glossary
 chassisd	Juniper Networks, Glossary
 chat	NIST Computer Security Resource Center, Glossary, the term and definition export
+chatter	Texas Instruments, SSZT122, Solving Top Comparator Challenges: Chatter
 chatty	NordVPN, Cybersecurity glossary, the 24 categories
 chd	Juniper Networks, Glossary
 cheapernet	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -986,6 +999,7 @@ checker	U.S. Food and Drug Administration, Glossary of Computer System Software 
 checklist	NIST Computer Security Resource Center, Glossary, the term and definition export
 checklists	NIST Computer Security Resource Center, Glossary, the term and definition export
 checkout	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
+checkpoint	Stanford University, CS145, Write-Ahead Logging (WAL)
 checksum	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 chef	Juniper Networks, Glossary
 chernobyl	NordVPN, Cybersecurity glossary, the 24 categories
@@ -1133,6 +1147,7 @@ co-browsing	NordVPN, Cybersecurity glossary, the 24 categories
 co-channel	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 co-ipx	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 co-location	NordVPN, Cybersecurity glossary, the 24 categories
+co-processor	OpenThread, Platforms, Co-processor Designs, Radio Co-Processor (RCP)
 coaching	ISTQB, Glossary of software testing terms
 coalescing	NordVPN, Cybersecurity glossary, the 24 categories
 coalition	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
@@ -1198,6 +1213,7 @@ compactflash	Juniper Networks, Glossary
 compaction	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 compactron	Wikipedia, Glossary of electrical and electronics engineering
 companding	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+companion	OPC Foundation, OPC 11030, 6.1 What is a Companion Specification?
 comparably	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 comparator	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 compartment	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
@@ -1210,6 +1226,7 @@ competencies	NIST Computer Security Resource Center, Glossary, the term and defi
 competitive	Juniper Networks, Glossary
 compilation	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 compile	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
+compile-time	MDN Web Docs, Glossary
 compiler	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 compiling	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 complement	EmbeddedRelated.com, Embedded Systems Glossary
@@ -1277,6 +1294,7 @@ consent	NIST Computer Security Resource Center, Glossary, the term and definitio
 console	NIST Computer Security Resource Center, Glossary, the term and definition export
 consolidated	NIST Computer Security Resource Center, Glossary, the term and definition export
 consortium	NIST Computer Security Resource Center, Glossary, the term and definition export
+constant-time	Intel, Guidelines for Mitigating Timing Side Channels Against Cryptographic Implementations
 constraint-based	Juniper Networks, Glossary
 constructor	MDN Web Docs, Glossary
 consultatif	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
@@ -1317,6 +1335,7 @@ convoy	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the te
 cooker	Wikipedia, Glossary of electrical and electronics engineering
 cookie	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 cookies	NordVPN, Cybersecurity glossary, the 24 categories
+coolant	SAE J1939-71, Vehicle Application Layer, the parameter names
 coop	NIST Computer Security Resource Center, Glossary, the term and definition export
 cooperation	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 coordinated	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -1414,6 +1433,7 @@ crp	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archive
 crt	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 crtp	Juniper Networks, Glossary
 crud	MDN Web Docs, Glossary
+cruise	SAE J1939-71, Vehicle Application Layer, the parameter names
 crv	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 cryptanalysis	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 cryptanalytically	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -1473,6 +1493,7 @@ cui	NIST Computer Security Resource Center, Glossary, the term and definition ex
 currency	NIST Computer Security Resource Center, Glossary, the term and definition export
 current-to-voltage	Wikipedia, Glossary of electrical and electronics engineering
 cursor	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
+curtailment	IEEE 2030.5-2018, Smart Energy Profile Application Protocol, DER Control
 curve-fitting	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 custodian	NIST Computer Security Resource Center, Glossary, the term and definition export
 custody	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -1605,6 +1626,7 @@ decipher	NIST Computer Security Resource Center, Glossary, the term and definiti
 decipherment	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 decision-making	NIST Computer Security Resource Center, Glossary, the term and definition export
 declaration	NIST Computer Security Resource Center, Glossary, the term and definition export
+declarations	ISO/IEC 9899:2011 (C11), 6.7 Declarations
 declassification	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 declassify	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 decnet	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
@@ -1613,6 +1635,8 @@ decoder	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the t
 decoding	NIST Computer Security Resource Center, Glossary, the term and definition export
 decollimation	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 decomposition	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
+decompress	RFC 1951, DEFLATE Compressed Data Format Specification, 3.2 Compressed block format
+decompression	RFC 1951, DEFLATE Compressed Data Format Specification, 3.2 Compressed block format
 decorating	MDN Web Docs, Glossary
 decorator	Python Software Foundation, The Python Glossary
 decoupling	EmbeddedRelated.com, Embedded Systems Glossary
@@ -1683,6 +1707,7 @@ desensitation	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996,
 deserialization	MDN Web Docs, Glossary
 designation	NIST Computer Security Resource Center, Glossary, the term and definition export
 designator	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
+designators	ISO/IEC 9899:2011 (C11), 6.7.9 Initialization, designation
 desktop	NIST Computer Security Resource Center, Glossary, the term and definition export
 desktops	NIST Computer Security Resource Center, Glossary, the term and definition export
 despotically	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
@@ -1712,6 +1737,7 @@ dial-in	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 dial-on-demand	NordVPN, Cybersecurity glossary, the 24 categories
 dial-out	Juniper Networks, Glossary
 dial-up	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+dialect	Microsoft, MS-SMB2, Server Message Block (SMB) Protocol Versions 2 and 3, 1.3 Overview
 dialed	Juniper Networks, Glossary
 dialer	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 dialing	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
@@ -1733,6 +1759,7 @@ digital-to-analog	U.S. Food and Drug Administration, Glossary of Computer System
 digitally	NIST Computer Security Resource Center, Glossary, the term and definition export
 digitization	NordVPN, Cybersecurity glossary, the 24 categories
 digitized	NIST Computer Security Resource Center, Glossary, the term and definition export
+digitizer	Tektronix, XYZs of Oscilloscopes, Primer, Digital Oscilloscopes
 digroup	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 dii	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 dijkstra	Juniper Networks, Glossary
@@ -1964,6 +1991,7 @@ duplexer	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the 
 duplicate	NIST Computer Security Resource Center, Glossary, the term and definition export
 duqu	NordVPN, Cybersecurity glossary, the 24 categories
 durability	NordVPN, Cybersecurity glossary, the 24 categories
+durable	Stanford University, CS145, Write-Ahead Logging (WAL)
 dvb	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 dvb-c	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 dvd	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -2320,8 +2348,10 @@ fec	Juniper Networks, Glossary
 fecn	Juniper Networks, Glossary
 federated	NIST Computer Security Resource Center, Glossary, the term and definition export
 federation	NIST Computer Security Resource Center, Glossary, the term and definition export
+feed-forward	MathWorks, Simulink, Anti-Windup Control Using a PID Controller
 feed-in	Wikipedia, Glossary of electrical and electronics engineering
 feeder	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+feedrate	CNCCookbook, CNC Dictionary
 feip	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 feistel	NordVPN, Cybersecurity glossary, the 24 categories
 fence	NordVPN, Cybersecurity glossary, the 24 categories
@@ -2407,6 +2437,7 @@ flowd	Juniper Networks, Glossary
 flowgraph	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 flowspec	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 flt	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
+flush	zlib Manual, Basic Functions, deflate, Z_SYNC_FLUSH
 flushing	NordVPN, Cybersecurity glossary, the 24 categories
 flutter	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 fluxing	NordVPN, Cybersecurity glossary, the 24 categories
@@ -2521,6 +2552,7 @@ funi	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archiv
 fusion	Juniper Networks, Glossary
 fuzz	MDN Web Docs, Glossary
 fuzzball	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
+fuzzer	NIST Computer Security Resource Center, Glossary, fuzz testing (NIST SP 800-95)
 fwaas	NordVPN, Cybersecurity glossary, the 24 categories
 fwauthd	Juniper Networks, Glossary
 fx	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -2571,10 +2603,12 @@ generative	NIST Computer Security Resource Center, Glossary, the term and defini
 geo-blocking	NordVPN, Cybersecurity glossary, the 24 categories
 geodetic	NIST Computer Security Resource Center, Glossary, the term and definition export
 geofencing	NordVPN, Cybersecurity glossary, the 24 categories
+geoid	NOAA National Geodetic Survey, Geodetic Glossary
 geoip	Juniper Networks, Glossary
 geopolitical	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 geospatial	NIST Computer Security Resource Center, Glossary, the term and definition export
 geostationary	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+gesture	STMicroelectronics, VL53L0X Datasheet, Applications
 gf	NIST Computer Security Resource Center, Glossary, the term and definition export
 gfci	Wikipedia, Glossary of electrical and electronics engineering
 ggp	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -2629,6 +2663,7 @@ grabber	NordVPN, Cybersecurity glossary, the 24 categories
 graceful	MDN Web Docs, Glossary
 grafts	The Git Project, gitglossary(7)
 grandfathered	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+grandmaster	IEEE 1588-2008, Precision Clock Synchronization Protocol, clause 3.1
 granting	NIST Computer Security Resource Center, Glossary, the term and definition export
 granular	NIST Computer Security Resource Center, Glossary, the term and definition export
 granularity	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
@@ -2639,6 +2674,7 @@ gratuitous	Juniper Networks, Glossary
 gray	EmbeddedRelated.com, Embedded Systems Glossary
 graymail	NordVPN, Cybersecurity glossary, the 24 categories
 gre	Juniper Networks, Glossary
+greeting	RFC 5321, Simple Mail Transfer Protocol, 3.1 Session Initiation
 gres	Juniper Networks, Glossary
 greylist	NordVPN, Cybersecurity glossary, the 24 categories
 greyware	NordVPN, Cybersecurity glossary, the 24 categories
@@ -2691,6 +2727,7 @@ hagelbarger	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, t
 haipe	NIST Computer Security Resource Center, Glossary, the term and definition export
 hairpin	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 hairpinning	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
+half-close	RFC 9293, Transmission Control Protocol, 3.6 Closing a Connection
 half-duplex	Juniper Networks, Glossary
 halftone	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 hall-effect	Wikipedia, Glossary of electrical and electronics engineering
@@ -3030,6 +3067,7 @@ inetflow	Juniper Networks, Glossary
 inf	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
 infeasible	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 infected	Juniper Networks, Glossary
+inflate	zlib Manual, Basic Functions, inflate
 infocon	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 informational	NIST Computer Security Resource Center, Glossary, the term and definition export
 informative	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -3046,12 +3084,15 @@ inhibitor	Juniper Networks, Glossary
 init	Juniper Networks, Glossary
 initialization	NIST Computer Security Resource Center, Glossary, the term and definition export
 initialize	NIST Computer Security Resource Center, Glossary, the term and definition export
+initializer	ISO/IEC 9899:2011 (C11), 6.7.9 Initialization
+initializers	ISO/IEC 9899:2011 (C11), 6.7.9 Initialization
 initializing	NIST Computer Security Resource Center, Glossary, the term and definition export
 initiates	NIST Computer Security Resource Center, Glossary, the term and definition export
 initiation	Juniper Networks, Glossary
 initiative	NIST Computer Security Resource Center, Glossary, the term and definition export
 injection	MyVocabulary.com, Engineering word list
 injury	NIST Computer Security Resource Center, Glossary, the term and definition export
+inlet	SAE J1939-71, Vehicle Application Layer, the parameter names
 inline	NordVPN, Cybersecurity glossary, the 24 categories
 inline-level	MDN Web Docs, Glossary
 inoc	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -3077,6 +3118,7 @@ instantiated	NIST Computer Security Resource Center, Glossary, the term and defi
 instantiation	NIST Computer Security Resource Center, Glossary, the term and definition export
 instrumentation	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 insured	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
+intake	SAE J1939-71, Vehicle Application Layer, the parameter names
 intap	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 integrity	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 intel	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -3211,6 +3253,7 @@ isode	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
 isogeny	NIST Computer Security Resource Center, Glossary, the term and definition export
 isolated-phase	Wikipedia, Glossary of electrical and electronics engineering
 isolation	NIST Computer Security Resource Center, Glossary, the term and definition export
+isolator	Texas Instruments, SLLA284, Digital Isolator Design Guide
 isotropically	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 isp	MDN Web Docs, Glossary
 isr	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -3305,11 +3348,14 @@ ka9q	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
 kalman	Wikipedia, Glossary of electrical and electronics engineering
 karn's	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 kb	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
+kbit	IEC 80000-13, Quantities and units, Information science and technology, 13-9
 kbps	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 kdc	NIST Computer Security Resource Center, Glossary, the term and definition export
 kea	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 kebab	MDN Web Docs, Glossary
+keel	NMEA 0183, Standard for Interfacing Marine Electronic Devices, DPT sentence
 keep	NIST Computer Security Resource Center, Glossary, the term and definition export
+keep-alive	MDN Web Docs, HTTP headers reference
 keepalive	NordVPN, Cybersecurity glossary, the 24 categories
 keeping	NIST Computer Security Resource Center, Glossary, the term and definition export
 kem	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -3330,6 +3376,7 @@ key-establishment	NIST Computer Security Resource Center, Glossary, the term and
 key-management	NIST Computer Security Resource Center, Glossary, the term and definition export
 key-policy	NordVPN, Cybersecurity glossary, the 24 categories
 key-transport	NIST Computer Security Resource Center, Glossary, the term and definition export
+key-value	MotherDuck, Glossary, write-ahead log
 key-wrap	NIST Computer Security Resource Center, Glossary, the term and definition export
 key-wrapping	NIST Computer Security Resource Center, Glossary, the term and definition export
 keychain	NordVPN, Cybersecurity glossary, the 24 categories
@@ -3344,6 +3391,7 @@ keyword	MDN Web Docs, Glossary
 khafre	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 khronos	MDN Web Docs, Glossary
 khufu	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
+khz	BIPM, The International System of Units (SI) Brochure, Table 7, SI prefixes
 kib	Juniper Networks, Glossary
 kibi	M. Barr, Embedded Systems Glossary, Netrino, the archived pages A to R
 kiddie	ISTQB, Glossary of software testing terms
@@ -3416,6 +3464,7 @@ last-out	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the 
 lat	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 lata	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 latency	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
+lathe	Massachusetts Institute of Technology, MIT Machine Shop, Glossary
 lattice-based	NordVPN, Cybersecurity glossary, the 24 categories
 launch	NIST Computer Security Resource Center, Glossary, the term and definition export
 lawful	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -3446,11 +3495,13 @@ lease	Juniper Networks, Glossary
 leased	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 lec	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 lecs	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
+leeway	NMEA 0183, Standard for Interfacing Marine Electronic Devices, VHW sentence
 left-hand	Wikipedia, Glossary of electrical and electronics engineering
 left-most	NIST Computer Security Resource Center, Glossary, the term and definition export
 leftmost	NIST Computer Security Resource Center, Glossary, the term and definition export
 legislative	NIST Computer Security Resource Center, Glossary, the term and definition export
 len	NIST Computer Security Resource Center, Glossary, the term and definition export
+length-delimited	Protocol Buffers Documentation, Encoding, Message Structure
 lenz	Wikipedia, Glossary of electrical and electronics engineering
 ler	Juniper Networks, Glossary
 letter	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -3464,6 +3515,7 @@ lfm	Juniper Networks, Glossary
 lfsr	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 lgn	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 lgpl	MDN Web Docs, Glossary
+liability	GNU Affero General Public License v3, 16 Limitation of Liability
 liaison	NIST Computer Security Resource Center, Glossary, the term and definition export
 liberty	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 liblicense	Juniper Networks, Glossary
@@ -3503,6 +3555,7 @@ lis	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archive
 listserv	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 lite	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 literal	MDN Web Docs, Glossary
+literals	ISO/IEC 9899:2011 (C11), 6.4.5 String literals; 6.5.2.5 Compound literals
 lithography	Wikipedia, Glossary of electrical and electronics engineering
 little-endian	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
 litz	Wikipedia, Glossary of electrical and electronics engineering
@@ -3552,6 +3605,7 @@ logon	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the ter
 lolbin	NordVPN, Cybersecurity glossary, the 24 categories
 long-haul	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 long-term	NIST Computer Security Resource Center, Glossary, the term and definition export
+longitude	NOAA National Geodetic Survey, Geodetic Glossary
 lontalk	NordVPN, Cybersecurity glossary, the 24 categories
 lonworks	NordVPN, Cybersecurity glossary, the 24 categories
 lookup	Juniper Networks, Glossary
@@ -3630,6 +3684,7 @@ maintenance	U.S. Food and Drug Administration, Glossary of Computer System Softw
 majordomo	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
 makefile	EmbeddedRelated.com, Embedded Systems Glossary
 makers	NIST Computer Security Resource Center, Glossary, the term and definition export
+malfunction	SAE J1939-73, Application Layer Diagnostics, the lamp names
 malicious	NIST Computer Security Resource Center, Glossary, the term and definition export
 malleability	NordVPN, Cybersecurity glossary, the 24 categories
 malvertising	NordVPN, Cybersecurity glossary, the 24 categories
@@ -3650,6 +3705,7 @@ manifest	NIST Computer Security Resource Center, Glossary, the term and definiti
 manifesto	ISTQB, Glossary of software testing terms
 manipulate	NIST Computer Security Resource Center, Glossary, the term and definition export
 manipulates	NIST Computer Security Resource Center, Glossary, the term and definition export
+mantissa	IEEE 754-2019, Standard for Floating-Point Arithmetic
 manual	NIST Computer Security Resource Center, Glossary, the term and definition export
 manually	NIST Computer Security Resource Center, Glossary, the term and definition export
 manufacturer	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
@@ -3810,6 +3866,7 @@ mii	EmbeddedRelated.com, Embedded Systems Glossary
 mil	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
 mil-std-188	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 milestones	NIST Computer Security Resource Center, Glossary, the term and definition export
+mill	Massachusetts Institute of Technology, MIT Machine Shop, Glossary
 milliseconds	NIST Computer Security Resource Center, Glossary, the term and definition export
 milliwatt	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 millman's	Wikipedia, Glossary of electrical and electronics engineering
@@ -3886,6 +3943,7 @@ module	U.S. Food and Drug Administration, Glossary of Computer System Software D
 modules	NIST Computer Security Resource Center, Glossary, the term and definition export
 modulo	NIST Computer Security Resource Center, Glossary, the term and definition export
 mohm	Juniper Networks, Glossary
+moisture	SDI-12 Support Group, SDI-12 Specification Version 1.4, Introduction
 mold	MyVocabulary.com, Engineering word list
 mondex	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 monitored	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -3898,6 +3956,7 @@ monomode	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the ar
 monopole	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 monoscope	Wikipedia, Glossary of electrical and electronics engineering
 monotonic	M. Barr, Embedded Systems Glossary, Netrino, the archived pages A to R
+month	ISO 8601-1, Date and time, Representations for information interchange
 moore's	Wikipedia, Glossary of electrical and electronics engineering
 mop	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 morphing	NordVPN, Cybersecurity glossary, the 24 categories
@@ -3912,6 +3971,7 @@ moss	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 most	NIST Computer Security Resource Center, Glossary, the term and definition export
 motherboard	Wikipedia, Glossary of computer hardware terms
 mou	NIST Computer Security Resource Center, Glossary, the term and definition export
+mountpoint	RTCM 10410.1, Networked Transport of RTCM via Internet Protocol (Ntrip)
 movies	NIST Computer Security Resource Center, Glossary, the term and definition export
 mozilla	MDN Web Docs, Glossary
 mp	Juniper Networks, Glossary
@@ -4097,6 +4157,7 @@ native	MDN Web Docs, Glossary
 nato	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 nau	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 naun	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
+nautical	NMEA 0183, Standard for Interfacing Marine Electronic Devices, VLW sentence
 naval	NIST Computer Security Resource Center, Glossary, the term and definition export
 navigation	NIST Computer Security Resource Center, Glossary, the term and definition export
 nbfcp	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -4461,6 +4522,7 @@ orphaned	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
 orthomode	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 os	NIST Computer Security Resource Center, Glossary, the term and definition export
 osc	Juniper Networks, Glossary
+oscilloscope	Tektronix, XYZs of Oscilloscopes, Primer
 osf	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 osi	NIST Computer Security Resource Center, Glossary, the term and definition export
 osinet	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -4541,6 +4603,7 @@ pairwise	NIST Computer Security Resource Center, Glossary, the term and definiti
 pairwisse	ISTQB, Glossary of software testing terms
 pal	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 pal-m	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+palette	W3C, CSS Fonts Module Level 4, 9.1 Font palette selection, the font-palette property
 palo	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 pam	Wikipedia, Glossary of electrical and electronics engineering
 panning	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
@@ -4559,6 +4622,7 @@ parse	MDN Web Docs, Glossary
 parser	MDN Web Docs, Glossary
 parsing	MDN Web Docs, Glossary
 participant	NIST Computer Security Resource Center, Glossary, the term and definition export
+particulate	SAE J1939-71, Vehicle Application Layer, the parameter names
 partitioned	NIST Computer Security Resource Center, Glossary, the term and definition export
 partitioning	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 partnership	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -4699,6 +4763,7 @@ pii	NIST Computer Security Resource Center, Glossary, the term and definition ex
 pilot-make-busy	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 pim	NIST Computer Security Resource Center, Glossary, the term and definition export
 pim-ssm	NordVPN, Cybersecurity glossary, the 24 categories
+ping-pong	Texas Instruments, SLAAE84, DMA Ping Pong With ADC
 ping-ponging	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 pinning	NordVPN, Cybersecurity glossary, the 24 categories
 pinx	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -4758,8 +4823,10 @@ pod	NordVPN, Cybersecurity glossary, the 24 categories
 podgroup	The Kubernetes Authors, Kubernetes Glossary
 podtemplate	The Kubernetes Authors, Kubernetes Glossary
 poe	Juniper Networks, Glossary
+point-of-load	PMBus Power System Management Protocol Specification, Part II
 point-to-multipoint	Juniper Networks, Glossary
 point-to-point	NIST Computer Security Resource Center, Glossary, the term and definition export
+pointers	ISO/IEC 9899:2011 (C11), 6.2.5 Types, pointer types
 poison	Juniper Networks, Glossary
 poisoning	NIST Computer Security Resource Center, Glossary, the term and definition export
 pol	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -4790,6 +4857,7 @@ port-type	Juniper Networks, Glossary
 portability	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 portable	NIST Computer Security Resource Center, Glossary, the term and definition export
 portal	NordVPN, Cybersecurity glossary, the 24 categories
+portmapper	RFC 1833, Binding Protocols for ONC RPC Version 2
 ports	NIST Computer Security Resource Center, Glossary, the term and definition export
 portware	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 posi	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -4799,6 +4867,7 @@ posix	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 post-inoculation	NordVPN, Cybersecurity glossary, the 24 categories
 post-production	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 post-quantum	NIST Computer Security Resource Center, Glossary, the term and definition export
+post-trigger	Tektronix, XYZs of Oscilloscopes, Primer, Trigger Position
 postal	NIST Computer Security Resource Center, Glossary, the term and definition export
 postcondition	Wikipedia, Glossary of computer science
 postel	NordVPN, Cybersecurity glossary, the 24 categories
@@ -4830,8 +4899,11 @@ pre-established	NIST Computer Security Resource Center, Glossary, the term and d
 pre-shared	NIST Computer Security Resource Center, Glossary, the term and definition export
 pre-specified	NIST Computer Security Resource Center, Glossary, the term and definition export
 pre-trained	NIST Computer Security Resource Center, Glossary, the term and definition export
+pre-trigger	Tektronix, XYZs of Oscilloscopes, Primer, Trigger Position
 preallocation	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
+preamble	RTCM 10403.3, Differential GNSS Services, Version 3, Transport Layer
 preassignment	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+preauth	Microsoft, MS-SMB2, 3.3.5.4 Receiving an SMB2 NEGOTIATE Request, Preauth Integrity
 preauthorization	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 preboot	Juniper Networks, Glossary
 precede	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -4843,8 +4915,10 @@ precondition	Wikipedia, Glossary of computer science
 predecessor	NIST Computer Security Resource Center, Glossary, the term and definition export
 predefined	NIST Computer Security Resource Center, Glossary, the term and definition export
 predetermined	NIST Computer Security Resource Center, Glossary, the term and definition export
+predicate	ISO/IEC 2382:2015, Information technology, Vocabulary
 predictor	NIST Computer Security Resource Center, Glossary, the term and definition export
 preemphasis	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+preempt	FreeRTOS Documentation, Kernel, Tasks and Co-routines, Task Priorities
 preempted	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
 preemption	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 preemptive	M. Barr, Embedded Systems Glossary, Netrino, the archived pages A to R
@@ -4955,6 +5029,7 @@ pseudo-terminal	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definit
 pseudocode	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 pseudonymization	ISTQB, Glossary of software testing terms
 pseudorandom	NIST Computer Security Resource Center, Glossary, the term and definition export
+pseudorange	u-blox, u-blox 8 / u-blox M8 Receiver Description, UBX-NAV-SAT
 pseudoransomware	NordVPN, Cybersecurity glossary, the 24 categories
 pseudoref	The Git Project, gitglossary(7)
 pseudowire	NordVPN, Cybersecurity glossary, the 24 categories
@@ -4978,6 +5053,7 @@ public-key	NIST Computer Security Resource Center, Glossary, the term and defini
 public-private	NIST Computer Security Resource Center, Glossary, the term and definition export
 publicly	NIST Computer Security Resource Center, Glossary, the term and definition export
 pull-in	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+pull-up	Texas Instruments, SLVA689, I2C Bus Pullup Resistor Calculation
 pulldown	EmbeddedRelated.com, Embedded Systems Glossary
 pullup	EmbeddedRelated.com, Embedded Systems Glossary
 pulse-address	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
@@ -5033,6 +5109,7 @@ quadrooter	NordVPN, Cybersecurity glossary, the 24 categories
 quadruple	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 quadruply	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 qualifier	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
+qualifiers	ISO/IEC 9899:2011 (C11), 6.7.3 Type qualifiers
 quantifies	NIST Computer Security Resource Center, Glossary, the term and definition export
 quantum-noise-limited	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 quarantine	Juniper Networks, Glossary
@@ -5214,6 +5291,7 @@ remote	NIST Computer Security Resource Center, Glossary, the term and definition
 remote-procedure	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 remote-tracking	The Git Project, gitglossary(7)
 remotely	NIST Computer Security Resource Center, Glossary, the term and definition export
+remount	The Linux man-pages project, mount(8)
 removable	NIST Computer Security Resource Center, Glossary, the term and definition export
 removal	NIST Computer Security Resource Center, Glossary, the term and definition export
 rename	Juniper Networks, Glossary
@@ -5281,6 +5359,7 @@ restart	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the t
 restconf	Juniper Networks, Glossary
 restful	NordVPN, Cybersecurity glossary, the 24 categories
 restrictive	NIST Computer Security Resource Center, Glossary, the term and definition export
+resumption	RFC 5077, Transport Layer Security (TLS) Session Resumption without Server-Side State
 resv	Juniper Networks, Glossary
 resvconf	Juniper Networks, Glossary
 resverr	Juniper Networks, Glossary
@@ -5291,6 +5370,8 @@ retrieval-augmented	NIST Computer Security Resource Center, Glossary, the term a
 retrieve	NIST Computer Security Resource Center, Glossary, the term and definition export
 retrieved	NIST Computer Security Resource Center, Glossary, the term and definition export
 retrieving	NIST Computer Security Resource Center, Glossary, the term and definition export
+retrigger	Texas Instruments, SN74LVC1G123 Datasheet, Retriggerable Monostable Multivibrator
+retriggers	Texas Instruments, SN74LVC1G123 Datasheet, Retriggerable Monostable Multivibrator
 retrofit	MyVocabulary.com, Engineering word list
 retrograde	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 retrospective	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
@@ -5391,7 +5472,9 @@ routers	NIST Computer Security Resource Center, Glossary, the term and definitio
 routh	Wikipedia, Glossary of electrical and electronics engineering
 routines	NIST Computer Security Resource Center, Glossary, the term and definition export
 routing	NIST Computer Security Resource Center, Glossary, the term and definition export
+rover	RTCM 10410.1, Networked Transport of RTCM via Internet Protocol (Ntrip)
 rowhammer	NordVPN, Cybersecurity glossary, the 24 categories
+rowid	SQLite, Database File Format, 2.1 Record Format
 rp	NIST Computer Security Resource Center, Glossary, the term and definition export
 rpc	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
 rpd	Juniper Networks, Glossary
@@ -5443,6 +5526,7 @@ rtus	NIST Computer Security Resource Center, Glossary, the term and definition e
 rtvbr	Juniper Networks, Glossary
 rubidium	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 ruby	MDN Web Docs, Glossary
+rudder	NMEA 2000, Appendix B, PGN 127245 Rudder
 rudp	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 rule-based	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 rulebuilder	Juniper Networks, Glossary
@@ -5484,6 +5568,7 @@ sandboxing	NordVPN, Cybersecurity glossary, the 24 categories
 sanitization	NIST Computer Security Resource Center, Glossary, the term and definition export
 sanitize	NIST Computer Security Resource Center, Glossary, the term and definition export
 sanitized	NIST Computer Security Resource Center, Glossary, the term and definition export
+sanitizer	LLVM Project, Clang documentation, AddressSanitizer
 sap	NIST Computer Security Resource Center, Glossary, the term and definition export
 sar	Juniper Networks, Glossary
 sas	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -5610,6 +5695,7 @@ sensors	NIST Computer Security Resource Center, Glossary, the term and definitio
 seo	MDN Web Docs, Glossary
 sequenced	NordVPN, Cybersecurity glossary, the 24 categories
 sequenceit's	NordVPN, Cybersecurity glossary, the 24 categories
+sequencer	Texas Instruments, Power Sequencing, Overview
 sequencing	NIST Computer Security Resource Center, Glossary, the term and definition export
 serdes	NordVPN, Cybersecurity glossary, the 24 categories
 serial	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
@@ -5636,6 +5722,7 @@ set-top	Juniper Networks, Glossary
 set-up	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 set-user-id	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
 setco	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
+setpoint	National Instruments, PID and Fuzzy Logic Toolkit, Glossary
 seven-hundred	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 severity	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 sextortion	NordVPN, Cybersecurity glossary, the 24 categories
@@ -5819,6 +5906,8 @@ sodimm	Juniper Networks, Glossary
 software-based	NIST Computer Security Resource Center, Glossary, the term and definition export
 software-defined	NIST Computer Security Resource Center, Glossary, the term and definition export
 soho	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
+soil	SDI-12 Support Group, SDI-12 Specification Version 1.4, Introduction
+solder	IPC J-STD-001, Requirements for Soldered Electrical and Electronic Assemblies
 soldering	Wikipedia, Glossary of electrical and electronics engineering
 solicitation	Juniper Networks, Glossary
 solid-state	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -5871,6 +5960,7 @@ spiffe	NIST Computer Security Resource Center, Glossary, the term and definition
 spill	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 spill-forward	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 spillover	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+spindle	Massachusetts Institute of Technology, MIT Machine Shop, Glossary
 spinlock	EmbeddedRelated.com, Embedded Systems Glossary
 spiral-four	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 spki	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
@@ -5950,6 +6040,7 @@ standard-cipher	Juniper Networks, Glossary
 standardization	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 standby	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 standing	Wikipedia, Glossary of electrical and electronics engineering
+stanza	RFC 6120, Extensible Messaging and Presence Protocol (XMPP): Core, 8 XML Stanzas
 stapling	NordVPN, Cybersecurity glossary, the 24 categories
 star-mesh	Wikipedia, Glossary of electrical and electronics engineering
 starlan	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -6026,16 +6117,20 @@ subchannel	Juniper Networks, Glossary
 subcommittee	NIST Computer Security Resource Center, Glossary, the term and definition export
 subdivision	NIST Computer Security Resource Center, Glossary, the term and definition export
 subdomain	Juniper Networks, Glossary
+subheader	Mitsubishi Electric, MELSEC Communication Protocol Reference Manual, 3E Frame
 subinterface	Juniper Networks, Glossary
 subkey	NIST Computer Security Resource Center, Glossary, the term and definition export
 sublayer	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+submission	RFC 6409, Message Submission for Mail
 submits	NIST Computer Security Resource Center, Glossary, the term and definition export
 submodule	The Git Project, gitglossary(7)
 subnet	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
 subnetting	NordVPN, Cybersecurity glossary, the 24 categories
 subnetwork	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
+suboption	IEC 61158-6-10, PROFINET DCP, Block structure
 subordinate	NIST Computer Security Resource Center, Glossary, the term and definition export
 subprogram	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
+subprotocol	RFC 6455, The WebSocket Protocol, 1.9 Subprotocols Using the WebSocket Protocol
 subrate	Juniper Networks, Glossary
 subroutine	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 subscriber	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -6050,6 +6145,7 @@ substation	Wikipedia, Glossary of electrical and electronics engineering
 substrate	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 substring	NIST Computer Security Resource Center, Glossary, the term and definition export
 subsystem	NIST Computer Security Resource Center, Glossary, the term and definition export
+subtype	IEEE 802.11-2020, 9.2.4.1.3 Type and Subtype subfields
 subtyping	NordVPN, Cybersecurity glossary, the 24 categories
 subvector	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 successor	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -6059,6 +6155,7 @@ summarization	NordVPN, Cybersecurity glossary, the 24 categories
 summative	ISTQB, Glossary of software testing terms
 sunspot	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 super-janet	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
+superblock	The Linux Kernel Documentation, ext4 Data Structures and Algorithms, 3.1 Super Block
 supercomputer	Wikipedia, Glossary of electrical and electronics engineering
 superdisk	Wikipedia, Glossary of computer hardware terms
 superencryption	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
@@ -6108,10 +6205,12 @@ symbolic	U.S. Food and Drug Administration, Glossary of Computer System Software
 symmetric-key	NIST Computer Security Resource Center, Glossary, the term and definition export
 symref	The Git Project, gitglossary(7)
 syn	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
+sync	Semtech, SX1276/77/78/79 Datasheet, RegSyncWord
 synchro	Wikipedia, Glossary of electrical and electronics engineering
 synchronization	NIST Computer Security Resource Center, Glossary, the term and definition export
 synchronizing	NIST Computer Security Resource Center, Glossary, the term and definition export
 synchronously-generated	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
+synchrophasor	IEEE Std C37.118.1-2011 / IEC/IEEE 60255-118-1-2018, Measuring relays and protection equipment, Synchrophasor for power systems, definitions
 synchroscope	Wikipedia, Glossary of electrical and electronics engineering
 syndrome	NIST Computer Security Resource Center, Glossary, the term and definition export
 synonymous	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -6167,6 +6266,7 @@ tampering	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 tapered	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 tapi	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 tarball	Juniper Networks, Glossary
+target-info	Microsoft, MS-NLMP, NT LAN Manager (NTLM) Authentication Protocol, 2.2.1.2 CHALLENGE_MESSAGE
 targeted	NIST Computer Security Resource Center, Glossary, the term and definition export
 targeting	NIST Computer Security Resource Center, Glossary, the term and definition export
 targets	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -6268,6 +6368,7 @@ thatcan	NIST Computer Security Resource Center, Glossary, the term and definitio
 thc	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 thd	Wikipedia, Glossary of electrical and electronics engineering
 theft	NIST Computer Security Resource Center, Glossary, the term and definition export
+theme	WHATWG, HTML Living Standard, 4.2.5.5 Standard metadata names, theme-color
 thenet	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 thermistor	Wikipedia, Glossary of electrical and electronics engineering
 thermocouple	Wikipedia, Glossary of electrical and electronics engineering
@@ -6313,10 +6414,12 @@ tim510	Juniper Networks, Glossary
 tim514	Juniper Networks, Glossary
 tim521	Juniper Networks, Glossary
 time-assignment	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+time-based	RFC 6238, TOTP: Time-Based One-Time Password Algorithm
 time-division	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 time-domain	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 time-gated	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 time-invariant	Wikipedia, Glossary of electrical and electronics engineering
+time-of-flight	STMicroelectronics, VL53L0X Datasheet, Time-of-Flight ranging sensor
 time-out	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 time-sharing	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 time-stamp	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
@@ -6370,6 +6473,7 @@ top-level	NIST Computer Security Resource Center, Glossary, the term and definit
 top-of-rack	Juniper Networks, Glossary
 topology-independent	Juniper Networks, Glossary
 tos	Juniper Networks, Glossary
+totalizer	ISA-5.1-2009, Instrumentation Symbols and Identification, Table 4.1
 touch-sensitive	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 touchpad	Wikipedia, Glossary of computer hardware terms
 touchpoint-based	Juniper Networks, Glossary
@@ -6422,6 +6526,7 @@ transponder	NordVPN, Cybersecurity glossary, the 24 categories
 transportation	NIST Computer Security Resource Center, Glossary, the term and definition export
 transporting	NIST Computer Security Resource Center, Glossary, the term and definition export
 transposition	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
+trapezoid	NIST Digital Library of Mathematical Functions, 3.5 Quadrature
 traveling-wave	Wikipedia, Glossary of electrical and electronics engineering
 trbrf	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 trcrf	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -6439,6 +6544,7 @@ tricolor	Juniper Networks, Glossary
 trident	MDN Web Docs, Glossary
 triggering	NordVPN, Cybersecurity glossary, the 24 categories
 triggers	NIST Computer Security Resource Center, Glossary, the term and definition export
+trim	NMEA 2000, Appendix B, PGN 127488 Engine Parameters, Rapid Update
 triple-wrapped	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 trisl	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 trojan	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
@@ -6500,6 +6606,7 @@ two-sided	Wikipedia, Glossary of electrical and electronics engineering
 two-step	NIST Computer Security Resource Center, Glossary, the term and definition export
 two-tone	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 two-way	NIST Computer Security Resource Center, Glossary, the term and definition export
+two-wire	Texas Instruments, TSS721A Datasheet, Meter-Bus Transceiver
 twofish	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 twos	EmbeddedRelated.com, Embedded Systems Glossary
 tws	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -6553,6 +6660,7 @@ unbundling	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, th
 unc	Juniper Networks, Glossary
 unchannelized	Juniper Networks, Glossary
 unclassified	NIST Computer Security Resource Center, Glossary, the term and definition export
+uncompressed	RFC 1951, DEFLATE Compressed Data Format Specification, 3.2.4 Non-compressed blocks
 underflow	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 underlap	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 undermine	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -6579,10 +6687,12 @@ unlabeled	NIST Computer Security Resource Center, Glossary, the term and definit
 unmanaged	NIST Computer Security Resource Center, Glossary, the term and definition export
 unmanned	NIST Computer Security Resource Center, Glossary, the term and definition export
 unmerged	The Git Project, gitglossary(7)
+unmount	The Linux man-pages project, umount(8)
 unnumbered	Juniper Networks, Glossary
 unreachable	The Git Project, gitglossary(7)
 unrecoverable	NIST Computer Security Resource Center, Glossary, the term and definition export
 unshielded	Wikipedia, Glossary of electrical and electronics engineering
+unsigned	ISO/IEC 9899:2018, Programming languages, C, 6.2.5 Types
 unsolicited	Juniper Networks, Glossary
 unstructured	NIST Computer Security Resource Center, Glossary, the term and definition export
 untrust	Juniper Networks, Glossary
@@ -6606,6 +6716,7 @@ upsampling	Wikipedia, Glossary of electrical and electronics engineering
 upshifting	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
 upsr	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 upt	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+uptime	RFC 3418, Management Information Base for SNMP, sysUpTime
 upto	Juniper Networks, Glossary
 urban	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
 uri	NIST Computer Security Resource Center, Glossary, the term and definition export
@@ -6836,12 +6947,14 @@ warchalking	NordVPN, Cybersecurity glossary, the 24 categories
 wardialing	NordVPN, Cybersecurity glossary, the 24 categories
 warehouse	NordVPN, Cybersecurity glossary, the 24 categories
 warfare	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+warranty	GNU Affero General Public License v3, 15 Disclaimer of Warranty
 wars	NordVPN, Cybersecurity glossary, the 24 categories
 warshipping	NordVPN, Cybersecurity glossary, the 24 categories
 wassenaar	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 watchdog	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 waterfall	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 watering	NordVPN, Cybersecurity glossary, the 24 categories
+waterline	NMEA 0183, Standard for Interfacing Marine Electronic Devices, DPT sentence
 watermarking	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 wavelength-division	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 wcag	MDN Web Docs, Glossary
@@ -6895,12 +7008,14 @@ wic	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archive
 wide-area	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 wide-character	The Open Group, POSIX.1-2024 Base Definitions, Chapter 3 Definitions
 wideband	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+widget	Genesys, Glossary, Widget
 wien	Wikipedia, Glossary of electrical and electronics engineering
 wiener	Wikipedia, Glossary of electrical and electronics engineering
 wildcard	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 wimax	NIST Computer Security Resource Center, Glossary, the term and definition export
 windowing	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 windowproxy	MDN Web Docs, Glossary
+windup	National Instruments, PID and Fuzzy Logic Toolkit, Glossary
 wink	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 winnowing	NordVPN, Cybersecurity glossary, the 24 categories
 wins	Juniper Networks, Glossary
@@ -6934,6 +7049,7 @@ wpa2	Juniper Networks, Glossary
 wrapper	MDN Web Docs, Glossary
 wrapping	NIST Computer Security Resource Center, Glossary, the term and definition export
 wred	Juniper Networks, Glossary
+write-ahead	Stanford University, CS145, Write-Ahead Logging (WAL)
 write-back	Wikipedia, Glossary of computer hardware terms
 write-once	NIST Computer Security Resource Center, Glossary, the term and definition export
 write-through	Wikipedia, Glossary of computer hardware terms
@@ -7020,6 +7136,7 @@ ziegler-nichols	Wikipedia, Glossary of electrical and electronics engineering
 zier	MDN Web Docs, Glossary
 zigbee	EmbeddedRelated.com, Embedded Systems Glossary
 zip-cord	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
+zlib	RFC 1950, ZLIB Compressed Data Format Specification
 zmodem	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 zombie	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 zone-based	NordVPN, Cybersecurity glossary, the 24 categories

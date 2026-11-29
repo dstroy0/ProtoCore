@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 #include "services/radio/lora/lora.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -58,7 +58,7 @@ static protocore_lora_config default_cfg()
 
 void setUp()
 {
-    memset(&g_chip, 0, sizeof(g_chip));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (uint8_t)(0), .bytes = (sizeof(g_chip)));
     g_chip.reg[0x42] = 0x12;
 }
 void tearDown()
@@ -161,7 +161,7 @@ void test_set_rx_enters_continuous()
 void test_recv_reads_frame_and_rssi()
 {
     const uint8_t frame[5] = {0x02, 0x01, 0x07, 0x00, 0x5A};
-    memcpy(g_chip.fifo, frame, 5);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_chip.fifo), .src = (frame), .bytes = (5));
     g_chip.reg[0x12] = 0x40;
     g_chip.reg[0x13] = 5;
     g_chip.reg[0x10] = 0;
@@ -201,7 +201,7 @@ void test_recv_truncates_to_cap()
     {
         frame[i] = (uint8_t)(0x10 + i);
     }
-    memcpy(g_chip.fifo, frame, 10);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_chip.fifo), .src = (frame), .bytes = (10));
     g_chip.reg[0x12] = 0x40;
     g_chip.reg[0x13] = 10;
     g_chip.reg[0x10] = 0;
@@ -285,7 +285,7 @@ void test_init_sets_low_data_rate_optimize_at_high_sf()
     TEST_ASSERT_TRUE(lora_ok);
     TEST_ASSERT_EQUAL_HEX8(0x0C, g_chip.reg[0x26]);
 
-    memset(&g_chip, 0, sizeof(g_chip));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (uint8_t)(0), .bytes = (sizeof(g_chip)));
     g_chip.reg[0x42] = 0x12;
     cfg.spreading = 7;
     lora_ok = Lora.init(lora_work, &g_bus, &cfg);

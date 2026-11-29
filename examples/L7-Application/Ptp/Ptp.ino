@@ -16,7 +16,7 @@
  *  - **PTP_MASTER 0 (slave):** the device follows a master, running the four-message exchange
  *    (Sync/Follow_Up/Delay_Req/Delay_Resp) and reporting offset + path delay.
  *
- * Timestamps here are taken in software (in the UDP callback / send path) with `micros()`, so the
+ * Timestamps here are taken in software (in the UDP callback / send path) with `micros()`. Thus the
  * accuracy is millisecond-class over Wi-Fi. Sub-microsecond PTP needs MAC hardware timestamping, which
  * this chip's Ethernet MAC supports but Wi-Fi does not - so on Ethernet this same code gets far tighter.
  *
@@ -27,6 +27,7 @@
 #define PTP_MASTER 0 // 1 = grandmaster (source time from GPS/RTC/...), 0 = slave (follow a master)
 
 #include "protocore.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "server/clock/clock.h"
@@ -95,22 +96,22 @@ static uint16_t m_seq = 0;
 static void master_tick()
 {
     protocore_ptp_header h;
-    memset(&h, 0, sizeof(h));
-    memcpy(h.clock_identity, my_clock_id, 8);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h.clock_identity), .src = (my_clock_id), .bytes = (8));
     h.port_number = MY_PORT;
     h.sequence_id = m_seq;
     uint8_t buf[80];
 
     // Announce: advertise this grandmaster's quality + identity.
     protocore_ptp_announce a;
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .bytes = (sizeof(a)), .val = (uint8_t)(0));
     a.utc_offset = 37;    // TAI - UTC as of 2017+
     a.gm_priority1 = 128; // default selectable priority
     a.gm_priority2 = 128;
     a.gm_clock_class = 6;       // 6 = locked to a primary reference (GPS); 248 = free-running default
     a.gm_clock_accuracy = 0x21; // within ~100 ns
     a.gm_variance = 0xFFFF;
-    memcpy(a.gm_identity, my_clock_id, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (a.gm_identity), .src = (my_clock_id), .bytes = (8));
     a.steps_removed = 0;
     a.time_source = 0x20; // GPS
     PtpV.ts_from_ns_args.ns = master_time_ns();
@@ -173,8 +174,8 @@ static void master_on_delay_req(const protocore_ptp_header *req)
 {
     int64_t t4 = master_time_ns();
     protocore_ptp_header h;
-    memset(&h, 0, sizeof(h));
-    memcpy(h.clock_identity, my_clock_id, 8);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h.clock_identity), .src = (my_clock_id), .bytes = (8));
     h.port_number = MY_PORT;
     h.sequence_id = req->sequence_id; // echo the requester's sequenceId
     protocore_ptp_timestamp t4ts;
@@ -226,8 +227,8 @@ static bool awaiting_t1 = false;
 static void send_delay_req()
 {
     protocore_ptp_header h;
-    memset(&h, 0, sizeof(h));
-    memcpy(h.clock_identity, my_clock_id, 8);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h.clock_identity), .src = (my_clock_id), .bytes = (8));
     h.port_number = MY_PORT;
     h.sequence_id = ++dreq_seq;
     h.log_interval = 0x7F;
@@ -325,7 +326,7 @@ static void on_general(const uint8_t *data, size_t len, const struct protocore_u
         PtpV.parse_delay_resp_args.out = &r;
         Ptp.parse_delay_resp(ptp_work);
         if (PtpV.ok && h.sequence_id == dreq_seq && r.req_port == MY_PORT &&
-            memcmp(r.req_clock_id, my_clock_id, 8) == 0)
+            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (r.req_clock_id), .other = (my_clock_id), .bytes = (8))) == 0)
         {
             PtpV.ts_to_ns_args.ts = &r.receive;
             Ptp.ts_to_ns(ptp_work);

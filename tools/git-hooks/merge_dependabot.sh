@@ -7,7 +7,7 @@
 #   - the current branch is not the base branch of any open Dependabot PR.
 # Each candidate PR is merged only if GitHub reports it MERGEABLE and it targets the current branch;
 # a merge that does not apply cleanly is aborted, leaving the working tree untouched. The operation
-# is idempotent: a PR already contained in the branch merges as an "Already up to date" no-op, so
+# is idempotent: a PR already contained in the branch merges as an "Already up to date" no-op. Thus
 # repeated commits do not pile up duplicate merge commits.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" 2>/dev/null || exit 0

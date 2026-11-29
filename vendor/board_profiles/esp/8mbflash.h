@@ -8,7 +8,7 @@
  * The flash-size axis, independent of the chip and PSRAM (a given chip ships in several flash
  * densities). Define here any default that should scale with available flash - e.g. an
  * on-flash asset / response cache, OTA staging, or a flash-backed store. No default in the
- * library keys on flash size yet, so this profile is a structural placeholder for now;
+ * library keys on flash size yet. Thus this profile is a structural placeholder for now;
  * anything added here must stay `#ifndef`-guarded so -D overrides win.
  */
 

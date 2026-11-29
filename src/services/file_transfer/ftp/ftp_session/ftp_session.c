@@ -11,11 +11,12 @@
 #if PROTOCORE_ENABLE_FTP_SESSION
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "services/file_transfer/ftp/ftp_session/ftp_session.h"
 #include "verba_scribo/verba_scribo.h" // verba_scribo frame builder
 
-#include "cellularum_laboro/cellularum_laboro.h"         // cellul.copy: the bounded host copy
+#include "cellularum_laboro/cellularum_laboro.h" // cellul.copy: the bounded host copy
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/transport/tcp/client/client.h" // TcpClient: both connections
 #include "numeros_scribo/numeros_scribo.h"               // mmgr_field / mmgr_fval: the log frames
 #include "server/clock/clock.h"                          // Clock.ms: the reply deadline
@@ -29,6 +30,7 @@ typedef struct
 {
     int ctrl;                           ///< control-connection id, or -1
     int data;                           ///< data-connection id, or -1
+    uint32_t ctrl_ipv4;                 ///< the address of the control connection, in host order (RFC 2428 sec 3)
     char rx[PROTOCORE_FTP_REPLY_BUF];   ///< control-reply accumulator
     size_t rx_len;                      ///< bytes held in rx
     size_t rx_consumed;                 ///< bytes of rx the last reply occupied, shifted out on the next read
@@ -42,6 +44,7 @@ typedef struct
 /** @brief The reply the sequence is waiting on, and so where the next call resumes. */
 EMBED_ENUM_BYTE(FtpStep,
                 FTP_STEP_IDLE = 0, ///< nothing in flight
+                FTP_STEP_DIAL,     ///< the name of the server resolves; each call asks the dial again
                 FTP_STEP_GREETING, ///< the server's 220
                 FTP_STEP_USER,     ///< the answer to USER
                 FTP_STEP_PASS,     ///< the answer to PASS
@@ -52,19 +55,19 @@ EMBED_ENUM_BYTE(FtpStep,
                 FTP_STEP_STREAM,   ///< the payload is going out
                 FTP_STEP_DONE,     ///< the completion 226
 );
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define FTP_SESSION_OFF_CTX 0u
 static_assert(FTP_SESSION_OFF_CTX + sizeof(FtpSessionCtx) <= PROTOCORE_FTP_SESSION_BORROW,
               "PROTOCORE_FTP_SESSION_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     FTP_SESSION_OFF_CTX % _Alignof(FtpSessionCtx) == 0,
     "FTP_SESSION_OFF_CTX is not a multiple of alignof(FtpSessionCtx) - FTP_SESSION_CTX() would return a misaligned "
@@ -76,7 +79,7 @@ static_assert(
         const uint8_t *: (const FtpSessionCtx *)(const void *)((w) + FTP_SESSION_OFF_CTX),                             \
         default: (FtpSessionCtx *)(void *)((w) + FTP_SESSION_OFF_CTX))
 
-// Log frames. Each is the shape of one message, fixed when the code was written, so the logger
+// Log frames. Each is the shape of one message, fixed when the code was written. Thus the logger
 // builds it without parsing anything and a level that is compiled out costs the spec nothing.
 static const mmgr_field LOG_BUILD_FAILED[] = {{MMGR_FK_LIT, 0, 18, "ftp: cannot build "}, MMGR_STR, MMGR_END};
 static const mmgr_field LOG_SENT[] = {{MMGR_FK_LIT, 0, 5, "ftp> "}, MMGR_STR, MMGR_END};
@@ -201,7 +204,7 @@ static protocore_ftp_state ftp_await(uint8_t *work, int *code, size_t *rlen)
             return PROTOCORE_FTP_FAILED;
         }
     }
-    // Clock.ms is monotonic, so the subtraction is wrap-safe across a rollover.
+    // Clock.ms is monotonic. Thus the subtraction is wrap-safe across a rollover.
     if ((int32_t)(Clock.ms - FTP_SESSION_CTX(work)->deadline) >= 0)
     {
         PROTOCORE_LOGW(LOG_REPLY_TIMEOUT, ((const mmgr_fval[]){MMGR_VU32((uint32_t)FTP_SESSION_CTX(work)->rx_len)}), 1);
@@ -210,14 +213,15 @@ static protocore_ftp_state ftp_await(uint8_t *work, int *code, size_t *rlen)
     return PROTOCORE_FTP_BUSY;
 }
 
-/** @brief Connect the data connection the server named. */
-static embed_bool ftp_data_connect(uint8_t *work, const char *host, uint16_t port)
+/** @brief Connect the data connection to the address that the server named. @p host is the same address, for the log.
+ */
+static embed_bool ftp_data_connect(uint8_t *work, const char *host, uint32_t ipv4, uint16_t port)
 {
     if (port == 0)
     {
         return EMBED_FALSE;
     }
-    TcpClientV.dial.host = host;
+    TcpClientV.dial.ipv4 = ipv4;
     TcpClientV.dial.port = port;
     TcpClientV.dial.timeout_ms = PROTOCORE_FTP_TIMEOUT_MS;
     TcpClient.open(protocore_tcp_client_span());
@@ -289,12 +293,17 @@ typedef struct
 } FtpSessionOwnCtx;
 static FtpSessionOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ftp_session_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FTP_SESSION_BORROW));
+LocusCarcerum(ftp_session_span_site, MMGR_MINIMUM_SECURITY(ftp_session_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ftp_session_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_FTP_SESSION_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&ftp_session_span_site.ftp_session_span_cells,
+                                                             PROTOCORE_FTP_SESSION_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         FTP_SESSION_CTX(s_own.span)->ctrl = -1;
         FTP_SESSION_CTX(s_own.span)->data = -1;
@@ -316,24 +325,39 @@ void protocore_ftp_session_store(uint8_t *work)
         return;
     }
 
+    const uint16_t ctrl_port = target->port ? target->port : 21;
     if ((FtpStep)FTP_SESSION_CTX(work)->step == FTP_STEP_IDLE)
     {
-        const uint16_t ctrl_port = target->port ? target->port : 21;
         FTP_SESSION_CTX(work)->rx_len = 0;
         FTP_SESSION_CTX(work)->rx_consumed = 0;
         FTP_SESSION_CTX(work)->off = 0;
-        TcpClientV.dial.host = target->host;
-        TcpClientV.dial.port = ctrl_port;
-        TcpClientV.dial.timeout_ms = PROTOCORE_FTP_TIMEOUT_MS;
-        TcpClient.open(protocore_tcp_client_span());
-        FTP_SESSION_CTX(work)->ctrl = TcpClientV.i32;
+        FTP_SESSION_CTX(work)->deadline = Clock.ms + PROTOCORE_FTP_TIMEOUT_MS;
+        FTP_SESSION_CTX(work)->step = (uint8_t)FTP_STEP_DIAL;
+    }
+
+    // The name of the server resolves, then the control connection opens. While the query is out, the call reports
+    // busy, and the next call asks again. The deadline of the reply bounds the query too.
+    if ((FtpStep)FTP_SESSION_CTX(work)->step == FTP_STEP_DIAL)
+    {
+        DialV.dial.host = target->host;
+        DialV.dial.port = ctrl_port;
+        DialV.dial.timeout_ms = PROTOCORE_FTP_TIMEOUT_MS;
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state == PROTOCORE_DNS_BUSY && (int32_t)(Clock.ms - FTP_SESSION_CTX(work)->deadline) < 0)
+        {
+            FtpSessionV.value = PROTOCORE_FTP_BUSY;
+            return;
+        }
+        FTP_SESSION_CTX(work)->ctrl = (DialV.state == PROTOCORE_DNS_READY) ? DialV.i32 : -1;
         if (FTP_SESSION_CTX(work)->ctrl < 0)
         {
             PROTOCORE_LOGW(LOG_CTRL_CONNECT_FAILED,
                            ((const mmgr_fval[]){MMGR_VSTR(target->host), MMGR_VU32((uint32_t)ctrl_port)}), 2);
+            FTP_SESSION_CTX(work)->step = (uint8_t)FTP_STEP_IDLE;
             FtpSessionV.value = PROTOCORE_FTP_FAILED;
             return;
         }
+        FTP_SESSION_CTX(work)->ctrl_ipv4 = DialV.ipv4;
         FTP_SESSION_CTX(work)->deadline = Clock.ms + PROTOCORE_FTP_TIMEOUT_MS;
         FTP_SESSION_CTX(work)->step = (uint8_t)FTP_STEP_GREETING;
     }
@@ -422,7 +446,7 @@ void protocore_ftp_session_store(uint8_t *work)
                 FtpSessionV.value = PROTOCORE_FTP_BUSY;
                 return;
             }
-            // EPSV first (RFC 2428): it carries only a port, so it survives the NAT that makes
+            // EPSV first (RFC 2428): it carries only a port. Thus it survives the NAT that makes
             // PASV's advertised address wrong.
             if (st == PROTOCORE_FTP_FAILED || !protocore_ftp_reply_ok(code) || !ftp_send(work, "EPSV", NULL))
             {
@@ -452,9 +476,10 @@ void protocore_ftp_session_store(uint8_t *work)
             }
             if (FtpV.ok)
             {
-                // Extended passive mode reuses the control connection's host.
+                // Extended passive mode reuses the network address of the control connection (RFC 2428 sec 3).
                 EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = host, .src = target->host, .cap = sizeof(host));
-                if (!ftp_data_connect(work, host, port) || !ftp_send(work, "STOR", remote_path))
+                if (!ftp_data_connect(work, host, FTP_SESSION_CTX(work)->ctrl_ipv4, port) ||
+                    !ftp_send(work, "STOR", remote_path))
                 {
                     break;
                 }
@@ -491,7 +516,9 @@ void protocore_ftp_session_store(uint8_t *work)
                 break;
             }
             ftp_pasv_host(ip, host, sizeof(host));
-            if (!ftp_data_connect(work, host, port) || !ftp_send(work, "STOR", remote_path))
+            const uint32_t pasv_ipv4 =
+                ((uint32_t)ip[0] << 24) | ((uint32_t)ip[1] << 16) | ((uint32_t)ip[2] << 8) | (uint32_t)ip[3];
+            if (!ftp_data_connect(work, host, pasv_ipv4, port) || !ftp_send(work, "STOR", remote_path))
             {
                 break;
             }
@@ -533,8 +560,8 @@ void protocore_ftp_session_store(uint8_t *work)
                 }
                 FTP_SESSION_CTX(work)->off += got;
             }
-            // Closing the data connection is what marks end-of-file for a STOR, so it happens
-            // before the completion reply is read - and on failure too, so the server stops waiting.
+            // Closing the data connection is what marks end-of-file for a STOR. Thus it happens
+            // before the completion reply is read - and on failure too. Thus the server stops waiting.
             TcpClientV.cid = FTP_SESSION_CTX(work)->data;
             TcpClient.close(protocore_tcp_client_span());
             FTP_SESSION_CTX(work)->data = -1;

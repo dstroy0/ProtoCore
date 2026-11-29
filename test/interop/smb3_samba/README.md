@@ -1,21 +1,22 @@
 # SMB 3.1.1 interop (real Samba)
 
-A **manual, on-the-wire interop test** for the SMB2/3 client (`src/network_drivers/application/smb`). It drives the real
-`smb_client` engine over a live TCP socket at a real Samba (or Windows) server and confirms a full SMB
-3.1.1 session works end to end against a third-party implementation - not just the host mock in
-`test/test_smb_client`.
+A **manual interop test on the wire** for the SMB2/3 client (`src/network_drivers/application/smb`). It
+drives the real `smb_client` engine over a live TCP socket, against a real Samba (or Windows) server. It
+proves that a full SMB 3.1.1 session works from end to end against an implementation from a third party.
+The host mock in `test/test_smb_client` cannot prove that.
 
-What it proves: dialect **3.1.1** negotiation, the **preauth-integrity** hash chain, the
-**SP800-108-derived signing key**, **AES-128-CMAC** message signing, and the **NTLMSSP MIC** all
-interoperate. On success the client authenticates, writes a CMAC-signed file the server accepts, and
-reads it back byte-exact.
+What it proves: the negotiation of dialect **3.1.1** and the **preauth integrity** hash chain work with the
+server. So do the **signing key from SP800-108**, the **AES-128-CMAC** message signature and the **NTLMSSP
+MIC**. On success, the client does the authentication, writes a file with a CMAC signature that the
+server accepts, and reads it back, byte for byte.
 
-This is not a CI unit test (it needs a running server), so it lives outside the `pio` env matrix.
+This is not a CI unit test, because it needs a server that runs. Thus it is not in the `pio` environment
+matrix.
 
 ## 1. Stand up a test Samba (forced to 3.1.1 + mandatory signing)
 
-Any Samba works; to make the test meaningful, force the strongest settings. Unprivileged Samba on a high
-port (no root needed) - put this in `smb.conf` (all paths under a scratch `$BASE`):
+Each Samba works. To make the test useful, force the strongest settings. Run Samba as a usual user on a
+high port (no root necessary). Put this in `smb.conf`, with all paths under a work directory `$BASE`:
 
 ```ini
 [global]
@@ -47,7 +48,7 @@ smbd -s "$BASE/smb.conf" -D
 
 ## 2. Build the driver (host g++, never on a Windows mount)
 
-Compile `smb_interop.cpp` with the SMB + crypto sources and the native mocks:
+Compile `smb_interop.cpp` with the SMB and crypto sources and the native mock files:
 
 ```sh
 SMB=src/services/smb; CR=src/crypto
@@ -73,7 +74,7 @@ smb_write -> 0 (74 bytes)
 smb_read -> 0 (74 bytes) match=YES
 ```
 
-`algo=AES-CMAC` + `match=YES` against a `server signing = mandatory` Samba means the CMAC signatures and
-the NTLMSSP MIC were accepted by a real server. As a negative check, flipping one byte of the MIC
-(`protocore_ntlm_mic`) makes Samba reject the logon with `STATUS_LOGON_FAILURE` - confirming the server
-actually verifies it. Last verified against **Samba 4.19.5** on 2026-07-25.
+`algo=AES-CMAC` and `match=YES` against a Samba with `server signing = mandatory` means that a real server
+accepted the CMAC signatures and the NTLMSSP MIC. As a negative check, change one byte of the MIC
+(`protocore_ntlm_mic`). Then Samba rejects the logon with `STATUS_LOGON_FAILURE`, and that proves that the
+server actually verifies it. A test against **Samba 4.19.5** verified it.

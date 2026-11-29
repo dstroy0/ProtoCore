@@ -16,13 +16,13 @@
  turn the driver off - there is no software stand-in for a part on the other end of a bus."
 #endif
 
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/i2c/i2c.h"
 #include "server/peripherals/vl53l0x/vl53l0x.h"
 
 EMBED_BEGIN_DECLS
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -34,12 +34,17 @@ typedef struct
 } Vl53l0xOwnCtx;
 static Vl53l0xOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(vl53l0x_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
+LocusCarcerum(vl53l0x_span_site, MMGR_MINIMUM_SECURITY(vl53l0x_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_vl53l0x_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_I2C_DEVICE_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&vl53l0x_span_site.vl53l0x_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
@@ -83,8 +88,8 @@ void protocore_vl53l0x_range_valid(const uint8_t *work)
 }
 
 // All VL53L0X I2C-binding state, owned by one instance (internal linkage): the device address, the
-// register-pair frame, and the result block, so it is one named owner, unreachable from any other
-// translation unit. Both buffers are members rather than locals because a transfer is composed in
+// register-pair frame, and the result block. Thus it is one named owner, unreachable from any other
+// translation unit. Both buffers are members and not locals because a transfer is composed in
 // place: a write is one register byte and its value, and a range read is the twelve result
 // registers from RESULT_RANGE_STATUS onward.
 typedef struct
@@ -94,17 +99,17 @@ typedef struct
     uint8_t result[12];
 } Vl53l0xCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define VL53L0X_OFF_CTX 0u
 static_assert(VL53L0X_OFF_CTX + sizeof(Vl53l0xCtx) <= PROTOCORE_I2C_DEVICE_BORROW,
               "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(VL53L0X_OFF_CTX % _Alignof(Vl53l0xCtx) == 0,
               "VL53L0X_OFF_CTX is not a multiple of alignof(Vl53l0xCtx) - VL53L0X_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -116,7 +121,7 @@ static_assert(VL53L0X_OFF_CTX % _Alignof(Vl53l0xCtx) == 0,
         default: (Vl53l0xCtx *)(void *)((w) + VL53L0X_OFF_CTX))
 
 // Zero is "no address set yet", which is the address the part answers to out of reset - stated
-// here rather than on the declaration so the context carries no initializer and can live in a
+// here and not on the declaration so the context carries no initializer and can live in a
 // borrow that arrives zeroed. begin() applies the same default to the address it is handed.
 static uint8_t dev_addr(uint8_t *work)
 {
@@ -164,7 +169,7 @@ void protocore_vl53l0x_read_mm(uint8_t *work)
         Vl53l0xV.ok = EMBED_FALSE;
         return;
     }
-    // The read fills irq and the test reads it, so the two are separate statements: staged above
+    // The read fills irq and the test reads it. Thus the two are separate statements: staged above
     // the transfer, data_ready would run on the byte from before it.
     uint8_t irq = 0;
     if (!r8(work, VL53L0X_REG_RESULT_INTERRUPT_STATUS, &irq))

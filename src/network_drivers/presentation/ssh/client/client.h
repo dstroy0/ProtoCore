@@ -26,7 +26,7 @@ EMBED_ENUM_BYTE(protocore_ssh_client_state,
 /** @brief How to reach the relay, who to log in as, and what to forward back. */
 typedef struct
 {
-    const char *host;         ///< relay hostname or dotted-quad.
+    uint32_t ipv4;            ///< the IPv4 address of the relay, in host order. The caller resolves a name first.
     uint16_t port;            ///< relay SSH port (0 => 22).
     const char *user;         ///< SSH username on the relay.
     const uint8_t *auth_seed; ///< 32-byte ssh-ed25519 private seed the device authenticates with.
@@ -47,7 +47,7 @@ typedef struct
  * peak ~10.5 KB, and the mlkem768x25519 hybrid (PROTOCORE_ENABLE_PQC_KEX) adds ML-KEM-768 for ~16 KB total.
  * The Arduino loop() task's default 8 KB is NOT enough - run the forward from a dedicated task created
  * with a >= 20480-byte stack (see the example). begin() claims a private scratch arena for the calling
- * task, so poll() must run in that same task or the packet-decrypt tripwire fires.
+ * task. Thus poll() must run in that same task or the packet-decrypt tripwire fires.
  */
 
 /**
@@ -99,9 +99,9 @@ extern SshClientNs SshClient;
 /**
  * @brief The PROTOCORE_SSH_CLIENT_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

@@ -14,7 +14,7 @@
  * NOTE: enable it for the whole build (a .ino #define does not reach the
  * separately compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_CSRF=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  *
  * Try:
  *   curl -s http://<ip>/csrf                  returns {"token":"..."}

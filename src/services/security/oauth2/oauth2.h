@@ -119,7 +119,7 @@ typedef struct
  * @var Oauth2Vars::response
  *                               the reply text a parse reads and the tokens it fills (sec 5.1)
  * @var Oauth2Vars::ok
- *                               the parse found an access_token, so the reply is a sec 5.1 response
+ *                               the parse found an access_token. Thus the reply is a sec 5.1 response
  * @var Oauth2Vars::i32
  *                               bytes a build wrote excluding the NUL and 0 when it did not fit, or a
  *                             transport call's HTTP status and a negative ::Oauth2Result below it
@@ -135,7 +135,7 @@ typedef struct
  *                               post the sec 6 body to the endpoint and parse the reply
  *
  * A transport call points @c request.out and @c request.cap at the module's own body buffer and
- * @c response.json at its own response buffer, so a caller sets only @c request.token_endpoint and
+ * @c response.json at its own response buffer. Thus a caller sets only @c request.token_endpoint and
  * @c response.tokens for those two.
  *
  * No storage without PROTOCORE_ENABLE_HTTP_CLIENT: the three core calls write the caller's buffers
@@ -167,18 +167,18 @@ typedef struct
     void (*const refresh)(uint8_t *work);
 } Oauth2Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Oauth2V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Oauth2V, or a region of the borrow at a fixed offset.
 void protocore_oauth2_build_code_request(uint8_t *work);
 void protocore_oauth2_build_refresh_request(uint8_t *work);
 void protocore_oauth2_parse_token_response(const uint8_t *work);
 void protocore_oauth2_exchange_code(uint8_t *work);
 void protocore_oauth2_refresh(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Oauth2.build_code_request(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Oauth2.build_code_request(work)` resolves to a
+// named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const Oauth2Ns Oauth2 __attribute__((unused)) = {
     .build_code_request = protocore_oauth2_build_code_request,
     .build_refresh_request = protocore_oauth2_build_refresh_request,
@@ -190,9 +190,9 @@ static const Oauth2Ns Oauth2 __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_OAUTH2_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

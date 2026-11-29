@@ -4,28 +4,28 @@
 
 ## What this example teaches
 
-This puts a per-source-IP guard in front of authenticated routes. After a few
-wrong passwords from one address, that address is locked out with exponential
-backoff and gets `429 Too Many Requests` + `Retry-After` (without even checking
-credentials) instead of unlimited guesses. A correct login clears the address
-immediately. State lives in a fixed BSS table - no heap.
+This puts a guard for each source IP in front of the authenticated routes. After a few wrong passwords
+from one address, the guard locks that address out, with exponential backoff. The address gets
+`429 Too Many Requests` and `Retry-After`, and the server does not check the credentials. Thus an attacker
+does not get guesses with no limit. A correct login removes the lock at once. State lives in a fixed BSS table - no heap.
 
 **It is transparent to your route.** You protect the route exactly as in
-[BasicAuth](../BasicAuth); enabling the flag adds the lockout in front of
-the credential check automatically:
+[BasicAuth](../BasicAuth). The flag adds the lockout in front of the credential check by itself:
 
 ```cpp
-server.on(
-    "/secret", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "authenticated!"); },
+on_http(
+    "/secret", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "authenticated!"); },
     "Restricted", "admin", "s3cret");
 ```
 
-**Tuning.** The thresholds live in `protocore_config.h`:
-`PROTOCORE_AUTH_LOCKOUT_THRESHOLD` (failures before locking),
-`PROTOCORE_AUTH_LOCKOUT_BASE_MS` and `PROTOCORE_AUTH_LOCKOUT_MAX_MS` (the backoff window,
-which doubles per subsequent failure up to the max), and
-`PROTOCORE_AUTH_LOCKOUT_SLOTS` (how many addresses are tracked). Set them as build
-flags alongside the enable flag.
+**Settings.** The limits are in `protocore_config.h`:
+
+- `PROTOCORE_AUTH_LOCKOUT_THRESHOLD`: the failures before the lock.
+- `PROTOCORE_AUTH_LOCKOUT_BASE_MS` and `PROTOCORE_AUTH_LOCKOUT_MAX_MS`: the backoff window, which doubles on
+  each failure after that, up to the maximum.
+- `PROTOCORE_AUTH_LOCKOUT_SLOTS`: how many addresses the table holds.
+
+Set them as build flags, beside the flag that turns the feature on.
 
 **Build dependency.** `PROTOCORE_ENABLE_AUTH_LOCKOUT` requires `PROTOCORE_ENABLE_AUTH`
 (which is on by default) - enforced by a compile-time `#error`.
@@ -46,12 +46,31 @@ curl -u admin:s3cret http://<ip>/secret    # clears the lockout for your IP
 
 ## Annotated source
 
-The complete sketch ([AuthLockout.ino](AuthLockout.ino)), reproduced
-verbatim with added explanatory comments:
+The complete sketch ([`AuthLockout.ino`](AuthLockout.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file AuthLockout.ino
+ * @brief Brute-force lockout for HTTP auth (PROTOCORE_ENABLE_AUTH_LOCKOUT).
+ *
+ * Adds a per-source-IP guard in front of authenticated routes: after a few wrong
+ * passwords from one address, that address is locked out with an exponential
+ * backoff and gets 429 Too Many Requests + Retry-After (no credential check)
+ * instead of unlimited guesses. A correct login clears the address immediately.
+ * State lives in a fixed BSS table (no heap).
+ *
+ * NOTE: enable the lockout for the whole build (a .ino #define does not reach the
+ * separately compiled library). In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1
+ * (PROTOCORE_ENABLE_AUTH is on by default. Arduino IDE: the build_opt.h beside this sketch already sets
+ * it, and thus it builds as it is.)
+ *
+ * Try: repeat `curl -u admin:wrong http://<ip>/secret` until you get 429, then
+ * `curl -u admin:s3cret http://<ip>/secret` once the Retry-After elapses.
+ */
 
 #define PROTOCORE_ENABLE_AUTH_LOCKOUT 1
 
@@ -61,7 +80,6 @@ verbatim with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 void setup()
 {
@@ -76,23 +94,25 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "public page"); });
+    on_http("/", HTTP_GET,
+              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "public page"); });
 
     // Protected route. Repeated wrong passwords from one IP trip the lockout
     // (429) with exponential backoff; the tuning lives in protocore_config.h
     // (PROTOCORE_AUTH_LOCKOUT_THRESHOLD / _BASE_MS / _MAX_MS).
-    server.on(
-        "/secret", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "authenticated!"); },
-        "Restricted", "admin", "s3cret");
+    on_http_auth(
+        "/secret", HTTP_GET,
+        [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "authenticated!"); }, "Restricted", "admin",
+        "s3cret", EMBED_FALSE);
 
-    server.begin(80);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

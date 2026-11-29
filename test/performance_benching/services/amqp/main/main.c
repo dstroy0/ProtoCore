@@ -4,15 +4,19 @@
 // On-device CCOUNT microbenchmark for the AMQP 0-9-1 frame codec (services/iot/amqp): the protocol
 // header, the frame + method builders, the heartbeat builder, and the frame/method parsers - all
 // pure (no heap, no sockets). Worked pattern for performance_benching/device/<service>/: a pure protocol codec
-// with no hardware involved, so every call here exercises the real production code path (contrast
+// with no hardware involved. Thus every call here exercises the real production code path (contrast
 // with performance_benching/device/ads1115, a peripheral driver where the bus transaction itself is stubbed). The
 // AMQP outbound client transport (the actual TCP socket a real broker connection rides on) is out
 // of scope everywhere on this rig - only the deterministic CPU-side codec is ever benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/amqp -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/iot/amqp/amqp.h"
 

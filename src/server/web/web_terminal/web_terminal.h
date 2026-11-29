@@ -9,11 +9,11 @@
  * a self-contained terminal web page and a WebSocket endpoint on the same path.
  * Device output is broadcast to every connected browser; each line a browser
  * sends is delivered to a command callback. Rides the library's existing
- * WebSocket layer (no extra connection state), so it is TLS-agnostic - the page
+ * WebSocket layer (no extra connection state). Thus it is TLS-agnostic - the page
  * auto-selects ws:// or wss:// from the page's own scheme.
  *
- * A line is built with the frame engine and handed over as text, so the shape is a
- * `static const mmgr_field[]` in rodata rather than a format string parsed per call.
+ * A line is built with the frame engine and handed over as text. Thus the shape is a
+ * `static const mmgr_field[]` in rodata and not a format string parsed per call.
  *
  * @code
  *   static const mmgr_field SAID[] = {{MMGR_FK_LIT, 0, 10, "you said: "}, MMGR_STR,
@@ -43,9 +43,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_WEB_TERMINAL_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums it
-// into its arena. A caller takes them once and passes the pointer to every call. How they are
-// carved is this module's and is never named here.
+// PROTOCORE_WEB_TERMINAL_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its
+// arena. A caller takes them once, and passes the pointer to every call. This module alone sets their layout,
+// and this file never names it.
 
 /**
  * @brief Callback for a line typed in a connected browser terminal.
@@ -102,18 +102,18 @@ typedef struct
     void (*const client_count)(uint8_t *work);
 } WebTerminalNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in WebTerminalV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in WebTerminalV, or a region of the borrow at a fixed offset.
 void protocore_web_terminal_begin(uint8_t *work);
 void protocore_web_terminal_on_command(uint8_t *work);
 void protocore_web_terminal_print(uint8_t *work);
 void protocore_web_terminal_println(uint8_t *work);
 void protocore_web_terminal_client_count(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `WebTerminal.begin(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `WebTerminal.begin(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const WebTerminalNs WebTerminal __attribute__((unused)) = {
     .begin = protocore_web_terminal_begin,
     .on_command = protocore_web_terminal_on_command,
@@ -125,9 +125,9 @@ static const WebTerminalNs WebTerminal __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_WEB_TERMINAL_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

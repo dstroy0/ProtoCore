@@ -1,28 +1,25 @@
-# listener_queue - Q7
+# listener_queue - the event queue of each listener row
 
-**The question.** `TcpListenerNs::listener_queue` reports the event queue for a listener row, NULL
-when the row is inactive. Does it stay unguarded, or live under
-`#if PROTOCORE_WORKER_COUNT == 1`?
+**The rule.** The event queue of a listener row exists only when `PROTOCORE_WORKER_COUNT == 1`.
+These are all under `#if PROTOCORE_WORKER_COUNT == 1`:
 
-`worker_queue` is already guarded to `> 1`. If `listener_queue` takes the `== 1` guard the two are
-mutually exclusive by construction, and `session.c` reaches whichever its build has.
+- The queue members of `Listener` (`network_drivers/transport/tcp/common/common.h`).
+- The creation of `lst->queue` in `protocore_tcp_listener_add()` and in
+  `protocore_tcp_listener_add_dynamic()` (`server.c`).
+- The send to `lst->queue` in `protocore_tcp_listener_enqueue()`.
+- `protocore_tcp_listener_listener_queue()`, which `session.c` calls to drain each listener queue.
 
-**Why it is open.** `listener_add()` and `listener_add_dynamic()` create `lst->queue` with no worker
-guard around them (`server.c:632`, `server.c:793`). `listener_enqueue()` reads `lst->queue` only in
-its `#else` branch - the `PROTOCORE_WORKER_COUNT == 1` side. At `> 1` it sends to `lq.wq[owner]`
-instead and never touches the listener's own queue. If that reading holds, the queue and its
-`EVT_QUEUE_DEPTH * sizeof(TcpEvt)` backing store are reserved per listener and never sent to on
-every multi-worker build.
+At `> 1`, an event goes to `lq.wq[owner]`, the queue of the worker that owns its connection.
+`protocore_tcp_listener_worker_queue()` gives that queue, and it is under `#if PROTOCORE_WORKER_COUNT > 1`.
+Thus the two functions never exist in the same build.
 
-**What the experiment establishes.**
+**What the probe measures.**
 
-1. _Static_ - every `protocore_platform_queue_send` site in `server.c`, tagged with the worker-count
-   branch it sits under, plus every read of `lst->queue`. A send under `N>1` or outside a guard
-   means the call must stay unguarded and the premise is wrong.
-2. _Sizeof_ - `probe.c` includes the real `evt.h` and `protocore_config.h` and reports
-   `MAX_LISTENERS`, `EVT_QUEUE_DEPTH`, `sizeof(TcpEvt)`, and the resulting per-listener and
-   pool-wide byte counts at `N = 1, 2, 4, 8`. The numbers come from the headers, not from a mirror
-   of them.
+1. _Static_ - each create site and each send site of `lst->queue` in `server.c`, with the worker
+   count branch of each. It also lists each read of `lst->queue`.
+2. _Size_ - `probe.c` includes the real `common.h` and `protocore_config.h`. It reports
+   `MAX_LISTENERS`, `EVT_QUEUE_DEPTH`, `sizeof(TcpEvt)`, `sizeof(Listener)` and `sizeof(listener_pool)`
+   at `N = 1, 2, 4, 8`. The numbers come from the headers, and not from a copy of them.
 
 **Run**
 
@@ -30,13 +27,14 @@ every multi-worker build.
 bash tools/dev_env/listener_queue/run.sh
 ```
 
-from the repo root. It builds only `probe.c`, not the library.
+Run it from the repo root. It builds `probe.c` and the MMgr sources, and does not build the library. The outputs
+go to `build/listener_queue/`.
 
-**Reading the result.** If the only `lst->queue` send is under `N==1`, then `listener_queue` takes
-the `== 1` guard, and the creation in `listener_add` / `listener_add_dynamic` belongs under the same
-guard - otherwise every multi-worker build carries the pool-wide byte count the probe prints as dead
-BSS. If a send appears under `N>1`, `listener_queue` stays unguarded.
+**The result to expect.** Each create site and each send site of `lst->queue` is under `N==1`. At
+`N = 1`, `sizeof(Listener)` holds the queue storage. At each `N > 1`, it does not hold it, and the
+probe writes `listener queues GUARDED OUT`. A create site or a send site under `N>1`, or outside each
+guard, breaks the rule.
 
-**Not measured here.** Whether the drain itself should invert into transport as a callback-taking
-`drain` was already rejected: session owns dispatch, and inverting it adds an indirect call per
-event. This experiment only decides the guard.
+**Out of scope.** The drain stays in `session.c`, because the session layer owns the dispatch. An inverse
+drain in the transport layer, as a function that takes a callback, adds one indirect call for each event.
+This probe checks only the guard.

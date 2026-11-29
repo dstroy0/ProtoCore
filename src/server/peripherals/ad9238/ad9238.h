@@ -23,7 +23,7 @@
  * **Confidence note.** The instruction-word framing, the transfer-register mechanism and every
  * register address in @ref Ad9238Reg are transcribed from AN-877 Rev. A, which defines the map
  * this whole ADI ADC generation shares. AN-877 says which registers exist and where; it does not
- * say which of them a given part implements, so **confirm every address and bit position against
+ * say which of them a given part implements. Thus **confirm every address and bit position against
  * your part's datasheet revision before writing to real silicon** - per this project's
  * hardware-verification policy (docs/KNOWN_LIMITATIONS.md), nothing here has been validated
  * against a physical AD9238 yet.
@@ -44,9 +44,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /**
  * @brief SPI register addresses (13-bit address field), from AN-877 "CHIP PROGRAMMING".
@@ -93,8 +92,8 @@ typedef struct
 {
     embed_bool read;   ///< true for a read transaction, false for a write
     uint16_t reg_addr; ///< 13-bit register address (Ad9238Reg or a raw value)
-    uint8_t nbytes;    ///< number of data bytes to follow (1-4; encoded as W1:W0 = nbytes-1, so 4 means "streaming" ...
-    uint8_t *out2;     ///< receives the 2-byte instruction word
+    uint8_t nbytes; ///< number of data bytes to follow (1-4; encoded as W1:W0 = nbytes-1. Thus 4 means "streaming" ...
+    uint8_t *out2;  ///< receives the 2-byte instruction word
 } Ad9238BuildInstructionArgs;
 
 /** @brief What build_write takes: reg_addr, value, out, cap. */
@@ -133,7 +132,7 @@ typedef struct
  *   Ad9238.build_instruction_args.nbytes = ...;
  *   Ad9238.build_instruction_args.out2 = ...;
  *   Ad9238.build_instruction(work);
- *   // Ad9238.ok is what the call reports
+ *   // Result: Ad9238.ok
  * @endcode
  *
  * @var Ad9238Vars::build_instruction_args
@@ -157,9 +156,8 @@ typedef struct
  * @var Ad9238Ns::build_transfer
  *                                build the "device update" transfer transaction (write 0x01 to ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -183,17 +181,17 @@ typedef struct
     void (*const build_transfer)(const uint8_t *work);
 } Ad9238Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Ad9238V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Ad9238V, or a region of the borrow at a fixed offset.
 void protocore_ad9238_build_instruction(const uint8_t *work);
 void protocore_ad9238_build_write(const uint8_t *work);
 void protocore_ad9238_build_read(const uint8_t *work);
 void protocore_ad9238_build_transfer(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Ad9238.build_instruction(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Ad9238.build_instruction(work)` resolves to a
+// named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const Ad9238Ns Ad9238 __attribute__((unused)) = {
     .build_instruction = protocore_ad9238_build_instruction,
     .build_write = protocore_ad9238_build_write,

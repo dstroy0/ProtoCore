@@ -5,16 +5,16 @@
 //
 // The load-bearing case is test_statusword_mask_value_table. IEC 61800-7-201 decodes the drive's
 // power state from the Statusword with a mask/value table whose rows deliberately overlap: Quick
-// Stop Active (x00x 0111) and Operation Enabled (x01x 0111) differ only in bit 5, so the row must
+// Stop Active (x00x 0111) and Operation Enabled (x01x 0111) differ only in bit 5. Thus the row must
 // be matched under mask 0x6F. Widen the mask to 0x4F and a drive that has already quick-stopped
 // reads as running - the failure mode that moves an axis nobody asked to move. Every row below is
-// written out as the standard's bit pattern with its don't-care bits both cleared and set, so a
+// written out as the standard's bit pattern with its don't-care bits both cleared and set. Thus a
 // wrong mask cannot pass on the canonical value alone.
 
 #include "services/fieldbus/canopen/canopen.h"
 #include "services/fieldbus/cia402/cia402.h"
 #include "shared/can/can.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -49,7 +49,7 @@ void test_object_dictionary_indices(void)
     TEST_ASSERT_EQUAL_HEX16(0x60FFu, CIA402_OD_TARGET_VELOCITY);
     TEST_ASSERT_EQUAL_HEX16(0x6502u, CIA402_OD_SUPPORTED_MODES);
 
-    // Modes of Operation values; 5 is not assigned, so the run is not contiguous.
+    // Modes of Operation values; 5 is not assigned. Thus the run is not contiguous.
     TEST_ASSERT_EQUAL_INT(1, CIA402_MODE_PROFILE_POSITION);
     TEST_ASSERT_EQUAL_INT(2, CIA402_MODE_VELOCITY);
     TEST_ASSERT_EQUAL_INT(3, CIA402_MODE_PROFILE_VELOCITY);
@@ -113,7 +113,7 @@ void test_statusword_mask_value_table(void)
 }
 
 // Bit 5 alone separates a running drive from one that has quick-stopped. Both carry the low nibble
-// 0111, so only the 0x6F mask tells them apart.
+// 0111. Thus only the 0x6F mask tells them apart.
 void test_bit_five_separates_quick_stop_from_operation_enabled(void)
 {
     Cia402V.state_args.statusword = 0x0027u;
@@ -131,7 +131,7 @@ void test_bit_five_separates_quick_stop_from_operation_enabled(void)
     TEST_ASSERT_EQUAL_INT(CIA402_STATE_QUICK_STOP_ACTIVE, Cia402V.value);
 }
 
-// A Statusword matching no row is reported as unknown rather than guessed at.
+// A Statusword matching no row is reported as unknown and not guessed at.
 void test_unmatched_statusword_is_unknown(void)
 {
     Cia402V.state_args.statusword = 0x0041u;
@@ -352,7 +352,7 @@ void test_sdo_setters_target_the_right_objects(void)
 static CanFrame upload_response(uint8_t node, uint16_t index, const uint8_t *value, uint8_t n)
 {
     CanFrame f;
-    memset(&f, 0, sizeof(f));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
     f.id = 0x580u + node;
     f.extended = EMBED_FALSE;
     f.rtr = EMBED_FALSE;
@@ -361,7 +361,7 @@ static CanFrame upload_response(uint8_t node, uint16_t index, const uint8_t *val
     f.data[1] = (uint8_t)index;
     f.data[2] = (uint8_t)(index >> 8);
     f.data[3] = 0;
-    memcpy(f.data + 4, value, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f.data + 4), .src = (value), .bytes = (n));
     return f;
 }
 
@@ -479,7 +479,7 @@ void test_sdo_get_i32_is_signed(void)
 void test_pdo_pack_and_unpack_round_trip(void)
 {
     uint8_t buf[8];
-    memset(buf, 0xEE, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
     Cia402V.pack_command_args.buf = buf;
     Cia402V.pack_command_args.cap = sizeof(buf);
     Cia402V.pack_command_args.controlword = 0x000Fu;

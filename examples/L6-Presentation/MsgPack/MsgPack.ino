@@ -10,14 +10,14 @@
  * application/msgpack (via the binary-safe chunked writer). POST /decode runs the
  * other direction: it parses a posted MessagePack map with the cursor decoder
  * (MsgPack.peek / MsgPack.get_*, no heap, pointing into the request buffer) and
- * echoes the parsed integer fields as text. MessagePack is a widely-supported
+ * echoes the parsed integer fields as text. MessagePack is a widely supported
  * compact binary format - the same idea as the CBOR example, in the format your
  * stack may prefer.
  *
  * NOTE: enable it for the whole build (a .ino #define does not reach the
  * separately compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_MSGPACK=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  *
  * Try: curl -s http://<ip>/telemetry.msgpack | xxd
  *      printf '\x81\xa3led\x01' | curl -s --data-binary @- http://<ip>/decode
@@ -26,6 +26,8 @@
 #define PROTOCORE_ENABLE_MSGPACK 1
 
 #include "protocore.h"
+#include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_scribo.h" // verba: the counted key, the value, and the terminator of each line
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/codec/msgpack/msgpack.h"
 
@@ -53,7 +55,7 @@ static size_t protocore_msgpack_source(uint8_t *out, size_t cap, void *vctx)
     {
         n = cap;
     }
-    memcpy(out, c->buf + c->off, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (c->buf + c->off), .bytes = (n));
     c->off += n;
     return n;
 }
@@ -83,8 +85,14 @@ static void on_decode(uint8_t id, HttpReq *req)
         {
             break;
         }
-        o += snprintf(out + o, sizeof(out) - o, "%.*s=%lld\n", (int)klen, key, (long long)val);
+        // The key has a length and no terminator. Thus it goes in as a counted run.
+        o = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = sizeof(out), .at = o, .text = key,
+                       .text_len = klen);
+        o = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = sizeof(out), .at = o, .ch = '=');
+        o = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = sizeof(out), .at = o, .sval = val);
+        o = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = sizeof(out), .at = o, .ch = '\n');
     }
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = sizeof(out), .at = o);
     if (r.err)
     {
         send_text(id, 400, "text/plain", "malformed MessagePack");

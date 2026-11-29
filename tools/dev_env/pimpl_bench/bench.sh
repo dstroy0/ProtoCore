@@ -2,7 +2,7 @@
 # What the opaque cross-TU accessor costs in time, across the flag matrix.
 #
 # sweep.sh says whether the call survives; this says what it is worth. Same ring accessors, reached
-# the two ways, timed. Minimum over trials, so the number is the run least disturbed by scheduling.
+# the two ways, timed. Minimum over trials. Thus the number is the run least disturbed by scheduling.
 #
 # The absolute nanoseconds are x86-64 host figures and are NOT a device claim. The RATIO is the
 # decision-relevant part: it is what the encapsulation costs where LTO is unavailable.

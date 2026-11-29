@@ -12,23 +12,22 @@ EMBED_BEGIN_DECLS
  * @file extension.h
  * @brief RFC 8308 extension negotiation.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
 // PROTOCORE_EXTENSION_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /**
  * @brief Bytes an indicator name takes in a kex_algorithms list, with its separating comma.
  *
- * Both indicator names are the same length, so one bound covers either role.
+ * Both indicator names are the same length. Thus one bound covers either role.
  */
 #define SSH_EXT_INFO_INDICATOR_MAX sizeof(",ext-info-s")
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     const char *(*info_indicator)(const uint8_t *, embed_bool);
@@ -38,14 +37,14 @@ PROTOCORE_NS_LAYOUT(ExtensionNs, info_indicator, build);
 
 /**
  * @brief The RFC 8308 sec 2.2 indicator name belonging to a role. .
- * @param work PROTOCORE_EXTENSION_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EXTENSION_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param client_role True for the client's indicator, false for the server's
  * @return The const char *.
  */
 const char *protocore_extension_info_indicator(const uint8_t *work, embed_bool client_role);
 /**
  * @brief Build SSH_MSG_EXT_INFO advertising server-sig-algs (RFC 8308). .
- * @param work PROTOCORE_EXTENSION_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EXTENSION_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param len Len
  * @param cap Cap

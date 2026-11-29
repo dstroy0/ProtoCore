@@ -1,38 +1,38 @@
-# TlsResumption - cheap repeat handshakes via session tickets
+# TlsResumption - repeat handshakes from a session ticket
 
 **Layer:** L4 Transport · **Build flags:** `PROTOCORE_ENABLE_TLS`, `PROTOCORE_ENABLE_TLS_RESUMPTION`, `PROTOCORE_ENABLE_TLS_RPK`
 
 ## What this example teaches
 
-This is the [HTTPS server](../HTTPS) with one addition: RFC 5077 session
-tickets. A returning client completes an **abbreviated** handshake - no
-certificate exchange, no full ECDHE/RSA key agreement - which is dramatically
-cheaper on a constrained device. The handler code is identical; resumption is a
-transport-layer optimization toggled by a build flag.
+This is the [HTTPS server](../HTTPS) with the session ticket of TLS 1.3 (RFC 8446 §4.6.1). After a full
+handshake, the server sends one NewSessionTicket. A client that comes back offers that ticket. The handshake
+then runs from the PSK of the ticket and a new X25519 exchange (the `psk_dhe_ke` mode of RFC 8446 §4.2.9).
+That handshake sends no Certificate and no CertificateVerify, and thus the server makes no Ed25519
+signature. The handler code does not change, because resumption is a property of the transport and a build
+flag turns it on.
 
-**Why it stays deterministic.** Resumption here is _stateless_: the session is
-serialized into a ticket and handed to the client, sealed with a server-held key.
-The server stores nothing per session, so the zero-heap guarantee holds no matter
-how many clients resume:
+**Why it stays deterministic.** Each ticket is stateless. AES-256-GCM encrypts the PSK of the session into the
+ticket with a key that the server holds, and the server holds nothing for each session. The two ticket keys
+and 16 fresh bytes for each connection come from the secure pool, and the build knows their size. Thus the
+guarantee of no heap holds for each number of clients.
 
-```cpp
-int32_t r = server.begin_tls(443, CERT_PEM, sizeof(CERT_PEM), KEY_PEM, sizeof(KEY_PEM));
-// session tickets are issued/accepted automatically because the flag is built in
-```
+**Key rotation.** One key makes the seal of each ticket in one period of `PROTOCORE_TLS_TICKET_LIFETIME_S`
+(86400 seconds). The next key then makes the seal, and the key before it still opens each ticket of its
+period. A ticket that no key opens, or that is older than its lifetime, gives a full handshake. A binder that
+does not verify ends the handshake with `decrypt_error` (RFC 8446 §6.2).
 
-**Verifying it works.** OpenSSL's `-reconnect` makes several connections reusing
-the session; look for `Reused` on the later ones:
+**Check that it works.** OpenSSL 3.2 or later accepts the raw public key of the server. Keep the session of
+the first connection, and offer it on the second:
 
 ```sh
-openssl s_client -connect <ip>:443 -tls1_2 -reconnect
+openssl s_client -connect <ip>:443 -tls1_3 -enable_server_rpk -sess_out session.pem
+openssl s_client -connect <ip>:443 -tls1_3 -enable_server_rpk -sess_in session.pem
 ```
 
-**Build dependency.** `PROTOCORE_ENABLE_TLS_RESUMPTION` requires `PROTOCORE_ENABLE_TLS`
-(enforced by a compile-time `#error`), and the platform's mbedTLS build must
-provide the session-ticket support; pass both flags to the library build.
+The second connection shows `Reused, TLSv1.3`.
 
-> Demo cert/key as in [HTTPS](../HTTPS) - public, demo-only. The PEM blocks
-> are elided below; see the `.ino`.
+**The example key.** The key pair in the sketch is the public test key of RFC 8032 §7.1, TEST 1. Each person
+can read it. Never use it in production. Make your own key, and keep the seed secret.
 
 ## Build and run
 
@@ -44,12 +44,41 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 
 ## Annotated source
 
-The complete sketch ([TlsResumption.ino](TlsResumption.ino)). The demo PEM
-cert/key are elided here (see the `.ino`); the C++ is verbatim with comments.
+The complete sketch ([`TlsResumption.ino`](TlsResumption.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file TlsResumption.ino
+ * @brief HTTPS with TLS 1.3 session resumption (RFC 8446 sec 2.2, PROTOCORE_ENABLE_TLS_RESUMPTION).
+ *
+ * This is the HTTPS example with the session ticket of TLS 1.3. After a full handshake, the server
+ * sends one NewSessionTicket (RFC 8446 sec 4.6.1). A client that comes back offers the ticket, and
+ * the handshake then runs from the PSK of the ticket and a new X25519 exchange (psk_dhe_ke). That
+ * handshake sends no Certificate and no CertificateVerify, and thus the server makes no Ed25519
+ * signature.
+ *
+ * Each ticket is stateless. AES-256-GCM encrypts the PSK of the session into the ticket with a key
+ * that the server holds, and the server holds nothing for each session. The key changes once in each
+ * PROTOCORE_TLS_TICKET_LIFETIME_S, and the key before it still opens each ticket of its period.
+ * There is no call to make: the build flag turns resumption on.
+ *
+ * NOTE: the library sources must also see the compile flag of an optional service. Thus for
+ * PlatformIO, turn it on for the whole build, for example:
+ *     build_flags = -DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RESUMPTION=1 -DPROTOCORE_ENABLE_TLS_RPK=1
+ * (Arduino IDE: the build_opt.h beside this sketch already sets them, and thus it builds as it is.)
+ *
+ * Flash, open Serial at 115200 for the IP, then keep the session of the first connection and offer
+ * it on the second. OpenSSL 3.2 or later accepts the raw public key of the server:
+ *   openssl s_client -connect <ip>:443 -tls1_3 -enable_server_rpk -sess_out session.pem
+ *   openssl s_client -connect <ip>:443 -tls1_3 -enable_server_rpk -sess_in session.pem
+ * The second connection shows "Reused, TLSv1.3".
+ *
+ * WARNING: the key pair below is the public test key of RFC 8032 sec 7.1, TEST 1. Each person can read
+ * it. NEVER use it in production. Make your own key, and keep the seed secret.
+ */
 
 #define PROTOCORE_ENABLE_TLS 1
 #define PROTOCORE_ENABLE_TLS_RESUMPTION 1
@@ -61,17 +90,23 @@ cert/key are elided here (see the `.ino`); the C++ is verbatim with comments.
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-// Test-only self-signed ECDSA (P-256) server certificate + key. DEMO ONLY.
-static const char CERT_PEM[] = R"PEM(-----BEGIN CERTIFICATE-----
-... self-signed demo certificate (full PEM in the .ino) ...
------END CERTIFICATE-----
-)PEM";
-static const char KEY_PEM[] = R"PEM(-----BEGIN EC PRIVATE KEY-----
-... demo private key - PUBLIC, never use in production (full PEM in the .ino) ...
------END EC PRIVATE KEY-----
-)PEM";
+// The Ed25519 public key (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
+static const uint8_t SERVER_PUBLIC_KEY[32] = {
+    0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe, 0xd3, 0xc9, 0x64, 0x07, 0x3a,
+    0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6, 0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a,
+};
 
-PC server;
+// The 32-byte seed that matches it (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
+static const uint8_t SERVER_SEED[32] = {
+    0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
+    0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
+};
+
+void handle_root(uint8_t slot_id, HttpReq *req)
+{
+    (void)req;
+    send_text(slot_id, 200, "text/plain", "hello over TLS 1.3 with session resumption\n");
+}
 
 void setup()
 {
@@ -87,26 +122,24 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/", HttpMethod::HTTP_GET,
-              [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "hello over resumable TLS\n"); });
+    on_http("/", HTTP_GET, handle_root);
 
-    // Same begin_tls() as plain HTTPS; tickets are issued/accepted automatically
-    // because PROTOCORE_ENABLE_TLS_RESUMPTION is compiled in.
-    int32_t r =
-        server.begin_tls(443, (const uint8_t *)CERT_PEM, sizeof(CERT_PEM), (const uint8_t *)KEY_PEM, sizeof(KEY_PEM));
-    if (r < 0)
+    // Give the key pair to the TLS engine, and listen on 443. The engine issues and accepts the tickets.
+    int32_t result =
+        begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), NULL);
+    if (result < 0)
     {
-        Serial.printf("begin_tls() failed (%d)\n", (int)r);
+        Serial.printf("begin_tls() failed (error %d) - check the key and the seed\n", result);
         return;
     }
-    Serial.println("HTTPS + session resumption on :443  (openssl s_client -reconnect to see 'Reused')");
+    Serial.println("HTTPS with session resumption on port 443");
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

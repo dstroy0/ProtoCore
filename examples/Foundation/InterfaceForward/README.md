@@ -5,9 +5,9 @@
 
 ## What this example teaches
 
-The whole v5 ingest pipeline, end to end. A frame arriving on one interface is
-**forwarded** to another, so the device bridges / routes between its interfaces
-instead of only terminating traffic:
+The whole input pipeline, from end to end. A frame that arrives on one interface goes **forward** to
+another. Thus the device is a bridge or a router between its interfaces, and is not only an end point for
+traffic:
 
 ```
 interface A --DMA RX--> callback --post--> FORWARD lane --> protocore_forward_ingress()
@@ -21,8 +21,8 @@ Three pieces snap together, each already its own feature:
 
 - **[DMA](../../Peripherals/DmaIngest/README.md)** moves the bytes off interface A into a static
   buffer and fires a completion.
-- The **[FORWARD lane](../PreemptLanes/README.md)** (an internal, high-priority
-  preempting lane) carries the frame off the interrupt to a task.
+- The **[FORWARD lane](../PreemptLanes/README.md)** (an internal lane with a high
+  priority, which can preempt) carries the frame off the interrupt to a task.
 - The **forwarding plane** (`services/forward`) applies the rules and sends the frame
   out interface B.
 
@@ -38,21 +38,21 @@ protocore_forward_add_rule(IF_A, IF_B, protocore_fwd_action::PROTOCORE_FWD_ALLOW
 protocore_forward_ingress(IF_A, bytes, len); // -> forwards to every allowed destination
 ```
 
-- **Default-deny**: a `(src, dst)` pair forwards only with an ALLOW rule and no DENY
-  (a DENY always wins). A frame is never reflected to its source interface.
-- **Multi-destination**: add several ALLOW rules for one source to fan a frame out
+- **Deny by default**: a `(src, dst)` pair forwards only with an ALLOW rule and no DENY (a DENY always
+  wins). The plane never sends a frame back to its source interface.
+- **More than one destination**: add several ALLOW rules for one source, to send a frame to each of them
   (a hub / bridge).
-- **Rate cap**: the fourth argument caps an ALLOW rule at N frames/second; excess is
-  dropped, not blocked.
-- **Fail-closed**: a full destination (send returns false) or an exceeded cap drops
-  and is counted (`protocore_forward_get_stats()`), never blocks.
+- **Rate cap**: the fourth argument puts a cap of N frames/second on an ALLOW rule. The plane drops each
+  frame above the cap, and does not block.
+- **It fails closed**: the plane drops the frame and counts it (`protocore_forward_get_stats()`) when the
+  destination is full (send returns false), or when the cap is full. It never blocks.
 
 ### Ingress ACL
 
-Before any forwarding rule runs, an optional **access-control list** filters frames by
-content. Each entry matches on the source interface (or `PROTOCORE_FWD_IF_ANY`) and a byte
-pattern under a mask; entries are evaluated in add order, **first match wins**, and a
-frame matching none takes the ACL default (permit by default, so the ACL is opt-in):
+Before each forward rule runs, an optional **access control list** filters frames by content. Each entry
+matches on the source interface (or `PROTOCORE_FWD_IF_ANY`) and a byte pattern under a mask. The plane
+checks the entries in the order that you add them, and **the first match wins**. A frame that matches no
+entry gets the ACL default. That default is to permit, and thus the ACL is off until you use it:
 
 ```cpp
 // drop frames whose first byte is 0xFF, on interface A, before forwarding:
@@ -64,21 +64,21 @@ protocore_forward_acl_set_default(protocore_fwd_action::PROTOCORE_FWD_DENY);
 protocore_forward_acl_add(IF_A, 0, allowed_hdr, hdr_mask, 2, protocore_fwd_action::PROTOCORE_FWD_ALLOW);
 ```
 
-This sketch drops every 5th frame (a `0xFF` marker) at the ACL; watch `acl_denied`
-climb in the serial stats while `forwarded` counts the rest.
+This sketch drops every 5th frame (a `0xFF` marker) at the ACL; `acl_denied` goes up in
+the serial statistics, and `forwarded` counts the other frames.
 
 Storage is static (zero heap): `PROTOCORE_FWD_MAX_RULES` rules, `PROTOCORE_FWD_MAX_ACL` ACL
-entries and `PROTOCORE_FWD_MAX_ROUTES` routes. The interfaces are not sized here - an
-interface is a physical thing, so L1 owns the registry and the forwarding plane
-reads it.
+entries and `PROTOCORE_FWD_MAX_ROUTES` routes. This code does not set the number of
+interfaces. An interface is a physical thing, and thus L1 owns the registry, and the forward plane reads
+it.
 
-Here interface A is a DMA channel fed by the simulator (no wire needed) and interface
-B's egress just counts the bytes; a real build sends B out Wi-Fi / Ethernet / a bus or
-another DMA channel.
+Here interface A is a DMA channel that gets its data from the simulator (it needs no wire). The egress of
+interface B only counts the bytes. A real build sends B out of Wi-Fi / Ethernet / a bus, or another DMA
+channel.
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

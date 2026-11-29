@@ -1,12 +1,12 @@
 # Tool inventory
 
-Every script under `tools/`, indexed by what you need done rather than by what it is called. Half
-of these have names that do not say what they do, which is how the same tool gets written twice.
+Every script under `tools/`, indexed by what you need done and not by what it is called. Half
+of these have names that do not tell what they do. Thus the same tool gets written two times.
 
-**Run them through the harness.** `tools/harness.py` is the one entry point for this tree, the way
+**Run them through the harness.** `tools/harness.py` is the single entry point for this tree, as
 `test/harness.py` is for `test/`: `harness.py list` is this inventory on the console, and
 `harness.py list <group>` prints the hint that says what a first run of that tool gets wrong. Every
-tool stays runnable by path; the harness is what makes it findable.
+tool stays runnable by path; the harness lets a reader find it.
 
 ```
 tools/harness.py help          every command's help in one call
@@ -14,7 +14,7 @@ tools/harness.py list          every tool, grouped by what it does
 tools/harness.py list --all    every file under tools/, by directory
 ```
 
-**The tables below are derived from code, not from docstrings.** `harness.py doc gen` writes them
+**The tables below come from code, and not from docstrings.** `harness.py doc gen` writes them
 from each file's own flag surface, the write primitives it contains and the external commands it
 invokes. A docstring is a claim; treat one that disagrees with these tables as the thing that is
 wrong. `harness.py doc gen --check` fails when they are stale.
@@ -29,9 +29,9 @@ main. A tool added without a table row reds the PR that added it.
 not count.
 
 `Flags` = flags the file itself reads (an `add_argument`, or a comparison against `argv`), never
-flags it hands to something else. `Shells out to` = commands named at a command position, held in
-a variable, or listed in a `for`. A command reached only as an argument to a shell function is not
-found by any of those, so the column is a floor, not a ceiling.
+flags it gives to another tool. `Shells out to` = commands named at a command position, kept in
+a variable, or listed in a `for`. None of those find a command that is only an argument to a shell
+function. Thus the column is a floor, and not a ceiling.
 
 ## I need to...
 
@@ -70,7 +70,7 @@ found by any of those, so the column is a floor, not a ceiling.
 | raise a ratcheted guard's floor                  | `tools/harness.py ci baseline <guard>`                             |
 | regenerate every doc region                      | `tools/harness.py ci gen` (`--check` is what CI gates on)          |
 | format the whole tree                            | `tools/harness.py ci fmt` (`--check` to report only)               |
-| see uncovered branches per file                  | `tools/harness.py ci cov map --cov <report>`                       |
+| see the branches with no coverage, per file      | `tools/harness.py ci cov map --cov <report>`                       |
 | plan coverage work that will not collide         | `tools/harness.py ci cov plan`                                     |
 | run coverage over a few envs                     | `tools/harness.py ci cov run --env ...`                            |
 | rebuild the coverage baseline from scratch       | `tools/harness.py ci cov base`                                     |
@@ -107,7 +107,7 @@ The entry point, the root finder, and the two measurements that belong to no fam
 
 ## ci_tooling
 
-One entry point for CI: `harness.py ci` hands off to it unread, so `harness.py ci help` is its whole surface.
+One entry point for CI: `harness.py ci` passes the arguments to it as they are. Thus `harness.py ci help` is its whole surface.
 
 | Script  | W | Flags     | Shells out to                         |
 | ------- | - | --------- | ------------------------------------- |
@@ -162,7 +162,7 @@ One entry point for CI: `harness.py ci` hands off to it unread, so `harness.py c
 | `gen_readme_sections.py`    |   | `--check`                          |               |
 | `gen_tools_inventory.py`    |   | `--check`                          |               |
 
-Every one takes `--check` to assert the tracked file already matches, which is how CI detects drift. Reachable as `harness.py ci gen <name>`.
+Every one takes `--check` to assert that the tracked file already matches. CI uses that to detect drift. Reachable as `harness.py ci gen <name>`.
 
 ## coverage/
 
@@ -289,7 +289,7 @@ Every one takes `--check` to assert the tracked file already matches, which is h
 | `post-commit`         |   |       | bash, git                                           |
 | `pre-commit`          | W |       | clang-format, git, npx, python, python3, sed, shfmt |
 
-Installed by pointing git at the directory (`harness.py hooks install`), never by copying into .git/hooks, so what runs is what is tracked.
+Installed when git points at the directory (`harness.py hooks install`), and never as a copy into .git/hooks. Thus the hooks that run are the tracked ones.
 
 ## psram/
 

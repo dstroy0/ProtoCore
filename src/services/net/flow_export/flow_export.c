@@ -18,7 +18,7 @@
 #if PROTOCORE_ENABLE_FLOW_EXPORT
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "services/net/flow_export/flow_export.h"
 
 #include "endian/endian.h"
@@ -54,7 +54,7 @@ struct FlowExportStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define FLOW_EXPORT_OFF_CTX 0u
 static_assert(FLOW_EXPORT_OFF_CTX + sizeof(struct FlowExportStorage) <= PROTOCORE_FLOW_EXPORT_BORROW,
@@ -77,12 +77,17 @@ typedef struct
 } FlowExportOwnCtx;
 static FlowExportOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(flow_export_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FLOW_EXPORT_BORROW));
+LocusCarcerum(flow_export_span_site, MMGR_MINIMUM_SECURITY(flow_export_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_flow_export_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_FLOW_EXPORT_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&flow_export_span_site.flow_export_span_cells,
+                                                             PROTOCORE_FLOW_EXPORT_BORROW);
     }
     return s_own.span;
 }
@@ -391,8 +396,8 @@ void protocore_flow_export_data_set_end(uint8_t *work)
 
 // RFC 3954 sec 5.1 Count: "the sum of Options FlowSet records, Template FlowSet records, and Data
 // FlowSet records". RFC 7011 sec 3.1 Length: "Total length of the IPFIX Message, measured in
-// octets, including Message Header and Set(s)", a 16-bit field, so a longer message fails closed
-// rather than reporting a truncated length.
+// octets, including Message Header and Set(s)", a 16-bit field. Thus a longer message fails closed
+// and not reporting a truncated length.
 void protocore_flow_export_message_finish(uint8_t *work)
 {
     FlowExportV.ok = EMBED_FALSE;
@@ -422,7 +427,7 @@ void protocore_flow_export_message_finish(uint8_t *work)
     FlowExportV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 FlowExportVars FlowExportV;
 

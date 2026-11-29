@@ -8,11 +8,11 @@
  *
  * Two pure decisions a network manager needs on a memory-constrained, sometimes-headless device:
  *
- *  - `protocore_netadapt_window()` - size the TCP receive window / RX buffer from the free heap, so a device
+ *  - `protocore_netadapt_window()` - size the TCP receive window / RX buffer from the free heap. Thus a device
  *    with RAM to spare uses a bigger window for throughput while a low-memory one shrinks to stay alive.
  *    Keeps a reserve untouched and clamps to a sane [min, max].
  *
- *  - `protocore_netadapt_dhcp_fallback()` - decide when to stop waiting on DHCP and configure a static IP, so
+ *  - `protocore_netadapt_dhcp_fallback()` - decide when to stop waiting on DHCP and configure a static IP. Thus
  *    a node on a network with no DHCP server still comes up. Triggers once the elapsed wait exceeds the
  *    timeout or the retry budget is spent.
  *
@@ -28,9 +28,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief What window takes: free_heap, reserve, min_win, max_win. */
 typedef struct
@@ -62,7 +61,7 @@ typedef struct
  *   Netadapt.window_args.min_win = ...;
  *   Netadapt.window_args.max_win = ...;
  *   Netadapt.window(work);
- *   // Netadapt.u32 is what the call reports
+ *   // Result: Netadapt.u32
  * @endcode
  *
  * @var NetadaptVars::window_args
@@ -78,9 +77,8 @@ typedef struct
  * @var NetadaptNs::dhcp_fallback
  *                                 should we stop waiting on DHCP and switch to the configured static ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -100,15 +98,15 @@ typedef struct
     void (*const dhcp_fallback)(const uint8_t *work);
 } NetadaptNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in NetadaptV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in NetadaptV, or a region of the borrow at a fixed offset.
 void protocore_netadapt_window(const uint8_t *work);
 void protocore_netadapt_dhcp_fallback(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Netadapt.window(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Netadapt.window(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const NetadaptNs Netadapt __attribute__((unused)) = {
     .window = protocore_netadapt_window,
     .dhcp_fallback = protocore_netadapt_dhcp_fallback,

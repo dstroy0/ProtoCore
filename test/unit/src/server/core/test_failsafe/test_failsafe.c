@@ -3,7 +3,7 @@
 //
 // Host tests for the lifeline watchdog (server/core/failsafe.h).
 //
-// No standard governs a software watchdog, so every expectation here is either arithmetic derived
+// No standard governs a software watchdog. Thus every expectation here is either arithmetic derived
 // from the module's own published definition of overdue - "the unsigned delta now - last_feed is
 // correct across a millis() rollover" - with the derivation written beside it, or a property that
 // must hold whatever the implementation: one bit per lifeline, one callback per stuck episode, a
@@ -16,7 +16,9 @@
 // emergency stop on a machine that was running correctly.
 
 #include "server/core/failsafe/failsafe.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -85,7 +87,7 @@ static void install(protocore_failsafe_cb cb)
     Failsafe.on_breach(protocore_failsafe_span());
 }
 
-// overdue is (uint32_t)(now - last_feed) > deadline, so the gap is the modular difference.
+// overdue is (uint32_t)(now - last_feed) > deadline. Thus the gap is the modular difference.
 //
 //   last_feed = 0xFFFFFFF6 (2^32 - 10), now = 10
 //   now - last_feed = 10 - (2^32 - 10) = 20  (mod 2^32)
@@ -104,7 +106,7 @@ void test_overdue_is_a_wrap_safe_unsigned_delta(void)
     TEST_ASSERT_FALSE(protocore_lifeline_overdue(1000u, 1000u, 0u)); // fed this instant
 }
 
-// A lifeline is armed as if it had just checked in, so registering one during boot does not fire
+// A lifeline is armed as if it had just checked in. Thus registering one during boot does not fire
 // the moment the first check runs.
 void test_a_lifeline_starts_fed(void)
 {
@@ -123,7 +125,7 @@ void test_a_feed_moves_the_deadline(void)
     TEST_ASSERT_EQUAL_HEX32(1u, check(1191u));
 }
 
-// The registry is a fixed table, so the slot past the last one is refused rather than written.
+// The registry is a fixed table. Thus the slot past the last one is refused and not written.
 void test_the_registry_is_bounded(void)
 {
     for (int i = 0; i < PROTOCORE_FAILSAFE_MAX_LIFELINES; i++)
@@ -133,7 +135,7 @@ void test_the_registry_is_bounded(void)
     TEST_ASSERT_EQUAL_INT(-1, add("one too many", 100u, 0u));
 }
 
-// The mask carries one bit per lifeline id, so a caller learns which subsystems wedged rather than
+// The mask carries one bit per lifeline id. Thus a caller learns which subsystems wedged and not
 // only that something did.
 void test_check_reports_one_bit_per_lifeline(void)
 {
@@ -152,7 +154,7 @@ void test_check_reports_one_bit_per_lifeline(void)
 }
 
 // One stuck episode is one alarm: a lifeline that stays wedged keeps its bit set on every check but
-// does not re-fire the callback, so a caller is not driven into its safe state once per tick.
+// does not re-fire the callback. Thus a caller is not driven into its safe state once per tick.
 void test_a_breach_fires_once_per_episode(void)
 {
     install(on_breach);
@@ -167,7 +169,7 @@ void test_a_breach_fires_once_per_episode(void)
     TEST_ASSERT_EQUAL_INT(1, g_fires); // and still one alarm
 }
 
-// A check-in ends the episode, so the next time it wedges it fires again.
+// A check-in ends the episode. Thus the next time it wedges it fires again.
 void test_a_feed_rearms_the_callback(void)
 {
     install(on_breach);
@@ -181,7 +183,7 @@ void test_a_feed_rearms_the_callback(void)
     TEST_ASSERT_EQUAL_INT(2, g_fires);
 }
 
-// A feed names a lifeline by id, and one that names no armed lifeline is refused rather than
+// A feed names a lifeline by id, and one that names no armed lifeline is refused and not
 // silently keeping some other subsystem alive.
 void test_a_feed_names_an_armed_lifeline(void)
 {
@@ -205,10 +207,10 @@ void test_the_report_is_an_rfc8259_object(void)
                              "{\"name\":\"loop\",\"overdue\":true,\"age_ms\":260,\"deadline_ms\":50}"
                              "]}",
                              report(1260u));
-    TEST_ASSERT_EQUAL_INT((int)strlen(g_json), FailsafeV.n);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_json), .cap = MMGR_CARCER_MAX), FailsafeV.n);
 }
 
-// An empty registry still reports a well-formed object, so a panel parses it rather than failing on
+// An empty registry still reports a well-formed object. Thus a panel parses it and not failing on
 // an empty body.
 void test_an_empty_registry_still_reports_an_object(void)
 {
@@ -223,13 +225,13 @@ void test_the_report_stays_inside_its_buffer(void)
         (void)add("a name long enough to overrun a small destination", 100u, 0u);
     }
     char small[32];
-    memset(small, 'x', sizeof(small));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('x'), .bytes = (sizeof(small)));
     FailsafeV.args.now = 500u;
     FailsafeV.out_args.out = small;
     FailsafeV.out_args.cap = sizeof(small);
     Failsafe.json(protocore_failsafe_span());
-    TEST_ASSERT_LESS_THAN_size_t(sizeof(small), strlen(small));
-    TEST_ASSERT_EQUAL_INT((int)strlen(small), FailsafeV.n);
+    TEST_ASSERT_LESS_THAN_size_t(sizeof(small), EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX), FailsafeV.n);
 }
 
 void test_the_report_refuses_null_and_zero_capacity(void)
@@ -250,7 +252,7 @@ void test_the_report_refuses_null_and_zero_capacity(void)
     TEST_ASSERT_EQUAL_CHAR('x', buf[0]);
 }
 
-// A reset disarms every lifeline and drops the callback, so nothing left over from a previous
+// A reset disarms every lifeline and drops the callback. Thus nothing left over from a previous
 // configuration can fire.
 void test_reset_empties_the_registry_and_drops_the_callback(void)
 {

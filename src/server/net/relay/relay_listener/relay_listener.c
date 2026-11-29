@@ -12,10 +12,11 @@
 #if PROTOCORE_ENABLE_RELAY
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "server/net/relay/relay_listener/relay_listener.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/session/session.h"                 // Session.proto->add: the handler registration
 #include "network_drivers/transport/tcp/client/client.h"     // TcpClient: the dialed connection
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the accepted slot
@@ -39,8 +40,10 @@ typedef struct
 typedef struct
 {
     embed_bool active;
+    embed_bool dialing; ///< the name of the origin resolves; each pass asks the dial again
     uint8_t conn_slot;
     int origin_cid;
+    const RelayBind *bind; ///< the origin that the bridge dials
     protocore_relay relay;
 } RelayBridge;
 
@@ -53,17 +56,17 @@ typedef struct
     embed_bool registered;
 } RelayListenerCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define RELAY_LISTENER_OFF_CTX 0u
 static_assert(RELAY_LISTENER_OFF_CTX + sizeof(RelayListenerCtx) <= PROTOCORE_RELAY_LISTENER_BORROW,
               "PROTOCORE_RELAY_LISTENER_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(RELAY_LISTENER_OFF_CTX % _Alignof(RelayListenerCtx) == 0,
               "RELAY_LISTENER_OFF_CTX is not a multiple of alignof(RelayListenerCtx) - RELAY_LISTENER_CTX() would "
               "return a misaligned "
@@ -192,12 +195,47 @@ static void teardown(RelayBridge *br, embed_bool close_inbound)
     }
 }
 
+// The name of the origin resolves, then its connection opens, and the relay starts. While the query is out, the dial
+// reports busy, and the next pass asks again. The bytes of the inbound connection wait in its receive ring.
+static void dial_step(uint8_t *work, RelayBridge *br)
+{
+    DialV.dial.host = br->bind->host;
+    DialV.dial.port = br->bind->port;
+    DialV.dial.timeout_ms = PROTOCORE_RELAY_CONNECT_MS;
+    Dial.open(protocore_tcp_client_span());
+    if (DialV.state == PROTOCORE_DNS_BUSY)
+    {
+        return;
+    }
+    br->dialing = EMBED_FALSE;
+    if (DialV.i32 < 0)
+    {
+        teardown(br, EMBED_TRUE); // the name did not resolve, or no client entry is free
+        return;
+    }
+    // The connection is not up yet, and the bridge starts. The pump steps the connect through the is_closed of b_recv.
+    // A send before the connection is up reads as backpressure, and the pump tries it again. PROTOCORE_RELAY_CONNECT_MS
+    // ends an origin that never answers.
+    br->origin_cid = DialV.i32;
+    protocore_relay_end a = {a_recv, a_send, NULL, br};
+    protocore_relay_end b = {b_recv, b_send, NULL, br};
+    RelayV.init_args.r = &br->relay;
+    RelayV.init_args.client = &a;
+    RelayV.init_args.origin = &b;
+    Relay.init(work);
+}
+
 // Pump the bridge one pass and tear it down if the origin ended or the pump errored.
 static void service(uint8_t *work, uint8_t slot)
 {
     RelayBridge *br = bridge_by_conn(work, slot);
     if (!br)
     {
+        return;
+    }
+    if (br->dialing)
+    {
+        dial_step(work, br);
         return;
     }
     // Drain as much as the buffers allow this pass: keep stepping while a step actually moves bytes,
@@ -233,8 +271,8 @@ static void service(uint8_t *work, uint8_t slot)
 
 static void relay_on_accept(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_relay_listener_span();
 
     ConnPoolV.slot = slot;
@@ -253,39 +291,22 @@ static void relay_on_accept(uint8_t slot)
         ConnPool.close(protocore_conn_pool_span()); // bridge table full
         return;
     }
-    // open() takes a slot and returns; the origin is not up yet. The bridge arms anyway: the pump
-    // steps the connect through b_recv's is_closed, a send before it is up reads as backpressure and
-    // retries, and the slot's own PROTOCORE_RELAY_CONNECT_MS is what ends an origin that never answers.
-    TcpClientV.dial.host = bd->host;
-    TcpClientV.dial.port = bd->port;
-    TcpClientV.dial.timeout_ms = PROTOCORE_RELAY_CONNECT_MS;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    if (cid < 0)
-    {
-        ConnPoolV.slot = slot;
-        ConnPool.close(protocore_conn_pool_span()); // no free client slot
-        return;
-    }
     RelayBridge *br = &RELAY_LISTENER_CTX(work)->bridges[idx];
     br->active = EMBED_TRUE;
+    br->dialing = EMBED_TRUE;
     br->conn_slot = slot;
-    br->origin_cid = cid;
-    protocore_relay_end a = {a_recv, a_send, NULL, br};
-    protocore_relay_end b = {b_recv, b_send, NULL, br};
-    RelayV.init_args.r = &br->relay;
-    RelayV.init_args.client = &a;
-    RelayV.init_args.origin = &b;
-    Relay.init(protocore_relay_listener_span());
+    br->origin_cid = -1;
+    br->bind = bd;
 #if PROTOCORE_ENABLE_RADIO_POWER
     Radio.busy_hold(protocore_radio_power_span()); // hold the radio awake for the life of this bridge
 #endif
+    dial_step(work, br); // a dotted quad opens here, in the accept
 }
 
 static void relay_on_data(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_relay_listener_span();
 
     service(work, slot);
@@ -293,8 +314,8 @@ static void relay_on_data(uint8_t slot)
 
 static void relay_on_poll(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_relay_listener_span();
 
     ConnPoolV.slot = slot;
@@ -308,8 +329,8 @@ static void relay_on_poll(uint8_t slot)
 
 static void relay_on_close(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_relay_listener_span();
 
     RelayBridge *br = bridge_by_conn(work, slot);
@@ -319,7 +340,7 @@ static void relay_on_close(uint8_t slot)
     }
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to. on_abort is
+// Designated. Thus a member's position in the struct does not decide what it binds to. on_abort is
 // unset: a null one falls back to on_close.
 static const ProtoHandler s_relay_handler = {
     .on_accept = relay_on_accept, .on_data = relay_on_data, .on_close = relay_on_close, .on_poll = relay_on_poll};
@@ -334,12 +355,17 @@ typedef struct
 } RelayListenerOwnCtx;
 static RelayListenerOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(relay_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RELAY_LISTENER_BORROW));
+LocusCarcerum(relay_listener_span_site, MMGR_MAXIMUM_SECURITY(relay_listener_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_relay_listener_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_RELAY_LISTENER_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&relay_listener_span_site.relay_listener_span_cells,
+                                                              PROTOCORE_RELAY_LISTENER_BORROW);
     }
     return s_own.span;
 }

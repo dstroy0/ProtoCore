@@ -6,10 +6,10 @@
  * @brief The MII management register set, IEEE 802.3 Clause 22.
  *
  * Clause 22.2.4 fixes registers 0 through 15 for every PHY; 16 through 31 are the vendor's. A
- * management frame carries 16 bits of data, so every register here is 16 bits wide.
+ * management frame carries 16 bits of data. Thus every register here is 16 bits wide.
  *
- * Written as masks and shifts rather than bitfields: the bit order of a C bitfield is
- * implementation-defined, so a struct that matches on one toolchain silently reverses on another.
+ * Written as masks and shifts and not bitfields: the bit order of a C bitfield is
+ * implementation-defined. Thus a struct that matches on one toolchain silently reverses on another.
  */
 
 #ifndef PROTOCORE_IDEMIP_MII_H

@@ -8,7 +8,7 @@
  * The seams in protocore_platform.h answer questions only silicon can answer: the burned-in address,
  * allocator figures, the reset cause, the radio power domain, the stored image's state, the crash
  * image, the CAN controller. On the host those answers come from the table in host_platform.c, and
- * these are the setters that fill it, so a test says what the device would have said and then runs
+ * these are the setters that fill it. Thus a test says what the device would have said and then runs
  * the real module against it.
  */
 

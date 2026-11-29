@@ -523,7 +523,7 @@ void protocore_ip_format(const uint8_t *work)
         char tail[16];
         size_t tn = format_v4(ip->bytes + 12, tail, sizeof(tail));
         // tn == 0 is never true here: tail is a fixed 16 bytes, and the longest possible v4 text
-        // ("255.255.255.255", 15 chars + NUL) always fits, so format_v4 can't fail on this call.
+        // ("255.255.255.255", 15 chars + NUL) always fits. Thus format_v4 can't fail on this call.
         if (tn == 0 || 7 + tn + 1 > cap)
         {
             IpV.n = 0;
@@ -608,32 +608,34 @@ void protocore_ip_classify(const uint8_t *work)
     IpV.scope = classify_of(IpV.args.ip);
 }
 
+// The octets of an address of @p family: 4 for IPv4, 16 for IPv6, and 0 for PROTOCORE_IP_NONE.
+static size_t ip_octets_of(protocore_ip_family family)
+{
+    if (family == PROTOCORE_IP_V4)
+    {
+        return 4u;
+    }
+    return family == PROTOCORE_IP_V6 ? 16u : 0u;
+}
+
+embed_bool protocore_ip_equal_at(const protocore_ip *a, const protocore_ip *b)
+{
+    if (!a || !b || a->family != b->family)
+    {
+        return EMBED_FALSE;
+    }
+    const size_t n = ip_octets_of(a->family);
+    if (n == 0u)
+    {
+        return EMBED_TRUE; // both the same non-address family (PROTOCORE_IP_NONE)
+    }
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = a->bytes, .other = b->bytes, .bytes = n) == 0;
+}
+
 void protocore_ip_equal(const uint8_t *work)
 {
     (void)work;
-    const protocore_ip *a = IpV.args.ip;
-    const protocore_ip *b = IpV.args.b;
-
-    if (!a || !b || a->family != b->family)
-    {
-        IpV.ok = EMBED_FALSE;
-        return;
-    }
-    int n = 0;
-    if (a->family == PROTOCORE_IP_V4)
-    {
-        n = 4;
-    }
-    else if (a->family == PROTOCORE_IP_V6)
-    {
-        n = 16;
-    }
-    if (n == 0)
-    {
-        IpV.ok = EMBED_TRUE;
-        return; // both the same non-address family (PROTOCORE_IP_NONE)
-    }
-    IpV.ok = EMBED_CALL(memor.cmp, MemoriaCfg, .src = a->bytes, .other = b->bytes, .bytes = (size_t)n) == 0;
+    IpV.ok = protocore_ip_equal_at(IpV.args.ip, IpV.args.b);
 }
 
 protocore_ip protocore_ip_from_v4_octets(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
@@ -674,68 +676,57 @@ uint32_t protocore_ip_to_v4_be(const protocore_ip *ip)
     return 0;
 }
 
+// The all-zero address of each family. An unspecified address compares equal to its first octets.
+static const uint8_t ip_unspecified_octets[16] = {0u};
+
+embed_bool protocore_ip_unspecified_at(const protocore_ip *ip)
+{
+    if (!ip || ip->family == PROTOCORE_IP_NONE)
+    {
+        return EMBED_TRUE;
+    }
+    const size_t n = ip->family == PROTOCORE_IP_V4 ? 4u : 16u;
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = ip->bytes, .other = ip_unspecified_octets, .bytes = n) == 0;
+}
+
 void protocore_ip_is_unspecified(const uint8_t *work)
 {
     (void)work;
-    const protocore_ip *ip = IpV.args.ip;
+    IpV.ok = protocore_ip_unspecified_at(IpV.args.ip);
+}
 
-    if (!ip || ip->family == PROTOCORE_IP_NONE)
+embed_bool protocore_ip_prefix_match_at(const protocore_ip *addr, const protocore_ip *net, uint8_t prefix_len)
+{
+    if (!addr || !net || addr->family != net->family)
     {
-        IpV.ok = EMBED_TRUE;
-        return;
+        return EMBED_FALSE;
     }
-    int n = (ip->family == PROTOCORE_IP_V4) ? 4 : 16;
-    for (int i = 0; i < n; i++)
+    const size_t bits = ip_octets_of(addr->family) * 8u;
+    if (bits == 0u || prefix_len > bits)
     {
-        if (ip->bytes[i])
-        {
-            IpV.ok = EMBED_FALSE;
-            return;
-        }
+        return EMBED_FALSE;
     }
-    IpV.ok = EMBED_TRUE;
+    const size_t whole = prefix_len / 8u; // bytes that must match exactly
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = addr->bytes, .other = net->bytes, .bytes = whole) != 0)
+    {
+        return EMBED_FALSE;
+    }
+    const unsigned rem = prefix_len % 8u; // leftover high bits in the next byte
+    if (rem == 0u)
+    {
+        return EMBED_TRUE;
+    }
+    // Explicit cast keeps the high rem bits of the octet, which rem below 8 holds within 8 bits
+    const uint8_t mask = (uint8_t)(0xFFu << (8u - rem));
+    return (embed_bool)((addr->bytes[whole] & mask) == (net->bytes[whole] & mask));
 }
 
 void protocore_ip_prefix_match(const uint8_t *work)
 {
     (void)work;
-    const protocore_ip *addr = IpV.args.ip;
-    const protocore_ip *net = IpV.args.b;
-    const uint8_t prefix_len = IpV.args.prefix_len;
-
-    if (!addr || !net || addr->family != net->family)
-    {
-        IpV.ok = EMBED_FALSE;
-        return;
-    }
-    int bits = (addr->family == PROTOCORE_IP_V4) ? 32 : (addr->family == PROTOCORE_IP_V6 ? 128 : 0);
-    if (bits == 0 || prefix_len > bits)
-    {
-        IpV.ok = EMBED_FALSE;
-        return;
-    }
-    int whole = prefix_len / 8; // bytes that must match exactly
-    for (int i = 0; i < whole; i++)
-    {
-        if (addr->bytes[i] != net->bytes[i])
-        {
-            IpV.ok = EMBED_FALSE;
-            return;
-        }
-    }
-    int rem = prefix_len % 8; // leftover high bits in the next byte
-    if (rem)
-    {
-        uint8_t mask = (uint8_t)(0xFF << (8 - rem));
-        if ((addr->bytes[whole] & mask) != (net->bytes[whole] & mask))
-        {
-            IpV.ok = EMBED_FALSE;
-            return;
-        }
-    }
-    IpV.ok = EMBED_TRUE;
+    IpV.ok = protocore_ip_prefix_match_at(IpV.args.ip, IpV.args.b, IpV.args.prefix_len);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 IpVars IpV;

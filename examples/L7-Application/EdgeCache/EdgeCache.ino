@@ -15,7 +15,7 @@
  * installs the cache on the server. Edit the "CHANGE ME" lines, flash, open Serial @ 115200, then
  * request GET /cdn/<path> and watch the X-Cache header flip from MISS to HIT.
  *
- * NOTE (PlatformIO): the cache is compiled into the *library*, so the flags must reach the whole build:
+ * NOTE (PlatformIO): the cache is compiled into the *library*. Thus the flags must reach the whole build:
  * build_flags = -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_DBM=1 -DPROTOCORE_ENABLE_WAL=1 -DPROTOCORE_ENABLE_EDGE_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1.
  * In the Arduino IDE they are set for you in build_opt.h.
  */
@@ -28,6 +28,7 @@
 #define PROTOCORE_ENABLE_MNT 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h"
 
@@ -94,12 +95,7 @@ static void handle_stats(uint8_t slot, HttpReq *req)
     EdgeCacheStats st;
     EdgeProxy.stats(protocore_edge_cache_proxy_span(), &st);
     char body[288];
-    snprintf(body, sizeof(body),
-             "{\"hits\":%u,\"misses\":%u,\"revalidations\":%u,\"replaces\":%u,\"stores\":%u,\"evictions\":%u,"
-             "\"purges\":%u,\"l2_spills\":%u,\"l2_promotes\":%u}",
-             (unsigned)st.hits, (unsigned)st.misses, (unsigned)st.revalidations_304, (unsigned)st.replaces_200,
-             (unsigned)st.stores, (unsigned)st.evictions, (unsigned)st.purges, (unsigned)st.l2_spills,
-             (unsigned)st.l2_promotes);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"hits\":") - 1u), "{\"hits\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"misses\":") - 1u), ",\"misses\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"revalidations\":") - 1u), ",\"revalidations\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"replaces\":") - 1u), ",\"replaces\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stores\":") - 1u), ",\"stores\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"evictions\":") - 1u), ",\"evictions\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"purges\":") - 1u), ",\"purges\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"l2_spills\":") - 1u), ",\"l2_spills\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"l2_promotes\":") - 1u), ",\"l2_promotes\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)st.hits)), MMGR_VU64((uint64_t)((unsigned)st.misses)), MMGR_VU64((uint64_t)((unsigned)st.revalidations_304)), MMGR_VU64((uint64_t)((unsigned)st.replaces_200)), MMGR_VU64((uint64_t)((unsigned)st.stores)), MMGR_VU64((uint64_t)((unsigned)st.evictions)), MMGR_VU64((uint64_t)((unsigned)st.purges)), MMGR_VU64((uint64_t)((unsigned)st.l2_spills)), MMGR_VU64((uint64_t)((unsigned)st.l2_promotes))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 9u); }());
     send_text(slot, 200, "application/json", body);
 }
 
@@ -109,7 +105,7 @@ static void handle_purge(uint8_t slot, HttpReq *req)
     (void)req;
     uint32_t n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/cdn/");
     char body[48];
-    snprintf(body, sizeof(body), "{\"purged\":%u}", (unsigned)n);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"purged\":") - 1u), "{\"purged\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot, 200, "application/json", body);
 }
 

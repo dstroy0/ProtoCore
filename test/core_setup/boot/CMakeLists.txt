@@ -11,7 +11,7 @@
 #
 # NO GATE, THOUGH ONLY A BARE IMAGE LINKS IT. Every source here compiles on the host - verified,
 # including startup_cortex_m.c, whose externs are the linker script's and resolve at link, not at
-# compile. An OBJECT library contributes objects only to what links it, so being declared costs a
+# compile. An OBJECT library contributes objects only to what links it. Thus being declared costs a
 # host build nothing and being declared is what lets its dependency be checked.
 
 protocore_add_module(test/core_setup/boot
@@ -21,7 +21,6 @@ protocore_add_module(test/core_setup/boot
     protocore_boot.c
     protocore_memfns.c
     protocore_sim_uart.c
-    protocore_time.c
     protocore_trap.c
     startup_common.c
     startup_cortex_m.c

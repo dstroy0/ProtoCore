@@ -214,10 +214,10 @@ static void protocore_msgpack_label(mmgr_span *w, const char *name, int64_t num)
 
 // Consume the format byte at the cursor plus the @p nbytes big-endian argument that follows it.
 //
-// The format byte is MessagePack's framing, so stepping over it is this codec's step. It used to
+// The format byte is MessagePack's framing. Thus stepping over it is this codec's step. It used to
 // live inside byteio.take_be(), which made the shared cursor unable to express a plain big-endian
 // read; this function is where that knowledge belongs. A cursor already at the end advances to
-// len + 1 and byteio.take_be() rejects it, so the step needs no guard of its own.
+// len + 1 and byteio.take_be() rejects it. Thus the step needs no guard of its own.
 static embed_bool take_be(mmgr_cspan *r, size_t nbytes, uint64_t *out)
 {
     r->pos += 1;
@@ -240,7 +240,7 @@ static protocore_codec_type protocore_msgpack_peek(mmgr_cspan *r) // NOSONAR(c:S
         return PROTOCORE_CODEC_INT; // negative fixint
     }
     // b is now in [0x80, 0xdf]; each fix* range's lower bound is already
-    // established by the preceding checks, so test only the ascending upper bound.
+    // established by the preceding checks. Thus test only the ascending upper bound.
     if (b <= 0x8f)
     {
         return PROTOCORE_CODEC_MAP; // fixmap   (0x80-0x8f)

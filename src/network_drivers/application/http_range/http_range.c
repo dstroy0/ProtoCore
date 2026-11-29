@@ -100,7 +100,7 @@ int protocore_http_range_http_parse_byte_range(uint8_t *work, const char *hdr, s
             // RFC 9110 sec 14.1.2: "When a selected representation has zero length, the only
             // satisfiable form of range-spec in a GET request is a suffix-range with a non-zero
             // suffix-length." So this is satisfiable and 416 would be wrong. It covers zero bytes,
-            // which an inclusive [start, end] cannot express, so the caller is told there is no
+            // which an inclusive [start, end] cannot express. Thus the caller is told there is no
             // usable range and serves the whole (empty) representation with 200 - which is what
             // sec 14.2 permits a server to do with any Range it does not act on.
             return 0;

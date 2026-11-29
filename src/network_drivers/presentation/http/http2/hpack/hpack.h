@@ -13,7 +13,7 @@
  * This codec is pure and host-tested (against the RFC 7541 Appendix C worked examples). The
  * decoder resolves indexed fields, literals (with / without / never indexed), and dynamic-table
  * size updates, maintaining the dynamic table with FIFO eviction. The encoder (server side) uses
- * static-table indexing and literal-without-indexing with Huffman-coded strings, so it needs no
+ * static-table indexing and literal-without-indexing with Huffman-coded strings. Thus it needs no
  * dynamic-table state of its own. Zero heap; the dynamic table is a fixed byte ring.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -84,7 +84,7 @@ typedef struct
  *                             encode one field
  *
  * Every entry takes the borrow the table lives in; ::PROTOCORE_HPACK_BORROW is how many bytes that
- * is. The encode reads no table, so it takes the borrow and ignores it.
+ * is. The encode reads no table. Thus it takes the borrow and ignores it.
  */
 typedef struct
 {
@@ -106,16 +106,16 @@ typedef struct
     void (*const encode_header)(uint8_t *work);
 } HpackNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in HpackV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in HpackV, or a region of the borrow at a fixed offset.
 void protocore_hpack_dyn_init(uint8_t *work);
 void protocore_hpack_decode(uint8_t *work);
 void protocore_hpack_encode_header(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Hpack.dyn_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Hpack.dyn_init(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const HpackNs Hpack __attribute__((unused)) = {
     .dyn_init = protocore_hpack_dyn_init,
     .decode = protocore_hpack_decode,

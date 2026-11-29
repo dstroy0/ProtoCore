@@ -14,7 +14,9 @@
 // literal-name production for the boolean, which is the lowercase word and never a quoted string.
 
 #include "server/storage/partition_monitor/partition_monitor.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -31,8 +33,8 @@ static protocore_partition_info part(const char *label, uint8_t type, uint8_t su
                                      embed_bool running)
 {
     protocore_partition_info p;
-    memset(&p, 0, sizeof(p));
-    strncpy(p.label, label, sizeof(p.label) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (p.label), .src = (label), .cap = (sizeof(p.label)));
     p.type = type;
     p.subtype = subtype;
     p.address = addr;
@@ -63,7 +65,7 @@ void test_kind_matches_the_esp_idf_subtype_registry(void)
     PartitionMonitor.kind(partition_monitor_work);
     TEST_ASSERT_EQUAL_STRING("test", PartitionMonitorV.text); // APP_TEST
 
-    // Either side of the OTA run: 0x0F is below OTA_0 and 0x21 is above APP_TEST, so neither is an
+    // Either side of the OTA run: 0x0F is below OTA_0 and 0x21 is above APP_TEST. Thus neither is an
     // OTA slot and both fall through to the generic app name.
     PartitionMonitorV.kind_args.type = 0x00;
     PartitionMonitorV.kind_args.subtype = 0x0F;
@@ -108,7 +110,7 @@ void test_kind_matches_the_esp_idf_subtype_registry(void)
     PartitionMonitor.kind(partition_monitor_work);
     TEST_ASSERT_EQUAL_STRING("littlefs", PartitionMonitorV.text);
 
-    // Registry entries this build names no kind for still report a kind rather than nothing.
+    // Registry entries this build names no kind for still report a kind and not nothing.
     PartitionMonitorV.kind_args.type = 0x01;
     PartitionMonitorV.kind_args.subtype = 0x05;
     PartitionMonitor.kind(partition_monitor_work);
@@ -139,7 +141,7 @@ void test_a_non_app_type_is_classified_as_data(void)
 
 // RFC 8259 sec 4 object and sec 5 array: one object per partition inside a single "partitions"
 // array, commas between elements and none after the last. sec 3's literal names are lowercase and
-// unquoted, so running is true / false rather than "true" / "false".
+// unquoted. Thus running is true / false and not "true" / "false".
 void test_report_is_an_rfc8259_document(void)
 {
     protocore_partition_info parts[2];
@@ -160,11 +162,11 @@ void test_report_is_an_rfc8259_document(void)
                              "\"addr\":2686976,\"size\":1507328,\"running\":false}"
                              "]}",
                              out);
-    TEST_ASSERT_EQUAL_INT32((int32_t)strlen(out), n);
+    TEST_ASSERT_EQUAL_INT32((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 }
 
-// sec 5: an array with no elements is still an array, so a device whose table was not walked emits
-// an empty list rather than nothing at all.
+// sec 5: an array with no elements is still an array. Thus a device whose table was not walked emits
+// an empty list and not nothing at all.
 void test_an_empty_table_is_still_an_array(void)
 {
     protocore_partition_info parts[1];
@@ -178,11 +180,11 @@ void test_an_empty_table_is_still_an_array(void)
     PartitionMonitor.json(partition_monitor_work);
     int32_t n = PartitionMonitorV.n;
     TEST_ASSERT_EQUAL_STRING("{\"partitions\":[]}", out);
-    TEST_ASSERT_EQUAL_INT32((int32_t)strlen(out), n);
+    TEST_ASSERT_EQUAL_INT32((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 }
 
-// sec 6: numbers are decimal with no leading zeros, so a zero address is "0" and the 32-bit maximum
-// is written out in full rather than clipped.
+// sec 6: numbers are decimal with no leading zeros. Thus a zero address is "0" and the 32-bit maximum
+// is written out in full and not clipped.
 void test_numbers_span_the_whole_32_bit_range(void)
 {
     protocore_partition_info parts[1];
@@ -203,7 +205,7 @@ void test_numbers_span_the_whole_32_bit_range(void)
 }
 
 // RFC 8259 sec 7: a quotation mark and a reverse solidus inside a string MUST be escaped. A label
-// comes off a device's partition table, so it is not this module's to trust.
+// comes off a device's partition table. Thus it is not this module's to trust.
 void test_a_label_is_escaped_per_rfc8259_section_7(void)
 {
     protocore_partition_info parts[1];
@@ -216,11 +218,11 @@ void test_a_label_is_escaped_per_rfc8259_section_7(void)
     PartitionMonitorV.json_args.cap = sizeof(out);
     PartitionMonitor.json(partition_monitor_work);
     (void)PartitionMonitorV.n;
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"label\":\"a\\\"b\\\\c\""));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\"label\":\"a\\\"b\\\\c\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // A buffer too small for the whole document reports 0 and leaves an empty string: a truncated
-// object is not JSON, and a dashboard would fail to parse it rather than show a short list.
+// object is not JSON, and a dashboard would fail to parse it and not show a short list.
 void test_a_short_buffer_fails_closed(void)
 {
     protocore_partition_info parts[2];
@@ -287,7 +289,7 @@ void test_missing_arguments_are_refused(void)
     TEST_ASSERT_EQUAL_CHAR('z', sentinel[0]);
 }
 
-// The flash walk needs esp_partition, so on a host it reports no partitions rather than inventing
+// The flash walk needs esp_partition. Thus on a host it reports no partitions and not inventing
 // any: a report built from it is empty, never fabricated.
 void test_the_flash_walk_reports_nothing_off_target(void)
 {

@@ -3,16 +3,16 @@
 
 /**
  * @file protocol.h
- * @brief Layer 4 (Transport) - the user/TCP interface and the event processing behind it.
+ * @brief Layer 4 (Transport) - the user/TCP interface, and the `Event Processing` behind it.
  *
- * RFC 9293 sec 3.9.1 names the calls a TCP implementation owes its user: Open, Send, Receive,
- * Close, Status, Abort, Flush, Asynchronous Reports, Set Differentiated Services Field. ::ConnPoolNs
- * is that set for an accepted connection - the pool holds what the server accepted, and every layer
- * above reaches a connection through this table rather than through the stack.
+ * RFC 9293 sec 3.9.1 names the calls that a TCP implementation owes its user. They are Open, Send, Receive, Close,
+ * Status, Abort, Flush, Asynchronous Reports, and Set Differentiated Services Field. ::ConnPoolNs is that set for an
+ * accepted connection. The pool holds what the server accepted. Every layer above gets to a connection through this
+ * table, and not through the stack.
  *
- * Behind the calls is sec 3.10 Event Processing: the three stack callbacks (sec 3.10.7 SEGMENT
- * ARRIVES), the close sequence and its drain dwell (sec 3.6), the window management that reopens on
- * consume (sec 3.8.6), and the timeouts (sec 3.10.8).
+ * Behind the calls is sec 3.10 `Event Processing`. It is the three stack callbacks (sec 3.10.7 SEGMENT ARRIVES), and
+ * the close sequence and its drain dwell (sec 3.6). It is also the window management that opens again on consume (sec
+ * 3.8.6), and the timeouts (sec 3.10.8).
  *
  * Calls INTO the stack are not here - those are lower.h (sec 3.9.2). This module decides what to
  * do; that one performs it in the context where it is safe.
@@ -26,22 +26,45 @@
 
 #include "config/platform/platform.h"              // protocore_pcb, protocore_net_err: the types a call names
 #include "network_drivers/transport/tcp/evt/evt.h" // ConnState, TcpEvt, and the observability hook
-#include "shared/ip/ip.h"                          // protocore_ip: where a peer address is written
+#include "shared/ip/ip.h"                          // The type protocore_ip: the destination of a peer address.
 
 #include "protocore_config.h"
 
 EMBED_BEGIN_DECLS
 
 // ---------------------------------------------------------------------------
-// Event processing - the stack's callbacks (RFC 9293 sec 3.10.7 SEGMENT ARRIVES)
+// `Event Processing` - the callbacks of the stack (RFC 9293 sec 3.10.7 SEGMENT ARRIVES)
 // ---------------------------------------------------------------------------
-// The stack calls these directly, so their shapes are its and not this module's. Non-static so the
-// server's accept path can take their address, and so a host test can drive them: on native there
-// is no real stack event to fire them.
+// The stack calls these directly. Thus the stack sets their shapes, and this module does not. They are not static, for
+// two reasons. The accept path of the server takes their address. A host test drives them, because on native there is
+// no real stack event to fire them.
 
 protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbuf *p, protocore_net_err err);
 protocore_net_err lowlevel_sent_cb(void *arg, protocore_pcb *tpcb, embed_u16 len);
 void lowlevel_err_cb(void *arg, protocore_net_err err);
+
+/**
+ * @brief The calls of a security layer that runs over a TCP connection, as TLS (RFC 8446) does.
+ *
+ * The security layer is above the transport. It installs this record through ConnPool.secure_install, and the transport
+ * does not name it. The transport calls it only for a connection that has tls set. Each call takes the index of the
+ * connection.
+ */
+typedef struct
+{
+    embed_bool (*const conn_begin)(uint8_t slot); ///< At the accept: start the handshake of the connection.
+    int (*const write)(uint8_t slot, const void *data,
+                       size_t len);        ///< At a send: seal the bytes. Below zero is a fail.
+    void (*const conn_end)(uint8_t slot);  ///< At a graceful close: send close_notify, and release the context.
+    void (*const conn_free)(uint8_t slot); ///< At an abort: release the context, with no close_notify.
+} TcpSecureLayer;
+
+/**
+ * @brief The security layer that ConnPool.secure_install put in. Defined in protocol.c.
+ *
+ * NULL until an install. Then a connection with tls set sends nothing, and no plaintext goes out in its place.
+ */
+extern const TcpSecureLayer *protocore_tcp_secure_layer;
 
 /** @brief RFC 9293 sec 3.9.1 SEND / RECEIVE: the bytes a call moves, and the room they move into. */
 typedef struct
@@ -54,11 +77,11 @@ typedef struct
     size_t count;     ///< bytes a peek copies, or a consume drops
 } ConnIoArgs;
 
-/** @brief What a pool lifecycle call reads: the idle deadline it sweeps against, and whose slots. */
+/** @brief What a pool lifecycle call reads: the idle deadline of the sweep, and the owner of the connections. */
 typedef struct
 {
-    embed_u32 conn_timeout_ms; ///< milliseconds of inactivity before the sweep closes a slot
-    int worker_id;             ///< whose slots the sweep reaps
+    embed_u32 conn_timeout_ms; ///< milliseconds of inactivity before the sweep closes a connection
+    int worker_id;             ///< the owner of the connections that the sweep reaps
 } ConnLifeArgs;
 
 #if PROTOCORE_ENABLE_OBSERVABILITY
@@ -76,12 +99,12 @@ typedef struct
 /**
  * @brief The pool of accepted connections: the user/TCP interface for one connection.
  *
- * Named for the pool rather than the slot: a slot is named by its index, and its layout is the
- * transport's own.
+ * Named for the pool, and not for the connection. Its index names a connection, and the transport alone sets its
+ * layout.
  *
- * A caller sets the members a call takes, invokes it through ::ConnPool, and reads the result off
- * the same handle. The pool's own state - the idle bound, the counters, the template a slot is
- * reset from, and the calls themselves - is internal and is not describable here.
+ * A caller sets the members that a call takes, invokes it through ::ConnPool, and reads the result off the same handle.
+ * The own state of the pool is internal, and this file does not describe it. It is the idle bound, the counters, the
+ * reset template of a connection, and the calls themselves.
  *
  * @var ConnPoolVars::slot
  *                               the connection a call acts on
@@ -96,9 +119,9 @@ typedef struct
  * @var ConnLifeArgs::conn_timeout_ms
  *                                   the idle deadline init loads
  * @var ConnLifeArgs::worker_id
- *                             whose slots the sweep reaps
+ *                             the owner of the connections that the sweep reaps
  * @var ConnPoolVars::out
- *                               where the peer address is written
+ *                               the destination of the peer address
  * @var ConnPoolVars::evt
  *                               the event an enqueue posts
  * @var ConnIoArgs::buf
@@ -122,13 +145,13 @@ typedef struct
  * @var ConnPoolVars::n
  *                               a byte count a call reports
  * @var ConnPoolVars::if_kind
- *                               the interface a slot's connection arrived on
+ *                               the interface of the arrival of a connection
  * @var ConnPoolVars::proto
- *                               the application protocol a slot carries
+ *                               the application protocol of a connection
  * @var ConnPoolNs::set_state
- *                                    install the state in st on the slot
+ *                                    install the state in st on the connection
  * @var ConnPoolNs::alloc_free
- *                                    claim the lowest free slot
+ *                                    claim the lowest free connection entry
  * @var ConnPoolNs::timeout_ms
  *                                    the idle deadline the sweep measures against
  * @var ConnPoolNs::send
@@ -138,37 +161,39 @@ typedef struct
  * @var ConnPoolNs::sndbuf
  *                                    room the send buffer left
  * @var ConnPoolNs::flush
- *                                    push what is queued (RFC 9293 sec 3.9.1 PUSH)
+ *                                    push the queued bytes (RFC 9293 sec 3.9.1 PUSH)
  * @var ConnPoolNs::ack_consumed
- *                                    reopen the receive window by what was drained
+ *                                    open the receive window again by the drained count
  * @var ConnPoolNs::raw_send
  *                                    write already-encrypted bytes, no TLS re-entry
+ * @var ConnPoolNs::secure_install
+ *                                    put in the security layer in secure, for the connections with tls set
  * @var ConnPoolNs::close
  *                                    tear the connection down (RFC 9293 sec 3.9.1 CLOSE)
  * @var ConnPoolNs::abort_slot
  *                                    reset it (RFC 9293 sec 3.9.1 ABORT)
  * @var ConnPoolNs::closing_finalize
- *                                    finish a slot whose TX drained
+ *                                    finish a connection whose TX drained
  * @var ConnPoolNs::closing_check
  *                                    finalize it if it has
  * @var ConnPoolNs::begin_close
  *                                    enter the dwell that precedes the close
  * @var ConnPoolNs::enqueue
- *                                    post an event to the owning listener's queue
+ *                                    post an event to the queue of the listener that owns it
  * @var ConnPoolNs::init
- *                                    bring the pool up on the idle deadline it was given
+ *                                    bring the pool up on the idle deadline of the argument
  * @var ConnPoolNs::stop
- *                                    take every slot down
+ *                                    take every connection down
  * @var ConnPoolNs::active_count
- *                                    how many slots are live
+ *                                    the count of live connections
  * @var ConnPoolNs::remote_ip
- *                                    the peer address of a slot
+ *                                    the peer address of a connection
  * @var ConnPoolNs::remote_addr
  *                                    the same, formatted
  * @var ConnPoolNs::touch_active
- *                                    restart a slot's idle timer
+ *                                    start the idle timer of a connection again
  * @var ConnPoolNs::check_timeouts
- *                                    reap the slots whose deadline passed
+ *                                    reap the connections whose deadline passed
  * @var ConnPoolNs::on_event
  *                                    install the observer in event_cb_in
  * @var ConnPoolNs::counters_get
@@ -182,25 +207,25 @@ typedef struct
  * @var ConnPoolNs::obs_notice
  *                                    record a notice against the current state
  * @var ConnPoolNs::available
- *                                    bytes the slot's receive ring holds
+ *                                    bytes in the receive ring of the connection
  * @var ConnPoolNs::read_byte
  *                                    pop one byte into u8
  * @var ConnPoolNs::peek
- *                                    copy count bytes at off into buf without consuming
+ *                                    copy count bytes at off into buf, and consume none
  * @var ConnPoolNs::consume
  *                                    drop count bytes from the tail
  * @var ConnPoolNs::read
  *                                    pop up to cap bytes into buf
  * @var ConnPoolNs::active
- *                                    the slot holds a live connection that can take a send
+ *                                    the entry holds a live connection that can take a send
  * @var ConnPoolNs::iface
  *                                    the interface it arrived on
  * @var ConnPoolNs::listener_id
- *                                    the listener it was accepted on
+ *                                    the listener that accepted it
  * @var ConnPoolNs::tls
  *                                    the connection began a TLS handshake
  * @var ConnPoolNs::owner
- *                                    the worker that owns the slot
+ *                                    the worker that owns the connection
  * @var ConnPoolNs::proto_of
  *                                    the application protocol it carries
  * @var ConnPoolNs::pcb_of
@@ -225,11 +250,12 @@ typedef struct
     size_t n;
     protocore_if_kind if_kind;
     ProtoConn proto;
-    protocore_ip *out; ///< where a peer address is written
+    protocore_ip *out;            ///< the destination of a peer address
+    const TcpSecureLayer *secure; ///< the security layer that secure_install puts in
 #if PROTOCORE_ENABLE_OBSERVABILITY
 #endif
-    // The receive ring, and what a slot is. Transport owns the ring: a layer above drains it only
-    // through these, and never indexes the buffer or advances the tail itself.
+    // The receive ring, and what a connection is. Transport owns the ring. A layer above drains it only through these,
+    // and never indexes the buffer or advances the tail itself.
 } ConnPoolVars;
 
 /** @brief The operands and the outcome. */
@@ -247,6 +273,7 @@ typedef struct
     void (*const flush)(const uint8_t *work);
     void (*const ack_consumed)(const uint8_t *work);
     void (*const raw_send)(const uint8_t *work);
+    void (*const secure_install)(const uint8_t *work);
     void (*const close)(const uint8_t *work);
     void (*const abort_slot)(const uint8_t *work);
     void (*const closing_finalize)(const uint8_t *work);
@@ -280,8 +307,8 @@ typedef struct
     void (*const pcb_of)(const uint8_t *work);
 } ConnPoolNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in ConnPoolV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in ConnPoolV, or a region of the borrow at a fixed offset.
 void protocore_conn_pool_set_state(const uint8_t *work);
 void protocore_conn_pool_alloc_free(const uint8_t *work);
 void protocore_conn_pool_timeout_ms(uint8_t *work);
@@ -291,6 +318,7 @@ void protocore_conn_pool_sndbuf(const uint8_t *work);
 void protocore_conn_pool_flush(const uint8_t *work);
 void protocore_conn_pool_ack_consumed(const uint8_t *work);
 void protocore_conn_pool_raw_send(const uint8_t *work);
+void protocore_conn_pool_secure_install(const uint8_t *work);
 void protocore_conn_pool_close(const uint8_t *work);
 void protocore_conn_pool_abort_slot(const uint8_t *work);
 void protocore_conn_pool_closing_finalize(const uint8_t *work);
@@ -298,6 +326,21 @@ void protocore_conn_pool_closing_check(const uint8_t *work);
 void protocore_conn_pool_begin_close(const uint8_t *work);
 void protocore_conn_pool_enqueue(const uint8_t *work);
 void protocore_conn_pool_init(uint8_t *work);
+
+/**
+ * @name The calls of the stack task
+ * The stack task runs the accept and segment callbacks while the worker writes ConnPoolV for its own calls. A member
+ * that both tasks write carries the operands of the other task at random. Thus each call that the stack task makes
+ * takes its operands as parameters, and reads and writes no member of ConnPoolV.
+ * @{
+ */
+/** @brief The first free entry of the accept pool, or -1 when the pool is full. */
+int32_t protocore_conn_pool_free_slot(void);
+/** @brief Set entry @p slot to @p st, and claim or free its bit in the pool. */
+void protocore_conn_pool_set_state_at(uint8_t slot, ConnState st);
+/** @brief Finalize entry @p slot now if it is in the dwell and the transmit queue of @p pcb drained. */
+void protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb);
+/** @} */
 void protocore_conn_pool_stop(const uint8_t *work);
 void protocore_conn_pool_active_count(const uint8_t *work);
 void protocore_conn_pool_remote_ip(const uint8_t *work);
@@ -325,10 +368,10 @@ void protocore_conn_pool_owner(const uint8_t *work);
 void protocore_conn_pool_proto_of(const uint8_t *work);
 void protocore_conn_pool_pcb_of(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `ConnPool.set_state(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `ConnPool.set_state(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const ConnPoolNs ConnPool __attribute__((unused)) = {
     .set_state = protocore_conn_pool_set_state,
     .alloc_free = protocore_conn_pool_alloc_free,
@@ -339,6 +382,7 @@ static const ConnPoolNs ConnPool __attribute__((unused)) = {
     .flush = protocore_conn_pool_flush,
     .ack_consumed = protocore_conn_pool_ack_consumed,
     .raw_send = protocore_conn_pool_raw_send,
+    .secure_install = protocore_conn_pool_secure_install,
     .close = protocore_conn_pool_close,
     .abort_slot = protocore_conn_pool_abort_slot,
     .closing_finalize = protocore_conn_pool_closing_finalize,
@@ -384,9 +428,9 @@ static const ConnPoolNs ConnPool __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_CONN_POOL_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

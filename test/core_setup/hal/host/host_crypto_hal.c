@@ -71,7 +71,7 @@ static void montmul(uint32_t *t, const uint32_t *a, const uint32_t *b, const uin
         s[n] = (uint32_t)v;
         s[n + 1] = (uint32_t)(v >> 32);
 
-        // u zeroes the low limb, so the whole accumulator shifts down one limb per round.
+        // u zeroes the low limb. Thus the whole accumulator shifts down one limb per round.
         uint32_t u = (uint32_t)((uint64_t)s[0] * (uint64_t)mprime);
         v = (uint64_t)s[0] + (uint64_t)u * (uint64_t)m[0];
         c = v >> 32;
@@ -85,7 +85,7 @@ static void montmul(uint32_t *t, const uint32_t *a, const uint32_t *b, const uin
         s[n - 1] = (uint32_t)v;
         s[n] = s[n + 1] + (uint32_t)(v >> 32);
     }
-    if (s[n] || ge_n(s, m, n)) // the accumulator is below 2m, so one subtract canonicalizes it
+    if (s[n] || ge_n(s, m, n)) // the accumulator is below 2m. Thus one subtract canonicalizes it
     {
         sub_n(s, m, n);
     }
@@ -103,7 +103,7 @@ void protocore_rsa_modmul(uint32_t *z, const uint32_t *x, const uint32_t *y, con
         return;
     }
     // The peripheral preloads R^2 into the result block so MODMULT hands back the plain residue
-    // rather than a Montgomery form. The same two steps reach it here: lift x into the Montgomery
+    // and not a Montgomery form. The same two steps reach it here: lift x into the Montgomery
     // domain against R^2, then multiply by y, which drops the R back out.
     uint32_t xr[PROTOCORE_RSA_HOST_MAX_WORDS];
     montmul(xr, x, rinv, m, mprime, words); // x * R^2 * R^-1 = x*R

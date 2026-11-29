@@ -41,8 +41,11 @@
 // #define PROTOCORE_SSH_FWD_MAX 3
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
+#include "network_drivers/application/ssh_forward/ssh_forward.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"
 
@@ -56,7 +59,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 // real credential storage in production; this is illustrative only.
 static bool ssh_password_auth(const char *user, const char *pass)
 {
-    return strcmp(user, "admin") == 0 && strcmp(pass, "s3cret") == 0;
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) == 0 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("s3cret"), .ci = EMBED_FALSE)) == 0;
 }
 
 // Return true if (user, public-key blob) is authorized. Compare the raw blob
@@ -67,7 +70,7 @@ static bool ssh_pubkey_auth(const char *user, const uint8_t *blob, size_t blob_l
     (void)blob;
     (void)blob_len;
     // e.g. return user_key_matches(user, blob, blob_len);
-    return strcmp(user, "admin") == 0; // accept any key for "admin" in this demo
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) == 0; // accept any key for "admin" in this demo
 }
 
 // --- Channel data: echo received bytes back to the client -------------------
@@ -108,8 +111,8 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    // Load the RSA host key's public half from NVS (the private key is read
-    // per-signature into a stack buffer and wiped; never held in static RAM).
+    // Load the RSA host key from NVS once. The DER goes into a borrow from the secure pool, and the
+    // release sets it to zero. The private exponent stays in the secure pool.
     SshRsa.load_pubkey(protocore_ssh_rsa_span());
     if (SshRsaV.n != 0)
     {
@@ -141,7 +144,7 @@ void setup()
     // if you expect concurrent tunnels, PROTOCORE_SSH_RFWD_MAX / PROTOCORE_SSH_RFWD_BRIDGE_MAX.
     SshConnectionV.forward_policy_cb = protocore_ssh_forward_policy;
     SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
-    SshConnection.forward_begin(protocore_ssh_connection_span());
+    SshForward.begin(NULL);
     Serial.println("SSH port forwarding enabled (ssh -L to 80/443; ssh -R listeners)");
 #endif
 

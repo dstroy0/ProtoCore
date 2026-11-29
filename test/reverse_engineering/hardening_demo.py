@@ -112,7 +112,7 @@ def desync_story():
     x = np.arange(n_samples)
     marker = 2.0 * np.exp(-0.5 * ((x - marker_pos) / 8.0) ** 2)  # a strong, always-present
     # reference feature (stands in for a real trigger-adjacent clock artifact) that moves WITH
-    # the trace under jitter, so aligning on it also re-aligns the leak sitting elsewhere in it.
+    # the trace under jitter. Thus aligning on it also re-aligns the leak sitting elsewhere in it.
 
     plaintexts = rng.integers(0, 256, size=(num_traces, 16), dtype=np.uint8)
     intermediate = AES_SBOX[plaintexts[:, TARGET_BYTE] ^ KEY] ^ plaintexts[:, TARGET_BYTE]

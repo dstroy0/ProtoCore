@@ -7,7 +7,7 @@
  *
  * The codec is the RadioHead 4-byte header. The driver speaks the SX1276/77/78/79 LoRa
  * register protocol (datasheet register map below) through the caller's register-access
- * bus, so the sequence is host-testable with a mock register file and portable across SPI
+ * bus. Thus the sequence is host-testable with a mock register file and portable across SPI
  * peripherals. The RF link itself needs the module.
  */
 

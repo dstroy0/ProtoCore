@@ -7,7 +7,7 @@
  *
  * Fixed RAM ring of records. Each record's hash chains the previous record's
  * hash; the oldest retained record chains a moving "anchor" (the hash of the
- * last evicted record, genesis-zero before any eviction), so the retained window
+ * last evicted record, genesis-zero before any eviction). Thus the retained window
  * verifies as a complete chain. SHA-256 comes from protocore_sha256 (HW-accelerated on
  * ESP32); the timestamp comes from the pluggable protocore_clock.
  */
@@ -42,17 +42,17 @@ typedef struct
     protocore_audit_sink_fn sink;
 } AuditCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define AUDIT_LOG_OFF_CTX 0u
 static_assert(AUDIT_LOG_OFF_CTX + sizeof(AuditCtx) <= PROTOCORE_AUDIT_LOG_BORROW,
               "PROTOCORE_AUDIT_LOG_BORROW is short of the module context - raise it in protocore_config.h, which\n"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(AUDIT_LOG_OFF_CTX % _Alignof(AuditCtx) == 0,
               "AUDIT_LOG_OFF_CTX is not a multiple of alignof(AuditCtx) - AUDIT_LOG_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -196,12 +196,17 @@ typedef struct
 } AuditLogOwnCtx;
 static AuditLogOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(audit_log_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_AUDIT_LOG_BORROW));
+LocusCarcerum(audit_log_span_site, MMGR_MAXIMUM_SECURITY(audit_log_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_audit_log_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_AUDIT_LOG_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&audit_log_span_site.audit_log_span_cells,
+                                                              PROTOCORE_AUDIT_LOG_BORROW);
     }
     return s_own.span;
 }
@@ -416,10 +421,10 @@ void protocore_audit_log_format(const uint8_t *work)
     int head = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
     // Only head<0 is unreachable here: this format is fixed ("%lu%lu%s...", no floating point,
     // no wide chars) with always-valid args (protocore_audit_cat_name never returns null; the produced
-    // text is bounded by PROTOCORE_AUDIT_MSG_LEN/PROTOCORE_AUDIT_HASH_LEN, both small fixed constants, so the
+    // text is bounded by PROTOCORE_AUDIT_MSG_LEN/PROTOCORE_AUDIT_HASH_LEN, both small fixed constants. Thus the
     // result can never approach INT_MAX either) - snprintf cannot signal an encoding error for it.
     // The (size_t)head>=cap arm IS reachable and tested (test_format_fails_closed_all_stages's cap
-    // sweep); gcovr has no sub-line exclusion granularity, so silencing the dead head<0 arm means
+    // sweep); gcovr has no sub-line exclusion granularity. Thus silencing the dead head<0 arm means
     // excluding the whole line's branch data.
     if (head < 0 || (size_t)head >= cap)
     {
@@ -512,9 +517,9 @@ void protocore_audit_log_dump_json(uint8_t *work)
     // Only head<0 is unreachable here, for the same reason as protocore_audit_format's identical guard:
     // both snprintf formats above are fixed ("%s...:[" with %u/%lu, no floating point, no wide
     // chars), the args are always valid, and the produced text is bounded by AUDIT_LOG_CTX(work)->count's small
-    // fixed max (PROTOCORE_AUDIT_LOG_ENTRIES), so it can never approach INT_MAX. The (size_t)head>=cap
+    // fixed max (PROTOCORE_AUDIT_LOG_ENTRIES). Thus it can never approach INT_MAX. The (size_t)head>=cap
     // arm IS reachable and tested (test_dump_fails_closed_all_stages's cap sweep); gcovr has no
-    // sub-line exclusion granularity, so silencing the dead head<0 arm means excluding the whole
+    // sub-line exclusion granularity. Thus silencing the dead head<0 arm means excluding the whole
     // line's branch data.
     if (head < 0 || (size_t)head >= cap)
     {

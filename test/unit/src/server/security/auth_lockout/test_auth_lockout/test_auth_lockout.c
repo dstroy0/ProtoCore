@@ -3,14 +3,14 @@
 //
 // Host tests for the per-peer brute-force auth lockout (server/security/auth_lockout/auth_lockout.h).
 //
-// No standard publishes this state machine, so every expectation below is either arithmetic derived
+// No standard publishes this state machine. Thus every expectation below is either arithmetic derived
 // from the module's own documented rule - lock for BASE_MS at the threshold, doubling per further
 // failure, capped at MAX_MS - with the doubling written out in the comment, or a property the
 // machine must hold whatever the implementation. test_backoff_doubles_then_caps is the load-bearing
 // case: the whole point of the module is that the wait grows, and a backoff that silently stays at
 // the base or overflows past the cap is the failure that lets a guessing attack through.
 //
-// The millisecond clock is an argument, never read from the platform, so the whole machine including
+// The millisecond clock is an argument, never read from the platform. Thus the whole machine including
 // its rollover behavior is driven from the test.
 
 #include "server/security/auth_lockout/auth_lockout.h"
@@ -85,7 +85,7 @@ void test_below_the_threshold_nothing_locks(void)
         AuthLockout.remaining(auth_work);
         TEST_ASSERT_EQUAL_UINT32(0u, AuthLockoutV.ms);
     }
-    // the threshold'th failure is the one that locks
+    // the failure at the threshold count locks the account
     AuthLockoutV.args.ip = &ip;
     AuthLockoutV.args.now_ms = 100u;
     AuthLockout.fail(auth_work);
@@ -162,7 +162,7 @@ void test_the_window_counts_down_and_expires(void)
     TEST_ASSERT_EQUAL_UINT32(0u, AuthLockoutV.ms);
 }
 
-// A failure after the window closed restarts the window from that instant rather than leaving it
+// A failure after the window closed restarts the window from that instant and not leaving it
 // anchored to the first one.
 void test_a_later_failure_restarts_the_window(void)
 {
@@ -188,7 +188,7 @@ void test_a_later_failure_restarts_the_window(void)
     TEST_ASSERT_EQUAL_UINT32(0u, AuthLockoutV.ms);
 }
 
-// The window math is unsigned, so a lockout started just before the millisecond counter wraps still
+// The window math is unsigned. Thus a lockout started just before the millisecond counter wraps still
 // expires after exactly its own duration and does not become a 49-day lockout.
 void test_the_window_survives_the_millisecond_rollover(void)
 {
@@ -205,7 +205,7 @@ void test_the_window_survives_the_millisecond_rollover(void)
     AuthLockoutV.args.now_ms = (uint32_t)(start + base / 2u);
     AuthLockout.remaining(auth_work);
     TEST_ASSERT_EQUAL_UINT32(base / 2u, AuthLockoutV.ms);
-    // start + base has wrapped past zero, so an implementation that compared the two instants
+    // start + base has wrapped past zero. Thus an implementation that compared the two instants
     // directly instead of subtracting them would report the window as already over
     AuthLockoutV.args.ip = &ip;
     AuthLockoutV.args.now_ms = (uint32_t)(start + base - base / 4u);
@@ -217,8 +217,8 @@ void test_the_window_survives_the_millisecond_rollover(void)
     TEST_ASSERT_EQUAL_UINT32(0u, AuthLockoutV.ms);
 }
 
-// A successful authentication clears the address: the counter starts again from zero, so the next
-// lockout is the base wait rather than the doubled one.
+// A successful authentication clears the address: the counter starts again from zero. Thus the next
+// lockout is the base wait and not the doubled one.
 void test_success_clears_the_address(void)
 {
     const protocore_ip ip = v4(192, 0, 2, 13);
@@ -284,7 +284,7 @@ void test_addresses_do_not_share_state(void)
     TEST_ASSERT_TRUE(AuthLockoutV.ms > 0u);
 }
 
-// The key is the full family-tagged address, so a v4 address and the v6 address that embeds the
+// The key is the full family-tagged address. Thus a v4 address and the v6 address that embeds the
 // same four octets are different peers. Anything narrower lets one lock the other out.
 void test_v4_and_v6_are_different_peers(void)
 {
@@ -344,7 +344,7 @@ void test_an_unspecified_address_is_never_locked(void)
     AuthLockout.remaining(auth_work);
     TEST_ASSERT_EQUAL_UINT32(0u, AuthLockoutV.ms);
 
-    // and the table is still empty, so a real peer still locks normally
+    // and the table is still empty. Thus a real peer still locks normally
     const protocore_ip real = v4(10, 1, 1, 1);
     fail_n(&real, PROTOCORE_AUTH_LOCKOUT_THRESHOLD, 0u);
     AuthLockoutV.args.ip = &real;
@@ -353,7 +353,7 @@ void test_an_unspecified_address_is_never_locked(void)
     TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
 
     AuthLockoutV.args.ip = &none;
-    AuthLockout.succeed(auth_work); // no-op rather than a walk off the table
+    AuthLockout.succeed(auth_work); // no-op and not a walk off the table
 }
 
 // The table holds one bucket per address up to its slot count, and every one of them locks.
@@ -392,7 +392,7 @@ void test_a_flood_of_new_addresses_does_not_release_a_lockout(void)
         AuthLockoutV.args.now_ms = 1u;
         AuthLockout.fail(auth_work);
     }
-    // one millisecond into the window, so the remaining time is the base wait less that millisecond
+    // one millisecond into the window. Thus the remaining time is the base wait less that millisecond
     AuthLockoutV.args.ip = &locked;
     AuthLockoutV.args.now_ms = 1u;
     AuthLockout.remaining(auth_work);
@@ -418,7 +418,7 @@ void test_reset_releases_every_address(void)
     }
 }
 
-// The configuration the backoff is derived from, so a change to it fails here rather than silently
+// The configuration the backoff is derived from. Thus a change to it fails here and not silently
 // changing what the arithmetic above means.
 void test_the_configured_bounds(void)
 {

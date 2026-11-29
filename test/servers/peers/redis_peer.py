@@ -2,11 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Redis (RESP) interop: drive the device as a Redis client against a real redis-server (stdlib).
 
-Role: the *device is the client*. This peer needs a real `redis-server` reachable on the LAN; it then
-triggers the device (via the rig's GET /redis/probe?host=&port= route) to connect out and run
-PING / SET / GET, and independently confirms - as the authoritative third party, over a raw RESP socket -
-that the device's SET actually landed on the server. That closes the loop: the device's RESP encoder +
-reply parser interoperate with the genuine Redis wire protocol.
+Role: the *device is the client*. This peer needs a real `redis-server` on the LAN. Through the GET
+/redis/probe?host=&port= route of the rig, it tells the device to connect out and run PING / SET / GET. As the third
+party, over a raw RESP socket, the peer then confirms that the SET of the device arrived on the server. That closes the
+loop: the RESP encoder and the reply parser of the device work with the real Redis wire protocol.
 
   1. reach the redis-server (raw PING -> +PONG)
   2. trigger GET /redis/probe on the device -> {connected, ping, set, get}

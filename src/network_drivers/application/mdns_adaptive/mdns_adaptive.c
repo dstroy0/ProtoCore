@@ -11,16 +11,16 @@
 #if PROTOCORE_ENABLE_MDNS_ADAPTIVE
 
 #include "network_drivers/application/mdns_adaptive/mdns_adaptive.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "shared/pcap/pcap.h"
 
 #include "network_drivers/application/mdns_service/mdns_service.h" // protocore_mdns_txt
+#include "network_drivers/datalink/promisc/promisc.h"              // protocore_promisc_*
 #include "network_drivers/physical/physical/physical.h"            // Physical.wifi_channel
 #include "server/clock/clock.h"                                    // protocore_millis
-#include "services/radio/promisc/promisc.h"                        // protocore_promisc_*
 EMBED_BEGIN_DECLS
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 void protocore_mdns_adaptive_beacon_adapt(const uint8_t *work);
 void protocore_mdns_adaptive_beacon_due(const uint8_t *work);
 void protocore_mdns_adaptive_beacon_init(const uint8_t *work);
@@ -163,7 +163,7 @@ void protocore_mdns_adaptive_contention_sample(const uint8_t *work)
         MdnsAdaptiveV.ok = EMBED_FALSE;
         return;
     }
-    // Modular difference, so a wrapped frame counter still yields the true count as long as fewer
+    // Modular difference. Thus a wrapped frame counter still yields the true count as long as fewer
     // than 2^32 frames passed in one window - which no radio does in a second.
     uint32_t delta = frames_now - w->last_count;
     *out = delta > 0xFFFF ? 0xFFFF : (uint16_t)delta;
@@ -190,17 +190,17 @@ typedef struct
     embed_bool running;
 } MdnsAdaptiveCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define MDNS_ADAPTIVE_OFF_CTX 0u
 static_assert(MDNS_ADAPTIVE_OFF_CTX + sizeof(MdnsAdaptiveCtx) <= PROTOCORE_MDNS_ADAPTIVE_BORROW,
               "PROTOCORE_MDNS_ADAPTIVE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(MDNS_ADAPTIVE_OFF_CTX % _Alignof(MdnsAdaptiveCtx) == 0,
               "MDNS_ADAPTIVE_OFF_CTX is not a multiple of alignof(MdnsAdaptiveCtx) - MDNS_ADAPTIVE_CTX() would return "
               "a misaligned "
@@ -222,22 +222,27 @@ typedef struct
 } MdnsAdaptiveOwnCtx;
 static MdnsAdaptiveOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(mdns_adaptive_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_ADAPTIVE_BORROW));
+LocusCarcerum(mdns_adaptive_span_site, MMGR_MINIMUM_SECURITY(mdns_adaptive_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_mdns_adaptive_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_MDNS_ADAPTIVE_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&mdns_adaptive_span_site.mdns_adaptive_span_cells,
+                                                             PROTOCORE_MDNS_ADAPTIVE_BORROW);
     }
     return s_own.span;
 }
 
-// Promiscuous sink: the whole job is to count. Runs in the WiFi driver's callback context, so it
+// Promiscuous sink: the whole job is to count. Runs in the WiFi driver's callback context. Thus it
 // only touches the running total - no parsing, no allocation, no blocking.
 static void adaptive_sink(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t channel)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_mdns_adaptive_span();
 
     (void)frame;
@@ -270,7 +275,7 @@ void protocore_mdns_adaptive_begin(uint8_t *work)
     protocore_mdns_adaptive_refresh_interval(work);
     uint32_t base = MdnsAdaptiveV.ms;
 
-    // Never let the backoff push the refresh past the TTL: a cache evicts the record at its TTL, so
+    // Never let the backoff push the refresh past the TTL: a cache evicts the record at its TTL. Thus
     // announcing slower than that makes the device silently undiscoverable - the opposite of the
     // point. Cap the ceiling at 7/8 of the TTL, leaving margin for propagation. A longer TTL is how
     // you buy a wider adaptive range; the range is fundamentally bounded by [TTL/2, ~TTL).
@@ -307,7 +312,7 @@ void protocore_mdns_adaptive_tick(uint8_t *work)
     }
     uint32_t now = Clock.ms;
 
-    // Follow the station if it roamed to another channel, so capture stays on the live link.
+    // Follow the station if it roamed to another channel. Thus capture stays on the live link.
     Physical.wifi_channel(protocore_physical_span());
     uint8_t ch = PhysicalV.u8;
     if (ch != 0 && ch != MDNS_ADAPTIVE_CTX(work)->channel)

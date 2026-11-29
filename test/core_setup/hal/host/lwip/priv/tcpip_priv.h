@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The lwIP marshal into the stack's thread, standing in for silicon so the target path is the path
-// a host test compiles and runs. There is no separate thread here, so the call runs inline - the
+// a host test compiles and runs. There is no separate thread here. Thus the call runs inline - the
 // same shape LWIP_TCPIP_CORE_LOCKING takes on the target, where the caller holds the core lock and
 // the op runs on its own task.
 

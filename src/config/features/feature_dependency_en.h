@@ -5,9 +5,9 @@
  * @file feature_dependency_en.h
  * @brief The flags a build does not set: the ones another flag decides.
  *
- * Most features are independent and are stated directly in protocore_config.h. These are the rest -
- * a flag whose value is read off another flag, or one an enabled feature forces on because it cannot
- * work without it. Reached after every directly-stated flag is settled, so each reads final values.
+ * Most features are independent, and protocore_config.h states them directly. These are the rest. A flag here takes its
+ * value from another flag, or an enabled feature forces it on, because the feature needs it. The compiler gets here
+ * after every flag stated directly has its value. Thus each reads final values.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -20,16 +20,16 @@
 #error "include protocore_config.h instead of this file - it is the entry point that states the feature flags"
 #endif
 /**
- * @brief Streamlined NTRU Prime sntrup761x25519-sha512@openssh.com SSH KEX (default: tracks
- *        ::PROTOCORE_ENABLE_PQC_KEX).
+ * @brief The NTRU Prime sntrup761x25519-sha512@openssh.com SSH KEX (default: follows ::PROTOCORE_ENABLE_PQC_KEX).
  *
- * A second PQ/T hybrid alongside ML-KEM: sntrup761 (a lattice KEM with a conservative security
- * margin, OpenSSH's long-standing default) crossed with X25519, SHA-512 exchange hash. On by
- * default wherever the PQC hybrid is enabled so a PQC-capable peer gets both methods offered.
- * It is heavier than ML-KEM on the worker stack - the server runs Encaps (~22 KB peak) and the
- * reverse-SSH client runs KeyGen+Decaps (the FO re-encrypt peaks ~32 KB) - so a footprint-bound
- * PQC build (e.g. a classic-ESP32 that only wants ML-KEM) can set this to 0 to drop sntrup761 and
- * keep the lighter ::PROTOCORE_WORKER_STACK_PQC_MIN floor. Requires ::PROTOCORE_ENABLE_PQC_KEX.
+ * A second PQ/T hybrid beside ML-KEM: sntrup761 crossed with X25519, with a SHA-512 exchange hash. The KEM sntrup761 is
+ * a lattice KEM with a conservative security margin, and the old default of OpenSSH. On by default when the PQC hybrid
+ * is on. Thus a PQC-capable peer gets an offer of both methods.
+ *
+ * It is heavier than ML-KEM on the worker stack. The server runs Encaps (~22 KB peak), and the reverse-SSH client runs
+ * KeyGen+Decaps (the FO re-encrypt peaks ~32 KB). Thus a PQC build with a small footprint can set this to 0, for
+ * example a classic ESP32 that wants only ML-KEM. That drops sntrup761, and keeps the lighter
+ * ::PROTOCORE_WORKER_STACK_PQC_MIN floor. Requires ::PROTOCORE_ENABLE_PQC_KEX.
  */
 #ifndef PROTOCORE_ENABLE_SSH_SNTRUP761
 #define PROTOCORE_ENABLE_SSH_SNTRUP761 PROTOCORE_ENABLE_PQC_KEX
@@ -38,54 +38,55 @@
 /**
  * @brief Modbus RTU framing (serial / RS-485) over the same data model + PDU dispatch.
  *
- * Default off; implies PROTOCORE_ENABLE_MODBUS. Adds the RTU ADU codec
- * `Modbus.rtu_process_adu` - a `[slave addr][PDU][CRC16]` frame (CRC16-Modbus,
- * little-endian) around the existing host-tested PDU dispatch: a CRC mismatch or a
- * non-matching unit address is dropped silently (no reply, per the spec), and a
- * broadcast (address 0) is executed without a reply. The codec is pure and
- * host-tested; feed it from a UART/RS-485 driver (the serial transport is the
- * application's, framed by the 3.5-char inter-frame idle).
+ * Default off; implies PROTOCORE_ENABLE_MODBUS. Adds the RTU ADU codec `Modbus.rtu_process_adu`. That is a `[slave
+ * addr][PDU][CRC16]` frame (CRC16-Modbus, little-endian) around the current host-tested PDU dispatch. The codec drops a
+ * CRC mismatch, or a unit address that does not match, with no reply, per the spec. It executes a broadcast (address 0)
+ * with no reply.
+ *
+ * The codec is pure and host-tested. Feed it from a UART/RS-485 driver. The application owns the serial transport,
+ * framed by the 3.5-char inter-frame idle.
  */
 #ifndef PROTOCORE_ENABLE_MODBUS_RTU
 #define PROTOCORE_ENABLE_MODBUS_RTU 0
 #endif
-// RTU is a framing over the same PDU codec, so it needs Modbus compiled in. Declared as a hard
-// dependency rather than OR-ed into a second flag the module then guards on: a derived flag is
-// invisible to the build. gen_modules.py reads a module's gate off its own source and matches
-// PROTOCORE_ENABLE_\w+ only, so a file wrapped in `#if PROTOCORE_NEED_MODBUS` had no gate as far as
-// CMake was concerned and was compiled into every target - the derived flag defeated the gating the
-// stated one is for. A build that wants RTU states Modbus too.
+// RTU is a frame format over the same PDU codec. Thus it needs Modbus in the build. Declared as a hard dependency. It
+// does not join a second flag through an OR for the module to guard on, because the build cannot see a derived flag.
+// The script gen_modules.py reads the gate of a module from its own source, and matches only PROTOCORE_ENABLE_\w+.
+//
+// Thus for CMake, a file in `#if PROTOCORE_NEED_MODBUS` has no gate, and goes into every target. The derived flag then
+// defeats the purpose of the stated gate. A build that wants RTU also states Modbus.
 
 /**
  * @brief NMEA 2000 codec (`services/nmea2000`).
  *
- * Default off; implies PROTOCORE_ENABLE_J1939 (NMEA 2000 is J1939 at the transport layer). A
- * zero-heap codec for the marine instrumentation network over CAN: it reuses the J1939 29-bit
- * identifier codec and adds the NMEA-specific Fast Packet transport - `protocore_n2k_fastpacket_build_frame`
- * splits a 9..223-octet message across frames (a control octet of sequence + frame counter,
- * the first frame carrying the total length) and `protocore_n2k_fastpacket_feed` reassembles it;
- * `protocore_n2k_build_single` wraps a single-frame message. Pure codec, host-tested. Drive it from the
- * ESP32 TWAI peripheral or an MCP2515 over SPI to bridge an NMEA 2000 backbone onto Wi-Fi.
+ * Default off; implies PROTOCORE_ENABLE_J1939 (NMEA 2000 is J1939 at the transport layer). A zero-heap codec for the
+ * marine instrumentation network over CAN. It uses the J1939 29-bit identifier codec, and adds the NMEA-specific Fast
+ * Packet transport. `protocore_n2k_fastpacket_build_frame` splits a 9..223-octet message across frames. Each frame has
+ * a control octet of sequence + frame counter, and the first frame also has the total length.
+ *
+ * `protocore_n2k_fastpacket_feed` reassembles it, and `protocore_n2k_build_single` wraps a single-frame message. Pure
+ * codec, host-tested. Drive it from the ESP32 TWAI peripheral, or an MCP2515 over SPI, to bridge an NMEA 2000 backbone
+ * onto Wi-Fi.
  */
 #ifndef PROTOCORE_ENABLE_NMEA2000
 #define PROTOCORE_ENABLE_NMEA2000 0
 #endif
-// NMEA 2000 reuses the J1939 identifier codec, so it needs J1939 compiled in.
+// NMEA 2000 reuses the J1939 identifier codec. Thus it needs J1939 compiled in.
 
 /**
  * @brief SenML (RFC 8428) measurement-pack builder (`services/senml`).
  *
- * Default off; implies PROTOCORE_ENABLE_CBOR (the SenML-CBOR form uses the CBOR writer). A
- * zero-heap SenML-JSON + SenML-CBOR encoder over the shipped JSON / CBOR codecs: the caller
- * fills a `SenmlRecord` array (base name/time, name, unit, one value, time) and
- * `Senml.json_build` / `Senml.binary_build` (any protocore_codec) emit the whole Pack. Numbers are
- * emitted as integers when integral (so timestamps keep precision), else floats. The standard
- * measurement format for CoAP / LwM2M / HTTP telemetry. Pure codec, host-tested.
+ * Default off; implies PROTOCORE_ENABLE_CBOR (the SenML-CBOR form uses the CBOR writer). A zero-heap SenML-JSON +
+ * SenML-CBOR encoder over the shipped JSON / CBOR codecs. The caller fills a `SenmlRecord` array (base name/time, name,
+ * unit, one value, time). `Senml.json_build` / `Senml.binary_build` (each protocore_codec) write the whole Pack.
+ *
+ * The encoder writes integral numbers as integers, and thus timestamps keep their precision. It writes other numbers as
+ * floats. The standard measure format for CoAP / LwM2M / HTTP telemetry. Pure codec, host-tested.
  */
 #ifndef PROTOCORE_ENABLE_SENML
 #define PROTOCORE_ENABLE_SENML 0
 #endif
-// SenML's binary form is CBOR, so it needs the CBOR codec compiled in.
+// SenML's binary form is CBOR. Thus it needs the CBOR codec compiled in.
 
 /**
  * @brief Sparkplug B payload + topic codec (`services/sparkplug`).
@@ -99,50 +100,55 @@
 #ifndef PROTOCORE_ENABLE_SPARKPLUG
 #define PROTOCORE_ENABLE_SPARKPLUG 0
 #endif
-// Sparkplug B payloads are protobuf messages, so it needs the protobuf codec compiled in.
+// Sparkplug B payloads are protobuf messages. Thus it needs the protobuf codec compiled in.
 
-// The NTP server answers from protocore_time_now(), so with the registry off it holds no clock and drops
-// every request instead of serving a wrong one. That is a bind that never answers, so it fails here.
+// The NTP server answers from protocore_time_now(). Thus with the registry off, it has no clock, and drops every
+// request. It does not serve a wrong time. That is a bind that never answers. Thus it fails here.
 
 // The adaptive announcer re-applies a TXT record through the responder and counts contention
-// through the promiscuous sink, so both are what it drives. Stated here so the module is one arm
-// rather than a capability test around half its own entries.
+// through the promiscuous sink. Thus both are what it drives. Stated here so the module is one arm
+// and not a capability test around half its own entries.
 
 /**
  * @brief Opt-in CDN edge-cache tier (PROTOCORE_ENABLE_EDGE_CACHE, requires HTTP_CACHE).
  *
- * server/web/edge_cache is the caching reverse-proxy edge that network_drivers/presentation/http/httpcache is the
- * origin-side groundwork for: a device sits in front of a remote upstream origin, fetches a response once, and serves
- * subsequent hits from a bounded local store - honoring `Cache-Control` / `Expires` / `ETag` / `Last-Modified`,
- * revalidating stale entries with conditional requests (`If-None-Match` / `If-Modified-Since` -> 304), and serving
- * `Range` / `206` straight from the cache. A two-tier store: bounded RAM (L1, hot) plus an optional dbm/WAL-backed SD
- * tier (L2, persistent, when PROTOCORE_ENABLE_DBM is set). Misses/revalidations fetch the origin asynchronously (the
- * client request is suspended and resumed from the poll loop, never stalling the worker) and always fail open. Zero
- * heap. Default off.
+ * server/web/edge_cache is the reverse-proxy cache edge. network_drivers/presentation/http/httpcache is its origin-side
+ * base. A device sits in front of a remote upstream origin. It fetches a response one time, and serves later hits from
+ * a bounded local store.
+ *
+ * It obeys `Cache-Control` / `Expires` / `ETag` / `Last-Modified`. It revalidates stale entries with conditional
+ * requests (`If-None-Match` / `If-Modified-Since` -> 304). It serves `Range` / `206` directly from the cache.
+ *
+ * A two-tier store: bounded RAM (L1, hot), plus an optional dbm/WAL-backed SD tier (L2, persistent, with
+ * PROTOCORE_ENABLE_DBM on). Misses and revalidations fetch the origin asynchronously. The poll loop suspends and
+ * continues the client request, and never stalls the worker. The fetch always fails open. Zero heap. Default off.
  */
 #ifndef PROTOCORE_ENABLE_EDGE_CACHE
 #define PROTOCORE_ENABLE_EDGE_CACHE 0
 #endif
-// Opt-in TLS upstream origins: when set, a mapped `https://` origin is fetched over the shared client-TLS
-// session (protocore_tls_csess) instead of being rejected. One outbound TLS origin fetch at a time (the session is
-// a singleton, shared with MQTTS/wss); the handshake blocks the worker briefly at connect (like the MQTT/WS
-// clients). Needs the TLS engine + the ~48 KB arena - an S3 / PSRAM board is recommended.
-/* Derived sizing for the edge cache. Macros, not constexpr: PROTOCORE_EDGE_FETCH_BUF's default is
- * computed from PROTOCORE_EDGE_MESH_RESP_MAX below and the requirement is enforced with an #error,
- * and the preprocessor can evaluate neither `constexpr` nor `sizeof`. SRCBANNED rule 18. */
+// Opt-in TLS upstream origins. When on, the cache fetches a mapped `https://` origin over the shared client-TLS session
+// (protocore_tls_csess), and does not reject it. One outbound TLS origin fetch at a time, because the session is a
+// singleton, shared with MQTTS/wss. The handshake blocks the worker for a short time at connect, as the MQTT/WS clients
+// do. Needs the TLS engine + the ~48 KB arena. We recommend an S3 / PSRAM board.
+
+// Derived sizes for the edge cache. Macros, and not constexpr. The default of PROTOCORE_EDGE_FETCH_BUF comes from
+// PROTOCORE_EDGE_MESH_RESP_MAX below, and an #error enforces the requirement. The preprocessor can evaluate neither
+// `constexpr` nor `sizeof`. SRCBANNED rule 18.
 
 /**
  * @brief Opt-in mesh (sibling-cache) distribution for the edge cache (PROTOCORE_ENABLE_EDGE_MESH).
  *
- * Lets a fleet of edge nodes share one warm cache: on a full local miss, a node queries its configured
- * sibling peers (over a plaintext PROTO_MESH TCP link) before hitting the origin, and pulls a
- * fresh copy from whichever peer has it - so the origin is fetched once per fleet, not once per node. Pull
- * (read-through) only: no push, no invalidation protocol, no consistency window - a stale sibling copy
- * self-expires by its own TTL and the requester re-checks freshness on arrival. The transfer carries the
- * object plus its freshness/age (RFC 9111 age propagation), so a sibling-fresh object serves for its
- * remaining lifetime with zero origin contact. A serving node answers only from its local store (one hop,
- * never re-querying its own origin/peers, so the fleet cannot loop). Peers are a static list
- * (protocore_edge_cache_add_peer); auto-discovery is a follow-up. Zero heap. Default off.
+ * Lets a fleet of edge nodes share one warm cache. On a full local miss, a node queries its configured sibling peers,
+ * over a plaintext PROTO_MESH TCP link, before the origin. It pulls a new copy from the peer that has it. Thus the
+ * fleet fetches from the origin one time, and not one time per node.
+ *
+ * Pull (read-through) only. It has no push and no invalidation protocol. It also has no consistency window. A stale
+ * sibling copy expires by its own TTL, and the requester checks freshness again on arrival. The transfer carries the
+ * object, plus its freshness/age (RFC 9111 age propagation). Thus a sibling-fresh object serves for the rest of its
+ * lifetime, with zero origin contact.
+ *
+ * A node that serves answers only from its local store, in one hop. It never queries its own origin or peers again.
+ * Thus the fleet cannot loop. Peers are a static list (protocore_edge_cache_add_peer). Zero heap. Default off.
  */
 #ifndef PROTOCORE_ENABLE_EDGE_MESH
 #define PROTOCORE_ENABLE_EDGE_MESH 0
@@ -151,11 +157,9 @@
 /**
  * @brief Internal: the parser's streaming-body machinery (OTA, file upload, WebDAV PUT).
  *
- * Each streams the request body to a sink instead of buffering it into body[]. The
- * parser support is shared and compiled when any of these features is enabled. The
- * sink is a single global hook, so only one streaming consumer is active per build
- * (the last to register wins) - do not combine OTA / upload / WebDAV streaming in
- * the same firmware.
+ * Each streams the request body to a sink, and does not buffer it into body[]. They share the parser support, which is
+ * in the build when one of these features is on. The sink is a single global hook. Thus only one stream consumer is
+ * active per build, and the last to register wins. Do not combine OTA / upload / WebDAV streams in the same firmware.
  */
 #if PROTOCORE_ENABLE_OTA || PROTOCORE_ENABLE_UPLOAD || PROTOCORE_ENABLE_WEBDAV
 #define PROTOCORE_ENABLE_STREAM_BODY 1
@@ -164,13 +168,12 @@
 #endif
 
 /**
- * @brief Internal: client-side TLS engine is compiled (HTTPS client, MQTTS, wss client, and/or a TLS edge-cache
+ * @brief Internal: the build has the client-side TLS engine (HTTPS client, MQTTS, wss client, and/or a TLS edge-cache
  * origin).
  *
- * The outbound HTTP client (one-shot exchange) and the MQTT / WebSocket clients
- * and the edge cache's TLS origin fetch (persistent sessions) share the same
- * client mbedTLS code in protocore_tls - the CA/pin trust config, the BIO typedefs,
- * and the session API - gated by this.
+ * Several clients share one body of code. They are the outbound HTTP client (one-shot exchange), the MQTT / WebSocket
+ * clients, and the TLS origin fetch of the edge cache (persistent sessions). That is the client mbedTLS code in
+ * protocore_tls: the CA/pin trust config, the BIO typedefs, and the session API. This flag gates it.
  */
 // Derived: each flag below is an expression of the features that use it.
 #ifndef PROTOCORE_ENABLE_AES128GCM
@@ -207,18 +210,18 @@
 #define PROTOCORE_ENABLE_SNTRUP761 PROTOCORE_ENABLE_SSH_SNTRUP761
 #endif
 
-// The file-transfer servers and file serving all reach storage through the filesystem accessor,
-// which is the HAL and points them at whatever is mounted. None of them needs the mount SERVICE:
-// they need the seam, and the seam fails closed when nothing is behind it. Requiring PROTOCORE_ENABLE_MNT
-// would drag the RAM backend's pool into every build that moves a file, to satisfy a type.
+// The file-transfer servers and the file service all get to storage through the filesystem accessor. That accessor is
+// the HAL, and points them at the current mount. No one of them needs the mount SERVICE. They need the seam, and the
+// seam fails closed when nothing is behind it. A requirement of PROTOCORE_ENABLE_MNT pulls the pool of the RAM backend
+// into every build that moves a file, only for a type.
 
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE && !PROTOCORE_SSH_ALLOW_PASSWORD
 #error                                                                                                                 \
     "ProtoCore: PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE is password-backed - it verifies the response through the password callback, so PROTOCORE_SSH_ALLOW_PASSWORD must stay 1 (or drop keyboard-interactive for publickey-only)"
 #endif
 
-// SFTP and SCP need the channel layer to carry them and the mount to store into (PROTOCORE_ENABLE_MNT is
-// required above). They do NOT need FILE_SERVING: that dependency was the fs::FS seam, and the seam
-// now lives with the vendor code in test/core_setup/, behind the mount backend.
+// SFTP and SCP need the channel layer to carry them, and the mount to store into (the code above requires
+// PROTOCORE_ENABLE_MNT). They do NOT need FILE_SERVING. The fs::FS seam is with the vendor code in test/core_setup/,
+// behind the mount backend.
 
 #endif // PROTOCORE_DEPENDENCY_EN_H

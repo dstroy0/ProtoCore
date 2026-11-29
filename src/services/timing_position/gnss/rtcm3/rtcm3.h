@@ -12,7 +12,7 @@
  *
  * RTCM 10403.x numbers every field (DFxxx) and packs them big-endian, MSB-first, with no byte alignment
  * inside the payload. This codec follows that layout exactly and is verified byte-for-byte against pyrtcm
- * / RTKLIB. ECEF coordinates use the standard 0.0001 m (0.1 mm) resolution as 38-bit signed integers, so
+ * / RTKLIB. ECEF coordinates use the standard 0.0001 m (0.1 mm) resolution as 38-bit signed integers. Thus
  * they are carried here in units of 0.1 mm.
  *
  * Observation messages (the MSM sets 1074/1077/1084/... that actually let a rover fix ambiguities) are

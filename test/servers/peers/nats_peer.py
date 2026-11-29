@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """NATS interop: drive the device as a NATS client against a real nats-server (stdlib).
 
-Role: the *device is the client*. This peer needs a real `nats-server` reachable on the LAN. It subscribes
-(as an independent NATS client, raw text protocol over a socket) to the device's subject, triggers the
-device (via the rig's GET /nats/probe route) to connect out and SUB/PUB to that subject, and confirms - as
-the authoritative third party through the real broker - that the device's published message is delivered.
-That closes the loop: the device's CONNECT/SUB/PUB builder + INFO/MSG parser interoperate with genuine NATS.
+Role: the *device is the client*. This peer needs a real `nats-server` on the LAN. As an independent NATS client, with
+the raw text protocol over a socket, it subscribes to the subject of the device. Through the GET /nats/probe route of
+the rig, it tells the device to connect out and SUB/PUB to that subject. As the third party, through the real broker,
+the peer then confirms that the message of the device arrives. That closes the loop: the CONNECT/SUB/PUB builder and the
+INFO/MSG parser of the device work with real NATS.
 
-  1. reach nats-server (read the INFO greeting), CONNECT + SUB the subject
+  1. reach nats-server (read the INFO line), then CONNECT + SUB the subject
   2. trigger GET /nats/probe on the device -> {info, connect, sub, pub, msg}
   3. the device's PUB arrives at this peer through the broker (server-side confirmation)
 

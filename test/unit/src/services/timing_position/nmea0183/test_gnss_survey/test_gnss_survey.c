@@ -6,13 +6,14 @@
 // WGS84 publishes its defining parameters as exact numbers: semi-major axis a = 6378137.0 m and
 // flattening 1/f = 298.257223563, from which the semi-minor axis b = a(1-f) = 6356752.3142 m follows.
 // test_wgs84_published_axes is the load-bearing case: the geodetic-to-ECEF transform reduces at the
-// equator and at the pole to exactly those two published lengths, so an ellipsoid with the wrong
+// equator and at the pole to exactly those two published lengths. Thus an ellipsoid with the wrong
 // axes, the wrong eccentricity or a degree/radian slip cannot pass it. Everything else is either
 // arithmetic derived from the closed form or a property (round trip, mean, spread) that must hold
 // whatever the implementation.
 
 #include "services/timing_position/gnss/gnss_survey/gnss_survey.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -38,7 +39,7 @@ static void near_m(double want, double got, double tol)
 }
 
 // The load-bearing case. At latitude 0 the prime-vertical radius is a and the height is added along
-// the equatorial radius, so a point on the equator at height 0 sits at distance a from the center;
+// the equatorial radius. Thus a point on the equator at height 0 sits at distance a from the center;
 // at latitude 90 the same closed form reduces to the semi-minor axis b.
 void test_wgs84_published_axes(void)
 {
@@ -81,7 +82,7 @@ void test_wgs84_published_axes(void)
 }
 
 // Height is measured along the ellipsoid normal, which at the equator and at the pole is the axis
-// itself, so it adds straight onto a and onto b.
+// itself. Thus it adds straight onto a and onto b.
 void test_height_adds_along_the_normal_at_the_axes(void)
 {
     GnssGeodetic g;
@@ -103,7 +104,7 @@ void test_height_adds_along_the_normal_at_the_axes(void)
     near_m(WGS84_B + 250.0, e.z, 1e-3);
 }
 
-// The ellipsoid is a surface of revolution about the Z axis, so rotating the longitude rotates the
+// The ellipsoid is a surface of revolution about the Z axis. Thus rotating the longitude rotates the
 // XY pair and leaves Z and the equatorial distance untouched.
 void test_longitude_only_rotates_about_the_axis(void)
 {
@@ -205,7 +206,7 @@ void test_survey_starts_empty(void)
 
 // The mean is the arithmetic mean of the fixes fed in, at the ~6.4e6 m magnitude ECEF coordinates
 // actually have, and the spread is the population standard deviation summed over the three axes.
-// Two fixes at +/- d on one axis have mean at the midpoint and per-axis variance d^2, so the 3-D
+// Two fixes at +/- d on one axis have mean at the midpoint and per-axis variance d^2. Thus the 3-D
 // spread is exactly d.
 void test_survey_mean_and_spread(void)
 {
@@ -241,7 +242,7 @@ void test_survey_mean_and_spread(void)
 }
 
 // A symmetric scatter about a point averages back to that point however many fixes arrive, and the
-// spread stays the scatter's own standard deviation rather than growing with the count.
+// spread stays the scatter's own standard deviation and not growing with the count.
 void test_survey_averages_a_symmetric_scatter(void)
 {
     GnssSurvey s;
@@ -263,7 +264,7 @@ void test_survey_averages_a_symmetric_scatter(void)
     near_m(cz, mean.z, 1e-6);
 
     // Per axis the population variance of -50..50 is sum(k^2)/101 = 85850/101 = 850, and two axes
-    // carry it, so the 3-D spread is sqrt(1700) = 41.2310563...
+    // carry it. Thus the 3-D spread is sqrt(1700) = 41.2310563...
     near_m(41.2310563, protocore_gnss_survey_accuracy_m(&s), 1e-4);
 }
 
@@ -315,7 +316,7 @@ void test_gga_folds_into_a_geodetic_fix(void)
 {
     static const char *const GGA = "$GNGGA,001043.00,4404.14036,N,12118.85961,W,1,12,0.98,1113.0,M,-21.3,M,,*47";
     Nmea0183 m;
-    TEST_ASSERT_TRUE(protocore_nmea0183_parse(GGA, strlen(GGA), &m));
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse(GGA, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GGA), .cap = MMGR_CARCER_MAX), &m));
 
     GnssGeodetic g;
     TEST_ASSERT_TRUE(protocore_gnss_gga_to_geodetic(&m, &g));
@@ -342,13 +343,13 @@ void test_gga_without_a_fix_is_refused(void)
     TEST_ASSERT_GREATER_THAN_UINT32(
         0, (uint32_t)protocore_nmea0183_build(buf, sizeof(buf),
                                               "GNGGA,001043.00,4404.14036,N,12118.85961,W,0,00,,,M,,M,,"));
-    TEST_ASSERT_TRUE(protocore_nmea0183_parse(buf, strlen(buf), &m));
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse(buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(&m, &g));
     TEST_ASSERT_FALSE(protocore_gnss_survey_add_gga(&s, &m));
     TEST_ASSERT_EQUAL_UINT32(0, protocore_gnss_survey_count(&s));
 
     static const char *const RMC = "$GNRMC,001031.00,A,4404.13993,N,12118.86023,W,0.146,,100117,,,A*7B";
-    TEST_ASSERT_TRUE(protocore_nmea0183_parse(RMC, strlen(RMC), &m));
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse(RMC, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RMC), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(&m, &g));
     TEST_ASSERT_FALSE(protocore_gnss_survey_add_gga(&s, &m));
 }

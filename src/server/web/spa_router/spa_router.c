@@ -16,8 +16,8 @@
 
 EMBED_BEGIN_DECLS
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -36,11 +36,11 @@ void protocore_spa_router_has_extension(const uint8_t *work)
         return;
     }
     // The last '/' opens the final segment, the last '.' inside it marks the extension. find runs
-    // forward, so each search resumes past its hit and the last one to return is the rightmost; a
-    // path is bounded by MAX_PATH_LEN, so the resumed walks cover it once.
+    // forward. Thus each search resumes past its hit and the last one to return is the rightmost; a
+    // path is bounded by MAX_PATH_LEN. Thus the resumed walks cover it once.
     const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = MAX_PATH_LEN + 1);
     const char *seg = path;
-    for (size_t i = 0; i < n; ++i) // each hit advances seg by at least one, so n bounds the trips
+    for (size_t i = 0; i < n; ++i) // each hit advances seg by at least one. Thus n bounds the trips
     {
         const char *slash = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = seg, .cap = n - (size_t)(seg - path),
                                        .other = "/", .other_cap = sizeof("/"), .ci = EMBED_FALSE);
@@ -113,7 +113,7 @@ void protocore_spa_router_route_ex(const uint8_t *work)
     protocore_spa_action a = SpaRouterV.action;
     // Only the shell decision can degrade. An asset request still resolves to the file (the caller
     // reports a real 404 if it is missing), and the API must keep passing through - the fallback
-    // page posts to those same endpoints, so cutting them off would make it useless.
+    // page posts to those same endpoints. Thus cutting them off would make it useless.
     if (a != PROTOCORE_SPA_SERVE_SHELL)
     {
         SpaRouterV.action = a;
@@ -168,7 +168,7 @@ void protocore_spa_router_ui_stream_next(const uint8_t *work)
     while (written < cap && s->idx < s->count)
     {
         const protocore_ui_fragment *f = &s->frags[s->idx];
-        // Evaluated here rather than at begin(), so a fragment reflects the state that holds when
+        // Evaluated here and not at begin(). Thus a fragment reflects the state that holds when
         // the stream reaches it. Skipping costs nothing - no bytes are emitted for it at all.
         if (!f->html || (f->when && !f->when(s->ctx)))
         {

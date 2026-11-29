@@ -6,7 +6,7 @@
  * @brief Typed NVS configuration store - implementation.
  *
  * The typing and the defaults; the storage is hal/nvs.h, which picks the device NVS or the host
- * table. One body over both, so the contract a test proves is the contract the device runs.
+ * table. One body over both. Thus the contract a test proves is the contract the device runs.
  * See config_store.h.
  */
 
@@ -17,30 +17,30 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config_store.h"
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 
 #include "test/core_setup/hal/nvs.h"
 
 EMBED_BEGIN_DECLS
 
 // The namespace every call below addresses, owned by one instance (internal linkage): the seam
-// names a namespace per operation, so the one this store was opened on is what it holds.
+// names a namespace per operation. Thus the one this store was opened on is what it holds.
 typedef struct
 {
     char ns[PROTOCORE_CONFIG_KEY_MAX];
 } ConfigStoreCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define CONFIG_STORE_OFF_CTX 0u
 static_assert(CONFIG_STORE_OFF_CTX + sizeof(ConfigStoreCtx) <= PROTOCORE_CONFIG_STORE_BORROW,
               "PROTOCORE_CONFIG_STORE_BORROW is short of the module context - raise it in protocore_config.h, which\n"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     CONFIG_STORE_OFF_CTX % _Alignof(ConfigStoreCtx) == 0,
     "CONFIG_STORE_OFF_CTX is not a multiple of alignof(ConfigStoreCtx) - CONFIG_STORE_CTX() would return a misaligned "
@@ -62,12 +62,17 @@ typedef struct
 } ConfigStoreOwnCtx;
 static ConfigStoreOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(config_store_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_CONFIG_STORE_BORROW));
+LocusCarcerum(config_store_span_site, MMGR_MAXIMUM_SECURITY(config_store_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_config_store_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_CONFIG_STORE_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&config_store_span_site.config_store_span_cells,
+                                                              PROTOCORE_CONFIG_STORE_BORROW);
     }
     return s_own.span;
 }
@@ -121,7 +126,7 @@ void protocore_config_store_get_str(uint8_t *work)
         ConfigStoreV.n = n;
         return;
     }
-    // Absent: the default is this layer's, so the seam never has to know there is one.
+    // Absent: the default is this layer's. Thus the seam never has to know there is one.
     n = def ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = def, .cap = out_cap) : 0;
     if (n > out_cap - 1)
     {

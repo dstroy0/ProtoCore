@@ -15,7 +15,7 @@
  * seam testable on the host.
  *
  * NVS caps a key at 15 characters plus the terminator (PROTOCORE_CONFIG_KEY_MAX); a longer key is
- * refused rather than truncated.
+ * refused and not truncated.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -43,7 +43,7 @@ embed_bool protocore_nvs_put_blob(const char *ns, const char *key, const void *i
 /**
  * @brief Copy the string stored at @p ns / @p key into @p out, always null-terminated.
  *
- * No default: a caller that wants one applies it on a 0 return, so this seam decides nothing.
+ * No default: a caller that wants one applies it on a 0 return. Thus this seam decides nothing.
  *
  * @return the character count written excluding the terminator, or 0 if the key is absent.
  */

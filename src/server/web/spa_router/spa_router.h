@@ -42,9 +42,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief What to do with a request path. */
 EMBED_ENUM_BYTE(protocore_spa_action,
@@ -74,7 +73,7 @@ typedef struct
     protocore_ui_when_fn when; ///< nullptr = always included.
 } protocore_ui_fragment;
 
-/** @brief Cursor over a fragment set. Resumes mid-fragment, so output is chunk-size independent. */
+/** @brief Cursor over a fragment set. Resumes mid-fragment. Thus output is chunk-size independent. */
 typedef struct
 {
     const protocore_ui_fragment *frags;
@@ -138,7 +137,7 @@ typedef struct
  * @code{.c}
  *   SpaRouter.has_extension_args.path = ...;
  *   SpaRouter.has_extension(work);
- *   // SpaRouter.ok is what the call reports
+ *   // Result: SpaRouter.ok
  * @endcode
  *
  * @var SpaRouterVars::has_extension_args
@@ -172,9 +171,8 @@ typedef struct
  * @var SpaRouterNs::ui_stream_done
  *                                   true once every included fragment has been emitted
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -203,8 +201,8 @@ typedef struct
     void (*const ui_stream_done)(const uint8_t *work);
 } SpaRouterNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SpaRouterV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SpaRouterV, or a region of the borrow at a fixed offset.
 void protocore_spa_router_has_extension(const uint8_t *work);
 void protocore_spa_router_route(const uint8_t *work);
 void protocore_spa_router_route_ex(const uint8_t *work);
@@ -212,10 +210,10 @@ void protocore_spa_router_ui_stream_begin(const uint8_t *work);
 void protocore_spa_router_ui_stream_next(const uint8_t *work);
 void protocore_spa_router_ui_stream_done(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SpaRouter.has_extension(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SpaRouter.has_extension(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SpaRouterNs SpaRouter __attribute__((unused)) = {
     .has_extension = protocore_spa_router_has_extension,
     .route = protocore_spa_router_route,

@@ -6,8 +6,8 @@
  * @brief The host arm of the SHA accelerator. See host_sha_hal.h.
  *
  * One compression per family (FIPS 180-4 sec 6.1.2, 6.2.2, 6.4.2), over the block the caller hands
- * in. The block arrives as words in memory order and the peripheral reads it big-endian, so the
- * message schedule is built by assembling the bytes rather than by reading the words directly.
+ * in. The block arrives as words in memory order and the peripheral reads it big-endian. Thus the
+ * message schedule is built by assembling the bytes and not by reading the words directly.
  */
 
 #include "test/core_setup/hal/host/host_sha_hal.h"
@@ -233,6 +233,15 @@ void protocore_sha_hw_release(void)
 {
 }
 
+void protocore_sha_hw_setup(void)
+{
+    // No clock and no reset on the host. The setup is kept so the arm's shape is the same natively as on the part.
+}
+
+void protocore_sha_hw_teardown(void)
+{
+}
+
 void protocore_sha_hw_block(uint32_t mode, uint32_t *h, unsigned hwords, const uint32_t *blk, unsigned bwords,
                             embed_bool first)
 {
@@ -245,7 +254,7 @@ void protocore_sha_hw_block(uint32_t mode, uint32_t *h, unsigned hwords, const u
     {
         // A 64-bit family's caller carries its state as uint64_t lanes and hands the same storage in
         // as words, because the H bank is addressed 32 bits at a time. The lanes are read back
-        // through that native view rather than reassembled from halves, so the pairing follows the
+        // through that native view and not reassembled from halves. Thus the pairing follows the
         // machine's own layout instead of an assumed order.
         uint64_t *lanes = (uint64_t *)(void *)h;
         const uint64_t *iv = (mode == PROTOCORE_SHA_MODE_384) ? IV384 : IV512;

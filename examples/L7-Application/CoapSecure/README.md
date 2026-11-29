@@ -6,11 +6,10 @@
 
 This is [CoAP](../CoAP) **secured**. CoAP normally runs as plaintext UDP; on
 the open Internet you want `coaps://` - CoAP inside a DTLS 1.3 session (RFC 7252
-§9), the datagram counterpart to HTTPS. The same resources (`/info`, `/led`,
-`/hello`) are served, but every request and response travels encrypted and
-authenticated.
+§9), the datagram counterpart to HTTPS. The server gives the same resources (`/info`,
+`/led`, `/hello`), but each request and response goes encrypted and authenticated.
 
-**The resource table is transport-independent.** You register resources exactly
+**The resource table is the same for each transport.** You register resources exactly
 once with `protocore_coap_add_resource()`; the plaintext server (`protocore_coap_server_begin`)
 and this secure front-end both dispatch against the same table. Here we bind only
 the secure one:
@@ -32,27 +31,28 @@ protocore_coaps_server_begin(PROTOCORE_COAPS_PORT, &cfg); // UDP 5684
 ```
 
 **One poll drives everything.** `coaps_server` owns a small pool of DTLS
-connections keyed by peer address. `protocore_coaps_server_poll()` - called every loop -
-routes each queued datagram to its connection, runs the handshake (or decrypts a
-CoAP request, answers it, and re-encrypts), fires the DTLS **retransmission timer**
-so a lost handshake flight is re-sent (RFC 9147 §5.8), and reaps idle connections:
+connections, with the peer address as the key. Call `protocore_coaps_server_poll()` on each loop. It sends
+each datagram in the queue to its connection. There it runs the handshake, or it does the decryption of a
+CoAP request, answers it and encrypts the answer. It runs the DTLS **retransmission timer**, and thus it
+sends a lost handshake flight again (RFC 9147 §5.8).
+
+It also removes idle connections:
 
 ```cpp
 void loop() {
     protocore_coaps_server_poll(); // DTLS handshakes + retransmission + idle reaping
-    server.handle();     // the TCP server (CoAPs runs off lwIP UDP callbacks + this poll)
+    handle();     // the TCP server (CoAPs runs off lwIP UDP callbacks + this poll)
 }
 ```
 
-The profile is `TLS_AES_128_GCM_SHA256` + X25519 + an Ed25519 server certificate. A
-client that does not offer an X25519 key_share up front is answered with a
-**HelloRetryRequest** carrying an address-bound cookie and renegotiates the group,
-so any conformant DTLS 1.3 client interoperates.
+The profile is `TLS_AES_128_GCM_SHA256` + X25519 + an Ed25519 server certificate. The
+server answers a client that does not offer an X25519 `key_share` first with a **HelloRetryRequest**. That
+has a cookie for the address of the client, and the client then selects the group again. Thus each DTLS
+1.3 client that obeys the standard works with it.
 
-> **The certificate in the sketch is a throwaway demo key - regenerate your own
-> before using this for anything real.** The header comment in
-> [CoapSecure.ino](CoapSecure.ino) has the exact `openssl` commands
-> (`genpkey -algorithm ed25519` → raw seed + a self-signed DER leaf certificate).
+**The certificate in the sketch is a public test key. Make your own before you use this for real work.** The
+header comment in [`CoapSecure.ino`](CoapSecure.ino) has the exact `openssl` commands
+(`genpkey -algorithm ed25519` → raw seed + a self-signed DER leaf certificate).
 
 ## Build and run
 
@@ -62,7 +62,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/L7-Application/CoapSecure/CoapSecure.ino
 ```
 
-Then, from a host with a DTLS 1.3 CoAP client (accept the demo certificate):
+Then, from a host with a DTLS 1.3 CoAP client (accept the test certificate):
 
 ```sh
 coap-client -m get coaps://<ip>/info      # libcoap built with DTLS 1.3
@@ -72,7 +72,7 @@ aiocoap-client coaps://<ip>/hello         # aiocoap with a DTLS backend
 
 The verified reference client is the wolfSSL harness in
 [`test/servers/dtls_wolfssl`](../../../test/servers/dtls_wolfssl), which completes
-the handshake and an application-data round trip against this same server core.
+the handshake and a round trip of application data against this same server core.
 
 See also [CoAP](../CoAP) (plaintext), [CoapObserve](../CoapObserve)
 (server push), and [CoapBlock](../CoapBlock) (large transfers).

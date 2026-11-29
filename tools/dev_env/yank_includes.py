@@ -5,7 +5,7 @@
 
 A header that includes another header hands every consumer a dependency it never asked for and hides
 what a translation unit actually needs. This takes the includes out of the header and puts them in
-each .c that reaches it, immediately before that file's own include of the header, so what a TU
+each .c that reaches it, immediately before that file's own include of the header. Thus what a TU
 compiles against is stated in the TU.
 
 Dry run by default; --go rewrites in place.
@@ -16,9 +16,9 @@ Dry run by default; --go rewrites in place.
 What it refuses, and why each refusal is right:
 
   * an include inside `#if` / `#ifdef` - it is conditional on something the consumer may not have
-    settled, so moving it changes when it is read. Pass --conditional to take those too.
+    settled. Thus moving it changes when it is read. Pass --conditional to take those too.
   * an include the consumer already has - nothing to add; the header's copy is still removed.
-  * a header no .c reaches - removing its includes would break it with nothing to catch it, so it is
+  * a header no .c reaches - removing its includes would break it with nothing to catch it. Thus it is
     reported and left alone unless --orphan is given.
   * the entry-point headers (protocore_config.h and what it assembles) - every file's first include
     by design. Named in KEEP below.
@@ -34,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MANIFEST = os.path.join(ROOT, "test", "yanked_includes.json")
 
-# The assembly chain: these exist to be included by everything, so their includes are the point.
+# The assembly chain: these exist to be included by everything. Thus their includes are the point.
 KEEP = {
     "src/protocore_config.h",
     "src/config/platform/platform.h",
@@ -88,7 +88,7 @@ def write(p, lines):
 def header_includes(lines, take_conditional):
     """(index, text) of every include to yank, and the include-guard depth map.
 
-    The file's own include guard is depth 1 for the whole body, so it is discounted: an include at
+    The file's own include guard is depth 1 for the whole body. Thus it is discounted: an include at
     guard depth is top level, not conditional.
     """
     out = []
@@ -126,7 +126,7 @@ _INDEX = None
 def build_index():
     """basename -> [(file, line, what it named)], read once.
 
-    One pass over the tree rather than one per header: the walk is the cost, and a sweep over src/
+    One pass over the tree and not one per header: the walk is the cost, and a sweep over src/
     asks the same question a few hundred times.
     """
     global _INDEX
@@ -179,7 +179,7 @@ def apply(plan, go, manifest):
 
     The dependency does not vanish with the line: a TU that reached the header for those types still
     needs them. It is recorded per consumer in the manifest, which gen_cmake.py turns into a forced
-    include on exactly that source file, so the build states the dependency instead of the header.
+    include on exactly that source file. Thus the build states the dependency instead of the header.
     """
     header, lines, yanks, cons = plan["header"], plan["lines"], plan["yanks"], plan["consumers"]
     hrel = rel(header)

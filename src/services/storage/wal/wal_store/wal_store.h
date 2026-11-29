@@ -7,7 +7,7 @@
  *
  * Increment 2 on top of the pure record codec in wal.h. It turns the codec into a mountable, power-loss-safe
  * append log on a fixed backing region (a preallocated file on any fs::FS - SD card or LittleFS - or any RAM
- * buffer for host tests). All I/O goes through a ::WalDev of three function pointers, so the superblock and
+ * buffer for host tests). All I/O goes through a ::WalDev of three function pointers. Thus the superblock and
  * checkpoint logic is pure and fully host-testable over a RAM device.
  *
  * **On-media layout** of the backing region:
@@ -21,7 +21,7 @@
  * superblock (with an incremented generation, the new durable head, and the next seq) to the *inactive* of
  * the two copies and syncs that. Flipping which copy is newest is the single durable pointer move. If a
  * crash tears the new superblock, its CRC fails and mount falls back to the older copy; either way mount
- * then **replays the tail** past the committed head - each record is self-validating (CRC), so records
+ * then **replays the tail** past the committed head - each record is self-validating (CRC). Thus records
  * appended after the last checkpoint are still recovered, and recovery stops at the first torn record.
  *
  * So durability is layered: the superblock bounds how far mount must scan, and the per-record CRC provides
@@ -48,7 +48,7 @@ EMBED_BEGIN_DECLS
 #define WAL_DATA_OFFSET (2u * (uint32_t)WAL_SUPER_SIZE)
 
 /**
- * @brief The block-device seam. Every store I/O is one of these three ops, so the store is host-testable
+ * @brief The block-device seam. Every store I/O is one of these three ops. Thus the store is host-testable
  * over a RAM buffer and binds to fs::FS (or anything else) with a thin adapter.
  *
  * @c read / @c write move exactly @p len bytes at absolute byte offset @p off and return the number of

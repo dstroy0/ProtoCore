@@ -5,7 +5,7 @@
 #
 #   python3 performance_benching/tls/tls_hs_time.py <server-ip> [runs]
 #
-# The rig terminates TLS from its 48 KB static arena on the stock (no-PSRAM) core, so no special build is
+# The rig terminates TLS from its 48 KB static arena on the stock (no-PSRAM) core. Thus no special build is
 # needed - flash rig_s3_tls and point this at RIG_IP. The self-signed test cert is not verified here (the
 # measurement is of the handshake cost, not the trust decision). Prints the negotiated suite + group.
 import socket, ssl, sys, time, statistics, urllib.request, json

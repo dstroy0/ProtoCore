@@ -29,7 +29,7 @@ EMBED_BEGIN_DECLS
 #define H2_FRAME_HEADER_LEN 9
 
 /** @brief Frame types (RFC 9113 sec 6). */
-// Frame type octet (RFC 9113 sec 6): wire values compared against a parsed type byte, so integer
+// Frame type octet (RFC 9113 sec 6): wire values compared against a parsed type byte. Thus integer
 // constants in a namespacing struct.
 #define H2_DATA 0x0
 #define H2_HEADERS 0x1
@@ -253,7 +253,7 @@ typedef struct
  *                                    a DATA frame
  *
  * Every entry takes a borrow to keep one calling convention across the tree. This module reads and
- * writes only the caller's buffers, so nothing is read through it.
+ * writes only the caller's buffers. Thus nothing is read through it.
  */
 typedef struct
 {
@@ -293,8 +293,8 @@ typedef struct
     void (*const build_data)(const uint8_t *work);
 } H2FrameNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in H2FrameV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in H2FrameV, or a region of the borrow at a fixed offset.
 void protocore_h2_frame_parse_header(const uint8_t *work);
 void protocore_h2_frame_write_header(const uint8_t *work);
 void protocore_h2_frame_settings_defaults(const uint8_t *work);
@@ -308,10 +308,10 @@ void protocore_h2_frame_build_ping_ack(const uint8_t *work);
 void protocore_h2_frame_build_headers(const uint8_t *work);
 void protocore_h2_frame_build_data(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `H2Frame.parse_header(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `H2Frame.parse_header(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const H2FrameNs H2Frame __attribute__((unused)) = {
     .parse_header = protocore_h2_frame_parse_header,
     .write_header = protocore_h2_frame_write_header,

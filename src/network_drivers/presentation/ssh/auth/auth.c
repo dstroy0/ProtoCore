@@ -12,10 +12,10 @@
 
 #if PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.eq() - the bounded string compare the wire fields use
-#include "crypto/asymmetric/ecdsa/ecdsa.h"       // Ecdsa (ecdsa-sha2-nistp256)
-#include "crypto/asymmetric/ed25519/ed25519.h"   // Ed25519 (ssh-ed25519 client keys)
-#include "endian/endian.h"                       // endian.wr32be() - the one source of truth for wire integers
+#include "cellularum_laboro/cellularum_laboro.h" // The bounded string compare of the wire fields (cellul.eq()).
+#include "crypto/asymmetric/ecdsa/ecdsa.h"       // Ecdsa (ecdsa-sha2-nistp256).
+#include "crypto/asymmetric/ed25519/ed25519.h"   // Ed25519 (ssh-ed25519 client keys).
+#include "endian/endian.h"                       // The single source of wire integers (endian.wr32be()).
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/common/common.h"
@@ -46,30 +46,29 @@ void protocore_ssh_auth_build_success(const uint8_t *work);
 // any other translation unit.
 struct SshAuthStorage
 {
-    // When the last change started, server-wide: a reconnect does not clear it, so the cooldown
-    // bounds changes per box rather than per connection.
+    // When the last change started, server-wide: a reconnect does not clear it. Thus the cooldown
+    // bounds changes per box and not per connection.
     uint32_t pw_change_last_ms;
-    SshPwChange pw_change[MAX_SSH_CONNS]; ///< Per-slot flight state; OK/FAIL is what a poll drains.
-    // sec 4: "the implementation SHOULD limit the number of failed authentication attempts a client
-    // may perform in a single session". Per slot, counted only on an actual USERAUTH_FAILURE.
+    SshPwChange pw_change[MAX_SSH_CONNS]; ///< Per-connection flight state. A poll drains OK/FAIL.
+    // sec 4: the implementation SHOULD limit the count of failed authentication attempts that a client can make. Per
+    // connection, counted only on a real USERAUTH_FAILURE.
     uint8_t failures[MAX_SSH_CONNS];
-    // sec 4: "The server SHOULD have a timeout for authentication and disconnect if the
-    // authentication has not been accepted within the timeout period." Stamped when the slot is
-    // first polled, which is the pass after it was accepted.
+    // sec 4: the server SHOULD have a timeout for authentication. It disconnects if the period ends with no accepted
+    // authentication. Stamped on the first poll of the connection, the pass after its accept.
     uint32_t started_ms[MAX_SSH_CONNS];
     embed_bool started[MAX_SSH_CONNS];
-    // sec 5: the user name and service name a slot's accumulated state belongs to. Both are checked
-    // on every request, and the state is flushed when either changes.
+    // sec 5: the user name and service name of the collected state of a connection. The code checks both on every
+    // request, and flushes the state when either changes.
     struct
     {
         char user[SSH_AUTH_USER_MAX];
         char service[32];
-        embed_bool known; ///< false until the slot's first USERAUTH_REQUEST names a pair
+        embed_bool known; ///< false until the first USERAUTH_REQUEST of the connection names a pair
     } ident[MAX_SSH_CONNS];
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
-    // Per-slot keyboard-interactive exchange state: armed by a "keyboard-interactive" USERAUTH_REQUEST
-    // (we send one INFO_REQUEST), consumed by the matching INFO_RESPONSE. The user is remembered across
-    // the round-trip since the INFO_RESPONSE does not carry it.
+    // Per-connection keyboard-interactive exchange state. A "keyboard-interactive" USERAUTH_REQUEST arms it, and we
+    // send one INFO_REQUEST. The matching INFO_RESPONSE uses it. The code keeps the user across the round-trip, because
+    // the INFO_RESPONSE does not carry it.
     struct
     {
         embed_bool pending;
@@ -77,12 +76,12 @@ struct SshAuthStorage
     } ki[MAX_SSH_CONNS];
 #endif
     SshPasswordCb pw_cb;              ///< the application password verifier (RFC 4252 sec 8)
-    SshPasswordChangeCb pw_change_cb; ///< what a change request is handed to (sec 8)
+    SshPasswordChangeCb pw_change_cb; ///< the receiver of a change request (sec 8)
     SshPubkeyCb pk_cb;                ///< the application public-key verifier (sec 7)
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_AUTH_OFF_CTX 0u
 static_assert(SSH_AUTH_OFF_CTX + sizeof(struct SshAuthStorage) <= PROTOCORE_SSH_AUTH_BORROW,
@@ -105,19 +104,24 @@ typedef struct
 } SshAuthOwnCtx;
 static SshAuthOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_auth_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_AUTH_BORROW));
+LocusCarcerum(ssh_auth_span_site, MMGR_MAXIMUM_SECURITY(ssh_auth_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ssh_auth_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_SSH_AUTH_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&ssh_auth_span_site.ssh_auth_span_cells,
+                                                              PROTOCORE_SSH_AUTH_BORROW);
     }
     return s_own.span;
 }
 
-// Count one failure for slot @p i. At the threshold, emit the sec 4 DISCONNECT into @p out and
-// report that the caller should close. SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE is the reason
-// RFC 4250 sec 4.2.2 assigns to an exhausted authentication.
+// Count one failure for connection @p i. At the threshold, write the sec 4 DISCONNECT into @p out, and report that the
+// caller must close. RFC 4250 sec 4.2.2 assigns the reason SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE to an
+// authentication with no more attempts.
 static embed_bool auth_failure_over_threshold(uint8_t i, mmgr_span out)
 {
     if (i >= MAX_SSH_CONNS)
@@ -142,8 +146,8 @@ static embed_bool auth_failure_over_threshold(uint8_t i, mmgr_span out)
     return EMBED_TRUE;
 }
 
-// Everything one slot accumulated across authentication attempts: the armed keyboard-interactive
-// exchange and the deferred password change. Wiped rather than cleared - both hold a user name.
+// All that one connection collected across authentication attempts: the armed keyboard-interactive exchange, and the
+// deferred password change. Wiped, and not cleared, because both hold a user name.
 static void auth_flush_state(uint8_t i)
 {
     SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] = PROTOCORE_SSH_PW_CHANGE_NONE;
@@ -154,8 +158,8 @@ static void auth_flush_state(uint8_t i)
 #endif
 }
 
-// RFC 4252 sec 5: check the user and service this request names against the pair the slot's state
-// belongs to, and flush that state when either changes.
+// RFC 4252 sec 5: check the user and service of this request against the pair of the state of the connection. Flush
+// that state when either changes.
 static void auth_identity_check(uint8_t i, const char *user, const char *service)
 {
     const embed_bool same =
@@ -231,7 +235,7 @@ void protocore_ssh_auth_timed_out(const uint8_t *work)
         SshAuthV.ok = EMBED_FALSE;
         return;
     }
-    // Unsigned subtraction, so a wrap of the millisecond counter yields the true elapsed time.
+    // Unsigned subtraction. Thus a wrap of the millisecond counter yields the true elapsed time.
     SshAuthV.ok = (now - SSH_AUTH_CTX(protocore_ssh_auth_span())->started_ms[i]) >= (uint32_t)SSH_AUTH_TIMEOUT_MS;
     return;
 }
@@ -279,13 +283,13 @@ void protocore_ssh_auth_set_pubkey_cb(const uint8_t *work)
 // publickey method (RFC 4252 sec 7)
 // ---------------------------------------------------------------------------
 
-// Validate the offered key (a signature-less probe -> PK_OK) or verify the signature over
-// string(session_id) || signed_prefix, keying success to connection i.
+// Validate the offered key (a probe with no signature -> PK_OK), or verify the signature over string(session_id) ||
+// signed_prefix. A success applies to connection i.
 static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, uint8_t *out, size_t *out_len, size_t cap)
 {
-    // sec 7: the offered algorithm name is checked before the key it came with. "If the server does
-    // not support some algorithm, it MUST simply reject the request" - so an unsupported name is a
-    // FAILURE, never a PK_OK echoing a name this end cannot then verify a signature under.
+    // sec 7: the code checks the offered algorithm name before its key. If the server does not support an algorithm, it
+    // MUST reject the request. Thus an unsupported name is a FAILURE. It is never a PK_OK with a name that this end
+    // cannot then verify a signature under.
     embed_bool key_ok = ssh_pubkey_algo_supported(req->pk_algo, req->pk_blob, req->pk_blob_len) &&
                         ssh_pubkey_blob_valid(req->pk_blob, req->pk_blob_len) &&
                         SSH_AUTH_CTX(protocore_ssh_auth_span())->pk_cb &&
@@ -305,10 +309,10 @@ static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, ui
         return build_pk_ok(req, out, out_len, cap); // probe: ask for a signature
     }
 
-    // The signature covers string(session_id) || signed_prefix. The session_id is the first KEX's
-    // exchange hash: 32 bytes (SHA-256 methods) or 64 (sntrup761x25519-sha512). Without a completed KEX
-    // there is no session id, and signing over an empty one binds the signature to no session at all
-    // (RFC 4252 sec 7), so the signature is refused rather than verified against that.
+    // The signature covers string(session_id) || signed_prefix. The session_id is the exchange hash of the first KEX:
+    // 32 bytes (SHA-256 methods), or 64 (sntrup761x25519-sha512). With no completed KEX, there is no session id. A
+    // signature over an empty one binds the signature to no session (RFC 4252 sec 7). Thus the code refuses the
+    // signature, and does not verify it against that.
     size_t sid_len = 0;
     const uint8_t *sid = ssh_session_id(i, &sid_len);
     if (sid == NULL)
@@ -403,7 +407,7 @@ void protocore_ssh_auth_parse_request(const uint8_t *work)
         return;
     }
     // RFC 4252 sec 5: the service to start after auth must be one the server offers, and it sits
-    // inside the signed blob, so a service the server never checks is one the signature does not bind.
+    // inside the signed blob. Thus a service the server never checks is one the signature does not bind.
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->service, .other = "ssh-connection",
                     .cap = sizeof(req->service), .ci = EMBED_FALSE))
     {
@@ -461,7 +465,7 @@ void protocore_ssh_auth_parse_request(const uint8_t *work)
             return;
         }
 
-        // Everything parsed so far is exactly the data the signature covers.
+        // All parsed data so far is the data that the signature covers.
         req->signed_prefix = payload;
         req->signed_prefix_len = off;
 
@@ -495,8 +499,8 @@ void protocore_ssh_auth_parse_request(const uint8_t *work)
     else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "keyboard-interactive",
                         .cap = sizeof(req->method), .ci = EMBED_FALSE))
     {
-        // RFC 4256 §3.1: string(language tag, deprecated) || string(submethods). Both are ignored -
-        // this server always drives a single "Password:" prompt.
+        // RFC 4256 §3.1: string(language tag, deprecated) || string(submethods). The server ignores both, because it
+        // always drives a single "Password:" prompt.
         req->is_kbdint = EMBED_TRUE;
     }
 #endif
@@ -557,8 +561,8 @@ void protocore_ssh_auth_build_success(const uint8_t *work)
     return;
 }
 
-// SSH_MSG_USERAUTH_PK_OK || string(algo) || string(blob) - the "this key would
-// be accepted, send a signature" probe response (RFC 4252 §7).
+// SSH_MSG_USERAUTH_PK_OK || string(algo) || string(blob). It is the probe response that tells the client to send a
+// signature for this key (RFC 4252 §7).
 static int build_pk_ok(const SshAuthReq *req, uint8_t *out, size_t *out_len, size_t cap)
 {
     uint32_t al = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req->pk_algo, .cap = sizeof(req->pk_algo));
@@ -641,9 +645,8 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
         return;
     }
 
-    // sec 5: "The 'user name' and 'service name' are repeated in every new authentication attempt,
-    // and MAY change. The server implementation MUST carefully check them in every message, and
-    // MUST flush any accumulated authentication states if they change."
+    // sec 5: every new authentication attempt repeats the 'user name' and 'service name', and they MAY change. The
+    // server MUST check them in every message. If they change, it MUST flush all collected authentication states.
     auth_identity_check(i, req.user, req.service);
 
     // ---- publickey method (RFC 4252 §7) ----
@@ -678,11 +681,11 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
 #endif
 
     // ---- password method (RFC 4252 §8) ----
-    // Password auth can be compiled out for publickey-only hardening.
+    // A build can remove password auth, for publickey-only hardening.
 #if PROTOCORE_SSH_ALLOW_PASSWORD
-    // Password change (RFC 4252 sec 8): hand it to the start callback, which returns at once, and
-    // leave the reply for the poll that drains the reported outcome. A change still in flight, or one
-    // inside the cooldown, is refused now. The unsigned difference wraps with the millis clock.
+    // Password change (RFC 4252 sec 8). Give it to the start callback, which returns immediately. Leave the reply for
+    // the poll that drains the reported outcome. The code now refuses a change still in flight, or one inside the
+    // cooldown. The unsigned difference wraps with the millis clock.
     if (req.is_password && req.is_pw_change)
     {
         uint32_t now = Clock.ms;
@@ -803,15 +806,16 @@ void protocore_ssh_auth_handle_info_response(uint8_t *work)
         SshAuthV.i32 = -1;
         return;
     }
-    if (!SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].pending) // no keyboard-interactive exchange armed for this slot
+    // No armed keyboard-interactive exchange for this connection.
+    if (!SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].pending)
     {
         SshAuthV.i32 = -1;
         return;
     }
     SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].pending = EMBED_FALSE; // consume the exchange regardless of outcome
 
-    // SSH_MSG_USERAUTH_INFO_RESPONSE (RFC 4256 §3.4): byte(61) || uint32 num-responses || string[num].
-    // We sent one prompt, so exactly one response is expected.
+    // SSH_MSG_USERAUTH_INFO_RESPONSE (RFC 4256 §3.4): byte(61) || uint32 num-responses || string[num]. We sent one
+    // prompt. Thus the code expects exactly one response.
     if (len < 1 || payload[0] != SSH_MSG_USERAUTH_INFO_RESPONSE)
     {
         SshAuthV.i32 = -1;
@@ -874,9 +878,9 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
         SshAuthV.i32 = -1;
         return;
     }
-    // The reply buffer is borrowed for this dispatch, not carried on the worker stack: it is the
-    // single largest frame on the SSH path and the handshake below it is the deepest call chain in
-    // the library. temporary_buf_alloc binds the capacity to the allocation.
+    // The code borrows the reply buffer for this dispatch, and does not put it on the worker stack. It is the largest
+    // single frame on the SSH path. The handshake below it is the deepest call chain in the library.
+    // temporary_buf_alloc binds the capacity to the allocation.
     mmgr_span reply = EMBED_CALL(
         spat.from, SpatiumCfg,
         .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(SSH_PKT_BUF_SIZE, protocore_plain_owner()),
@@ -890,7 +894,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
 
     if (msg_type == SSH_MSG_USERAUTH_REQUEST)
     {
-        // RFC 4252 sec 5.1: a request that arrives after SUCCESS is silently ignored, not an error.
+        // RFC 4252 sec 5.1: the server ignores a request that arrives after SUCCESS, with no reply. It is not an error.
         PhaseMachineV.auth_complete_args.i = i;
         PhaseMachine.auth_complete(work);
         if (PhaseMachineV.ok)
@@ -929,7 +933,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
         // (which itself just went out uncompressed). Idempotent - a later re-auth cannot restart it.
         if (n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_SUCCESS)
         {
-            Comp.on_auth_success(protocore_ssh_comp_span(), i); // returns 0 has written a reply
+            Comp.on_auth_success(protocore_ssh_comp_span(), i); // returns 0 after it wrote a reply
         }
 #endif
         // sec 4: bound failed attempts per session. Only an actual USERAUTH_FAILURE counts - a
@@ -948,13 +952,13 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
     if (msg_type == SSH_MSG_USERAUTH_INFO_RESPONSE)
     {
-        // RFC 4256 §3.4: the client's answer to our keyboard-interactive prompt. Only valid mid-auth,
-        // and only when an exchange was armed (the handler enforces the latter). Same SUCCESS/FAILURE
-        // accounting as a USERAUTH_REQUEST: SUCCESS starts s2c compression and advances the phase; a
-        // FAILURE counts toward the brute-force limit.
+        // RFC 4256 §3.4: the answer of the client to our keyboard-interactive prompt. Only valid during auth, and only
+        // with an armed exchange. The handler enforces the second rule. The SUCCESS/FAILURE count is the same as for a
+        // USERAUTH_REQUEST. SUCCESS starts s2c compression, and moves the phase forward. A FAILURE counts toward the
+        // brute-force limit.
         //
-        // RFC 4252 sec 5.1 covers this one too: an answer arriving after SUCCESS is one of the
-        // "further authentication requests" that is silently ignored, not a reason to disconnect.
+        // RFC 4252 sec 5.1 also covers this one. An answer after SUCCESS is one of the later authentication requests
+        // that the server ignores with no reply. It is not a reason to disconnect.
         PhaseMachineV.auth_complete_args.i = i;
         PhaseMachine.auth_complete(work);
         if (PhaseMachineV.ok)
@@ -1006,9 +1010,8 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
     }
 #endif
 
-    // sec 6: 80 and above belong to the service that runs after this one. "Receiving one of them
-    // before authentication is complete is an error, to which the server MUST respond by
-    // disconnecting, preferably with a proper disconnect message sent to ease troubleshooting."
+    // sec 6: 80 and above belong to the service that runs after this one. One of them before the end of authentication
+    // is an error. The server MUST then disconnect, preferably with a proper disconnect message, to help the diagnosis.
     if (msg_type >= SSH_MSG_GLOBAL_REQUEST)
     {
         PhaseMachineV.auth_complete_args.i = i;
@@ -1040,7 +1043,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
     }
 
     // Anything else is a message number this end does not recognize, which RFC 4253 sec 11.4
-    // answers rather than treats as fatal.
+    // answers and not treats as fatal.
     size_t un = 0;
     if (ssh_pkt_unimplemented(i, reply.buf, &un, reply.cap) == 0)
     {
@@ -1063,10 +1066,9 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
 void protocore_ssh_auth_passwd_change_reply(const uint8_t *work)
 {
     const uint8_t i = SshAuthV.slot;
-    // sec 5.1: "SSH_MSG_USERAUTH_SUCCESS MUST be sent only once. When SSH_MSG_USERAUTH_SUCCESS has
-    // been sent, any further authentication requests received after that SHOULD be silently
-    // ignored." Another method may have completed while this change was parked. Checked before the
-    // take, which advances the phase itself on an OK.
+    // sec 5.1: the server MUST send SSH_MSG_USERAUTH_SUCCESS only one time. After that, it SHOULD ignore all later
+    // authentication requests, with no reply. Another method can complete while this change waits. Checked before the
+    // take, which moves the phase forward itself on an OK.
     PhaseMachineV.auth_complete_args.i = i;
     PhaseMachine.auth_complete(work);
     if (PhaseMachineV.ok)
@@ -1111,7 +1113,7 @@ void protocore_ssh_auth_passwd_change_reply(const uint8_t *work)
     protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SshAuthVars SshAuthV;
 

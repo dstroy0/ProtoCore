@@ -7,14 +7,21 @@
 // constant-time against the signature; the claim parsers base64url-decode the payload and scan the
 // JSON. No sockets, no sessions, no heap - every call here runs the real production path (like
 // performance_benching/device/modbus, a pure protocol codec, and unlike performance_benching/device/ads1115 where a bus
-// transaction is stubbed; JWT touches no peripheral, so nothing needs stubbing). The reference token, secret, and
+// transaction is stubbed; JWT touches no peripheral. Thus nothing needs stubbing). The reference token, secret, and
 // expected claim values are copied verbatim from test/test_jwt/test_jwt.cpp (known-good, HMAC-signed with Python for
 // secret "s3cr3t-key").
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/jwt -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "services/security/jwt/jwt.h"
 
@@ -34,12 +41,12 @@ static const char *TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
 void dbench_run(void)
 {
     const uint8_t *secret = (const uint8_t *)SECRET;
-    const size_t secret_len = strlen(SECRET);
-    const size_t token_len = strlen(TOKEN);
+    const size_t secret_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SECRET), .cap = MMGR_CARCER_MAX);
+    const size_t token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TOKEN), .cap = MMGR_CARCER_MAX);
 
     // Full Authorization header value for the bearer-path bench.
     static char auth_hdr[PROTOCORE_AUTH_HDR_CAP_JWT];
-    snprintf(auth_hdr, sizeof(auth_hdr), "Bearer %s", TOKEN);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(auth_hdr), .cap = (size_t)(sizeof(auth_hdr)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Bearer ") - 1u), "Bearer "}, MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(TOKEN))}, .nvals = 1u));
 
     // A representative space-separated OAuth2 scope claim for the pure-string allow check.
     static const char *scope_claim = "read write admin";

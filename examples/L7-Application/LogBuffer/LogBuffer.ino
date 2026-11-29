@@ -12,12 +12,13 @@
  * NOTE: enable it for the whole build (a .ino #define does not reach the
  * separately compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_LOGBUF=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_LOGBUF 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/core/logbuf/logbuf.h"
 
@@ -70,7 +71,7 @@ void loop()
         last = millis();
         char msg[64];
         uint32_t heap = ESP.getFreeHeap();
-        snprintf(msg, sizeof(msg), "heap=%u uptime=%lus", (unsigned)heap, millis() / 1000);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("heap=") - 1u), "heap="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" uptime=") - 1u), " uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)heap)), MMGR_VU64((uint64_t)(millis() / 1000))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 2u); }());
         LogbufV.line.level = heap < 20000 ? PROTOCORE_LOG_WARN : PROTOCORE_LOG_INFO;
         LogbufV.line.msg = msg;
         Logbuf.put(protocore_logbuf_span());

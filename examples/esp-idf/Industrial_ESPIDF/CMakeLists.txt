@@ -18,7 +18,7 @@ get_filename_component(PROTOCORE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOL
 set(EXTRA_COMPONENT_DIRS "${PROTOCORE_ROOT}")
 
 # Turn the industrial feature set on for the WHOLE build. Every PROTOCORE_ENABLE_* guard lives inside the
-# library's own .cpp sources (compiled by the repo-root component), so the flags must be global
+# library's own .cpp sources (compiled by the repo-root component). Thus the flags must be global
 # compile definitions set here, before project() - the ESP-IDF equivalent of Arduino's build_opt.h or
 # PlatformIO's build_flags. A #define in main.cpp alone would not reach the separately-compiled
 # library, and modbus_server_init() / snmp_agent_init() would then fail to link.

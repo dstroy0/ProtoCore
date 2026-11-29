@@ -6,7 +6,7 @@
 # once with a plain X.509 certificate, once with an RFC 7250 RawPublicKey (--rpk). Prints PASS/FAIL.
 #
 # This is a second independent DTLS 1.3 reference peer alongside wolfSSL (test/servers/dtls_wolfssl):
-# CycloneSSL is an unrelated from-scratch stack, so a byte-exact round trip against it is strong
+# CycloneSSL is an unrelated from-scratch stack. Thus a byte-exact round trip against it is strong
 # evidence our wire format (and the RFC 7250 RawPublicKey path) is correct, not self-consistent.
 #
 # Linux only (POSIX UDP sockets + native gcc/g++). Tested against CycloneSSL v2.6.4.
@@ -37,7 +37,7 @@ if [[ ! -d "$CY/CycloneSSL/tls" ]]; then
 fi
 
 # --- 2. build the CycloneSSL DTLS 1.3 client ---
-# Cyclone module bodies are wrapped in #if (X_SUPPORT == ENABLED), so compiling the whole
+# Cyclone module bodies are wrapped in #if (X_SUPPORT == ENABLED). Thus compiling the whole
 # tls/tls13/dtls/dtls13/quic tree + all of CycloneCRYPTO (minus hardware/ and ocsp/, which needs
 # CycloneTCP) with our lean config leaves the unused units empty. GPL_LICENSE_TERMS_ACCEPTED is
 # required by Cyclone's headers for a GPL build.

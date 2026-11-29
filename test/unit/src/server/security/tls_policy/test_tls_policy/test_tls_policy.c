@@ -11,8 +11,8 @@
 // version word negotiates a version neither peer meant, and every other case here would still pass.
 //
 // The AEAD classifier is the module's documented allowlist of the GCM and ChaCha20-Poly1305 suites,
-// not a general "is this suite AEAD" predicate, so the RFC 8446 CCM suites 0x1304 / 0x1305 are left
-// out of the assertions rather than pinned to an answer the header does not promise.
+// not a general "is this suite AEAD" predicate. Thus the RFC 8446 CCM suites 0x1304 / 0x1305 are left
+// out of the assertions and not pinned to an answer the header does not promise.
 
 #include "server/security/tls_policy/tls_policy.h"
 
@@ -45,7 +45,7 @@ void test_negotiation_picks_the_highest_common_version(void)
     TlsPolicyV.negotiate_args.server_max = TLS_VERSION_1_3;
     TlsPolicy.negotiate(tw);
     TEST_ASSERT_EQUAL_HEX16(TLS_VERSION_1_3, TlsPolicyV.version);
-    // the client tops out at 1.2, so 1.2 it is
+    // the client tops out at 1.2. Thus 1.2 it is
     TlsPolicyV.negotiate_args.client_max = TLS_VERSION_1_2;
     TlsPolicyV.negotiate_args.server_min = TLS_VERSION_1_2;
     TlsPolicyV.negotiate_args.server_max = TLS_VERSION_1_3;
@@ -57,7 +57,7 @@ void test_negotiation_picks_the_highest_common_version(void)
     TlsPolicyV.negotiate_args.server_max = TLS_VERSION_1_3;
     TlsPolicy.negotiate(tw);
     TEST_ASSERT_EQUAL_HEX16(TLS_VERSION_1_3, TlsPolicyV.version);
-    // the server is pinned to 1.2 only, so a 1.3 client is answered with 1.2
+    // the server is pinned to 1.2 only. Thus a 1.3 client is answered with 1.2
     TlsPolicyV.negotiate_args.client_max = TLS_VERSION_1_3;
     TlsPolicyV.negotiate_args.server_min = TLS_VERSION_1_2;
     TlsPolicyV.negotiate_args.server_max = TLS_VERSION_1_2;
@@ -113,7 +113,7 @@ void test_a_client_below_the_floor_is_refused(void)
     TEST_ASSERT_EQUAL_HEX16(0, TlsPolicyV.version);
 }
 
-// An inverted server range names no versions at all, so nothing negotiates out of it.
+// An inverted server range names no versions at all. Thus nothing negotiates out of it.
 void test_an_inverted_server_range_negotiates_nothing(void)
 {
     TlsPolicyV.negotiate_args.client_max = TLS_VERSION_1_3;
@@ -178,7 +178,7 @@ void test_version_names(void)
 }
 
 // RFC 8446 sec 4.1.1 and RFC 5246 sec 7.4.1.2: the SERVER chooses the suite from what the client
-// offered. The pinned list is in preference order, so the first pinned suite the client also
+// offered. The pinned list is in preference order. Thus the first pinned suite the client also
 // offered wins whatever order the client listed them in.
 void test_selection_follows_server_preference_not_client_order(void)
 {
@@ -219,7 +219,7 @@ void test_selection_follows_server_preference_not_client_order(void)
     TEST_ASSERT_EQUAL_HEX16(0xCCA8, TlsPolicyV.suite);
 }
 
-// A client offering nothing on the pinned list gets no suite: the handshake fails rather than
+// A client offering nothing on the pinned list gets no suite: the handshake fails and not
 // falling back to something the operator did not audit.
 void test_no_overlap_selects_nothing(void)
 {
@@ -247,7 +247,7 @@ void test_no_overlap_selects_nothing(void)
     TEST_ASSERT_EQUAL_HEX16(0, TlsPolicyV.suite);
 }
 
-// A null list is refused rather than dereferenced.
+// A null list is refused and not dereferenced.
 void test_selection_refuses_a_null_list(void)
 {
     static const uint16_t PINNED[1] = {0x1301};

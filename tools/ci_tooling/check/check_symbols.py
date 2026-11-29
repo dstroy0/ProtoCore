@@ -3,38 +3,39 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Enforce the mechanical half of docs/SYMBOLS.md.
 
-SYMBOLS.md section 7 defines this script's remit exactly, so it is implemented to
-that line and no further: "prefix and casing, macro scope and length, include-guard
-form, file naming, and the absence of namespace / using namespace". Judgment calls -
-is a name descriptive, should this enum de-prefix - are review, and this script must
-not pretend to decide them.
+SYMBOLS.md section 7 sets the exact scope of this script, and the script does only that scope.
+The scope is prefix and case, macro scope and length, and include-guard form. It is also file
+names, and no namespace and no `using namespace`. Judgment questions are for review, and this script must not try to decide
+them. Two examples are "Is a name descriptive?" and "Must this enum lose its prefix?".
 
 Checks:
-  1. include guard is PROTOCORE_<PATH>_H derived from the file's own path (s4)
-  2. include guard is <= 31 characters (s2, the C89 significant-identifier limit)
-  3. no `#pragma once` (s4: not standard, and the target list includes toolchains
-     where its behavior across duplicated/symlinked headers is unspecified)
-  4. exported macros are PROTOCORE_UPPER_SNAKE and <= 31 characters (s2)
-  5. enum types are protocore_snake_case (s3)
-  6. no NAMED namespace and no `using namespace` (s1). Anonymous `namespace {` is
-     explicitly fine - it is how file-local owner-context state is scoped, which is
-     a different rule (check_owned_context.py) pulling in the same direction.
-  7. source file and directory names are snake_case (s4; markdown is the documented
-     exception and is not scanned here)
-  8. no type/function collision after normalization - `PCConnCounters` and
-     `protocore_conn_counters()` collapsed onto each other during the rename and only a
-     link error caught it.
 
-BASELINE. The prefix sweep is not finished (roadmap "Now"), so a bare run reports
-thousands of pre-existing violations and could never gate anything. `--baseline`
-writes the current set; CI runs `--check` and fails only on violations NOT in that
-file, so the count can ratchet down and never up.
+1. The include guard is PROTOCORE_<FILE>_H, from the name of the file (s4).
+2. The include guard is <= 31 characters (s2, the C89 significant-identifier limit).
+3. No `#pragma once` (s4). It is not standard. Some toolchains of the target list do not
+   specify its behavior across duplicated or symlinked headers.
+4. Exported macros are PROTOCORE_UPPER_SNAKE, and <= 31 characters (s2).
+5. Enum types are protocore_snake_case (s3).
+6. No NAMED namespace, and no `using namespace` (s1). An anonymous `namespace {` is
+   correct. It gives file-local owner-context state its scope. That is a different rule
+   (check_owned_context.py) with the same aim.
+7. Source file and directory names are snake_case (s4). Markdown is the documented
+   exception, and this script does not scan it.
+8. No type/function collision after normalization. `PCConnCounters` and
+   `protocore_conn_counters()` become the same name, and only a link error shows it.
+
+BASELINE. The prefix sweep is not complete (roadmap "Now"). Thus a bare run reports thousands
+of violations, and cannot gate. `--baseline` writes the current set. CI runs `--check`, and
+fails only on violations that are NOT in that file. Thus the count can go down, and never up.
 
 Usage:
+
+```
     python -m tools.ci_tooling.check.check_symbols            # report everything
     python -m tools.ci_tooling.check.check_symbols --summary  # counts only
     python -m tools.ci_tooling.check.check_symbols --baseline # record current state
     python -m tools.ci_tooling.check.check_symbols --check    # CI: fail on NEW violations
+```
 """
 
 import os
@@ -51,26 +52,29 @@ BASELINE = bl.path_for(__file__, "symbols_baseline")
 
 MACRO_LIMIT = 31
 
-# Foreign names that must never be "corrected": vendor parts and silicon registers whose
-# spelling is fixed by a datasheet. The rename pass learned this the hard way - a blanket
-# PC-prefix sweep would have renamed PCA9685 and the PCR_* register block.
-# EMBED_CALL is embedded_types' macro. types.h restates it for C++, where the name has to stay the same.
+# Foreign names that a rename must never change: vendor parts and silicon registers whose
+# names come from a datasheet. A blanket PC-prefix sweep must not rename PCA9685 or the
+# PCR_* register block.
+#
+# EMBED_CALL is a macro of embedded_types. types.h restates it for C++, where the name must
+# stay the same.
 FOREIGN = re.compile(r"^(?:PCB|PCA\d|PCF\d|PCR_|PCNT|PCIE|PROTOCORE_?LCD)", re.I)
 FOREIGN_NAMES = {"EMBED_CALL", "EMBED_WORD_BITS", "EMBED_INDEX_BITS"}
 
 
 def decomment(t):
-    # line-preserving: deleting a block comment shifts every reported line number
-    # after it (a namespace at 108 was reported at 73). One implementation, in the lib.
+    # The blank keeps the lines. A removed block comment moves every reported line number
+    # after it. One implementation, in the lib.
     return src_symbols.blank_comments(t)
 
 
-# Headers whose filename-derived guard exceeds MACRO_LIMIT. The filename form is
-# authoritative WHEN IT FITS; when it does not, the guard still has to convey intent,
-# so a whole word is elided rather than the name being chopped mid-word
-# (PROTOCORE_PROVISIONING_SERVIC_H names nothing). Which word carries the meaning is a
-# judgment call, so these are recorded, not computed. Mirrored in docs/SYMBOLS.md s4 -
-# keep the two in step.
+# Headers whose guard from the file name exceeds MACRO_LIMIT. The file-name form is
+# authoritative WHEN IT FITS. When it does not fit, the guard must still show the intent.
+# Thus the guard omits a whole word, and does not cut a name in the middle of a word.
+# PROTOCORE_PROVISIONING_SERVIC_H names nothing. The choice of the word to omit is a
+# judgment question, and thus this table records them and no code computes them.
+#
+# docs/SYMBOLS.md s4 has the same table. Keep the two the same.
 GUARD_EXCEPTIONS = {
     "ntrip_caster_listener.h": "PROTOCORE_NTRIP_LISTENER_H",  # "caster" is implied by "ntrip"
     "provisioning_service.h": "PROTOCORE_PROVISIONING_H",  # a _service header is a service
@@ -81,13 +85,13 @@ GUARD_EXCEPTIONS = {
 def guard_for(rel):
     """PROTOCORE_<FILE>_H, or the recorded exception when that exceeds MACRO_LIMIT.
 
-    Filename-derived, not path-derived: see docs/SYMBOLS.md s4. The path form demanded
-    a name that 75% of headers could not fit inside the 31-character limit, and a rule
-    that cannot be satisfied gets ignored.
+    From the file name, and not from the path: see docs/SYMBOLS.md s4. Most headers
+    cannot fit a path form inside the 31-character limit, and nobody obeys a rule that
+    nobody can satisfy.
 
-    The limit is what makes this a guarantee rather than a hope: past 31 characters C89
-    leaves an external identifier's significance UNSPECIFIED, so a conforming toolchain
-    may merge two guards and silently drop an #include.
+    The limit makes this a guarantee. Past 31 characters, C89 leaves the significance of
+    an external identifier UNSPECIFIED. Thus a toolchain that conforms can merge two guards,
+    and drop an #include with no report.
     """
     base = os.path.basename(rel)
     if base in GUARD_EXCEPTIONS:
@@ -113,8 +117,8 @@ EXCLUDE = ("src/web_assets",)
 def sources():
     for base, dirs, files in os.walk(SRC):
         rel = os.path.relpath(base, ROOT).replace(os.sep, "/")
-        # Sorted: a guard collision names whichever header was seen first, and the baseline keys on
-        # that message, so the walk order has to be the same on every filesystem.
+        # Sorted: a guard collision names the header that the walk found first, and the baseline
+        # keys on that message. Thus the walk order must be the same on every filesystem.
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and f"{rel}/{d}" not in EXCLUDE)
         for f in sorted(files):
             if f.endswith((".h", ".c", ".cpp")):
@@ -143,7 +147,7 @@ def check():
             if part and not re.fullmatch(r"[a-z0-9_]+", part):
                 add("dir-name", rel, 1, f"directory is not snake_case: {part}")
 
-        # 3. #pragma once  (no capture group here, so offset from the whole match;
+        # 3. #pragma once  (no capture group here. Thus offset from the whole match;
         # m.start(1) would raise IndexError the first time this ever fired)
         for m in re.finditer(r"^[ \t]*#[ \t]*pragma[ \t]+once", text, re.M):
             add(
@@ -157,8 +161,8 @@ def check():
         if is_header:
             g = re.search(r"^\s*#\s*ifndef\s+([A-Za-z_]\w*)\s*\n\s*#\s*define\s+\1\b", text, re.M)
             want = guard_for(rel)
-            # Truncation can merge two guards, so uniqueness is checked on the FINAL
-            # name rather than on the filename it was derived from.
+            # Truncation can merge two guards. Thus the check of uniqueness uses the FINAL
+            # name, and not the file name of its source.
             if want in guards_seen and guards_seen[want] != rel:
                 add(
                     "guard-collision",
@@ -175,7 +179,7 @@ def check():
                 if got != want:
                     add("guard-form", rel, ln, f"guard {got} should be {want}")
 
-        # 6. named namespace / using namespace
+        # 6. A named namespace, or `using namespace`.
         for m in re.finditer(r"^\s*namespace\s+(\w+)", text, re.M):
             add(
                 "namespace",
@@ -186,7 +190,7 @@ def check():
         for m in re.finditer(r"^\s*using\s+namespace\s+([\w:]+)", text, re.M):
             add("using-namespace", rel, text[: m.start(1)].count("\n") + 1, f"using namespace {m.group(1)}")
 
-        # 4. macros (headers only: a .cpp macro is not exported)
+        # 4. Macros (headers only, because a .cpp file does not export a macro).
         if is_header:
             # the file's own include guard is a macro; check 1 above owns its form
             own_guard = guard_for(rel)
@@ -210,13 +214,15 @@ def check():
         # 5. enum types
         #
         # The declaration carries the packing attribute between `enum` and the name
-        # (`typedef enum PROTO_ENUM_PACKED { ... } protocore_foo;`), so the attribute is stepped over
-        # rather than read as the tag. Every enum in the tree carries it, and reading it as the
-        # name reported one violation per enum against a macro no rename could fix.
+        # (`typedef enum PROTO_ENUM_PACKED { ... } protocore_foo;`). Thus the check steps over the
+        # attribute, and does not read it as the tag. Every enum in the tree carries it. If the
+        # check reads it as the name, it reports one violation for each enum, against a macro
+        # that no rename can fix.
         #
-        # That form is also ANONYMOUS: the type's name is the typedef's trailing identifier, not a
-        # tag. When no tag is present the brace is matched to find it.
-        # comments and string literals blanked, offsets preserved
+        # That form is also ANONYMOUS. The name of the type is the last identifier of the
+        # typedef, and not a tag. When no tag is present, the check matches the brace to find it.
+        #
+        # Comments and string literals are blank, and the offsets stay the same.
         code = src_symbols.blank_comments_and_strings(raw)
         for m in re.finditer(r"\benum\s+(?:PROTO_ENUM_PACKED\s+)?(\w+|(?=\{))", code):
             name = m.group(1)

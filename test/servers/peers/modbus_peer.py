@@ -38,9 +38,9 @@ class Client:
 
         pr = Probe(f"modbus-client {args.host}:{args.port} unit={args.unit}")
         cli = ModbusTcpClient(args.host, port=args.port, timeout=args.timeout)
-        # pymodbus renamed the slave/unit keyword repeatedly (unit -> slave -> device_id);
-        # discover the name this version uses from the method signature so the peer works
-        # across 3.x without pinning a version. count is keyword-only in 3.7+.
+        # pymodbus changed the name of the slave/unit keyword more than once (unit -> slave -> device_id). Thus find the
+        # name that this version uses from the method signature. The peer then works on each 3.x, with no fixed version.
+        # count is keyword-only in 3.7+.
         unit_kw = _unit_kw(cli.read_holding_registers, args.unit)
         try:
             pr.check("TCP connect", cli.connect(), f"{args.host}:{args.port}")
@@ -108,11 +108,10 @@ class Server:
 
 
 def _unit_kw(method, unit_id: int) -> dict:
-    """Return {<unit-kwarg>: unit_id} using whichever name this pymodbus exposes.
+    """Return {<unit-kwarg>: unit_id} with the name that this pymodbus exposes.
 
-    The slave-address keyword has been renamed across releases: unit= (<=3.6),
-    slave= (3.7-3.8), device_id= (3.9+). Inspect the bound method's signature and
-    pick the one it actually accepts so the peer is version-independent.
+    The releases changed the name of the slave-address keyword: unit= (<=3.6), slave= (3.7-3.8), device_id= (3.9+).
+    Inspect the signature of the bound method, and pick the name that it accepts. Thus the peer works on each version.
     """
     import inspect
 

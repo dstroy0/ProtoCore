@@ -27,6 +27,7 @@
 #define PROTOCORE_ENABLE_CONTROL 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/system/control/control.h"
 
@@ -83,20 +84,18 @@ static size_t log_source(uint8_t *buf, size_t cap, void *vctx)
     int s = c->i++;
     if (s == 0)
     {
-        return (size_t)snprintf((char *)buf, cap, "# pid kp=%.4f ki=%.4f kd=%.4f out_min=%.1f out_max=%.1f dt=%.4f\n",
-                                KP, KI, KD, OUT_MIN, OUT_MAX, PERIOD_MS / 1000.0f);
+        return (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("# pid kp=") - 1u), "# pid kp="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ki=") - 1u), " ki="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" kd=") - 1u), " kd="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" out_min=") - 1u), " out_min="}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" out_max=") - 1u), " out_max="}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" dt=") - 1u), " dt="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(KP)), MMGR_VFIX((double)(KI)), MMGR_VFIX((double)(KD)), MMGR_VFIX((double)(OUT_MIN)), MMGR_VFIX((double)(OUT_MAX)), MMGR_VFIX((double)(PERIOD_MS / 1000.0f))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = values, .nvals = 6u); }());
     }
     if (s == 1)
     {
-        return (size_t)snprintf((char *)buf, cap, "%s\n", CONTROL_LOG_HEADER);
+        return (size_t)([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(CONTROL_LOG_HEADER))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = values, .nvals = 1u); }());
     }
     int idx = s - 2;
     if (idx >= g_count)
     {
         return 0; // done
     }
-    return (size_t)snprintf((char *)buf, cap, "%.4f,%.4f,%.4f,%.4f,%.4f\n", g_t[idx], g_sp[idx], g_meas[idx],
-                            g_out[idx], g_dt[idx]);
+    return (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(g_t[idx])), MMGR_VFIX((double)(g_sp[idx])), MMGR_VFIX((double)(g_meas[idx])), MMGR_VFIX((double)(g_out[idx])), MMGR_VFIX((double)(g_dt[idx]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = values, .nvals = 5u); }());
 }
 
 static LogCtx s_log_ctx; // must outlive the chunked response
@@ -119,16 +118,7 @@ void handle_reset(uint8_t slot, HttpReq *)
 void handle_root(uint8_t slot, HttpReq *)
 {
     char page[512];
-    snprintf(page, sizeof(page),
-             "PID tuning demo\n\n"
-             "gains: Kp=%.4f Ki=%.4f Kd=%.4f  (rate %lu Hz)\n"
-             "state: setpoint=%.3f measurement=%.3f output=%.3f  samples=%d/%d\n\n"
-             "tune it:\n"
-             "  curl http://<ip>/log.csv > run.csv\n"
-             "  python tools/pid_tune.py run.csv --autotune --png tune.png\n"
-             "then edit KP/KI/KD, re-flash, and GET /reset to record a fresh run.\n",
-             KP, KI, KD, 1000UL / PERIOD_MS, g_count ? g_sp[g_count - 1] : 0.0f, g_count ? g_meas[g_count - 1] : 0.0f,
-             g_count ? g_out[g_count - 1] : 0.0f, g_count, LOG_N);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("PID tuning demo\n\ngains: Kp=") - 1u), "PID tuning demo\n\ngains: Kp="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" Ki=") - 1u), " Ki="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" Kd=") - 1u), " Kd="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("  (rate ") - 1u), "  (rate "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" Hz)\nstate: setpoint=") - 1u), " Hz)\nstate: setpoint="}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" measurement=") - 1u), " measurement="}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" output=") - 1u), " output="}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("  samples=") - 1u), "  samples="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/") - 1u), "/"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n\ntune it:\n  curl http://<ip>/log.csv > run.csv\n  python tools/pid_tune.py run.csv --autotune --png tune.png\nthen edit KP/KI/KD, re-flash, and GET /reset to record a fresh run.\n") - 1u), "\n\ntune it:\n  curl http://<ip>/log.csv > run.csv\n  python tools/pid_tune.py run.csv --autotune --png tune.png\nthen edit KP/KI/KD, re-flash, and GET /reset to record a fresh run.\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(KP)), MMGR_VFIX((double)(KI)), MMGR_VFIX((double)(KD)), MMGR_VU64((uint64_t)(1000UL / PERIOD_MS)), MMGR_VFIX((double)(g_count ? g_sp[g_count - 1] : 0.0f)), MMGR_VFIX((double)(g_count ? g_meas[g_count - 1] : 0.0f)), MMGR_VFIX((double)(g_count ? g_out[g_count - 1] : 0.0f)), MMGR_VI64((int64_t)(g_count)), MMGR_VI64((int64_t)(LOG_N))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(page), .cap = (size_t)(sizeof(page)), .spec = spec, .vals = values, .nvals = 9u); }());
     send_text(slot, 200, "text/plain", page);
 }
 

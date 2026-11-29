@@ -3,40 +3,46 @@
 //
 // Host tests for the HTTP delivery cores (services/file_transfer/http_delivery/http_delivery.h).
 //
-// The load-bearing case is test_rfc5861_worked_example, built on the response RFC 5861 sec 3.1
-// prints - "Cache-Control: max-age=600, stale-while-revalidate=30" - and on the two boundaries the
-// documents state outright:
+// The main case is test_rfc5861_worked_example. It rests on the response that RFC 5861 sec 3.1
+// prints, and on the two boundaries that the documents state directly:
 //
-//   * the outer edge is settled. RFC 5861 sec 4 says the extension's "value indicates the upper
-//     limit to staleness; when the cached response is more stale than the indicated amount, the
-//     cached response SHOULD NOT be used", and sec 4.1 works it out for max-age=600 + 1200: "After
-//     the age is greater than 1800 seconds (i.e., it has been stale for 1200 seconds), the cache
-//     must write the error message through". sec 3.1 says the same for the swr window - both set to
-//     600 means "served from cache for up to 20 minutes", i.e. through age 1200. So age
-//     max-age + window is still servable and age max-age + window + 1 is not.
+// ```
+//   Cache-Control: max-age=600, stale-while-revalidate=30
+// ```
 //
-//   * the inner edge - the single second where age equals max-age - is NOT settled, and no
-//     assertion here claims it. RFC 9111 sec 4.2 opens "A 'fresh' response is one whose age has not
-//     yet exceeded its freshness lifetime", which makes that second fresh, and RFC 9111 sec 5.2.2.1
-//     agrees ("the response is to be considered stale after its age is greater than the specified
-//     number of seconds"); but the calculation printed in that same sec 4.2,
-//     "response_is_fresh = (freshness_lifetime > current_age)", makes it stale. The two readings do
-//     agree that the second is not past both windows, so that is all these cases assert about it.
-//     A test that picked one would be picking it out of the implementation.
+// - The outer edge has a settled rule. RFC 5861 sec 4 says that the value of the extension is the
+//   upper limit of staleness. A cache SHOULD NOT use a response that is more stale than that.
+//   Its sec 4.1 works it out for max-age=600 + 1200. After age 1800 (stale for 1200 seconds), the
+//   cache must write the error message through.
 //
-// The Cache-Control directive spellings are RFC 9111 sec 5.2.2.1 (max-age), sec 5.2.2.9 (public) and
-// RFC 5861 sec 3 (stale-while-revalidate), their arguments are the delta-seconds rule of RFC 9111
-// sec 1.2.2 (1*DIGIT), and the "public, " prefix and the directive order are http_delivery.h's own
-// documented output format, not an RFC requirement - RFC 9111 sec 5.2 leaves the list unordered.
+//   Its sec 3.1 says the same for the swr window: both
+//   set to 600 means service from cache for up to 20 minutes, that is through age 1200. Thus age
+//   max-age + window is still servable, and age max-age + window + 1 is not.
+// - The inner edge has NO settled rule. That is the single second where age equals max-age, and no
+//   assertion here claims it. RFC 9111 sec 4.2 says that a fresh response has an age that did not
+//   yet exceed its freshness lifetime. That makes the second fresh, and RFC 9111 sec 5.2.2.1
+//   agrees.
 //
-// The manifest member names, their order and the array form are likewise http_delivery.h's
-// published format (its @brief prints the whole document). What RFC 8259 governs is the string
-// escaping, and only the parts sec 7 determines are asserted as bytes: it forbids a raw octet below
-// U+0020 outright, and 0x07 has no two-character form in its ABNF, so \u0007 is the only conforming
-// spelling of it. Where sec 7 permits two spellings the case says so.
+//   But the calculation in the same sec 4.2 makes it stale:
+//   `response_is_fresh = (freshness_lifetime > current_age)`. The two readings agree that the
+//   second is not past both windows. These cases assert only that. A test that picks one copies
+//   it from the implementation.
+//
+// The Cache-Control directive names come from RFC 9111 sec 5.2.2.1 (max-age), sec 5.2.2.9 (public)
+// and RFC 5861 sec 3 (stale-while-revalidate). Their arguments follow the delta-seconds rule of RFC
+// 9111 sec 1.2.2 (1*DIGIT). The "public, " prefix and the directive order are the own documented
+// output format of http_delivery.h, and not an RFC rule. RFC 9111 sec 5.2 leaves the list unordered.
+//
+// The manifest member names, their order and the array form are also the published format of
+// http_delivery.h, and its @brief prints the whole document. RFC 8259 governs the string escapes.
+// The tests assert as bytes only the parts that sec 7 decides. It forbids a raw octet below U+0020,
+// and 0x07 has no two-character form in its ABNF. Thus \u0007 is its only form that conforms. Where
+// sec 7 permits two forms, the case says so.
 
 #include "services/file_transfer/http_delivery/http_delivery.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -49,11 +55,10 @@ void tearDown(void)
 {
 }
 
-// RFC 5861 sec 3.1: "Cache-Control: max-age=600, stale-while-revalidate=30 ... indicates that it is
-// fresh for 600 seconds, and it may continue to be served stale for up to an additional 30 seconds".
-// Below 600 every reading agrees the response is fresh; at 600 the two readings disagree and only
-// "not past both windows" is asserted. From 601 it is stale, and the last servable second is
-// 600 + 30 = 630, so 631 is the first that must revalidate before serving.
+// RFC 5861 sec 3.1: "Cache-Control: max-age=600, stale-while-revalidate=30" means fresh for 600 seconds. The cache can
+// then serve it stale for up to 30 more seconds. Below 600, every reading agrees that the response is fresh. At 600,
+// the two readings disagree, and the test asserts only "not past both windows". From 601 it is stale, and the last
+// servable second is 600 + 30 = 630. Thus 631 is the first that must revalidate before the serve.
 void test_rfc5861_worked_example(void)
 {
     HttpDeliveryV.swr_args.age_s = 0;
@@ -105,12 +110,15 @@ void test_rfc5861_worked_example(void)
     TEST_ASSERT_EQUAL_INT(DELIVERY_EXPIRED, HttpDeliveryV.value);
 }
 
-// The two totals RFC 5861 works out in full.
+// The two totals that RFC 5861 works out in full:
+//
+// ```
 //   sec 3.1: max-age and stale-while-revalidate "both set to 600" means the response may be "served
 //            from cache for up to 20 minutes" - 20 * 60 = 1200 = 600 + 600.
 //   sec 4.1: max-age=600 with a 1200-second stale window, "After the age is greater than 1800
 //            seconds (i.e., it has been stale for 1200 seconds), the cache must write ... through" -
 //            1800 = 600 + 1200, and the write-through starts only past it.
+// ```
 void test_rfc5861_published_totals(void)
 {
     HttpDeliveryV.swr_args.age_s = 1199;
@@ -146,8 +154,8 @@ void test_rfc5861_published_totals(void)
     TEST_ASSERT_EQUAL_INT(DELIVERY_EXPIRED, HttpDeliveryV.value);
 }
 
-// What every reading of RFC 9111 sec 4.2 and sec 5.2.2.1 agrees on, over the whole range of
-// max-age: one second short of max-age the response is fresh, one second past it is not.
+// What all readings of RFC 9111 sec 4.2 and sec 5.2.2.1 agree on, over the whole range of max-age. One second before
+// max-age, the response is fresh. One second after it, the response is not fresh.
 void test_the_second_past_max_age_is_never_fresh(void)
 {
     static const uint32_t MAX_AGE[] = {1u, 2u, 60u, 600u, 86400u, 2147483648u, 4294967294u};
@@ -170,7 +178,7 @@ void test_the_second_past_max_age_is_never_fresh(void)
 
 // RFC 5861 sec 3 gives the stale allowance a length: caches "MAY serve the response ... after it
 // becomes stale, up to the indicated number of seconds". A window of zero seconds indicates no
-// allowance, so one second past max-age must already revalidate.
+// allowance. Thus one second past max-age must already revalidate.
 void test_a_zero_stale_window_has_no_stale_band(void)
 {
     HttpDeliveryV.swr_args.age_s = 599;
@@ -201,9 +209,9 @@ void test_a_zero_stale_window_has_no_stale_band(void)
     TEST_ASSERT_EQUAL_INT(DELIVERY_EXPIRED, HttpDeliveryV.value);
 }
 
-// Age only ever moves the verdict one way: a response that has revalidation owed to it never gets it
-// back by getting older. The enum's own order (FRESH 0, STALE_REVALIDATE 1, EXPIRED 2) is that
-// progression, so the walk is a plain compare.
+// Age moves the verdict in only one direction. A response that needs revalidation never gets back to fresh when it
+// becomes older. The own order of the enum (FRESH 0, STALE_REVALIDATE 1, EXPIRED 2) is that progression. Thus the walk
+// is a plain compare.
 void test_verdict_is_monotonic_in_age(void)
 {
     DeliveryVerdict prev = DELIVERY_FRESH;
@@ -220,8 +228,8 @@ void test_verdict_is_monotonic_in_age(void)
     TEST_ASSERT_EQUAL_INT(DELIVERY_EXPIRED, prev);
 }
 
-// max-age + window is a sum of two 32-bit delta-seconds and can leave the range. If it were folded
-// back into 32 bits the total would collapse to a small number and both of these would read EXPIRED.
+// max-age + window is a sum of two 32-bit delta-seconds, and can leave the range. A fold back into 32 bits makes the
+// total a small number, and both of these then read EXPIRED.
 void test_the_window_sum_does_not_wrap(void)
 {
     const uint32_t huge = 0xFFFFFFFFu;
@@ -237,8 +245,8 @@ void test_the_window_sum_does_not_wrap(void)
     TEST_ASSERT_NOT_EQUAL_INT(DELIVERY_EXPIRED, HttpDeliveryV.value);
 }
 
-// RFC 5861 sec 3.1 prints the field value "max-age=600, stale-while-revalidate=30"; the module
-// prepends the RFC 9111 sec 5.2.2.9 public directive, using the RFC 9110 sec 5.6.1 list separator.
+// RFC 5861 sec 3.1 prints the field value "max-age=600, stale-while-revalidate=30". The module puts the RFC 9111 sec
+// 5.2.2.9 public directive in front, with the RFC 9110 sec 5.6.1 list separator.
 void test_rfc5861_example_cache_control_value(void)
 {
     char out[64];
@@ -249,14 +257,14 @@ void test_rfc5861_example_cache_control_value(void)
     HttpDelivery.cache_control(http_delivery_work);
     size_t n = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_NOT_NULL(strstr(out, "max-age=600, stale-while-revalidate=30"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("max-age=600, stale-while-revalidate=30"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_STRING("public, max-age=600, stale-while-revalidate=30", out);
-    TEST_ASSERT_EQUAL_UINT(strlen(out), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 }
 
-// http_delivery.h: "The swr directive is omitted when @p swr_s is 0." Both arguments are
-// delta-seconds (RFC 9111 sec 1.2.2, 1*DIGIT), so zero renders as "0" and the largest uint32 renders
-// with all ten of its digits rather than being clipped.
+// The header http_delivery.h says that the module omits the swr directive when @p swr_s is 0. Both arguments are
+// delta-seconds (RFC 9111 sec 1.2.2, 1*DIGIT). Thus zero renders as "0", and the largest uint32 renders with all ten of
+// its digits, with no clip.
 void test_cache_control_directive_forms(void)
 {
     char out[80];
@@ -268,7 +276,7 @@ void test_cache_control_directive_forms(void)
     HttpDelivery.cache_control(http_delivery_work);
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("public, max-age=3600", out);
-    TEST_ASSERT_NULL(strstr(out, "stale-while-revalidate"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("stale-while-revalidate"), .other_cap = MMGR_CARCER_MAX)));
 
     HttpDeliveryV.cache_control_args.max_age_s = 0;
     HttpDeliveryV.cache_control_args.swr_s = 0;
@@ -287,9 +295,9 @@ void test_cache_control_directive_forms(void)
     TEST_ASSERT_EQUAL_STRING("public, max-age=4294967295, stale-while-revalidate=4294967295", out);
 }
 
-// The value is returned as a C string, so the buffer has to hold the octets and the terminator.
-// "public, " (8) + "max-age=" (8) + "600" (3) + ", " (2) + "stale-while-revalidate=" (23) + "30" (2)
-// = 46 octets, so 47 is the smallest buffer that works and 46 must refuse rather than truncate.
+// The module returns the value as a C string. Thus the buffer must hold the octets and the terminator. "public, " (8) +
+// "max-age=" (8) + "600" (3) + ", " (2) + "stale-while-revalidate=" (23) + "30" (2) = 46 octets. Thus 47 is the
+// smallest buffer that works. 46 must refuse, and not truncate.
 void test_cache_control_needs_room_for_the_terminator(void)
 {
     char out[64];
@@ -303,7 +311,7 @@ void test_cache_control_needs_room_for_the_terminator(void)
     HttpDelivery.cache_control(http_delivery_work);
     size_t need = HttpDeliveryV.n;
     TEST_ASSERT_EQUAL_UINT(46u, need);
-    TEST_ASSERT_EQUAL_UINT(strlen(out), need);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), need);
 
     HttpDeliveryV.cache_control_args.max_age_s = 600;
     HttpDeliveryV.cache_control_args.swr_s = 30;
@@ -334,7 +342,7 @@ void test_cache_control_needs_room_for_the_terminator(void)
 
 // http_delivery.h publishes the whole document: {"version":"..","precache":["/a","/b",...]}. RFC 8259
 // sec 4 and sec 5 make the object and array separators structural and any whitespace between them
-// insignificant, and this emits none, so the document is that shape octet for octet.
+// insignificant, and this emits none. Thus the document is that shape octet for octet.
 void test_manifest_documented_shape(void)
 {
     static const char *const PATHS[] = {"/", "/app.js", "/app.css"};
@@ -348,7 +356,7 @@ void test_manifest_documented_shape(void)
     HttpDelivery.sw_manifest(http_delivery_work);
     size_t n = HttpDeliveryV.n;
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"v1.2.3\",\"precache\":[\"/\",\"/app.js\",\"/app.css\"]}", out);
-    TEST_ASSERT_EQUAL_UINT(strlen(out), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 
     HttpDeliveryV.sw_manifest_args.paths = NULL;
     HttpDeliveryV.sw_manifest_args.n = 0;
@@ -360,12 +368,12 @@ void test_manifest_documented_shape(void)
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"v1\",\"precache\":[]}", out);
 }
 
-// RFC 8259 sec 7: "All Unicode characters may be placed within the quotation marks, except for the
-// characters that MUST be escaped: quotation mark, reverse solidus, and the control characters
-// (U+0000 through U+001F)", and its grammar spells that out as
-// unescaped = %x20-21 / %x23-5B / %x5D-10FFFF. So no octet below 0x20 may survive into the document
-// whatever escape form is chosen - which is what the scan asserts, over every control character a C
-// string can carry.
+// RFC 8259 sec 7: all Unicode characters can be inside the quotation marks, except for the characters that MUST have an
+// escape. Those are the quotation mark, the reverse solidus, and the control characters (U+0000 through U+001F). Its
+// grammar gives that in full as `unescaped = %x20-21 / %x23-5B / %x5D-10FFFF`.
+//
+// Thus no octet below 0x20 can survive into the document, for each escape form. The scan asserts that, over every
+// control character that a C string can carry.
 void test_manifest_leaves_no_raw_control_character(void)
 {
     char ctrl[32];
@@ -387,16 +395,16 @@ void test_manifest_leaves_no_raw_control_character(void)
     HttpDelivery.sw_manifest(http_delivery_work);
     size_t n = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_EQUAL_UINT(strlen(out), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
     for (size_t i = 0; i < n; i++)
     {
         TEST_ASSERT_TRUE_MESSAGE((unsigned char)out[i] >= 0x20u, "a raw control octet reached the JSON document");
     }
 }
 
-// sec 7's grammar lists two-character forms for exactly \" \\ \/ \b \f \n \r \t. 0x07 is not among
-// them, so the six-character \u0007 - "a reverse solidus, followed by the lowercase letter u,
-// followed by four hexadecimal digits" - is its only conforming spelling.
+// The grammar of sec 7 lists two-character forms for exactly \" \\ \/ \b \f \n \r \t. 0x07 is not among them. Thus the
+// six-character \u0007 is its only form that conforms: a reverse solidus, then the lower-case letter u, then four
+// hexadecimal digits.
 void test_manifest_escapes_a_character_with_no_short_form(void)
 {
     static const char *const BELL[] = {"/\x07"};
@@ -413,7 +421,7 @@ void test_manifest_escapes_a_character_with_no_short_form(void)
 }
 
 // The three characters sec 7 names outright, in the two-character forms its grammar lists. Both the
-// short form and \u00XX conform for these, so the exact octets are the module's choice among them;
+// short form and \u00XX conform for these. Thus the exact octets are the module's choice among them;
 // what the RFC settles is that none of the three may appear raw.
 void test_manifest_escapes_quote_solidus_and_control(void)
 {
@@ -430,9 +438,8 @@ void test_manifest_escapes_quote_solidus_and_control(void)
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"v\\n1\",\"precache\":[\"/a\\\"b\",\"/c\\\\d\",\"/e\\tf\"]}", out);
 }
 
-// PROTOCORE_DELIVERY_MANIFEST_BUF is sized in protocore_config.h to hold a manifest of
-// PROTOCORE_DELIVERY_PRECACHE_MAX paths; a full list must therefore come back whole, ending in the
-// end-object octet RFC 8259 sec 4 requires.
+// protocore_config.h sizes PROTOCORE_DELIVERY_MANIFEST_BUF to hold a manifest of PROTOCORE_DELIVERY_PRECACHE_MAX paths.
+// Thus a full list must come back whole. It ends in the end-object octet that RFC 8259 sec 4 requires.
 void test_full_precache_list_fits_the_configured_buffer(void)
 {
     const char *paths[PROTOCORE_DELIVERY_PRECACHE_MAX];
@@ -452,13 +459,13 @@ void test_full_precache_list_fits_the_configured_buffer(void)
     HttpDelivery.sw_manifest(http_delivery_work);
     size_t n = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_EQUAL_UINT(strlen(out), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_CHAR('{', out[0]);
     TEST_ASSERT_EQUAL_CHAR('}', out[n - 1]);
 }
 
-// A truncated document is not a JSON text (RFC 8259 sec 2: a text is one complete value), so a
-// buffer too small to hold the whole manifest must be refused with nothing written into it.
+// A truncated document is not a JSON text (RFC 8259 sec 2: a text is one complete value). Thus the module must refuse a
+// buffer too small for the whole manifest, and write nothing into it.
 void test_manifest_refuses_rather_than_truncating(void)
 {
     static const char *const PATHS[] = {"/aaaaaaaaaa", "/bbbbbbbbbb", "/cccccccccc"};
@@ -466,7 +473,7 @@ void test_manifest_refuses_rather_than_truncating(void)
     char big[PROTOCORE_DELIVERY_MANIFEST_BUF];
     char exact[PROTOCORE_DELIVERY_MANIFEST_BUF];
 
-    memset(out, 'Z', sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)('Z'), .bytes = (sizeof(out)));
     HttpDeliveryV.sw_manifest_args.paths = PATHS;
     HttpDeliveryV.sw_manifest_args.n = 3;
     HttpDeliveryV.sw_manifest_args.version = "v1";
@@ -500,9 +507,9 @@ void test_manifest_refuses_rather_than_truncating(void)
     TEST_ASSERT_EQUAL_UINT(0u, HttpDeliveryV.n);
 }
 
-// Nothing to write into, or paths claimed but not supplied, is a refusal rather than a partial
-// document. A null version is not a refusal: the member is required by the format, so it is emitted
-// with the empty string RFC 8259 sec 7 allows.
+// No destination, or paths claimed but not supplied, give a refusal, and not a partial document. A null version is not
+// a refusal, because the format requires the member. Thus the module writes it with the empty string that RFC 8259 sec
+// 7 permits.
 void test_manifest_refuses_bad_arguments(void)
 {
     static const char *const PATHS[] = {"/a"};

@@ -4,3 +4,5 @@
 protocore_add_module(server/clock
   SOURCES clock.c
 )
+
+add_subdirectory(time_source)

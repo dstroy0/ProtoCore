@@ -5,7 +5,7 @@
 // defaults, the per-listener override, and what the accept callback stamps a new pcb with.
 //
 // Two levels of control and no third. RFC 9293 sec 3.9.2 SHLD-23: an application should not change
-// the Diffserv field during a connection, so the bound port is the finest granularity and ConnPool
+// the Diffserv field during a connection. Thus the bound port is the finest granularity and ConnPool
 // carries no per-connection setter. The mark reaches a connection at accept, through
 // listener_accept_cb, which is what the last four cases drive.
 
@@ -57,7 +57,7 @@ void test_default_dscp_roundtrip()
     DiffServ.default_dscp(g_ds);
     TEST_ASSERT_EQUAL_UINT8(46, DiffServV.u8);
 
-    // Masked to six bits on write, so a caller cannot spill into the two ECN bits.
+    // Masked to six bits on write. Thus a caller cannot spill into the two ECN bits.
     DiffServV.dscp = 0xFF;
     DiffServ.set_default(g_ds);
     DiffServ.default_dscp(g_ds);
@@ -80,7 +80,7 @@ void test_udp_dscp_roundtrip()
     TEST_ASSERT_EQUAL_UINT8(0, DiffServV.u8);
 }
 
-// The two marks are one pair of bytes, so a write through one entry is what the other reads.
+// The two marks are one pair of bytes. Thus a write through one entry is what the other reads.
 void test_the_two_defaults_are_separate_marks()
 {
     DiffServV.dscp = PROTOCORE_DSCP_EF;
@@ -94,7 +94,7 @@ void test_the_two_defaults_are_separate_marks()
     TEST_ASSERT_EQUAL_UINT8(26, DiffServV.u8);
 }
 
-// The accept path takes no borrow, so it reads the marks through the module's own span. These are
+// The accept path takes no borrow. Thus it reads the marks through the module's own span. These are
 // the calls listener_accept_cb and the UDP send path actually make.
 void test_the_flat_readers_report_what_the_entries_wrote()
 {
@@ -117,8 +117,8 @@ void test_listen_set_dscp_override_and_sentinel()
     TEST_ASSERT_EQUAL(1, TcpListenerV.i32);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DSCP_UNSET, listener_pool[0].dscp);
 
-    // set_dscp names the port, not the row: it walks the pool for the active listener bound to
-    // bind.port. idx is what add and stop take, and this call ignores it.
+    // set_dscp names the port, and not the row: it walks the pool for the active listener bound to bind.port. idx is
+    // what add and stop take, and this call ignores it.
     TcpListenerV.bind.port = 8080;
     TcpListenerV.bind.dscp = PROTOCORE_DSCP_EF;
     TcpListener.set_dscp(protocore_tcp_listener_span());
@@ -130,7 +130,7 @@ void test_listen_set_dscp_override_and_sentinel()
     TEST_ASSERT_TRUE(TcpListenerV.ok);
     TEST_ASSERT_EQUAL_UINT8(62, listener_pool[0].dscp);
 
-    // The sentinel is preserved rather than masked: it is not a code point.
+    // The sentinel is preserved and not masked: it is not a code point.
     TcpListenerV.bind.dscp = PROTOCORE_DSCP_UNSET;
     TcpListener.set_dscp(protocore_tcp_listener_span());
     TEST_ASSERT_TRUE(TcpListenerV.ok);
@@ -206,8 +206,8 @@ void test_accept_cb_skips_tos_write_at_best_effort()
     TcpListener.stop(protocore_tcp_listener_span());
 }
 
-// A forwarded port is a plaintext bridge started from a running task, and takes the sentinel, so it
-// marks with whatever the server-wide default is at accept rather than a mark fixed at add time.
+// A forwarded port is a plaintext bridge started from a running task, and takes the sentinel. Thus it
+// marks with whatever the server-wide default is at accept and not a mark fixed at add time.
 void test_dynamic_listener_inherits_default_dscp()
 {
     TcpListenerV.idx = 1;

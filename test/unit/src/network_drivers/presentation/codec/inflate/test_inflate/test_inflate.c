@@ -6,14 +6,14 @@
 // test_rfc1951_hand_built_blocks is the load-bearing case: each stream in it is assembled bit by bit
 // from RFC 1951 itself - sec 3.2.3's block header, sec 3.2.4's stored block, sec 3.2.6's fixed code
 // table, sec 3.2.5's length and distance codes and sec 3.1.1's bit order - with the derivation
-// written out beside the octets, so nothing here was produced by a compressor and copied.
+// written out beside the octets. Thus nothing here was produced by a compressor and copied.
 //
 // One case cannot be built that way. A dynamic-Huffman block (sec 3.2.7) carries its own code
-// lengths, so its octets come from a reference ENCODER. The expected value is still the plaintext
+// lengths. Thus its octets come from a reference ENCODER. The expected value is still the plaintext
 // that was handed to it, never an implementation's output.
 
 #include "network_drivers/presentation/codec/inflate/inflate.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -24,7 +24,7 @@ static uint8_t g_out[1024];
 
 void setUp(void)
 {
-    memset(g_out, 0, sizeof(g_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (sizeof(g_out)));
 }
 
 void tearDown(void)
@@ -68,10 +68,10 @@ static void expect_malformed(const uint8_t *src, size_t src_len)
 //
 // STORED, sec 3.2.4: BFINAL=1 and BTYPE=00 give the first octet 0x01, then the align, then LEN
 // little-endian and NLEN its ones complement, then the octets themselves. For "Hi": LEN = 0x0002,
-// NLEN = 0xfffd, so 01 02 00 fd ff 48 69.
+// NLEN = 0xfffd. Thus 01 02 00 fd ff 48 69.
 //
 // FIXED LITERAL, sec 3.2.6: BFINAL=1, BTYPE=01 puts bits 0..2 at 1,1,0. 'A' is 65, and literals
-// 0-143 take the 8-bit codes from 00110000 up, so 'A' is 00110000 + 65 = 01110001 written most
+// 0-143 take the 8-bit codes from 00110000 up. Thus 'A' is 00110000 + 65 = 01110001 written most
 // significant bit first into bits 3..10. End-of-block is symbol 256, the 7-bit 0000000, in bits
 // 11..17.
 //   bits  0..7  = 1,1,0,0,1,1,1,0 -> 0x73
@@ -80,7 +80,7 @@ static void expect_malformed(const uint8_t *src, size_t src_len)
 //
 // FIXED BACK-REFERENCE, sec 3.2.5: after the same literal 'A', length 3 is code 257 with no extra
 // bits (the 7-bit 0000001, bits 11..17) and distance 1 is code 0 with no extra bits (the 5-bit
-// 00000, bits 18..22), then end-of-block in bits 23..29. That copies three octets from one back, so
+// 00000, bits 18..22), then end-of-block in bits 23..29. That copies three octets from one back. Thus
 // the output is "AAAA".
 //   bits 16..23 = 0,1,0,0,0,0,0,0 -> 0x02
 //
@@ -94,7 +94,7 @@ void test_rfc1951_hand_built_blocks(void)
     static const uint8_t FIXED_A[] = {0x73, 0x04, 0x00};
     expect_inflates_to(FIXED_A, sizeof(FIXED_A), "A", 1);
 
-    // "AB": 'B' is 66, so its code is 00110000 + 66 = 01110010 in bits 11..18.
+    // "AB": 'B' is 66. Thus its code is 00110000 + 66 = 01110010 in bits 11..18.
     //   bits  8..15 = 0,0,1,0,1,1,1,0 -> 0x74
     //   bits 16..23 = 0,1,0,0,0,0,0,0 -> 0x02
     static const uint8_t FIXED_AB[] = {0x73, 0x74, 0x02, 0x00};
@@ -109,7 +109,7 @@ void test_rfc1951_hand_built_blocks(void)
 
 // RFC 7692 sec 7.2.2: a permessage-deflate payload carries no final block, and the receiver appends
 // 00 00 ff ff before decompressing. The payload here is the same "Hi" as a NON-final fixed block
-// (bit 0 = 0, so the first octet is 0xf2 rather than 0xf3), followed by the empty stored block that
+// (bit 0 = 0. Thus the first octet is 0xf2 and not 0xf3), followed by the empty stored block that
 // the marker completes.
 //   'H' is 72 -> 01111000, 'i' is 105 -> 10011001
 //   bits  0..7  = 0,1,0,0,1,1,1,1 -> 0xf2
@@ -121,7 +121,7 @@ void test_permessage_deflate_payload_with_the_marker(void)
     static const uint8_t PAYLOAD[] = {0xf2, 0xc8, 0x04, 0x00};
     uint8_t buf[16];
 
-    memcpy(buf, PAYLOAD, sizeof(PAYLOAD));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (PAYLOAD), .bytes = (sizeof(PAYLOAD)));
     buf[sizeof(PAYLOAD) + 0] = 0x00;
     buf[sizeof(PAYLOAD) + 1] = 0x00;
     buf[sizeof(PAYLOAD) + 2] = 0xff;
@@ -137,7 +137,7 @@ static const char DYN_TEXT[] = "the quick brown fox jumps over the lazy dog. "
 
 // One dynamic-Huffman block (sec 3.2.7): BFINAL=1, BTYPE=10, then the HLIT/HDIST/HCLEN counts, the
 // code-length code lengths, the run-length coded literal/length and distance code lengths, and the
-// data. That structure cannot be hand-packed at any reasonable cost, so these octets came out of a
+// data. That structure cannot be hand-packed at any reasonable cost. Thus these octets came out of a
 // reference encoder; the value asserted is DYN_TEXT, which is what went in.
 static const uint8_t DYN_BLOCK[] = {
     0x2d, 0x8d, 0xdb, 0x11, 0xc3, 0x20, 0x0c, 0x04, 0x5b, 0xb9, 0x34, 0xe0, 0x9e, 0x20, 0x16, 0xa0, 0x04, 0x23, 0x9b,
@@ -153,14 +153,14 @@ void test_dynamic_huffman_block(void)
     expect_inflates_to(DYN_BLOCK, sizeof(DYN_BLOCK), DYN_TEXT, sizeof(DYN_TEXT) - 1);
 }
 
-// sec 3.2.3: BTYPE = 11 is reserved, so a block that claims it is not a stream.
+// sec 3.2.3: BTYPE = 11 is reserved. Thus a block that claims it is not a stream.
 void test_reserved_block_type_is_refused(void)
 {
     static const uint8_t RESERVED[] = {0x06}; // BFINAL=0, BTYPE=11
     expect_malformed(RESERVED, sizeof(RESERVED));
 }
 
-// sec 3.2.4: NLEN is the ones complement of LEN, so a stored block whose pair disagrees is corrupt
+// sec 3.2.4: NLEN is the ones complement of LEN. Thus a stored block whose pair disagrees is corrupt
 // and must not be copied out.
 void test_stored_block_nlen_must_be_the_complement(void)
 {
@@ -181,7 +181,7 @@ void test_stored_block_nlen_must_be_the_complement(void)
 // stream carrying an unknown extension.
 void test_symbols_that_never_occur_are_refused(void)
 {
-    // Symbol 286 is 280 + 6, so its 8-bit code is 11000000 + 6 = 11000110 in bits 3..10.
+    // Symbol 286 is 280 + 6. Thus its 8-bit code is 11000000 + 6 = 11000110 in bits 3..10.
     //   bits 0..7 = 1,1,0,1,1,0,0,0 -> 0x1b
     //   bits 8..10 = 1,1,0          -> 0x03
     static const uint8_t LITLEN_286[] = {0x1b, 0x03};
@@ -194,7 +194,7 @@ void test_symbols_that_never_occur_are_refused(void)
     expect_malformed(DIST_30, sizeof(DIST_30));
 }
 
-// sec 3.2.5 bounds a distance by what has already been produced: the window is the output itself, so
+// sec 3.2.5 bounds a distance by what has already been produced: the window is the output itself. Thus
 // a back-reference reaching before the start of it has nothing to copy.
 void test_distance_before_the_start_of_output_is_refused(void)
 {
@@ -217,7 +217,7 @@ void test_truncated_stream_is_refused(void)
     expect_malformed(DYN_HDR, sizeof(DYN_HDR));
 }
 
-// The output buffer is the window, so a message larger than it is refused rather than wrapped.
+// The output buffer is the window. Thus a message larger than it is refused and not wrapped.
 void test_output_overflow_fails_closed(void)
 {
     static const uint8_t FIXED_BACKREF[] = {0x73, 0x04, 0x02, 0x00};

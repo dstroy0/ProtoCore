@@ -1,21 +1,23 @@
-// What the opaque cross-TU call actually costs, in time rather than in instruction counts.
+// What the opaque cross-TU call actually costs, in time and not in instruction counts.
 //
 // sweep.sh answers WHETHER the call survives. This answers what it is worth: the same ring
-// accessors reached the two ways, timed, so the encapsulation is traded against a number.
+// accessors reached the two ways, timed. Thus the encapsulation is traded against a number.
 //
 // Two measurements:
-//   avail  - available() in a tight loop. A pure read, no state change, so it isolates exactly the
+//
+// ```
+//   avail  - available() in a tight loop. A pure read, no state change. Thus it isolates exactly the
 //            thing that changes shape: a load-and-mask inline versus a call to the same.
 //   drain  - refill the ring and read it out a byte at a time. Both variants pay the identical
-//            refill cost, so the delta is still the accessor.
+//            refill cost. Thus the delta is still the accessor.
+// ```
 //
 // Reported as the MINIMUM over trials, not the mean: the minimum is the run least disturbed by
 // scheduling, and this is a comparison, not a throughput claim.
 
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include "opq.h"
 #include "pub.h"
-#include <stdio.h>
-#include <time.h>
 
 #define ITERS 200000
 #define TRIALS 9
@@ -23,12 +25,10 @@
 
 static double now_ns(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec * 1e9 + (double)ts.tv_nsec;
+    return protocore_platform_monotonic_ns();
 }
 
-// Returned, never discarded, so the loops cannot be optimized away.
+// Returned, never discarded. Thus the loops cannot be optimized away.
 __attribute__((noinline)) static size_t avail_opq(int iters)
 {
     size_t acc = 0;
@@ -139,7 +139,6 @@ int main(void)
     }
 
     const double bytes = (double)rounds * FILL;
-    printf("avail_opaque_ns %.3f avail_inline_ns %.3f drain_opaque_ns %.3f drain_inline_ns %.3f sink %zu\n",
-           best_ao / ITERS, best_ap / ITERS, best_do / bytes, best_dp / bytes, sink);
+    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("avail_opaque_ns ") - 1u), "avail_opaque_ns "}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" avail_inline_ns ") - 1u), " avail_inline_ns "}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" drain_opaque_ns ") - 1u), " drain_opaque_ns "}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" drain_inline_ns ") - 1u), " drain_inline_ns "}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" sink ") - 1u), " sink "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VFIX((double)(best_ao / ITERS)), MMGR_VFIX((double)(best_ap / ITERS)), MMGR_VFIX((double)(best_do / bytes)), MMGR_VFIX((double)(best_dp / bytes)), MMGR_VU64((uint64_t)(sink))}, 5u);
     return 0;
 }

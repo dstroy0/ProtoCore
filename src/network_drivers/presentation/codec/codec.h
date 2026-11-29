@@ -6,7 +6,7 @@
  * @brief One binary codec interface; a wire encoding is an instance of it.
  *
  * The interface fixes the operations, their order, and their signatures; a format supplies the
- * function pointers. The order is the field order of the table, so a format whose operations drift
+ * function pointers. The order is the field order of the table. Thus a format whose operations drift
  * out of order fails to compile.
  *
  * Dispatch is a `static const` table of function pointers in rodata.
@@ -32,7 +32,7 @@ EMBED_BEGIN_DECLS
  * @brief The next item's type, reported by protocore_codec::peek without consuming it.
  *
  * One set of names across every format: CBOR calls a byte string "bytes" and MessagePack calls it
- * "bin"; CBOR has "null" and MessagePack "nil". They are the same item, so they get one name here
+ * "bin"; CBOR has "null" and MessagePack "nil". They are the same item. Thus they get one name here
  * and the format maps its own tag onto it.
  */
 EMBED_ENUM_BYTE(protocore_codec_type, PROTOCORE_CODEC_UINT = 0, PROTOCORE_CODEC_INT, PROTOCORE_CODEC_BYTES,
@@ -45,7 +45,7 @@ EMBED_ENUM_BYTE(protocore_codec_type, PROTOCORE_CODEC_UINT = 0, PROTOCORE_CODEC_
  * @brief A wire encoding: the ten writes, the peek, and the nine reads.
  *
  * Field order is the operation order every format declares and implements in. `int`, `bool` and
- * `float` are keywords, so the members carry the put_ / get_ prefix that says which direction they
+ * `float` are keywords. Thus the members carry the put_ / get_ prefix that says which direction they
  * run in.
  */
 typedef struct
@@ -66,7 +66,7 @@ typedef struct
      * @brief Emit a map key, given both spellings of it.
      *
      * A spec often names the same field differently per encoding: RFC 8428 labels a SenML base name
-     * `"bn"` in JSON and `-2` in CBOR. That is the encoding's business, not the caller's, so the
+     * `"bn"` in JSON and `-2` in CBOR. That is the encoding's business, not the caller's. Thus the
      * caller hands over both and the format picks the one it is specified to write. Without this the
      * difference leaks upward and every producer keeps one walk per encoding.
      */
@@ -86,7 +86,7 @@ typedef struct
 } protocore_codec;
 
 // Each format declares its own instance in its own header: cbor.h has Cbor, msgpack.h has
-// MsgPack. The instance is the storage, so the format that owns the operations owns the
+// MsgPack. The instance is the storage. Thus the format that owns the operations owns the
 // table built from them, and a build that compiles a format out has neither.
 
 EMBED_END_DECLS

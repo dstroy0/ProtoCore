@@ -5,19 +5,24 @@
 // (server/peripherals/hmmd): the LD2410-family little-endian framing. Everything benched here is the pure,
 // deterministic CPU-side codec -
 //   * protocore_hmmd_parse_report  - decode a whole 45-octet report frame (detect flag, distance, all 16
-//                              gate energies), validating header/footer/length (bulk, so MB/s too);
+//                              gate energies), validating header/footer/length (bulk. Thus MB/s too);
 //   * protocore_hmmd_stream_push   - drive one full frame, octet-by-octet, through the resyncing stream
 //                              reassembler (reset + 45 pushes per op);
 //   * protocore_hmmd_cmd_open      - build a full FD FC FB FA .. 04 03 02 01 command frame;
 //   * protocore_hmmd_parse_ack     - decode one command-ACK frame.
 // The UART half (protocore_hmmd_begin/poll/last, Serial2 on real hardware) and the module's bare GPIO OUT
-// presence line are deliberately OUT OF SCOPE: this rig has no HMMD radar wired up, so no real UART
+// presence line are deliberately OUT OF SCOPE: this rig has no HMMD radar wired up. Thus no real UART
 // transaction is ever issued - only the codec that runs on captured bytes is timed.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/hmmd -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "server/peripherals/hmmd/hmmd.h"
 
@@ -29,7 +34,7 @@
 // detected at `dist` cm with gate energies gate0..gate0+15. len = 35 = detect(1)+dist(2)+16*2.
 static void hmmd_build_report(uint8_t *f, uint8_t detect, uint16_t dist, uint16_t gate0)
 {
-    memset(f, 0, PROTOCORE_HMMD_FRAME_MAX);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (f), .val = (uint8_t)(0), .bytes = (PROTOCORE_HMMD_FRAME_MAX));
     f[0] = 0xF4;
     f[1] = 0xF3;
     f[2] = 0xF2;

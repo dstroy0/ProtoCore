@@ -99,7 +99,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Xmpp, and reads the outcome off the
  * same handle.
  *
- * No slot member: every call works on the caller's octets and holds no stream, so no call names a
+ * No slot member: every call works on the caller's octets and holds no stream. Thus no call names a
  * row.
  *
  * @var XmppVars::out
@@ -164,8 +164,8 @@ typedef struct
     void (*const attr)(uint8_t *work);
 } XmppNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in XmppV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in XmppV, or a region of the borrow at a fixed offset.
 void protocore_xmpp_escape(uint8_t *work);
 void protocore_xmpp_stream_open(uint8_t *work);
 void protocore_xmpp_message(uint8_t *work);
@@ -174,10 +174,10 @@ void protocore_xmpp_iq(uint8_t *work);
 void protocore_xmpp_stanza_name(uint8_t *work);
 void protocore_xmpp_attr(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Xmpp.escape(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Xmpp.escape(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const XmppNs Xmpp __attribute__((unused)) = {
     .escape = protocore_xmpp_escape,
     .stream_open = protocore_xmpp_stream_open,

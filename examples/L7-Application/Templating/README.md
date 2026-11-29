@@ -4,15 +4,15 @@
 
 ## What this example teaches
 
-`send_template()` streams an HTML (or text) template, replacing each `{{name}}`
-token with a value from a resolver callback. Like the chunked writer, it never
-buffers the body whole - it walks the template twice (once to size, once to
-write), so memory use is constant regardless of page size.
+`send_template()` streams an HTML (or text) template. It puts a value from a resolver callback in place of
+each `{{name}}` token. As the chunked writer, it never holds the whole body in a buffer. It reads the
+template two times, once to get the size and once to write. Thus the memory use is constant, for each page
+size.
 
 **A resolver maps names to values.** Your callback receives a placeholder name and
-returns the replacement (or `nullptr` for empty). Because it is called twice, it
-must be deterministic; values formatted into a `static` buffer must stay valid
-across both passes:
+returns the replacement (or `nullptr` for empty). Because the server calls it two times, it
+must be deterministic. Values formatted into a `static` buffer must stay valid
+across the two passes:
 
 ```cpp
 static const char *resolver(const char *name) {
@@ -22,11 +22,11 @@ static const char *resolver(const char *name) {
     return nullptr; // unknown -> empty
 }
 ...
-server.send_template(slot_id, 200, "text/html", page, resolver);
+send_template(slot_id, 200, "text/html", page, resolver);
 ```
 
-Unknown, over-long, or unterminated placeholders are emitted literally, so a
-malformed template degrades gracefully rather than corrupting output.
+The writer sends an unknown placeholder, a placeholder that is too long, and a placeholder with no end, as
+it is. Thus a template with an error still gives usable output, and does not make the output bad.
 
 ## Build and run
 
@@ -41,12 +41,25 @@ curl http://<ip>/      # the {{...}} tokens are filled in
 
 ## Annotated source
 
-The complete sketch ([Templating.ino](Templating.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`Templating.ino`](Templating.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file Templating.ino
+ * @brief Response templating with {{name}} placeholder substitution.
+ *
+ * send_template() streams a template, replacing each `{{name}}` token with the
+ * value returned by a TemplateVar resolver (nullptr -> empty). The body is
+ * walked twice (size, then write) so it is never buffered whole - memory use is
+ * constant regardless of page size. Unknown / over-long / unterminated
+ * placeholders are emitted literally.
+ *
+ * Flash, open Serial @ 115200 for the IP, then:
+ *   curl http://<ip>/
+ */
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
@@ -54,7 +67,6 @@ with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 static unsigned long hit_count = 0;
 
@@ -65,7 +77,9 @@ static const char *resolver(const char *name)
 {
     static char buf[32];
     if (strcmp(name, "title") == 0)
+    {
         return "Templating Demo";
+    }
     if (strcmp(name, "uptime") == 0)
     {
         snprintf(buf, sizeof(buf), "%lu", millis());
@@ -95,7 +109,7 @@ void handle_root(uint8_t slot_id, HttpReq *req)
                                "<p>hits: {{hits}}</p>"
                                "<p>free heap: {{heap}} bytes</p>"
                                "</body></html>";
-    server.send_template(slot_id, 200, "text/html", page, resolver);
+    send_template(slot_id, 200, "text/html", page, resolver);
 }
 
 void setup()
@@ -112,13 +126,12 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
+    on_http("/", HTTP_GET, handle_root);
 
-    server.on("/", HttpMethod::HTTP_GET, handle_root);
-
-    int32_t result = server.begin(80);
+    int32_t result = begin_http(80, NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
@@ -129,6 +142,6 @@ void setup()
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

@@ -4,7 +4,7 @@
 // Host tests for the SEN0192 motion-presence tracker (server/peripherals/sen0192/sen0192.h).
 //
 // The SEN0192 is a 10.525 GHz Doppler module with one digital OUT line and no protocol at all.
-// There is no standard to quote and no published vector to reproduce, so every expectation here is
+// There is no standard to quote and no published vector to reproduce. Thus every expectation here is
 // a PROPERTY of the state machine the header specifies: presence asserts on an active-level
 // sample, is held for hold_ms past the last active sample, clears once that window is exceeded,
 // counts one event per clear-to-present edge, and honors the configured OUT polarity.
@@ -28,7 +28,7 @@ void tearDown(void)
 
 static Sen0192Motion g_m;
 
-// A tracker that has sampled nothing reports absent and has seen no events, so a poll loop never
+// A tracker that has sampled nothing reports absent and has seen no events. Thus a poll loop never
 // publishes presence it has not measured.
 void test_fresh_tracker_is_absent(void)
 {
@@ -49,7 +49,7 @@ void test_fresh_tracker_is_absent(void)
 }
 
 // The first active sample raises presence and reports the edge. Further active samples while
-// already present report no edge, so a caller publishes one event per arrival.
+// already present report no edge. Thus a caller publishes one event per arrival.
 void test_first_active_sample_is_the_only_edge(void)
 {
     Sen0192.motion_init(protocore_sen0192_span(), &g_m, HOLD, EMBED_TRUE);
@@ -101,7 +101,7 @@ void test_presence_is_held_then_clears_at_the_window(void)
     TEST_ASSERT_FALSE(sen0192_ok);
 }
 
-// Each active sample restarts the window, so a gap shorter than the hold does not break presence
+// Each active sample restarts the window. Thus a gap shorter than the hold does not break presence
 // and does not raise a second event.
 void test_active_samples_extend_one_span(void)
 {
@@ -124,8 +124,8 @@ void test_active_samples_extend_one_span(void)
     TEST_ASSERT_FALSE(sen0192_ok);
 }
 
-// A second arrival after presence has cleared is a second event, so the count tracks arrivals
-// rather than samples.
+// A second arrival after presence has cleared is a second event. Thus the count tracks arrivals
+// and not samples.
 void test_events_count_arrivals(void)
 {
     Sen0192.motion_init(protocore_sen0192_span(), &g_m, HOLD, EMBED_TRUE);
@@ -141,7 +141,7 @@ void test_events_count_arrivals(void)
     }
 }
 
-// The OUT polarity is configurable, so with active_high false a LOW sample is the motion one and a
+// The OUT polarity is configurable. Thus with active_high false a LOW sample is the motion one and a
 // HIGH sample is the idle one. A tracker wired the wrong way round reports the room occupied
 // whenever nothing is moving.
 void test_polarity_selects_the_active_level(void)
@@ -167,7 +167,7 @@ void test_polarity_selects_the_active_level(void)
     TEST_ASSERT_FALSE(sen0192_ok);
 }
 
-// The age is time since the last active sample, and it is 0 rather than a huge number before any
+// The age is time since the last active sample, and it is 0 and not a huge number before any
 // sample has been taken - a caller reading it as "seconds since motion" must not be told the
 // sensor has been quiet since the epoch when it has simply never been read.
 void test_active_age(void)
@@ -188,7 +188,7 @@ void test_active_age(void)
     TEST_ASSERT_EQUAL_UINT32(900, sen0192_ms);
 }
 
-// Every elapsed-time test is an unsigned difference, so a millis() rollover between the last
+// Every elapsed-time test is an unsigned difference. Thus a millis() rollover between the last
 // active sample and the tick still yields the true interval instead of clearing presence 49 days
 // early or holding it for 49 days.
 void test_timing_survives_the_millis_rollover(void)

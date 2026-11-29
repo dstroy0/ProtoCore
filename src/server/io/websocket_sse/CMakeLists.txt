@@ -11,8 +11,6 @@ protocore_add_module(server/io/websocket_sse
     network_drivers/presentation/http/http_parser
     network_drivers/presentation/http/sse
     network_drivers/presentation/http/websocket
-    network_drivers/session/sse
-    network_drivers/session/ws
     network_drivers/transport/tcp
     network_drivers/transport/tcp/protocol
 )

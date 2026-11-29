@@ -17,7 +17,6 @@
 // wrap-around)". The port is sec 2.2, "the IANA assigned port number of 4880".
 
 #include "services/instrumentation/hislip/hislip.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -66,7 +65,7 @@ void test_header_round_trip(void)
 }
 
 // IVI-6.1 sec 2.3: the prologue exists "to facilitate HiSLIP devices detecting when they receive an
-// ill-formed message or are out of sync", so anything but "HS" is refused, as is a short buffer.
+// ill-formed message or are out of sync". Thus anything but "HS" is refused, as is a short buffer.
 void test_prologue_is_checked(void)
 {
     uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];
@@ -223,7 +222,7 @@ void test_typed_parsers_reject_the_wrong_type(void)
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 16, &r));
 }
 
-// A declared payload longer than the octets present is refused rather than read past.
+// A declared payload longer than the octets present is refused and not read past.
 void test_initialize_refuses_a_short_payload(void)
 {
     uint8_t buf[64];
@@ -305,7 +304,7 @@ void test_message_id_increments_by_two_and_wraps(void)
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFEFEu, PROTOCORE_HISLIP_MESSAGE_ID_INIT - 2u);
 }
 
-// Builders refuse rather than truncating: one octet short of the exact need reports 0. A truncated
+// Builders refuse and not truncating: one octet short of the exact need reports 0. A truncated
 // header is exactly the out-of-sync condition the prologue is meant to catch.
 void test_builders_refuse_a_short_buffer(void)
 {
@@ -327,8 +326,8 @@ void test_builders_refuse_a_short_buffer(void)
 }
 
 // Sec 2.3 note: "The message type is copied through even if beyond 38" is the codec's forward-
-// compatibility contract - Table 4 reserves 39-127 and 128-255 for vendor use, so a parser must
-// hand an unknown type up rather than dropping the message.
+// compatibility contract - Table 4 reserves 39-127 and 128-255 for vendor use. Thus a parser must
+// hand an unknown type up and not dropping the message.
 void test_unknown_message_type_is_carried_through(void)
 {
     uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];

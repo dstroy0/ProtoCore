@@ -5,11 +5,13 @@
 //
 // This part takes three sources, because no one of them carries the whole interface:
 //
+// ```
 //   DS11555 Rev 6, cached at docs/learn/datasheets/vl53l0x.pdf
-//     4.1     device address 0x52 - the 8-bit form with the R/W bit in it, so 0x29 on a 7-bit API
+//     4.1     device address 0x52 - the 8-bit form with the R/W bit in it. Thus 0x29 on a 7-bit API
 //     4.2     Table 5 reference registers, after a fresh reset and without the API loaded:
 //             0xC0 = 0xEE, 0xC1 = 0xAA, 0xC2 = 0x10, 0x51 = 0x0099, 0x61 = 0x0000
 //     4.2     Table 6: a multibyte read is ascending addresses, MSB first
+// ```
 //
 //   UM2039, cached at docs/learn/datasheets/vl53l0x_um2039.pdf
 //     Table 1 is the API-level RangeStatus, where 0 is Range Valid. That is a DIFFERENT scale from
@@ -107,7 +109,7 @@ static inline void protocore_vl53l0x_dev_store(protocore_vl53l0x_dev *d, uint8_t
     }
     if (d->ptr == PROTOCORE_VL53L0X_DEV_SYSTEM_INTERRUPT_CLEAR && (v & 0x01u))
     {
-        // The interrupt is acknowledged, so the reading behind it is consumed. Until the next
+        // The interrupt is acknowledged. Thus the reading behind it is consumed. Until the next
         // measurement, there is nothing new to report.
         d->reg[PROTOCORE_VL53L0X_DEV_RESULT_INTERRUPT_STATUS] = 0;
         return;

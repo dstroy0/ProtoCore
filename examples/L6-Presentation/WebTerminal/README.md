@@ -4,12 +4,12 @@
 
 ## What this example teaches
 
-This serves a self-contained green-phosphor terminal page (the docs-site CRT
-theme) plus a WebSocket endpoint, giving you a remote console in the browser:
-device output streams to every open page, and each line you type is delivered to
-a command callback. It rides the library's existing WebSocket layer, so it is
-zero-heap, and the page auto-selects `ws://` or `wss://` (works unchanged once
-TLS is on).
+This serves a terminal page that needs nothing else, with green text (the CRT theme of the documentation
+site), and a WebSocket endpoint. That gives you a remote console in the browser. The device output streams
+to each open page, and each line that you type goes to a command callback.
+
+It uses the WebSocket layer of the library, and thus it uses no heap. The page selects `ws://` or `wss://`
+by itself, and thus it works with no change when TLS is on.
 
 **One call mounts the whole thing.** `protocore_web_terminal_begin(server, path)`
 serves the page and the WebSocket; `..._on_command` registers your handler:
@@ -34,8 +34,8 @@ void on_command(const char *line, uint8_t client_id) {
 }
 ```
 
-**Device to browser.** From `loop()` you can push output any time; gate it on
-`protocore_web_terminal_client_count()` so you only format when someone is watching:
+**Device to browser.** From `loop()` you can push output any time; put it behind
+`protocore_web_terminal_client_count()`, and thus you format only when a page is open:
 
 ```cpp
 if (protocore_web_terminal_client_count() > 0) {
@@ -60,41 +60,93 @@ Flash, then browse to `http://<ip>/terminal` and type `help`.
 
 ## Annotated source
 
-The complete sketch ([WebTerminal.ino](WebTerminal.ino)), reproduced
-verbatim with added explanatory comments:
+The complete sketch ([`WebTerminal.ino`](WebTerminal.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+/**
+ * @file WebTerminal.ino
+ * @brief Browser "web serial" terminal over WebSocket (docs CRT theme).
+ *
+ * Serves a self-contained green-phosphor terminal page (matching the docs site)
+ * and a WebSocket endpoint: device output streams to every open browser, and
+ * each line you type is delivered to a command callback. Zero-heap - rides the
+ * library's existing WebSocket layer. The page selects ws:// or wss:// itself.
+ * Thus it works with no change when TLS is on.
+ *
+ * Flash, open Serial @ 115200 for the IP, then browse to:
+ *   http://<ip>/terminal
+ * Type "help". The device also prints the uptime every few seconds.
+ *
+ * NOTE: optional services are gated by a compile flag the *library* sources must
+ * also see. The `#define` below documents intent, but for PlatformIO you must
+ * enable it for the whole build, e.g. in platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_WEB_ASSETS=1 -DPROTOCORE_ENABLE_WEB_TERMINAL=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.) A define in the
+ * sketch alone does not reach the separately compiled library .cpp.
+ */
+
 #define PROTOCORE_ENABLE_WEB_TERMINAL 1
 #define PROTOCORE_ENABLE_WEB_ASSETS 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
-#include "services/web_terminal.h"
+#include "server/web/web_terminal/web_terminal.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-// Browser -> device: handle a typed command line (broadcast replies to all pages).
+
+// A table, declared once, gives the shape of each line. The library walks the table to build it.
+// Thus nothing parses a format string at run time, and no line can come out half written.
+// The fields are {kind, width, literal length, literal}; a valued field takes one argument below.
+static const mmgr_field REPLY_HEAP[] = {
+    {MMGR_FK_LIT, 0, 11, "free heap: "}, MMGR_U32, {MMGR_FK_LIT, 0, 7, " bytes\n"}, MMGR_END};
+static const mmgr_field REPLY_UPTIME[] = {{MMGR_FK_LIT, 0, 8, "uptime: "}, MMGR_U32, {MMGR_FK_LIT, 0, 4, " ms\n"}, MMGR_END};
+static const mmgr_field REPLY_ECHO[] = {{MMGR_FK_LIT, 0, 6, "echo: "}, MMGR_STR, {MMGR_FK_LIT, 0, 1, "\n"}, MMGR_END};
+static const mmgr_field HEARTBEAT[] = {{MMGR_FK_LIT, 0, 7, "uptime "},
+                                     MMGR_U32,
+                                     {MMGR_FK_LIT, 0, 10, " ms, heap "},
+                                     MMGR_U32,
+                                     {MMGR_FK_LIT, 0, 1, "\n"},
+                                     MMGR_END};
+
+// Browser -> device: handle a typed command line.
 void on_command(const char *line, uint8_t client_id)
 {
     (void)client_id;
     if (strcmp(line, "help") == 0)
     {
-        protocore_web_terminal_println("commands: help, heap, uptime, <echo>");
+        WebTerminalV.println_args.s = "commands: help, heap, uptime, <echo>";
+        WebTerminal.println(protocore_web_terminal_span());
         return;
     }
 
+    // Build the line from its spec, then hand the text to the terminal.
     char out[96];
     if (strcmp(line, "heap") == 0)
-        frame.build(out, sizeof(out), REPLY_HEAP, (uint32_t)ESP.getFreeHeap());
+    {
+        const mmgr_fval reply_heap_vals[] = {MMGR_VU32((uint32_t)ESP.getFreeHeap())};
+        const NumerosCfg reply_heap_build = {out, sizeof(out), 0u, REPLY_HEAP, reply_heap_vals, 1u};
+        numer.build(&reply_heap_build);
+    }
     else if (strcmp(line, "uptime") == 0)
-        frame.build(out, sizeof(out), REPLY_UPTIME, (uint32_t)millis());
+    {
+        const mmgr_fval reply_uptime_vals[] = {MMGR_VU32((uint32_t)millis())};
+        const NumerosCfg reply_uptime_build = {out, sizeof(out), 0u, REPLY_UPTIME, reply_uptime_vals, 1u};
+        numer.build(&reply_uptime_build);
+    }
     else
-        frame.build(out, sizeof(out), REPLY_ECHO, line);
-    protocore_web_terminal_print(out);
+    {
+        const mmgr_fval reply_echo_vals[] = {MMGR_VSTR(line)};
+        const NumerosCfg reply_echo_build = {out, sizeof(out), 0u, REPLY_ECHO, reply_echo_vals, 1u};
+        numer.build(&reply_echo_build);
+    }
+    WebTerminalV.print_args.s = out;
+    WebTerminal.print(protocore_web_terminal_span());
 }
 
 void setup()
@@ -111,15 +163,16 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
     Serial.println("Open http://<ip>/terminal in a browser");
 
+    WebTerminalV.begin_args.path = "/terminal";
+    WebTerminal.begin(protocore_web_terminal_span());
+    WebTerminalV.on_command_args.cb = on_command;
+    WebTerminal.on_command(protocore_web_terminal_span());
 
-    protocore_web_terminal_begin("/terminal"); // serves the page + the WebSocket
-    protocore_web_terminal_on_command(on_command);
-
-    int32_t result = begin_http(80);
+    int32_t result = begin_http(80, NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
@@ -137,11 +190,15 @@ void loop()
     if (millis() - last >= 3000)
     {
         last = millis();
-        if (protocore_web_terminal_client_count() > 0)
+        WebTerminal.client_count(protocore_web_terminal_span());
+        if (WebTerminalV.value > 0)
         {
             char out[96];
-            frame.build(out, sizeof(out), HEARTBEAT, (uint32_t)millis(), (uint32_t)ESP.getFreeHeap());
-            protocore_web_terminal_print(out);
+            const mmgr_fval heartbeat_vals[] = {MMGR_VU32((uint32_t)millis()), MMGR_VU32((uint32_t)ESP.getFreeHeap())};
+            const NumerosCfg heartbeat_build = {out, sizeof(out), 0u, HEARTBEAT, heartbeat_vals, 2u};
+            numer.build(&heartbeat_build);
+            WebTerminalV.print_args.s = out;
+            WebTerminal.print(protocore_web_terminal_span());
         }
     }
 }

@@ -11,20 +11,25 @@
 //
 // Deliberately out of scope: the egress itself. The plane is decoupled from its transports (the
 // canonical wiring is DMA-complete -> FORWARD lane -> ingress -> egress DMA), and this rig has no
-// NIC / radio / bus attached, so the send callbacks are stubs exactly as the host test stubs them
+// NIC / radio / bus attached. Thus the send callbacks are stubs exactly as the host test stubs them
 // (test/test_forward/test_forward.cpp's cap_send): a tiny function that accepts the bytes and
 // returns true, never a real transaction. sink_send() only accumulates a byte count; stage_send()
 // additionally memcpy's the frame into a static staging buffer, standing in for the egress
 // DMA-descriptor staging a real interface would do - that one is used for the MTU-sized bulk
 // figure so the MB/s number reflects a frame actually being moved, not just a pointer decision.
 // The rate cap is left unlimited (cap 0) on every benched path: on device the window is driven by
-// protocore_millis() (protocore_forward_test_set_now() is host-only), so a cap would start dropping frames
+// protocore_millis() (protocore_forward_test_set_now() is host-only). Thus a cap would start dropping frames
 // mid-measurement and time the drop path instead of the forward path.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/forward -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "network_drivers/network/forward/forward.h"
 
@@ -47,7 +52,7 @@ static uint8_t g_stage[1600];
 // Accepts and stages the frame (stand-in for handing bytes to an egress DMA descriptor).
 static bool stage_send(uint8_t, const uint8_t *d, uint16_t len, void *)
 {
-    memcpy(g_stage, d, (len > sizeof(g_stage)) ? sizeof(g_stage) : len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_stage), .src = (d), .bytes = ((len > sizeof(g_stage)) ? sizeof(g_stage) : len));
     return true;
 }
 
@@ -92,7 +97,7 @@ static void add_ifaces(uint8_t n_if, protocore_if_send_fn send)
 
 void dbench_run(void)
 {
-    memcpy(frame1500, frame64, 14); // L2 header, then a deterministic payload
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame1500), .src = (frame64), .bytes = (14)); // L2 header, then a deterministic payload
     for (size_t i = 14; i < sizeof(frame1500); i++)
     {
         frame1500[i] = (uint8_t)(i * 31u);
@@ -104,7 +109,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("forward");
 
-        // 1) The bridge hot path: an ALLOW rule to each of two destinations, so one ingress frame
+        // 1) The bridge hot path: an ALLOW rule to each of two destinations. Thus one ingress frame
         //    fans out to both (never reflected to the source).
         protocore_forward_reset();
         add_ifaces(3, sink_send);

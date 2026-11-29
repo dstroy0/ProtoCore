@@ -3,13 +3,12 @@
 
 /**
  * @file file_serving.c
- * @brief Filesystem-backed static file serving for PC (GET/HEAD through a mount backend).
+ * @brief Static file service for PC from a filesystem (GET/HEAD through a mount backend).
  *
- * The conditional-GET validators (ETag / Last-Modified / If-None-Match / If-Modified-Since),
- * byte-range requests (RFC 7233), pre-compressed .gz variants, and the cross-loop file-send pump
- * that pages a large body out without truncating or blocking the worker. The shared RFC 1123 date
- * helper (http_rfc1123) lives here because WEBDAV requires FILE_SERVING, so this TU is its single
- * always-present home.
+ * The conditional-GET validators (ETag / Last-Modified / If-None-Match / If-Modified-Since), byte-range requests (RFC
+ * 7233), and pre-compressed .gz variants. Also the cross-loop file-send pump, which pages a large body out with no
+ * truncation, and does not block the worker. The shared RFC 1123 date helper (http_rfc1123) is here, because WEBDAV
+ * requires FILE_SERVING. Thus this TU is its single home, present in every build.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -18,24 +17,25 @@
 
 #include "network_drivers/application/file_serving/file_serving.h"
 #include "network_drivers/presentation/http/http.h"
-#include "network_drivers/session/session.h"                 // file_send: the transfer the connection carries
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the slot a response is written on
-#include "server/core/worker/worker.h"                       // the persistent end this module's state is taken from
+#include "network_drivers/session/session.h"                 // file_send: the transfer of the connection.
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the connection of a response.
+#include "server/core/worker/worker.h"                       // The persistent end that holds the state of this module.
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.find / cellul.has: the month table, traversal and gzip markers
-#include "network_drivers/application/http_range/http_range.h" // http_parse_byte_range (shared with the edge cache)
+#include "cellularum_laboro/cellularum_laboro.h" // The month table, traversal and gzip markers (cellul.find / has).
+#include "network_drivers/application/http_range/http_range.h" // http_parse_byte_range, shared with the edge cache.
 #include "network_drivers/presentation/http/route/http_route/http_route.h"
-#include "network_drivers/transport/tcp/tcp.h" // conn_pool, protocore_conn_*, TcpConn/ConnState
+#include "network_drivers/transport/tcp/tcp.h" // The conn_pool, protocore_conn_*, and TcpConn/ConnState.
 #include "protocore.h"
-#include "server/storage/filesystem/filesystem.h" // protocore_fs_* - the accessor owns the root, the join, and the .. guard
-#include "shared/http_date/http_date.h"           // HttpDate.format: the IMF-fixdate of a file
-#include "shared/mime/mime.h"                     // mime_type, PROTOCORE_MIME_*
-#include "shared/time_compat/time_compat.h"       // protocore_gmtime_r (portable reentrant UTC)
-#include "verba_scribo/verba_scribo.h"            // verba_scribo frame builder
-#include <time.h>                                 // time_t and struct tm: the dates of a file
+
+#include "server/storage/filesystem/filesystem.h" // The protocore_fs_* accessor owns the root, the join and the .. guard.
+#include "shared/http_date/http_date.h"           // HttpDate.format: the IMF-fixdate of a file.
+#include "shared/mime/mime.h"                     // The mime_type call, and PROTOCORE_MIME_*.
+#include "shared/time_compat/time_compat.h"       // The portable reentrant UTC call protocore_gmtime_r.
+#include "verba_scribo/verba_scribo.h"            // The verba_scribo frame builder.
+#include <time.h>                                 // The time_t and struct tm: the dates of a file.
 
 // ---------------------------------------------------------------------------
-// File serving
+// File service
 // ---------------------------------------------------------------------------
 
 EMBED_BEGIN_DECLS
@@ -44,32 +44,34 @@ EMBED_BEGIN_DECLS
 // File-send state - owned here
 // ---------------------------------------------------------------------------
 //
-// A file larger than the TCP send window cannot go out in one dispatch: tcp_write returns ERR_MEM
-// once the window fills and the remainder would be dropped. serve_file_internal sends the headers,
-// opens the file and hands it to this per-slot state; file_send_pump pages out at most
-// ConnPool.sndbuf() bytes per worker loop and resumes as the window drains. One transfer per slot.
-// Nothing outside this file can name the state: the poll asks protocore_file_holds_slot().
+// A file larger than the TCP send window cannot go out in one dispatch. The call tcp_write returns ERR_MEM when the
+// window fills, and the rest of the bytes do not go out. The function serve_file_internal sends the headers, opens the
+// file, and gives it to this per-connection state. The pump file_send_pump pages out at most ConnPool.sndbuf() bytes
+// per worker loop, and continues as the window drains.
+//
+// One transfer for each connection. Nothing outside this file can name the state. The poll asks
+// protocore_file_holds_slot().
 
-/** @brief What this TU owns: the accessor root. The per-slot transfer is session's. */
+/** @brief What this TU owns: the accessor root. The session layer owns the per-connection transfer. */
 typedef struct
 {
     int root; ///< the accessor root everything here resolves against (see file_root).
 } FileCtx;
 
-// Unbound is -1, not the zero static storage would give: root 0 is a valid root, so a zeroed field
+// Unbound is -1, not the zero static storage would give: root 0 is a valid root. Thus a zeroed field
 // would resolve every path against somebody else's storage before file_root() ever ran.
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define FILE_SERVING_OFF_CTX 0u
 static_assert(FILE_SERVING_OFF_CTX + sizeof(FileCtx) <= PROTOCORE_FILE_SERVING_BORROW,
               "PROTOCORE_FILE_SERVING_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     FILE_SERVING_OFF_CTX % _Alignof(FileCtx) == 0,
     "FILE_SERVING_OFF_CTX is not a multiple of alignof(FileCtx) - FILE_SERVING_CTX() would return a misaligned "
@@ -91,26 +93,31 @@ typedef struct
 } FileServingOwnCtx;
 static FileServingOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(file_serving_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FILE_SERVING_BORROW));
+LocusCarcerum(file_serving_span_site, MMGR_MINIMUM_SECURITY(file_serving_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_file_serving_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_FILE_SERVING_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&file_serving_span_site.file_serving_span_cells,
+                                                             PROTOCORE_FILE_SERVING_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         FILE_SERVING_CTX(s_own.span)->root = -1;
     }
     return s_own.span;
 }
 
-// The root file serving resolves against: the whole mount. A static route carries its own subtree as
-// a request-path piece (the mount point mnt_id names), so the subtree is part of the request rather than part
-// of the root - which is what lets one bound root serve every static mount the application
-// registers, instead of spending a root table entry per serve_static() call.
+// The root of the file service: the whole mount. A static route carries its own subtree as a request-path piece (the
+// mount point that mnt_id names). Thus the subtree is part of the request, and not part of the root. Thus one bound
+// root serves every static mount that the application registers. It does not spend a root table entry on each
+// serve_static() call.
 //
-// Bound on first use because file serving has no begin(): a route can be registered before or after
-// the mount is set up, and serve_file() is reachable without any serve_static() at all. Re-binding a
-// name already bound hands back the same handle, so this settles after the first call.
+// Bound on first use, because the file service has no begin(). A caller can register a route before or after the mount
+// setup, and can call serve_file() with no serve_static(). A new bind of a name already bound gives back the same
+// handle. Thus this settles after the first call.
 static int file_root(uint8_t *work)
 {
     if (FILE_SERVING_CTX(work)->root < 0)
@@ -122,7 +129,7 @@ static int file_root(uint8_t *work)
     return FILE_SERVING_CTX(work)->root;
 }
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 void protocore_file_serving_file_send_pump(const uint8_t *work);
 void protocore_file_serving_http_rfc1123(const uint8_t *work);
 void protocore_file_serving_serve_file_internal(uint8_t *work);
@@ -136,7 +143,7 @@ void protocore_file_serving_holds_slot(const uint8_t *work)
 }
 
 // HTTP-date helpers (shared by file serving's Last-Modified / If-Modified-Since and
-// WebDAV's getlastmodified / creationdate). WEBDAV requires FILE_SERVING, so this is
+// WebDAV's getlastmodified / creationdate). WEBDAV requires FILE_SERVING. Thus this is
 // the single home for both. Format a time_t as an RFC 1123 GMT date; leaves @p out
 // empty when the timestamp is zero/unavailable.
 void protocore_file_serving_http_rfc1123(const uint8_t *work)
@@ -201,8 +208,8 @@ static embed_bool http_date_literal(const char **text, char literal)
     return EMBED_TRUE;
 }
 
-// The run of at most @p cap characters at @p text that are not spaces, after the spaces before it, as sscanf
-// reads "%3s". @p out takes the run when it is not NULL.
+// The run of at most @p cap characters at @p text that are not spaces, after the spaces before it. The call sscanf
+// reads the same run for "%3s". @p out takes the run when it is not NULL.
 static embed_bool http_date_word(const char **text, char *out, size_t cap)
 {
     const char *at = *text;
@@ -242,12 +249,10 @@ static embed_bool http_date_clock(const char **text, int *hour, int *minute, int
     return http_date_literal(text, ':') && http_date_number(text, second);
 }
 
-// True if a resource last modified at @p mtime is NOT newer than the client's
-// If-Modified-Since date @p ims (RFC 1123 form), i.e. a conditional GET should
-// answer 304. Parses the date by hand (sscanf, no stdlib) and compares the two
-// broken-down times field by field, so no timegm()/epoch round-trip is needed.
-// Returns false (serve 200) when there is no usable date - mtime is 0 (no clock),
-// @p ims is absent, or it does not parse.
+// True if a resource last modified at @p mtime is NOT newer than the If-Modified-Since date @p ims of the client (RFC
+// 1123 form). Then a conditional GET answers 304. Parses the date by hand (sscanf, no stdlib), and compares the two
+// broken-down times field by field. Thus it needs no timegm()/epoch round-trip. Returns false (serve 200) when there is
+// no usable date. That is: mtime is 0 (no clock), @p ims is absent, or it does not parse.
 static embed_bool http_not_modified_since(time_t mtime, const char *ims)
 {
     if (mtime <= 0 || !ims)
@@ -270,8 +275,8 @@ static embed_bool http_not_modified_since(time_t mtime, const char *ims)
     static const char MONTHS[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
     const char *mp = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = MONTHS, .cap = sizeof(MONTHS), .other = mon,
                                 .other_cap = sizeof(mon), .ci = EMBED_FALSE);
-    // Must align to a 3-char month boundary: a malformed token like "ebM" appears in
-    // the table at a non-multiple-of-3 offset and would otherwise mis-parse as a month.
+    // Must align to a 3-char month boundary. A malformed token such as "ebM" appears in the table at an offset that is
+    // not a multiple of 3. With no alignment test, it parses as a month.
     if (!mp || ((mp - MONTHS) % 3) != 0)
     {
         return EMBED_FALSE;
@@ -311,21 +316,20 @@ static embed_bool http_not_modified_since(time_t mtime, const char *ims)
     return tf.tm_sec <= ss;
 }
 
-// RFC 9110 13.1.2: If-None-Match comparison. Supports "*" (matches any current
-// representation), a comma-separated list of entity-tags, and weak comparison
-// (an inbound W/"x" matches our strong "x"). @p etag is our tag, quotes included.
+// RFC 9110 13.1.2: If-None-Match comparison. Supports three forms. "*" matches each current representation. A
+// comma-separated list of entity-tags. A weak comparison: an inbound W/"x" matches our strong "x". @p etag is our tag,
+// with its quotes.
 static embed_bool inm_matches(const char *inm, const char *etag)
 {
-    // Leading OWS is stripped by the HTTP/1.x byte parser, but NOT on a semantic ingress
-    // (HTTP/2 / HTTP/3): those hand over HPACK/QPACK-decoded values verbatim, so a
-    // `if-none-match: <SP>"abc"` reaches here with the whitespace intact.
+    // The HTTP/1.x byte parser removes the OWS at the start. A semantic ingress (HTTP/2 / HTTP/3) does NOT, because it
+    // gives HPACK/QPACK-decoded values as they are. Thus a `if-none-match: <SP>"abc"` gets here with its whitespace.
     while (*inm == ' ' || *inm == '\t')
     {
         inm++;
     }
     if (inm[0] == '*')
     {
-        return EMBED_TRUE; // "*" matches the existing representation
+        return EMBED_TRUE; // "*" matches the current representation
     }
     size_t etlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = etag, .cap = 40);
     const char *p = inm;
@@ -400,8 +404,8 @@ void protocore_file_serving_serve_file_internal(uint8_t *work)
         return;
     }
 
-    // Size and mtime come from one stat, not two calls on the handle: they are two fields of the same
-    // directory record, and asking separately is two lookups of what one read already had.
+    // Size and mtime come from one stat, and not two calls on the handle. They are two fields of the same directory
+    // record. Two separate requests are two lookups of what one read already has.
     protocore_mnt_stat st;
     Fs.path.root = file_root(work);
     Fs.path.dir = fs_path;
@@ -440,10 +444,9 @@ void protocore_file_serving_serve_file_internal(uint8_t *work)
     }
 
 #if PROTOCORE_ENABLE_ETAG
-    // Conditional GET. Strong validator (ETag) from size + mtime; plus a
-    // Last-Modified date validator. A conditional request answers 304 when either
-    // the client's If-None-Match matches the ETag, or - per RFC 9110, only when no
-    // If-None-Match is present - its If-Modified-Since is not older than the file.
+    // Conditional GET. A strong validator (ETag) from size + mtime, plus a Last-Modified date validator. A conditional
+    // request answers 304 when the If-None-Match of the client matches the ETag. It also answers 304 when its
+    // If-Modified-Since is not older than the file. Per RFC 9110, the second rule applies only with no If-None-Match.
     time_t mtime = (time_t)(st.mtime);
     char etag[40];
     size_t sb_etag = 0;
@@ -485,8 +488,8 @@ void protocore_file_serving_serve_file_internal(uint8_t *work)
         }
     }
 
-    // Both reads are staged before the choice: each is a lookup over the request's own headers, so
-    // taking both costs a scan and neither can be left in the middle of the conditional.
+    // The code does both reads before the choice, and each is a lookup over the headers of the request. Thus both
+    // together cost a scan, and neither can stay in the middle of the conditional.
     const char *http_parser_text =
         HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "If-None-Match");
     const char *inm = http_parser_text;
@@ -542,7 +545,7 @@ void protocore_file_serving_serve_file_internal(uint8_t *work)
     const char *lastmod_line = "";
 #endif
 
-    // Default: full 200 response covering the whole file.
+    // Default: full 200 response for the whole file.
     int status = 200;
     size_t body_len = file_size;
     size_t body_off = 0; // file offset the body starts at (nonzero for a Range)
@@ -688,7 +691,7 @@ void protocore_file_serving_serve_file_internal(uint8_t *work)
     }
 
     // Hand the body to the cross-loop pump: it pages out at most one send-buffer
-    // window now and resumes on later loops as the window drains, so a file larger
+    // window now and resumes on later loops as the window drains. Thus a file larger
     // than TCP_SND_BUF is never truncated. The pump owns the file and calls
     // protocore_resp_end() at completion - do not close f or end the response here.
     FileSend *s = &file_send[slot_id];
@@ -703,10 +706,9 @@ void protocore_file_serving_serve_file_internal(uint8_t *work)
     protocore_file_serving_file_send_pump(work);
 }
 
-// Page out a pending file response across worker loops: send up to ConnPool.sndbuf()
-// bytes now and return. The next loop resumes (woken by the sent callback) until the
-// whole body has been queued, then finish the response. Bounded per loop, never
-// truncates, never blocks the worker.
+// Page out a pending file response across worker loops: send up to ConnPool.sndbuf() bytes now, and return. The sent
+// callback wakes the next loop, and it continues until the whole body is in the queue. Then finish the response.
+// Bounded per loop, never truncates, and never blocks the worker.
 void protocore_file_serving_file_send_pump(const uint8_t *work)
 {
     (void)work;
@@ -729,8 +731,8 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
         return;
     }
 
-    // A file body still being paged out is active, not idle: keep the CONN_TIMEOUT_MS idle sweep
-    // off it so a transient send stall on a large file cannot reap the slot mid-transfer.
+    // A file body that still pages out is active, and not idle. Keep the CONN_TIMEOUT_MS idle sweep off it. Thus a
+    // transient send stall on a large file cannot reap the connection during the transfer.
     ConnPoolV.slot = slot_id;
     ConnPool.touch_active(protocore_conn_pool_span());
 
@@ -743,7 +745,7 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
         if (avail == 0)
         {
             ConnPoolV.slot = slot_id;
-            ConnPool.flush(protocore_conn_pool_span()); // push what is queued; resume on a later loop
+            ConnPool.flush(protocore_conn_pool_span()); // push the queued bytes; continue on a later loop
             return;
         }
         size_t want = s->remaining < sizeof(chunk) ? s->remaining : sizeof(chunk);
@@ -751,8 +753,8 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
         {
             want = avail;
         }
-        // The backend reports a fault as -1 and end-of-data as 0. Both stop the transfer, and the
-        // comparison is <= so a fault can never be added to the offset as a negative count.
+        // The backend reports a fault as -1, and end-of-data as 0. Both stop the transfer. The comparison is <=. Thus
+        // the code never adds a fault to the offset as a negative count.
         Fs.io.handle = s->fh;
         Fs.io.buf = chunk;
         Fs.io.n = want;
@@ -770,7 +772,7 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
         if (!ConnPoolV.ok)
         {
             // Un-read the bytes that did not go out so the next loop resends them. A backend that
-            // cannot rewind would resume at the wrong offset, so the transfer ends there instead.
+            // cannot rewind would resume at the wrong offset. Thus the transfer ends there instead.
             Fs.io.handle = s->fh;
             Fs.io.off = s->off;
             Fs.seek(protocore_filesystem_span());
@@ -831,11 +833,9 @@ void protocore_file_serving_serve_static(const uint8_t *work)
     }
     // Store the pattern as a wildcard so Http.path_matches() does a prefix match.
     //
-    // The pattern is built BEFORE a route slot is taken, because a prefix that does not fit must
-    // not be registered at all. Formatting this with snprintf truncated an over-long prefix to
-    // MAX_PATH_LEN-1 and dropped the '*' with it, quietly turning a subtree mount into an
-    // exact-match route for a path the caller never named - a route that serves something other
-    // than what was asked for is worse than a route that does not exist.
+    // The code builds the pattern BEFORE it takes a route entry, because a prefix that does not fit must not register.
+    // A truncation of an over-long prefix drops the '*'. That turns a subtree mount into an exact-match route, for a
+    // path that the caller never named. A route that serves the wrong resource is worse than no route.
     char pat[MAX_PATH_LEN];
     size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = url_prefix, .cap = MAX_PATH_LEN);
     size_t sb_pat = 0;
@@ -856,7 +856,7 @@ void protocore_file_serving_serve_static(const uint8_t *work)
     r->method = HTTP_GET;
     MntV.args.backend = file_sys;
     MntV.args.root = fs_root;
-    Mnt.point_add(work); // null backend is legal: whatever is mounted
+    Mnt.point_add(work); // a null backend is legal: it uses the current mount
     r->mnt_id = MntV.u8;
 }
 
@@ -866,14 +866,14 @@ void protocore_file_serving_serve_static_request(uint8_t *work)
     const HttpReq *req = FileServingV.serve_static_request_args.req;
     const HttpRoute *r = FileServingV.serve_static_request_args.r;
 
-    // No null-check on the backend: storage is reached by layer, through the accessor, so a null
-    // names a preference and never the path. A null one is what serve_static() documents as legal
-    // and means "whatever is mounted"; 404-ing on it refused every request a caller made without
-    // naming a backend it had no way to choose anyway.
+    // No null-check on the backend, because the code gets to storage by layer, through the accessor. Thus a null names
+    // a preference, and never the path. serve_static() documents a null backend as legal, with the sense "the current
+    // mount". A 404 on it refuses every request of a caller that names no backend. That caller has no way to choose
+    // one.
 
-    // Request path beyond the mount prefix (route path minus its trailing '*'). plen == 0 is
-    // unreachable: serve_static() always stores at least "*" (it appends the wildcard when the
-    // prefix lacks one), so the pattern is never empty.
+    // Request path after the mount prefix (the route path minus its last '*'). The code never gets to plen == 0.
+    // serve_static() always stores at least "*", because it appends the wildcard when the prefix has none. Thus the
+    // pattern is never empty.
     size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN);
     if (plen > 0 && r->path[plen - 1] == '*')
     {
@@ -883,7 +883,7 @@ void protocore_file_serving_serve_static_request(uint8_t *work)
                           ? req->path + plen
                           : "";
 
-    // Reject path traversal before touching the filesystem.
+    // Reject path traversal before the first filesystem call.
     if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN - plen, .other = "..",
                    .other_cap = sizeof(".."), .ci = EMBED_FALSE))
     {
@@ -907,8 +907,8 @@ void protocore_file_serving_serve_static_request(uint8_t *work)
     size_t slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN);
     embed_bool dir = (slen == 0) || (sub[slen - 1] == '/');
 
-    // A path that does not fit is refused, not truncated: a clipped path names a different file,
-    // and serving one the caller never asked for is worse than a 404.
+    // The code refuses a path that does not fit, and does not truncate it. A clipped path names a different file. To
+    // serve a file that the caller never asked for is worse than a 404.
     char fs_path[256];
     size_t sb_path = 0;
     sb_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = fs_path, .cap = sizeof(fs_path), .at = sb_path,
@@ -946,10 +946,9 @@ void protocore_file_serving_serve_static_request(uint8_t *work)
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = fs_path);
         sb_gz = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = ".gz");
         int gn = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz);
-        // Neither length half can fail: fs_path is a 256-byte buffer, so gn is at most 258 and
-        // always under gz's 260. Both are kept because the two buffer sizes are independent
-        // constants. The exclusion is per-line, so it also drops the exists() halves - those ARE
-        // exercised both ways (see the gzip tests).
+        // Neither length half can fail, because fs_path is a 256-byte buffer. Thus gn is at most 258, and always under
+        // the 260 of gz. Both stay, because the two buffer sizes are independent constants. The exclusion is per-line.
+        // Thus it also drops the exists() halves, and the gzip tests cover those both ways.
         Fs.path.root = file_root(work);
         Fs.path.dir = gz;
         Fs.path.name = "";

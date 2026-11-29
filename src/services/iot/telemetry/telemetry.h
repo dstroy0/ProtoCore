@@ -11,7 +11,7 @@
  *
  *   - ::TelemetryWindow     the arithmetic mean, the population variance, the standard deviation,
  *                           the minimum and the maximum of the last @c cap samples. The mean and
- *                           the variance come off running sums, so a push and either read are each
+ *                           the variance come off running sums. Thus a push and either read are each
  *                           a fixed number of operations. The minimum and the maximum scan the
  *                           samples held.
  *   - ::TelemetryRate       the first difference between successive samples, in units per second.
@@ -24,7 +24,7 @@
  * three accumulator records are its own. Nothing here allocates, and the module keeps no file-scope
  * state.
  *
- * Elapsed time is the unsigned difference of a monotonic millisecond count, so a counter rollover
+ * Elapsed time is the unsigned difference of a monotonic millisecond count. Thus a counter rollover
  * subtracts correctly.
  *
  * The module exports one symbol, @ref Telemetry. Everything in telemetry.c has internal linkage.
@@ -46,7 +46,7 @@ EMBED_BEGIN_DECLS
  * @brief A moving window over the last @c cap samples, in storage the caller provides.
  *
  * The running sums carry the mean and the variance; the sample array carries the minimum and the
- * maximum. The write cursor wraps at @c cap, so the array holds the newest @c count samples.
+ * maximum. The write cursor wraps at @c cap. Thus the array holds the newest @c count samples.
  */
 typedef struct
 {
@@ -107,7 +107,7 @@ typedef struct
  * the same handle.
  *
  * No slot member: each call names its own caller-owned accumulator through the sub-struct of its
- * concern, so no call names a row.
+ * concern. Thus no call names a row.
  *
  * @var TelemetryVars::window
  *                                       the window a call acts on, and what an init or a push feeds it
@@ -141,7 +141,7 @@ typedef struct
  * @var TelemetryNs::window_max
  *                                     the largest sample held, into @c f32
  * @var TelemetryNs::rate_init
- *                                     drop the prior sample, so the next update primes @c rate.r
+ *                                     drop the prior sample. Thus the next update primes @c rate.r
  * @var TelemetryNs::rate_update
  *                                     feed @c rate.value at @c rate.now_ms and report the change per
  *                                     second since the previous sample, into @c f32
@@ -188,8 +188,8 @@ typedef struct
     void (*const totalizer_reset)(const uint8_t *work);
 } TelemetryNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in TelemetryV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in TelemetryV, or a region of the borrow at a fixed offset.
 void protocore_telemetry_window_init(const uint8_t *work);
 void protocore_telemetry_window_push(const uint8_t *work);
 void protocore_telemetry_window_count(const uint8_t *work);
@@ -204,10 +204,10 @@ void protocore_telemetry_totalizer_init(const uint8_t *work);
 void protocore_telemetry_totalizer_add(const uint8_t *work);
 void protocore_telemetry_totalizer_total(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Telemetry.window_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Telemetry.window_init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const TelemetryNs Telemetry __attribute__((unused)) = {
     .window_init = protocore_telemetry_window_init,
     .window_push = protocore_telemetry_window_push,

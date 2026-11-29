@@ -28,7 +28,7 @@ static size_t len_octets(size_t len)
         return 2;
     }
     // Reachable: tlv() calls this on the raw, still-unvalidated val_len (a caller-supplied data_len can be
-    // >=256) and only rejects the total afterwards, so the 3-octet form is computed before the cap check.
+    // >=256) and only rejects the total afterwards. Thus the 3-octet form is computed before the cap check.
     return 3;
 }
 
@@ -47,7 +47,7 @@ static size_t write_len(uint8_t *p, size_t len)
         return 2;
     }
     // Reachable: the OUTERMOST wrap's value is the assembled body, which is exactly sizeof(body) == 256
-    // octets when the caller's payload fills it, and its cap is the caller's buffer rather than a fixed
+    // octets when the caller's payload fills it, and its cap is the caller's buffer and not a fixed
     // 256B scratch - so a 256-octet value with a large enough cap reaches the 3-octet (0x82) form.
     p[0] = 0x82;
     p[1] = (uint8_t)(len >> 8);
@@ -59,7 +59,7 @@ static size_t write_len(uint8_t *p, size_t len)
 static size_t tlv(uint8_t tag, const uint8_t *val, size_t val_len, uint8_t *out, size_t cap)
 {
     // One source of truth for the length-octet count: the value offset (k) and the total (n) both derive
-    // from it, so k + val_len == n is provable (write_len writes exactly this many octets).
+    // from it. Thus k + val_len == n is provable (write_len writes exactly this many octets).
     size_t k = 1 + len_octets(val_len); // value offset: tag + length octets
     size_t n = k + val_len;             // total = offset + value
     if (n > cap)
@@ -154,7 +154,7 @@ size_t protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uin
     }
 
     // Each wrap checks its tlv() result. name_len is capped at 128 above and every buffer here is 256
-    // bytes, so the running length maxes ~146.
+    // bytes. Thus the running length maxes ~146.
     uint8_t scratch[256];
     // innermost: objectName VisibleString (0x1A) with the item name.
     size_t n = tlv(0x1A, (const uint8_t *)item_name, name_len, scratch, sizeof(scratch));
@@ -234,8 +234,8 @@ size_t protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, size
     uint8_t body[256];
     size_t bn = tlv(MMS_TAG_INVOKE_ID, idc, idlen, body, sizeof(body));
     // The bn+n overflow half IS reachable (a large caller data_len trips it) and is covered by a test, but
-    // !bn is not: int_content always yields idlen 1..5, so this tlv always writes 2+idlen (2..7) octets into
-    // a 256-byte buffer and can never return 0. gcovr cannot exclude one operand, so the line is excluded.
+    // !bn is not: int_content always yields idlen 1..5. Thus this tlv always writes 2+idlen (2..7) octets into
+    // a 256-byte buffer and can never return 0. gcovr cannot exclude one operand. Thus the line is excluded.
     if (!bn || bn + n > sizeof(body))
     {
         return 0;
@@ -276,7 +276,7 @@ embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out)
     {
         return EMBED_FALSE;
     }
-    // An invokeID is an Unsigned32, and BER INTEGER contents are signed, so a value at or above
+    // An invokeID is an Unsigned32, and BER INTEGER contents are signed. Thus a value at or above
     // 0x80000000 carries a leading 0x00 sign octet and spans 5. X.690 sec 8.3.1 forbids an empty
     // contents field, and a 5th octet that is not that sign pad does not fit an Unsigned32.
     size_t idlen = pdu[off + 1];
@@ -298,8 +298,8 @@ embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out)
 
     // The next element is the confirmedService (A4 read, A5 write, ...). The p < off + body_len half is
     // reachable both ways (a PDU carrying only the invokeID takes the else); p < len can never be false
-    // because off + body_len <= len was already checked above, so p < off + body_len implies p < len.
-    // gcovr cannot exclude one operand, so the whole line is excluded.
+    // because off + body_len <= len was already checked above. Thus p < off + body_len implies p < len.
+    // gcovr cannot exclude one operand. Thus the whole line is excluded.
     if (p < off + body_len && p < len)
     {
         out->service_tag = pdu[p];

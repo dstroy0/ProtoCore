@@ -2,19 +2,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """SMTP (RFC 5321) interop: drive the device as an SMTP client against a real aiosmtpd server.
 
-Role: the *device is the client*. This peer stands up a genuine `aiosmtpd` SMTP server (the reference
-implementation) with a capturing handler, then triggers the device (via the rig's GET
-/smtp/probe?host=&port=&from=&to=&subject= route) to run the full RFC 5321 dialogue - greeting, EHLO,
-MAIL FROM, RCPT TO, DATA, the message with dot-stuffing, and QUIT. It then confirms - as the authoritative
-third party, by reading what the server actually received - that the envelope and the message the device
-built are correct. That closes the loop: the device's command builder + multiline-reply parser + message
-builder interoperate with a genuine ESMTP server.
+Role: the *device is the client*. This peer starts a real `aiosmtpd` SMTP server (the reference implementation) with a
+handler that keeps each message. Then, through the GET /smtp/probe?host=&port=&from=&to=&subject= route of the rig, it
+tells the device to run the full RFC 5321 dialogue. The dialogue is the 220 reply of the server, EHLO, MAIL FROM, RCPT
+TO, DATA, the message with its dot rule (RFC 5321 sec 4.5.2), and QUIT.
 
-  1. start aiosmtpd on 0.0.0.0 with a capturing handler
+As the third party, the peer reads what the server got. Thus it confirms that the envelope and the message of the device
+are correct. That closes the loop: the command builder, the multiline-reply parser and the message builder of the device
+work with a real ESMTP server.
+
+  1. start aiosmtpd on 0.0.0.0 with a handler that keeps each message
   2. trigger GET /smtp/probe on the device -> {result:0, ok:1}
   3. the captured message has the device's MAIL FROM / RCPT TO / Subject / body
 
-No external server needed - the reference peer is self-contained (pip install aiosmtpd).
+The peer needs no external server, because the reference peer runs here (pip install aiosmtpd).
 """
 
 from __future__ import annotations

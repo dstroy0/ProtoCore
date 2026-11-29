@@ -8,7 +8,7 @@
 
 #include "services/fieldbus/j1939/j1939.h"
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "shared/can/can.h"
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -17,7 +17,7 @@
 
 EMBED_BEGIN_DECLS
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -29,12 +29,16 @@ typedef struct
 } J1939OwnCtx;
 static J1939OwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(j1939_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_J1939_BORROW));
+LocusCarcerum(j1939_span_site, MMGR_MINIMUM_SECURITY(j1939_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_j1939_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_J1939_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&j1939_span_site.j1939_span_cells, PROTOCORE_J1939_BORROW);
     }
     return s_own.span;
 }
@@ -111,17 +115,17 @@ typedef struct
     uint8_t dlc;      ///< its data length
 } J1939Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define J1939_OFF_CTX 0u
 static_assert(J1939_OFF_CTX + sizeof(J1939Ctx) <= PROTOCORE_J1939_BORROW,
               "PROTOCORE_J1939_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(J1939_OFF_CTX % _Alignof(J1939Ctx) == 0,
               "J1939_OFF_CTX is not a multiple of alignof(J1939Ctx) - J1939_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -410,7 +414,7 @@ void protocore_j1939_tp_feed(const uint8_t *work)
             J1939V.tp = J1939_TP_ERROR;
             return;
         }
-        // Split from the bounds above rather than hoisted above them: the packet count is only
+        // Split from the bounds above and not hoisted above them: the packet count is only
         // defined for a size in range.
         J1939V.tp_num_packets_args.total_size = total;
         protocore_j1939_tp_num_packets(work);

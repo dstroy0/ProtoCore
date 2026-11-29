@@ -3,20 +3,19 @@
 //
 // Host tests for the MQTT-SN wire codec (services/iot/mqtt/mqtt_sn.h).
 //
-// The governing document is "MQTT For Sensor Networks (MQTT-SN) Protocol Specification Version 1.2"
-// (Stanford-Clark and Truong, IBM, 14 November 2013). It is neither an OASIS Standard nor an RFC, so
-// the anchors here are the field layouts that document publishes: the sec 5.2 message form
-// `[Length][MsgType][Message Variable Part]`, the sec 5.2.2 Table 3 MsgType octets, the sec 5.3.4
-// Table 4 Flags bit positions, the sec 5.3.10 Table 5 ReturnCodes, and the per-message Variable Parts
-// of sec 5.4.
+// The document that governs these tests is "MQTT For Sensor Networks (MQTT-SN) Protocol Specification Version 1.2"
+// (Stanford-Clark and Truong, IBM, 14 November 2013). It is neither an OASIS Standard nor an RFC. Thus the anchors here
+// are the field layouts that document publishes. They are the sec 5.2 message form `[Length][MsgType][Message Variable
+// Part]`, and the sec 5.2.2 Table 3 MsgType octets. They are also the sec 5.3.4 Table 4 Flags bit positions, the sec
+// 5.3.10 Table 5 ReturnCodes, and the Variable Part of each message in sec 5.4.
 //
-// test_length_field_switches_at_255 is load-bearing: sec 5.2.1 says the Length is one octet while the
-// whole message is at most 255 octets and otherwise the octet 0x01 followed by a big-endian uint16 of
-// that same total. Length is what separates one datagram's messages. It is the one field whose
-// width changes with the message, so its boundary is where a codec silently desynchronizes.
+// The main case is test_length_field_switches_at_255. Sec 5.2.1 says that the Length is one octet while the whole
+// message is at most 255 octets. If not, it is the octet 0x01, then a big-endian uint16 of that same total. The Length
+// separates the messages of one datagram. It is the only field whose width changes with the message. Thus a codec goes
+// out of step at its boundary, with no report.
 
 #include "services/iot/mqtt/mqtt_sn/mqtt_sn.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -33,7 +32,7 @@ static uint8_t g_out[1024];
 
 static void bind_out(void)
 {
-    memset(g_out, 0, sizeof(g_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (sizeof(g_out)));
     MqttsnV.buf.out = g_out;
     MqttsnV.buf.cap = sizeof(g_out);
 }
@@ -66,14 +65,14 @@ static void seat_variable(void)
     MqttsnV.buf.avail = MqttsnV.header.variable_len;
 }
 
-// sec 5.2.1: "Length ... is 1-octet long and specifies the total number of octets contained in the
-// message (including the Length field itself). If the first octet is coded 0x01 then the Length
-// field is 3-octet long", the following two octets being that same total, most significant first.
+// Sec 5.2.1: the Length is 1 octet long, and gives the total number of octets in the message, with the Length field
+// itself. If the first octet is 0x01, then the Length field is 3 octets long. The next two octets are that same total,
+// most significant first.
 void test_length_field_switches_at_255(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x01, MQTTSN_LEN3_PREFIX);
 
-    // A PUBLISH is Length + MsgType + Flags + TopicId 2 + MsgId 2 + Data, so the 1-octet form covers
+    // A PUBLISH is Length + MsgType + Flags + TopicId 2 + MsgId 2 + Data. Thus the 1-octet form covers
     // a Data of 249 octets (1+1+1+2+2+249 = 256 would not, 248 gives 255 exactly).
     static uint8_t data[1000];
     for (size_t i = 0; i < sizeof(data); i++)
@@ -94,7 +93,7 @@ void test_length_field_switches_at_255(void)
     TEST_ASSERT_EQUAL_HEX8(255, g_out[0]);
     TEST_ASSERT_EQUAL_HEX8(MQTTSN_PUBLISH, g_out[1]);
 
-    // One octet more of Data pushes the whole message past 255, so the Length becomes 0x01 and a
+    // One octet more of Data pushes the whole message past 255. Thus the Length becomes 0x01 and a
     // big-endian uint16 of the new total: 3 + 1 + 1 + 2 + 2 + 249 = 258 = 0x0102.
     bind_out();
     MqttsnV.data.data_len = 249;
@@ -114,7 +113,7 @@ void test_length_field_switches_at_255(void)
     TEST_ASSERT_EQUAL_UINT(258u - 4u, MqttsnV.header.variable_len);
     TEST_ASSERT_EQUAL_PTR(g_out + 4, MqttsnV.header.variable);
 
-    // The 3-octet form reaches 65535 octets, which is what a 16-bit Length field expresses.
+    // The 3-octet form goes up to 65535 octets, the maximum of a 16-bit Length field.
     bind_out();
     MqttsnV.buf.cap = 300;
     MqttsnV.data.data_len = 1000; // more than the buffer can hold
@@ -123,8 +122,8 @@ void test_length_field_switches_at_255(void)
     TEST_ASSERT_EQUAL_UINT(0u, MqttsnV.n);
 }
 
-// sec 5.3.4 Table 4: DUP is bit 7, QoS bits 6-5, Retain bit 4, Will bit 3, CleanSession bit 2 and
-// TopicIdType bits 1-0. sec 6.8 gives QoS 3 the meaning "QoS level -1".
+// Sec 5.3.4 Table 4: DUP is bit 7, QoS bits 6-5, Retain bit 4, Will bit 3, CleanSession bit 2, and TopicIdType bits
+// 1-0. Sec 6.8 says that QoS 3 means "QoS level -1".
 void test_flags_octet_bit_positions(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x80, MQTTSN_FLAG_DUP);
@@ -155,8 +154,8 @@ void test_flags_octet_bit_positions(void)
     TEST_ASSERT_EQUAL_HEX8(0xDE, make_flags(EMBED_TRUE, 2, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, MQTTSN_TOPIC_SHORT));
 }
 
-// sec 5.4.4: CONNECT is Length, MsgType, Flags, ProtocolId, Duration, ClientId, with sec 5.3.8 fixing
-// ProtocolId at 0x01 ("all other values are reserved").
+// Sec 5.4.4: CONNECT is Length, MsgType, Flags, ProtocolId, Duration, ClientId. Sec 5.3.8 fixes ProtocolId at 0x01, and
+// reserves all other values.
 void test_connect_variable_part(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x01, MQTTSN_PROTOCOL_ID);
@@ -185,8 +184,8 @@ void test_connect_variable_part(void)
     TEST_ASSERT_EQUAL_HEX8(MQTTSN_RC_ACCEPTED, MqttsnV.field.return_code);
 }
 
-// sec 5.4.10: REGISTER is TopicId, MsgId, TopicName, and sec 5.4.10 has the client code TopicId
-// 0x0000 in a REGISTER it sends. sec 5.3: TopicId and MsgId are two octets, most significant first.
+// Sec 5.4.10: REGISTER is TopicId, MsgId, TopicName. In a REGISTER that the client sends, sec 5.4.10 sets TopicId to
+// 0x0000. Sec 5.3: TopicId and MsgId are two octets, most significant first.
 void test_register_and_regack(void)
 {
     bind_out();
@@ -217,7 +216,7 @@ void test_register_and_regack(void)
     TEST_ASSERT_EQUAL_MEMORY("sensors/1/temp", MqttsnV.topic.topic_name, 14);
     TEST_ASSERT_EQUAL_PTR(g_out + 6, MqttsnV.topic.topic_name);
 
-    // sec 5.4.11: REGACK is TopicId, MsgId, ReturnCode, so seven octets whole.
+    // sec 5.4.11: REGACK is TopicId, MsgId, ReturnCode. Thus seven octets whole.
     bind_out();
     MqttsnV.topic.topic_id = 0x00AB;
     MqttsnV.field.msg_id = 0x1234;
@@ -265,7 +264,7 @@ void test_publish_and_puback(void)
     TEST_ASSERT_EQUAL_UINT(4u, MqttsnV.data.data_len);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(DATA, MqttsnV.data.data, 4);
 
-    // A PUBLISH carrying no Data at all: the Variable Part is exactly its five header octets.
+    // A PUBLISH with no Data: the Variable Part is exactly its five header octets.
     bind_out();
     MqttsnV.data.data = NULL;
     MqttsnV.data.data_len = 0;
@@ -297,8 +296,8 @@ void test_publish_and_puback(void)
     TEST_ASSERT_EQUAL_HEX8(MQTTSN_RC_INVALID_TOPIC_ID, MqttsnV.field.return_code);
 }
 
-// sec 5.4.15: SUBSCRIBE is Flags, MsgId, then either a TopicName or a two-octet TopicId, which is
-// what the Flags TopicIdType names. sec 5.4.16: SUBACK is Flags, TopicId, MsgId, ReturnCode.
+// Sec 5.4.15: SUBSCRIBE is Flags, MsgId, then a TopicName or a two-octet TopicId. The TopicIdType of the Flags names
+// which. Sec 5.4.16: SUBACK is Flags, TopicId, MsgId, ReturnCode.
 void test_subscribe_by_name_and_by_id(void)
 {
     bind_out();
@@ -322,7 +321,7 @@ void test_subscribe_by_name_and_by_id(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT_ID), MqttsnV.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_ID, g_out, sizeof(WANT_ID));
 
-    // SUBACK: eight octets, the granted QoS riding in the Flags octet (sec 5.4.16).
+    // SUBACK: eight octets, with the granted QoS in the Flags octet (sec 5.4.16).
     const uint8_t granted = make_flags(EMBED_FALSE, 1, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, MQTTSN_TOPIC_NORMAL);
     const uint8_t SUBACK[8] = {8, MQTTSN_SUBACK, granted, 0x00, 0xAB, 0x00, 0x02, MQTTSN_RC_ACCEPTED};
     TEST_ASSERT_TRUE(parse_header(SUBACK, sizeof(SUBACK)));
@@ -336,8 +335,8 @@ void test_subscribe_by_name_and_by_id(void)
     TEST_ASSERT_EQUAL_HEX8(MQTTSN_RC_ACCEPTED, MqttsnV.field.return_code);
 }
 
-// sec 5.4.19 and sec 6.14: a PINGREQ carries the ClientId when a sleeping client wakes and nothing at
-// all as a keep-alive. sec 5.4.21: a DISCONNECT carries the sleep Duration or nothing.
+// Sec 5.4.19 and sec 6.14: a PINGREQ carries the ClientId when a client wakes from sleep. As a keep-alive, it carries
+// nothing. Sec 5.4.21: a DISCONNECT carries the sleep Duration or nothing.
 void test_pingreq_and_disconnect_optional_fields(void)
 {
     bind_out();
@@ -381,7 +380,7 @@ void test_pingreq_and_disconnect_optional_fields(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(SEARCHGW, g_out, sizeof(SEARCHGW));
 }
 
-// sec 5.2.2 Table 3: the MsgType octets, which is what a receiver dispatches on.
+// Sec 5.2.2 Table 3: the MsgType octets. A receiver dispatches on them.
 void test_table_3_msgtype_values(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x00, MQTTSN_ADVERTISE);
@@ -415,20 +414,19 @@ void test_table_3_msgtype_values(void)
     TEST_ASSERT_EQUAL_HEX8(0x03, MQTTSN_RC_NOT_SUPPORTED);
 }
 
-// A header whose Length does not agree with what is buffered, or does not cover its own field plus a
-// MsgType, is refused rather than pointing a Variable Part past the end.
+// The parser refuses a header whose Length does not agree with the buffer. It also refuses one that does not cover its
+// own field plus a MsgType. It does not point a Variable Part past the end.
 void test_header_parse_refuses_an_inconsistent_length(void)
 {
     static const uint8_t SHORT_TOTAL[4] = {1, 0x00, 0x02, MQTTSN_PINGREQ};
-    // The 3-octet form declaring a total of 2 cannot cover its own three octets plus a MsgType.
+    // The 3-octet form with a total of 2 cannot cover its own three octets plus a MsgType.
     TEST_ASSERT_FALSE(parse_header(SHORT_TOTAL, sizeof(SHORT_TOTAL)));
 
-    // A 3-octet Length declaring a total of 3 covers its own field and nothing else, so there is no
-    // MsgType octet in it.
+    // A 3-octet Length with a total of 3 covers only its own field. Thus there is no MsgType octet in it.
     static const uint8_t NO_TYPE[4] = {1, 0x00, 0x03, MQTTSN_PINGREQ};
     TEST_ASSERT_FALSE(parse_header(NO_TYPE, sizeof(NO_TYPE)));
 
-    // A Length claiming more octets than are buffered waits rather than decoding.
+    // A Length that claims more octets than the buffer holds waits, and does not decode.
     static const uint8_t NOT_ALL_THERE[3] = {7, MQTTSN_REGACK, 0x00};
     TEST_ASSERT_FALSE(parse_header(NOT_ALL_THERE, sizeof(NOT_ALL_THERE)));
 
@@ -441,16 +439,16 @@ void test_header_parse_refuses_an_inconsistent_length(void)
     static const uint8_t PARTIAL3[2] = {MQTTSN_LEN3_PREFIX, 0x01};
     TEST_ASSERT_FALSE(parse_header(PARTIAL3, sizeof(PARTIAL3)));
 
-    // A datagram carrying two messages walks by the total each header reports.
+    // A datagram with two messages walks by the total that each header reports.
     uint8_t two[16];
     bind_out();
     MqttsnV.field.client_id = NULL;
     Mqttsn.build_pingreq(mqtt_sn_work);
-    memcpy(two, g_out, 2);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (two), .src = (g_out), .bytes = (2));
     bind_out();
     MqttsnV.field.radius = 3;
     Mqttsn.build_searchgw(mqtt_sn_work);
-    memcpy(two + 2, g_out, 3);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (two + 2), .src = (g_out), .bytes = (3));
 
     TEST_ASSERT_TRUE(parse_header(two, 5));
     TEST_ASSERT_EQUAL_HEX8(MQTTSN_PINGREQ, MqttsnV.header.msg_type);
@@ -460,7 +458,7 @@ void test_header_parse_refuses_an_inconsistent_length(void)
     TEST_ASSERT_EQUAL_UINT(3u, MqttsnV.n);
 }
 
-// A Message Variable Part shorter than the message's own layout is refused by every typed parser.
+// Every typed parser refuses a Message Variable Part shorter than the own layout of the message.
 void test_typed_parsers_refuse_a_short_variable_part(void)
 {
     static const uint8_t FOUR[4] = {0x00, 0x01, 0x00, 0x02};
@@ -499,12 +497,12 @@ void test_typed_parsers_refuse_a_short_variable_part(void)
     TEST_ASSERT_FALSE(MqttsnV.ok);
 }
 
-// A build that cannot fit the whole message writes nothing and says so, and a builder missing an
-// argument it needs is refused rather than reading through a null.
+// A build that cannot fit the whole message writes nothing, and reports it. The codec refuses a builder without a
+// necessary argument, and does not read through a null.
 void test_builders_fail_closed(void)
 {
     uint8_t small[4];
-    memset(small, 0xAA, sizeof(small));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)(0xAA), .bytes = (sizeof(small)));
     MqttsnV.buf.out = small;
     MqttsnV.buf.cap = sizeof(small);
     MqttsnV.field.client_id = "node-1";

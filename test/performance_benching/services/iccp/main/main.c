@@ -7,14 +7,18 @@
 // RealQ structure (a scaled signed INTEGER in milli-units + quality, optional timestamp). Both are
 // pure, zero-heap, no-stdlib BER blob builders - the byte-for-byte production code path, benched
 // with the exact spec-conformant inputs from test/test_iccp. This is a pure protocol codec: there
-// is no hardware, socket, or MMS transport involved, so the TASE.2 bilateral table and the MMS Read
+// is no hardware, socket, or MMS transport involved. Thus the TASE.2 bilateral table and the MMS Read
 // wrapper (protocore_mms_read_response) are deliberately out of scope here - only the deterministic
 // CPU-side data-value encoder is timed.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/iccp -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/energy/iccp/iccp.h"
 

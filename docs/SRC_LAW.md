@@ -1,17 +1,18 @@
 # The src/ law
 
-The determinism and allocation rules every `src/` file obeys, derived from the safety-critical
-standards in the bibliography. Two companion documents carry the other halves:
+The rules for deterministic behavior and for memory allocation that each `src/` file obeys. They come
+from the standards for critical safety in the bibliography. Two more documents give the other parts:
 
-- [SRCBANNED.md](SRCBANNED.md) - the exact constructs banned in `src/`, enforced by
-  `tools/ci_tooling/check/check_src_banned.py`.
-- [SYMBOLS.md](SYMBOLS.md) - the naming law, enforced by `tools/ci_tooling/check/check_symbols.py`.
+- [SRCBANNED.md](SRCBANNED.md) - the exact constructs that `src/` must not use. The check
+  `tools/ci_tooling/check/check_src_banned.py` enforces them.
+- [SYMBOLS.md](SYMBOLS.md) - the name rules. The check `tools/ci_tooling/check/check_symbols.py` enforces
+  them.
 
 ## 0. The language is C11
 
-**`src/, test/, test/core_setup/` are C11.** `.c` and `.h` are the only extensions allowed. `.cpp` is only
-allowed in `test/core_setup/` as vendor supplied headers. `examples/` are split by vendor, `.cpp` is
-allowed here.
+**`src/, test/, test/core_setup/` are C11.** `.c` and `.h` are the only extensions that the repository
+allows. It allows `.cpp` only in `test/core_setup/`, for headers that a vendor supplies. `examples/` has a
+part for each vendor, and it allows `.cpp` there.
 
 ## Real-time and object allocation
 
@@ -32,17 +33,17 @@ allowed here.
       counter timeout. An infinite `while` on a hardware status flag is banned.
     - Rationale: a failed or hung part breaks the thread out inside its assigned time slice.
 
-4. **No unstructured control flow** (the `goto` ban)
+4. **No unstructured control flow** (no `goto`)
     - Rule: `goto` is banned, as is a `break` or `continue` that alters the regular conditional
       hierarchy.
-    - Rationale: keeps the control-flow graph scannable, so worst-case execution time is computable.
+    - Rationale: keeps the control-flow graph scannable. Thus worst-case execution time is computable.
 
-5. **No evaluative increments** (the single side-effect rule)
+5. **No increment inside an expression** (the rule of one side effect)
     - Rule: `++` and `--` do not appear inside a larger expression or an array subscript. Write
       `buffer[idx] = val; idx++;`, never `buffer[idx++] = val;`.
     - Rationale: removes evaluation-order variation between compilers.
 
-6. **No return-type deduction or variant types** (Rule A8-4-13)
+6. **No deduced return type, and no variant types** (Rule A8-4-13)
     - Rule: `auto` is banned everywhere, including a local ([SRCBANNED.md](SRCBANNED.md) #3).
       Dynamically sized or variant types that change footprint at runtime are prohibited.
     - Rationale: keeps memory access boundaries and copy overheads identical across every time slice.
@@ -51,7 +52,7 @@ allowed here.
 
 7. **Explicit initialization at the declaration** (Rule 9.1)
     - Rule: every object is given its value where it is declared.
-      bounded recasting is allowed. `ex: **void->**uint32_t` is fine if you know the width.
+      A cast with a bound is allowed. `ex: **void->**uint32_t` is fine if you know the width.
       In general, memory is bound by a secure/plaintext pool, and the mmgr will return unavailable
       on out of bounds read/write.
 
@@ -64,14 +65,14 @@ allowed here.
       down. Confining casts to boundaries makes the set of places a width or a sign can change a
       short list a reviewer can read.
 
-9. **No implicit pointer-to-boolean evaluation**
+9. **No implicit test of a pointer as a boolean**
     - Rule: `if (dev_ptr)` is banned. Comparisons are written out against `NULL`.
     - Rationale: removes type ambiguity at the branch.
 
-10. **Explicit unused-return serialization** (Rule 17.7)
+10. **An explicit discard of each return value that the code does not use** (Rule 17.7)
     - Rule: a non-void function is never called without handling its return. An intentionally skipped
       status is discarded with `(void)function();`.
-    - Rationale: makes an omitted error check a documented decision rather than an oversight.
+    - Rationale: makes an omitted error check a documented decision and not an oversight.
 
 ## Preprocessor and structural integrity
 
@@ -79,29 +80,30 @@ allowed here.
     - Rule: `#undef` never strips or modifies an established preprocessor identifier.
     - Rationale: keeps feature configuration static from the first line of code to the last.
 
-12. **No variadics** (Rule A8-4-1)
+12. **No functions with a variable argument list** (Rule A8-4-1)
     - Rule: functions and macros taking `...` are banned.
     - Rationale: ellipsis bypasses compile-time type checks and introduces non-deterministic stack
       sequences during runtime parsing.
 
-13. **No comment-terminating backslash** (Rule A2-7-1)
+13. **No backslash at the end of a comment** (Rule A2-7-1)
     - Rule: `\` is never the final character of a single-line comment.
     - Rationale: prevents the preprocessor merging the next line into the comment.
 
 ## Guarantees are proven at the binary
 
-Where ProtoCore promises a behavior, the promise is checked against the emitted instructions, not
-argued from the source. C makes the source readable as cost, but reading is not proof. The claims
+Where ProtoCore promises a behavior, a check against the emitted instructions proves the promise. An
+argument from the source does not. C makes the source readable as cost, but reading is not proof. The claims
 that get this treatment are the ones a caller depends on:
 
 - **Constant-time** comparisons and crypto: no branch and no memory access depends on a secret.
-- **No heap after `begin()`**: no allocator call reachable in the relevant `.text`.
-- **Bounded interrupt and critical-section paths**: a counted worst case, not an estimate.
+- **No heap after `begin()`**: the relevant `.text` can get to no call of a memory allocation function.
+- **Interrupt paths and critical section paths with a bound**: a counted worst case, and not an estimate.
 
-Each is documented as claim, then disassembly, then why the disassembly establishes the claim. A
+The document of each has the claim, then the disassembly, then the reason that the disassembly proves
+the claim. A
 guarantee without that chain is a comment, and comments do not survive a compiler upgrade.
 
 ## Standards bibliography
 
-1. **MISRA C** - "Guidelines for the use of the C language in critical and safety-related systems",
-   MIRA / MISRA Consortium. MISRA C:2004, MISRA C:2012 (Amendments 1-4), MISRA C:2023 / C:2025.
+1. **MISRA C** - `"Guidelines for the use of the C language in critical and safety-related systems"`,
+   MIRA / MISRA Consortium. MISRA C:2004, MISRA C:2012 (`Amendments 1-4`), MISRA C:2023 / C:2025.

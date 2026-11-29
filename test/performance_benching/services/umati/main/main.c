@@ -7,6 +7,7 @@
 // elsewhere.
 //
 // Build/flash:  idf.py -C test/performance_benching/umati -t upload --upload-port COM7
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/opcua/models/umati/umati.h"
 #include "services/opcua/opcua.h"
@@ -19,7 +20,7 @@ static UmatiMachineTool g_mt;
 
 void dbench_run(void)
 {
-    memset(&g_mt, 0, sizeof(g_mt));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mt), .val = (uint8_t)(0), .bytes = (sizeof(g_mt)));
     g_mt.name = "CNC-1";
     g_mt.ident.manufacturer = "Acme Machines";
     g_mt.ident.model = "AX-500";

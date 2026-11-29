@@ -5,15 +5,20 @@
 // building NMT/heartbeat/EMCY/SDO frames onto shared/can/can.h's CanFrame, classifying a
 // received frame's COB-ID back to its function + node, and decoding EMCY / expedited SDO server
 // responses - all pure (no TWAI/MCP2515 bus transaction, no heap). Worked example for
-// performance_benching/device/<service>/: a pure protocol codec with no hardware involved, so every call here
+// performance_benching/device/<service>/: a pure protocol codec with no hardware involved. Thus every call here
 // exercises the real production code path (contrast with performance_benching/device/ads1115, a peripheral driver
 // where the bus transaction itself is stubbed). Sample frames are copied from
 // test/test_canopen/test_canopen.cpp (already known-good, CiA 301 default-identifier-conformant).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/canopen -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/fieldbus/canopen/canopen.h"
 #include "shared/can/can.h"
@@ -43,13 +48,13 @@ void dbench_run(void)
 
     // COB-ID classifier bench frame: TPDO1 + node 10 (test_parse_all_function_codes).
     static CanFrame classify_frame;
-    memset(&classify_frame, 0, sizeof(classify_frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&classify_frame), .val = (uint8_t)(0), .bytes = (sizeof(classify_frame)));
     classify_frame.id = 0x18A;
 
     // Expedited SDO upload response sample (test_sdo_upload_response_expedited): node 0x20,
     // object 0x1018/01, value 0x029A little-endian.
     static CanFrame sdo_resp_frame;
-    memset(&sdo_resp_frame, 0, sizeof(sdo_resp_frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sdo_resp_frame), .val = (uint8_t)(0), .bytes = (sizeof(sdo_resp_frame)));
     sdo_resp_frame.id = 0x580 + 0x20;
     sdo_resp_frame.dlc = 8;
     sdo_resp_frame.data[0] = 0x4B;

@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Write test/CMakeLists.txt from test/test_matrix.json.
 
-The matrix is the one statement of what an env compiles: its flags, its `+<glob>` source filter, the
-base it extends, and the suite directories it runs. This renders that into a CMake project with one
-executable target and one `add_test` per SUITE, so `ctest` runs what `test/harness.py run` runs.
+The matrix is the single statement of what an env compiles. That is its flags, its `+<glob>` source filter, the base
+that it extends, and the suite directories that it runs. This renders that into a CMake project with one executable
+target and one `add_test` for each SUITE. Thus `ctest` runs what `test/harness.py run` runs.
 
-The matrix stays the source of truth. Nothing is hand-written into the generated file, and running
-this again after editing the matrix is how the build follows it.
+The matrix stays the source of truth. A person writes nothing into the generated file. After an edit of the matrix, run
+this again, and the build follows the matrix.
 
     python tools/harness.py build cmake            # write test/CMakeLists.txt
     python tools/harness.py build cmake --check    # fail if it is stale, write nothing
@@ -36,11 +36,10 @@ MATRIX = os.path.join(ROOT, "test", "test_matrix.json")
 OUT = os.path.join(ROOT, "test", "CMakeLists.txt")
 OWED = os.path.join(ROOT, "test", "yanked_includes.json")
 
-# The include dirs every env compiles with, whatever it named. -Iinclude is PlatformIO's implicit
-# include_dir, where protocore.h lives; nothing here is pio, so each one is stated. The last three are
-# MMgr's roots (include/CMakeLists.txt): mmgr.h, <module>/<module>.h, and embedded_types.
-# idemIP includes its own headers as "src/..." from the root include/idemIP. That root comes before
-# the repository root.
+# The include dirs of every env, for each name that it gives. -Iinclude is the implicit include_dir of PlatformIO, where
+# protocore.h is. Nothing here is pio, and thus this list states each dir. The last three are the roots of MMgr in
+# include/CMakeLists.txt. They are mmgr.h, <module>/<module>.h, and embedded_types. idemIP includes its own headers as
+# "src/..." from the root include/idemIP. That root comes before the repository root.
 BASE_INCLUDES = [
     "test/core_setup/hal/host",
     "test/support",
@@ -75,7 +74,7 @@ def inherited(envs, name, key, seen=None):
 
 
 def split_flags(flags):
-    """An env's flags as (include dirs, defines), dropping ini interpolation."""
+    """The flags of an env as (include dirs, defines), with no ini interpolation."""
     incs, defs = [], []
     it = iter(flags)
     for f in it:
@@ -94,8 +93,8 @@ def split_flags(flags):
 def expand_interpolation(envs, globs, seen=None):
     """Replace `${env:NAME.build_src_filter}` with that env's own filter, chased through its base.
 
-    The matrix spells "everything that env compiles" the way platformio.ini does. A direct build has
-    to expand it or the whole stack the entry stood for is silently left out of the link.
+    The matrix writes "everything that env compiles" in the form of platformio.ini. A direct build must expand it. If
+    not, the link does not have the whole stack of the entry, and nothing reports it.
     """
     seen = seen or set()
     out = []
@@ -115,9 +114,9 @@ def expand_interpolation(envs, globs, seen=None):
 def resolve_src(globs):
     """Expand `+<glob>` entries into repo-relative .c paths, under src/ first then the repo root.
 
-    A path is returned once however many entries reach it: an env that extends a base inherits that
-    base's filter and then names files of its own, and one .c compiled twice is every symbol in it
-    defined twice, which the linker refuses.
+    The result has each path one time, for any count of entries that reach it. An env that extends a base gets the
+    filter of that base, and then names files of its own. One .c that compiles two times defines each of its symbols two
+    times, and the linker refuses that.
     """
     out, seen, missing = [], set(), []
     for g in globs:
@@ -150,9 +149,9 @@ def resolve_src(globs):
 def reached_headers(test):
     """Header names one suite includes, one level on from the host mocks it names.
 
-    A suite reaches littlefs through test/core_setup/hal/host/lfs_mock.h rather than by naming
-    lfs.h, so the includes of the headers it does name are read too. Same rule as
-    test/harness.py's _reached_headers, so both build paths pull in the same packages.
+    A suite reaches littlefs through test/core_setup/hal/host/lfs_mock.h, and does not name lfs.h. Thus the step also
+    reads the includes of the headers that the suite names. This is the rule of _reached_headers in test/harness.py.
+    Thus both build paths pull in the same packages.
     """
     sd = os.path.join(ROOT, "test", *test.split("/"))
     names, text = set(), []
@@ -182,15 +181,14 @@ def reached_headers(test):
 def lib_packages(envname):
     """A lib_dep's include dir and sources, which pio passes and a plain CMake build does not.
 
-    Unity is handled on its own because every env links it. Anything else under an env's libdeps is
-    a package the env asked for - littlefs is the one in the tree, reached through the host mount
-    mock. The include dir costs nothing to add, so it always is; the sources are only compiled when
-    the suite actually reaches the package, because pio installs a package per env whether that
-    env's suite uses it or not.
+    The step treats Unity on its own, because every env links it. All else under the libdeps of an env is a package that
+    the env asks for. The tree has only littlefs, and the host mount mock reaches it. The include dir costs nothing to
+    add, and thus the step always adds it. The sources compile only when the suite reaches the package. The reason is
+    that pio installs a package for each env, and the suite of that env can ignore it.
 
-    .pio/libdeps/host (`test/harness.py libs`) is read first, so the generated file names one
-    location a fresh checkout can reproduce. A per-env directory is what a checkout from before the
-    move to CMake still carries, and it is read only where the shared one is missing.
+    The step reads .pio/libdeps/host (`test/harness.py libs`) first. Thus the generated file names one location that a
+    fresh checkout can make again. An older checkout can have a directory for each env. The step reads it only where the
+    shared directory is not there.
     """
     host = os.path.join(ROOT, ".pio", "libdeps", "host")
     base = host if os.path.isdir(host) else os.path.join(ROOT, ".pio", "libdeps", envname)
@@ -214,10 +212,10 @@ def lib_packages(envname):
 def target_names(name, tests):
     """One target name per suite: the env alone when it runs one, else the env plus the suite.
 
-    Each suite carries its own Unity main(), so an env that runs several links several mains into
-    one image. The direct compile in test/harness.py builds one binary per suite dir; this is that.
-    Two suites in one env can share a leaf name (native_ssh runs two `test_server`), so the suffix
-    grows leftward through the path until every name in the env is distinct.
+    Each suite has its own Unity main(). Thus an env that runs several suites links several mains into one image. The
+    direct compile in test/harness.py builds one binary for each suite dir, and this does the same. Two suites in one
+    env can share a leaf name, as the two `test_server` of native_ssh do. Thus the suffix grows to the left through the
+    path, until every name in the env is different.
     """
     if len(tests) == 1:
         return {tests[0]: name}
@@ -234,128 +232,16 @@ def cmake_escape(s):
     return s.replace("\\", "/").replace('"', '\\"')
 
 
-HEADER = """# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
-#
-# GENERATED by tools/ci_tooling/build/gen_cmake.py from test/test_matrix.json. Do not edit.
-# Regenerate with:  python tools/harness.py build cmake
-#
-# The matrix states what each env compiles; this is that, rendered. One executable target and one
-# test per suite: a suite carries its own Unity main(), so an env that runs several is several
-# targets, named <env>__<suite>.
-#
-#   cmake -S test -B build/native
-#   cmake --build build/native -j
-#   ctest --test-dir build/native
-
-cmake_minimum_required(VERSION 3.16)
-project(protocore_tests C)
-
-set(CMAKE_C_STANDARD 11)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-set(PROTOCORE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
-
-# The widths of embedded_types, for each target of the build. ProtoCore, MMgr and idemIP thus read one word
-# and one index. The word is that of the board profile in vendor/board_profiles, and not that of the host.
-set(PROTOCORE_WORD_BITS 32 CACHE STRING "EMBED_WORD_BITS of each target")
-set(PROTOCORE_INDEX_BITS 32 CACHE STRING "EMBED_INDEX_BITS of each target")
-add_compile_definitions(EMBED_WORD_BITS=${PROTOCORE_WORD_BITS} EMBED_INDEX_BITS=${PROTOCORE_INDEX_BITS})
-
-# What the dependencies ask each build to state. The host reads its clock through embed_clock_ns, in
-# nanoseconds. memoriam_praetereo of MMgr drives no engine on the host, and so it takes no recovery, no
-# settle and the library default of channels and keepalive.
-add_compile_definitions(EMBED_CLOCK_SOURCE=EMBED_CLOCK_CALLER EMBED_CLOCK_HZ=1000000000
-                        PRAET_RECOVERY=0 PRAET_CHANNELS=8 PRAET_SETTLE_MICROS=0 PRAET_KEEPALIVE_MICROS=1000)
-
-enable_testing()
-
-# The library's own build description. Until this was here nothing evaluated it: the 401 module
-# targets under src/**/CMakeLists.txt were declared and never read, and every env below listed raw
-# source paths instead. Declaring a module and never entering its directory means its GATE decides
-# nothing, which is the whole point of stating one.
-list(APPEND CMAKE_MODULE_PATH "${PROTOCORE_ROOT}/cmake")
-include(ProtoCoreModule)
-include(ProtoCoreSuite)
-add_subdirectory("${PROTOCORE_ROOT}/src" "${CMAKE_CURRENT_BINARY_DIR}/pc_src")
-add_subdirectory("${PROTOCORE_ROOT}/vendor" "${CMAKE_CURRENT_BINARY_DIR}/pc_vendor")
-add_subdirectory("${PROTOCORE_ROOT}/include" "${CMAKE_CURRENT_BINARY_DIR}/pc_include")
-
-# The platform arm and what a suite is handed. src/ declares seams - a platform header, a crypto
-# HAL, an NVS interface - and names no answer to them; core_setup holds the answers a build that is
-# not a device uses. These are under test/ and are entered from here, after src/, because pc_config
-# and the options have to exist before a module declares itself against them.
-add_subdirectory(core_setup)
-add_subdirectory(support)
-
-# The suites. Each directory under these two declares what it is made of. An env below names the
-# one it runs rather than repeating that suite's files and its include path. A suite carries its
-# sources as INTERFACE_SOURCES, so they are compiled AS the env that links them, with that env's
-# defines - which is what lets 59 suites be run by more than one env, and test_connection by five.
-add_subdirectory(unit)
-add_subdirectory(env)
-
-# Unity is a package the envs link. `test/harness.py libs` installs it under .pio/libdeps/host; a
-# per-env copy left by an older checkout serves as well, so any copy in the tree will do.
-if(NOT PROTOCORE_UNITY_DIR)
-  file(GLOB _unity_candidates "${PROTOCORE_ROOT}/.pio/libdeps/*/Unity/src")
-  if(_unity_candidates)
-    list(GET _unity_candidates 0 PROTOCORE_UNITY_DIR)
-  endif()
-endif()
-if(NOT PROTOCORE_UNITY_DIR)
-  message(FATAL_ERROR
-    "Unity sources not found. Run `python test/harness.py libs` once, or pass -DPROTOCORE_UNITY_DIR=<path to Unity/src>.")
-endif()
-
-# Every env compiles under the same base: C11, POSIX, no exceptions, -O1. Matched to the direct
-# compile in test/harness.py so a CMake build and a harness run are the same translation.
-add_library(protocore_env_base INTERFACE)
-target_compile_definitions(protocore_env_base INTERFACE _POSIX_C_SOURCE=200809L)
-target_compile_options(protocore_env_base INTERFACE -fno-exceptions -O1)
-target_include_directories(protocore_env_base INTERFACE "${PROTOCORE_UNITY_DIR}")
-target_link_libraries(protocore_env_base INTERFACE m)
-# On a MinGW target, a reference to a weak name keeps the offset of the weak default in its section.
-# One section for each function and object puts every weak default at offset 0, as include/ does for
-# pc_mmgr.
-if(MINGW)
-  target_compile_options(protocore_env_base INTERFACE -ffunction-sections -fdata-sections)
-endif()
-
-# One suite: its sources, its defines, its include dirs, and the one suite it runs.
-#
-# unity.c is a source of the target, not a library beside it: UNITY_INCLUDE_DOUBLE and the rest of
-# Unity's configuration are env defines, and a shared library compiles them out of every env that
-# asked for them. The direct compile in test/harness.py puts unity.c in the same TU list.
-function(protocore_env name)
-  cmake_parse_arguments(E "" "SUITE" "SOURCES;DEFINES;INCLUDES;LIBS" ${ARGN})
-  add_executable(${name} ${E_SOURCES} "${PROTOCORE_UNITY_DIR}/unity.c")
-  target_include_directories(${name} PRIVATE ${E_INCLUDES})
-  target_compile_definitions(${name} PRIVATE ${E_DEFINES})
-  target_link_libraries(${name} PRIVATE protocore_env_base)
-  # Every env links MMgr and the host hooks of its turnstiles itself. The objects of an OBJECT
-  # library reach only the target that names it, and never pass through protocore_env_base.
-  target_link_libraries(${name} PRIVATE pc_mmgr pc_mmgr_host_hooks)
-  # An env with the stack links pc_idemip. Its PUBLIC defines and include roots come with it.
-  target_link_libraries(${name} PRIVATE ${E_LIBS})
-  # The suite's own files and its include path arrive through its target, and are compiled here,
-  # under this env's defines - see cmake/ProtoCoreSuite.cmake for why that is an INTERFACE library.
-  protocore_suite_target("${E_SUITE}" _suite)
-  target_link_libraries(${name} PRIVATE ${_suite})
-  set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/env")
-  add_test(NAME ${name} COMMAND ${name})
-  set_tests_properties(${name} PROPERTIES
-    FAIL_REGULAR_EXPRESSION "[1-9][0-9]* Failures"
-    WORKING_DIRECTORY "${PROTOCORE_ROOT}")
-endfunction()
-
-"""
+# The head of test/CMakeLists.txt, before the targets. It is CMake, and thus it is in a .cmake file.
+with open(os.path.join(HERE, "test_cmakelists_template.cmake"), encoding="utf-8") as _template:
+    HEADER = _template.read()
 
 
 def load_owed():
     """What each source file owes because a header no longer carries it (tools/dev_env/yank_includes.py).
 
-    A yanked include is a dependency that moved, not one that went away. Each entry becomes a forced
-    include on exactly that source file, so the build states what the header used to.
+    A yanked include is a dependency that moves, and not one that goes out. Each entry becomes a forced include on
+    exactly that source file. Thus the build states what the header stated before.
     """
     if not os.path.isfile(OWED):
         return {}
@@ -388,8 +274,8 @@ def render_owed(owed):
 def make_runner(test):
     """Generate the suite's unity_runner.c through the test harness. True when one is on disk after.
 
-    Unity's generator lives under .pio/libdeps, so this fails on a checkout that has never installed
-    it - which is exactly the case that must not write a truncated CMakeLists.
+    The generator of Unity is under .pio/libdeps. Thus this fails on a checkout that does not have it installed. In that
+    case, the step must not write a truncated CMakeLists.
     """
     sd = os.path.join(ROOT, "test", *test.split("/"))
     subprocess.run(
@@ -404,8 +290,8 @@ def make_runner(test):
 def render(envs, warn, dropped):
     out = [HEADER, render_owed(load_owed())]
     rendered = 0
-    # What each suite directory declares itself to be. Read once: the matrix says which env runs
-    # which suite, and the suite's own CMakeLists says what that suite is made of.
+    # What each suite directory declares itself to be. The step reads it one time. The matrix says which env runs which
+    # suite, and the CMakeLists of the suite gives the parts of that suite.
     suites, _descents = gen_suites.declared()
     for name in sorted(envs):
         env = envs[name]
@@ -419,22 +305,26 @@ def render(envs, warn, dropped):
             warn.append("%s: src filter matches nothing: %s" % (name, g))
         incs, defs = split_flags(inherited(envs, name, "flags"))
         lib_incs, lib_pkgs = lib_packages(name)
-        desc = (env.get("desc") or "").strip().split("\n")[0]
+        # The comment of a target is the first sentence of its desc. The desc wraps onto more lines, and thus
+        # the lines join first. The first line alone can stop in the middle of a sentence.
+        joined = " ".join((env.get("desc") or "").split())
+        first = re.match(r"(.+?[.!?])(?:\s|$)", joined)
+        desc = first.group(1) if first else joined
         targets = target_names(name, tests)
         for t in tests:
-            # The suite's own files are its directory's to state - the target carries them, and an
-            # env names the suite rather than repeating its sources and its include path. What is
-            # still the env's is below: the library slice it compiles, its defines, and the package
-            # sources, which live under .pio/libdeps/<this env>/ and so are not the suite's at all.
+            # The directory of the suite states the files of the suite. The target has them, and an env names the suite,
+            # and does not repeat its sources and its include path. The env still owns the items below. These are the
+            # library slice that it compiles, its defines, and the package sources. The package sources are under
+            # .pio/libdeps/<this env>/, and thus they are not a part of the suite.
             spec = suites.get(t)
             if spec is None:
                 dropped.append(targets[t])
                 warn.append("%s: the matrix runs %s and no CMakeLists declares it" % (targets[t], t))
                 continue
             if not spec["own_main"] and not os.path.isfile(os.path.join(ROOT, "test", *t.split("/"), GENERATED_RUNNER)):
-                # The runner is generated, not committed, so a fresh checkout has none of them.
-                # protocore_add_suite() stops the configure by name when one is missing, which is
-                # the backstop; making it here is what keeps a fresh checkout building at all.
+                # The runner comes from a generator, and is not in the repository. Thus a fresh checkout has no runners.
+                # protocore_add_suite() stops the configure, and names the runner, when one is not there, as a backstop.
+                # This step makes each runner here. Thus a fresh checkout builds.
                 if not make_runner(t):
                     dropped.append(targets[t])
                     warn.append(
@@ -442,8 +332,8 @@ def render(envs, warn, dropped):
                     )
                     continue
 
-            # A lib_dep the suite reaches has to be compiled in: pio links it, a plain CMake build
-            # does not, and the suite fails at the mock's `#include <lfs.h>` instead.
+            # A lib_dep that the suite reaches must compile in. pio links it, but a plain CMake build does not. Without
+            # it, the suite fails at the `#include <lfs.h>` of the mock.
             reached = reached_headers(t)
             pkg_srcs = []
             for heads, lib_srcs in lib_pkgs:
@@ -459,8 +349,7 @@ def render(envs, warn, dropped):
                 out.append("  DEFINES\n")
                 for d in defs:
                     out.append('    "%s"\n' % cmake_escape(d))
-            if "PROTOCORE_ENABLE_IDEMIP=1" in defs:
-                out.append("  LIBS\n    pc_idemip\n")
+            out.append("  LIBS\n    pc_idemip\n")
             out.append("  INCLUDES\n")
             for i in incs + lib_incs:
                 out.append('    "${PROTOCORE_ROOT}/%s"\n' % cmake_escape(i))
@@ -484,10 +373,10 @@ def main():
     dropped = []
     text, n = render(envs, warn, dropped)
 
-    # A dropped target is a target the file loses, and this file is committed. Refuse the write
-    # rather than hand back a smaller CMakeLists that still looks like a good one. Two reasons a
-    # target drops now: the suite has no declaration, or it needs a runner that is not there and
-    # could not be generated. The warnings above say which, per target.
+    # A dropped target is a target that the file loses, and this file is in the repository. Refuse the write, and do not
+    # give back a smaller CMakeLists that looks correct. A target drops for one of two reasons. The suite has no
+    # declaration, or it needs a runner that is not there and that the generator cannot make. The warnings above say
+    # which, per target.
     if dropped and not a.check:
         print(
             "gen_cmake: %d target(s) could not be rendered - a suite the matrix runs either has no\n"

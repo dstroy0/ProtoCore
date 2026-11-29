@@ -4,12 +4,14 @@
 
 ## What this example teaches
 
-A device UI that is only a JavaScript bundle has a failure mode nobody plans for: the shell asset is
-missing after a half-finished upload, the filesystem got wiped, the browser will not run scripts, or
-the device came up degraded. On a machine you can actuate, "the page did not load" is not an
-acceptable state - an operator still has to see what is happening and be able to stop it.
+A device UI that is only a JavaScript bundle has a failure mode that nobody plans for. The shell asset is
+not there after an upload that did not complete. Or the filesystem is empty, the browser does not run
+scripts, or the device starts in a degraded state.
 
-`protocore_spa_router_route_ex()` routes for that:
+On a machine that you can control, "the page did not load" is not an acceptable state. An operator must
+still see what occurs, and must be able to stop it.
+
+`SpaRouter.route_ex()` routes for that:
 
 | Path         | Action           | When                                                      |
 | ------------ | ---------------- | --------------------------------------------------------- |
@@ -20,10 +22,10 @@ acceptable state - an operator still has to see what is happening and be able to
 
 Two of those rows are the whole design:
 
-- **The API keeps passing through.** The fallback page's own STOP button posts to `/api/stop`. A
-  fallback whose endpoints have stopped answering is decoration.
-- **Assets are never rewritten.** Serving the fallback HTML to a request for `/style.css` would hand
-  the browser a document where it asked for a stylesheet.
+- **The API always goes through.** The STOP button of the fallback page sends a POST to `/api/stop`. A
+  fallback whose endpoints do not answer has no use.
+- **The router never changes an asset.** The fallback HTML, as the answer to a request for `/style.css`,
+  gives the browser a document where it asks for a stylesheet.
 
 ## Conditional UI streaming
 
@@ -39,16 +41,17 @@ static const protocore_ui_fragment HMI_FRAGMENTS[] = {
 };
 ```
 
-`protocore_spa_router_ui_stream_next()` emits only the fragments whose predicate holds, into a buffer of **any** size -
-it resumes mid-fragment, so a page far larger than the buffer streams out in pieces. Predicates run
-as the stream reaches each fragment, not all up front, so a long render reflects the state that holds
-when it gets there.
+`SpaRouter.ui_stream_next()` writes only the fragments whose test function is true, into a buffer of
+**each** size. It continues in the middle of a fragment. Thus a page much larger than the buffer streams out
+in parts.
 
-This example deliberately streams through a 48-byte window to prove that.
+Each test function runs when the stream gets to its fragment, and not all at the start. Thus a long render
+shows the state at the time that it gets there. This example streams through a 48-byte window to prove
+that, and that is the design.
 
 ## Verified on hardware
 
-**HW-verified (2026-07-19)** on an **ESP32-S3**:
+**Verified on hardware**, on an **ESP32-S3**:
 
 ```
 1. healthy                GET /          -> SHELL (js bundle)
@@ -70,29 +73,29 @@ This example deliberately streams through a 48-byte window to prove that.
 6. back to normal         GET /          -> SHELL (js bundle)
 ```
 
-Step 5 is the one to read closely. Actuating through the API in fallback mode flipped the alarm, and
-on the next render the `ALARM ACTIVE` panel **appeared** while `Status: normal` **disappeared** - two
-predicates changing in opposite directions. That is conditional streaming doing its job, and it is
-only observable because the API kept working when the SPA did not.
+Read step 5 carefully. A control action through the API in fallback mode sets the alarm. On the next
+render, the `ALARM ACTIVE` panel **comes into view**, and `Status: normal` **goes away**. Two test functions
+change in opposite directions. That is the conditional stream that does its work. You can see it only
+because the API still works when the SPA does not.
 
-## Deciding `client_scripting`
+## The decision for `client_scripting`
 
-There is no reliable header for "will this client run my JavaScript", so it is the application's
-call. This example uses an explicit `?nojs=1` because that is testable; a real build might also weigh
-the `Accept` header, a stored user preference, or a probe endpoint the shell hits on load. What the
-router guarantees is only that whatever you decide is applied consistently.
+There is no reliable header for "does this client run my JavaScript". Thus the application makes the
+decision. This example uses an explicit `?nojs=1`, because you can test that. A real build can also use the
+`Accept` header, a stored user preference, or a probe endpoint that the shell calls on load. The router
+guarantees only that it applies your decision in the same way each time.
 
 ## Routes
 
-| HttpRoute    | What it does                                         |
-| ------------ | ---------------------------------------------------- |
-| `/`          | shell, or the fallback page                          |
-| `/dashboard` | same (a client-side route)                           |
-| `/?nojs=1`   | force the fallback                                   |
-| `/api/state` | passes through, in either mode                       |
-| `/api/stop`  | toggles the alarm - actuation from the fallback page |
-| `/degrade`   | toggle the degraded flag                             |
-| `/shell`     | toggle whether the shell asset is "present"          |
+| HttpRoute    | What it does                                                |
+| ------------ | ----------------------------------------------------------- |
+| `/`          | shell, or the fallback page                                 |
+| `/dashboard` | same (a client-side route)                                  |
+| `/?nojs=1`   | force the fallback                                          |
+| `/api/state` | passes through, in either mode                              |
+| `/api/stop`  | changes the alarm - a control action from the fallback page |
+| `/degrade`   | change the degraded flag                                    |
+| `/shell`     | change whether the shell asset is "present"                 |
 
 ## Build footprint
 
@@ -101,9 +104,9 @@ router guarantees is only that whatever you decide is applied consistently.
 | ESP32    | 754,565 B (57%) |
 | ESP32-S3 | 908,447 B (69%) |
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

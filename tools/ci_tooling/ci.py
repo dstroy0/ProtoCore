@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One entry point for every CI operation, so the whole surface is visible in one place.
+"""One entry point for every CI operation. Thus the whole surface is visible in one place.
 
   ci.py help [command]        every command's help in one call, or one command's
   ci.py list                  every operation this runs, grouped
@@ -14,11 +14,11 @@
   ci.py sonar <sub>           compile database: merge / accept-style
 
 Each name is dispatched to the module that already implements it, with argv set the way the
-workflow sets it, so behavior is identical to invoking the module directly. Adding a module here is
+workflow sets it. Thus behavior is identical to invoking the module directly. Adding a module here is
 what makes it discoverable; a tool nobody can find gets written a second time.
 
-Exit code is the first non-zero any step returned, and every step runs even after one fails, so a
-single invocation reports the whole picture rather than the first thing to break.
+Exit code is the first non-zero any step returned, and every step runs even after one fails. Thus a
+single invocation reports the whole picture and not the first thing to break.
 """
 
 import argparse
@@ -32,7 +32,7 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 # The generators the Feature Tables workflow runs, in its order: later ones read what earlier ones
-# wrote, so the sequence is part of the contract.
+# wrote. Thus the sequence is part of the contract.
 GEN_DEFAULT = [
     "profile_primitives",
     "doxygen_features",
@@ -53,7 +53,7 @@ GEN_DEFAULT = [
     "interop_matrix",
 ]
 
-# dep_graph stays out. It is the compiler dependency graph, it takes --build-dir rather than
+# dep_graph stays out. It is the compiler dependency graph, it takes --build-dir and not
 # --check, and it needs a populated build tree, which the Feature Tables workflow does not have.
 # Checking it belongs to a job that builds.
 
@@ -118,7 +118,7 @@ CHECK_ARGS = {"src_banned": ["--all"], "version_stamps": ["--check"]}
 
 # The ratcheted guards: each records its current violations as a floor and then fails only on new
 # ones. Raising a floor is a deliberate act - it is how a mid-flight conversion keeps its gate
-# useful instead of red on every run - so it is its own command rather than a flag on `check`.
+# useful instead of red on every run - so it is its own command and not a flag on `check`.
 BASELINE_ARGS = {
     "owned_context": ["--baseline"],
     "src_banned": ["--all", "--baseline"],
@@ -147,7 +147,7 @@ SONAR = {
 # so this glob states the file types and nothing else.
 PRETTIER_GLOB = "**/*.{md,json,yml,yaml,css,html,js,cjs,mjs}"
 
-# The git hooks are shell scripts with no extension, so no glob finds them.
+# The git hooks are shell scripts with no extension. Thus no glob finds them.
 HOOKS = ["tools/git-hooks/pre-commit", "tools/git-hooks/post-commit"]
 
 FMT_HELP = """Every formatter the tree has, over every file type it owns.
@@ -158,8 +158,8 @@ FMT_HELP = """Every formatter the tree has, over every file type it owns.
   shfmt         .sh and the git hooks, which are shell with no extension
 
 .prettierignore carries the exclusions and states why each one is there: the two matrices are
-spliced rather than re-rendered, the ratchet baselines are written by json.dump, and the web assets
-are embedded into a C blob byte for byte, so reformatting one changes the blob and its size.
+spliced and not re-rendered, the ratchet baselines are written by json.dump, and the web assets
+are embedded into a C blob byte for byte. Thus reformatting one changes the blob and its size.
 
 shfmt is not in any package the repo installs. `winget install mvdan.shfmt` on Windows,
 `go install mvdan.cc/sh/v3/cmd/shfmt@latest` anywhere; without it that step reports skip and the
@@ -228,8 +228,8 @@ def _subcommands(parser):
 def cmd_help(a):
     """Every command's own help in one call, or one command's.
 
-    `-h` prints usage one level at a time, so reading the whole surface means invoking it once per
-    subcommand. This prints all of it, then the module tables `list` prints, so a single call is
+    `-h` prints usage one level at a time. Thus reading the whole surface means invoking it once per
+    subcommand. This prints all of it, then the module tables `list` prints. Thus a single call is
     the whole tool.
     """
     parser = build_parser()
@@ -327,7 +327,7 @@ def cmd_fmt(a):
       shfmt         .sh and the git hooks, which are shell with no extension
 
     .prettierignore carries the exclusions and states why each one is there: the two matrices are
-    spliced rather than re-rendered, the ratchet baselines are written by json.dump, and the web
+    spliced and not re-rendered, the ratchet baselines are written by json.dump, and the web
     assets are embedded into a C blob byte for byte.
     """
     rc_all = 0
@@ -380,10 +380,10 @@ def cmd_fmt(a):
         print("skip shfmt (not on PATH: winget install mvdan.shfmt, or go install mvdan.cc/sh/v3/cmd/shfmt@latest)")
     elif sh:
         # -i 4 is what 17 of the 24 scripts already use; -ci indents case arms, which every case
-        # block in the tree already does. shfmt has no line limit, so nothing rewraps.
+        # block in the tree already does. shfmt has no line limit. Thus nothing rewraps.
         args = ["-i", "4", "-ci"] + (["-d"] if a.check else ["-w"])
         p = subprocess.run([fmt] + args + sh, cwd=ROOT, capture_output=True, text=True)
-        # -d prints the diff and exits 1 on any difference, so the code is the verdict.
+        # -d prints the diff and exits 1 on any difference. Thus the code is the verdict.
         print("%s shfmt (%d files)" % ("ok  " if p.returncode == 0 else "FAIL", len(sh)))
         if p.returncode != 0:
             print((p.stdout + p.stderr).strip()[-2000:])

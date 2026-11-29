@@ -6,16 +6,20 @@
 // slices + CRC-16/CCITT FCS) from a word list, Interbus.parse validates the loopback + FCS and
 // disassembles it back into device words, and Interbus.fcs is the underlying CRC-16/CCITT-FALSE
 // (poly 0x1021, init 0xFFFF) run bit-by-bit over the frame bytes. All three are pure (zero heap, no
-// stdlib). Like performance_benching/device/modbus, this is a pure protocol codec with no hardware involved, so every
+// stdlib). Like performance_benching/device/modbus, this is a pure protocol codec with no hardware involved. Thus every
 // call exercises the real production code path. The physical ring - the shift-register clocking that
 // actually circulates the frame around the fieldbus - is hardware-gated and deliberately out of scope
 // here: this rig has no INTERBUS transceiver attached, and only the deterministic summation-frame +
 // process-image layer is benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/interbus -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/interbus/interbus.h"
 

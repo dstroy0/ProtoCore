@@ -137,7 +137,7 @@ def main():
             a_all, i_all = ad | ai, idd | ii
             only_a, only_i = sorted(a_all - i_all), sorted(i_all - a_all)
             # Same comparison with ROM/RAM placement folded out: what is left is genuinely added
-            # or removed rather than relocated.
+            # or removed and not relocated.
             na, ni = {normalize(x) for x in a_all}, {normalize(x) for x in i_all}
             moved = len((na & ni) - {normalize(x) for x in (a_all & i_all)})
             n_only_a, n_only_i = sorted(na - ni), sorted(ni - na)

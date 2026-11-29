@@ -1,15 +1,22 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the OPC UA Binary server codec (IEC 62541 / OPC UA Part 6): the UACP
-// Hello/Acknowledge handshake (protocore_opcua_parse_hello + protocore_opcua_build_ack, run on every new connection)
-// and the per-node DataValue Variant encode (protocore_ua_w_datavalue, the Read-service hot op). All pure (no sockets,
-// no heap); opcua_rx() (not benched here) references a few transport symbols, stubbed below. The device number comes
-// from the rig /bench endpoint; this host ns/op + MB/s is a relative baseline. Build + run:
+// Host-side microbenchmark for the OPC UA Binary server codec (IEC 62541 / OPC UA Part 6). It covers the UACP
+// Hello/Acknowledge handshake, which runs on every new connection (protocore_opcua_parse_hello +
+// protocore_opcua_build_ack). It also covers the per-node DataValue Variant encode (protocore_ua_w_datavalue, the
+// Read-service hot op). All pure (no sockets, no heap). The call opcua_rx() (not benched here) references a few
+// transport symbols, with stubs below. The device number comes from the rig /bench endpoint; this host ns/op + MB/s is
+// a relative baseline.
+//
+// Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_OPCUA=1 test/performance_benching/services/opcua/host.c
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 //   src/services/opcua/opcua.c src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c -o
 //   /tmp/bo && /tmp/bo
+// ```
 
 #define PROTOCORE_ENABLE_OPCUA 1
 #include "network_drivers/transport/tcp/tcp.h" // TcpConn / conn_pool type (for the stubs)
@@ -18,10 +25,9 @@
 #include "host_bench.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
 
-// opcua_rx() (not exercised) references these transport symbols; satisfy the linker with stubs so the
-// pure codec benches without pulling in transport + lwIP.
+// The call opcua_rx() (not exercised) references these transport symbols. Satisfy the linker with stubs. Thus the pure
+// codec benches with no transport + lwIP.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 
 bool pc_conn_send(uint8_t slot, const void *data, uint16_t len)
@@ -53,9 +59,9 @@ static void put_u32(uint8_t *p, uint32_t v)
 // Build a UACP HEL message (Part 6 7.1.2): "HELF" + MessageSize + 5 sizes + EndpointUrl string.
 static size_t build_hel(uint8_t *b, const char *url)
 {
-    int ul = (int)strlen(url);
+    int ul = (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (url), .cap = MMGR_CARCER_MAX);
     size_t total = 8 + 20 + 4 + (size_t)ul;
-    memcpy(b, "HELF", 4);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b), .src = ("HELF"), .bytes = (4));
     put_u32(b + 4, (uint32_t)total);
     put_u32(b + 8, 0);        // ProtocolVersion
     put_u32(b + 12, 65535);   // ReceiveBufferSize
@@ -63,7 +69,7 @@ static size_t build_hel(uint8_t *b, const char *url)
     put_u32(b + 20, 4 << 20); // MaxMessageSize (4 MiB)
     put_u32(b + 24, 5000);    // MaxChunkCount
     put_u32(b + 28, (uint32_t)ul);
-    memcpy(b + 32, url, (size_t)ul);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b + 32), .src = (url), .bytes = ((size_t)ul));
     return total;
 }
 

@@ -42,8 +42,8 @@ static uint32_t get32(const uint8_t *p)
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -197,7 +197,7 @@ void protocore_enip_build_send_rr_data(const uint8_t *work)
     }
 
     // Write the header (length = the command-data length) then the command data straight into
-    // buf - no temp buffer, so a large CIP payload never lands on the stack.
+    // buf - no temp buffer. Thus a large CIP payload never lands on the stack.
     EipHeader h;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &h, .val = 0, .bytes = sizeof(h));
     h.command = EIP_CMD_SEND_RR_DATA;

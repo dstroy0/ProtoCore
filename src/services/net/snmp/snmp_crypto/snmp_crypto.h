@@ -8,7 +8,7 @@
  * Exactly what the User-based Security Model needs, and nothing more.
  *
  * **Key localization.** RFC 3414 sec 2.6 defines a localized key as one derived from a user's
- * secret and the authoritative snmpEngineID, so a key that leaks reaches one engine only. RFC 7860
+ * secret and the authoritative snmpEngineID. Thus a key that leaks reaches one engine only. RFC 7860
  * sec 5 says that localization for the HMAC-SHA-2 protocols "SHALL be performed according to
  * [RFC3414] using the same SHA-2 hash function as in the HMAC-SHA-2 authentication protocol", and
  * RFC 7860 sec 9.3 states the password-to-key derivation: the password is repeated to a 1,048,576
@@ -23,7 +23,7 @@
  * big-endian, then the 8-octet msgPrivacyParameters salt. The privacy key is the first 16 octets
  * of the localized key.
  *
- * CFB is a stream mode, so the output length equals the input length and no padding is added, and
+ * CFB is a stream mode. Thus the output length equals the input length and no padding is added, and
  * decryption is the same construction with the feedback taken from the ciphertext. The transform
  * is safe in place. SHA-256 and HMAC-SHA-256 come from the shared hash and MAC modules. This
  * software AES is not constant time.
@@ -70,7 +70,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::SnmpCrypto, and reads the outcome
  * off the same handle.
  *
- * No storage member: both transforms read their inputs and write the caller's destination, so the
+ * No storage member: both transforms read their inputs and write the caller's destination. Thus the
  * module holds no key and no state between calls.
  *
  * @var SnmpCryptoVars::work
@@ -104,15 +104,15 @@ typedef struct
     void (*const aes_cfb128)(const uint8_t *work);
 } SnmpCryptoNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SnmpCryptoV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SnmpCryptoV, or a region of the borrow at a fixed offset.
 void protocore_snmp_crypto_localize_key(const uint8_t *work);
 void protocore_snmp_crypto_aes_cfb128(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SnmpCrypto.localize_key(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SnmpCrypto.localize_key(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SnmpCryptoNs SnmpCrypto __attribute__((unused)) = {
     .localize_key = protocore_snmp_crypto_localize_key,
     .aes_cfb128 = protocore_snmp_crypto_aes_cfb128,

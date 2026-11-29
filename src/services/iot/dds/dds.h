@@ -7,7 +7,7 @@
  *
  * Governing standard: OMG "The Real-time Publish-Subscribe Protocol DDS Interoperability Wire
  * Protocol (DDSI-RTPS) Specification" version 2.5, OMG document formal/2022-04-01. DDS and its
- * wire protocol are OMG specifications, not IETF ones, so no RFC governs them and none is cited.
+ * wire protocol are OMG specifications, not IETF ones. Thus no RFC governs them and none is cited.
  *
  * DDSI-RTPS sec 8.3.3: a Message is a fixed-size leading Header followed by a variable number of
  * Submessages, and each Submessage is a SubmessageHeader followed by SubmessageElements.
@@ -111,7 +111,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Rtps, and reads the outcome off the
  * same handle.
  *
- * No slot member: the codec keeps no rows, so no call names one.
+ * No slot member: the codec keeps no rows. Thus no call names one.
  *
  * @var RtpsVars::hdr
  *                            the Header fields a header stamps (sec 8.3.3.1)
@@ -156,16 +156,16 @@ typedef struct
     void (*const parse)(const uint8_t *work);
 } RtpsNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in RtpsV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in RtpsV, or a region of the borrow at a fixed offset.
 void protocore_rtps_header(const uint8_t *work);
 void protocore_rtps_submessage(const uint8_t *work);
 void protocore_rtps_parse(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Rtps.header(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Rtps.header(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const RtpsNs Rtps __attribute__((unused)) = {
     .header = protocore_rtps_header,
     .submessage = protocore_rtps_submessage,

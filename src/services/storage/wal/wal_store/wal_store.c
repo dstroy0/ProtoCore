@@ -72,7 +72,7 @@ static embed_bool read_super(const WalStore *s, int ab, uint64_t *gen, uint64_t 
     return EMBED_TRUE;
 }
 
-// Replay records appended after the committed head: each is CRC self-validating, so recover them one by
+// Replay records appended after the committed head: each is CRC self-validating. Thus recover them one by
 // one and stop at the first torn / short / non-record. Advances s->head and s->next_seq.
 static void protocore_wal_replay_tail(WalStore *s)
 {

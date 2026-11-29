@@ -3,17 +3,17 @@
 //
 // Host tests for the SHA accelerator's host arm (test/core_setup/hal/host/host_sha_hal.h).
 //
-// This arm stands in for a peripheral, so the only thing worth asserting is that it answers with the
+// This arm stands in for a peripheral. Thus the only thing worth asserting is that it answers with the
 // bytes the peripheral would: the FIPS 180-4 one-block digests. Padding and block buffering belong to
 // the hash modules and are not exercised here - each case pads its own single block, which is what
 // isolates the compression itself.
 //
 // The `first` flag is the peripheral's IV supply. A case that passes first=true and never seeds the
-// state is asserting exactly that, so a stand-in that ignored the flag would fail here rather than
+// state is asserting exactly that. Thus a stand-in that ignored the flag would fail here and not
 // silently produce a wrong digest inside a module.
 
 #include "test/core_setup/hal/host/host_sha_hal.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -29,7 +29,7 @@ void tearDown(void)
 // 64-bit big-endian bit length in the last eight octets.
 static void block_abc_512(uint8_t blk[64])
 {
-    memset(blk, 0, 64);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (blk), .val = (uint8_t)(0), .bytes = (64));
     blk[0] = 'a';
     blk[1] = 'b';
     blk[2] = 'c';
@@ -40,7 +40,7 @@ static void block_abc_512(uint8_t blk[64])
 // The same for the 1024-bit block SHA-512 takes, with a 128-bit length field.
 static void block_abc_1024(uint8_t blk[128])
 {
-    memset(blk, 0, 128);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (blk), .val = (uint8_t)(0), .bytes = (128));
     blk[0] = 'a';
     blk[1] = 'b';
     blk[2] = 'c';
@@ -172,19 +172,19 @@ void test_continue_matches_supplied_iv(void)
     block_abc_512(blk);
     protocore_sha_hw_acquire();
     protocore_sha_hw_block(PROTOCORE_SHA_MODE_256, a, 8u, (const uint32_t *)(const void *)blk, 16u, EMBED_TRUE);
-    memcpy(b, IV256, sizeof(IV256));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b), .src = (IV256), .bytes = (sizeof(IV256)));
     protocore_sha_hw_block(PROTOCORE_SHA_MODE_256, b, 8u, (const uint32_t *)(const void *)blk, 16u, EMBED_FALSE);
     protocore_sha_hw_release();
     TEST_ASSERT_EQUAL_HEX32_ARRAY(a, b, 8);
 }
 
-// A null state or block must leave the caller's buffer alone rather than write through the pointer.
+// A null state or block must leave the caller's buffer alone and not write through the pointer.
 void test_null_operands_are_refused(void)
 {
     uint8_t blk[64];
     uint32_t h[8];
     block_abc_512(blk);
-    memset(h, 0x5A, sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (h), .val = (uint8_t)(0x5A), .bytes = (sizeof(h)));
     protocore_sha_hw_block(PROTOCORE_SHA_MODE_256, NULL, 8u, (const uint32_t *)(const void *)blk, 16u, EMBED_TRUE);
     protocore_sha_hw_block(PROTOCORE_SHA_MODE_256, h, 8u, NULL, 16u, EMBED_TRUE);
     for (unsigned i = 0; i < 8u; i++)

@@ -18,14 +18,14 @@
 
 #include "endian/endian.h"             // magna_extremitas.wr: the commands and words are big-endian
 #include "server/clock/clock.h"        // pcdelay
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/i2c/i2c.h"
 #include "server/peripherals/sht3x/sht3x.h"
 #include "shared/crc/crc.h" // PROTOCORE_CRC8_NRSC5
 
 EMBED_BEGIN_DECLS
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -37,12 +37,17 @@ typedef struct
 } Sht3xOwnCtx;
 static Sht3xOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(sht3x_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
+LocusCarcerum(sht3x_span_site, MMGR_MINIMUM_SECURITY(sht3x_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_sht3x_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_I2C_DEVICE_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&sht3x_span_site.sht3x_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
@@ -96,7 +101,7 @@ void protocore_sht3x_parse(const uint8_t *work)
         Sht3xV.ok = EMBED_FALSE;
         return;
     }
-    // Each checksum is captured before the next runs: both report through the one namespace, so
+    // Each checksum is captured before the next runs: both report through the one namespace. Thus
     // testing them in a single expression would test the second one twice.
     Sht3xV.crc8_args.data = resp;
     Sht3xV.crc8_args.len = 2;
@@ -133,8 +138,8 @@ void protocore_sht3x_parse(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // All SHT3x I2C-binding state, owned by one instance (internal linkage): the device address and
-// the bus frame, so it is one named owner, unreachable from any other translation unit. The frame
-// is a member rather than a local because a transfer is composed in place: six bytes is the widest
+// the bus frame. Thus it is one named owner, unreachable from any other translation unit. The frame
+// is a member and not a local because a transfer is composed in place: six bytes is the widest
 // this part moves, three 16-bit words each followed by its CRC.
 typedef struct
 {
@@ -142,17 +147,17 @@ typedef struct
     uint8_t frame[6];
 } Sht3xCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SHT3X_OFF_CTX 0u
 static_assert(SHT3X_OFF_CTX + sizeof(Sht3xCtx) <= PROTOCORE_I2C_DEVICE_BORROW,
               "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(SHT3X_OFF_CTX % _Alignof(Sht3xCtx) == 0,
               "SHT3X_OFF_CTX is not a multiple of alignof(Sht3xCtx) - SHT3X_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -163,7 +168,7 @@ static_assert(SHT3X_OFF_CTX % _Alignof(Sht3xCtx) == 0,
         const uint8_t *: (const Sht3xCtx *)(const void *)((w) + SHT3X_OFF_CTX),                                        \
         default: (Sht3xCtx *)(void *)((w) + SHT3X_OFF_CTX))
 
-// Zero is "no address set yet", which is the default address - stated here rather than on the
+// Zero is "no address set yet", which is the default address - stated here and not on the
 // declaration so the context carries no initializer and can live in a borrow that arrives zeroed.
 // begin() applies the same default to the address it is handed.
 static uint8_t dev_addr(uint8_t *work)

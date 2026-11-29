@@ -3,7 +3,7 @@
 //
 // Host tests for the relay / DNAT listener's bind table (server/net/relay/relay_listener.h).
 //
-// No standard governs a DNAT bind table, so every expectation here comes from exactly two places:
+// No standard governs a DNAT bind table. Thus every expectation here comes from exactly two places:
 // the contract relay_listener.h publishes for RelayListener.publish - "false if the origin host is
 // null/too long or the bind table is full (PROTOCORE_RELAY_MAX_PUBLISH)" - and the bounds
 // protocore_config.h states (PROTOCORE_RELAY_MAX_PUBLISH, PROTOCORE_RELAY_MAX_CONNS,
@@ -11,12 +11,12 @@
 // implementation: the table never exceeds its bound, a refused publish consumes no slot, and reset
 // returns the table to empty.
 //
-// The module source is included rather than linked so the bind lookup and the bridge allocator -
+// The module source is included and not linked so the bind lookup and the bridge allocator -
 // both file-static, and both the part a caller cannot reach - are testable directly. The env
 // therefore must not also build relay_listener.c.
 //
 // test_the_borrow_covers_the_context is the load-bearing case: every entry and every helper reads
-// its state through RELAY_LISTENER_CTX(work), so a PROTOCORE_RELAY_LISTENER_BORROW short of
+// its state through RELAY_LISTENER_CTX(work). Thus a PROTOCORE_RELAY_LISTENER_BORROW short of
 // sizeof(RelayListenerCtx) would corrupt whatever the arena placed after it. The static_assert in
 // relay_listener.c proves the size at compile time; this proves the span is actually handed out.
 
@@ -59,7 +59,7 @@ void test_publish_binds_a_listener_to_an_origin(void)
     TEST_ASSERT_EQUAL_STRING("192.168.1.60", b->host);
 }
 
-// A listener id with no bind has no entry: the lookup fails closed rather than returning slot 0.
+// A listener id with no bind has no entry: the lookup fails closed and not returning slot 0.
 void test_lookup_of_an_unpublished_listener_finds_nothing(void)
 {
     TEST_ASSERT_NULL(bind_by_listener(work, 7));
@@ -90,7 +90,7 @@ void test_a_bad_origin_host_is_refused_and_takes_no_slot(void)
     TEST_ASSERT_NULL(bind_by_listener(work, 1)); // none of the three consumed a slot
 }
 
-// Header: PROTOCORE_RELAY_HOST_MAX is the length "incl. NUL", so HOST_MAX-1 characters is the
+// Header: PROTOCORE_RELAY_HOST_MAX is the length "incl. NUL". Thus HOST_MAX-1 characters is the
 // longest host that fits and HOST_MAX characters is the first that does not.
 void test_the_host_length_boundary(void)
 {
@@ -150,7 +150,7 @@ void test_reset_returns_the_table_to_empty(void)
     TEST_ASSERT_EQUAL_INT(0, bridge_find_free(work)); // the whole bridge table is free again
 }
 
-// The bridge allocator hands out each free slot once and reports -1 when there are none, so two
+// The bridge allocator hands out each free slot once and reports -1 when there are none. Thus two
 // inbound connections never land on one bridge.
 void test_the_bridge_allocator_hands_out_each_slot_once(void)
 {
@@ -166,7 +166,7 @@ void test_the_bridge_allocator_hands_out_each_slot_once(void)
     TEST_ASSERT_EQUAL_INT(2, bridge_find_free(work)); // the freed slot is the next one out
 }
 
-// A bridge is found by the inbound connection slot it was opened for, not by its index, so the
+// A bridge is found by the inbound connection slot it was opened for, not by its index. Thus the
 // close and poll callbacks reach the right one.
 void test_a_bridge_is_found_by_its_connection_slot(void)
 {
@@ -183,7 +183,7 @@ void test_a_bridge_is_found_by_its_connection_slot(void)
 }
 
 // Two listener ids may forward to the same origin, and one id is bound once: publishing the same
-// id twice takes a second slot rather than overwriting, which is what the table's fill order says.
+// id twice takes a second slot and not overwriting, which is what the table's fill order says.
 void test_each_publish_takes_its_own_slot(void)
 {
     embed_bool relay_listener_ok = RelayListener.publish(work, 2, "10.0.0.1", 80);
@@ -193,6 +193,6 @@ void test_each_publish_takes_its_own_slot(void)
 
     TEST_ASSERT_TRUE(RELAY_LISTENER_CTX(work)->binds[0].active);
     TEST_ASSERT_TRUE(RELAY_LISTENER_CTX(work)->binds[1].active);
-    // the lookup answers with the first match, so the earlier bind is the live one
+    // the lookup answers with the first match. Thus the earlier bind is the live one
     TEST_ASSERT_EQUAL_PTR(&RELAY_LISTENER_CTX(work)->binds[0], bind_by_listener(work, 2));
 }

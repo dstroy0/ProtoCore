@@ -5,7 +5,7 @@
  * @file route.c
  * @brief The route table and its one owner. See route.h.
  *
- * The table is internal server state and holds no key material, so it takes the plaintext pool.
+ * The table is internal server state and holds no key material. Thus it takes the plaintext pool.
  * The borrow is aligned and padded like every other, and the pool zeroes it on hand-out. No
  * release reclaims it.
  *
@@ -29,7 +29,7 @@ struct HttpRouteCtx
 };
 
 // The caller's borrow, split: the table at its offset. One pointer arrives and every region is that
-// pointer plus a compile-time offset, so the assert below proves the span covers it before anything
+// pointer plus a compile-time offset. Thus the assert below proves the span covers it before anything
 // runs.
 #define ROUTE_OFF_CTX 0u
 static_assert(ROUTE_OFF_CTX + sizeof(struct HttpRouteCtx) <= PROTOCORE_HTTP_ROUTE_BORROW,
@@ -45,15 +45,19 @@ static_assert(ROUTE_OFF_CTX + sizeof(struct HttpRouteCtx) <= PROTOCORE_HTTP_ROUT
 // The one owned instance, private to this TU: the pointer to the bytes taken for the table.
 static uint8_t *s_span;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from. Every registrar
-// and every reader drives the same table, so the bytes are the module's rather than any one
-// caller's. Taken from the persistent end, which no mark walks and no release reclaims, and it comes
-// back zeroed.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(http_route_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_ROUTE_BORROW));
+LocusCarcerum(http_route_span_site, MMGR_MINIMUM_SECURITY(http_route_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow. Every registrar and
+// every reader drives the same table. Thus the bytes are the module's and not any one caller's. Taken from the
+// persistent end, which no mark walks and no release reclaims, and it comes back zeroed.
 uint8_t *protocore_http_route_span(void)
 {
     if (s_span == NULL)
     {
-        s_span = (uint8_t *)protocore_plain_persist(PROTOCORE_HTTP_ROUTE_BORROW);
+        s_span = (uint8_t *)protocore_plain_persist_from(&http_route_span_site.http_route_span_cells,
+                                                         PROTOCORE_HTTP_ROUTE_BORROW);
     }
     return s_span;
 }
@@ -73,7 +77,7 @@ HttpRoute *protocore_http_routes_add(uint8_t *work)
     t->count++;
 
     // Zeroed on hand-out, not on release. A registration fills the fields its route kind uses and
-    // leaves the rest, so an entry carrying a previous tenant's handler or backend pointer would
+    // leaves the rest. Thus an entry carrying a previous tenant's handler or backend pointer would
     // dispatch to it. There is no release path - routes are registered at setup and live forever -
     // so hand-out is the only moment this can be done.
     EMBED_CALL(memor.set, MemoriaCfg, .dst = r, .val = 0, .bytes = sizeof(*r));
@@ -96,7 +100,7 @@ HttpRoute *protocore_http_routes_at(uint8_t *work, uint8_t i)
 
 void protocore_http_routes_reset(uint8_t *work)
 {
-    // The count is the table: add() zeroes an entry on hand-out, so nothing below the count can carry
+    // The count is the table: add() zeroes an entry on hand-out. Thus nothing below the count can carry
     // a previous tenant's fields and there is nothing to wipe here.
     ROUTE_CTX(work)->count = 0;
 }

@@ -3,17 +3,18 @@
 //
 // Host tests for the ESP packet transform (services/system/esp/esp.h).
 //
-// RFC 4303 sec 2 fixes the packet: SPI, Sequence Number, the explicit IV RFC 4106 puts in the
-// Payload Data, then Padding, Pad Length and Next Header, then the ICV. sec 2.4's second bullet
-// requires Pad Length and Next Header to be right-aligned in a 4-byte word, and names the default
-// padding contents as the monotonic sequence 1, 2, 3, .... test_rfc4303_packet_layout is the
-// load-bearing case: it reads every cleartext field off the wire at the offset the RFC assigns it
-// and checks the padding the RFC prescribes, so no expectation here comes from running the codec.
-// The ciphertext itself is checked by the property an AEAD must have - any single flipped bit
-// anywhere in the packet must fail the ICV.
+// RFC 4303 sec 2 fixes the packet. It has the SPI, the Sequence Number, and the explicit IV that RFC 4106 puts in the
+// Payload Data. Then come Padding, Pad Length and Next Header, then the ICV. The second bullet of sec 2.4 requires Pad
+// Length and Next Header at the right edge of a 4-byte word. It names the default padding contents as the monotonic
+// sequence 1, 2, 3, and so on.
+//
+// The main case is test_rfc4303_packet_layout. It reads every cleartext field off the wire at the offset that the RFC
+// gives it, and checks the padding that the RFC prescribes. Thus no expectation here comes from a run of the codec. The
+// check of the ciphertext itself is the property that an AEAD must have. Any single flipped bit anywhere in the packet
+// must fail the ICV.
 
 #include "services/system/esp/esp/esp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -32,9 +33,9 @@ static const uint8_t KEY[PROTOCORE_ESP_KEY_LEN] = {0x00, 0x01, 0x02, 0x03, 0x04,
 static const uint8_t SALT[PROTOCORE_ESP_SALT_LEN] = {0xca, 0xfe, 0xba, 0xbe};
 static const uint8_t IV[PROTOCORE_ESP_IV_LEN] = {0xfa, 0xce, 0xdb, 0xad, 0xde, 0xca, 0xf8, 0x88};
 
-// RFC 4303 sec 2.4: the Pad Length and Next Header fields are right-aligned in a 4-byte word, and
-// the padding computation covers the Payload Data inclusive of the IV. The IV is 8 octets, so the
-// pad count is whatever brings payload + 2 up to a multiple of four.
+// RFC 4303 sec 2.4: the Pad Length and Next Header fields sit at the right edge of a 4-byte word. The padding
+// computation covers the Payload Data, with the IV. The IV is 8 octets. Thus the pad count is the count that brings
+// payload + 2 up to a multiple of four.
 static size_t pad_for(size_t payload_len)
 {
     return (4u - ((payload_len + 2u) & 3u)) & 3u;
@@ -52,8 +53,8 @@ static uint32_t be32(const uint8_t *p)
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
 
-// The load-bearing case: the cleartext fields sit where RFC 4303 sec 2 puts them, the packet is the
-// length sec 2.4's alignment rule implies, and the trailer carries the padding the RFC prescribes.
+// The main case. The cleartext fields sit where RFC 4303 sec 2 puts them, and the packet has the length that the sec
+// 2.4 alignment rule implies. The trailer carries the padding that the RFC prescribes.
 void test_rfc4303_packet_layout(void)
 {
     static const size_t LENGTHS[8] = {0, 1, 2, 3, 4, 5, 16, 64};
@@ -97,9 +98,8 @@ void test_rfc4303_packet_layout(void)
             TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, out, plen);
         }
 
-        // sec 2.4: "The first padding byte appended to the plaintext is numbered 1, with subsequent
-        // padding bytes making up a monotonically increasing sequence: 1, 2, 3, ...", then the Pad
-        // Length and the Next Header.
+        // Sec 2.4: the first padding byte after the plaintext has the number 1. The padding bytes after it make a
+        // monotonic sequence: 1, 2, 3, and so on. Then come the Pad Length and the Next Header.
         const uint8_t *trailer = out + plen;
         const size_t pad = pad_for(plen);
         for (size_t k = 0; k < pad; k++)
@@ -111,8 +111,8 @@ void test_rfc4303_packet_layout(void)
     }
 }
 
-// The transform carries the SPI, the sequence number and the Next Header value it was given, over
-// their whole ranges.
+// The transform carries the SPI, the sequence number and the Next Header value from its arguments, over their whole
+// ranges.
 void test_header_fields_round_trip(void)
 {
     static const uint32_t SPIS[4] = {0x00000001u, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu};
@@ -145,8 +145,8 @@ void test_header_fields_round_trip(void)
     }
 }
 
-// The AEAD property RFC 4303 sec 3.4.4 depends on: every octet of the packet is authenticated, so
-// flipping any single bit anywhere - header, IV, ciphertext or ICV - must fail the check.
+// The AEAD property that RFC 4303 sec 3.4.4 depends on: the ICV authenticates every octet of the packet. Thus a flip of
+// any single bit must fail the check, in the header, the IV, the ciphertext or the ICV.
 void test_every_bit_is_authenticated(void)
 {
     static const uint8_t PAYLOAD[8] = {0xde, 0xad, 0xbe, 0xef, 0xfe, 0xed, 0xfa, 0xce};
@@ -161,7 +161,7 @@ void test_every_bit_is_authenticated(void)
         for (unsigned bit = 0; bit < 8; bit += 3) // bits 0, 3, 6 of every octet
         {
             uint8_t packet[128];
-            memcpy(packet, good, n);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (packet), .src = (good), .bytes = (n));
             packet[byte] ^= (uint8_t)(1u << bit);
 
             uint32_t spi = 0;
@@ -186,10 +186,10 @@ void test_a_different_key_or_salt_cannot_open_the_packet(void)
     size_t n = esp_n;
 
     uint8_t other_key[PROTOCORE_ESP_KEY_LEN];
-    memcpy(other_key, KEY, sizeof(other_key));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_key), .src = (KEY), .bytes = (sizeof(other_key)));
     other_key[31] ^= 0x01;
     uint8_t other_salt[PROTOCORE_ESP_SALT_LEN];
-    memcpy(other_salt, SALT, sizeof(other_salt));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_salt), .src = (SALT), .bytes = (sizeof(other_salt)));
     other_salt[0] ^= 0x01;
 
     uint32_t spi = 0;
@@ -198,24 +198,24 @@ void test_a_different_key_or_salt_cannot_open_the_packet(void)
     const uint8_t *out = NULL;
     size_t out_len = 0;
 
-    memcpy(scratch, packet, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (scratch), .src = (packet), .bytes = (n));
     embed_bool esp_ok = Esp.gcm_decapsulate(esp_work, other_key, SALT, scratch, n, &spi, &seq, &nh, &out, &out_len);
     TEST_ASSERT_FALSE(esp_ok);
-    memcpy(scratch, packet, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (scratch), .src = (packet), .bytes = (n));
     esp_ok = Esp.gcm_decapsulate(esp_work, KEY, other_salt, scratch, n, &spi, &seq, &nh, &out, &out_len);
     TEST_ASSERT_FALSE(esp_ok);
-    memcpy(scratch, packet, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (scratch), .src = (packet), .bytes = (n));
     esp_ok = Esp.gcm_decapsulate(esp_work, KEY, SALT, scratch, n, &spi, &seq, &nh, &out, &out_len);
     TEST_ASSERT_TRUE(esp_ok);
 }
 
-// The nonce is the salt concatenated with the explicit IV (RFC 4106 sec 4), so two packets built
+// The nonce is the salt concatenated with the explicit IV (RFC 4106 sec 4). Thus two packets built
 // with different IVs under one key differ in their ciphertext even for identical plaintext.
 void test_the_iv_selects_the_nonce(void)
 {
     static const uint8_t PAYLOAD[16] = {0};
     uint8_t iv2[PROTOCORE_ESP_IV_LEN];
-    memcpy(iv2, IV, sizeof(iv2));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (iv2), .src = (IV), .bytes = (sizeof(iv2)));
     iv2[7] ^= 0x01;
 
     uint8_t a[128];
@@ -226,7 +226,7 @@ void test_the_iv_selects_the_nonce(void)
     size_t nb = esp_n;
     TEST_ASSERT_EQUAL_UINT32((uint32_t)na, (uint32_t)nb);
     const size_t ct = PROTOCORE_ESP_HDR_LEN + PROTOCORE_ESP_IV_LEN;
-    TEST_ASSERT_TRUE(memcmp(a + ct, b + ct, na - ct) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a + ct), .other = (b + ct), .bytes = (na - ct))) != 0);
 
     // The same IV under the same key and sequence number is deterministic.
     uint8_t again[128];
@@ -235,8 +235,8 @@ void test_the_iv_selects_the_nonce(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(a, again, na);
 }
 
-// SPI and Sequence Number are the additional authenticated data, so a packet whose header is edited
-// after the fact no longer verifies even though the ciphertext is untouched.
+// SPI and Sequence Number are the additional authenticated data. Thus a packet with an edit to its header no longer
+// verifies, even with no change to the ciphertext.
 void test_header_is_additional_authenticated_data(void)
 {
     static const uint8_t PAYLOAD[4] = {9, 9, 9, 9};
@@ -255,8 +255,8 @@ void test_header_is_additional_authenticated_data(void)
     TEST_ASSERT_FALSE(esp_ok);
 }
 
-// A packet shorter than the fields RFC 4303 sec 2 requires cannot be one, and an output buffer
-// shorter than the packet is refused rather than partially written.
+// A packet shorter than the fields that RFC 4303 sec 2 requires cannot be one. The codec refuses an output buffer
+// shorter than the packet, and does not write part of it.
 void test_bounds_are_refused(void)
 {
     static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
@@ -285,8 +285,8 @@ void test_bounds_are_refused(void)
 
 // --- RFC 4303 sec 3.4.3 anti-replay ------------------------------------------------------------
 
-// sec 3.3.3: "the first packet sent using a given SA will contain a sequence number of 1", so 0 is
-// never a valid received sequence number.
+// Sec 3.3.3: the first packet sent on a given SA contains a sequence number of 1. Thus 0 is never a valid received
+// sequence number.
 void test_replay_rejects_sequence_zero(void)
 {
     EspReplay r;
@@ -299,8 +299,8 @@ void test_replay_rejects_sequence_zero(void)
     TEST_ASSERT_FALSE(esp_ok);
 }
 
-// sec 3.4.3: the receiver "MUST verify that the packet contains a Sequence Number that does not
-// duplicate the Sequence Number of any other packets received during the life of this SA".
+// Sec 3.4.3: the receiver MUST verify the Sequence Number of each packet. It must not duplicate the Sequence Number of
+// any other packet received during the life of this SA.
 void test_replay_rejects_a_duplicate(void)
 {
     EspReplay r;
@@ -317,7 +317,7 @@ void test_replay_rejects_a_duplicate(void)
     TEST_ASSERT_FALSE(esp_ok);
 }
 
-// A packet that arrives out of order but still inside the window is accepted once, and only once.
+// The window accepts an out-of-order packet inside the window once, and only once.
 void test_replay_accepts_reordering_inside_the_window(void)
 {
     EspReplay r;
@@ -338,8 +338,8 @@ void test_replay_accepts_reordering_inside_the_window(void)
     TEST_ASSERT_TRUE(esp_ok);
 }
 
-// The window is exactly PROTOCORE_ESP_REPLAY_WINDOW packets wide: with the highest at N, N-63 is
-// still inside it and N-64 has fallen off the left edge.
+// The window is exactly PROTOCORE_ESP_REPLAY_WINDOW packets wide: with the highest at N, N-63 is still inside it and
+// N-64 is off the left edge.
 void test_replay_window_width(void)
 {
     EspReplay r;
@@ -357,8 +357,8 @@ void test_replay_window_width(void)
     TEST_ASSERT_FALSE(esp_ok);
 }
 
-// Advancing the window past its own width discards the old bitmap rather than leaving stale bits: a
-// jump forward must not make an unseen sequence number look like a duplicate.
+// A move of the window past its own width discards the old bitmap, and leaves no stale bits. A jump forward must not
+// make an unseen sequence number look like a duplicate.
 void test_replay_window_advances_cleanly(void)
 {
     EspReplay r;
@@ -382,7 +382,7 @@ void test_replay_window_advances_cleanly(void)
     }
 }
 
-// A monotone stream is accepted end to end, which is the ordinary case the window must never break.
+// The window accepts a monotone stream end to end. That is the usual case, and the window must never break it.
 void test_replay_accepts_a_monotone_stream(void)
 {
     EspReplay r;
@@ -399,8 +399,8 @@ void test_replay_accepts_a_monotone_stream(void)
     }
 }
 
-// A window that was never initialized to a packet accepts the first one it sees, whatever its
-// sequence number, because sec 3.4.3 starts the counter at zero when the SA is established.
+// A window with no packet yet accepts the first one that it sees, whatever its sequence number. The reason is that sec
+// 3.4.3 starts the counter at zero when the SA starts.
 void test_replay_first_packet_may_be_any_sequence(void)
 {
     EspReplay r;

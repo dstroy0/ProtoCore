@@ -10,12 +10,12 @@
  * issuer - and the per-certificate conditions sec 6.1.4 (k), (l) and (n) put on an issuer before it
  * is allowed to have signed anything.
  *
- * Every check is separate and each reports its own verdict, so a caller that fails one knows which.
+ * Every check is separate and each reports its own verdict. Thus a caller that fails one knows which.
  * A link that passes ::X509VerifyNs::link has been checked on all of them; the individual entries
  * exist because a chain walk needs them at different points and a test needs them apart.
  *
  * The signature covers the TBSCertificate's own octets (sec 4.1.1.2), which ::X509Cert::tbs carries
- * unmodified, so nothing is re-encoded on the way to the verifier.
+ * unmodified. Thus nothing is re-encoded on the way to the verifier.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -131,18 +131,18 @@ typedef struct
     void (*const message)(uint8_t *work);
 } X509VerifyNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in X509VerifyV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in X509VerifyV, or a region of the borrow at a fixed offset.
 void protocore_x509_verify_signature(uint8_t *work);
 void protocore_x509_verify_validity(const uint8_t *work);
 void protocore_x509_verify_may_sign(const uint8_t *work);
 void protocore_x509_verify_link(uint8_t *work);
 void protocore_x509_verify_message(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `X509Verify.signature(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `X509Verify.signature(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const X509VerifyNs X509Verify __attribute__((unused)) = {
     .signature = protocore_x509_verify_signature,
     .validity = protocore_x509_verify_validity,
@@ -154,8 +154,8 @@ static const X509VerifyNs X509Verify __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_X509_VERIFY_BORROW bytes a signature check runs out of.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where that
- * borrow comes from. RSA is what sizes it - a 2048-bit verification works over the modulus.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * RSA is what sizes it - a 2048-bit verification works over the modulus.
  *
  * @return the span.
  */

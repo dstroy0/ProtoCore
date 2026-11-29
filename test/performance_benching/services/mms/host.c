@@ -2,21 +2,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Host-side microbenchmark for the IEC 61850 MMS codec (ISO 9506, the client/server core of IEC 61850 over
-// ISO-on-TCP/102): the confirmed-request Read builder (BER-encoded ObjectName for a Data Object reference),
-// the confirmed-response Read-data builder, and the confirmed-PDU header parser (tag + invokeID + service
-// tag). Pure (no socket, no TPKT/COTP), so it links standalone. The device figure comes from the rig /bench
-// op; this host ns/op + MB/s is a relative baseline. Build + run:
+// ISO-on-TCP/102). It covers the confirmed-request Read builder (BER-encoded ObjectName for a Data Object reference),
+// and the confirmed-response Read-data builder. It also covers the confirmed-PDU header parser (tag + invokeID +
+// service tag). Pure (no socket, no TPKT/COTP). Thus it links standalone.
+//
+// The device figure comes from the rig /bench op; this host ns/op + MB/s is a relative baseline. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_MMS=1 test/performance_benching/services/mms/host.c
 //   src/services/energy/mms/mms.c src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c -o
 //   /tmp/bmms && /tmp/bmms
+// ```
 
 #define PROTOCORE_ENABLE_MMS 1
 #include "services/energy/mms/mms.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 int main(void)
 {
@@ -42,7 +45,7 @@ int main(void)
         (void)sink;
     }
 
-    // protocore_mms_read_response: BER-encode the confirmed-response carrying one AccessResult data value.
+    // protocore_mms_read_response: BER-encode the confirmed-response with one AccessResult data value.
     {
         uint8_t buf[128];
         volatile size_t sink = 0;

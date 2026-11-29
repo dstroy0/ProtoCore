@@ -10,7 +10,7 @@
 
 #if PROTOCORE_ENABLE_HOTSWAP
 
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/storage/hotswap/hotswap.h"
 #include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
@@ -22,7 +22,7 @@ EMBED_BEGIN_DECLS
 // Pure core
 // ---------------------------------------------------------------------------
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -34,12 +34,17 @@ typedef struct
 } HotswapOwnCtx;
 static HotswapOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(hotswap_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HOTSWAP_BORROW));
+LocusCarcerum(hotswap_span_site, MMGR_MINIMUM_SECURITY(hotswap_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_hotswap_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_HOTSWAP_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&hotswap_span_site.hotswap_span_cells, PROTOCORE_HOTSWAP_BORROW);
     }
     return s_own.span;
 }
@@ -67,7 +72,7 @@ void protocore_hotswap_core_init(const uint8_t *work)
     // A zero threshold would fault the volume before any failure had been seen.
     c->fail_threshold = fail_threshold ? fail_threshold : 1;
     c->probe_interval_ms = probe_interval_ms;
-    // Back-date the first probe so a mount is attempted immediately rather than one interval late.
+    // Back-date the first probe so a mount is attempted immediately and not one interval late.
     c->last_probe_ms = now - probe_interval_ms;
     c->mounts = 0;
     c->faults = 0;
@@ -119,7 +124,7 @@ void protocore_hotswap_core_due(const uint8_t *work)
         HotswapV.ok = EMBED_FALSE;
         return;
     }
-    // Unsigned delta, so this is correct across a millis() rollover.
+    // Unsigned delta. Thus this is correct across a millis() rollover.
     HotswapV.ok = (now - c->last_probe_ms) >= c->probe_interval_ms;
 }
 
@@ -149,7 +154,7 @@ void protocore_hotswap_core_probe(const uint8_t *work)
     }
     else
     {
-        // Present but unmountable is not storage, so it reads the same as absent.
+        // Present but unmountable is not storage. Thus it reads the same as absent.
         c->state = STORAGE_STATE_ABSENT;
         c->fail_run = 0;
     }
@@ -172,17 +177,17 @@ typedef struct
     embed_bool begun;
 } HotswapCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HOTSWAP_OFF_CTX 0u
 static_assert(HOTSWAP_OFF_CTX + sizeof(HotswapCtx) <= PROTOCORE_HOTSWAP_BORROW,
               "PROTOCORE_HOTSWAP_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(HOTSWAP_OFF_CTX % _Alignof(HotswapCtx) == 0,
               "HOTSWAP_OFF_CTX is not a multiple of alignof(HotswapCtx) - HOTSWAP_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -298,7 +303,7 @@ void protocore_hotswap_io(uint8_t *work)
     {
         return;
     }
-    // Just faulted: drop the mount now rather than at the next poll, so nothing else can write
+    // Just faulted: drop the mount now and not at the next poll. Thus nothing else can write
     // through a handle to a card that is no longer there.
     if (HOTSWAP_CTX(work)->unmount)
     {
@@ -359,12 +364,12 @@ void protocore_hotswap_json(uint8_t *work)
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "}");
     int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
     // `n < 0` has no true branch to reach: the format is a fixed literal with no encoding-dependent
-    // conversion and cap == 0 was rejected above, so snprintf can only ever report truncation here.
+    // conversion and cap == 0 was rejected above. Thus snprintf can only ever report truncation here.
     if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .cap = cap, .at = sb_out))
     {
         out[0] = '\0';
         HotswapV.n = 0;
-        return; // fail closed rather than emit a truncated object
+        return; // fail closed and not emit a truncated object
     }
     HotswapV.n = (size_t)n;
 }

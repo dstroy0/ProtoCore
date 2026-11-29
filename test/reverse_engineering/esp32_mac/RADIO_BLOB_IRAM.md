@@ -1,9 +1,9 @@
 # Radio blob functions that must live in IRAM
 
 A function reached from an interrupt cannot live in flash: the cache is disabled during a
-flash write and while the SPI flash is otherwise busy, so a flash-resident handler faults
+flash write and while the SPI flash is otherwise busy. Thus a flash-resident handler faults
 there. The blobs place every such routine in an IRAM section, which is what the `ram_`
-prefix marks and why the PHY dispatch table points into IRAM rather than flash.
+prefix marks and why the PHY dispatch table points into IRAM and not flash.
 
 This is a constraint on a replacement, not a detail of theirs. A function listed here has
 to be IRAM-resident in our driver too, or it fails only while flash is busy, which is the

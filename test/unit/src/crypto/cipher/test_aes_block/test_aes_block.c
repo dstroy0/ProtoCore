@@ -4,7 +4,7 @@
 // Host tests for the software AES block (crypto/cipher/aes_block.h).
 //
 // This is the primitive every software AES mode in the library sits on - CTR, GCM's GCTR, CCM's
-// CBC-MAC, CMAC's subkeys - so it is pinned to the published numbers rather than to a round trip:
+// CBC-MAC, CMAC's subkeys - so it is pinned to the published numbers and not to a round trip:
 // FIPS 197 Appendix C gives one plaintext block and its ciphertext at each key length, which fixes
 // the key schedule and all ten/twelve/fourteen rounds at once.
 //
@@ -12,7 +12,7 @@
 // a schedule that is wrong only in a late round key still produces a correct-looking first round.
 
 #include "crypto/cipher/aes_block/aes_block.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -97,12 +97,12 @@ void test_in_and_out_may_alias(void)
     uint32_t rk[44];
     uint8_t buf[16];
     expand(KEY, 4, rk);
-    memcpy(buf, PT, 16);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (PT), .bytes = (16));
     encrypt(rk, 10, buf, buf);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 16);
 }
 
-// The schedule is a pure function of the key, so expanding twice gives the same words, and a
+// The schedule is a pure function of the key. Thus expanding twice gives the same words, and a
 // different key gives different ones.
 void test_schedule_is_a_function_of_the_key(void)
 {
@@ -115,7 +115,7 @@ void test_schedule_is_a_function_of_the_key(void)
     expand(K1, 4, b);
     expand(K2, 4, c);
     TEST_ASSERT_EQUAL_HEX32_ARRAY(a, b, 44);
-    TEST_ASSERT_TRUE(memcmp(a, c, sizeof(a)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (c), .bytes = (sizeof(a)))) != 0);
 }
 
 // The inlines the AES modes call directly and the namespace entries must be the same functions.
@@ -135,12 +135,12 @@ void test_inline_and_namespace_agree(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(via_inline, via_ns, 16);
 }
 
-// A null operand is refused rather than dereferenced.
+// A null operand is refused and not dereferenced.
 void test_null_operands_are_refused(void)
 {
     uint32_t rk[44];
     uint8_t out[16];
-    memset(out, 0x5A, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0x5A), .bytes = (sizeof(out)));
 
     embed_bool aes_block_ok = AesBlock.key_expand(g_ws, NULL, 4, rk);
     TEST_ASSERT_FALSE(aes_block_ok);

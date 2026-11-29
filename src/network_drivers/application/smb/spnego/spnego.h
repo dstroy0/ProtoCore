@@ -24,19 +24,18 @@ EMBED_BEGIN_DECLS
  *
  * Pure DER, zero heap, definite-length only. The NTLM tokens come from ntlmssp.h.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_SPNEGO_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*wrap_negotiate)(const uint8_t *, const uint8_t *, size_t, uint8_t *, size_t);
@@ -48,7 +47,7 @@ PROTOCORE_NS_LAYOUT(SpnegoNs, wrap_negotiate, parse_response, wrap_authenticate)
 /**
  * @brief Wrap an NTLMSSP NEGOTIATE token in a SPNEGO GSS-API InitialContextToken (the first
  *        SESSION_SETUP security buffer).
- * @param work PROTOCORE_SPNEGO_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SPNEGO_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param ntlm Ntlm
  * @param protocore_ntlm_len Protocore ntlm len
  * @param out Out
@@ -59,7 +58,7 @@ size_t protocore_spnego_wrap_negotiate(const uint8_t *work, const uint8_t *ntlm,
                                        uint8_t *out, size_t cap);
 /**
  * @brief Extract the responseToken (the NTLMSSP CHALLENGE) from a server NegTokenResp.
- * @param work PROTOCORE_SPNEGO_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SPNEGO_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param blob Blob
  * @param len Len
  * @param protocore_resp_token receives a pointer INTO blob; protocore_resp_len its length
@@ -71,7 +70,7 @@ embed_bool protocore_spnego_parse_response(const uint8_t *work, const uint8_t *b
 /**
  * @brief Wrap an NTLMSSP AUTHENTICATE token in a SPNEGO NegTokenResp (the second SESSION_SETUP
  *        security buffer).
- * @param work PROTOCORE_SPNEGO_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SPNEGO_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param ntlm Ntlm
  * @param protocore_ntlm_len Protocore ntlm len
  * @param out Out

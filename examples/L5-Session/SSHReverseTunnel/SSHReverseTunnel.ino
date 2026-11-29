@@ -20,7 +20,7 @@
  * in the caller's task and peaks at ~10.5 KB (classical) or ~16 KB (hybrid).
  * loop()'s default 8 KB is NOT enough - create a dedicated >= 20 KB task and call
  * begin()+poll() from it (begin() also claims a private scratch arena for that
- * task, so poll() must run in the same task).
+ * task. Thus poll() must run in the same task).
  *
  * Provision once: build, open the serial monitor, copy the printed
  * "ssh-ed25519 ..." public key into the relay's ~/.ssh/authorized_keys, and set
@@ -29,6 +29,7 @@
  */
 
 #include "protocore.h"
+#include "network_drivers/application/dns/dns_resolver/dns_resolver.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/ssh/app/client/client.h"
 #include "network_drivers/presentation/ssh/client/client.h"
@@ -59,11 +60,30 @@ static void root(uint8_t slot, HttpReq *req)
     send_text(slot, 200, PROTOCORE_MIME_TEXT_PLAIN, "hello from the device behind NAT, over the reverse SSH tunnel\n");
 }
 
+// The SSH client dials an address. Thus the name of the relay resolves first. Zero is a name that did not resolve.
+static uint32_t relay_ipv4(void)
+{
+    for (;;)
+    {
+        ResolverV.query.host = RELAY_HOST;
+        Resolver.resolve(protocore_dns_resolver_span());
+        if (ResolverV.state == PROTOCORE_DNS_READY)
+        {
+            return ResolverV.u32;
+        }
+        if (ResolverV.state == PROTOCORE_DNS_FAILED)
+        {
+            return 0;
+        }
+        delay(5);
+    }
+}
+
 // Dedicated task: enough stack for the KEX, and the same task owns begin()+poll().
 static void tunnel_task(void *)
 {
     protocore_ssh_client_cfg cfg = {};
-    cfg.host = RELAY_HOST;
+    cfg.ipv4 = relay_ipv4();
     cfg.port = 22;
     cfg.user = RELAY_USER;
     cfg.auth_seed = AUTH_SEED;
@@ -81,6 +101,7 @@ static void tunnel_task(void *)
         if (SshAppClientV.state == PROTOCORE_SSH_CLIENT_FAILED)
         {
             delay(5000);
+            cfg.ipv4 = relay_ipv4(); // the address of the relay can change while it is down
             SshClient.cfg = &cfg;
             SshClient.begin(protocore_ssh_client_span());
         }

@@ -14,7 +14,7 @@
  *
  * Overflow is tracked, not crashed on: writes past the buffer set the span's overflow
  * flag and stop, while the span's pos keeps counting the bytes the full payload
- * would need, so a caller can size the buffer and check spat.ok().
+ * would need. Thus a caller can size the buffer and check spat.ok().
  *
  * The decoder is a cursor: MsgPack.peek() reports the next object's type and the
  * MsgPack.get_* calls consume it (strings and binary point into the source buffer,

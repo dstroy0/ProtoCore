@@ -49,7 +49,7 @@ EMBED_BEGIN_DECLS
  */
 #define IDEMIP_IP4_IHL_MIN 5u
 
-/** @brief IHL is 4 bits, so the header cannot exceed 15 words. */
+/** @brief IHL is 4 bits. Thus the header cannot exceed 15 words. */
 #define IDEMIP_IP4_IHL_MAX 15u
 
 /** @brief Header bytes for an IHL of @p ihl words. */
@@ -60,7 +60,7 @@ EMBED_BEGIN_DECLS
 // ---------------------------------------------------------------------------
 // RFC 791 sec 3.1: "Bit 0: reserved, must be zero. Bit 1: (DF) 0 = May Fragment, 1 = Don't
 // Fragment. Bit 2: (MF) 0 = Last Fragment, 1 = More Fragments." The three sit above a 13-bit
-// fragment offset in one 16-bit field, so both come out of a single read.
+// fragment offset in one 16-bit field. Thus both come out of a single read.
 
 #define IDEMIP_IP4_FLAG_RESERVED (1u << 15) ///< must be zero
 #define IDEMIP_IP4_FLAG_DF (1u << 14)       ///< don't fragment
@@ -68,7 +68,7 @@ EMBED_BEGIN_DECLS
 #define IDEMIP_IP4_FRAG_OFF_MASK 0x1FFFu    ///< the 13-bit fragment offset
 
 /**
- * @brief RFC 791 sec 3.1: the fragment offset "is measured in units of 8 octets (64 bits)", so the
+ * @brief RFC 791 sec 3.1: the fragment offset "is measured in units of 8 octets (64 bits)". Thus the
  * field counts eight-byte units and the byte position is the field shifted up by three.
  */
 #define IDEMIP_IP4_FRAG_UNIT 8u
@@ -85,7 +85,7 @@ EMBED_BEGIN_DECLS
 // Accessors: every multi-byte field is assembled from its bytes
 // ---------------------------------------------------------------------------
 // The source and destination addresses sit at 12 and 16 of a header that itself starts 14 bytes
-// into an Ethernet frame, so neither is aligned for a 32-bit read in the frame it arrived in.
+// into an Ethernet frame. Thus neither is aligned for a 32-bit read in the frame it arrived in.
 
 /** @brief Version, the high nibble of the first octet. */
 EMBED_INLINE uint8_t idemip_ip4_version(const uint8_t *h)

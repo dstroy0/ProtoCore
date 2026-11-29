@@ -12,14 +12,13 @@ EMBED_BEGIN_DECLS
  * @file comp.h
  * @brief RFC 4253 sec 6.2 compression: the negotiated stream, both directions.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
 // PROTOCORE_COMP_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Negotiated compression algorithm, held per direction. */
 EMBED_ENUM_BYTE(SshCompAlg,
@@ -28,7 +27,7 @@ EMBED_ENUM_BYTE(SshCompAlg,
                 SSH_COMP_ZLIB_DELAYED = 2 ///< "zlib@openssh.com" - starts after SSH_MSG_USERAUTH_SUCCESS
 );
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*reset)(uint8_t *, uint8_t);
@@ -45,39 +44,39 @@ PROTOCORE_NS_LAYOUT(CompNs, reset, set_s2c, on_newkeys, on_auth_success, s2c_act
 
 /**
  * @brief Reset compression state for slot i (fresh connection). Does NOT run .
- * @param work PROTOCORE_COMP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  */
 void protocore_comp_reset(uint8_t *work, uint8_t i);
 /**
  * @brief Record the s2c algorithm negotiated in KEXINIT (::SshCompAlg).
- * @param work PROTOCORE_COMP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @param alg Alg
  */
 void protocore_comp_set_s2c(uint8_t *work, uint8_t i, SshCompAlg alg);
 /**
  * @brief NEWKEYS completed: start the stream now if `zlib` was negotiated .
- * @param work PROTOCORE_COMP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  */
 void protocore_comp_on_newkeys(uint8_t *work, uint8_t i);
 /**
  * @brief SSH_MSG_USERAUTH_SUCCESS sent: start the stream if .
- * @param work PROTOCORE_COMP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  */
 void protocore_comp_on_auth_success(uint8_t *work, uint8_t i);
 /**
  * @brief True once the s2c stream is active and outbound payloads must be .
- * @param work PROTOCORE_COMP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_comp_s2c_active(uint8_t *work, uint8_t i);
 /**
  * @brief Compress one outbound payload, continuing the session's zlib stream.
- * @param work PROTOCORE_COMP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @param src Src
  * @param src_len Src len
@@ -90,21 +89,21 @@ int protocore_comp_s2c(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_
                        size_t *out_len);
 /**
  * @brief Record the client-to-server algorithm negotiated in KEXINIT .
- * @param work PROTOCORE_COMP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @param alg Alg
  */
 void protocore_comp_set_c2s(uint8_t *work, uint8_t i, SshCompAlg alg);
 /**
  * @brief True once the c2s stream is active and inbound payloads must be .
- * @param work PROTOCORE_COMP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_comp_c2s_active(uint8_t *work, uint8_t i);
 /**
  * @brief Decompress one inbound payload, continuing the session's .
- * @param work PROTOCORE_COMP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @param src Src
  * @param src_len Src len
@@ -119,11 +118,10 @@ int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_
 /**
  * @brief The bytes every entry here runs out of: one compressor per SSH connection.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where that
- * borrow comes from. The transport and the server both drive the same connection's streams, so the
- * bytes belong to this module rather than to either caller. Taken once from the end of the plaintext
- * pool, which no mark and no release walks, because a zlib@openssh.com stream takes its window over
- * from one packet to the next.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * The transport and the server both drive the same connection's streams. Thus the bytes belong to this module and not
+ * to either caller. Taken once from the end of the plaintext pool, which no mark and no release walks, because a
+ * zlib@openssh.com stream takes its window over from one packet to the next.
  *
  * @return the span.
  */

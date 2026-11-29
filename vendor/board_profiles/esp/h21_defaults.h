@@ -7,7 +7,7 @@
  *
  * PREVIEW: the target exists in ESP-IDF `master` but not a stable release yet - re-verify at
  * release. An ultra-low-power BLE / 802.15.4 part with an integrated DC-DC; no Wi-Fi. 320 KB SRAM,
- * single core, so it stays at the conservative floor. Full crypto HW: AES, SHA, RSA/MPI, ECC,
+ * single core. Thus it stays at the conservative floor. Full crypto HW: AES, SHA, RSA/MPI, ECC,
  * ECDSA, HMAC, DS. No PSRAM. classic_defaults.h is the sizing floor; every macro is `#ifndef`-guarded.
  */
 

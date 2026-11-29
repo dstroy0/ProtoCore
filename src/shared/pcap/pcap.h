@@ -83,15 +83,15 @@ typedef struct
     void (*const record_header)(const uint8_t *work);
 } PcapNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in PcapV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in PcapV, or a region of the borrow at a fixed offset.
 void protocore_pcap_global_header(const uint8_t *work);
 void protocore_pcap_record_header(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Pcap.global_header(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Pcap.global_header(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const PcapNs Pcap __attribute__((unused)) = {
     .global_header = protocore_pcap_global_header,
     .record_header = protocore_pcap_record_header,

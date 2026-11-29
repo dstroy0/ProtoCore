@@ -53,7 +53,7 @@ parts = ["""// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <d
 // reports for them. Regenerate with tools/dev_env/gen_x509_fixture.sh.
 //
 // A parser tested only against bytes its own author assembled proves the author's idea of DER
-// twice. These come from an independent encoder, so a field read wrong here is a disagreement with
+// twice. These come from an independent encoder. Thus a field read wrong here is a disagreement with
 // the implementation the rest of the world uses.
 
 #ifndef PROTOCORE_TEST_X509_FIXTURE_H
@@ -81,7 +81,7 @@ for stem, label in [
     )
 
 # The Ed25519 leaf's private seed. RFC 5958 wraps it as an OCTET STRING inside the PKCS#8
-# privateKey OCTET STRING, and RFC 8032 sec 5.1.5 makes the seed 32 octets, so it is the tail.
+# privateKey OCTET STRING, and RFC 8032 sec 5.1.5 makes the seed 32 octets. Thus it is the tail.
 seed = io.open(os.path.join(SRC, "ed25519_key.der"), "rb").read()[-32:]
 parts.append(
     "\n// The private seed of the Ed25519 leaf above, so a suite can sign as that certificate.\n"

@@ -27,6 +27,7 @@
 #include "protocore.h" // library entry header (also sets the src/ include root)
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "services/instrumentation/vxi11/vxi11.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -95,11 +96,19 @@ static size_t rpc_call(int cid, size_t req_len)
 static void run_session(const char *host)
 {
     // 1) Ask the portmapper (TCP 111) for the DEVICE_CORE port.
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = PROTOCORE_RPC_PMAP_PORT;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    int pmap_cid = TcpClientV.i32;
+    DialV.dial.host = host;
+    DialV.dial.port = PROTOCORE_RPC_PMAP_PORT;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    int pmap_cid = DialV.i32;
     if (pmap_cid < 0)
     {
         Serial.println("[vxi11] portmap connect failed");
@@ -120,11 +129,19 @@ static void run_session(const char *host)
     Serial.printf("[vxi11] DEVICE_CORE port = %u\n", core_port);
 
     // 2) Open the core channel and create a link to "inst0".
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = (uint16_t)core_port;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    int core_cid = TcpClientV.i32;
+    DialV.dial.host = host;
+    DialV.dial.port = (uint16_t)core_port;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    int core_cid = DialV.i32;
     if (core_cid < 0)
     {
         Serial.println("[vxi11] core connect failed");

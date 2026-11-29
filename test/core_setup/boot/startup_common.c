@@ -5,7 +5,7 @@
  * @file startup_common.c
  * @brief The reset path once a stack pointer exists, shared by every architecture.
  *
- * Both linker scripts export the same seven addresses, so the step that turns them into regions and
+ * Both linker scripts export the same seven addresses. Thus the step that turns them into regions and
  * runs the loops is written once. What differs per architecture is only how sp came to be set:
  * cortex-M has the hardware read it out of the vector table, riscv32 loads it in its entry stub.
  * Both arrive here.
@@ -33,7 +33,7 @@ extern int main(void);
  * @brief Bring-up that has to happen before .data can be copied: flash timing, PLL, external RAM.
  *
  * Runs on a zeroed-nothing machine - .data holds image values, .bss holds whatever reset left - so
- * it may not read a static. Weak and empty, so a board file overrides it by defining the name.
+ * it may not read a static. Weak and empty. Thus a board file overrides it by defining the name.
  */
 __attribute__((weak)) void protocore_platform_early_init(void)
 {
@@ -42,7 +42,7 @@ __attribute__((weak)) void protocore_platform_early_init(void)
 /**
  * @brief Peripheral setup: clocks handed out, pins muxed, buses opened.
  *
- * Runs after .data and .bss are good, so statics are readable and a driver may keep state.
+ * Runs after .data and .bss are good. Thus statics are readable and a driver may keep state.
  */
 __attribute__((weak)) void protocore_platform_periph_init(void)
 {

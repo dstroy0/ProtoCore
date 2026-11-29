@@ -3,18 +3,17 @@
 //
 // Host tests for the OCIT-Outstations message codec (services/transportation/ocit/ocit.h).
 //
-// The OCIT-O specification is published by the OCA and is not obtainable here, so nothing below is
+// The OCIT-O specification is published by the OCA and is not obtainable here. Thus nothing below is
 // asserted against a spec number. These are PROPERTIES of the message the module documents:
 // [message-type:1][object-type:2][instance:2][data-type:1][value...], with the two 16-bit address
 // fields big-endian.
 //
 // test_message_layout_is_big_endian is the load-bearing one. An object address split across two
 // octets is the only place a byte order can be silently wrong, and 0x1234 / 0x00FF are chosen so a
-// swapped pair reads as a different, valid-looking object rather than as a parse error - which is
+// swapped pair reads as a different, valid-looking object and not as a parse error - which is
 // exactly the failure a round-trip test alone would not catch.
 
 #include "services/transportation/ocit/ocit.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -25,7 +24,7 @@ void tearDown(void)
 {
 }
 
-// object-type 0x1234 and instance 0x00FF: neither is a palindrome, so a swapped octet pair shows.
+// object-type 0x1234 and instance 0x00FF: neither is a palindrome. Thus a swapped octet pair shows.
 void test_message_layout_is_big_endian(void)
 {
     static const uint8_t VAL[2] = {0xAB, 0xCD};
@@ -74,7 +73,7 @@ void test_build_parse_round_trip(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(VAL, m.value, sizeof(VAL));
 }
 
-// A GET carries no value, so the message is the bare six-octet header and there is no value pointer.
+// A GET carries no value. Thus the message is the bare six-octet header and there is no value pointer.
 void test_get_carries_no_value(void)
 {
     uint8_t out[16];

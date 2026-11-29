@@ -1,6 +1,6 @@
 // IPv6 - serve over IPv6 (dual-stack), alongside IPv4.
 //
-// The TCP and UDP listeners already bind IPADDR_TYPE_ANY, so the moment the interface has an
+// The TCP and UDP listeners already bind IPADDR_TYPE_ANY. Thus the moment the interface has an
 // IPv6 address the server answers over v6 with no extra work. PROTOCORE_ENABLE_IPV6 turns IPv6 on
 // for the Wi-Fi netif (Physical.ip6->init() -> SLAAC: a link-local address, plus a global one
 // if the network advertises a prefix). The protocore_ip address core
@@ -8,9 +8,13 @@
 // families - used here to print and report the acquired address.
 //
 // Build flag (whole build, not just this sketch):
+//
+// ```
 //   PROTOCORE_ENABLE_IPV6=1
+// ```
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "shared/ip/ip.h"
 #include "network_drivers/physical/physical/physical.h"
 
@@ -53,11 +57,11 @@ void handle_root(uint8_t slot_id, HttpReq *)
         IpV.args.cap = sizeof(addr);
         Ip.format(ip_work);
         Ip.classify(ip_work);
-        snprintf(buf, sizeof(buf), "Served over IPv6. My global address is [%s] (%s).", addr, scope_name(IpV.scope));
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Served over IPv6. My global address is [") - 1u), "Served over IPv6. My global address is ["}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("] (") - 1u), "] ("}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(").") - 1u), ")."}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(addr)), MMGR_VSTR((const char *)(scope_name(IpV.scope)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 2u); }());
     }
     else
     {
-        snprintf(buf, sizeof(buf), "Served over IPv4 (no global IPv6 address yet).");
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Served over IPv4 (no global IPv6 address yet).") - 1u), "Served over IPv4 (no global IPv6 address yet)."}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
     }
     send_text(slot_id, 200, "text/plain", buf);
 }

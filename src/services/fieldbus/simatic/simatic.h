@@ -39,9 +39,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_SIMATIC_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_SIMATIC_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its arena. A
+// caller takes them once, and passes the pointer to every call. This module alone sets their layout, and this
+// file never names it.
 
 // 3964R control characters (wire bytes).
 #define SIMATIC_STX 0x02
@@ -250,7 +250,7 @@ typedef struct
  *   Simatic.bcc_3964r_args.data = ...;
  *   Simatic.bcc_3964r_args.len = ...;
  *   Simatic.bcc_3964r(work);
- *   // Simatic.value is what the call reports
+ *   // Result: Simatic.value
  * @endcode
  *
  * @var SimaticVars::bcc_3964r_args
@@ -312,8 +312,8 @@ typedef struct
  * @var SimaticNs::parse_reaction_rk512
  *                                       parse a reaction telegram: the status word, and (for a FETCH ...
  *
- * @c work is PROTOCORE_SIMATIC_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_SIMATIC_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
+ * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  */
 typedef struct
 {
@@ -356,8 +356,8 @@ typedef struct
     void (*const parse_reaction_rk512)(const uint8_t *work);
 } SimaticNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SimaticV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SimaticV, or a region of the borrow at a fixed offset.
 void protocore_simatic_bcc_3964r(const uint8_t *work);
 void protocore_simatic_build_block_3964r(const uint8_t *work);
 void protocore_simatic_parse_block_3964r(uint8_t *work);
@@ -372,10 +372,10 @@ void protocore_simatic_build_reaction_rk512(const uint8_t *work);
 void protocore_simatic_parse_header_rk512(const uint8_t *work);
 void protocore_simatic_parse_reaction_rk512(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Simatic.bcc_3964r(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Simatic.bcc_3964r(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SimaticNs Simatic __attribute__((unused)) = {
     .bcc_3964r = protocore_simatic_bcc_3964r,
     .build_block_3964r = protocore_simatic_build_block_3964r,
@@ -395,9 +395,9 @@ static const SimaticNs Simatic __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_SIMATIC_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

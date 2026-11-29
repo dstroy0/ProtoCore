@@ -7,7 +7,7 @@ Role: the *device is the server*. The device answers A/IN queries for its built-
 build/send real DNS queries and parse the replies, then asserts the server semantics:
 
   1. A/IN query for a configured name -> NOERROR + an A record with the expected address, AA (authoritative)
-  2. a name NOT in the table -> NXDOMAIN (proving it is authoritative-only, not an open resolver)
+  2. a name NOT in the table -> NXDOMAIN (thus the server is authoritative only and not an open resolver)
 
 The rig seeds rig.lan/printer.lan/gateway.lan; dnspython validates the wire format on the way in and out.
 """

@@ -4,15 +4,16 @@
 
 ## What this example teaches
 
-A server's **host key** is what proves to a client that it is really talking to
-this device: the server signs the key exchange with it, and the client checks
-that signature against the key it trusts (its `known_hosts`). This example shows
-the two ways to give the server a host key, both starting from a key pair you
-generate on your workstation - never a key committed in the repo.
+The **host key** of a server proves to a client that it really talks to this device. The server signs
+the key exchange with it. The client checks that signature against its trusted key (its
+`known_hosts`).
+
+This example shows the two ways to give the server a host key. Each starts from a key pair that you make
+on your workstation, and never from a key in the repository.
 
 ### Step 1 - generate a key pair
 
-Use the bundled generator (needs `openssl` and `ssh-keygen`):
+Use the key generator of the repository (it needs `openssl` and `ssh-keygen`):
 
 ```sh
 # Ed25519 (for the compile-time path) - writes a C header you embed:
@@ -23,32 +24,32 @@ python3 tools/crypto/gen_ssh_host_key.py --type ed25519 \
 python3 tools/crypto/gen_ssh_host_key.py --type rsa --out-dir ./keys
 ```
 
-Each run prints a `.pub` line. Trust it on your client:
+Each run writes a `.pub` line. Trust it on your client:
 
 ```sh
 echo "<board-ip> $(cat keys/ssh_host_key.pub)" >> ~/.ssh/known_hosts
 ```
 
-> The private key is **not** committed and never leaves your machine. Keep it
-> secret; anyone with it can impersonate your server.
+The private key is **not** in the repository, and never leaves your machine. Keep it secret. Each person
+with it can act as your server.
 
 ### Step 2 - choose how to install it (`HOST_KEY_PROVISION` in the sketch)
 
-**`1` - at compile time (default).** The 32-byte Ed25519 seed from `host_key.h`
-is compiled into the firmware and installed in one call:
+**`1` - at compile time (default).** The build puts the 32-byte Ed25519 seed from
+`host_key.h` into the firmware, and one call sets it:
 
 ```cpp
 #include "host_key.h"            // HOST_KEY_SEED[32], generated in step 1
 protocore_ssh_hostkey_ed25519_set(HOST_KEY_SEED);
 ```
 
-Simplest to get running; the key ships inside the image. Good for a fleet you
+This is the simplest way to start, and the key is in the image. It is good for a set of devices that you
 flash yourself.
 
-**`2` - as a runtime service (NVS).** The RSA key lives in the device's NVS
-(namespace `ssh_host_key`, key `priv_der`). Write it **once**, then every boot
-just loads its public half - the private key is read per-signature into a stack
-buffer and wiped, so it is never held in RAM:
+**`2` - as a runtime service (NVS).** The RSA key is in the NVS of the device
+(namespace `ssh_host_key`, key `priv_der`). Write it **once**. At each boot, the server reads the DER
+key from NVS into a borrow from the secure pool. The release sets that borrow to zero. The private
+exponent stays in the secure pool, and not in a static buffer:
 
 ```cpp
 // one-time, built with -DPROVISION_WRITE_ONCE and #include "host_key_der.h"
@@ -60,18 +61,18 @@ p.end();
 protocore_ssh_rsa_load_pubkey();           // loads only the public half
 ```
 
-This keeps the key out of the firmware image and lets you rotate it without a
-rebuild (a provisioning portal, a factory step, an OTA-delivered blob). See
+Thus the key is not in the firmware image, and you can change it with no new build. You can change it
+through a setup portal, a factory step, or a blob that OTA sends. See
 `docs/SSH.md` "Host key provisioning".
 
-> The sketch has an **inline public demo seed** so it builds out of the box. It
-> authenticates nothing. Generating a key in step 1 writes `host_key.h`, which the
-> sketch picks up automatically (`__has_include`) and uses instead - it is
-> git-ignored so your private key never lands in a commit.
+The sketch has an **inline public test seed**, and thus it builds with no setup. It gives no
+authentication. Step 1 makes a key and writes `host_key.h`. The sketch finds it by itself
+(`__has_include`), and uses it in place of the test seed. Git ignores `host_key.h`, and thus your private
+key never goes into a commit.
 
 ## Build and run
 
-`PROTOCORE_ENABLE_SSH` must reach the library build, so pass it as a build flag:
+`PROTOCORE_ENABLE_SSH` must reach the library build. Thus pass it as a build flag:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
@@ -79,11 +80,11 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/L5-Session/SSHHostKey/SSHHostKey.ino
 ```
 
-Then connect (the demo accepts password auth for `admin`):
+Then connect (the example accepts password auth for `admin`):
 
 ```sh
 ssh -p 22 admin@<ip>     # password: s3cret  (type; the server echoes it back)
 ```
 
-If your client warns about a changed host key, it is because you regenerated the
-key in step 1 - update the `known_hosts` line to the new `.pub`.
+When your client gives a warning about a changed host key, the cause is the new key of step 1. Change the
+`known_hosts` line to the new `.pub`.

@@ -9,10 +9,14 @@
 // hardware or transport to stub: the caching proxy/tier (RAM/SD storage, cache key, invalidation)
 // is a separate, out-of-scope piece. Only the standards-mechanics text codec is benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/httpcache -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
 
@@ -65,7 +69,7 @@ void dbench_run(void)
         volatile long lsink = 0;
         protocore_cache_control scratch;
 
-        // The operands do not vary across iterations, so each is staged once above its macro;
+        // The operands do not vary across iterations. Thus each is staged once above its macro;
         // only the call is inside the timed loop.
         HttpcacheV.control_build_args.buf = out;
         HttpcacheV.control_build_args.cap = sizeof(out);

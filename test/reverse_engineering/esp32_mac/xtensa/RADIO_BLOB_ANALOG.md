@@ -3,13 +3,13 @@
 The ESP32's RF synthesizer, PLL, crystal and bias blocks are not memory mapped. They sit
 behind an internal serial bus reached through two ROM routines, which `libphy` calls
 indirectly through the `g_phyFuns` function table. Every argument at those call sites is an
-immediate, so the full programming sequence is recoverable from the instruction stream.
+immediate. Thus the full programming sequence is recoverable from the instruction stream.
 
 Read out with `xtensa-esp32-elf-objdump -dr`; nothing here is decompiled. Regenerate with
 `python reverse_engineering/esp32_mac/xtensa/blob_analog.py .`.
 
 A slot is given by its byte offset into the table. The table is filled at runtime from ROM
-addresses, so no header names the slots: the offset and the argument count identify one.
+addresses. Thus no header names the slots: the offset and the argument count identify one.
 The four-argument shape matches the ROM's `(block, host_id, reg_add, data)`.
 
 Arguments are shown through the last one the call site sets. Slot 160 sets four,
@@ -21,7 +21,7 @@ matching `(block, host_id, reg_add, data)`; slot 168 sets six, matching the same
 ## The primitive
 
 `ram_chip_i2c_writeReg` and `ram_chip_i2c_readReg` are not in ROM: `libphy.a` defines them
-in its own `.iram1`, so the hardware sequence is readable. They appear as undefined only
+in its own `.iram1`. Thus the hardware sequence is readable. They appear as undefined only
 because sibling objects in the archive reference them.
 
 Reading `ram_chip_i2c_writeReg(block, host_id, reg_add, data)` out of the disassembly:
@@ -37,9 +37,9 @@ So the analog bus controller is at `0x3FF4E000` indexed by `host_id * 4`, with a
 register at `+0xC4`. That base is not one of the documented ESP32 peripherals. `memw`
 separates the read from the write-back, and the DPORT read path is mandatory there.
 
-The `g_phyFuns` slots below are still numbered rather than named: `esp32.rom.ld` places the
+The `g_phyFuns` slots below are still numbered and not named: `esp32.rom.ld` places the
 table at `g_phyFuns_instance = 0x3ffae0c4` in DRAM and it is filled at runtime by
-`phy_get_romfuncs` (`0x40004100`), so no static artifact carries the mapping. Reading it
+`phy_get_romfuncs` (`0x40004100`). Thus no static artifact carries the mapping. Reading it
 out of a live coredump and matching each pointer against the 1 601 `PROVIDE` addresses in
 `esp32.rom.ld` is what names them.
 

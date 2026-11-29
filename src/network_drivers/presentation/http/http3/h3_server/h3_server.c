@@ -76,7 +76,7 @@ static void request(const uint8_t *work)
     EMBED_CALL(proxim.read, ProximusCfg, .dst = r->method, .at = method, .size = mn);
     r->method[mn] = 0;
 
-    // Bounded by everything the request could occupy here, path and query together, rather than by
+    // Bounded by everything the request could occupy here, path and query together, and not by
     // the path field alone: a '?' past the path cap still names a query this slot has room for, and
     // capping the search at the path would drop it while keeping the truncated path.
     const char *q = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = path, .cap = sizeof(r->path) + sizeof(r->query),
@@ -151,7 +151,7 @@ static void request(const uint8_t *work)
     HttpParser.reset(protocore_http_parser_span(), &http_pool[slot]);
 }
 
-// The QUIC server's seam dictates these two shapes, so they carry their arguments onto the handle.
+// The QUIC server's seam dictates these two shapes. Thus they carry their arguments onto the handle.
 void protocore_h3_server_rng(uint8_t *out, size_t len)
 {
     H3Server.rng_args.out = out;
@@ -173,7 +173,7 @@ void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id
     request(h3_server_work);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 H3ServerNs H3Server = {.request = request, .rng = rng};
 
 EMBED_END_DECLS

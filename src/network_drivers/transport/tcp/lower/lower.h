@@ -11,7 +11,7 @@
  * Diffserv value as one the user supplies to the lower layer).
  *
  * The byte stream is the floor. Nothing below the platform's own TCP is modelled here. This module
- * is the one place that names it, so no other file in the layer holds a raw stack call.
+ * is the one place that names it. Thus no other file in the layer holds a raw stack call.
  *
  * **Why the ops are marshaled**
  * The raw stack API is not thread-safe: its callbacks run in the stack's own task, while this
@@ -60,8 +60,8 @@ static_assert(sizeof(protocore_tcp_op) == 1, "protocore_tcp_op must stay one byt
  * @brief The lower-level interface: what this endpoint can ask the module below it to do.
  *
  * A caller sets the op it wants and what it acts on, invokes it through ::TcpLower, and reads the
- * outcome off the same handle. The seam's own state - the stack thread it captured, the TTL it
- * stamps, and the call records - is internal and is not describable here.
+ * outcome off the same handle. The seam's own state - the TTL it stamps, and the call records - is
+ * internal and is not describable here.
  *
  * @var TcpLowerVars::op
  *                              which call into the lower module to make
@@ -91,7 +91,7 @@ typedef struct
     protocore_net_err result;
     embed_bool ok;
     /// Run the op set above, in the one context where it is safe. The outcome lands in @c result.
-    /// Drop the control block's back-reference, so a late callback finds a null arg.
+    /// Drop the control block's back-reference. Thus a late callback finds a null arg.
     /// Reset the control block (RFC 9293 sec 3.10.5): a hard close, no FIN.
     /// Install the TTL outbound segments carry; the candidate arrives in len, the verdict in @c ok.
     /// Stamp the control block above with the configured TTL.
@@ -110,18 +110,25 @@ typedef struct
     void (*const apply_ttl)(uint8_t *work);
 } TcpLowerNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in TcpLowerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in TcpLowerV, or a region of the borrow at a fixed offset.
 void protocore_tcp_lower_marshal(uint8_t *work);
 void protocore_tcp_lower_detach(uint8_t *work);
 void protocore_tcp_lower_abort(uint8_t *work);
 void protocore_tcp_lower_set_ttl(uint8_t *work);
 void protocore_tcp_lower_apply_ttl(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `TcpLower.marshal(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+/**
+ * @brief Stamp @p pcb with the configured TTL, from the stack task (RFC 9293 sec 3.9.2 MUST-49).
+ * @note The accept callback runs in the stack task while the worker fills TcpLowerV for its ops. Thus this call takes
+ *       the block as a parameter and writes no member of TcpLowerV.
+ */
+void protocore_tcp_lower_stamp_ttl(protocore_pcb *pcb);
+
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `TcpLower.marshal(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const TcpLowerNs TcpLower __attribute__((unused)) = {
     .marshal = protocore_tcp_lower_marshal,
     .detach = protocore_tcp_lower_detach,
@@ -133,9 +140,9 @@ static const TcpLowerNs TcpLower __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_TCP_LOWER_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

@@ -7,7 +7,7 @@
  *
  * A table of pointers and a count. The backend behind it is a separate module - the built-in one
  * is server/storage/mnt_ram, and a board layer supplies its own - because a backend is a
- * FOOTPRINT and this is a seam. The filesystem accessor calls active() on every operation, so
+ * FOOTPRINT and this is a seam. The filesystem accessor calls active() on every operation. Thus
  * the seam is unconditional and no feature flag decides whether it resolves.
  */
 
@@ -23,8 +23,8 @@ typedef struct
 static MntCtx s_hal;
 
 // A mount point: which backend serves a subtree, and which subtree. Both registrars that offer a
-// mount - static file serving and DAV - describe one with this pair, so the pair lives here with the
-// rest of mounting rather than being copied into each of their route entries.
+// mount - static file serving and DAV - describe one with this pair. Thus the pair lives here with the
+// rest of mounting and not being copied into each of their route entries.
 typedef struct
 {
     const protocore_mnt_backend *backend; ///< null is legal: the accessor uses whatever is mounted
@@ -73,7 +73,7 @@ void protocore_mnt_root_of(const uint8_t *work)
     (void)work;
     const uint8_t id = MntV.args.id;
 
-    // Empty rather than null, because every caller wants the subtree as a path piece to compare or
+    // Empty and not null, because every caller wants the subtree as a path piece to compare or
     // append: handing back null would put the same null test at each of them.
     if (id >= s_point.count || s_point.point[id].root == NULL)
     {
@@ -88,7 +88,7 @@ void protocore_mnt_reset(const uint8_t *work)
     (void)work;
 
     // The count is the table: a row above it is unreachable, and add() writes both fields before the
-    // count reaches it, so there is nothing to clear here.
+    // count reaches it. Thus there is nothing to clear here.
     s_point.count = 0;
 }
 

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # test_file_serving: test_file_serving.c.
-# Writes its own main(), so it takes no generated Unity runner.
+# Writes its own main(). Thus it takes no generated Unity runner.
 
 protocore_add_suite(unit/src/network_drivers/application/file_serving/test_file_serving
   OWN_MAIN

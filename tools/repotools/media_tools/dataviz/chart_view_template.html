@@ -432,7 +432,7 @@
                 .trim();
         }
 
-        // Series colors are spread around the hue circle rather than taken from a fixed list, so any
+        // Series colors are spread around the hue circle and not taken from a fixed list. Thus any
         // number of series stays distinguishable instead of repeating after the list runs out.
         var series = DATA.series.map(function (one, at) {
             return {
@@ -527,7 +527,7 @@
             return pad.top + ((high - here) / (high - low)) * at;
         }
 
-        /** Ticks on round numbers rather than on the data's own extremes, which is what makes a chart
+        /** Ticks on round numbers and not on the data's own extremes, which is what makes a chart
       readable at a glance instead of needing its labels parsed. */
         function ticks(low, high, want) {
             var raw = (high - low) / want;

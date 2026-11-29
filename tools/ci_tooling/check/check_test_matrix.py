@@ -11,10 +11,10 @@ Two ways the matrix rots while the tree moves:
 The second is the one with teeth. An env that extends a stack base interpolates the base's whole
 build_src_filter and then lists sources of its own, and the two overlap silently. A .c reaching one
 link line twice is every symbol in it defined twice, which the linker refuses. test/harness.py drops
-the repeat when it expands a filter, so the overlap is invisible from the test run and stays in the
+the repeat when it expands a filter. Thus the overlap is invisible from the test run and stays in the
 matrix as a statement that does nothing until something expands a filter without that step.
 
-Resolution is harness.py's own _resolve_src, so a filter cannot mean one thing here and another
+Resolution is harness.py's own _resolve_src. Thus a filter cannot mean one thing here and another
 thing to the build.
 
 Rule 1 is absolute: the tree satisfies it today and a new dead entry is a rename that missed a
@@ -93,7 +93,7 @@ def check():
                     dead.append((name, token))
 
         base = base_of(src)
-        # A `-<...>` entry re-bases what the interpolation carries, so overlap is not decidable here
+        # A `-<...>` entry re-bases what the interpolation carries. Thus overlap is not decidable here
         if not base or any(t.startswith("-<") for t in src):
             continue
         carried = set()

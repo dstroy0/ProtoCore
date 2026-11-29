@@ -6,14 +6,17 @@
 // pulling the 4 error flags out of the MSB register, scaling a 28-bit result to a sensor
 // frequency (data/2^28 * fref, a 64-bit multiply+shift), and building the single-channel (CH0)
 // continuous-conversion config sequence - all pure, no I2C. Worked example for
-// performance_benching/device/<service>/ peripheral drivers: this rig has no FDC2214 breakout attached, so
+// performance_benching/device/<service>/ peripheral drivers: this rig has no FDC2214 breakout attached. Thus
 // protocore_fdc2214_begin/read_ch0 (the I2C-over-Wire half, gated on `#if defined(ARDUINO)` inside
 // fdc2214.cpp) are out of scope everywhere - only the deterministic CPU-side codec is ever
 // benched, and since we never call those two functions, no hardware stub is needed to satisfy
 // the linker (contrast with services that reference an external stub function directly).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/fdc2214 -t upload --upload-port COM7
+// ```
 // then open the port to capture the repeating "DB ..." lines.
 #include "device_bench.h"
 #include "server/peripherals/fdc2214/fdc2214.h"
@@ -35,7 +38,7 @@ void dbench_run(void)
     static const uint16_t rcount = 0xFFFF;
     static const uint16_t settlecount = 0x0400;
     static uint8_t cfg[FDC2214_CONFIG_MAX];
-    // The bytes the module runs out of, taken once. Every entry below is called with it.
+    // The bytes of the module, taken once. Every entry below gets them.
     uint8_t *w = protocore_fdc2214_span();
 
     for (;;)
@@ -45,8 +48,8 @@ void dbench_run(void)
         volatile uint8_t sink8 = 0;
         volatile uint64_t sink64 = 0;
         volatile size_t sinksz = 0;
-        // The arguments are set outside the timed expression and the entry is called inside it, so
-        // what is timed is one call and not the staging that precedes it.
+        // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
+        // time of one call, and not of the work before it.
         Fdc2214V.data_args.msb_reg = msb_reg;
         Fdc2214V.data_args.lsb_reg = lsb_reg;
         DBENCH_OP("Fdc2214.data", 200000, (Fdc2214.data(w), sink32 += Fdc2214V.value));

@@ -1,8 +1,8 @@
 """Self-test for shapeaudit.py: the reader names constructs, and the checks answer about them.
 
-The load-bearing one is `selfcheck`. Every check reads the golden's own answer as its reference, so
-a check the golden fails is a check that marks all 400 modules divergent on a question the target of
-the conversion does not itself satisfy - and it fails silently, as a bigger number.
+The main one is `selfcheck`. Every check reads the own answer of the golden as its reference. A
+check that the golden fails marks all 400 modules divergent. The question is then one that the
+target of the conversion does not satisfy itself. It fails with no error, as a bigger number.
 """
 
 import io, os, re, sys
@@ -79,7 +79,7 @@ check("and not as a function", one(d, "prototype") == [])
 check("it is seen to cite the borrow", one(d, "static_assert")[0]["cites_borrow"] is True)
 print()
 
-print("local arrays: data only, so a flash string is not pulled into RAM")
+print("local arrays: data only; thus a flash string does not go into RAM")
 d = design(
     "static void f(void)\n{\n"
     "    uint8_t buf[64];\n"
@@ -150,7 +150,7 @@ t = S.traits(d, "source")
 check("a SIZE assert does not count as an alignment one", t["cast_regions_unaligned"] == ["F_CTX->FCtx@F_OFF_A"])
 print()
 
-print("the borrow tested for null is found wherever it is spelled")
+print("the null test of the borrow is found in each form")
 d = design(
     "static void f(uint8_t *restrict work)\n{\n"
     "    if (!work || !Ns.args.out)\n    {\n        return;\n    }\n"
@@ -165,13 +165,13 @@ d = design(
 t = S.traits(d, "source")
 found = " | ".join(x["text"] for x in d if x["kind"] == "null_borrow_test")
 check("the `if (!work || ...)` disjunct is found", "!work" in found)
-# euromap77 spelled it as an assignment, and an if-shaped search walked straight past it.
+# The test covers the assignment form, because a search for the if form walks past it.
 check("the `ok = work != NULL` assignment is found too", "work != NULL" in found)
 check("a struct member called work is NOT counted", "e->work" not in found)
 check("so the count is two, not three", t["null_borrow_tests"] == 2)
 print()
 
-print("a call does not spell the borrow as null")
+print("a call does not write the borrow as null")
 d = design(
     "static void f(uint8_t *restrict work)\n{\n"
     "    Der.read(work);\n"
@@ -184,7 +184,7 @@ d = design(
 t = S.traits(d, "source")
 # The other half of `no null-borrow test`: that one asks whether the CALLEE doubts the guarantee,
 # this one asks whether the CALLER keeps it. Sixty-two of the sixty-three in the tree reached
-# entries that discard the argument, so nothing crashed and nothing reported them.
+# entries that discard the argument. Thus nothing crashed and nothing reported them.
 check("a null borrow argument is found", t["null_borrow_args"] == 2)
 check("both spellings count", t["null_borrow_calls"] == ["Der.enter(NULL)", "Hpack.encode_header(nullptr)"])
 check("a real borrow is not one", "Der.read(work)" not in " ".join(t["null_borrow_calls"]))
@@ -204,15 +204,15 @@ def deep(inject):
 
 
 check("the golden reaches nothing at depth two", deep("")["deep_ns_accesses"] == 0)
-# `<X>V.<entry>_args.<operand>` IS the one hop. If this counted, every converted module would
-# answer no to the question and the check would say nothing about anything.
+# `<X>V.<entry>_args.<operand>` IS the single hop. If this counts, every converted module answers
+# no to the question, and the result of the check has no value.
 check(
     "an operand read is not a detour",
     deep("static void probe(void) { Sha256V.update_args.len = 1; }")["deep_ns_accesses"] == 0,
 )
-# A REAL pair: session.h declares `WorkerNs *workers;` in SessionVars. The pair has to be real,
-# because whether the hop lands in another module's table is read from that declaration and not
-# from the shape of the expression - which is the whole point of the check.
+# A REAL pair: session.h declares `WorkerNs *workers;` in SessionVars. The pair must be real. The
+# check reads from that declaration if the hop goes into the table of another module. It does not
+# read it from the shape of the expression. That is the purpose of the check.
 check("the index knows a namespace pointer when it sees one", ("SessionV", "workers") in S.ns_pointer_members())
 t = deep("static void probe(void) { SessionV.workers->pump = 1; }")
 check("reaching another namespace through one is a reach", t["deep_ns_accesses"] == 1)
@@ -248,10 +248,9 @@ check(
     "an unbound entry is named, not zero-filled quietly",
     S.traits(design(dropped, ".h"), "header")["unbound_entries"] == [victim],
 )
-# POSITIONAL. mmgr writes all five of its tables `{fn, fn, fn}` - no `.name =` anywhere - and
-# reading only designated initializers said every entry in them was unbound, which is backwards:
-# they are bound, in order. Five modules were reported for a shape that is simply the other legal
-# spelling.
+# POSITIONAL. mmgr writes all five of its tables as `{fn, fn, fn}`, with no `.name =`. A read of
+# only designated initializers says that every entry in them has no binding. That is wrong,
+# because they are bound in order. The positional form is the other legal form.
 POSITIONAL = """#ifndef P_H
 #define P_H
 #if PROTOCORE_ENABLE_P
@@ -281,10 +280,10 @@ check("but the namespace question still applies", na["namespace"] is True)
 print()
 
 print("the gate is the conditional that wraps the body, not the first one in the file")
-# Reading the first `#if PROTOCORE_ENABLE_*` as the gate is how protocol.h lost its types. Its
-# first one is around a single struct in the middle of the header, and the shape pass - handed that
-# as the gate - hoisted it to the top with the includes underneath, so ConnState and TcpEvt existed
-# only when observability was on. The build named the types, not the gate.
+# The first `#if PROTOCORE_ENABLE_*` is not always the gate. In protocol.h, the first one is around a
+# single struct in the middle of the header. A shape pass that takes it as the gate moves it to the
+# top, with the includes under it. ConnState and TcpEvt then exist only with observability on. The
+# build names the types, and not the gate.
 WRAPPED = """#ifndef P_H
 #define P_H
 #include "protocore_config.h"
@@ -319,31 +318,31 @@ check(
     )
     == "PROTOCORE_ENABLE_SHA256",
 )
-# A source has no include guard, so the body ends at EOF.
+# A source has no include guard. Thus the body ends at EOF.
 check(
     "a source's gate closes at the end of the file",
     S.module_gate('#include "protocore_config.h"\n#if PROTOCORE_ENABLE_P\nvoid f(void) {}\n#endif\n')
     == "PROTOCORE_ENABLE_P",
 )
-# ENABLE is the only family that gates a module, and HAS is a capability arm inside one - a
-# question about the board rather than about the module.
+# ENABLE is the only family that gates a module. HAS is a capability arm inside one, a question
+# about the board, and not about the module.
 #
-# NEED_ was a second gate family, an OR over the callers that wanted a module compiled, and it is
-# gone. gen_modules.py reads a module's gate off its own source and matches PROTOCORE_ENABLE_\w+
-# only, so a module gated on NEED_ had no gate CMake could see and was compiled into every target.
-# A NEED_ spelling now names an undefined macro, which evaluates to 0 and empties the file, so
-# taking one for a gate would read a mistake as a design.
+# NEED_ is not a gate family. gen_modules.py reads the gate of a module from its own source, and
+# matches only PROTOCORE_ENABLE_\w+. Thus CMake cannot see a NEED_ gate, and the module goes into
+# every target. A NEED_ name is an undefined macro, which evaluates to 0, and empties the file.
+# Thus a check that takes one as a gate reads a mistake as a design.
 check("NEED does not gate a module", S.module_gate(WRAPPED.replace("ENABLE_P", "NEED_P")) == "")
 check(
     "HAS does not, even wrapping the body",
     S.module_gate(WRAPPED.replace("#if PROTOCORE_ENABLE_P", "#if PROTOCORE_HAS_BUS")) == "",
 )
 check("a file with no conditional at all has no gate", S.module_gate("void f(void) {}\n") == "")
-# ONE rule, not two. traits() used to find the gate again on its own - "the first cond_open whose
-# expr contains ENABLE_" - which disagreed with module_gate in both directions: it took an inner
-# ENABLE arm for a gate, and it did not recognise `#if PROTOCORE_NEED_MODBUS` as one at all. So
-# eight modules read as ungated, which made `guarded` report them AND made includes_above_gate the
-# whole file, so `includes placed` and `functions placed` reported them too.
+# ONE rule, and not two. traits() must use module_gate, and must not find the gate again on its
+# own. A second rule ("the first cond_open whose expr contains ENABLE_") disagrees with
+# module_gate in both directions. It takes an inner ENABLE arm as a gate. It does not see
+# `#if PROTOCORE_NEED_MODBUS` as a gate. Then modules read as ungated, `guarded` reports them,
+# and includes_above_gate is the whole file. `includes placed` and `functions placed` then also
+# report them.
 d = design(WRAPPED, ".h")
 check("the reader marks the gate, and traits reads that mark", sum(1 for e in d if e.get("is_gate")) == 1)
 check(
@@ -355,10 +354,9 @@ check("and traits agrees it has no gate", S.traits(design(UNGATED, ".h"), "heade
 print()
 
 print("a check compares the golden's SHAPE, not its SIZE")
-# The golden has four entries. Three checks compared a module's count to that four, so a module
-# with twelve entries - the same design, a bigger module - answered no. That reported 328 modules
-# for `no flat decls` and 334 for `functions placed`, and every one of them routed to a conversion
-# tool with nothing to convert. What is wrong is a declaration NO table binds, whatever the count.
+# The golden has four entries. A check must not compare the count of a module to that four. A
+# module with twelve entries has the same design, and is only a bigger module. The defect is a
+# declaration that NO table binds, for each count.
 SIX_H = """#ifndef P_H
 #define P_H
 #include "protocore_config.h"
@@ -421,16 +419,16 @@ check("and its definition is unplaced", ask(FUNCTIONS_PLACED, th, tc) is False)
 print()
 
 print("an accessor for the module's own borrow is not a flat declaration")
-# `uint8_t *protocore_<x>_span(void)` cannot be a table entry - an entry takes the borrow and
-# returns void, this returns the borrow and takes nothing - and 114 modules publish one so a caller
-# with no borrow of its own can still pass a real one. Reading them as flat sent 95 modules to
-# `convert gen`, which had nothing it could do with them.
+# `uint8_t *protocore_<x>_span(void)` cannot be a table entry. An entry takes the borrow and
+# returns void. This returns the borrow, and takes nothing. Many modules publish one, for a caller
+# with no own borrow. The check must not read them as flat, because `convert gen` can do nothing
+# with them.
 th, tc = sized(NAMES, "uint8_t *protocore_p_span(void);", "uint8_t *protocore_p_span(void) { return 0; }")
 check("the accessor is recognised", th["borrow_accessors"] == ["protocore_p_span"])
 check("so the header is not flat", ask(NO_FLAT_DECLS, th, tc) is True)
 check("and the definition is placed", ask(FUNCTIONS_PLACED, th, tc) is True)
-# By SIGNATURE, not by name: mmgr's `protocore_span protocore_secure_span(size_t, size_t)` is an
-# arena allocator and shares nothing with a borrow accessor but the word.
+# By SIGNATURE, and not by name. `protocore_span protocore_secure_span(size_t, size_t)` of mmgr is an
+# arena allocator, and shares only the word with a borrow accessor.
 th, tc = sized(
     NAMES,
     "protocore_span protocore_p_span(size_t n, size_t align);",
@@ -441,9 +439,9 @@ check("so it is still flat", ask(NO_FLAT_DECLS, th, tc) is False)
 print()
 
 print("the include placement check reads paths, and reads them from the raw text")
-# The code mask blanks string literals along with comments, so every include recorded its path as
-# "" and the two clauses reading them compared one list of empty strings to another. Both answered
-# yes for every module, which is why nothing looked wrong: what they verified was a count.
+# The code mask blanks string literals with the comments. Thus the include paths must come from the
+# raw text. If they come from the mask, every path is "". Two clauses then compare one list of empty
+# strings to another, and answer yes for every module. They then verify only a count.
 check("the golden's config include has a path", gh["includes_above_gate"] == [PROTOCORE_CONFIG_H])
 check("and the trailing comment is not part of it", all("//" not in p for p in gc["includes_below_gate"]))
 
@@ -461,24 +459,25 @@ def placed(above, below):
     return ask(INCLUDES_PLACED, th_, gc)
 
 
-# The gate exists so a disabled module costs nothing. What sits BELOW it is the module's dependency
-# list and its length is the module's own business - the golden's header needs no other header,
-# fe25519's needs ct_eq.h, and that is the same placement. A clause comparing the two below-gate
-# lists for emptiness contradicted the question the check asks, and reported 11 modules for it.
+# The gate exists, and thus a disabled module costs nothing. The code BELOW it is the dependency
+# list of the module, and its length is the own business of the module. The header of the golden
+# needs no other header, and the header of fe25519 needs ct_eq.h. That is the same placement. A
+# clause must not compare the two below-gate lists for emptiness, because that contradicts the
+# question of the check.
 check("a dependency below the gate is placed correctly", placed([PROTOCORE_CONFIG_H], ["crypto/ct_eq/ct_eq.h"]) is True)
 check("a header hoisted above the gate is not", placed(["shared/ip/ip.h", PROTOCORE_CONFIG_H], []) is False)
 check("nor is a different header standing in for the config", placed(["mmgr/span/span.h"], []) is False)
-# With no gate, `above` is the whole file and the question has no subject. `guarded` is the check
-# that reports a missing gate, and reporting it here as well makes one defect look like two.
+# With no gate, `above` is the whole file, and the question has no subject. `guarded` is the check
+# that reports an absent gate. A second report here makes one defect look like two.
 ng = dict(gh, gate_present=False)
 ngc = dict(gc, gate_present=False)
 check("no gate at all is n/a, not no", ask(INCLUDES_PLACED, ng, ngc) is None)
 check("and `guarded` still says no", ask("guarded", ng, ngc) is False)
 
-# ... but only where a gate is a thing the module could HAVE. `guarded` counted 57 modules, 52 of
-# which are the substrate every build links - arena, span, physical, the mount registry - and the
-# config declares no PROTOCORE_ENABLE_* to gate them with. Asking those is asking about something
-# that does not exist, and burying the five real findings under them made the number unactionable.
+# ... but only where the module can HAVE a gate. Most modules with no gate are the substrate that
+# every build links: arena, span, physical, the mount registry. The config declares no
+# PROTOCORE_ENABLE_* to gate them with. A question to them asks about something that does not exist.
+# It also hides the real findings under them, and the count then gives no action.
 no_flag = dict(gid, own_flag="")
 check("ungated with no flag of its own is n/a", ask("guarded", ng, ngc, no_flag) is None)
 check(
@@ -489,16 +488,16 @@ check(
     "a gated module with a flag still passes",
     ask("guarded", gh, gc, dict(gid, own_flag="PROTOCORE_ENABLE_SHA256")) is True,
 )
-# The exemption needs both halves. A module gated on a flag it is NOT named after - mnt_ram behind
-# PROTOCORE_ENABLE_MNT, tls_record behind PROTOCORE_ENABLE_TLS - has no own_flag and a gate, and
-# handing it an n/a would take a yes away from a module that answers the question correctly.
+# The exemption needs both halves. A module can have a gate on a flag that does NOT carry its name:
+# mnt_ram behind PROTOCORE_ENABLE_MNT, tls_record behind PROTOCORE_ENABLE_TLS. It has no own_flag,
+# and a gate. An n/a for it takes a yes away from a module that answers the question correctly.
 check("gated on someone else's flag is a yes, not n/a", ask("guarded", gh, gc, no_flag) is True)
 check("gated in one file only is still a finding", ask("guarded", gh, ngc, no_flag) is False)
 # The other checks do not take the exemption: a module with no flag still answers for its shape.
 check("no flag does not excuse the rest", ask("namespace", gh, gc, no_flag) is True)
 check("nor does it turn a real divergence n/a", ask(INCLUDES_PLACED, gh, gc, no_flag) is True)
 
-# The flag lookup itself: read off the config rather than assumed, and loose by choice.
+# The flag lookup itself: read off the config and not assumed, and loose by choice.
 check("the config's own flags are found", "PROTOCORE_ENABLE_SHA256" in S.enable_flags())
 check(
     "a module named by its file matches",

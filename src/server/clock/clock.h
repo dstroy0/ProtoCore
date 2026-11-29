@@ -18,7 +18,7 @@
  *     Clock.set_ms(Clock.internal);
  *
  * Your clock reports a free-running tick count at `ticks_per_second`. The library
- * **divides it down to its internal 1000 Hz**, so timeouts and polling keep the
+ * **divides it down to its internal 1000 Hz**. Thus timeouts and polling keep the
  * exact 1 ms granularity the tests verify regardless of how fast your clock runs.
  * Pass a rate >= 1000, ideally a multiple of 1000 for exact division (e.g. a
  * 1 MHz timer -> ticks_per_second = 1000000, divided by 1000). Pass `NULL` to
@@ -28,7 +28,7 @@
  * The worker poll cadence is fixed at 1000 Hz (the tested default); a build can
  * trade latency for idle power with PROTOCORE_WORKER_POLL_TICKS - see protocore_config.h.
  *
- * The installed clocks live in clock.c, one instance for the whole program, so a
+ * The installed clocks live in clock.c, one instance for the whole program. Thus a
  * build that reads the clock links that translation unit.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -87,7 +87,7 @@ struct ClockInternal;
  * @var ServerClockNs::internal
  *                               the installed sources and the calls that read them
  *
- * The sources live behind the handle rather than in this header because a caller installing a clock
+ * The sources live behind the handle and not in this header because a caller installing a clock
  * and the library reading it are different translation units and have to see the same value.
  */
 typedef struct
@@ -140,21 +140,21 @@ EMBED_INLINE void pcdelay(uint32_t ms)
 /**
  * @brief Monotonic microseconds - the high-resolution time base for ISR
  *        timestamps and sub-millisecond latency. Safe to call from an ISR. Wraps
- *        roughly every 71 minutes, so use it only for short deltas (unsigned
+ *        roughly every 71 minutes. Thus use it only for short deltas (unsigned
  *        subtraction is wrap-safe).
  */
 
 /**
  * @brief Block for at least @p us microseconds of REAL time - a hardware settle.
  *
- * ::pcdelay sleeps the task one RTOS tick at a time and a tick is a millisecond, so it cannot
+ * ::pcdelay sleeps the task one RTOS tick at a time and a tick is a millisecond. Thus it cannot
  * express a shorter wait: asking it for 500 us waits 1 ms.
  *
  * This reads ::protocore_platform_micros, the raw counter, and NOT ::protocore_micros. The library clock is
  * pluggable: an application can install one that runs at its own rate, and a test can install one
- * it steps by hand. A part that needs 500 us to settle needs 500 us of real time, so a clock the
+ * it steps by hand. A part that needs 500 us to settle needs 500 us of real time. Thus a clock the
  * application controls cannot be what decides when the wait ends - against a stepped clock this
- * returns at once or never returns. The subtraction is unsigned, so the counter's wrap is safe.
+ * returns at once or never returns. The subtraction is unsigned. Thus the counter's wrap is safe.
  *
  * This SPINS: it does not yield, and nothing else on the core runs while it does. That holds only
  * where the wait is part of bringing a device up. On the request path it stalls handle() for its

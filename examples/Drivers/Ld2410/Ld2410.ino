@@ -71,7 +71,7 @@ void loop()
     Ld2410.present(protocore_ld2410_span());
     digitalWrite(LED_PIN, Ld2410.ok ? HIGH : LOW);
 
-    // Print only when the presence state changes, so the Serial Monitor stays readable.
+    // Print only when the presence state changes. Thus the Serial Monitor stays readable.
     static uint8_t last_state = 0xFF;
     if (r->state != last_state)
     {

@@ -15,8 +15,8 @@ EMBED_BEGIN_DECLS
  * QUIC packet protection keys are derived with the TLS 1.3 key schedule (RFC 9001 sec 5.2):
  * an Initial secret is HKDF-Extract'd from a fixed salt and the client's Destination Connection
  * ID, and every packet-protection value (key / iv / hp) is an HKDF-Expand-Label of a traffic
- * secret. This is the same HMAC-SHA256 the SSH transport already ships, so these entries are a
- * thin layer over the @ref HmacSha256Ns entries rather than a second HMAC.
+ * secret. This is the same HMAC-SHA256 the SSH transport already ships. Thus these entries are a
+ * thin layer over the @ref HmacSha256Ns entries and not a second HMAC.
  *
  * Pure, zero heap, host-tested against the RFC 9001 Appendix A worked examples (the HkdfLabel
  * byte strings and the derived client/server secrets).
@@ -26,8 +26,8 @@ EMBED_BEGIN_DECLS
  *
  * @c work is PROTOCORE_HKDF_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the call,
  * so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes it,
- * holds it, releases it, nor wipes it. The borrow carries the PRK and the T(i) block, so two derivations in flight are
- * two borrows and never collide.
+ * holds it, releases it, nor wipes it. The borrow carries the PRK and the T(i) block. Thus two derivations in flight
+ * are two borrows and never collide.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -40,7 +40,7 @@ EMBED_BEGIN_DECLS
  *  it with "dtls13" (RFC 9147 sec 5.9); callers that need it pass it explicitly. */
 #define PROTOCORE_HKDF_LABEL_PREFIX "tls13 "
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*extract)(uint8_t *, const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *);
@@ -53,7 +53,7 @@ PROTOCORE_NS_LAYOUT(HkdfNs, extract, expand, expand_label, expand_label_ctx);
 
 /**
  * @brief PRK = HMAC-SHA256(salt, ikm) (RFC 5869 sec 2.2).
- * @param work PROTOCORE_HKDF_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HKDF_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param salt salt bytes; NULL only when salt_len is 0
  * @param salt_len salt length
  * @param ikm input keying material
@@ -65,7 +65,7 @@ embed_bool protocore_hkdf_extract(uint8_t *work, const uint8_t *salt, size_t sal
                                   size_t ikm_len, uint8_t *prk);
 /**
  * @brief OKM = T(1) | T(2) | ..., info taken verbatim (RFC 5869 sec 2.3).
- * @param work PROTOCORE_HKDF_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HKDF_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param prk PROTOCORE_HKDF_HASH_LEN bytes from extract
  * @param info context taken verbatim; NULL only when info_len is 0
  * @param info_len its length
@@ -77,7 +77,7 @@ embed_bool protocore_hkdf_expand(uint8_t *work, const uint8_t *prk, const uint8_
                                  size_t out_len);
 /**
  * @brief Expand under an HkdfLabel with an empty context.
- * @param work PROTOCORE_HKDF_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HKDF_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param secret traffic secret (HKDF PRK), PROTOCORE_HKDF_HASH_LEN bytes
  * @param label ASCII label without the prefix, <= 249 bytes
  * @param out output keying material
@@ -89,7 +89,7 @@ embed_bool protocore_hkdf_expand_label(uint8_t *work, const uint8_t *secret, con
                                        size_t out_len, const char *label_prefix);
 /**
  * @brief Expand under an HkdfLabel carrying a context, the Derive-Secret form.
- * @param work PROTOCORE_HKDF_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HKDF_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param secret PRK, PROTOCORE_HKDF_HASH_LEN bytes
  * @param label ASCII label without the prefix, <= 249 bytes
  * @param context context bytes, <= 255; NULL only when context_len is 0

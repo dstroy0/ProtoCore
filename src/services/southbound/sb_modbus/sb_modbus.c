@@ -194,7 +194,7 @@ void protocore_sb_modbus_driver(const uint8_t *work)
         return;
     }
     // Holding registers are read/write. Input registers are read-only (a Modbus input register cannot be
-    // written), so an input-register driver leaves write / write_block unbound (framework: SB_ERR_UNSUPPORTED).
+    // written). Thus an input-register driver leaves write / write_block unbound (framework: SB_ERR_UNSUPPORTED).
     embed_bool writable = (c->fc == MODBUS_FC_READ_HOLDING_REGS);
     drv_out->name = SbModbusV.name;
     drv_out->read = &sb_modbus_read;
@@ -205,7 +205,7 @@ void protocore_sb_modbus_driver(const uint8_t *work)
     SbModbusV.i32 = SB_OK;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SbModbusVars SbModbusV;
 

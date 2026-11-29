@@ -32,7 +32,7 @@ const Tls13Kdf DTLS13_KDF = {"dtls13"};
  */
 
 // The four places the suite's hash reaches: the two HKDF forms, the empty-transcript digest, and the
-// Finished MAC. Every step below runs through these, so the hash is chosen once per primitive and the
+// Finished MAC. Every step below runs through these. Thus the hash is chosen once per primitive and the
 // schedule's own shape does not branch on it.
 
 // Hash.length for the bound suite (RFC 8446 sec 7.1).
@@ -58,24 +58,31 @@ static void expand(const Tls13Kdf *kdf, embed_bool is384, uint8_t *work, const u
     Hkdf.expand_label(work, secret, label, out, out_len, kdf->label_prefix);
 }
 
-// Derive-Secret(secret, label, Messages) = HKDF-Expand-Label(secret, label, Hash(Messages), L).
-static void derive(const Tls13Kdf *kdf, embed_bool is384, uint8_t *work, const uint8_t *secret, const char *label,
-                   const uint8_t *transcript_hash, uint8_t *out)
+// HKDF-Expand-Label(secret, label, context, L) for a context of any length, L bytes out.
+static void derive_context(const Tls13Kdf *kdf, embed_bool is384, uint8_t *work, const uint8_t *secret,
+                           const char *label, const uint8_t *context, size_t context_length, uint8_t *out)
 {
     const size_t len = hash_len(is384);
     if (is384)
     {
         HkdfSha384V.expand_label_ctx_args.secret = secret;
         HkdfSha384V.expand_label_ctx_args.label = label;
-        HkdfSha384V.expand_label_ctx_args.context = transcript_hash;
-        HkdfSha384V.expand_label_ctx_args.context_len = len;
+        HkdfSha384V.expand_label_ctx_args.context = context;
+        HkdfSha384V.expand_label_ctx_args.context_len = context_length;
         HkdfSha384V.expand_label_ctx_args.out = out;
         HkdfSha384V.expand_label_ctx_args.out_len = len;
         HkdfSha384V.expand_label_ctx_args.label_prefix = kdf->label_prefix;
         HkdfSha384.expand_label_ctx(work);
         return;
     }
-    Hkdf.expand_label_ctx(work, secret, label, transcript_hash, len, out, len, kdf->label_prefix);
+    Hkdf.expand_label_ctx(work, secret, label, context, context_length, out, len, kdf->label_prefix);
+}
+
+// Derive-Secret(secret, label, Messages) = HKDF-Expand-Label(secret, label, Hash(Messages), L).
+static void derive(const Tls13Kdf *kdf, embed_bool is384, uint8_t *work, const uint8_t *secret, const char *label,
+                   const uint8_t *transcript_hash, uint8_t *out)
+{
+    derive_context(kdf, is384, work, secret, label, transcript_hash, hash_len(is384), out);
 }
 
 // HKDF-Extract(salt, ikm) under the bound hash.
@@ -126,8 +133,18 @@ void protocore_tls13_ks_expand_label(const uint8_t *work)
 
 void protocore_tls13_ks_derive_secret(const uint8_t *work)
 {
-    derive(Tls13KsV.bind.kdf, Tls13KsV.bind.is384, Tls13KsV.derive_args.work, Tls13KsV.derive_args.secret,
-           Tls13KsV.derive_args.label, Tls13KsV.derive_args.transcript_hash, Tls13KsV.derive_args.out);
+    (void)work;
+    size_t context_length = hash_len(Tls13KsV.bind.is384);
+#if PROTOCORE_ENABLE_TLS_RESUMPTION
+    if (Tls13KsV.derive_args.p_context_length != NULL)
+    {
+        context_length = *Tls13KsV.derive_args.p_context_length;
+    }
+    Tls13KsV.derive_args.p_context_length = NULL;
+#endif
+    derive_context(Tls13KsV.bind.kdf, Tls13KsV.bind.is384, Tls13KsV.derive_args.work, Tls13KsV.derive_args.secret,
+                   Tls13KsV.derive_args.label, Tls13KsV.derive_args.transcript_hash, context_length,
+                   Tls13KsV.derive_args.out);
 }
 
 void protocore_tls13_ks_early(const uint8_t *work)
@@ -139,15 +156,32 @@ void protocore_tls13_ks_early(const uint8_t *work)
     ks->is384 = Tls13KsV.bind.is384;
     ks->len = hash_len(ks->is384);
     Tls13KsV.len = ks->len;
+#if PROTOCORE_ENABLE_TLS_RESUMPTION
+    // The step reads the PSK and clears it before any return. Thus no later schedule extracts it.
+    const uint8_t *const psk = Tls13KsV.psk;
+    Tls13KsV.psk = NULL;
+#endif
     if (ks->s == NULL)
     {
         Tls13KsV.ok = EMBED_FALSE;
         return;
     }
-    // No PSK: Early Secret = HKDF-Extract(salt=0, IKM=0^Hash.length). HMAC zero-pads a short/absent
-    // key, so an empty salt and a run of Hash.length zero bytes reproduce the RFC 8448 early secret
-    // exactly.
-    extract(ks->is384, ks->s + TLS13_KS_WORK, NULL, 0, ks->s + TLS13_KS_ZEROS, ks->len, ks->s + TLS13_KS_EARLY);
+    const uint8_t *ikm = ks->s + TLS13_KS_ZEROS;
+#if PROTOCORE_ENABLE_TLS_RESUMPTION
+    if (psk != NULL)
+    {
+        ikm = psk;
+    }
+#endif
+    // Early Secret = HKDF-Extract(salt=0, IKM=PSK), and with no PSK the IKM is 0^Hash.length. HMAC
+    // zero-pads a short/absent key. Thus an empty salt and a run of Hash.length zero bytes reproduce the
+    // RFC 8448 early secret exactly.
+    extract(ks->is384, ks->s + TLS13_KS_WORK, NULL, 0, ikm, ks->len, ks->s + TLS13_KS_EARLY);
+#if PROTOCORE_ENABLE_TLS_RESUMPTION
+    // The binder key is Derive-Secret(early, "res binder", "") (RFC 8446 sec 4.2.11.2), and thus it takes
+    // the hash of an empty transcript.
+    empty_hash(ks->is384, ks->s + TLS13_KS_WORK, ks->s + TLS13_KS_EMPTY_HASH);
+#endif
     Tls13KsV.ok = EMBED_TRUE;
 }
 
@@ -210,8 +244,8 @@ void protocore_tls13_ks_finished_mac(const uint8_t *work)
                   Tls13KsV.finished_args.out);
 }
 
-// RFC 8446 sec 4.4.1: the Transcript-Hash runs under the same suite hash as the schedule, so it
-// dispatches on the bound flag rather than on a hash the caller names.
+// RFC 8446 sec 4.4.1: the Transcript-Hash runs under the same suite hash as the schedule. Thus it
+// dispatches on the bound flag and not on a hash the caller names.
 
 void protocore_tls13_ks_transcript_init(uint8_t *work)
 {
@@ -233,7 +267,7 @@ void protocore_tls13_ks_transcript_update(uint8_t *work)
     Sha256.update(work, Tls13KsV.transcript_args.data, Tls13KsV.transcript_args.len);
 }
 
-// Finalizing compresses the padded blocks into a copy of the state, so the running context is
+// Finalizing compresses the padded blocks into a copy of the state. Thus the running context is
 // untouched and keeps taking messages.
 void protocore_tls13_ks_transcript_peek(uint8_t *work)
 {

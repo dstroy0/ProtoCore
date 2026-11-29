@@ -7,7 +7,7 @@ protocore_add_module(network_drivers/tls/record
   DEPS
     crypto/aead/aes128gcm
     crypto/aead/aesgcm
-    network_drivers/presentation/http/http3/tls13_msg
+    network_drivers/tls/tls13_msg
   PRIVATE_DEPS
     server/core/worker
     mmgr

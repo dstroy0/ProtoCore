@@ -31,9 +31,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define PROXY_V2_SIG_LEN 12         ///< v2 signature length
 #define PROXY_V2_VER_CMD_PROXY 0x21 ///< version 2 | PROXY command
@@ -84,8 +83,8 @@ typedef struct
 
 /**
  * @brief HAProxy PROXY protocol codec (PROTOCORE_ENABLE_PROXY_PROTOCOL) - zero-heap parser + builder for the v1 (text)
- * and v2 (binary) headers a load balancer / proxy prepends, so the server can recover the real client IPv4 when it sits
- * behind one.
+ * and v2 (binary) headers a load balancer / proxy prepends. Thus the server can recover the real client IPv4 when it
+ * sits behind one.
  *
  * A caller sets the members a call takes, invokes it through ::ProxyProtocol with the bytes it runs
  * out of, and reads the outcome off the same handle.
@@ -96,7 +95,7 @@ typedef struct
  *   ProxyProtocol.parse_args.out = ...;
  *   ProxyProtocol.parse_args.consumed = ...;
  *   ProxyProtocol.parse(work);
- *   // ProxyProtocol.ok is what the call reports
+ *   // Result: ProxyProtocol.ok
  * @endcode
  *
  * @var ProxyProtocolVars::parse_args
@@ -116,9 +115,8 @@ typedef struct
  * @var ProxyProtocolNs::v2_build
  *                                 build a v2 (binary) TCP/IPv4 PROXY header. Returns 28, or 0 on ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -140,16 +138,16 @@ typedef struct
     void (*const v2_build)(const uint8_t *work);
 } ProxyProtocolNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in ProxyProtocolV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in ProxyProtocolV, or a region of the borrow at a fixed offset.
 void protocore_proxy_protocol_parse(const uint8_t *work);
 void protocore_proxy_protocol_v1_build(const uint8_t *work);
 void protocore_proxy_protocol_v2_build(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `ProxyProtocol.parse(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `ProxyProtocol.parse(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const ProxyProtocolNs ProxyProtocol __attribute__((unused)) = {
     .parse = protocore_proxy_protocol_parse,
     .v1_build = protocore_proxy_protocol_v1_build,

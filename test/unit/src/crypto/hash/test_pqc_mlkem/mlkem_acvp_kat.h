@@ -4,11 +4,14 @@
 // NIST ACVP ML-KEM-768 (FIPS 203) known-answer vectors, copied verbatim from
 // https://github.com/usnistgov/ACVP-Server gen-val/json-files/, which is where NIST
 // publishes the demo vectors its validation server issues:
+//
+// ```
 //   ML-KEM-keyGen-FIPS203      prompt.json / expectedResults.json, tcId 26
 //   ML-KEM-encapDecap-FIPS203  encapsulation AFT,  tcId 26
 //   ML-KEM-encapDecap-FIPS203  decapsulation VAL,  tcId 86
+// ```
 //
-// Hex strings rather than byte arrays so a reader can diff a line against the JSON.
+// Hex strings and not byte arrays so a reader can diff a line against the JSON.
 
 #ifndef PROTOCORE_TEST_MLKEM_ACVP_KAT_H
 #define PROTOCORE_TEST_MLKEM_ACVP_KAT_H

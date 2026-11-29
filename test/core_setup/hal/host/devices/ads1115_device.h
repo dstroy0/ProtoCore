@@ -6,6 +6,7 @@
 // The governing document is SBAS444E (May 2009, revised December 2024), cached at
 // docs/learn/datasheets/ads1115.pdf. Every constant below carries the section it came from:
 //
+// ```
 //   8.1.1  Address Pointer register, P[1:0]: 00b conversion, 01b config, 10b lo_thresh, 11b hi_thresh
 //   8.1.2  Conversion register, reset 0000h, read only, 16-bit two's complement
 //   8.1.3  Config register, reset 8583h: OS 15, MUX 14:12, PGA 11:9, MODE 8, DR 7:5,
@@ -13,10 +14,11 @@
 //   8.1.4  Lo_thresh reset 8000h, Hi_thresh reset 7FFFh
 //   7.3.3  Table 7-1, the six full-scale ranges and their LSB sizes
 //   7.5.4  Table 7-3, input signal versus ideal output code, clipping at 7FFFh and 8000h
+// ```
 //
 // The model holds a register file and four analog inputs. A suite sets the inputs in microvolts,
 // the driver composes its own transfers, and the code that comes back is this part's arithmetic on
-// them - so read_raw and read_uv are exercised end to end rather than fed a hand-primed queue.
+// them - so read_raw and read_uv are exercised end to end and not fed a hand-primed queue.
 //
 // test/ style: plain host C, like the rest of the host HAL.
 
@@ -72,7 +74,7 @@ static inline void protocore_ads1115_dev_init(protocore_ads1115_dev *d)
 }
 
 // One conversion: the input pair MUX selects, divided by the LSB PGA selects. Table 7-3 fixes the
-// scale at FS/2^15 per code and clips at 7FFFh and 8000h. The division truncates toward zero, so
+// scale at FS/2^15 per code and clips at 7FFFh and 8000h. The division truncates toward zero. Thus
 // an input that is a whole number of LSBs lands on the code the table publishes.
 static inline uint16_t protocore_ads1115_dev_convert(const protocore_ads1115_dev *d)
 {
@@ -101,7 +103,7 @@ static inline uint32_t protocore_ads1115_dev_txn(void *ctx, const uint8_t *w, ui
     if (w && wlen)
     {
         d->ptr = (uint8_t)(w[0] & 0x03u);
-        // 8.1.2 makes the conversion register read only, so a write that selects it only moves the
+        // 8.1.2 makes the conversion register read only. Thus a write that selects it only moves the
         // pointer.
         if (wlen >= 3u && d->ptr != PROTOCORE_ADS1115_DEV_CONVERSION)
         {
@@ -118,7 +120,7 @@ static inline uint32_t protocore_ads1115_dev_txn(void *ctx, const uint8_t *w, ui
     {
         return 0u;
     }
-    // 8.1.3 MODE 0b is continuous conversion, so the conversion register tracks the input without
+    // 8.1.3 MODE 0b is continuous conversion. Thus the conversion register tracks the input without
     // being asked. 1b is single shot: the value stands until the next OS write.
     if (d->ptr == PROTOCORE_ADS1115_DEV_CONVERSION &&
         !(d->reg[PROTOCORE_ADS1115_DEV_CONFIG] & PROTOCORE_ADS1115_DEV_MODE))

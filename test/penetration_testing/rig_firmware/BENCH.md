@@ -57,12 +57,12 @@ On Windows, `esptool` lives in the CPython 3.14 install, not the PlatformIO venv
 
 ## Capture
 
-The benches print one-shot `CB ` lines over USB-CDC and then delete their task, so the capture has to
+The benches print one-shot `CB ` lines over USB-CDC and then delete their task. Thus the capture has to
 be running before the reset that starts them.
 
 On the S3's native USB-Serial/JTAG port: **open with RTS de-asserted** (asserting RTS wedges the JTAG
 side) and **DTR asserted**, then pulse RTS once to reset and re-run the bench under capture. A flash
-hard-reset re-enumerates the CDC device and invalidates an already-open handle, so wait for
+hard-reset re-enumerates the CDC device and invalidates an already-open handle. Thus wait for
 re-enumeration before opening.
 
 ```
@@ -79,7 +79,7 @@ CB resp/protocore_frame               cyc=1461      ns=6088
 ```
 
 - `CHECK` lines run first and prove each variant produces **byte-identical output** to the `snprintf`
-  it is being compared against. A bench that measures the wrong output is worthless, so a
+  it is being compared against. A bench that measures the wrong output is worthless. Thus a
   `*** DIFFERS ***` line invalidates every number under it - fix that before reading further.
 - `cyc` is average cycles per call over N iterations, after a warm call that faults in the code path
   and any libc tables.

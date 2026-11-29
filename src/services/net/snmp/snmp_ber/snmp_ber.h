@@ -5,24 +5,22 @@
  * @file snmp_ber.h
  * @brief The SNMP serialization: ASN.1 Basic Encoding Rules over a caller buffer.
  *
- * RFC 3417 sec 3.1: "Each instance of a message is serialized (i.e., encoded according to the
- * convention of [BER]) onto a single UDP over IPv4 datagram, using the algorithm specified in
- * Section 8." The encoding rules themselves are not an IETF RFC: they are ITU-T Recommendation
- * X.690 (ISO/IEC 8825-1), which RFC 3417 cites as [BER].
+ * RFC 3417 sec 3.1: each instance of a message goes onto a single UDP over IPv4 datagram, in the BER encoding. Section
+ * 8 specifies the algorithm. The encoding rules themselves are not an IETF RFC. They are ITU-T Recommendation X.690
+ * (ISO/IEC 8825-1), which RFC 3417 cites as [BER].
  *
- * RFC 3417 sec 8 states the two limits this codec is built to. Item (1): "When encoding the
- * length field, only the definite form is used; use of the indefinite form encoding is
- * prohibited. Note that when using the definite-long form, it is permissible to use more than the
- * minimum number of length octets necessary to encode the length field." A constructed type
- * therefore opens with a reserved 3-octet definite-long length that is back-patched at close, so
- * no value is buffered and no octet is shifted. Item (2): simple types are encoded primitive, and
- * the constructed form is used only for SEQUENCE.
+ * RFC 3417 sec 8 states the two limits of this codec. Item (1): the length field uses only the definite form; the RFC
+ * forbids the indefinite form. With the definite-long form, more than the minimum number of length octets is
+ * permissible. Thus a constructed type opens with a reserved 3-octet definite-long length, and its close patches that
+ * length. No value goes into a buffer, and no octet moves.
  *
- * The tags cover exactly what SNMP puts on the wire: the ASN.1 simple types, the SMIv2
- * application-wide types (RFC 2578 sec 7.1.5 through 7.1.10), the variable-binding exception
- * markers and the context-specific PDU tags of the RFC 3416 sec 3 ASN.1.
+ * Item (2): simple types use the primitive encoding, and only SEQUENCE uses the constructed form.
  *
- * Encoder and decoder both run over caller-provided fixed buffers, so the module holds nothing
+ * The tags cover exactly what SNMP puts on the wire. They are the ASN.1 simple types, and the SMIv2 application-wide
+ * types (RFC 2578 sec 7.1.5 through 7.1.10). They are also the exception markers of a variable binding, and the
+ * context-specific PDU tags of the RFC 3416 sec 3 ASN.1.
+ *
+ * Encoder and decoder both run over caller-provided fixed buffers. Thus the module holds nothing
  * between calls and is unit-testable with no network stack under it.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -61,26 +59,26 @@ EMBED_ENUM_BYTE(SnmpTag,
 );
 
 /**
- * @brief An encoder's cursor: the caller buffer, how far it is written, and whether it still fits.
+ * @brief An encoder's cursor: the caller buffer, the count written, and whether it still fits.
  *
- * The cursor is the caller's, so several encodings can be open at once (a PDU into one buffer
- * while the message that will carry it is framed in another).
+ * The cursor is the caller's. Thus several encodings can be open at once (a PDU into one buffer, while the frame of the
+ * message that carries it goes into another).
  */
 typedef struct BerEnc
 {
-    uint8_t *buf;  ///< the buffer octets are written into
+    uint8_t *buf;  ///< the buffer that takes the octets
     size_t cap;    ///< how many it holds
-    size_t len;    ///< how many are written
-    embed_bool ok; ///< no write has run past cap
+    size_t len;    ///< the count written
+    embed_bool ok; ///< no write ran past cap
 } BerEnc;
 
-/** @brief A decoder's cursor: the octets being read, and how far the read walked. */
+/** @brief A decoder's cursor: the octets that the read takes, and how far the read walked. */
 typedef struct
 {
-    const uint8_t *buf; ///< the octets being read
+    const uint8_t *buf; ///< the octets that the read takes
     size_t len;         ///< how many
     size_t pos;         ///< the next octet a read takes
-    embed_bool ok;      ///< no read has run past len
+    embed_bool ok;      ///< no read ran past len
 } BerDec;
 
 /** @brief The caller buffer a codec runs over. */
@@ -88,7 +86,7 @@ typedef struct
 {
     uint8_t *out;      ///< where an encoder writes its octets
     const uint8_t *in; ///< the octets a decoder reads
-    size_t cap;        ///< octets available at @c out, or held by @c in
+    size_t cap;        ///< octets available at @c out, or in @c in
 } SnmpBerBufArgs;
 
 /** @brief The TLV a write carries: its identifier octet and the value under it. */
@@ -115,12 +113,12 @@ typedef struct
 /**
  * @brief The SNMP serialization (RFC 3417 sec 8, over ITU-T X.690).
  *
- * A caller binds a cursor with an init, sets the members a call takes, invokes it through
- * ::SnmpBer, and reads the outcome off the same handle. Nesting is explicit: an open reports the
- * token its close needs, so the caller holds it while the inner types are written.
+ * A caller binds a cursor with an init, and sets the members a call takes. It invokes the call through ::SnmpBer, and
+ * reads the outcome off the same handle. The nest is explicit: an open reports the token that its close needs. Thus the
+ * caller keeps it while the inner types go in.
  *
  * No storage member: both cursors are the caller's and every call reads or writes only through
- * them, so the module keeps nothing between calls.
+ * them. Thus the module keeps nothing between calls.
  *
  * @var SnmpBerVars::enc
  *                             the encoder cursor a write acts on
@@ -159,13 +157,13 @@ typedef struct
  * @var SnmpBerNs::put_raw
  *                                   append already-encoded octets, no header of their own
  * @var SnmpBerNs::seq_begin
- *                                   open a constructed type, reserving its definite-long length
+ *                                   open a constructed type, and reserve its definite-long length
  * @var SnmpBerNs::seq_end
- *                                   close it, back-patching that length (RFC 3417 sec 8 item 1)
+ *                                   close it, and patch that length (RFC 3417 sec 8 item 1)
  * @var SnmpBerNs::dec_init
  *                                   bind a decoder cursor to @c buf.in for @c buf.cap octets
  * @var SnmpBerNs::read_header
- *                                   take a tag and length, leaving the cursor at the value
+ *                                   take a tag and length, and leave the cursor at the value
  * @var SnmpBerNs::read_integer
  *                                   take an INTEGER, sign-extended from its first octet
  * @var SnmpBerNs::read_oid
@@ -210,8 +208,8 @@ typedef struct
     void (*const skip)(const uint8_t *work);
 } SnmpBerNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SnmpBerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SnmpBerV, or a region of the borrow at a fixed offset.
 void protocore_snmp_ber_enc_init(const uint8_t *work);
 void protocore_snmp_ber_put_integer(const uint8_t *work);
 void protocore_snmp_ber_put_uint(const uint8_t *work);
@@ -227,10 +225,10 @@ void protocore_snmp_ber_read_integer(const uint8_t *work);
 void protocore_snmp_ber_read_oid(const uint8_t *work);
 void protocore_snmp_ber_skip(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SnmpBer.enc_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SnmpBer.enc_init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SnmpBerNs SnmpBer __attribute__((unused)) = {
     .enc_init = protocore_snmp_ber_enc_init,
     .put_integer = protocore_snmp_ber_put_integer,

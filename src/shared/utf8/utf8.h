@@ -7,7 +7,7 @@
  *
  * Several protocols must reject non-UTF-8 input: WebSocket TEXT frames
  * (RFC 6455 8.1, fail with close 1007) and MQTT strings (MQTT 1.5.3). Both use
- * this single validator rather than each rolling its own. Header-only inline,
+ * this single validator and not each rolling its own. Header-only inline,
  * like the other shared primitives - zero link cost when unused.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -56,14 +56,14 @@ typedef struct
     void (*const valid)(const uint8_t *work);
 } Utf8Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Utf8V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Utf8V, or a region of the borrow at a fixed offset.
 void protocore_utf8_valid(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Utf8.valid(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Utf8.valid(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const Utf8Ns Utf8 __attribute__((unused)) = {
     .valid = protocore_utf8_valid,
 };

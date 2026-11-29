@@ -7,7 +7,7 @@
  *
  * Included by vendor/vendor_detect.h once the vendor axis resolved, and by nothing else. Every
  * capability protocore_platform.h asks about is answered here; one it does not answer is refused
- * there by name rather than defaulted.
+ * there by name and not defaulted.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -64,9 +64,9 @@
 #define PROTOCORE_HAS_PSRAM 0 // a unit-test build has one flat address space
 #endif
 
-// No vendor stack, so the same surface comes from a host driver the test environment puts on the
+// No vendor stack. Thus the same surface comes from a host driver the test environment puts on the
 // include path (test/core_setup/hal/host/protocore_net_host.h), exactly the way it supplies <Arduino.h>. Guarded on
-// presence, so a build without that path simply has no transport.
+// presence. Thus a build without that path simply has no transport.
 #if defined(__has_include)
 #if __has_include("protocore_net_host.h")
 #include "protocore_net_host.h" // PROTOCORE_ALLOW_LATE_INCLUDE: ordered - the host driver for the block above
@@ -83,6 +83,11 @@
 
 #ifndef PROTOCORE_HAS_SCHEDULER
 #define PROTOCORE_HAS_SCHEDULER PROTOCORE_PLATFORM_HAS_SCHEDULER
+#endif
+
+// A host suite runs the stack in its own thread, one pass at a time. Thus no task of its own runs the stack.
+#ifndef PROTOCORE_NET_STACK_TASK
+#define PROTOCORE_NET_STACK_TASK 0
 #endif
 
 #ifndef PROTOCORE_HAS_VENDOR_MAC

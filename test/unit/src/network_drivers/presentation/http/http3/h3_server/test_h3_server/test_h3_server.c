@@ -12,13 +12,15 @@
 #include "network_drivers/presentation/http/http3/quic_server/quic_server.h"
 #include "network_drivers/presentation/http/http3/quic_tp/quic_tp.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/session/session.h" // http_h3 / http_resp_sink: HTTP's per-slot state
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "network_drivers/transport/udp/udp.h"
@@ -46,7 +48,7 @@ static uint8_t tw_t[4096];
 
 void setUp()
 {
-    // Every case starts with no listener and no HTTP/3 certificate, so what one begins does not
+    // Every case starts with no listener and no HTTP/3 certificate. Thus what one begins does not
     // decide what the next one sees. test_h3_begin_edges asks proto_begin for NO_LISTENERS, which
     // is only the answer from that state.
     protocore_server_reset();
@@ -67,9 +69,9 @@ typedef struct
 
 static embed_bool h3_take_status(void *c, const char *nm, size_t nl, const char *v, size_t vl)
 {
-    if (nl == 7 && memcmp(nm, ":status", 7) == 0)
+    if (nl == 7 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (nm), .other = (":status"), .bytes = (7))) == 0)
     {
-        memcpy(((H3StatusCtx *)c)->s, v, vl);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (((H3StatusCtx *)c)->s), .src = (v), .bytes = (vl));
         ((H3StatusCtx *)c)->s[vl] = 0;
     }
     return EMBED_TRUE;
@@ -95,7 +97,7 @@ static void harvest(void)
         const protocore_net_host_dgram *d = protocore_net_host_udp_at(i);
         if (d->len <= sizeof(g_out[0]))
         {
-            memcpy(g_out[g_out_n], d->data, d->len);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_out[g_out_n]), .src = (d->data), .bytes = (d->len));
             g_out_len[g_out_n] = d->len;
             g_out_n++;
         }
@@ -147,7 +149,7 @@ static size_t build_long(uint8_t *out, size_t cap, uint8_t type, const uint8_t *
     size_t pn_off = p;
     wr_pn(out + p, pn, pn_len);
     p += pn_len;
-    memcpy(out + p, frames, frame_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (frames), .bytes = (frame_len));
     size_t quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, out, cap, pn_off, pn_len, pn, frame_len, keys, EMBED_TRUE);
     return quic_crypto_n;
@@ -158,10 +160,10 @@ static size_t build_short(uint8_t *out, size_t cap, const uint8_t *dcid, uint8_t
     uint8_t quic_packet_u8 = QuicPacket.pn_length(quic_packet_work, pn, -1);
     uint8_t pn_len = quic_packet_u8;
     out[0] = (uint8_t)(0x40 | (pn_len - 1));
-    memcpy(out + 1, dcid, dcl);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 1), .src = (dcid), .bytes = (dcl));
     size_t pn_off = 1 + dcl;
     wr_pn(out + pn_off, pn, pn_len);
-    memcpy(out + pn_off + pn_len, frames, frame_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + pn_off + pn_len), .src = (frames), .bytes = (frame_len));
     size_t quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, out, cap, pn_off, pn_len, pn, frame_len, keys, EMBED_FALSE);
     return quic_crypto_n;
@@ -187,7 +189,7 @@ static size_t open_long(const uint8_t *dg, size_t len, QuicPacketKeys *keys, uin
     off += c;
     *wire = off + (size_t)length;
     static uint8_t work[2048];
-    memcpy(work, dg, *wire);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work), .src = (dg), .bytes = (*wire));
     uint64_t pn = 0;
     size_t quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, work, off, (size_t)length, 0, keys, EMBED_TRUE, plain, &pn);
@@ -196,7 +198,7 @@ static size_t open_long(const uint8_t *dg, size_t len, QuicPacketKeys *keys, uin
 static size_t open_short(const uint8_t *dg, size_t len, uint8_t dcl, QuicPacketKeys *keys, uint8_t *plain)
 {
     static uint8_t work[2048];
-    memcpy(work, dg, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work), .src = (dg), .bytes = (len));
     uint64_t pn = 0;
     size_t quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, work, 1 + dcl, len - (1 + dcl), 0, keys, EMBED_FALSE, plain, &pn);
@@ -222,7 +224,7 @@ static size_t extract_crypto(const uint8_t *p, size_t len, uint8_t *out)
         off += n;
         if (f.type == QUIC_FT_CRYPTO)
         {
-            memcpy(out + got, f.crypto.data, (size_t)f.crypto.length);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data), .bytes = ((size_t)f.crypto.length));
             got += (size_t)f.crypto.length;
         }
     }
@@ -235,7 +237,7 @@ static embed_bool server_pub_from_sh(const uint8_t *sh, size_t shl, uint8_t out[
     {
         if (sh[i] == 0x00 && sh[i + 1] == 0x1d && sh[i + 2] == 0x00 && sh[i + 3] == 0x20)
         {
-            memcpy(out, sh + i + 4, 32);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (sh + i + 4), .bytes = (32));
             return EMBED_TRUE;
         }
     }
@@ -267,23 +269,23 @@ static size_t build_client_hello(uint8_t *out, const uint8_t client_pub[32], con
     static const uint8_t sa[] = {0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07};
     static const uint8_t ks[] = {0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1d, 0x00, 0x20};
     static const uint8_t al[] = {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x02, 'h', '3'};
-    memcpy(out + p, sv, sizeof(sv));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sv), .bytes = (sizeof(sv)));
     p += sizeof(sv);
-    memcpy(out + p, sg, sizeof(sg));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sg), .bytes = (sizeof(sg)));
     p += sizeof(sg);
-    memcpy(out + p, sa, sizeof(sa));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sa), .bytes = (sizeof(sa)));
     p += sizeof(sa);
-    memcpy(out + p, ks, sizeof(ks));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (ks), .bytes = (sizeof(ks)));
     p += sizeof(ks);
-    memcpy(out + p, client_pub, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (client_pub), .bytes = (32));
     p += 32;
-    memcpy(out + p, al, sizeof(al));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (al), .bytes = (sizeof(al)));
     p += sizeof(al);
     out[p++] = 0x00;
     out[p++] = 0x39;
     out[p++] = (uint8_t)(tp_len >> 8);
     out[p++] = (uint8_t)tp_len;
-    memcpy(out + p, tp, tp_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (tp), .bytes = (tp_len));
     p += tp_len;
     uint16_t el = (uint16_t)(p - ext - 2);
     out[ext] = (uint8_t)(el >> 8);
@@ -351,14 +353,14 @@ static embed_bool response_ok(QuicPacketKeys *ap_s)
                 }
                 else if (hf.type == H3_DATA)
                 {
-                    if (hf.length == 10 && memcmp(hp, "bridged h3", 10) == 0)
+                    if (hf.length == 10 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (hp), .other = ("bridged h3"), .bytes = (10))) == 0)
                     {
                         data_ok = EMBED_TRUE;
                     }
                 }
                 so += hf.header_len + (size_t)hf.length;
             }
-            if (strcmp(status, "200") == 0 && data_ok)
+            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (status), .other = ("200"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 && data_ok)
             {
                 return EMBED_TRUE;
             }
@@ -394,7 +396,7 @@ void test_h3_request_served_by_route()
     uint8_t frames[1200];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, chl);
     size_t fl = quic_frame_n;
-    memset(frames + fl, 0, 1100 - fl);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
     fl = 1100;
     uint8_t dg[1500];
     size_t dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0,
@@ -407,7 +409,7 @@ void test_h3_request_served_by_route()
     TEST_ASSERT_TRUE(quic_packet_ok);
     uint8_t server_scid[QUIC_MAX_CID_LEN];
     uint8_t server_scid_len = sh_hdr.scid_len;
-    memcpy(server_scid, sh_hdr.scid, server_scid_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (server_scid), .src = (sh_hdr.scid), .bytes = (server_scid_len));
 
     uint8_t plain[2048], sh[512], hsf[1024];
     size_t wire = 0;
@@ -534,7 +536,7 @@ void test_h3_dispatch_edges()
     TEST_ASSERT_FALSE(protocore_h3_cert(CERT, sizeof(CERT), NULL, 443));
 
     char long_method[32];
-    memset(long_method, 'A', sizeof(long_method) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_method), .val = (uint8_t)('A'), .bytes = (sizeof(long_method) - 1));
     long_method[sizeof(long_method) - 1] = 0;
     protocore_h3_server_request(NULL, CID, 0, long_method, "/hello", "h3.test", NULL, 0);
 
@@ -544,19 +546,19 @@ void test_h3_dispatch_edges()
 
     char long_query[256];
     long_query[0] = '/';
-    memcpy(long_query + 1, "hello?", 6);
-    memset(long_query + 7, 'q', sizeof(long_query) - 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (long_query + 1), .src = ("hello?"), .bytes = (6));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_query + 7), .val = (uint8_t)('q'), .bytes = (sizeof(long_query) - 8));
     long_query[sizeof(long_query) - 1] = 0;
     protocore_h3_server_request(NULL, CID, 0, "GET", long_query, "h3.test", NULL, 0);
 
     char long_path[256];
     long_path[0] = '/';
-    memset(long_path + 1, 'p', sizeof(long_path) - 2);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_path + 1), .val = (uint8_t)('p'), .bytes = (sizeof(long_path) - 2));
     long_path[sizeof(long_path) - 1] = 0;
     protocore_h3_server_request(NULL, CID, 0, "GET", long_path, "h3.test", NULL, 0);
 
     char long_auth[128];
-    memset(long_auth, 'h', sizeof(long_auth) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_auth), .val = (uint8_t)('h'), .bytes = (sizeof(long_auth) - 1));
     long_auth[sizeof(long_auth) - 1] = 0;
     protocore_h3_server_request(NULL, CID, 0, "GET", "/hello", long_auth, NULL, 0);
 

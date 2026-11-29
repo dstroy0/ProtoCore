@@ -6,7 +6,7 @@
 // the frame parser (which re-verifies that checksum), and the EN 13757-3 variable-data record
 // walker (DIF/VIF, DIFE/VIFE extension chains, LVAR strings). Every function here is pure and
 // zero-heap - the physical two-wire M-Bus is reached over a UART through a level converter that
-// is the *application's* responsibility, not this codec's, so there is no bus I/O to stub and no
+// is the *application's* responsibility, not this codec's. Thus there is no bus I/O to stub and no
 // peripheral is touched (contrast performance_benching/device/ads1115, where the I2C half is out of scope). This
 // is a pure-protocol-codec worked example just like performance_benching/device/modbus.
 //
@@ -14,10 +14,14 @@
 // (test_record_walk) - a known-good, spec-conformant 4-record stream (INT32, INT16, INT32+DIFE,
 // LVAR ASCII) - wrapped in a realistic RSP_UD (REQ_UD2 response) long frame.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/mbus -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/mbus/mbus.h"
 

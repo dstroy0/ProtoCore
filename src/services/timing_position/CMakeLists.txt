@@ -2,10 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # The directories below. A new module is a new directory and a line here - nothing central holds a
-# list of modules, so there is nothing else to keep in step.
+# list of modules. Thus there is nothing else to keep in step.
 
 add_subdirectory(gnss)
 add_subdirectory(nmea0183)
 add_subdirectory(nmea2000)
-add_subdirectory(time_source)
 add_subdirectory(ubx)

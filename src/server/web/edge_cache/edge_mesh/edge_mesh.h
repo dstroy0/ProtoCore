@@ -6,11 +6,11 @@
  * @brief CDN edge-cache tier - mesh (sibling-cache) wire codec + async peer-query engine
  *        (PROTOCORE_ENABLE_EDGE_MESH).
  *
- * Lets a fleet of edge nodes share one warm cache. On a full local miss a node queries its sibling peers
- * (over a plaintext ProtoConn::PROTO_MESH TCP link) with a content-addressed request and pulls a fresh copy
- * from whichever peer has it, instead of re-fetching the origin. Pull (read-through) only: no push, no
- * invalidation. The transfer carries the object plus its freshness/age, so a sibling-fresh object serves for
- * its remaining lifetime with zero origin contact (RFC 9111 age propagation).
+ * Lets a fleet of edge nodes share one warm cache. On a full local miss, a node queries its sibling peers
+ * with a content-addressed request, over a plaintext ProtoConn::PROTO_MESH TCP link. It pulls a fresh copy
+ * from the peer that has it, and does not fetch the origin again. Pull (read-through) only: no push, no
+ * invalidation. The transfer carries the object and its freshness/age. Thus an object that is fresh on a
+ * sibling serves for the rest of its lifetime with zero origin contact (RFC 9111 age propagation).
  *
  * This file is the pure, host-testable half: the request/response frame codec, the freshness-carrying entry
  * frame (the shared ::edge_sd_serialize body plus a fixed timing trailer), and the async requester engine
@@ -19,12 +19,12 @@
  * edge_cache_proxy. Zero heap; fixed buffers.
  *
  * Wire format (little-endian, versioned; magic 'E','M'):
+ * @code{.unparsed}
  *   request : 'E' 'M' | ver=1 | op=GET(1) | digest[32] | u16 key_len + key | u16 hdrs_len + req_hdrs
- * @code{.c}
  *   response: 'E' 'M' | ver=1 | status (MISS=0 / HIT=1) | [ u16 entry_len + entry_frame ]   (entry on HIT)
  *   entry   : timing trailer (i64 date | i64 expires | u32 lifetime_s | u32 age_hdr | u32 current_age)
- * @endcode
  *             followed by an ::edge_sd_serialize body (content: key/status/ct/validators/encoding/Vary/body)
+ * @endcode
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -39,9 +39,9 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls, and thus it carves no borrow and states none. An
+// entry takes one all the same, and never reads it. Thus a caller calls each namespace in the
+// tree the same way.
 
 #define PROTOCORE_EDGE_MESH_MAGIC0 ('E')
 
@@ -197,7 +197,7 @@ typedef struct
  *   EdgeMesh.build_request_args.out = ...;
  *   EdgeMesh.build_request_args.cap = ...;
  *   EdgeMesh.build_request(work);
- *   // EdgeMesh.n is what the call reports
+ *   // Result: EdgeMesh.n
  * @endcode
  *
  * @var EdgeMeshVars::build_request_args
@@ -246,8 +246,8 @@ typedef struct
  *                             release the peer connection (idempotent)
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * between calls, and thus there is no state to keep and nothing to wipe. The parameter lets a
+ * caller drive each namespace the same way.
  */
 typedef struct
 {
@@ -283,8 +283,8 @@ typedef struct
     void (*const fetch_end)(const uint8_t *work);
 } EdgeMeshNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in EdgeMeshV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in EdgeMeshV, or a region of the borrow at a fixed offset.
 void protocore_edge_mesh_build_request(const uint8_t *work);
 void protocore_edge_mesh_parse_request(const uint8_t *work);
 void protocore_edge_mesh_serialize_entry(const uint8_t *work);
@@ -295,10 +295,10 @@ void protocore_edge_mesh_fetch_begin(const uint8_t *work);
 void protocore_edge_mesh_fetch_pump(const uint8_t *work);
 void protocore_edge_mesh_fetch_end(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `EdgeMesh.build_request(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `EdgeMesh.build_request(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const EdgeMeshNs EdgeMesh __attribute__((unused)) = {
     .build_request = protocore_edge_mesh_build_request,
     .parse_request = protocore_edge_mesh_parse_request,

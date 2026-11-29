@@ -23,17 +23,16 @@ extension (RFC 9001 sec 8.2).
  *
  * Pure, zero heap, host-tested (round-trip + the spec defaults + malformed-input rejection).
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_QUIC_TP_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Transport parameter identifiers (RFC 9000 sec 18.2 / Table 7). */
 #define QUIC_TP_ORIGINAL_DCID 0x00              ///< server: DCID of the client's first Initial
@@ -80,7 +79,7 @@ typedef struct
     embed_bool disable_active_migration; ///< default false
 } QuicTransportParams;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*defaults)(const uint8_t *, QuicTransportParams *);
@@ -91,13 +90,13 @@ PROTOCORE_NS_LAYOUT(QuicTpNs, defaults, encode, parse);
 
 /**
  * @brief Fill tp with the RFC 9000 sec 18.2 default values (all connection .
- * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param tp Tp
  */
 void protocore_quic_tp_defaults(const uint8_t *work, QuicTransportParams *tp);
 /**
  * @brief Encode the server's transport parameters into out. Emits, in .
- * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param tp Tp
  * @param out Out
  * @param cap Cap
@@ -106,7 +105,7 @@ void protocore_quic_tp_defaults(const uint8_t *work, QuicTransportParams *tp);
 size_t protocore_quic_tp_encode(uint8_t *work, const QuicTransportParams *tp, uint8_t *out, size_t cap);
 /**
  * @brief Parse a peer's transport parameters (starting from the spec defaults).
- * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
  * @param tp Tp

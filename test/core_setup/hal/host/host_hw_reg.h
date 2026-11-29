@@ -7,21 +7,21 @@
  *
  * On silicon a register access is a load or a store at a peripheral address, and the bus decides how
  * a 32-bit register is carried: in one beat or in two halves or inside a wider one, low unit first or
- * high unit first. A host build has no such bus, so the same access has to land somewhere real for a
+ * high unit first. A host build has no such bus. Thus the same access has to land somewhere real for a
  * capability arm to be compiled and run off target. This supplies that, and models the carriage as
  * well as the storage: PROTOCORE_HW_BUS_BITS selects 16, 32 or 64, PROTOCORE_HW_BUS_BE selects the
  * order, and a register written under one setting and read under another comes back rearranged
  * exactly as it would on the part.
  *
  * A READ AND A WRITE, NOT AN LVALUE
- * A narrow or byte-swapped access cannot be a dereference, so the accessor is a pair. On silicon
- * both forms are the direct volatile access they always were, so nothing is paid for the model
+ * A narrow or byte-swapped access cannot be a dereference. Thus the accessor is a pair. On silicon
+ * both forms are the direct volatile access they always were. Thus nothing is paid for the model
  * anywhere but the host.
  *
  * What this gives and what it does not. It gives the accesses themselves - the bring-up order, the
  * read-modify-writes, the bounded polls, the state save and restore around each block, and now the
  * width and order a driver assumed. It does not give peripheral BEHAVIOR: a store answers a read with
- * what was last written to it, so a status bit does not clear itself and a compression does not
+ * what was last written to it. Thus a status bit does not clear itself and a compression does not
  * happen. An arm whose correctness depends on the peripheral acting is checked against the function
  * level host arms beside this file, or on the part.
  *
@@ -67,7 +67,7 @@ uint32_t protocore_hw_reg_host_read(uintptr_t addr);
  */
 void protocore_hw_reg_host_write(uintptr_t addr, uint32_t val);
 
-/** @brief Drop every slot, so one test's register writes are not another's starting state. */
+/** @brief Drop every slot. Thus one test's register writes are not another's starting state. */
 void protocore_hw_reg_host_reset(void);
 
 /**

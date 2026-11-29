@@ -4,14 +4,17 @@
 
 ## What this example teaches
 
-Haas CNC mills and lathes answer a small, fully-documented **Machine Data Collection (MDC)**
-query set - the `?Q` commands - over RS-232 or a raw TCP socket (turned on by **Setting 143**,
-default port **5051**). It is the cheapest way to pull live machine status (serial, model, mode,
-active program, run status, parts counter, any macro/system variable) with no vendor middleware.
-`services/haas_mdc` is a pure codec for it; the sketch owns the socket.
+Each Haas CNC mill and lathe answers a small **Machine Data Collection (MDC)** query set, with full
+documentation: the `?Q` commands. They answer over RS-232 or a raw TCP socket (**Setting 143** turns it
+on, default port **5051**).
 
-You send an uppercase `?Q###` line. The control replies with a comma-delimited payload framed
-between **STX (0x02)** and **ETB (0x17)**, followed by CR LF and a `>` prompt:
+It is the least expensive way to get the live machine status with no vendor middleware. The status is the
+serial number, the model, the mode, the active program, the run status, the part counter, and each macro
+or system variable. `services/machine_tool/haas_mdc` is a pure codec for it, and the sketch owns the
+socket.
+
+You send a `?Q###` line in capital letters. The control answers with a payload of fields with commas
+between them, between **STX (0x02)** and **ETB (0x17)**. Then come CR LF and a `>` prompt:
 
 ```
 ?Q100\r   ->  <STX>SERIAL NUMBER, 1234567<ETB>\r\n>
@@ -19,8 +22,8 @@ between **STX (0x02)** and **ETB (0x17)**, followed by CR LF and a `>` prompt:
 ?Q600 100 ->  <STX>MACRO, 100, 0.000000<ETB>\r\n>
 ```
 
-The codec builds the queries and decodes the replies - scanning for the STX/ETB delimiters
-(never fixed offsets), so `read_frame` just accumulates bytes through the ETB:
+The codec builds the queries and reads each reply. It finds the STX/ETB marks, and never uses fixed
+positions. Thus `read_frame` only collects bytes up to the ETB:
 
 ```cpp
 protocore_haas_mdc_build_q(cmd, sizeof(cmd), HAAS_Q_SERIAL);   // "?Q100\r"
@@ -31,10 +34,10 @@ protocore_haas_mdc_parse_status(&r, &s);                       // Q500: PROGRAM,
 protocore_haas_mdc_parse_macro(&r, &var, &val, &vl);           // Q600: MACRO, <var>, <value>
 ```
 
-`Q500` has two branches (running/idle vs `STATUS, BUSY`); an unsupported or lowercase command
-returns `UNKNOWN` (`protocore_haas_mdc_is_error`). A running G-code program can also push `DPRNT(...)`
-lines on the same link - raw CRLF text with no STX/ETB - which `protocore_haas_mdc_dprnt_line`
-separates from framed Q replies.
+`Q500` has two forms (run or idle, and `STATUS, BUSY`). A command that the control does not support, or a
+command in small letters, returns `UNKNOWN` (`protocore_haas_mdc_is_error`). A G-code program that runs can also push `DPRNT(...)`
+lines on the same link. They are raw CRLF text with no STX/ETB. `protocore_haas_mdc_dprnt_line` tells them
+apart from the framed Q answers.
 
 ## Prerequisites (a Haas control, or a simulator)
 
@@ -64,8 +67,8 @@ IP: 192.168.1.42
 
 ## Annotated source
 
-The complete sketch is [HaasMdc.ino](HaasMdc.ino). The codec itself is in
-[src/services/machine_tool/haas_mdc/haas_mdc.h](../../../src/services/machine_tool/haas_mdc/haas_mdc.h); the request framing,
-the STX/ETB response wrapper, and the Q100/Q104/Q500/Q600 field layouts are verified against the
-Haas MDC service manual (Setting 143) and cross-checked byte-for-byte against a production Haas
-serial adapter. Pairs with the [Umati](../Umati/README.md) and Fanuc FOCAS machine-tool examples.
+The complete sketch is [`HaasMdc.ino`](HaasMdc.ino). The codec itself is in
+[`src/services/machine_tool/haas_mdc/haas_mdc.h`](../../../src/services/machine_tool/haas_mdc/haas_mdc.h).
+A check against the Haas MDC service manual (Setting 143) verifies the request frame and the STX/ETB
+response wrapper. It also verifies the Q100/Q104/Q500/Q600 field layouts. A check against a production Haas serial adapter gives
+the same bytes. Use it with the [Umati](../Umati/README.md) and Fanuc FOCAS machine tool examples.

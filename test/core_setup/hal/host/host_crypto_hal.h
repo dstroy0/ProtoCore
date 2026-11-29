@@ -7,15 +7,15 @@
  *        software.
  *
  * A part carries an RSA/MPI peripheral with a single-shot MODMULT and esp_crypto_hal.h drives it by
- * register. A host has no such window, so every arm built on that multiply - the canonical 25519
+ * register. A host has no such window. Thus every arm built on that multiply - the canonical 25519
  * field layer, the P-256 field layer, and the modexp above them - would be uncompilable and
  * untestable off target. This states the SAME function against a software wide multiply and
- * reduction, so PROTOCORE_RSA_MODMUL_HW is a real capability on a native build.
+ * reduction. Thus PROTOCORE_RSA_MODMUL_HW is a real capability on a native build.
  *
  * What this is and is not. It is the peripheral's CONTRACT - z = x*y mod m over @c words limbs,
  * canonical on the way out - answered in software. It is not its TIMING and not its register
  * sequence; those are esp_crypto_hal.h's and are checked on the part. The Montgomery constants the
- * peripheral needs to produce a plain residue are part of that register contract, so they are
+ * peripheral needs to produce a plain residue are part of that register contract. Thus they are
  * accepted and unused here: an arm that passes the wrong ones is wrong on silicon and this will not
  * say so.
  *
@@ -37,7 +37,7 @@ EMBED_BEGIN_DECLS
 
 /**
  * @brief Acquire the accelerator for a run of multiplies. The host stand-in has no clock, no reset
- *        and no other user, so this is the bracket's shape and nothing else.
+ *        and no other user. Thus this is the bracket's shape and nothing else.
  */
 void protocore_rsa_hw_acquire(void);
 

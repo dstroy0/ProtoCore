@@ -5,35 +5,35 @@
  * @file ikev2.h
  * @brief IKEv2 (RFC 7296): the message and payload codec, the key schedule, and the handshake driver.
  *
- * RFC 7296 sec 3.1: a message begins with the 28-octet IKE header - IKE SA Initiator's SPI, IKE SA
- * Responder's SPI, Next Payload, MjVer/MnVer, Exchange Type, Flags, Message ID, Length - and every
- * multi-octet field is big endian. RFC 7296 sec 3.2: every payload begins with the generic payload
- * header - Next Payload, the Critical bit, RESERVED, Payload Length - so the chain is walked forward
- * from the header's Next Payload until a Next Payload of zero.
+ * RFC 7296 sec 3.1: a message begins with the 28-octet IKE header. Its fields are IKE SA Initiator's SPI, IKE SA
+ * Responder's SPI, Next Payload, MjVer/MnVer, Exchange Type, Flags, Message ID and Length. Every multi-octet field is
+ * big endian.
  *
- * The codec frames the Security Association payload (sec 3.3) with its Proposal (sec 3.3.1) and
- * Transform (sec 3.3.2) substructures and the Key Length attribute (sec 3.3.5), Key Exchange
- * (sec 3.4), Identification (sec 3.5), Certificate and Certificate Request (sec 3.6, 3.7),
- * Authentication (sec 3.8), Nonce (sec 3.9), Notify (sec 3.10), Delete (sec 3.11), Traffic Selector
- * (sec 3.13), Encrypted (sec 3.14), Configuration (sec 3.15), and the Encrypted Fragment payload of
- * RFC 7383 sec 2.5.
+ * RFC 7296 sec 3.2: every payload begins with the generic payload header. Its fields are Next Payload, the Critical
+ * bit, RESERVED and Payload Length. Thus the codec walks the chain forward from the Next Payload of the header, until a
+ * Next Payload of zero.
  *
- * On the codec sits the crypto: prf+ (sec 2.13), the SKEYSEED / SK_* schedule (sec 2.14), the IKE SA
- * rekey schedule (sec 2.18), Child SA KEYMAT (sec 2.17), the authenticated encryption that protects
- * the Encrypted payload (RFC 5282 sec 3, 4 and 5.1: AES-GCM with a 16-octet ICV, ENCR transform id 20
- * per RFC 5282 sec 7.2), the Curve25519 key exchange (Diffie-Hellman Group Num 31, RFC 8031 sec 3),
- * pre-shared key and digital-signature authentication (sec 2.15, RFC 7427 sec 3), and the stateless
- * COOKIE (sec 2.6).
+ * The codec frames these payloads. The Security Association payload (sec 3.3) has its Proposal (sec 3.3.1) and
+ * Transform (sec 3.3.2) substructures, and the Key Length attribute (sec 3.3.5). The others are Key Exchange (sec 3.4),
+ * Identification (sec 3.5), and Certificate and Certificate Request (sec 3.6, 3.7). Then come Authentication (sec 3.8),
+ * Nonce (sec 3.9), Notify (sec 3.10) and Delete (sec 3.11). Then come Traffic Selector (sec 3.13), Encrypted (sec 3.14)
+ * and Configuration (sec 3.15). The last is the Encrypted Fragment payload of RFC 7383 sec 2.5.
  *
- * On the crypto sits the handshake driver: both roles run IKE_SA_INIT then IKE_AUTH (sec 1.2) to
- * IKE_ST_ESTABLISHED with mutual pre-shared key authentication, then INFORMATIONAL (sec 1.4) and
- * CREATE_CHILD_SA (sec 1.3) exchanges over the established SA.
+ * On the codec sits the crypto. It has prf+ (sec 2.13), the SKEYSEED / SK_* schedule (sec 2.14) and the IKE SA rekey
+ * schedule (sec 2.18). It has Child SA KEYMAT (sec 2.17), and the authenticated encryption that protects the Encrypted
+ * payload (RFC 5282 sec 3, 4 and 5.1). That is AES-GCM with a 16-octet ICV, ENCR transform id 20 (RFC 5282 sec 7.2).
  *
- * The PRF is HMAC-SHA2-256, PRF transform id 5 (RFC 4868 sec 4), whose preferred key length fixes
- * SK_d, SK_pi and SK_pr (sec 2.13). The integrity transform, when one is negotiated, is
- * AUTH_HMAC_SHA2_256_128, id 12 (RFC 4868 sec 4), keyed with the 32-octet hash output
- * (RFC 4868 sec 2.1.1). An AEAD cipher carries its own integrity, so SK_ai and SK_ar are then zero
- * octets (RFC 5282 sec 7.1).
+ * It has the Curve25519 key exchange (Diffie-Hellman Group Num 31, RFC 8031 sec 3). It contains pre-shared key and
+ * digital-signature authentication (sec 2.15, RFC 7427 sec 3), and the stateless COOKIE (sec 2.6).
+ *
+ * On the crypto sits the handshake driver. Both roles run IKE_SA_INIT then IKE_AUTH (sec 1.2) to IKE_ST_ESTABLISHED,
+ * with mutual pre-shared key authentication. Then they run INFORMATIONAL (sec 1.4) and CREATE_CHILD_SA (sec 1.3)
+ * exchanges over the established SA.
+ *
+ * The PRF is HMAC-SHA2-256, PRF transform id 5 (RFC 4868 sec 4), whose preferred key length fixes SK_d, SK_pi and SK_pr
+ * (sec 2.13). The integrity transform, when the peers negotiate one, is AUTH_HMAC_SHA2_256_128, id 12 (RFC 4868 sec 4).
+ * Its key is the 32-octet hash output (RFC 4868 sec 2.1.1). An AEAD cipher carries its own integrity. Thus SK_ai and
+ * SK_ar are then zero octets (RFC 5282 sec 7.1).
  *
  * The module exports one symbol, @ref Ike. Everything in ikev2.c has internal linkage. A caller sets
  * the members a call takes, invokes it through ::Ike, and reads the outcome off the same handle.
@@ -72,13 +72,13 @@ EMBED_BEGIN_DECLS
 
 /** @brief IKE header Flags octet, bit layout X|X|R|V|I|X|X|X (RFC 7296 sec 3.1). */
 #define PROTOCORE_IKE_FLAG_INITIATOR 0x08 ///< I: sent by the original initiator of the IKE SA
-#define PROTOCORE_IKE_FLAG_VERSION 0x10   ///< V: a higher major version is supported
+#define PROTOCORE_IKE_FLAG_VERSION 0x10   ///< V: the sender supports a higher major version
 #define PROTOCORE_IKE_FLAG_RESPONSE 0x20  ///< R: a response to the message with the same Message ID
 
 /** @brief Transform attribute type Key Length, in bits, TV form (RFC 7296 sec 3.3.5). */
 #define IKE_ATTR_KEY_LENGTH 14
 
-/** @brief Transform IDs this build names; any 16-bit id is accepted on the wire. */
+/** @brief Transform IDs this build names. The codec accepts any 16-bit id on the wire. */
 #define IKE_ENCR_AES_CBC 12            ///< ENCR_AES_CBC
 #define IKE_ENCR_AES_GCM_16 20         ///< AES-GCM with a 16-octet ICV (RFC 5282 sec 7.2)
 #define IKE_ENCR_CHACHA20_POLY1305 28  ///< ENCR_CHACHA20_POLY1305
@@ -188,7 +188,7 @@ EMBED_ENUM_BYTE(IkeTransformType,
 
 /** @brief Protocol ID (RFC 7296 sec 3.3.1, sec 3.10, sec 3.11). */
 EMBED_ENUM_BYTE(IkeProtocol,
-                IKE_PROTO_NONE = 0, ///< the notification concerns no existing SA and the SPI field is empty
+                IKE_PROTO_NONE = 0, ///< the notification concerns no SA that exists, and the SPI field is empty
                 IKE_PROTO_IKE = 1, IKE_PROTO_AH = 2, IKE_PROTO_ESP = 3, );
 
 /** @brief ID Type (RFC 7296 sec 3.5). */
@@ -220,14 +220,14 @@ EMBED_ENUM_BYTE(IkeCfgType,
 /** @brief Handshake progress across IKE_SA_INIT and IKE_AUTH (RFC 7296 sec 1.2). */
 EMBED_ENUM_BYTE(IkeState,
                 IKE_ST_INIT = 0,     ///< nothing sent yet
-                IKE_ST_SA_INIT_SENT, ///< IKE_SA_INIT emitted, awaiting the response
+                IKE_ST_SA_INIT_SENT, ///< IKE_SA_INIT sent; the driver waits for the response
                 IKE_ST_SA_INIT_DONE, ///< the peer's IKE_SA_INIT consumed and the SK_* keys derived
-                IKE_ST_AUTH_SENT,    ///< IKE_AUTH request emitted, awaiting the response
+                IKE_ST_AUTH_SENT,    ///< IKE_AUTH request sent; the driver waits for the response
                 IKE_ST_ESTABLISHED,  ///< the peer's AUTH verified; the IKE SA is up
-                IKE_ST_FAILED,       ///< a received message was rejected
+                IKE_ST_FAILED,       ///< the driver refused a received message
 );
 
-/** @brief The IKE header, decoded or to be encoded (RFC 7296 sec 3.1). */
+/** @brief The IKE header, after a decode or before an encode (RFC 7296 sec 3.1). */
 typedef struct
 {
     uint8_t init_spi[PROTOCORE_IKE_SPI_LEN]; ///< IKE SA Initiator's SPI
@@ -240,7 +240,7 @@ typedef struct
     uint32_t length;                         ///< Length of the whole message
 } IkeHeader;
 
-/** @brief One payload off the chain: its type, the following type, and its body (RFC 7296 sec 3.2). */
+/** @brief One payload off the chain: its type, the next type, and its body (RFC 7296 sec 3.2). */
 typedef struct
 {
     IkePayloadType type;         ///< this payload's type, taken from the chain
@@ -256,7 +256,7 @@ typedef struct
     const uint8_t *area;      ///< the payload area: the message plus PROTOCORE_IKE_HDR_LEN
     size_t len;               ///< octets in that area
     size_t off;               ///< current offset into @c area
-    IkePayloadType next_type; ///< type of the payload at @c off; IKE_PL_NONE is done
+    IkePayloadType next_type; ///< type of the payload at @c off; IKE_PL_NONE ends the chain
 } IkePayloadIter;
 
 /** @brief One Transform Substructure to encode (RFC 7296 sec 3.3.2). */
@@ -304,7 +304,7 @@ typedef struct
     uint8_t ip_protocol;       ///< IP Protocol ID; zero means any
     uint16_t start_port;       ///< Start Port
     uint16_t end_port;         ///< End Port
-    const uint8_t *start_addr; ///< Starting Address, 4 or 16 octets
+    const uint8_t *start_addr; ///< the `Starting Address` field, 4 or 16 octets
     const uint8_t *end_addr;   ///< Ending Address, the same length
     size_t addr_len;           ///< 4 or 16
 } IkeTrafficSelector;
@@ -328,8 +328,8 @@ typedef struct
 /**
  * @brief Reassembly of one fragmented message (RFC 7383 sec 2.6).
  *
- * Decrypted Encrypted Fragment contents are staged into a caller-owned pool in arrival order and
- * merged 1..Total once every fragment is present.
+ * The codec puts the decrypted contents of each Encrypted Fragment into a caller-owned pool, in arrival order. It
+ * merges them 1..Total when every fragment is present.
  */
 typedef struct
 {
@@ -386,7 +386,7 @@ typedef struct
     embed_bool is_initiator;                 ///< this side is the original initiator
     IkeSuite suite;                          ///< the negotiated transforms
     IkeKeyMaterial keys;                     ///< SK_d, SK_ai, SK_ar, SK_ei, SK_er, SK_pi, SK_pr
-    // The cookie hash, the prf+ chain, the AUTH MAC and the signature run in sequence, so one region
+    // The cookie hash, the prf+ chain, the AUTH MAC and the signature run in sequence. Thus one region
     // sized for the largest serves them all.
     uint8_t work[PROTOCORE_IKE_BORROW];
 } IkeSa;
@@ -396,7 +396,7 @@ typedef struct
 {
     uint8_t init_spi[PROTOCORE_IKE_SPI_LEN];
     uint8_t resp_spi[PROTOCORE_IKE_SPI_LEN];
-    embed_bool is_response;  ///< the R flag was set
+    embed_bool is_response;  ///< the R flag is 1
     IkeProposalRef proposal; ///< the first proposal of SAi1 or SAr1
     uint16_t dh_group;       ///< Diffie-Hellman Group Num from the KE payload
     const uint8_t *ke_data;  ///< Key Exchange Data
@@ -408,7 +408,7 @@ typedef struct
 /** @brief Handshake context: the SA under construction and what the next step signs over. */
 typedef struct
 {
-    IkeSa sa;                                      ///< the SA being established
+    IkeSa sa;                                      ///< the SA that the handshake establishes
     IkeState state;                                ///< @ref IkeState
     uint8_t our_dh_priv[PROTOCORE_IKE_X25519_LEN]; ///< our ephemeral private, to compute g^ir
     uint8_t our_nonce[PROTOCORE_IKE_NONCE_MAX];    ///< the nonce this side sent
@@ -484,7 +484,7 @@ typedef struct
     size_t attrs_len;
 } IkeCpRef;
 
-/** @brief The inner payload chain an Encrypted payload was carrying (RFC 7296 sec 3.14). */
+/** @brief The inner payload chain of an Encrypted payload (RFC 7296 sec 3.14). */
 typedef struct
 {
     IkePayloadType first_inner_type; ///< the Encrypted payload's Next Payload
@@ -548,7 +548,7 @@ typedef struct
     uint8_t cert_encoding; ///< Cert Encoding for a CERT or CERTREQ payload (sec 3.6)
 } IkeIdArgs;
 
-/** @brief Authentication: the method and every input the AUTH value is computed from (sec 2.15). */
+/** @brief Authentication: the method and every input that the AUTH value comes from (sec 2.15). */
 typedef struct
 {
     IkeAuthMethod auth_method; ///< Auth Method (sec 3.8)
@@ -560,7 +560,7 @@ typedef struct
     size_t peer_nonce_len;
     const uint8_t *sk_p; ///< SK_pi when the initiator signs, SK_pr when the responder does
     size_t sk_p_len;
-    uint8_t *scratch;   ///< where the signed octets are assembled
+    uint8_t *scratch;   ///< where the call assembles the signed octets
     size_t scratch_cap; ///< room there: real_len + peer_nonce_len + PROTOCORE_IKE_AUTH_LEN
     const uint8_t *sig; ///< the signature a verify judges
     size_t sig_len;
@@ -574,7 +574,7 @@ typedef struct
 typedef struct
 {
     uint16_t notify_type;  ///< Notify Message Type
-    uint8_t version;       ///< VersionIDofSecret tagging which secret a cookie was made with
+    uint8_t version;       ///< the VersionIDofSecret, which names the secret that made a cookie
     const uint8_t *secret; ///< the responder's current secret
     size_t secret_len;
     const uint8_t *ni; ///< Ni: the initiator's nonce data
@@ -647,8 +647,8 @@ typedef struct
     size_t ni_len;
     const uint8_t *nr; ///< Nr, stripped of its payload header
     size_t nr_len;
-    const uint8_t *spi_i; ///< SPIi of the SA being keyed
-    const uint8_t *spi_r; ///< SPIr of the SA being keyed
+    const uint8_t *spi_i; ///< SPIi of the SA that the call keys
+    const uint8_t *spi_r; ///< SPIr of the SA that the call keys
     const uint8_t *sk_d;  ///< SK_d: the old SA's for a rekey, this SA's for a Child SA
     size_t sk_d_len;
 } IkeKeyArgs;
@@ -659,14 +659,14 @@ typedef struct
     const uint8_t *init_spi;         ///< IKE SA Initiator's SPI
     const uint8_t *resp_spi;         ///< IKE SA Responder's SPI
     uint32_t message_id;             ///< Message ID
-    embed_bool is_response;          ///< set the R flag rather than the I flag
+    embed_bool is_response;          ///< set the R flag and not the I flag
     uint32_t length;                 ///< the Length a patch writes into an already-built header
     IkePayloadType first_inner_type; ///< the Encrypted payload's Next Payload
     const uint8_t *inner;            ///< the chained inner payloads to encrypt
     size_t inner_len;
 } IkeMsgArgs;
 
-/** @brief The walks a caller owns, so nested walks do not share one cursor (RFC 7296 sec 3.2). */
+/** @brief The walks a caller owns. Thus nested walks do not share one cursor (RFC 7296 sec 3.2). */
 typedef struct
 {
     IkePayloadIter *chain;          ///< the payload chain walk
@@ -679,7 +679,7 @@ typedef struct
 /** @brief The session an SA-level or handshake call acts on (RFC 7296 sec 1.2). */
 typedef struct
 {
-    IkeSa *sa;                ///< the SA a post-auth exchange is protected by
+    IkeSa *sa;                ///< the SA that protects a post-auth exchange
     IkeHandshake *hs;         ///< the handshake a driver step advances
     const uint8_t *our_spi;   ///< the SPI this side chose
     const uint8_t *our_nonce; ///< the nonce this side sends
@@ -692,8 +692,8 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Ike, and reads the outcome off the
  * same handle. Slices returned by a parse point into the caller's own buffer.
  *
- * No storage member: every octet, SA, handshake and reassembly a call touches belongs to the caller,
- * so nothing survives a call.
+ * No storage member. Every octet, SA, handshake and reassembly that a call touches belongs to the caller. Thus nothing
+ * survives a call.
  *
  * @var IkeVars::work
  *                        the caller's scratch region the hash, PRF and signature calls borrow
@@ -712,7 +712,7 @@ typedef struct
  * @var IkeVars::id
  *                        the identity: the ID payload's fields and its signed remainder
  * @var IkeVars::auth
- *                        the Auth Method and every input the AUTH value is computed from
+ *                        the Auth Method and every input that the AUTH value comes from
  * @var IkeVars::notify
  *                        the Notify payload's own fields and the COOKIE it carries
  * @var IkeVars::ts
@@ -780,7 +780,7 @@ typedef struct
  * @var IkeNs::payload_build
  *                                write a generic payload header and @c pl.data behind it (sec 3.2)
  * @var IkeNs::sa_build
- *                                write an SA payload carrying one proposal (sec 3.3, 3.3.1, 3.3.2)
+ *                                write an SA payload with one proposal (sec 3.3, 3.3.1, 3.3.2)
  * @var IkeNs::ke_build
  *                                write a KE payload: @c ke.dh_group then @c pl.data (sec 3.4)
  * @var IkeNs::nonce_build
@@ -810,15 +810,15 @@ typedef struct
  * @var IkeNs::frag_reasm_add
  *                                stage one fragment's content (RFC 7383 sec 2.6)
  * @var IkeNs::frag_reasm_complete
- *                                  every one of Total Fragments is staged (RFC 7383 sec 2.6)
+ *                                  the pool has every one of Total Fragments (RFC 7383 sec 2.6)
  * @var IkeNs::frag_reasm_assemble
- *                                  merge the staged fragments 1..Total into @c out (RFC 7383 sec 2.6)
+ *                                  merge the fragments in the pool, 1..Total, into @c out (RFC 7383 sec 2.6)
  * @var IkeNs::cookie_compute
  *                                VersionIDofSecret | SHA-256(Ni | IPi | SPIi | secret) (sec 2.6)
  * @var IkeNs::cookie_verify
  *                                recompute that cookie and compare it in constant time (sec 2.6)
  * @var IkeNs::cookie_notify_build
- *                                  write a COOKIE Notify carrying @c notify.cookie (sec 2.6)
+ *                                  write a COOKIE Notify with @c notify.cookie (sec 2.6)
  * @var IkeNs::ke_parse
  *                                decode a KE body into @c ke_ref (sec 3.4)
  * @var IkeNs::id_parse
@@ -1019,8 +1019,8 @@ typedef struct
     void (*const create_child_sa_build)(const uint8_t *work);
 } IkeNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in IkeV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in IkeV, or a region of the borrow at a fixed offset.
 void protocore_ike_hdr_build(const uint8_t *work);
 void protocore_ike_hdr_parse(const uint8_t *work);
 void protocore_ike_set_length(const uint8_t *work);
@@ -1090,10 +1090,10 @@ void protocore_ike_informational_build(const uint8_t *work);
 void protocore_ike_informational_open(const uint8_t *work);
 void protocore_ike_create_child_sa_build(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Ike.hdr_build(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Ike.hdr_build(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const IkeNs Ike __attribute__((unused)) = {
     .hdr_build = protocore_ike_hdr_build,
     .hdr_parse = protocore_ike_hdr_parse,

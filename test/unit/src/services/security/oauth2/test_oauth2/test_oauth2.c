@@ -3,17 +3,19 @@
 //
 // Host tests for the OAuth 2.0 token-endpoint client (services/security/oauth2/oauth2.h).
 //
-// RFC 6749 sec 4.1.3 prints the Access Token Request body and sec 5.1 prints the token response, so
+// RFC 6749 sec 4.1.3 prints the Access Token Request body and sec 5.1 prints the token response. Thus
 // both ends of the exchange come from the RFC verbatim. test_rfc6749_413_request_body is the
 // load-bearing case: the parameter names, their order and the RFC 3986 sec 2.1 percent-encoding of
 // the redirect_uri are all fixed by it, and its code and credentials are the running example's
 // (sec 2.3.1 spells the Basic value czZCaGRSa3F0MzpnWDFmQmF0M2JW, which is s6BhdRkqt3:gX1fBat3bV).
 // One deliberate difference from the RFC's printed body: RFC 3986 sec 2.3 puts "." in the unreserved
-// set and sec 2.1 says a producer should not encode those, so this builder writes "client.example.com"
+// set and sec 2.1 says a producer should not encode those. Thus this builder writes "client.example.com"
 // where the RFC's display copy wrote "client%2Eexample%2Ecom". Both decode to the same URI.
 
 #include "services/security/oauth2/oauth2.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -40,7 +42,7 @@ static char g_body[512];
 static int32_t build_code(const char *code, const char *redirect_uri, const char *client_id, const char *secret,
                           const char *verifier, size_t cap)
 {
-    memset(g_body, 0, sizeof(g_body));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_body), .val = (uint8_t)(0), .bytes = (sizeof(g_body)));
     Oauth2V.code_grant.code = code;
     Oauth2V.code_grant.redirect_uri = redirect_uri;
     Oauth2V.code_grant.code_verifier = verifier;
@@ -82,7 +84,7 @@ void test_client_secret_is_appended_when_set(void)
 }
 
 // RFC 7636 sec 4.5: a public client sends the PKCE code_verifier to the token endpoint instead. Its
-// syntax (sec 4.1) is unreserved characters only, so nothing in it is percent-encoded.
+// syntax (sec 4.1) is unreserved characters only. Thus nothing in it is percent-encoded.
 void test_pkce_code_verifier_is_appended_when_set(void)
 {
     static const char VERIFIER[] = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
@@ -101,15 +103,15 @@ void test_pkce_code_verifier_is_appended_when_set(void)
 void test_rfc3986_percent_encoding(void)
 {
     (void)build_code("ABCXYZabcxyz0189-._~", "https://client.example.com/cb", "id", NULL, NULL, sizeof(g_body));
-    TEST_ASSERT_NOT_NULL(strstr(g_body, "&code=ABCXYZabcxyz0189-._~")); // the unreserved set passes through
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("&code=ABCXYZabcxyz0189-._~"), .other_cap = MMGR_CARCER_MAX))); // the unreserved set passes through
 
     // Space 0x20, "/" 0x2F, ":" 0x3A, "&" 0x26, "=" 0x3D, "+" 0x2B, "%" 0x25, and DEL 0x7F.
     (void)build_code("a b/c:d&e=f+g%h\x7f", "https://x/cb", "id", NULL, NULL, sizeof(g_body));
-    TEST_ASSERT_NOT_NULL(strstr(g_body, "&code=a%20b%2Fc%3Ad%26e%3Df%2Bg%25h%7F"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("&code=a%20b%2Fc%3Ad%26e%3Df%2Bg%25h%7F"), .other_cap = MMGR_CARCER_MAX)));
 
     // A non-ASCII octet is encoded as itself, not folded: U+00E9 in UTF-8 is C3 A9.
     (void)build_code("caf\xc3\xa9", "https://x/cb", "id", NULL, NULL, sizeof(g_body));
-    TEST_ASSERT_NOT_NULL(strstr(g_body, "&code=caf%C3%A9"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("&code=caf%C3%A9"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6749 sec 6: grant_type=refresh_token with the refresh token the section's example issues.
@@ -119,7 +121,7 @@ void test_rfc6749_sec6_refresh_body(void)
                                "&refresh_token=tGzv3JOkF0XG5Qx2TlKWIA"
                                "&client_id=s6BhdRkqt3"
                                "&client_secret=gX1fBat3bV";
-    memset(g_body, 0, sizeof(g_body));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_body), .val = (uint8_t)(0), .bytes = (sizeof(g_body)));
     Oauth2V.refresh_grant.refresh_token = "tGzv3JOkF0XG5Qx2TlKWIA";
     Oauth2V.client.client_id = "s6BhdRkqt3";
     Oauth2V.client.client_secret = "gX1fBat3bV";
@@ -216,7 +218,7 @@ void test_bearer_response_with_id_token(void)
     TEST_ASSERT_EQUAL_STRING("", t.refresh_token); // absent reads empty, not stale
 }
 
-// RFC 6749 sec 5.2: an error object carries no access_token, so it is not a successful response.
+// RFC 6749 sec 5.2: an error object carries no access_token. Thus it is not a successful response.
 void test_rfc6749_52_error_object_is_not_a_success(void)
 {
     static const char *const ERRORS[] = {
@@ -230,7 +232,7 @@ void test_rfc6749_52_error_object_is_not_a_success(void)
     for (size_t i = 0; i < sizeof(ERRORS) / sizeof(ERRORS[0]); i++)
     {
         Oauth2Tokens t;
-        memset(&t, 0xAA, sizeof(t));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0xAA), .bytes = (sizeof(t)));
         Oauth2V.response.json = ERRORS[i];
         Oauth2V.response.tokens = &t;
         Oauth2.parse_token_response(oauth2_work());
@@ -241,7 +243,7 @@ void test_rfc6749_52_error_object_is_not_a_success(void)
     }
 }
 
-// Nothing to parse, or nowhere to put it, is reported rather than written through.
+// Nothing to parse, or nowhere to put it, is reported and not written through.
 void test_parse_null_arguments(void)
 {
     Oauth2Tokens t;
@@ -267,7 +269,7 @@ void test_code_exchange_then_refresh(void)
 {
     (void)build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3", "gX1fBat3bV", NULL,
                      sizeof(g_body));
-    TEST_ASSERT_NOT_NULL(strstr(g_body, "grant_type=authorization_code"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("grant_type=authorization_code"), .other_cap = MMGR_CARCER_MAX)));
 
     static const char JSON[] = "{\"access_token\":\"2YotnFZFEjr1zCsicMWpAA\",\"token_type\":\"Bearer\","
                                "\"expires_in\":3600,\"refresh_token\":\"tGzv3JOkF0XG5Qx2TlKWIA\"}";

@@ -6,15 +6,15 @@
  * @brief Classic ESP32 die profile + the universal conservative sizing floor.
  *
  * Dual Xtensa LX6, 520 KB internal SRAM (~122 KB usable `dram0_0_seg` after IRAM/reserved),
- * no PSRAM by default. This is the smallest usable-DRAM budget of the supported targets, so its
+ * no PSRAM by default. This is the smallest usable-DRAM budget of the supported targets. Thus its
  * sizing doubles as the floor every other chip profile includes last (they override upward).
- * Sizing values match the library's historical flat defaults, so classic-ESP32 and host builds
+ * Sizing values match the library's historical flat defaults. Thus classic-ESP32 and host builds
  * are unchanged.
  *
  * The crypto-HW flags below are the classic ESP32's accelerator set (AES, SHA, RSA/MPI - no
  * ECC/ECDSA/HMAC/DS). Every chip profile that includes this file as the floor first defines its
- * OWN `PROTOCORE_HW_*` flags, so these apply only to the classic-ESP32 (and, harmlessly, host) path.
- * All macros are `#ifndef`-guarded, so a -D override or a richer variant profile always wins.
+ * OWN `PROTOCORE_HW_*` flags. Thus these apply only to the classic-ESP32 (and, harmlessly, host) path.
+ * All macros are `#ifndef`-guarded. Thus a -D override or a richer variant profile always wins.
  */
 
 #ifndef PROTOCORE_CLASSIC_DEFAULTS_H
@@ -45,7 +45,7 @@
 
 // --- Vector unit ---
 // A register file wider than a GPR that the byte-lane primitives could be issued on. The classic
-// die's LX6 has none, and neither does a host build, so the floor is off and mmgr/swar.h
+// die's LX6 has none, and neither does a host build. Thus the floor is off and mmgr/swar.h
 // keeps doing its lane math in a general-purpose register. A profile raising this asserts a
 // real unit out of its own die's TRM, never inferring one from the core name.
 #ifndef PROTOCORE_HW_SIMD
@@ -57,7 +57,7 @@
 
 // --- Byte order ---
 // Which end of a register the lowest-addressed byte lands on. One bit of information, named once
-// here, so every direction in the library is written in terms of it: a lane count starts from the
+// here. Thus every direction in the library is written in terms of it: a lane count starts from the
 // matching end, a funnel shift goes the matching way, a mask anchors at the matching side.
 //
 // Defaulted from the toolchain because the compiler must already agree with us about byte order - a
@@ -75,13 +75,13 @@
 // ONE instruction. Every part in the target list is 32-bit (xtensa LX6/LX7, riscv32, cortex-M,
 // c2000), so that is the floor, and a 64-bit part raises it in its own profile.
 //
-// Declared rather than inferred from the toolchain, because the host toolchain is 64-bit and a host
+// Declared and not inferred from the toolchain, because the host toolchain is 64-bit and a host
 // build would then take a shape that ships nowhere: 8-byte lane math, an 8-byte move ladder and
 // 64-bit index arithmetic, none of which the target executes.
 //
 // Anything wider is not synthesized into one operation, it is done as n+1 of them: the move ladder
 // in memoria_operor/memoria_operor.h enters at this width and steps down, and a lane carrier above it
-// is refused in protocore_config.h rather than compiled into half-registers the caller cannot see.
+// is refused in protocore_config.h and not compiled into half-registers the caller cannot see.
 #ifndef PROTOCORE_HW_WORD_BITS
 #define PROTOCORE_HW_WORD_BITS 32
 #endif
@@ -113,7 +113,7 @@
 #define PROTOCORE_MESH_MAX_CONNS 1 // concurrent inbound peer-serve connections
 #endif
 
-// --- The idemIP stack (PROTOCORE_ENABLE_IDEMIP) ---
+// --- The idemIP stack ---
 #include "vendor/board_profiles/stack_profile.h" // PROTOCORE_RX_BUFFERS, which idemIP reads as well
 
 #endif // PROTOCORE_CLASSIC_DEFAULTS_H

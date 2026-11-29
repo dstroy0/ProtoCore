@@ -30,7 +30,7 @@ EMBED_BEGIN_DECLS
  *
  * The members carry the type's own name, `PROTOCORE_GPIO_DIR_`, and not a bare `PROTOCORE_GPIO_`. The board
  * profiles spell their pin-mode argument `PROTOCORE_GPIO_IN` / `PROTOCORE_GPIO_OUT` as `#define`s, and a macro
- * rewrites a token before the compiler sees a declaration at all (docs/SYMBOLS.md section 2), so a
+ * rewrites a token before the compiler sees a declaration at all (docs/SYMBOLS.md section 2). Thus a
  * member sharing one of those names is replaced by its number wherever both headers reach one
  * translation unit. The two encodings are also different numbers, which is what made the collision
  * silent: the profile numbers a direction 0/1/2/3 as IN/OUT/PULLUP/PULLDOWN, this enum in
@@ -147,8 +147,8 @@ typedef struct
     void (*const begin)(const uint8_t *work);
 } GpioMapNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in GpioMapV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in GpioMapV, or a region of the borrow at a fixed offset.
 void protocore_gpio_map_dir_name(const uint8_t *work);
 void protocore_gpio_map_json(const uint8_t *work);
 void protocore_gpio_map_parse_set(const uint8_t *work);
@@ -158,10 +158,10 @@ void protocore_gpio_map_sample(const uint8_t *work);
 void protocore_gpio_map_write(const uint8_t *work);
 void protocore_gpio_map_begin(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `GpioMap.dir_name(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `GpioMap.dir_name(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const GpioMapNs GpioMap __attribute__((unused)) = {
     .dir_name = protocore_gpio_map_dir_name,
     .json = protocore_gpio_map_json,

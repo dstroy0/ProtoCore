@@ -7,8 +7,11 @@
 // protocore_scl_next_counter() modulus math. Pure (the CRC signature itself is computed elsewhere and
 // passed in) - this is the deterministic SCL consequence logic run per received safety frame.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/safety_scl -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "services/machine_tool/safety_scl/safety_scl.h"
 

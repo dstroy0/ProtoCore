@@ -21,7 +21,7 @@ EMBED_BEGIN_DECLS
  *
  * Decaps carries the full constant-time Fujisaki-Okamoto transform (re-encrypt m' under the embedded
  * ek and select the real key vs the implicit-reject key J(z || ct) under a constant-time ciphertext
- * compare), so a malformed or tampered ciphertext yields a pseudorandom secret rather than leaking a
+ * compare). Thus a malformed or tampered ciphertext yields a pseudorandom secret and not leaking a
  * decryption failure - FIPS 203 §6.3.
  *
  * KeyGen, Encaps and Decaps are the FIPS 203 "internal" (derandomized) forms: the caller supplies the
@@ -30,7 +30,7 @@ EMBED_BEGIN_DECLS
  * keyGen / encapDecap vectors pin.
  *
  * Arithmetic is a software NTT over q=3329 with Montgomery reduction (the twiddle factors are fixed
- * constants premultiplied into Montgomery form, so each butterfly is two int16 multiplies and a
+ * constants premultiplied into Montgomery form. Thus each butterfly is two int16 multiplies and a
  * shift - no division, and the hardware MPI, which targets RSA/DH-sized operands, would only add
  * marshaling overhead). Zero heap; peak stack ~9 KB (Decaps, which re-encrypts).
  *
@@ -57,7 +57,7 @@ EMBED_BEGIN_DECLS
 #define MLKEM768_D_BYTES 32    ///< KeyGen seed d (K-PKE key material)
 #define MLKEM768_Z_BYTES 32    ///< KeyGen seed z (implicit-reject value)
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*keygen)(uint8_t *, const uint8_t *, const uint8_t *, uint8_t *, uint8_t *);
@@ -68,7 +68,7 @@ PROTOCORE_NS_LAYOUT(MlKemNs, keygen, encaps, decaps);
 
 /**
  * @brief (ek, dk) from the two seeds, deterministic given them.
- * @param work PROTOCORE_ML_KEM_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ML_KEM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param d MLKEM768_D_BYTES key-material seed
  * @param z MLKEM768_Z_BYTES implicit-reject seed
  * @param ek MLKEM768_EK_BYTES encapsulation key
@@ -78,7 +78,7 @@ PROTOCORE_NS_LAYOUT(MlKemNs, keygen, encaps, decaps);
 embed_bool protocore_ml_kem_keygen(uint8_t *work, const uint8_t *d, const uint8_t *z, uint8_t *ek, uint8_t *dk);
 /**
  * @brief (ct, ss) from a peer key and a message.
- * @param work PROTOCORE_ML_KEM_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ML_KEM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param ek MLKEM768_EK_BYTES peer encapsulation key
  * @param m MLKEM768_MSG_BYTES encapsulation randomness
  * @param ct MLKEM768_CT_BYTES ciphertext
@@ -88,7 +88,7 @@ embed_bool protocore_ml_kem_keygen(uint8_t *work, const uint8_t *d, const uint8_
 embed_bool protocore_ml_kem_encaps(uint8_t *work, const uint8_t *ek, const uint8_t *m, uint8_t *ct, uint8_t *ss);
 /**
  * @brief The shared secret from a ciphertext, through the FO transform.
- * @param work PROTOCORE_ML_KEM_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ML_KEM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param dk MLKEM768_DK_BYTES decapsulation key from a KeyGen
  * @param ct MLKEM768_CT_BYTES ciphertext from the peer's Encaps
  * @param ss MLKEM768_SS_BYTES shared secret

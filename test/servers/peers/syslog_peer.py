@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """syslog (RFC 5424) interop: drive the device as a syslog client against a UDP collector (stdlib).
 
-Role: the *device is the client*. This peer binds a UDP socket (a syslog collector), triggers the device
-(via the rig's GET /syslog/probe?host=&port=&msg=&sev= route) to format one RFC 5424 line and protocore_udp_sendto
-it, then receives the datagram and validates it against the RFC 5424 grammar as an independent receiver:
+Role: the *device is the client*. This peer binds a UDP socket (a syslog collector). It tells the device to format one
+RFC 5424 line and send it with protocore_udp_sendto. The peer uses the GET /syslog/probe?host=&port=&msg=&sev= route of
+the rig for this. As an independent receiver, the peer then gets the datagram and validates it against the RFC 5424
+grammar:
 
   <PRI>1 SP TIMESTAMP SP HOSTNAME SP APP-NAME SP PROCID SP MSGID SP STRUCTURED-DATA SP MSG
 
@@ -13,8 +14,8 @@ it, then receives the datagram and validates it against the RFC 5424 grammar as 
   3. the received datagram parses as RFC 5424 with PRI = LOCAL0*8+INFO, version 1, the device's
      HOSTNAME/APP-NAME, and the message we asked it to log
 
-The collector is stdlib (a raw UDP socket + a strict RFC 5424 parser), so no external server is needed; the
-independent check is the wire-format validation. (rsyslog is the production reference receiver.)
+The collector is stdlib (a raw UDP socket and a strict RFC 5424 parser). Thus the peer needs no external server, and the
+independent check is the validation of the wire format. (rsyslog is the production reference receiver.)
 """
 
 from __future__ import annotations

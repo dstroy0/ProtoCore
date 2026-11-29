@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """One report shape for every check in the toolkit, and one rule about exit codes.
 
-A check yields findings and returns a Report. The Report decides the exit code, so a caller never
+A check yields findings and returns a Report. The Report decides the exit code. Thus a caller never
 writes `sys.exit(1 if bad else 0)` and never gets that backwards.
 
     from repotools import findings

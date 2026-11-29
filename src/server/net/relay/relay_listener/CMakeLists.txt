@@ -10,6 +10,7 @@ protocore_add_module(server/net/relay/relay_listener
     network_drivers/physical/radio_power
     network_drivers/session
     network_drivers/transport/tcp
+    network_drivers/application/dns/dial
     network_drivers/transport/tcp/client
     network_drivers/transport/tcp/protocol
     server/core/proto_handler

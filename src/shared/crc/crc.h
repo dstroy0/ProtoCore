@@ -8,9 +8,9 @@
  * One implementation for every CRC in the tree: C37.118, DF1, DNP3, EnOcean, INTERBUS, Modbus,
  * Modbus Plus, NEMA TS2, raw L2, SDI-12, SHT3x, Thread and Zigbee all checksum through it. Three
  * checks stay outside it: the WAL is table-driven for bulk log throughput, RTCM3's CRC-24Q has no
- * preset here, and DShot's "CRC" is a 4-bit XOR fold rather than a CRC at all.
+ * preset here, and DShot's "CRC" is a 4-bit XOR fold and not a CRC at all.
  *
- * It is the standard Rocksoft / Williams model, so any published CRC is expressible as six numbers
+ * It is the standard Rocksoft / Williams model. Thus any published CRC is expressible as six numbers
  * and needs no new code:
  *
  * @code{.c}
@@ -28,7 +28,7 @@
  *
  * Bitwise, not table-driven: a 256-entry table per polynomial would cost more flash than the frames
  * are worth on this class of device, and every caller here checksums tens to hundreds of octets, not
- * megabytes. Pure, so it is host-testable and identical on device and host.
+ * megabytes. Pure. Thus it is host-testable and identical on device and host.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -81,7 +81,7 @@ typedef struct
  *
  * The three steps are split so a caller can checksum a frame that is not contiguous in memory (a
  * header struct then a payload buffer) without copying it together first. Input reflection is
- * applied per octet by update; output reflection belongs to final, so an intermediate register is
+ * applied per octet by update; output reflection belongs to final. Thus an intermediate register is
  * not a meaningful CRC on its own.
  *
  * No storage member: the register is the caller's and the presets below are constants.
@@ -104,17 +104,17 @@ typedef struct
     void (*const compute)(const uint8_t *work);
 } CrcNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in CrcV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in CrcV, or a region of the borrow at a fixed offset.
 void protocore_crc_begin(const uint8_t *work);
 void protocore_crc_update(const uint8_t *work);
 void protocore_crc_final(const uint8_t *work);
 void protocore_crc_compute(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Crc.begin(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Crc.begin(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const CrcNs Crc __attribute__((unused)) = {
     .begin = protocore_crc_begin,
     .update = protocore_crc_update,
@@ -124,8 +124,8 @@ static const CrcNs Crc __attribute__((unused)) = {
 
 // --- Catalogue presets ------------------------------------------------------------------------
 // Each carries its published check value: the CRC of the ASCII octets "123456789". test_crc asserts
-// every one of them, so an incorrect parameter here fails the suite rather than corrupting a codec.
-// Defined once in crc.c rather than per translation unit.
+// every one of them. Thus an incorrect parameter here fails the suite and not corrupting a codec.
+// Defined once in crc.c and not per translation unit.
 
 /** @brief CRC-8/SMBUS (a.k.a. CRC-8). check = 0xF4. */
 extern const protocore_crc_params PROTOCORE_CRC8_SMBUS;

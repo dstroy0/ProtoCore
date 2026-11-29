@@ -2,12 +2,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """STOMP 1.2 interop: drive the device as a STOMP client against a spec broker (stdlib).
 
-Role: the *device is the client*. This peer stands up a self-contained STOMP 1.2 broker in a background
-thread (a spec-correct frame parser/encoder written fresh, independent of the library), triggers the device
-(via the rig's GET /stomp/probe route) to connect out and run CONNECT/SUBSCRIBE/SEND, routes the device's
-SEND back to its own SUBSCRIBE as a MESSAGE, and confirms - as the authoritative receiver - that the frame
-the device built is well-formed and carries the expected body. That closes the loop: the device's
-CONNECT/SUBSCRIBE/SEND builder + CONNECTED/MESSAGE parser interoperate with an independent STOMP 1.2 impl.
+Role: the *device is the client*. This peer starts its own STOMP 1.2 broker in a background thread. The broker has a
+frame parser and encoder, written from the spec and apart from the library. Through the GET /stomp/probe route of the
+rig, it tells the device to connect out and run CONNECT/SUBSCRIBE/SEND.
+
+The broker sends the SEND of the device back to its own SUBSCRIBE as a MESSAGE. As the receiver, the peer confirms that
+the frame of the device has the correct form and carries the expected body. That closes the loop: the
+CONNECT/SUBSCRIBE/SEND builder and the CONNECTED/MESSAGE parser of the device work with an independent STOMP 1.2
+implementation.
 
   1. start the broker; the device connects and CONNECT -> we reply CONNECTED
   2. trigger GET /stomp/probe on the device -> {stomp, sub, send, msg}

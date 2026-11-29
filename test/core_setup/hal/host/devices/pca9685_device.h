@@ -6,6 +6,7 @@
 // The governing document is the PCA9685 product data sheet Rev. 4 (16 April 2015), cached at
 // docs/learn/datasheets/pca9685.pdf. Every constant below carries the section it came from:
 //
+// ```
 //   7.3    Table 4, the register map: MODE1 00h, MODE2 01h, SUBADR1..3 02h..04h, ALLCALLADR 05h,
 //          LED0_ON_L 06h with four registers per channel, ALL_LED FAh..FDh, PRE_SCALE FEh
 //   7.3.1  Table 5, MODE1 reset 11h: RESTART 7, EXTCLK 6, AI 5, SLEEP 4 (1* at power-up),
@@ -18,9 +19,10 @@
 //          minimum of 3
 //   Table 4 note [1]: writes to PRE_SCALE are blocked while the SLEEP bit is logic 0
 //   7.3.1 note [1]: with AI set, the control register increments after every read or write
+// ```
 //
 // The blocked PRE_SCALE write is the one worth having a model for. A driver that forgets to sleep
-// first still puts the right bytes on the wire, so a capture assertion passes and the part keeps
+// first still puts the right bytes on the wire. Thus a capture assertion passes and the part keeps
 // its old frequency. Here the register simply does not take, and the reading says so.
 //
 // test/ style: plain host C, like the rest of the host HAL.
@@ -114,7 +116,7 @@ static inline void protocore_pca9685_dev_store(protocore_pca9685_dev *d, uint8_t
     }
     if (d->ptr == PROTOCORE_PCA9685_DEV_MODE1)
     {
-        // 7.3.1 Table 5: RESTART is read-only except that writing 1 clears it, so it never takes
+        // 7.3.1 Table 5: RESTART is read-only except that writing 1 clears it. Thus it never takes
         // the written bit. Every other bit stores.
         const uint8_t restart = (uint8_t)(v & PROTOCORE_PCA9685_DEV_RESTART
                                               ? 0u

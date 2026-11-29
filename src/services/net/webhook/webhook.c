@@ -106,7 +106,7 @@ void protocore_webhook_ifttt_url(const uint8_t *work)
                         .text = PROTOCORE_IFTTT_MAKER_KEY_SEG);
     sb_uri = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_uri, .text = key);
     const int w = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_uri);
-    // The builder is the overflow signal: it refuses the frame rather than truncating, so there is
+    // The builder is the overflow signal: it refuses the frame and not truncating. Thus there is
     // no would-be length to compare against cap.
     if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_uri))
     {
@@ -118,7 +118,7 @@ void protocore_webhook_ifttt_url(const uint8_t *work)
 
 // Build the object {"value1":..,"value2":..,"value3":..} into the build region: begin-object,
 // members separated by a value-separator, end-object (RFC 8259 sec 4). A NULL value omits its
-// member, so three NULLs yield {}.
+// member. Thus three NULLs yield {}.
 void protocore_webhook_ifttt_payload(const uint8_t *work)
 {
     (void)work;
@@ -187,7 +187,7 @@ void protocore_webhook_post(const uint8_t *work)
 
 #else // no outbound HTTP client in this build
 
-// Nothing can be sent, so every POST reports -1 and no request is formed.
+// Nothing can be sent. Thus every POST reports -1 and no request is formed.
 void protocore_webhook_post(const uint8_t *work)
 {
     (void)work;
@@ -197,7 +197,7 @@ void protocore_webhook_post(const uint8_t *work)
 #endif // PROTOCORE_ENABLE_HTTP_CLIENT
 
 // Build the target URI and the object into this call's own frames, then POST them. A build that
-// does not fit reports -1 and sends nothing. The frames die at return, so the handle stops naming
+// does not fit reports -1 and sends nothing. The frames die at return. Thus the handle stops naming
 // them before the call ends.
 void protocore_webhook_ifttt_trigger(const uint8_t *work)
 {
@@ -230,7 +230,7 @@ void protocore_webhook_ifttt_trigger(const uint8_t *work)
     WebhookV.build.out = NULL;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 WebhookVars WebhookV;
 

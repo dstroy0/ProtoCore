@@ -4,12 +4,14 @@
 
 ## What this example teaches
 
-SCPI (Standard Commands for Programmable Instruments) is the text command language
-nearly every modern bench instrument speaks - DMMs, oscilloscopes, power supplies,
-function/arbitrary generators, SMUs, spectrum/network analyzers, electronic loads -
-over a raw TCP socket on **port 5025** (`PROTOCORE_SCPI_PORT`). `services/scpi` is a pure,
-transport-agnostic codec: it builds command lines and parses replies. The sketch owns
-the socket (a plain `WiFiClient`) and runs a small session against a real instrument.
+SCPI (Standard Commands for Programmable Instruments) is the text command language of almost each modern
+bench instrument. Examples are a DMM, an oscilloscope, a power supply, a function or arbitrary generator, an
+SMU, a spectrum or network analyzer, and an electronic load. They use it over a raw TCP socket on **port
+5025** (`PROTOCORE_SCPI_PORT`).
+
+`services/instrumentation/scpi` is a pure codec that works with each transport. It builds command lines,
+and reads each reply. The sketch owns the socket (the outbound TCP client of the library, `TcpClient`).
+It runs a small session against a real instrument.
 
 `protocore_scpi_build` joins a `:`-hierarchy header with comma-separated parameters and the
 newline terminator, and `protocore_scpi_common` renders the 13 mandatory IEEE 488.2 common
@@ -23,10 +25,9 @@ const char *args[] = {"1.5"};
 n = protocore_scpi_build(cmd, sizeof(cmd), "SOURce:VOLTage", args, 1);                // "SOURce:VOLTage 1.5\n"
 ```
 
-Replies are parsed without the standard library: `protocore_scpi_parse_number` (NR1/NR2/NR3),
-`protocore_scpi_parse_bool` (`1`/`0`/`ON`/`OFF`), `protocore_scpi_parse_string` (quote-stripping),
-and `protocore_scpi_parse_block` (the arbitrary block `#<n><len><data>` used for waveform
-captures):
+The parse of each reply uses no standard library: `protocore_scpi_parse_number` (NR1/NR2/NR3),
+`protocore_scpi_parse_bool` (`1`/`0`/`ON`/`OFF`), `protocore_scpi_parse_string` (it removes the quotes),
+and `protocore_scpi_parse_block` (the arbitrary block `#<n><len><data>` of a waveform capture):
 
 ```cpp
 double volts = 0.0;
@@ -34,17 +35,19 @@ if (protocore_scpi_parse_number(resp, strlen(resp), &volts))
     Serial.printf("DC voltage = %.6f V\n", volts);
 ```
 
-The codec is symmetric - it also carries the **instrument** side: the IEEE 488.2 status
-model (`ScpiStatus` - the Status Byte, Standard Event Status Register + enable masks, and
-the FIFO error/event queue via `protocore_scpi_push_error` / `protocore_scpi_pop_error` / `protocore_scpi_stb`)
-and `protocore_scpi_match`, a SCPI short/long-form + numeric-suffix header matcher for dispatching
-an incoming command against a pattern like `"SYSTem:ERRor?"`. That side turns the device into
-a SCPI instrument itself; this sketch demonstrates the controller half.
+The codec is symmetric, and it also has the **instrument** side. That side has the IEEE 488.2 status model
+(`ScpiStatus`). The model has the Status Byte, the Standard Event Status Register with its enable masks,
+and the FIFO error and event queue (`protocore_scpi_push_error` / `protocore_scpi_pop_error` /
+`protocore_scpi_stb`).
+
+It also has `protocore_scpi_match`. That function matches the header of a received command against a
+pattern such as `"SYSTem:ERRor?"`. It knows the short and long forms, and a number at the end. That side makes the
+device a SCPI instrument itself. This sketch shows the controller side.
 
 ## Prerequisites (an instrument or a simulator)
 
-Point `INSTRUMENT_IP` at anything that answers SCPI on TCP 5025. To dry-run without
-hardware, fake one on a host with a canned responder:
+Point `INSTRUMENT_IP` at anything that answers SCPI on TCP 5025. For a test with no
+hardware, simulate one on a host with a responder that gives fixed answers:
 
 ```sh
 # a trivial SCPI stub: answers *IDN? and a voltage query, then closes
@@ -73,7 +76,7 @@ IP: 192.168.1.42
 
 ## Annotated source
 
-The complete sketch is [Scpi.ino](Scpi.ino). The codec itself is in
-[src/services/instrumentation/scpi/scpi.h](../../../src/services/instrumentation/scpi/scpi.h). The register bits, error-number
-classes, and exact standard error strings are verified against the SCPI-1999 standard and
-IEEE 488.2-1992.
+The complete sketch is [`Scpi.ino`](Scpi.ino). The codec itself is in
+[`src/services/instrumentation/scpi/scpi.h`](../../../src/services/instrumentation/scpi/scpi.h). A check
+against the SCPI-1999 standard and IEEE 488.2-1992 verifies the register bits, the classes of the error
+numbers, and the exact standard error strings.

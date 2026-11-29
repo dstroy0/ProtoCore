@@ -14,13 +14,14 @@
  * also see; for PlatformIO enable it for the whole build, e.g.:
  *     build_flags = -DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_SNMP_TRAP=1
  *     ; for SNMPv3 traps also: -DPROTOCORE_ENABLE_SNMP_V3=1 (then call protocore_snmp_trap_v3)
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_SNMP 1
 #define PROTOCORE_ENABLE_SNMP_TRAP 1
 
 #include "protocore.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/net/snmp/snmp_notify/snmp_notify.h"
 
@@ -61,7 +62,7 @@ void loop()
         last = millis();
 
         SnmpVarbind vb;
-        memset(&vb, 0, sizeof(vb));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .bytes = (sizeof(vb)), .val = (uint8_t)(0));
         vb.oid = HEAP_OID;
         vb.oid_len = sizeof(HEAP_OID) / sizeof(uint32_t);
         vb.type = (uint8_t)SNMP_VB_GAUGE32;

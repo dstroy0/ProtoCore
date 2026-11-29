@@ -12,7 +12,7 @@
  * the macro captured to a seam a board can override.
  *
  * The default stops. An assert that failed means an invariant the code below it relies on is
- * already false, so continuing runs code whose preconditions do not hold.
+ * already false. Thus continuing runs code whose preconditions do not hold.
  */
 
 #include "test/core_setup/boot/protocore_boot.h"
@@ -20,7 +20,7 @@
 /**
  * @brief Where a failed assertion lands: the file, the line, the enclosing function, the text.
  *
- * Weak and stopping, so a board overrides it by defining the name and may log, mark the image bad,
+ * Weak and stopping. Thus a board overrides it by defining the name and may log, mark the image bad,
  * or reset instead. An override that returns still stops, in __assert_func below.
  */
 __attribute__((weak)) void protocore_platform_assert_failed(const char *file, int line, const char *func,

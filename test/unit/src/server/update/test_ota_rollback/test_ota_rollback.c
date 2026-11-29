@@ -3,7 +3,7 @@
 //
 // Host tests for the OTA confirm-or-roll-back policy (server/update/ota_rollback.h).
 //
-// No standard publishes this decision, so every expectation here is category 3: a property the
+// No standard publishes this decision. Thus every expectation here is category 3: a property the
 // policy must hold whatever the implementation. The load-bearing one is
 // test_the_confirm_window_closes_at_its_own_length - the whole safeguard is that a new image which
 // never confirms itself self-heals, and the instant it stops waiting is the only thing that decides
@@ -40,7 +40,7 @@ static protocore_ota_action decide(uint8_t img_state, embed_bool self_test_ok, u
     return OtaRollbackV.action;
 }
 
-// An image that has confirmed itself is committed, so the update sticks across the next boot.
+// An image that has confirmed itself is committed. Thus the update sticks across the next boot.
 void test_a_confirmed_image_commits(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OTA_COMMIT, decide(PROTOCORE_OTA_IMG_PENDING_VERIFY, EMBED_TRUE, 0u, 30000u));
@@ -59,12 +59,12 @@ void test_the_confirm_window_closes_at_its_own_length(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OTA_ROLLBACK,
                           decide(PROTOCORE_OTA_IMG_PENDING_VERIFY, EMBED_FALSE, 4294967295u, 30000u));
 
-    // A window of zero has already closed at boot, so an image that has to confirm and has not
+    // A window of zero has already closed at boot. Thus an image that has to confirm and has not
     // rolls back on the first tick.
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OTA_ROLLBACK, decide(PROTOCORE_OTA_IMG_PENDING_VERIFY, EMBED_FALSE, 0u, 0u));
 }
 
-// A passed self-test is read before the window, so an image that confirms late still commits rather
+// A passed self-test is read before the window. Thus an image that confirms late still commits rather
 // than rolling back a build that has proved itself healthy.
 void test_a_late_confirmation_still_commits(void)
 {
@@ -87,11 +87,11 @@ void test_only_a_pending_image_is_ever_acted_on(void)
         TEST_ASSERT_EQUAL_INT(PROTOCORE_OTA_WAIT, decide(SETTLED[i], EMBED_TRUE, 999999u, 30000u));
     }
 
-    // A state outside the defined set is not pending either, so it is left alone as well.
+    // A state outside the defined set is not pending either. Thus it is left alone as well.
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OTA_WAIT, decide(0x7Fu, EMBED_FALSE, 999999u, 30000u));
 }
 
-// The decision reads its arguments and nothing else, so asking twice gives the same answer and no
+// The decision reads its arguments and nothing else. Thus asking twice gives the same answer and no
 // earlier call leaks into a later one.
 void test_the_decision_carries_nothing_between_calls(void)
 {
@@ -103,7 +103,7 @@ void test_the_decision_carries_nothing_between_calls(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OTA_WAIT, decide(PROTOCORE_OTA_IMG_PENDING_VERIFY, EMBED_FALSE, 10u, 30000u));
 }
 
-// The three image states the enum names as distinct really are distinct values, so a comparison
+// The three image states the enum names as distinct really are distinct values. Thus a comparison
 // against PENDING_VERIFY cannot match another state by accident.
 void test_the_image_states_are_distinct(void)
 {

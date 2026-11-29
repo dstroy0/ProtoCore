@@ -4,7 +4,7 @@
 functional category, plus the FEATURES.md parser.
 
 Both the README feature tables (tools/ci_tooling/generate/gen_feature_tables.py) and the build
-configurator (tools/ci_tooling/generate/gen_configurator.py) group the same ~240 features, so the
+configurator (tools/ci_tooling/generate/gen_configurator.py) group the same ~240 features. Thus the
 grouping lives here once. A feature's home is decided by its FEATURES.md `## Heading`:
 non-application headings are pinned to an OSI layer by LAYER_MEMBERS, application-layer
 headings to a functional category by CATEGORY_MEMBERS. `group_order()` flattens that into
@@ -22,7 +22,7 @@ ROOT = dr.repo_root(__file__)
 FEATURES_MD = os.path.join(ROOT, "docs", "FEATURES.md")
 
 # Render order of the OSI layers. Application (L7) is last and, being huge, is subdivided
-# into the functional categories below rather than shown as one table/section.
+# into the functional categories below and not shown as one table/section.
 LAYER_ORDER = [
     "Foundation",
     "Physical & Data Link (L1-L2)",
@@ -267,7 +267,7 @@ CATEGORY_MEMBERS = {
     "Clients & Gateways": {
         "FTP client",
         "HTTP Client",
-        "Relay (TCP forward / DNAT)",
+        "TCP forward (DNAT)",
         "SMB",
         "SMTP",
         "Webhook",
@@ -359,8 +359,8 @@ def group_order():
 
 def parse_features(path=FEATURES_MD):
     """Return [{name, flag, desc, anchor}] in document order. `flag` is the optional
-    `` `PROTOCORE_ENABLE_*` `` line under the heading (or None); `desc` is the first prose
-    paragraph (whitespace-collapsed)."""
+    `` `PROTOCORE_ENABLE_*` `` line under the heading (or None); `desc` is all the prose up to the
+    next heading (whitespace-collapsed)."""
     with open(path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()
 
@@ -383,9 +383,11 @@ def parse_features(path=FEATURES_MD):
             i += 1
             while i < n and not lines[i].strip():
                 i += 1
+        # The description runs to the next heading, and it can hold more than one paragraph.
         desc = []
-        while i < n and lines[i].strip() and not lines[i].startswith("#"):
-            desc.append(lines[i].strip())
+        while i < n and not lines[i].startswith("#"):
+            if lines[i].strip():
+                desc.append(lines[i].strip())
             i += 1
         entries.append({"name": name, "flag": flag, "desc": " ".join(desc).strip(), "anchor": github_anchor(name)})
     return entries

@@ -29,17 +29,16 @@ EMBED_BEGIN_DECLS
  * SendData, AddNodeToNetwork, an ApplicationCommandHandler report, ...) is the application's.
  * Pure - you carry the bytes over your UART - so it is fully host-testable.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_ZWAVE_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Z-Wave Serial API control bytes / frame markers. */
 #define ZWAVE_SOF 0x01 ///< start of a data frame
@@ -53,7 +52,7 @@ EMBED_ENUM_BYTE(protocore_zwave_type,
                 ZWAVE_RES = 0x01, ///< response
 );
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     uint16_t (*build_frame)(const uint8_t *, protocore_zwave_type, uint8_t, const uint8_t *, uint8_t, uint8_t *,
@@ -68,7 +67,7 @@ PROTOCORE_NS_LAYOUT(ZwaveNs, build_frame, parse_frame, is_ack, is_nak, is_can, b
 
 /**
  * @brief Assemble a data frame carrying type + cmd + data into out.
- * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param type Type
  * @param cmd Cmd
  * @param data Data
@@ -82,44 +81,44 @@ uint16_t protocore_zwave_build_frame(const uint8_t *work, protocore_zwave_type t
                                      uint8_t data_len, uint8_t *out, uint16_t cap);
 /**
  * @brief Frame one data frame from the front of raw and verify the checksum.
- * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param raw Raw
  * @param len Len
  * @param[out] type      set to the frame type (REQ / RES).
  * @param[out] cmd       set to the function command byte.
  * @param[out] pdata     set to the first payload byte (points into @p raw).
  * @param[out] pdata_len set to the payload length.
- * @return the frame length consumed (> 0), 0 if more bytes are needed, or -1 if @p raw[0]
- *         does not start a valid data frame (not SOF / bad length / bad checksum). A single
- *         control byte (ACK / NAK / CAN) is not a data frame - test it with the helpers
- *         below before calling this.
+ * @return the frame length consumed (> 0), 0 if the call needs more bytes, or -1 if @p raw[0]
+ *         does not start a valid data frame. A frame is not valid with no SOF, a bad length or a
+ *         bad checksum. A single control byte (ACK / NAK / CAN) is not a data frame. Test it with
+ *         the helpers below before you call this.
  */
 int protocore_zwave_parse_frame(const uint8_t *work, const uint8_t *raw, uint16_t len, uint8_t *type, uint8_t *cmd,
                                 const uint8_t **pdata, uint8_t *pdata_len);
 /**
  * @brief True if b is the ACK control byte.
- * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param b B
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_zwave_is_ack(const uint8_t *work, uint8_t b);
 /**
  * @brief True if b is the NAK control byte.
- * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param b B
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_zwave_is_nak(const uint8_t *work, uint8_t b);
 /**
  * @brief True if b is the CAN control byte.
- * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param b B
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_zwave_is_can(const uint8_t *work, uint8_t b);
 /**
  * @brief Write the single ACK byte into out. 1, or 0 if cap < 1.
- * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @return The uint16_t.

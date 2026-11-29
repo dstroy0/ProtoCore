@@ -12,12 +12,14 @@
 #include "network_drivers/presentation/http/http3/quic_server/quic_server.h"
 #include "network_drivers/presentation/http/http3/quic_tp/quic_tp.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "protocore_net_host.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -44,6 +46,8 @@ void setUp()
 }
 void tearDown()
 {
+    // A case that fails stops before its own stop. Thus the server stops here, and the next case binds the port anew.
+    QuicServer.stop(protocore_quic_server_span());
 }
 
 #define H3_PORT 443
@@ -59,15 +63,15 @@ static void test_rng(uint8_t *out, size_t len)
 {
     if (g_rng_call == 0)
     {
-        memcpy(out, SERVER_PRIV, len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (SERVER_PRIV), .bytes = (len));
     }
     else if (g_rng_call == 1)
     {
-        memcpy(out, SERVER_RANDOM, len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (SERVER_RANDOM), .bytes = (len));
     }
     else
     {
-        memcpy(out, SERVER_SCID, len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (SERVER_SCID), .bytes = (len));
     }
     g_rng_call++;
 }
@@ -84,7 +88,7 @@ static void harvest(void)
         const protocore_net_host_dgram *d = protocore_net_host_udp_at(i);
         if (d->len <= sizeof(g_out[0]))
         {
-            memcpy(g_out[g_out_n], d->data, d->len);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_out[g_out_n]), .src = (d->data), .bytes = (d->len));
             g_out_len[g_out_n] = d->len;
             g_out_n++;
         }
@@ -116,8 +120,8 @@ static char g_method[16], g_path[64];
 static void app_request(void *, uint32_t conn_id, uint64_t sid, const char *method, const char *path, const char *,
                         const uint8_t *, size_t)
 {
-    strncpy(g_method, method, sizeof(g_method) - 1);
-    strncpy(g_path, path, sizeof(g_path) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_method), .src = (method), .cap = (sizeof(g_method)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_path), .src = (path), .cap = (sizeof(g_path)));
     QuicServer.stream.conn_id = conn_id;
     QuicServer.stream.stream_id = sid;
     QuicServer.resp.status = 200;
@@ -143,10 +147,10 @@ static void fill()
 
 static void config(QuicServerConfig *scfg, void (*rng)(uint8_t *, size_t))
 {
-    memset(scfg, 0, sizeof(*scfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (scfg), .val = (uint8_t)(0), .bytes = (sizeof(*scfg)));
     scfg->cert_der = CERT;
     scfg->cert_len = sizeof(CERT);
-    memcpy(scfg->ed25519_seed, SERVER_SEED, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (scfg->ed25519_seed), .src = (SERVER_SEED), .bytes = (32));
     scfg->rng = rng;
 }
 
@@ -175,7 +179,7 @@ static size_t build_long(uint8_t *out, size_t cap, uint8_t type, const uint8_t *
     size_t pn_off = p;
     wr_pn(out + p, pn, pn_len);
     p += pn_len;
-    memcpy(out + p, frames, frame_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (frames), .bytes = (frame_len));
     size_t quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, out, cap, pn_off, pn_len, pn, frame_len, keys, EMBED_TRUE);
     return quic_crypto_n;
@@ -186,10 +190,10 @@ static size_t build_short(uint8_t *out, size_t cap, const uint8_t *dcid, uint8_t
     uint8_t quic_packet_u8 = QuicPacket.pn_length(quic_packet_work, pn, -1);
     uint8_t pn_len = quic_packet_u8;
     out[0] = (uint8_t)(0x40 | (pn_len - 1));
-    memcpy(out + 1, dcid, dcl);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 1), .src = (dcid), .bytes = (dcl));
     size_t pn_off = 1 + dcl;
     wr_pn(out + pn_off, pn, pn_len);
-    memcpy(out + pn_off + pn_len, frames, frame_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + pn_off + pn_len), .src = (frames), .bytes = (frame_len));
     size_t quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, out, cap, pn_off, pn_len, pn, frame_len, keys, EMBED_FALSE);
     return quic_crypto_n;
@@ -215,7 +219,7 @@ static size_t open_long(const uint8_t *dg, size_t len, QuicPacketKeys *keys, uin
     off += c;
     *wire = off + (size_t)length;
     static uint8_t work[2048];
-    memcpy(work, dg, *wire);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work), .src = (dg), .bytes = (*wire));
     uint64_t pn = 0;
     size_t quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, work, off, (size_t)length, 0, keys, EMBED_TRUE, plain, &pn);
@@ -224,7 +228,7 @@ static size_t open_long(const uint8_t *dg, size_t len, QuicPacketKeys *keys, uin
 static size_t open_short(const uint8_t *dg, size_t len, uint8_t dcl, QuicPacketKeys *keys, uint8_t *plain)
 {
     static uint8_t work[2048];
-    memcpy(work, dg, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work), .src = (dg), .bytes = (len));
     uint64_t pn = 0;
     size_t quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, work, 1 + dcl, len - (1 + dcl), 0, keys, EMBED_FALSE, plain, &pn);
@@ -250,7 +254,7 @@ static size_t extract_crypto(const uint8_t *p, size_t len, uint8_t *out)
         off += n;
         if (f.type == QUIC_FT_CRYPTO)
         {
-            memcpy(out + got, f.crypto.data, (size_t)f.crypto.length);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data), .bytes = ((size_t)f.crypto.length));
             got += (size_t)f.crypto.length;
         }
     }
@@ -282,23 +286,23 @@ static size_t build_client_hello(uint8_t *out, const uint8_t client_pub[32], con
     static const uint8_t sa[] = {0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07};
     static const uint8_t ks[] = {0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1d, 0x00, 0x20};
     static const uint8_t al[] = {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x02, 'h', '3'};
-    memcpy(out + p, sv, sizeof(sv));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sv), .bytes = (sizeof(sv)));
     p += sizeof(sv);
-    memcpy(out + p, sg, sizeof(sg));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sg), .bytes = (sizeof(sg)));
     p += sizeof(sg);
-    memcpy(out + p, sa, sizeof(sa));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sa), .bytes = (sizeof(sa)));
     p += sizeof(sa);
-    memcpy(out + p, ks, sizeof(ks));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (ks), .bytes = (sizeof(ks)));
     p += sizeof(ks);
-    memcpy(out + p, client_pub, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (client_pub), .bytes = (32));
     p += 32;
-    memcpy(out + p, al, sizeof(al));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (al), .bytes = (sizeof(al)));
     p += sizeof(al);
     out[p++] = 0x00;
     out[p++] = 0x39;
     out[p++] = (uint8_t)(tp_len >> 8);
     out[p++] = (uint8_t)tp_len;
-    memcpy(out + p, tp, tp_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (tp), .bytes = (tp_len));
     p += tp_len;
     uint16_t el = (uint16_t)(p - ext - 2);
     out[ext] = (uint8_t)(el >> 8);
@@ -330,7 +334,7 @@ static size_t make_client_initial(uint8_t *dg, size_t cap)
     uint8_t frames[1200];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, chl);
     size_t fl = quic_frame_n;
-    memset(frames + fl, 0, 1100 - fl);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
     fl = 1100;
     return build_long(dg, cap, QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0, &init.client,
                       frames, fl);
@@ -343,9 +347,9 @@ typedef struct
 
 static embed_bool capture_status(void *c, const char *nm, size_t nl, const char *v, size_t vl)
 {
-    if (nl == 7 && memcmp(nm, ":status", 7) == 0)
+    if (nl == 7 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (nm), .other = (":status"), .bytes = (7))) == 0)
     {
-        memcpy(((StatusCapture *)c)->s, v, vl);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (((StatusCapture *)c)->s), .src = (v), .bytes = (vl));
         ((StatusCapture *)c)->s[vl] = 0;
     }
     return EMBED_TRUE;
@@ -411,14 +415,14 @@ static embed_bool response_ok(QuicPacketKeys *ap_s)
                 }
                 else if (hf.type == H3_DATA)
                 {
-                    if (hf.length == 8 && memcmp(hp, "hello h3", 8) == 0)
+                    if (hf.length == 8 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (hp), .other = ("hello h3"), .bytes = (8))) == 0)
                     {
                         data_ok = EMBED_TRUE;
                     }
                 }
                 so += hf.header_len + (size_t)hf.length;
             }
-            if (strcmp(status, "200") == 0 && data_ok)
+            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (status), .other = ("200"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 && data_ok)
             {
                 return EMBED_TRUE;
             }
@@ -459,7 +463,7 @@ void test_quic_server_http3_get()
     uint8_t frames[1200];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, chl);
     size_t fl = quic_frame_n;
-    memset(frames + fl, 0, 1100 - fl);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
     fl = 1100;
     uint8_t dg[1500];
     size_t dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0,
@@ -768,23 +772,28 @@ void test_quic_server_replies_to_the_captured_peer()
 
     uint8_t dg[1500];
     size_t dl = make_client_initial(dg, sizeof(dg));
-    feed(dg, dl, "255.255.255.255", 40009, 0);
+    // The longest text of a dotted quad, 15 characters, from a source that names one host. RFC 1122 sec 3.2.1.3
+    // discards a datagram from a broadcast source, so 255.255.255.255 does not arrive.
+    feed(dg, dl, "223.255.255.254", 40009, 0);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
 
     TEST_ASSERT_GREATER_THAN(0, (int)protocore_net_host_udp_count());
     const protocore_net_host_dgram *d = protocore_net_host_udp_at(0);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_TYPE_V4, d->type);
-    TEST_ASSERT_EQUAL_UINT8(255, d->addr[0]);
-    TEST_ASSERT_EQUAL_UINT8(255, d->addr[3]);
+    TEST_ASSERT_EQUAL_UINT8(223, d->addr[0]);
+    TEST_ASSERT_EQUAL_UINT8(254, d->addr[3]);
     TEST_ASSERT_EQUAL_UINT16(40009, d->dst_port);
     TEST_ASSERT_EQUAL_UINT16(H3_PORT, d->src_port);
 
     QuicServer.stop(protocore_quic_server_span());
 }
 
-void test_quic_server_unrenderable_peer_dropped()
+// An IPv6 client off the link, whose address text is 32 characters: past the 15 of the longest dotted quad. The
+// server takes the connection and answers to that address over IPv6, through the router of the link.
+void test_quic_server_answers_an_ipv6_peer()
 {
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
     fill();
     QuicServerConfig scfg;
     config(&scfg, test_rng);
@@ -797,11 +806,18 @@ void test_quic_server_unrenderable_peer_dropped()
 
     uint8_t dg[1500];
     size_t dl = make_client_initial(dg, sizeof(dg));
-    feed(dg, dl, NULL, 40000, 0);
-
+    feed(dg, dl, "2001:db8:1:2:ffff:ffff:ffff:fffe", 40010, 0);
     QuicServer.active_conns(protocore_quic_server_span());
-    TEST_ASSERT_EQUAL_UINT8(0, QuicServer.u8);
-    TEST_ASSERT_EQUAL_INT(0, (int)protocore_net_host_udp_sent());
+    TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
+
+    TEST_ASSERT_GREATER_THAN(0, (int)protocore_net_host_udp_count());
+    const protocore_net_host_dgram *d = protocore_net_host_udp_at(0);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_TYPE_V6, d->type);
+    static const uint8_t client[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u,    0x01u, 0u,    0x02u,
+                                       0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFEu};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(client, d->addr, 16);
+    TEST_ASSERT_EQUAL_UINT16(40010, d->dst_port);
+    TEST_ASSERT_EQUAL_UINT16(H3_PORT, d->src_port);
 
     QuicServer.stop(protocore_quic_server_span());
 }
@@ -847,7 +863,7 @@ void test_quic_server_begin_default_port()
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
     TEST_ASSERT_TRUE(QuicServer.ok);
-    TEST_ASSERT_NOT_NULL(protocore_net_host_udp_pcb(PROTOCORE_HTTP3_PORT));
+    TEST_ASSERT_TRUE(host_peer_udp_bound(PROTOCORE_HTTP3_PORT));
     QuicServer.stop(protocore_quic_server_span());
 }
 
@@ -983,7 +999,7 @@ void test_quic_server_on_request_null()
     uint8_t frames[1200];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, chl);
     size_t fl = quic_frame_n;
-    memset(frames + fl, 0, 1100 - fl);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
     fl = 1100;
     uint8_t dg[1500];
     size_t dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0,

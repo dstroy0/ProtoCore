@@ -15,7 +15,7 @@
  *    the background.
  *  - **Delta / offset log fetch** (RFC 7233 byte ranges): parse a `Range: bytes=...` request against a
  *    resource of known length (all three forms - `X-Y`, `X-`, `-N`), and build the `Content-Range` header
- *    for the `206 Partial Content` reply, so a client streams only the new tail of a growing log.
+ *    for the `206 Partial Content` reply. Thus a client streams only the new tail of a growing log.
  *  - **Service-worker precache manifest**: emit the versioned `{"version":..,"precache":[..]}` JSON a
  *    generated service worker consumes to cache-inject the app shell for offline / instant loads.
  *
@@ -31,9 +31,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief Cache-freshness verdict (the sole return of swr). */
 EMBED_ENUM_BYTE(
@@ -90,7 +89,7 @@ typedef struct
  *   HttpDelivery.swr_args.max_age_s = ...;
  *   HttpDelivery.swr_args.swr_s = ...;
  *   HttpDelivery.swr(work);
- *   // HttpDelivery.value is what the call reports
+ *   // Result: HttpDelivery.value
  * @endcode
  *
  * @var HttpDeliveryVars::swr_args
@@ -111,16 +110,15 @@ typedef struct
  *                           RFC 5861 freshness decision
  * @var HttpDeliveryNs::cache_control
  *                                     build a `Cache-Control` value: `public, max-age=N[, stale-while-revalidate=M]`.
- *                                     The swr directive is omitted when swr_s is 0
+ *                                     The value has no swr directive when swr_s is 0
  * @var HttpDeliveryNs::sw_manifest
  *                                   emit the service-worker precache manifest: ...
  * @var HttpDeliveryNs::serve_sw
  *                                serve the service worker and its precache manifest. Registers two
  * ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -145,17 +143,17 @@ typedef struct
     void (*const serve_sw)(const uint8_t *work);
 } HttpDeliveryNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in HttpDeliveryV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in HttpDeliveryV, or a region of the borrow at a fixed offset.
 void protocore_http_delivery_swr(const uint8_t *work);
 void protocore_http_delivery_cache_control(const uint8_t *work);
 void protocore_http_delivery_sw_manifest(const uint8_t *work);
 void protocore_http_delivery_serve_sw(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `HttpDelivery.swr(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `HttpDelivery.swr(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const HttpDeliveryNs HttpDelivery __attribute__((unused)) = {
     .swr = protocore_http_delivery_swr,
     .cache_control = protocore_http_delivery_cache_control,

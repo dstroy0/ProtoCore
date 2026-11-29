@@ -11,7 +11,7 @@
 #if PROTOCORE_ENABLE_GUARDRAILS
 
 #include "server/core/guardrails/guardrails.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
 EMBED_BEGIN_DECLS
@@ -23,7 +23,7 @@ struct GuardrailsStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define GUARDRAILS_OFF_CTX 0u
 static_assert(GUARDRAILS_OFF_CTX + sizeof(struct GuardrailsStorage) <= PROTOCORE_GUARDRAILS_BORROW,
@@ -46,12 +46,17 @@ typedef struct
 } GuardrailsOwnCtx;
 static GuardrailsOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(guardrails_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_GUARDRAILS_BORROW));
+LocusCarcerum(guardrails_span_site, MMGR_MINIMUM_SECURITY(guardrails_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_guardrails_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_GUARDRAILS_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&guardrails_span_site.guardrails_span_cells,
+                                                             PROTOCORE_GUARDRAILS_BORROW);
     }
     return s_own.span;
 }
@@ -172,7 +177,7 @@ void protocore_guardrails_check(uint8_t *work)
     GuardrailsV.health = NULL;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 GuardrailsVars GuardrailsV;
 

@@ -15,7 +15,7 @@
 #include "shared/http_date/http_date.h" // HttpDate.format: the rendering this chooses an instant for
 
 #if PROTOCORE_ENABLE_TIME_SOURCE
-#include "services/timing_position/time_source/time_source.h" // protocore_time_now: the registry's best source
+#include "server/clock/time_source/time_source.h" // protocore_time_now: the registry's best source
 #elif PROTOCORE_ENABLE_NTP
 #include "network_drivers/application/ntp_service/ntp_service.h" // NtpService.epoch: the only clock here
 #endif
@@ -30,7 +30,7 @@ static_assert(HTTP_CLOCK_OFF_IMF + PROTOCORE_HTTP_DATE_MAX <= PROTOCORE_HTTP_CLO
               "PROTOCORE_HTTP_CLOCK_BORROW is smaller than the IMF-fixdate it has to hold - raise it to at least "
               "PROTOCORE_HTTP_DATE_MAX");
 
-// char, so alignment is 1 by the standard and the offset needs no alignment assert.
+// char. Thus alignment is 1 by the standard and the offset needs no alignment assert.
 #define HTTP_CLOCK_IMF(w)                                                                                              \
     _Generic((w),                                                                                                      \
         const uint8_t *: (const char *)(const void *)((w) + HTTP_CLOCK_OFF_IMF),                                       \
@@ -46,12 +46,17 @@ typedef struct
 } HttpClockOwnCtx;
 static HttpClockOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(http_clock_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CLOCK_BORROW));
+LocusCarcerum(http_clock_span_site, MMGR_MINIMUM_SECURITY(http_clock_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_http_clock_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_HTTP_CLOCK_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&http_clock_span_site.http_clock_span_cells,
+                                                             PROTOCORE_HTTP_CLOCK_BORROW);
     }
     return s_own.span;
 }
@@ -59,12 +64,12 @@ uint8_t *protocore_http_clock_span(void)
 void protocore_http_clock_date(uint8_t *work)
 {
     // Zero is what both arms below produce before a sync. It is what HttpDate.format renders as
-    // an empty string - so a clock-less boot emits no Date rather than a wrong one.
+    // an empty string - so a clock-less boot emits no Date and not a wrong one.
     time_t epoch = 0;
 
 #if PROTOCORE_ENABLE_TIME_SOURCE
     // The registry answers from whichever of NTP / GPS / RTC / ... is registered and has valid
-    // time, by priority. It subsumes the NTP-only arm, so it is asked first.
+    // time, by priority. It subsumes the NTP-only arm. Thus it is asked first.
     epoch = (time_t)protocore_time_now();
 #elif PROTOCORE_ENABLE_NTP
     // NtpService.epoch DEREFERENCES the borrow it is handed - it reads the sync instant out of

@@ -28,7 +28,7 @@
  *    sec 3.1.2.1.
  *
  * The decrypted, authenticated inner PDU is dispatched through the shared MIB core
- * (@ref SnmpAgentNs::dispatch_pdu), so all three framings expose the same objects. The localized
+ * (@ref SnmpAgentNs::dispatch_pdu). Thus all three framings expose the same objects. The localized
  * keys are derived once in @ref SnmpV3Ns::set_user, not per message.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -157,8 +157,8 @@ typedef struct
     void (*const inform)(uint8_t *work);
 } SnmpV3Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SnmpV3V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SnmpV3V, or a region of the borrow at a fixed offset.
 void protocore_snmp_v3_init(uint8_t *work);
 void protocore_snmp_v3_set_user(uint8_t *work);
 void protocore_snmp_v3_set_boots(uint8_t *work);
@@ -167,10 +167,10 @@ void protocore_snmp_v3_process(uint8_t *work);
 void protocore_snmp_v3_trap(uint8_t *work);
 void protocore_snmp_v3_inform(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SnmpV3.init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SnmpV3.init(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const SnmpV3Ns SnmpV3 __attribute__((unused)) = {
     .init = protocore_snmp_v3_init,
     .set_user = protocore_snmp_v3_set_user,
@@ -184,9 +184,9 @@ static const SnmpV3Ns SnmpV3 __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_SNMP_V3_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

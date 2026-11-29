@@ -4,14 +4,15 @@
 
 ## What this example teaches
 
-When you do not know the response size up front (or it is large), you stream it
-with HTTP chunked transfer encoding instead of building the whole body in a
-buffer. `send_chunked()` writes the status and headers
-(`Transfer-Encoding: chunked`), then pulls the body from your generator one piece
-at a time, frames each as a chunk, and writes the terminating chunk - so output
-size is unbounded but memory stays constant, and the send paces with the TCP
-window (paging across loops) so a body larger than the send buffer is never
-truncated.
+When you do not know the response size before you start, or when it is large, stream it with the HTTP
+chunked transfer encoding. Then you do not need to build the whole body in a buffer.
+
+`send_chunked()` writes the status and the headers (`Transfer-Encoding: chunked`). Then it gets the body
+from your generator one part at a time, puts each part in a chunk, and writes the last chunk. Thus the
+output size has no limit, but the memory stays constant.
+
+The send follows the TCP window, across loops. Thus the server never cuts a body that is larger than the
+send buffer.
 
 **A pull generator (`ChunkSource`).** You pass a function that writes the next
 body bytes into `buf` (up to `cap`) and returns the count, or `0` to end. It
@@ -28,11 +29,11 @@ static size_t lines_source(uint8_t *buf, size_t cap, void *vctx) {
 }
 ...
 static LinesCtx ctx; ctx.i = 0; ctx.n = 50;                      // must outlive the call
-server.send_chunked(slot_id, 200, "text/plain", lines_source, &ctx);
+send_chunked(slot_id, 200, "text/plain", lines_source, &ctx);
 ```
 
-The `ctx` must outlive `send_chunked()` (a large body finishes on a later loop),
-so it is `static`, not on the stack. The same `send_chunked()` is what the binary
+The `ctx` must stay longer than `send_chunked()`, because a large body ends on a later loop. Thus it is
+`static`, and not on the stack. The same `send_chunked()` is what the binary
 [CBOR](../../L6-Presentation/Cbor) and
 [MessagePack](../../L6-Presentation/MsgPack) examples use to stream binary
 payloads.
@@ -51,12 +52,30 @@ curl -N http://<ip>/count      # one number per chunk
 
 ## Annotated source
 
-The complete sketch ([ChunkedResponse.ino](ChunkedResponse.ino)),
-reproduced verbatim with added explanatory comments:
+The complete sketch ([`ChunkedResponse.ino`](ChunkedResponse.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file ChunkedResponse.ino
+ * @brief Streaming a response of unknown length with chunked transfer.
+ *
+ * send_chunked() writes the status + headers (Transfer-Encoding: chunked), then
+ * pulls the body from a ChunkSource generator one piece at a time, adding the
+ * chunk framing and the terminating chunk. The generator returns the next bytes
+ * each call (0 to end) and tracks its position in a ctx. Thus the server can page an
+ * arbitrarily large body to the socket in constant memory, pacing with the TCP
+ * window across loops - no big buffer, no truncation.
+ *
+ * NOTE: the ctx must stay valid after the response (the body can finish on a later
+ * loop). Thus it is static here, and not on the stack of the handler.
+ *
+ * Flash, open Serial @ 115200 for the IP, then:
+ *   curl -N http://<ip>/stream     # watch 50 lines arrive incrementally
+ *   curl -N http://<ip>/count      # one number per chunk
+ */
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
@@ -64,7 +83,6 @@ reproduced verbatim with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 // Source: emit `n` numbered lines, one line per chunk, resuming from ctx->i.
 struct LinesCtx
@@ -75,7 +93,9 @@ static size_t lines_source(uint8_t *buf, size_t cap, void *vctx)
 {
     LinesCtx *c = (LinesCtx *)vctx;
     if (c->i >= c->n)
+    {
         return 0; // done
+    }
     int len = snprintf((char *)buf, cap, "line %d of %d\n", c->i + 1, c->n);
     c->i++;
     return (size_t)(len < (int)cap ? len : (int)cap);
@@ -91,11 +111,17 @@ static size_t count_source(uint8_t *buf, size_t cap, void *vctx)
     CountCtx *c = (CountCtx *)vctx;
     int s = c->step++;
     if (s == 0)
+    {
         return (size_t)snprintf((char *)buf, cap, "counting up:\n");
+    }
     if (s <= 11)
+    {
         return (size_t)snprintf((char *)buf, cap, "  %d\n", s - 1);
+    }
     if (s == 12)
+    {
         return (size_t)snprintf((char *)buf, cap, "done\n");
+    }
     return 0; // done
 }
 
@@ -105,7 +131,7 @@ void handle_stream(uint8_t slot_id, HttpReq *req)
     static LinesCtx ctx; // static: must outlive send_chunked (body may span loops)
     ctx.i = 0;
     ctx.n = 50;
-    server.send_chunked(slot_id, 200, "text/plain", lines_source, &ctx);
+    send_chunked(slot_id, 200, "text/plain", lines_source, &ctx);
 }
 
 void handle_count(uint8_t slot_id, HttpReq *req)
@@ -113,7 +139,7 @@ void handle_count(uint8_t slot_id, HttpReq *req)
     (void)req;
     static CountCtx ctx;
     ctx.step = 0;
-    server.send_chunked(slot_id, 200, "text/plain", count_source, &ctx);
+    send_chunked(slot_id, 200, "text/plain", count_source, &ctx);
 }
 
 void setup()
@@ -130,14 +156,13 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
+    on_http("/stream", HTTP_GET, handle_stream);
+    on_http("/count", HTTP_GET, handle_count);
 
-    server.on("/stream", HttpMethod::HTTP_GET, handle_stream);
-    server.on("/count", HttpMethod::HTTP_GET, handle_count);
-
-    int32_t result = server.begin(80);
+    int32_t result = begin_http(80, NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
@@ -148,6 +173,6 @@ void setup()
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

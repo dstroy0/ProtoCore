@@ -7,7 +7,7 @@
  *
  * Included before the chip profile (wins for memory-bound sizes). Same PSRAM-resident caveat
  * as 8mbpsram.h: the internal DRAM budget bounds the L1 slot count until an edge-cache
- * PSRAM placement lands. `#ifndef`-guarded, so your -D overrides still win.
+ * PSRAM placement lands. `#ifndef`-guarded. Thus your -D overrides still win.
  */
 
 #ifndef PROTOCORE_16MBPSRAM_H

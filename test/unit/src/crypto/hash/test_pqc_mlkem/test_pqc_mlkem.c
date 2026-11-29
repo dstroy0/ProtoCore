@@ -6,13 +6,13 @@
 //
 // The load-bearing cases are the three NIST ACVP known-answer vectors in mlkem_acvp_kat.h - KeyGen,
 // Encaps and Decaps, each copied verbatim from NIST's published FIPS 203 vector set. All three
-// entry points here are the derandomized "internal" forms, so each is a pure function of its inputs
+// entry points here are the derandomized "internal" forms. Thus each is a pure function of its inputs
 // and the whole of it is pinned: KeyGen's (ek, dk) from (d, z), Encaps's (c, K) from (ek, m), and
 // Decaps's K from (dk, c). A round trip alone would agree with a wrong NTT or a wrong compression
 // as long as both halves were wrong the same way. These do not.
 
 #include "crypto/pqc/mlkem/mlkem.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -94,7 +94,7 @@ void test_acvp_keygen(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want_dk, g_dk, MLKEM768_DK_BYTES);
 }
 
-// FIPS 203 sec 7.1: dk carries ek and H(ek) inside it, so the key pair is self-describing and
+// FIPS 203 sec 7.1: dk carries ek and H(ek) inside it. Thus the key pair is self-describing and
 // Decaps needs no other state. The embedded copy must be byte-identical to the published ek.
 void test_decapsulation_key_embeds_the_encapsulation_key(void)
 {
@@ -172,22 +172,22 @@ void test_tampered_ciphertext_implicitly_rejects(void)
     g_ct[0] ^= 0x01;
     mlkem_decaps(g_dk, g_ct, rej1);
     mlkem_decaps(g_dk, g_ct, rej2);
-    TEST_ASSERT_TRUE(memcmp(real, rej1, 32) != 0); // not the real key
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (real), .other = (rej1), .bytes = (32))) != 0); // not the real key
     TEST_ASSERT_EQUAL_HEX8_ARRAY(rej1, rej2, 32);  // deterministic
     g_ct[0] ^= 0x01;
 
     g_ct[MLKEM768_CT_BYTES - 1] ^= 0x80;
     mlkem_decaps(g_dk, g_ct, rej3);
-    TEST_ASSERT_TRUE(memcmp(real, rej3, 32) != 0);
-    TEST_ASSERT_TRUE(memcmp(rej1, rej3, 32) != 0); // a different ciphertext, a different reject key
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (real), .other = (rej3), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (rej1), .other = (rej3), .bytes = (32))) != 0); // a different ciphertext, a different reject key
     g_ct[MLKEM768_CT_BYTES - 1] ^= 0x80;
 
     mlkem_decaps(g_dk, g_ct, rej1); // restored: the real key comes back
     TEST_ASSERT_EQUAL_HEX8_ARRAY(real, rej1, 32);
 }
 
-// FIPS 203 sec 7.2 input check: every coefficient decoded from ek must be below q = 3329, so an ek
-// whose 12-bit words encode 3329 or above is refused rather than used. Setting the first two
+// FIPS 203 sec 7.2 input check: every coefficient decoded from ek must be below q = 3329. Thus an ek
+// whose 12-bit words encode 3329 or above is refused and not used. Setting the first two
 // encoded words to 0xFFF (4095) breaks that check while leaving the length right.
 void test_encaps_refuses_a_malformed_encapsulation_key(void)
 {
@@ -196,8 +196,8 @@ void test_encaps_refuses_a_malformed_encapsulation_key(void)
     unhex(ACVP_ENCAPS_M, m);
     TEST_ASSERT_TRUE(mlkem_encaps(g_ek, m, g_ct, g_ss)); // sanity: the real key works
 
-    memset(g_ct, 0xCC, sizeof(g_ct));
-    memset(g_ss, 0xCC, sizeof(g_ss));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ct), .val = (uint8_t)(0xCC), .bytes = (sizeof(g_ct)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ss), .val = (uint8_t)(0xCC), .bytes = (sizeof(g_ss)));
     g_ek[0] = 0xFF;
     g_ek[1] = 0xFF;
     g_ek[2] = 0xFF; // two packed 12-bit coefficients, both 0xFFF, both >= q
@@ -218,12 +218,12 @@ void test_seeds_determine_the_key_pair(void)
 
     d[0] ^= 0x01;
     mlkem_keygen(d, z, ek2, dk2);
-    TEST_ASSERT_TRUE(memcmp(g_ek, ek2, MLKEM768_EK_BYTES) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ek), .other = (ek2), .bytes = (MLKEM768_EK_BYTES))) != 0);
     d[0] ^= 0x01;
 
-    // z only feeds the implicit-reject value, so ek is unchanged and only dk's tail moves.
+    // z only feeds the implicit-reject value. Thus ek is unchanged and only dk's tail moves.
     z[0] ^= 0x01;
     mlkem_keygen(d, z, ek2, dk2);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_ek, ek2, MLKEM768_EK_BYTES);
-    TEST_ASSERT_TRUE(memcmp(g_dk, dk2, MLKEM768_DK_BYTES) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_dk), .other = (dk2), .bytes = (MLKEM768_DK_BYTES))) != 0);
 }

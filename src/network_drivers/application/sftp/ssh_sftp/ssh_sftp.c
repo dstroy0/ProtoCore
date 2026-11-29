@@ -5,14 +5,14 @@
  * @file ssh_sftp.c
  * @brief SFTP server subsystem - the SSH_FXP_* state machine. See ssh_sftp.h.
  *
- * Accumulates SSH_FXP_* request packets from the channel byte stream, runs each against the filesystem
- * accessor, and frames responses back with protocore_ssh_channel_send_data. A large WRITE is streamed straight to the
- * file (never buffered whole); a READ returns a short DATA (the client re-requests). A fixed handle table holds open
- * files and directory cursors.
+ * Accumulates SSH_FXP_* request packets from the channel byte stream, runs each against the filesystem accessor, and
+ * frames responses back with protocore_ssh_channel_send_data. A large WRITE goes straight to the file, and never into a
+ * whole buffer; a READ returns a short DATA (the client requests again). A fixed handle table holds open files and
+ * directory cursors.
  *
- * A request path goes to an operation as the bytes the client sent. This file does not join it, does not
- * resolve it, and does not check it for `..` - the accessor owns the root and the traversal guard, and a
- * server that resolved would need a root, a path buffer, and a capacity of its own.
+ * A request path goes to an operation as the bytes that the client sent. This file does not join it, resolve it, or
+ * check it for `..`. The accessor owns the root and the traversal guard. A server that resolved would need a root, a
+ * path buffer, and a capacity of its own.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -22,7 +22,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/sftp/ssh_sftp/ssh_sftp.h"
 #include "network_drivers/session/session.h" // sftp_sess: the session the connection carries
-#include "server/core/worker/worker.h"       // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h"       // The persistent end that holds the state of this module.
 
 #include "cellularum_laboro/cellularum_laboro.h" // str: the bounded-run walks
 #include "endian/endian.h"                       // the u32 <-> big-endian bytes serializers
@@ -31,26 +31,26 @@
 #include "network_drivers/presentation/ssh/network/network.h" // protocore_ssh_channel_send_data / protocore_ssh_channel_send_close
 #include "server/storage/filesystem/filesystem.h"
 
-// Leave headroom below one SSH packet for the CHANNEL_DATA framing, so protocore_ssh_channel_send_data never rejects a
-// response.
+// Leave headroom below one SSH packet for the CHANNEL_DATA framing. Thus protocore_ssh_channel_send_data never rejects
+// a response.
 #define PROTOCORE_SFTP_RESP_CAP (SSH_PKT_BUF_SIZE - 16)
 
-// All SFTP state in one owner with internal linkage, work buffers included: a stack array is the one
-// allocation the fixed-footprint accounting cannot see. Requests are served one at a time, so one of each
-// buffer serves every session - none of them outlives the request that fills it.
+// All SFTP state is in one owner with internal linkage, work buffers included. A stack array is the only allocation
+// that the fixed-footprint count cannot see. The server serves one request at a time. Thus one of each buffer serves
+// every session. No buffer outlives the request that fills it.
 typedef struct
 {
     embed_bool registered;
-    // The root this server works through, bound once in begin(). It is a handle, not a path: this
-    // file cannot name where storage begins, and holding the handle is what lets SCP land on a card
-    // while SFTP serves a RAM pool.
+    // The root that this server works through, bound once in begin(). It is a handle, and not a path. This file cannot
+    // name where storage begins. The handle lets SCP land on a card while SFTP serves a RAM pool.
     int root;
     uint8_t out[SSH_PKT_BUF_SIZE];         ///< response-build scratch (sends are synchronous, one at a time)
-    uint8_t rbuf[PROTOCORE_SFTP_MAX_READ]; ///< READ scratch
-    // Two request paths, because two operations need two live at once: RENAME (source and destination) and
-    // REALPATH (the client's path and its canonical form). One byte over the accepted request length, which
-    // is what canonicalizing can add - REALPATH answers against "/" and a request need not carry the leading
-    // separator itself.
+    uint8_t rbuf[PROTOCORE_SFTP_MAX_READ]; ///< The READ scratch.
+
+    // Two request paths, because two operations need two at once: RENAME (source and destination) and
+    // REALPATH (the client's path and its canonical form). Each is one byte over the accepted request
+    // length, because the canonical form can add one byte. REALPATH answers against "/", and a request
+    // need not carry the leading separator itself.
     char req[2][PROTOCORE_FILESYSTEM_PATH_MAX + 1];
     uint8_t ent[PROTOCORE_SFTP_ENTRY_MAX];  ///< one serialized READDIR entry
     char ln[PROTOCORE_SFTP_ENTRY_MAX];      ///< its `ls -l` longname
@@ -58,20 +58,20 @@ typedef struct
     uint8_t hb[4];                          ///< a handle, big-endian, on its way into a HANDLE response
 } SshSftpCtx;
 
-// -1 until bound, not the 0 static storage would give: root 0 is a valid root, so a zeroed field
+// -1 until bound, not the 0 static storage would give: root 0 is a valid root. Thus a zeroed field
 // would resolve against somebody else's storage before protocore_ssh_sftp_begin() ran.
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_SFTP_OFF_CTX 0u
 static_assert(SSH_SFTP_OFF_CTX + sizeof(SshSftpCtx) <= PROTOCORE_SSH_SFTP_BORROW,
               "PROTOCORE_SSH_SFTP_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(SSH_SFTP_OFF_CTX % _Alignof(SshSftpCtx) == 0,
               "SSH_SFTP_OFF_CTX is not a multiple of alignof(SshSftpCtx) - SSH_SFTP_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -92,12 +92,17 @@ typedef struct
 } SshSftpOwnCtx;
 static SshSftpOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_sftp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SFTP_BORROW));
+LocusCarcerum(ssh_sftp_span_site, MMGR_MINIMUM_SECURITY(ssh_sftp_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ssh_sftp_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_SSH_SFTP_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&ssh_sftp_span_site.ssh_sftp_span_cells, PROTOCORE_SSH_SFTP_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         SSH_SFTP_CTX(s_own.span)->root = -1;
     }
@@ -119,14 +124,14 @@ static void free_handle(SftpSession *s, int h)
     {
         return;
     }
-    Fs.io.handle = s->handles[h].fh; // the bit is what says fh is real, so it needs no second marker
+    Fs.io.handle = s->handles[h].fh; // the bit says that fh is real. Thus it needs no second marker
     Fs.close(protocore_filesystem_span());
     s->open_mask &= ~(1u << h);
     s->handles[h].has_pending = EMBED_FALSE;
 }
 static void free_all_handles(SftpSession *s)
 {
-    // Walks the set bits, not the table: a session with one file open closes one file.
+    // Walks the set bits, and not the table. Thus a session with one file open closes one file.
     while (s->open_mask != 0)
     {
         free_handle(s, __builtin_ctz(s->open_mask));
@@ -149,8 +154,9 @@ static int handle_index(const SftpSession *s, const uint8_t *h, uint32_t hl)
 }
 
 // --- helpers --------------------------------------------------------------------------------------
-// Take a wire path (length-prefixed, not NUL-terminated) into request slot @p slot as a C string. "" and "."
-// both name the mount root. Nothing is resolved here; the string that comes back is the client's own bytes.
+
+// Take a wire path (length-prefixed, not NUL-terminated) into request entry @p slot as a C string. "" and "."
+// both name the mount root. This call resolves nothing; the string that comes back is the client's own bytes.
 static const char *req_path(uint8_t *work, int slot, const uint8_t *p, uint32_t plen)
 {
     if (p == NULL || plen >= PROTOCORE_FILESYSTEM_PATH_MAX)
@@ -177,8 +183,8 @@ static void attrs_from_stat(const protocore_mnt_stat *st, SftpAttrs *a)
     a->mtime = st->mtime;
 }
 
-// A refused send is a peer that is gone, and a gone peer sends nothing back: end the session
-// rather than writing further responses into a channel nobody reads.
+// A refused send means that the peer left, and a peer that left sends nothing back. End the session, and write no more
+// responses into a channel that nobody reads.
 static void send_resp(uint8_t *work, SftpSession *s, size_t n)
 {
     if (n == 0)
@@ -210,7 +216,7 @@ static void send_status(uint8_t *work, SftpSession *s, uint32_t id, uint32_t cod
 }
 static void send_handle(uint8_t *work, SftpSession *s, uint32_t id, int hi)
 {
-    // The serializer returns the width it wrote, which is the length the HANDLE string carries.
+    // The serializer returns the width it wrote. That width is the length that the HANDLE string carries.
     size_t n = EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = SSH_SFTP_CTX(work)->hb, .val = (uint32_t)hi,
                           .width = MMGR_ENDIAN_32);
     SftpV.build_handle_args.id = id;
@@ -256,8 +262,7 @@ static size_t build_entry(uint8_t *work, const protocore_mnt_stat *st, const cha
 {
     SftpAttrs a = {0};
     attrs_from_stat(st, &a);
-    // The formatter returns what it wrote, so the longname is not rescanned to find out how long the
-    // call that just built it made it.
+    // The formatter returns what it wrote. Thus no second scan of the longname is necessary to get its length.
     SftpV.format_longname_args.is_dir = st->is_dir;
     SftpV.format_longname_args.perms = a.permissions;
     SftpV.format_longname_args.size = a.size;
@@ -346,7 +351,7 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
                                            .cap = sizeof(SSH_SFTP_CTX(work)->nm)));
         if (el == 0)
         {
-            continue; // entry could not be serialized (pathological name) - skip it
+            continue; // the serializer could not write the entry (pathological name) - skip it
         }
         SftpV.wr_pos_args.w = &w;
         Sftp.wr_pos(work);
@@ -390,8 +395,8 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
     send_resp(work, s, n);
 }
 
-// Remember which request path a handle was opened with, so FSTAT can answer without a second kind of
-// handle-to-path map. The accessor resolves it again; it is the client's bytes, not a resolved path.
+// Remember the request path of the open of a handle. Thus FSTAT can answer without a second kind of handle-to-path map.
+// The accessor resolves it again; it is the client's bytes, and not a resolved path.
 static void keep_req(SftpHandle *H, const char *req)
 {
     size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req, .cap = sizeof(H->req));
@@ -478,8 +483,8 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, siz
         int fh = Fs.i32;
         if (fh < 0)
         {
-            // A backend refuses to open a directory as a file, so the distinction the client sees is
-            // recovered from the record rather than from a second open.
+            // A backend refuses to open a directory as a file. Thus the distinction that the client sees comes from the
+            // record, and not from a second open.
             protocore_mnt_stat st = {0};
             Fs.path.root = SSH_SFTP_CTX(work)->root;
             Fs.path.dir = req;
@@ -487,8 +492,8 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, siz
             Fs.io.stat = &st;
             Fs.stat(protocore_filesystem_span());
             embed_bool is_dir = Fs.ok && st.is_dir;
-            // NO_SUCH_FILE only for a plain read that found nothing - that is the one case a client
-            // acts on differently. A directory, or any failed write, is FAILURE.
+            // NO_SUCH_FILE only for a plain read that found nothing. A client acts differently only on that case. A
+            // directory, or any failed write, is FAILURE.
             send_status(work, s, id, (is_dir || writing) ? PROTOCORE_SSH_FX_FAILURE : PROTOCORE_SSH_FX_NO_SUCH_FILE,
                         is_dir ? "is a directory" : "open failed");
             return;
@@ -816,7 +821,7 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, siz
             send_status(work, s, id, PROTOCORE_SSH_FX_FAILURE, "path too long");
             return;
         }
-        // REALPATH answers in the client's namespace, so it canonicalizes against "/" rather than the
+        // REALPATH answers in the client's namespace. Thus it canonicalizes against "/" and not the
         // mount root. This is the accessor's own canonicalizer, called with the root the answer is in.
         int rc = protocore_fs_resolve("/", req, "", SSH_SFTP_CTX(work)->req[1], sizeof(SSH_SFTP_CTX(work)->req[1]));
         if (rc == -1)
@@ -855,8 +860,8 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, siz
     }
     case PROTOCORE_SSH_FXP_SETSTAT:
     case PROTOCORE_SSH_FXP_FSETSTAT:
-        // We do not implement chmod/chown/truncate-via-setstat. Accept it (OK) so `put` does not fail on the
-        // trailing FSETSTAT that sets mode/mtime - the values are simply not applied.
+        // This server does not implement chmod/chown/truncate-via-setstat. Accept it (OK). Thus `put` does not fail on
+        // the last FSETSTAT, which sets mode/mtime. The server does not apply those values.
         send_status(work, s, id, PROTOCORE_SSH_FX_OK, "");
         return;
     default:
@@ -965,6 +970,17 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
 }
 
 // --- channel callbacks ----------------------------------------------------------------------------
+// The SSH connection of this index closes. Thus the session closes each handle that it holds open.
+static void protocore_sftp_on_close(uint8_t slot)
+{
+    if (slot >= MAX_SSH_CONNS)
+    {
+        return;
+    }
+    free_all_handles(&sftp_sess[slot]);
+    sftp_sess[slot].active = EMBED_FALSE;
+}
+
 static void protocore_sftp_on_open(uint8_t slot, uint32_t channel)
 {
     if (slot >= MAX_SSH_CONNS)
@@ -972,7 +988,7 @@ static void protocore_sftp_on_open(uint8_t slot, uint32_t channel)
         return;
     }
     SftpSession *s = &sftp_sess[slot];
-    free_all_handles(s); // clean any handles lingering from a prior session on this slot
+    free_all_handles(s); // clean any handles that stay from a prior session on this connection
     s->active = EMBED_TRUE;
     s->slot = slot;
     s->channel = channel;
@@ -980,13 +996,13 @@ static void protocore_sftp_on_open(uint8_t slot, uint32_t channel)
     s->writing = EMBED_FALSE;
     s->wr_remaining = 0;
     s->wr_handle = -1;
-    // The SFTP VERSION reply is sent when the client's INIT packet arrives.
+    // The SFTP VERSION reply goes out when the client's INIT packet arrives.
 }
 
 static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_ssh_sftp_span();
 
     if (slot >= MAX_SSH_CONNS)
@@ -1040,9 +1056,9 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
 // --- public API -----------------------------------------------------------------------------------
 void protocore_ssh_sftp_begin(uint8_t *work)
 {
-    // Bind the root this server answers from. The name is what the accessor maps; two servers naming
-    // the same one share it and cost one entry, and naming different ones is how they end up over
-    // different storage without either being able to tell.
+    // Bind the root that this server answers from. The accessor maps the name. Two servers that name the same root
+    // share it, and cost one entry. Two servers that name different roots go over different storage, and neither can
+    // tell.
     Fs.mount = "mnt/sftp";
     Fs.begin(protocore_filesystem_span());
     SSH_SFTP_CTX(work)->root = Fs.i32;
@@ -1051,7 +1067,7 @@ void protocore_ssh_sftp_begin(uint8_t *work)
     {
         sftp_sess[i].active = EMBED_FALSE;
         // Close whatever a previous run left open, then the table is empty. BSS starts the mask at
-        // zero, so a first call closes nothing - it never mistakes handle 0 for an open file.
+        // zero. Thus a first call closes nothing - it never mistakes handle 0 for an open file.
         free_all_handles(&sftp_sess[i]);
     }
     if (!SSH_SFTP_CTX(work)->registered)
@@ -1060,6 +1076,8 @@ void protocore_ssh_sftp_begin(uint8_t *work)
         SshConnection.set_sftp_open_cb(protocore_ssh_connection_span());
         SshConnectionV.sftp_data_cb = protocore_sftp_on_data;
         SshConnection.set_sftp_data_cb(protocore_ssh_connection_span());
+        SshConnectionV.sftp_close_cb = protocore_sftp_on_close;
+        SshConnection.set_sftp_close_cb(protocore_ssh_connection_span());
         SSH_SFTP_CTX(work)->registered = EMBED_TRUE;
     }
 }

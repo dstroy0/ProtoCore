@@ -6,7 +6,7 @@
  * @brief HOTP (RFC 4226) and TOTP (RFC 6238) over HMAC-SHA-1, and the base32 secret (RFC 4648).
  *
  * HMAC-SHA-1 is RFC 2104 sec 2 H(K XOR opad, H(K XOR ipad, text)) built on the platform's one-shot
- * SHA-1. The text is always the 8-byte counter of RFC 4226 sec 5.2, so every working buffer is a
+ * SHA-1. The text is always the 8-byte counter of RFC 4226 sec 5.2. Thus every working buffer is a
  * fixed size and stack-local. RFC 4226 sec 5.3 truncates the MAC and reduces it mod 10^Digit;
  * RFC 6238 sec 4.2 supplies the counter as T = (Current Unix time - T0) / X.
  */
@@ -173,7 +173,7 @@ void protocore_totp_verify(uint8_t *work)
 
 // RFC 4648 sec 6 base32 to bytes, 5 bits per character, most significant bit first. A-Z carry 0..25
 // and 2-7 carry 26..31; lowercase carries the same values as uppercase, and '=', ' ' and '-' are
-// skipped rather than rejected under RFC 4648 sec 3.3. Any other character, or a byte past cap,
+// skipped and not rejected under RFC 4648 sec 3.3. Any other character, or a byte past cap,
 // ends the decode at -1.
 void protocore_totp_base32_decode(const uint8_t *work)
 {
@@ -229,7 +229,7 @@ void protocore_totp_base32_decode(const uint8_t *work)
     TotpV.i32 = (int32_t)n;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 TotpVars TotpV;
 

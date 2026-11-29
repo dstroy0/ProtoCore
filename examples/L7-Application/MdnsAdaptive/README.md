@@ -4,46 +4,52 @@
 
 ## What this example teaches
 
-An mDNS record lapses from network caches at its TTL, so a device has to re-announce to stay
-discoverable. But hammering announces on a busy 2.4 GHz channel just adds collisions. This ties three
-shipped pieces together so the announce cadence tracks the air:
+An mDNS record leaves the network cache at the end of its TTL. Thus a device must announce again, so that
+other devices can find it. But each extra announcement on a busy 2.4 GHz channel only adds collisions.
+This connects three parts of the library, and thus the announcement rate follows the traffic on the air:
 
 ```
-promiscuous capture (services/radio/promisc)     -> a live frame count = RF contention
+promiscuous capture (network_drivers/datalink/promisc)     -> a live frame count = RF contention
 beacon scheduler   (network_drivers/application/mdns_adaptive) -> backs the interval off when busy, recovers when quiet
 mDNS TXT re-apply  (network_drivers/application/mdns_service)  -> re-announces with no goodbye (a refresh, not an evict)
 ```
 
 ## Why the contention signal is promiscuous mode, not a socket
 
-This was tried once with a second socket bound to `224.0.0.251:5353` to count announcements, and it
-**broke the responder**: bound after the ESP-IDF mdns responder the join fails; bound before it, the
-responder goes announce-only - its service still appears in `avahi-browse` but every SRV/TXT/A query
-times out, so the device silently stops resolving. lwIP hands a datagram to the first matching PCB,
-and a raw PCB sharing the port with the responder's socket-layer one does not get a copy.
+A second socket bound to `224.0.0.251:5353`, to count each announcement, **breaks the responder**.
 
-Promiscuous mode is a **radio-layer callback**, not a socket. It never touches the responder's
-sockets, so the record keeps resolving while the count runs - which this example verifies on
-hardware. The cost is that it owns the radio in promiscuous mode, pinned to the station's own
-channel, so it cannot run at the same time as the wifi_sniffer live channel-hop binding.
+When it binds after the ESP-IDF mdns responder, the join fails. When it binds before the responder, the
+responder only announces. Its service still comes into view in `avahi-browse`, but each SRV/TXT/A query
+has a timeout. Thus other devices cannot find the device, and there is no signal.
+
+lwIP gives a datagram to the first PCB that matches. A raw PCB on the same port as the socket layer PCB
+of the responder does not get a copy.
+
+Promiscuous mode is a **callback of the radio layer**, and not a socket. It never touches the sockets of
+the responder. Thus other devices still find the record while the count runs, and this example verifies
+that on hardware.
+
+The cost is that it owns the radio in promiscuous mode, fixed to the channel of the station itself. Thus
+it cannot run at the same time as the live channel hop binding of `wifi_sniffer`.
 
 ## The adaptive range is bounded by the TTL
 
-You cannot back off past the TTL - the record would lapse from caches before the next refresh, making
-the device undiscoverable, which is the exact opposite of the point. So:
+You cannot increase the interval past the TTL. Then the record leaves each cache before the next refresh,
+and other devices cannot find the device. That is the exact opposite of the purpose. Thus:
 
-- the base cadence is **TTL/2** (two refreshes per TTL, comfortable headroom),
-- the backoff ceiling is **capped at ~7/8 of the TTL** by `protocore_mdns_adaptive_begin()`, whatever
-  `max_interval_ms` you request.
+- the base interval is **TTL/2** (two refresh cycles in each TTL, with a good margin),
+- `MdnsAdaptive.begin()` puts the **cap of the backoff at ~7/8 of the TTL**, whatever `max_interval_ms` you
+  ask for.
 
-The adaptive range is therefore fundamentally `[TTL/2, ~TTL)`. A short TTL is a narrow range; a longer
-TTL buys more absolute room to back off. This example uses a 30 s TTL so the cadence is easy to watch.
+Thus the adaptive range is always `[TTL/2, ~TTL)`. A short TTL gives a narrow range, and a longer TTL gives
+more space for the backoff. This example uses a 30 s TTL, and thus the interval is easy to watch.
 
 ## Verified on hardware
 
-**HW-verified (2026-07-19)** on an **ESP32-S3**, with `avahi` on a LAN peer.
+**Verified on hardware**, on an **ESP32-S3**, with `avahi` on a LAN peer.
 
-**Coexistence** - the thing that broke before. While promiscuous capture and adaptive announcing run:
+**Coexistence**: the rule of the section above. While the promiscuous capture and the adaptive
+announcement schedule run:
 
 ```
 $ avahi-resolve -n adaptive.local
@@ -57,10 +63,10 @@ $ avahi-browse -rt _http._tcp
    txt      = ["role=sensor"]
 ```
 
-A, SRV, and TXT all resolve - the responder is fully healthy with the capture running.
+A, SRV and TXT all resolve. The responder works correctly while the capture runs.
 
-**Backoff from real contention** - a build with the threshold lowered below the ambient traffic on
-the connected channel, so real frames cross it:
+**Backoff from real contention**: a build with the threshold below the ambient traffic on the connected
+channel, and thus real frames cross it:
 
 ```
 interval=15000ms contention=0  announces=0   <- base cadence (TTL/2)
@@ -69,10 +75,10 @@ interval=25000ms contention=12 announces=0   <- ...and it capped at 25 s, below 
 interval=25000ms contention=10 announces=1   <- refresher fired on the adaptive schedule
 ```
 
-The interval climbed from the real per-window frame count crossing the threshold, and **stopped at
-the safe ceiling** rather than running past the TTL. Recovery (a fully silent window halves the
-interval back toward the base) is host-tested - a live channel will not reliably go silent for a
-whole window, so it is not shown here.
+The interval goes up when the real frame count of a window crosses the threshold. It **stops at the safe
+cap**, and does not go past the TTL. The host test `native_mdns_adaptive` covers the recovery. After a
+window with no frames, the interval goes back to half of its value, toward the base. A live channel is
+never quiet for a whole window, and thus this text does not show it.
 
 ## Routes
 
@@ -101,9 +107,9 @@ protocore_mdns_adaptive_begin(&cfg);
 | ESP32    | 780,361 B (59%) |
 | ESP32-S3 | 939,995 B (71%) |
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

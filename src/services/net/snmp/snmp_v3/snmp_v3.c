@@ -9,7 +9,7 @@
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len / cellul.copy
 #include "memoria_operor/memoria_operor.h"       // memor.cpy / memor.set / memor.cmp
-#include "server/core/worker/worker.h"           // the persistent end this module's key material is taken from
+#include "server/core/worker/worker.h"           // The persistent end that holds the key material of this module.
 
 #if PROTOCORE_ENABLE_SNMP_V3
 
@@ -47,7 +47,7 @@ EMBED_ENUM_BYTE(UsmStat,
 /**
  * @brief The engine's compile-time storage: its identity, its user, its counters, its buffers.
  *
- * All of it BSS, so a message costs no heap and none of it lands on a task stack. The working
+ * All of it BSS. Thus a message costs no heap and none of it lands on a task stack. The working
  * buffers have staggered lifetimes and never alias within one message.
  *
  * @var SnmpV3Storage::engine_id      the authoritative snmpEngineID (RFC 3414 sec 2.4)
@@ -103,7 +103,7 @@ struct SnmpV3Storage
 // Three fields start non-zero; static storage zeroes every counter, key and buffer, which is what
 // each of them wants.
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SNMP_V3_OFF_CTX 0u
 static_assert(SNMP_V3_OFF_CTX + sizeof(struct SnmpV3Storage) <= PROTOCORE_SNMP_V3_BORROW,
@@ -126,12 +126,17 @@ typedef struct
 } SnmpV3OwnCtx;
 static SnmpV3OwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(snmp_v3_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_V3_BORROW));
+LocusCarcerum(snmp_v3_span_site, MMGR_MAXIMUM_SECURITY(snmp_v3_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_snmp_v3_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_SNMP_V3_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_secure_persist_from(&snmp_v3_span_site.snmp_v3_span_cells, PROTOCORE_SNMP_V3_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         SNMP_V3_CTX(s_own.span)->boots = 1;
         SNMP_V3_CTX(s_own.span)->engine_id_len = 9;
@@ -146,7 +151,7 @@ uint8_t *protocore_snmp_v3_span(void)
 // maxima. The msgSecurityParameters SEQUENCE is 4 (tag + back-patched 3-octet length) + 3 +
 // SNMP_V3_ENGINEID_MAX + 7 + 7 (two INTEGERs of at most 5 content octets) + 3 + SNMP_V3_USER_MAX +
 // 2 + SNMP_V3_AUTH_PARAM_LEN + 2 + SNMP_V3_PRIV_PARAM_LEN. Raising either maximum past that turns
-// the encoder's overflow guard into a live path, so it is a build error here.
+// the encoder's overflow guard into a live path. Thus it is a build error here.
 _Static_assert(4 + 3 + SNMP_V3_ENGINEID_MAX + 7 + 7 + 3 + SNMP_V3_USER_MAX + 2 + SNMP_V3_AUTH_PARAM_LEN + 2 +
                        SNMP_V3_PRIV_PARAM_LEN <=
                    sizeof(((struct SnmpV3Storage *)0)->v3_sec),
@@ -182,7 +187,7 @@ void protocore_snmp_v3_init(uint8_t *work)
     SnmpV3V.ok = EMBED_TRUE;
 }
 
-// The localized keys depend on the snmpEngineID, so they are derived here, once, rather than per
+// The localized keys depend on the snmpEngineID. Thus they are derived here, once, and not per
 // message (RFC 3414 sec 2.6, derivation per RFC 7860 sec 9.3).
 void protocore_snmp_v3_set_user(uint8_t *work)
 {
@@ -229,7 +234,7 @@ void protocore_snmp_v3_get_boots(uint8_t *work)
 // Message helpers
 // ---------------------------------------------------------------------------
 
-// Compare n octets without an early exit, so a forged digest never reveals how many octets matched.
+// Compare n octets without an early exit. Thus a forged digest never reveals how many octets matched.
 static embed_bool ct_eq(const uint8_t *a, const uint8_t *b, size_t n)
 {
     uint8_t r = 0;
@@ -282,7 +287,7 @@ static embed_bool parse_scoped(const uint8_t *buf, size_t len, const uint8_t **c
     return d.ok;
 }
 
-// The inner request-id of a plaintext ScopedPDU, so a Report can name the request it answers. An
+// The inner request-id of a plaintext ScopedPDU. Thus a Report can name the request it answers. An
 // encrypted msgData has none to read, and reports 0.
 static long inner_request_id(const uint8_t *mdata, size_t mdata_len, embed_bool priv)
 {
@@ -809,7 +814,7 @@ void protocore_snmp_v3_process(uint8_t *work)
         scoped_len = mdata_len;
     }
 
-    // The inner PDU goes to the shared MIB core, authenticated, so writes are allowed and the v2c
+    // The inner PDU goes to the shared MIB core, authenticated. Thus writes are allowed and the v2c
     // per-binding exceptions apply.
     const uint8_t *ctxname;
     const uint8_t *pdu;
@@ -947,14 +952,14 @@ static void send_notify(uint8_t *work, uint8_t pdu_tag)
     SnmpV3V.ok = UdpClientV.ok;
 }
 
-// SNMPv2-Trap-PDU in a v3 message (RFC 3416 sec 4.2.6): unacknowledged, so the request-id is
+// SNMPv2-Trap-PDU in a v3 message (RFC 3416 sec 4.2.6): unacknowledged. Thus the request-id is
 // informational and the caller may leave it at whatever it last set.
 void protocore_snmp_v3_trap(uint8_t *work)
 {
     send_notify(work, (uint8_t)SNMP_TAG_SNMP_PDU_TRAPV2);
 }
 
-// InformRequest-PDU in a v3 message (RFC 3416 sec 4.2.7): confirmed, so the caller owns the
+// InformRequest-PDU in a v3 message (RFC 3416 sec 4.2.7): confirmed. Thus the caller owns the
 // request-id the receiver's Response-PDU echoes and retransmits until that Response arrives.
 void protocore_snmp_v3_inform(uint8_t *work)
 {
@@ -963,7 +968,7 @@ void protocore_snmp_v3_inform(uint8_t *work)
 
 #endif // PROTOCORE_ENABLE_SNMP_TRAP
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SnmpV3Vars SnmpV3V;
 

@@ -4,13 +4,10 @@
 protocore_add_module(network_drivers/network
   SOURCES network.c
   DEPS
-    network_drivers/network/dns/dns
     network_drivers/network/forward
     shared/ip
 )
 
-add_subdirectory(dns)
 add_subdirectory(forward)
-add_subdirectory(stack)
 
 

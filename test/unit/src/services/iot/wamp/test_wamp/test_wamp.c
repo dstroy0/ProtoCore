@@ -6,11 +6,12 @@
 // The load-bearing case is test_published_subscribe: WAMP Basic Profile sec 3.4.2.3 prints
 // "[32, 713845233, {}, "com.myapp.mytopic1"]" as its worked SUBSCRIBE, and every builder case below
 // rebuilds a message the specification prints verbatim, element for element. JSON whitespace is
-// insignificant, so the expected strings are the same messages in the compact spelling this writer
+// insignificant. Thus the expected strings are the same messages in the compact spelling this writer
 // emits. The reader cases scan the specification's own received messages.
 
 #include "services/iot/wamp/wamp.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -26,7 +27,7 @@ void tearDown(void)
 static char g_buf[512];
 static char g_uri[128];
 
-// Clear every element member, so a build only carries what its own case set.
+// Clear every element member. Thus a build only carries what its own case set.
 static void reset(void)
 {
     WampV.out.buf = g_buf;
@@ -56,12 +57,12 @@ void test_published_subscribe(void)
 
     TEST_ASSERT_TRUE(WampV.ok);
     TEST_ASSERT_EQUAL_STRING("[32,713845233,{},\"com.myapp.mytopic1\"]", g_buf);
-    TEST_ASSERT_EQUAL_UINT(strlen(g_buf), WampV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX), WampV.n);
 }
 
 // sec 3.4.1.1: "[HELLO, Realm|uri, Details|dict]", printed as
 // [1, "somerealm", {"roles": {"publisher": {}, "subscriber": {}}}]. Details is a pre-formatted
-// literal, so it lands verbatim; unset it emits {}.
+// literal. Thus it lands verbatim; unset it emits {}.
 void test_published_hello(void)
 {
     reset();
@@ -111,11 +112,15 @@ void test_published_unsubscribe(void)
 }
 
 // sec 3.4.2.1 prints all three PUBLISH forms:
+//
+// ```
 //   [16, 239714735, {}, "com.myapp.mytopic1"]
 //   [16, 239714735, {}, "com.myapp.mytopic1", ["Hello, world!"]]
 //   [16, 239714735, {}, "com.myapp.mytopic1", [], {"color": "orange", "sizes": [23, 42, 7]}]
+// ```
+//
 // The third shows the rule that fixes the payload positions: ArgumentsKw sits one element past
-// Arguments, so a keyword-only payload still emits the empty Arguments list to hold the place.
+// Arguments. Thus a keyword-only payload still emits the empty Arguments list to hold the place.
 void test_published_publish(void)
 {
     reset();
@@ -217,7 +222,7 @@ void test_options_dict_is_carried(void)
 }
 
 // sec 2.1.2 puts an id in 1..2^53. Both ends of that range render as plain decimal digits, and
-// zero renders as a single 0 rather than an empty element.
+// zero renders as a single 0 and not an empty element.
 void test_id_range(void)
 {
     reset();
@@ -232,8 +237,8 @@ void test_id_range(void)
     TEST_ASSERT_EQUAL_STRING("[34,0,0]", g_buf);
 }
 
-// sec 2.1.1 URIs carry dots but no quotes, so the writer's escaping leaves them untouched. A URI
-// that did carry a quote must come out escaped rather than closing the JSON string early.
+// sec 2.1.1 URIs carry dots but no quotes. Thus the writer's escaping leaves them untouched. A URI
+// that did carry a quote must come out escaped and not closing the JSON string early.
 void test_uri_is_written_as_a_json_string(void)
 {
     reset();
@@ -265,7 +270,7 @@ void test_build_refuses_a_missing_uri(void)
     TEST_ASSERT_FALSE(WampV.ok);
 }
 
-// A buffer too small for the whole list reports nothing written, so a truncated JSON array never
+// A buffer too small for the whole list reports nothing written. Thus a truncated JSON array never
 // reaches the peer.
 void test_build_refuses_a_short_buffer(void)
 {
@@ -337,11 +342,11 @@ void test_read_across_nested_elements(void)
     WampV.parse.index = 5;
     Wamp.element(wamp_work);
     TEST_ASSERT_TRUE(WampV.ok);
-    TEST_ASSERT_EQUAL_UINT(strlen("{\"color\": \"orange\", \"sizes\": [23, 42, 7]}"), WampV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("{\"color\": \"orange\", \"sizes\": [23, 42, 7]}"), .cap = MMGR_CARCER_MAX), WampV.n);
     TEST_ASSERT_EQUAL_MEMORY("{\"color\": \"orange\", \"sizes\": [23, 42, 7]}", WampV.text, WampV.n);
 }
 
-// sec 2.1.1: a URI carries no whitespace and no '#', so the copy strips the quotes and undoes no
+// sec 2.1.1: a URI carries no whitespace and no '#'. Thus the copy strips the quotes and undoes no
 // escape.
 void test_read_uri(void)
 {
@@ -360,7 +365,7 @@ void test_read_uri(void)
     TEST_ASSERT_EQUAL_STRING("wamp.error.not_authorized", g_uri);
 }
 
-// A slice points into the received message rather than copying it.
+// A slice points into the received message and not copying it.
 void test_element_slices_the_message(void)
 {
     static const char MSG[] = "[50, 7814135, {}]"; // sec 3.4.3.2 RESULT
@@ -373,7 +378,7 @@ void test_element_slices_the_message(void)
     TEST_ASSERT_TRUE(WampV.text >= MSG && WampV.text < MSG + sizeof(MSG));
 }
 
-// An index past the last element reports nothing, rather than the last element or a stale slice.
+// An index past the last element reports nothing, and not the last element or a stale slice.
 void test_read_past_the_end(void)
 {
     WampV.parse.msg = "[50, 7814135, {}]";
@@ -409,7 +414,7 @@ void test_reads_refuse_the_wrong_element_kind(void)
     TEST_ASSERT_FALSE(WampV.ok);
 }
 
-// A destination one octet short of the URI and its NUL copies nothing, rather than a truncated
+// A destination one octet short of the URI and its NUL copies nothing, and not a truncated
 // URI - which names a different topic.
 void test_get_uri_refuses_a_short_destination(void)
 {
@@ -427,7 +432,7 @@ void test_get_uri_refuses_a_short_destination(void)
     TEST_ASSERT_FALSE(WampV.ok);
 }
 
-// Text that is not a message list is refused rather than scanned: sec 3.3 makes a message a list.
+// Text that is not a message list is refused and not scanned: sec 3.3 makes a message a list.
 void test_read_refuses_a_non_list(void)
 {
     WampV.parse.index = 0;

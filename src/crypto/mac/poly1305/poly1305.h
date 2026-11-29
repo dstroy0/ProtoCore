@@ -18,9 +18,9 @@ EMBED_BEGIN_DECLS
  * layout). Pure, no heap; the caller must use each key exactly once.
  *
  * @c work is PROTOCORE_POLY1305_BORROW secure bytes the CALLER took, at an address it knows. It
- * is not held past the call, so nothing here aliases it. The caller releases
+ * is not held past the call. Thus nothing here aliases it. The caller releases
  * it, and the pool wipes on release; this module neither takes it, holds it, releases it, nor wipes
- * it. The borrow IS the accumulator, so a tag taken under a caller whose own borrow is still live is
+ * it. The borrow IS the accumulator. Thus a tag taken under a caller whose own borrow is still live is
  * a second borrow and the two never collide.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -33,7 +33,7 @@ EMBED_BEGIN_DECLS
 /** @brief Poly1305 tag length in bytes. */
 #define PROTOCORE_POLY1305_TAG_LEN 16
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*mac)(uint8_t *, const uint8_t *, const uint8_t *, size_t, uint8_t *);
@@ -42,7 +42,7 @@ PROTOCORE_NS_LAYOUT(Poly1305Ns, mac);
 
 /**
  * @brief Take the 16-byte tag over the whole message under the one-time key.
- * @param work PROTOCORE_POLY1305_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_POLY1305_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param key PROTOCORE_POLY1305_KEY_LEN bytes, used exactly once
  * @param msg the message
  * @param len its length

@@ -5,25 +5,25 @@
  * @file presentation.c
  * @brief Layer 6 (Presentation) - wires the transport ring buffer to the HTTP parser.
  *
- * A thin adapter. The parsing itself lives in http_parser.c. This layer holds the slot's read
- * scratch, the per-slot HTTP state, and the ProtoHandler the session layer dispatches through.
+ * A thin adapter. The parse is in http_parser.c. This layer holds the read scratch of the connection, the
+ * per-connection HTTP state, and the ProtoHandler that the session layer dispatches through.
  *
- * The worker fills the scratch once per data event through ::ConnPool and the parser walks it -
- * nothing here reaches the transport's ring, which is the transport's.
+ * The worker fills the scratch one time per data event through ::ConnPool, and the parser walks it. Nothing here
+ * touches the ring of the transport, because the transport owns it.
  */
 
 #include "presentation.h"
-#include "cellularum_laboro/cellularum_laboro.h"             // str: the bounded-run walks
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the slot a handler is dispatched on
-#include "server/core/proto_handler/proto_handler.h"         // ProtoHandler (the L5 dispatch seam this registers into)
-#include "server/core/worker/worker.h"                       // the persistent end this module's state is taken from
+#include "cellularum_laboro/cellularum_laboro.h"             // The bounded-run walks (str).
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the connection of a handler dispatch.
+#include "server/core/proto_handler/proto_handler.h"         // ProtoHandler, the L5 dispatch seam of this registration.
+#include "server/core/worker/worker.h"                       // The persistent end that holds the state of this module.
 #if PROTOCORE_ENABLE_WEBSOCKET
-#include "network_drivers/presentation/http/websocket/websocket.h" // Ws.find/Ws.free: a WS-upgraded slot must never be HTTP-parsed
-#include "network_drivers/session/ws/ws.h" // SessionWs.close: the channel teardown that informs the application
+#include "network_drivers/presentation/http/websocket/websocket.h" // Ws.find/Ws.free: never parse WS as HTTP.
+
 #endif
 #if PROTOCORE_ENABLE_SSE
 #include "network_drivers/presentation/http/sse/sse.h" // Sse: the stream table
-#include "network_drivers/session/sse/sse.h"           // SessionSse.close: the stream teardown
+
 #endif
 #if PROTOCORE_ENABLE_TLS
 #include "network_drivers/tls/tls.h"
@@ -37,22 +37,22 @@
 uint16_t http_req_count[MAX_CONNS];
 #endif
 
-// HTTP's own per-slot state. All BSS, sized on the whole pool so the HTTP/3 dispatch slot fits.
+// The own per-connection state of HTTP. All BSS, sized on the whole pool. Thus the HTTP/3 dispatch entry fits.
 
 /**
- * @brief The glue's compile-time storage: the read scratch each slot's bytes land in.
+ * @brief The compile-time storage of the glue: the read scratch for the bytes of each connection.
  *
  * The worker fills this once per data event and the parser walks it; nothing here reaches the
  * transport's ring a second time. All BSS.
  */
 struct HttpConnStorage
 {
-    uint8_t rx[RX_BUF_SIZE];    ///< where a slot's available bytes are staged for the parser
-    void (*poll)(uint8_t slot); ///< the per-slot pump the application installed
+    uint8_t rx[RX_BUF_SIZE];    ///< where the available bytes of a connection wait for the parser
+    void (*poll)(uint8_t slot); ///< the per-connection pump that the application installed
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HTTP_CONN_OFF_CTX 0u
 static_assert(HTTP_CONN_OFF_CTX + sizeof(struct HttpConnStorage) <= PROTOCORE_HTTP_CONN_BORROW,
@@ -75,12 +75,17 @@ typedef struct
 } HttpConnOwnCtx;
 static HttpConnOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(http_conn_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CONN_BORROW));
+LocusCarcerum(http_conn_span_site, MMGR_MINIMUM_SECURITY(http_conn_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_http_conn_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_HTTP_CONN_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&http_conn_span_site.http_conn_span_cells,
+                                                             PROTOCORE_HTTP_CONN_BORROW);
     }
     return s_own.span;
 }
@@ -96,27 +101,28 @@ void protocore_http_conn_reset(const uint8_t *work)
     HttpParser.reset(protocore_http_parser_span(), &http_pool[HttpConnV.slot]);
 }
 
-// Release any WebSocket / SSE binding still attached to a slot. WS and SSE upgrades leave the slot
-// as PROTO_HTTP (SSE is just a long-lived HTTP response; WS is pumped separately), so this
-// HTTP proto handler owns their teardown. Both frees are no-ops when the slot has no such binding.
-// Called on close AND on a fresh accept, because a slot can be reaped by the idle sweep or aborted
-// (SSE pool full) without a close event ever firing - so a reused slot must not inherit a stale
-// binding. A stale sse binding is the DoS: http_poll_slot() finds a stream on the slot and skips HTTP
-// dispatch, wedging every later connection that reuses the slot.
+// Release each WebSocket / SSE binding still on a connection. WS and SSE upgrades leave the connection as PROTO_HTTP.
+// SSE is only a long-lived HTTP response, and a separate pump drives WS. Thus this HTTP proto handler owns their close.
+// Both frees are no-ops when the connection has no such binding.
+//
+// Called on close AND on a fresh accept. The idle sweep can reap a connection, or the code can abort it (SSE pool
+// full), and no close event fires. Thus a pool entry that a new connection uses must not keep a stale binding. A stale
+// sse binding is the DoS. http_poll_slot() finds a stream on the entry, and skips HTTP dispatch. Each later connection
+// on that entry then stops.
 static inline void http_release_upgrade_bindings(uint8_t slot_id)
 {
 #if !PROTOCORE_ENABLE_WEBSOCKET && !PROTOCORE_ENABLE_SSE
     (void)slot_id; // a build with neither upgrade has no binding to release
 #endif
 #if PROTOCORE_ENABLE_WEBSOCKET
-    // The channel's close is the session layer's: it informs the application before the number is
-    // released (RFC 9293 sec 3.6 MUST-12), which a bare release does not.
+    // The close of the channel tells the application before the release of the number (RFC 9293 sec 3.6 MUST-12). A
+    // bare release does not do that.
     WsV.slot = slot_id;
-    SessionWs.close(protocore_http_conn_span());
+    Ws.channel_close(protocore_ws_span());
 #endif
 #if PROTOCORE_ENABLE_SSE
     SseV.slot = slot_id;
-    SessionSse.close(protocore_http_conn_span());
+    Sse.stream_close(protocore_sse_span());
 #endif
 }
 
@@ -126,16 +132,16 @@ void protocore_http_conn_conn_open(const uint8_t *work)
     {
         return;
     }
-    http_release_upgrade_bindings(HttpConnV.slot); // a reused slot must not inherit a prior WS/SSE binding
+    http_release_upgrade_bindings(HttpConnV.slot); // a new connection must not keep an old WS/SSE binding
 #if PROTOCORE_ENABLE_KEEPALIVE
     http_req_count[HttpConnV.slot] = 0; // fresh connection: clear the keep-alive request tally
 #endif
     protocore_http_conn_reset(work);
 }
 
-// The worker fills this slot's scratch once, then the parser walks it. Check the terminal state
-// before taking anything so a pipelined next request is left where it is; the window is reopened by
-// the worker's ack_consumed.
+// The worker fills the scratch of this connection one time, then the parser walks it. Check the terminal state before
+// the parser takes bytes. Thus a pipelined next request stays where it is. The ack_consumed of the worker opens the
+// window again.
 void protocore_http_conn_parse(uint8_t *work)
 {
     if (HttpConnV.slot >= MAX_CONNS)
@@ -144,11 +150,10 @@ void protocore_http_conn_parse(uint8_t *work)
     }
 
 #if PROTOCORE_ENABLE_WEBSOCKET
-    // Once a slot upgrades to WebSocket its bytes are WS frames, not HTTP. The WS frame parser is
-    // pumped separately (handle()/the worker loop). Feeding those bytes to the HTTP parser here
-    // would consume - and corrupt - the first WS frame. This guard makes "never HTTP-parse a WS
-    // slot" hold for every caller (the event-queue dispatch raced the WS pump and ate the first
-    // frame's header byte, dropping the first connection after a reboot).
+    // After a connection upgrades to WebSocket, its bytes are WS frames, and not HTTP. A separate pump drives the WS
+    // frame parser (handle()/the worker loop). If the HTTP parser gets those bytes here, it takes and corrupts the
+    // first WS frame. This guard keeps every caller from an HTTP parse of a WS connection. The event-queue dispatch can
+    // race the WS pump, and take the header byte of the first frame.
     WsV.slot = HttpConnV.slot;
     Ws.find(protocore_ws_span());
     if (WsV.found)
@@ -159,11 +164,12 @@ void protocore_http_conn_parse(uint8_t *work)
 
     HttpReq *req = &http_pool[HttpConnV.slot];
 
-    // Peeked, not read: a pipelined client sends the next request in the same segment as this one
-    // (RFC 9112 sec 9.3), and the parser stops at the end of the first. Reading drained the ring, so
-    // whatever followed the request was taken out of it and never fed to anything. Only the bytes
-    // this call actually consumed are dropped from the tail, and the rest stay for the next one -
-    // `rx` is one shared staging buffer, so the remainder cannot be held here.
+    // Peeked, and not read. A pipelined client sends the next request in the same segment as this one (RFC 9112 sec
+    // 9.3). The parser stops at the end of the first. A read drains the ring. Then the bytes after the request leave
+    // the ring, and nothing gets them.
+    //
+    // Thus the call drops from the tail only the bytes that it used. The rest stay for the next request. `rx` is one
+    // shared staging buffer. Thus the rest cannot stay in it.
     ConnPoolV.slot = HttpConnV.slot;
     ConnPool.available(protocore_conn_pool_span());
     size_t have = ConnPoolV.n;
@@ -206,18 +212,18 @@ void protocore_http_conn_parse(uint8_t *work)
 // ---------------------------------------------------------------------------
 // HTTP ProtoHandler - the L5 dispatch seam for an HTTP connection.
 //
-// This is where an HTTP connection is fed: the plaintext path drains the ring
-// through http_parse() (above); the TLS path drives the handshake, then routes
-// decrypted bytes to the HTTP/2 engine (ALPN "h2"), the WebSocket pump (an
-// upgraded slot), or the HTTP/1.1 parser. Keeping it here (Layer 6, with the rest
-// of the HTTP-connection glue) leaves the session layer's dispatcher free of any
-// HTTP / TLS / h2 / ws specifics - it only routes events to registered handlers.
+// An HTTP connection gets its bytes here. The plaintext path drains the ring through http_parse() (above). The TLS path
+// drives the handshake. It then routes decrypted bytes to the HTTP/2 engine (ALPN "h2"), the WebSocket pump (an
+// upgraded connection), or the HTTP/1.1 parser.
+//
+// This code is in Layer 6, with the rest of the HTTP-connection glue. Thus the dispatcher of the session layer has no
+// HTTP / TLS / h2 / ws details. It only routes events to registered handlers.
 // ---------------------------------------------------------------------------
 
 #if PROTOCORE_ENABLE_TLS
-// Abort a TLS connection (fatal handshake/read error). ConnPool.abort_slot owns
-// the whole teardown: free the TLS context (abrupt), detach the pcb, reset the
-// slot, then RST - so this never reaches into the raw control block.
+// Abort a TLS connection (fatal handshake/read error). ConnPool.abort_slot owns the whole close. It frees the TLS
+// context (abrupt), detaches the pcb, resets the pool entry, and then sends RST. Thus this code never touches the raw
+// control block.
 static void tls_abort(uint8_t slot)
 {
     ConnPoolV.slot = slot;
@@ -226,9 +232,9 @@ static void tls_abort(uint8_t slot)
     protocore_http_conn_reset(protocore_http_conn_span());
 }
 
-// Pump a TLS connection: drive the handshake to completion, then decrypt any
-// application data straight into the HTTP parser (same byte-by-byte feed the
-// plaintext path uses; the rx ring now holds ciphertext, consumed by the BIO).
+// Pump a TLS connection. Drive the handshake to its end, then decrypt each application data byte directly into the HTTP
+// parser. That is the same byte-by-byte feed as the plaintext path. The rx ring now holds ciphertext, and the BIO takes
+// it.
 static void tls_data(uint8_t slot)
 {
     if (!protocore_tls_established(slot))
@@ -241,13 +247,13 @@ static void tls_data(uint8_t slot)
         }
         if (h == 0)
         {
-            return; // still handshaking; wait for more ciphertext
+            return; // the handshake continues; wait for more ciphertext
         }
     }
 
 #if PROTOCORE_ENABLE_HTTP2
-    // Just past the handshake: if the client negotiated ALPN "h2", this connection speaks HTTP/2
-    // for its lifetime - hand its decrypted bytes to the h2 engine, not the HTTP/1.1 parser.
+    // Just after the handshake: if the client negotiated ALPN "h2", this connection uses HTTP/2 for its lifetime. Give
+    // its decrypted bytes to the h2 engine, and not to the HTTP/1.1 parser.
     if (!http_h2_checked[slot])
     {
         http_h2_checked[slot] = 1;
@@ -270,9 +276,8 @@ static void tls_data(uint8_t slot)
 #endif
 
 #if PROTOCORE_ENABLE_WEBSOCKET
-    // A TLS slot upgraded to WebSocket is pumped from handle() (it decrypts
-    // records and feeds the WS frame parser, dispatching each frame). Leave the
-    // ciphertext in the rx ring for it rather than feeding the HTTP parser here.
+    // handle() pumps a TLS connection that upgraded to WebSocket. It decrypts records, feeds the WS frame parser, and
+    // dispatches each frame. Leave the ciphertext in the rx ring for it, and do not feed the HTTP parser here.
     WsV.slot = slot;
     Ws.find(protocore_ws_span());
     if (WsV.found)
@@ -303,15 +308,15 @@ static void tls_data(uint8_t slot)
 }
 #endif // PROTOCORE_ENABLE_TLS
 
-// The data/close paths branch on TLS (a TLS slot's rx ring holds ciphertext,
-// decrypted into the parser); accept maps directly.
+// The data/close paths branch on TLS, because the rx ring of a TLS connection holds ciphertext, decrypted into the
+// parser. Accept maps directly.
 static void http_evt_accept(uint8_t slot)
 {
     HttpConnV.slot = slot;
     protocore_http_conn_conn_open(
         protocore_http_conn_span()); // resets the parser + (keep-alive) the per-conn request tally
 #if PROTOCORE_ENABLE_HTTP2
-    http_h2[slot] = 0; // a reused slot must re-run the post-handshake ALPN check
+    http_h2[slot] = 0; // a new connection on an entry must run the post-handshake ALPN check again
     http_h2_checked[slot] = 0;
     http_resp_sink[slot] = NULL; // back to the HTTP/1.1 builder until ALPN says otherwise
 #endif
@@ -328,7 +333,7 @@ static void http_evt_data(uint8_t slot)
     }
 #endif
     HttpConnV.slot = slot;
-    protocore_http_conn_parse(protocore_http_conn_span()); // a no-op once the slot upgraded to WebSocket (see parse)
+    protocore_http_conn_parse(protocore_http_conn_span()); // a no-op after a WebSocket upgrade (see parse)
 }
 static void http_evt_close(uint8_t slot)
 {
@@ -340,14 +345,14 @@ static void http_evt_close(uint8_t slot)
         protocore_tls_conn_free(slot); // also covers timeouts (EVT_ERROR)
     }
 #endif
-    http_release_upgrade_bindings(slot); // FIN/RST/error on an SSE or WS slot must free its binding
+    http_release_upgrade_bindings(slot); // FIN/RST/error on an SSE or WS connection must free its binding
     HttpConnV.slot = slot;
     protocore_http_conn_reset(protocore_http_conn_span());
 }
-// HTTP's poll pump is instance-bound (it dispatches into a PC's routes), so the routing core
-// installs it through set_poll at begin(). The trampoline lets the ProtoHandler stay a plain static
-// const while the actual pump lives in the application TU - the on_poll analogue of the
-// http_resp_sink TX seam. Until installed (e.g. the native harness before begin()) it is a no-op.
+// The poll pump of HTTP is bound to an instance, because it dispatches into the routes of a PC. Thus the routing core
+// installs it through set_poll at begin(). The trampoline lets the ProtoHandler stay a plain static const, while the
+// real pump is in the application TU. It is the on_poll analog of the http_resp_sink TX seam. Before the install (for
+// example, the native harness before begin()), it is a no-op.
 static void http_evt_poll(uint8_t slot)
 {
     if (HTTP_CONN_CTX(protocore_http_conn_span())->poll)
@@ -361,7 +366,7 @@ void protocore_http_conn_set_poll(uint8_t *work)
     HTTP_CONN_CTX(work)->poll = HttpConnV.poll;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to. on_abort is
+// Designated. Thus a member's position in the struct does not decide what it binds to. on_abort is
 // unset: a null one falls back to on_close.
 static const ProtoHandler s_http_handler = {
     .on_accept = http_evt_accept, .on_data = http_evt_data, .on_close = http_evt_close, .on_poll = http_evt_poll};
@@ -403,9 +408,9 @@ void protocore_http_conn_has_token(uint8_t *work)
         {
             len--;
         }
-        // The element is a slice of the header value, not its own string, so it has no terminator to
-        // measure against: the trimmed length is the bound, and the length test above it is what
-        // stops a longer token matching on its prefix.
+        // The element is a slice of the header value, and not its own string. Thus it has no terminator to measure
+        // against. The trimmed length is the bound. The length test above it stops a match of a longer token on its
+        // prefix.
         if (len == tlen && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = start, .other = token, .cap = tlen,
                                       .ci = EMBED_TRUE) == tlen)
         {
@@ -425,7 +430,7 @@ void protocore_http_conn_keepalive_eval(uint8_t *work)
 {
     HttpConnV.ok = EMBED_FALSE;
     HttpReq *req = &http_pool[HttpConnV.slot];
-    // Only a cleanly-parsed request has a known message boundary; errors close.
+    // Only a request with a clean parse has a known message boundary; errors close.
     if (req->parse_state != PARSE_COMPLETE)
     {
         return;
@@ -462,6 +467,6 @@ void protocore_http_conn_keepalive_eval(uint8_t *work)
 }
 #endif // PROTOCORE_ENABLE_KEEPALIVE
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 HttpConnVars HttpConnV;

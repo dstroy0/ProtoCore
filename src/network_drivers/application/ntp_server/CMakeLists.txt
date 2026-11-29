@@ -11,5 +11,5 @@ protocore_add_module(network_drivers/application/ntp_server
     mmgr
     network_drivers/transport/udp/server
     server/clock
-    services/timing_position/time_source
+    server/clock/time_source
 )

@@ -121,7 +121,7 @@ embed_bool protocore_haas_mdc_parse(const char *buf, size_t len, HaasMdcResp *ou
     // Two published frames carry the same CSV payload, and this codec serves both transports.
     // [S143] RS-232: "<STX><CSV response><ETB><CR/LF><0x3E>" - the payload is strictly between STX
     // and the first following ETB. [NGC] Ethernet: "Responses from the control begin with > and end
-    // with /r/n" - no STX, no ETB. The RS-232 window is looked for first, so a prompt and a CR/LF
+    // with /r/n" - no STX, no ETB. The RS-232 window is looked for first. Thus a prompt and a CR/LF
     // left over from a previous reply sit outside it and belong to no field.
     const char *p = NULL;
     size_t plen = 0;
@@ -151,9 +151,9 @@ embed_bool protocore_haas_mdc_parse(const char *buf, size_t len, HaasMdcResp *ou
     }
     if (p == NULL)
     {
-        // The NGC frame BEGINS with the prompt and ENDS with CR/LF, so both bound the payload the
+        // The NGC frame BEGINS with the prompt and ENDS with CR/LF. Thus both bound the payload the
         // same way STX and ETB do. A prompt anywhere else is the tail of the previous reply, and a
-        // reply with no terminator yet is incomplete rather than empty.
+        // reply with no terminator yet is incomplete and not empty.
         if (len < 2u || buf[0] != PROTOCORE_HAAS_MDC_PROMPT)
         {
             return EMBED_FALSE;

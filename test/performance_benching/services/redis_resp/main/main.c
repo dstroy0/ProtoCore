@@ -5,8 +5,11 @@
 // Resp.encode_command (the device builds an outbound command) and Resp.parse_reply (the
 // device decodes a server reply - the untrusted-input hot op). Pure; no socket.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/redis_resp -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "services/iot/redis_resp/redis_resp.h"
 

@@ -111,7 +111,7 @@ def _run_pysnmp(args, pr: Probe) -> bool:
         err_ind, err_stat, _idx, vbs = await get_cmd(
             engine, comm, target, ctx, ObjectType(ObjectIdentity(SYSDESCR_OBJECT))
         )
-        # A non-instance GET must be answered (noSuchInstance varbind), not error out.
+        # The device must answer a non-instance GET (noSuchInstance varbind), and not fail with an error.
         pr.check("GET non-instance answered (no hang/abort)", err_ind is None, str(vbs[0][1]) if vbs else str(err_ind))
 
     try:

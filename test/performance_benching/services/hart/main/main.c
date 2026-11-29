@@ -5,15 +5,19 @@
 // the HART command frame - [delimiter][address...][command][byte-count][data...][checksum] with the
 // longitudinal XOR check byte, short (1-byte) and long (5-byte unique-ID) addressing - plus the
 // longitudinal XOR checksum itself and the 8-octet HART-IP message header. All pure, zero heap, no
-// stdlib. A pure protocol codec with no hardware involved (like performance_benching/device/modbus), so every call
+// stdlib. A pure protocol codec with no hardware involved (like performance_benching/device/modbus). Thus every call
 // here exercises the real production code path. The FSK physical layer (a HART modem IC over UART)
 // and the HART-IP UDP/TCP transport are deliberately out of scope - this rig has no modem attached
 // and does no network I/O; only the deterministic CPU-side wire codec is ever benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/hart -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/hart/hart.h"
 

@@ -6,7 +6,7 @@
  * @brief Beckhoff ADS client - read a TwinCAT PLC over AMS/TCP (PROTOCORE_ENABLE_ADS).
  *
  * services/fieldbus/ads builds ADS/AMS requests and parses the responses; it is transport-
- * agnostic, so the app owns the socket. This sketch opens the library's outbound TCP client
+ * agnostic. Thus the app owns the socket. This sketch opens the library's outbound TCP client
  * (protocore_client) to a TwinCAT router on TCP 48898 and runs a small ADS sequence against it:
  *
  *   ReadDeviceInfo  -> the runtime name + version
@@ -16,7 +16,7 @@
  *   Write(0xF006, handle)   -> release the handle
  *
  * results are printed over Serial. Unlike an OPC UA server, an ADS target cannot be
- * self-hosted here, so point PLC_IP / PLC_NET_ID at a real TwinCAT router. First add
+ * self-hosted here. Thus point PLC_IP / PLC_NET_ID at a real TwinCAT router. First add
  * an AMS route on the PLC back to this device's AMSNetId (below) or the router will
  * reject the connection - see the README.
  *
@@ -28,8 +28,11 @@
 #define PROTOCORE_ENABLE_DNS_RESOLVER 1
 
 #include "protocore.h" // library entry header (also sets the src/ include root)
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "services/fieldbus/ads/ads.h"
 
 static uint8_t ads_work[16]; // the borrow an entry takes; Ads never reads it
@@ -53,14 +56,18 @@ static uint8_t c_resp[512];
 // Parse "a.b.c.d.e.f" into six octets. Returns false on a malformed id.
 static bool parse_net_id(const char *s, uint8_t out[ADS_NET_ID_LEN])
 {
-    int v[ADS_NET_ID_LEN];
-    if (sscanf(s, "%d.%d.%d.%d.%d.%d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) != ADS_NET_ID_LEN)
-    {
-        return false;
-    }
+    const char *at = s;
     for (int i = 0; i < ADS_NET_ID_LEN; i++)
     {
-        out[i] = (uint8_t)v[i];
+        // Each octet is a decimal number, and a dot comes after each one but the last.
+        const char *end = at;
+        const embed_word v = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = at, .end = &end);
+        if (end == at || v > 255u || (i + 1 < ADS_NET_ID_LEN && *end != '.'))
+        {
+            return false;
+        }
+        out[i] = (uint8_t)v;
+        at = end + 1;
     }
     return true;
 }
@@ -135,11 +142,19 @@ static size_t exchange(int cid, size_t reqlen)
 
 static void run_client(const char *host)
 {
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = ADS_TCP_PORT;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    DialV.dial.host = host;
+    DialV.dial.port = ADS_TCP_PORT;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    int cid = DialV.i32;
     if (cid < 0)
     {
         Serial.println("[ads] connect failed");
@@ -232,7 +247,7 @@ static void run_client(const char *host)
     AdsV.build_read_write_args.index_offset = 0;
     AdsV.build_read_write_args.read_len = 4;
     AdsV.build_read_write_args.write_data = (const uint8_t *)SYMBOL;
-    AdsV.build_read_write_args.write_len = (uint32_t)strlen(SYMBOL);
+    AdsV.build_read_write_args.write_len = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SYMBOL), .cap = MMGR_CARCER_MAX);
     Ads.build_read_write(ads_work);
     n = exchange(cid, AdsV.n);
     AdsReadResult rr;

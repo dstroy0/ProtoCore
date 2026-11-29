@@ -82,7 +82,7 @@ static embed_bool parse_int(const uint8_t *buf, size_t from, size_t end, int64_t
     {
         return EMBED_FALSE;
     }
-    uint64_t v = 0; // accumulated unsigned, so a digit run past the signed maximum still wraps defined
+    uint64_t v = 0; // accumulated unsigned. Thus a digit run past the signed maximum still wraps defined
     for (; i < end; i++)
     {
         if (buf[i] < '0' || buf[i] > '9')
@@ -254,7 +254,7 @@ static embed_bool parse_bulk_body(const uint8_t *work, uint8_t first_byte, size_
         return EMBED_FALSE;
     }
     // The Null bulk string is the length -1 exactly ("Null bulk strings"). No other negative length
-    // has an encoding, so it is a malformed reply rather than another spelling of null.
+    // has an encoding. Thus it is a malformed reply and not another spelling of null.
     if (first_byte == '$' && blen == -1)
     {
         RespV.reply.type = RESP_NULL;
@@ -450,7 +450,7 @@ void protocore_resp_parse_reply(uint8_t *work)
         RespV.ok = parse_aggregate(work, buf[0], header_from, header_to, after_header);
         return;
 
-    case '%': { // Maps: N entries, so 2N children follow, one per key and one per value
+    case '%': { // Maps: N entries. Thus 2N children follow, one per key and one per value
         int64_t entries;
         if (!parse_int(buf, header_from, header_to, &entries) || entries < 0)
         {
@@ -505,7 +505,7 @@ void protocore_resp_parse_reply(uint8_t *work)
     }
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 RespVars RespV;
 

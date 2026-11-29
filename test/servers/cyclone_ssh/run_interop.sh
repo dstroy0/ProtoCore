@@ -6,7 +6,7 @@
 #             functional (public-key AND password auth). Self-contained + reproducible.
 #
 #   (rig)     CYCLONE_SSH_RIG_HOST=<ip> [CYCLONE_SSH_RIG_USER=admin CYCLONE_SSH_RIG_PASS=s3cret]
-#             drive OUR SSH server on a device rig. Our server echoes channel DATA, so the client runs
+#             drive OUR SSH server on a device rig. Our server echoes channel DATA. Thus the client runs
 #             in --echo mode (write a token, read it back). This is the real CycloneSSH<->pc interop;
 #             it is HW-verified on an ESP32-P4 (see README).
 #
@@ -79,7 +79,7 @@ run_variant() { # <label> <cyclone-client-args...>
     return
 }
 # Public-key auth in exec mode (OpenSSH runs the echo command). Password auth against a localhost
-# sshd needs the host login password, so it is covered by the rig mode (and is HW-verified on the P4).
+# sshd needs the host login password. Thus it is covered by the rig mode (and is HW-verified on the P4).
 run_variant "public key" --key "$WORK/clientkey" "$WORK/clientkey.pub"
 
 sudo_run pkill -f "sshd -f $WORK/sshd_config" 2>/dev/null || true

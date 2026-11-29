@@ -14,7 +14,7 @@
  * `datacontenttype`, `dataschema`, `subject`, `time`. Section "Event Data" gives the payload, which
  * "will be encapsulated within `data`". `specversion` is written for the caller: the section by that
  * name states a producer "MUST use a value of `1.0` when referring to this version of the
- * specification", so every envelope built here carries ::PROTOCORE_CLOUDEVENTS_SPECVERSION.
+ * specification". Thus every envelope built here carries ::PROTOCORE_CLOUDEVENTS_SPECVERSION.
  *
  * The HTTP Protocol Binding sec 1.3 names the content modes, and this module covers two of the
  * three:
@@ -32,11 +32,11 @@
  * Batched Content Mode (sec 3.3) and its `application/cloudevents-batch+json` media type are not
  * built here.
  *
- * Emitting a binary-mode event from a handler is the response headers plus the body, so no call
+ * Emitting a binary-mode event from a handler is the response headers plus the body. Thus no call
  * covers it: add `ce-id`, `ce-source`, `ce-type` and `ce-specversion`, and write the data as the
  * body.
  *
- * Every string is referenced, never copied, so what a caller sets has to outlive the call that
+ * Every string is referenced, never copied. Thus what a caller sets has to outlive the call that
  * reads it.
  *
  * The module exports one symbol, @ref CloudEvents. Everything in cloudevents.c has internal linkage.
@@ -116,9 +116,9 @@ typedef struct
  * writes the attributes it found on the message. A read clears @ref CloudEventsVars::data, because
  * binary mode puts the payload in the HTTP body (sec 3.1.2), not in an attribute.
  *
- * No slot member: one event is built or read at a time, so no call names a row.
+ * No slot member: one event is built or read at a time. Thus no call names a row.
  *
- * No storage member: every octet a call touches belongs to the caller or to the request, so nothing
+ * No storage member: every octet a call touches belongs to the caller or to the request. Thus nothing
  * survives a call.
  *
  * @var CloudEventsVars::attr
@@ -143,7 +143,7 @@ typedef struct
  * It reports 0 when a REQUIRED attribute is absent or empty, when @c envelope names no buffer, or
  * when the object does not fit @c envelope.cap.
  *
- * read_binary points @c attr at the request's own header storage, so the attributes live exactly as
+ * read_binary points @c attr at the request's own header storage. Thus the attributes live exactly as
  * long as the request does. `datacontenttype` comes off `Content-Type`, which sec 3.1.1 makes the
  * only place it may ride.
  */
@@ -167,15 +167,15 @@ typedef struct
     void (*const read_binary)(const uint8_t *work);
 } CloudEventsNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in CloudEventsV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in CloudEventsV, or a region of the borrow at a fixed offset.
 void protocore_cloud_events_build_structured(const uint8_t *work);
 void protocore_cloud_events_read_binary(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `CloudEvents.build_structured(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `CloudEvents.build_structured(work)` resolves to a
+// named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const CloudEventsNs CloudEvents __attribute__((unused)) = {
     .build_structured = protocore_cloud_events_build_structured,
     .read_binary = protocore_cloud_events_read_binary,

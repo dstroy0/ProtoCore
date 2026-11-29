@@ -6,12 +6,12 @@
 // RFC 1662 Appendix C states the FCS-16 was designed so that running it over a frame that already
 // carries its own FCS yields one fixed pattern, the "good FCS" 0xf0b8. test_rfc1662_good_fcs_residue
 // is the load-bearing case: it is the receiver's own acceptance test written from the RFC's number,
-// not from this CRC's output, so an FCS with the wrong init, the wrong reflection, or the wrong
+// not from this CRC's output. Thus an FCS with the wrong init, the wrong reflection, or the wrong
 // final XOR cannot pass it. RFC 1662 sec 4.2 supplies the escape table verbatim, and the spinel
 // protocol reference supplies the packed-integer example and the header bit layout.
 
 #include "services/radio/thread/thread.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -36,7 +36,7 @@ void test_x25_catalog_check_value(void)
 
 // RFC 1662 Appendix C: the receiver runs the FCS over the data AND the transmitted FCS field and
 // gets the "good FCS" 0xf0b8. RFC 1662 sec C.2 complements the FCS before transmitting it, which
-// CRC-16/X-25 folds in as its final XOR, so this module's fcs() over the same span returns the
+// CRC-16/X-25 folds in as its final XOR. Thus this module's fcs() over the same span returns the
 // complement of that constant: 0xf0b8 XOR 0xffff = 0x0f47.
 void test_rfc1662_good_fcs_residue(void)
 {
@@ -51,7 +51,7 @@ void test_rfc1662_good_fcs_residue(void)
         uint8_t framed[8];
         uint16_t thread_value = Thread.spinel_fcs(thread_work, PAYLOADS[i], 6);
         const uint16_t fcs = thread_value;
-        memcpy(framed, PAYLOADS[i], 6);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (framed), .src = (PAYLOADS[i]), .bytes = (6));
         framed[6] = (uint8_t)(fcs & 0xFF); // low byte first on the wire
         framed[7] = (uint8_t)(fcs >> 8);
         uint16_t thread_value2 = Thread.spinel_fcs(thread_work, framed, 8);
@@ -108,7 +108,7 @@ void test_decode_rejects_a_corrupted_frame(void)
     for (uint16_t i = 0; i + 1 < n; i++)
     {
         uint8_t bad[32];
-        memcpy(bad, frame, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (n));
         bad[i] = (uint8_t)(bad[i] ^ 0x01);
         if (bad[i] == HDLC_FLAG || bad[i] == HDLC_ESCAPE)
         {
@@ -138,7 +138,7 @@ void test_decode_framing_faults(void)
         Thread.spinel_frame_decode(thread_work, TOO_SHORT, sizeof(TOO_SHORT), back, sizeof(back), &back_len);
     TEST_ASSERT_EQUAL_INT(-1, thread_n3);
 
-    // A payload that does not fit the caller's buffer is refused rather than truncated into it.
+    // A payload that does not fit the caller's buffer is refused and not truncated into it.
     static const uint8_t PAYLOAD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     uint8_t frame[32];
     uint16_t thread_value = Thread.spinel_frame_encode(thread_work, PAYLOAD, sizeof(PAYLOAD), frame, sizeof(frame));
@@ -151,7 +151,7 @@ void test_decode_framing_faults(void)
 void test_encode_bounds(void)
 {
     uint8_t big[PROTOCORE_THREAD_MAX_DATA + 1];
-    memset(big, 0x41, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x41), .bytes = (sizeof(big)));
     uint8_t out[PROTOCORE_THREAD_MAX_DATA * 2 + 8];
     uint16_t thread_value = Thread.spinel_frame_encode(thread_work, big, sizeof(big), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, thread_value);
@@ -169,11 +169,14 @@ void test_encode_bounds(void)
 
 // The spinel reference gives one worked packed-integer example: 1337 => 0x0539 => [39 0A] => [B9 0A].
 // The rest are the boundaries of the 7-bits-per-byte, little-endian, high-bit-continues definition:
+//
+// ```
 //   127  = 0b1111111            -> one byte, no continuation           -> 7F
 //   128  = 0b10000000           -> low 7 = 0, rest = 1                 -> 80 01
 //   16383 = 0b11111111111111    -> low 7 = 0x7F, rest = 0x7F           -> FF 7F
 //   16384 = 0b100000000000000   -> low 7 = 0, next 7 = 0, rest = 1     -> 80 80 01
 //   0xFFFFFFFF = 32 ones        -> 4 full groups of 7 plus 4 bits left -> FF FF FF FF 0F
+// ```
 void test_spinel_packed_uint_vectors(void)
 {
     struct
@@ -245,7 +248,7 @@ void test_spinel_header_bit_layout(void)
 }
 
 // A PROP_VALUE_GET of PROTOCOL_VERSION is header | CMD | PROP with both integers packed. Both fit a
-// single byte here, so the payload is literally 81 02 01 and the parse reports a value offset of 3.
+// single byte here. Thus the payload is literally 81 02 01 and the parse reports a value offset of 3.
 void test_spinel_command_build_and_parse(void)
 {
     static const uint8_t WANT[3] = {0x81, SPINEL_CMD_PROP_VALUE_GET, SPINEL_PROP_PROTOCOL_VERSION};
@@ -282,7 +285,7 @@ void test_spinel_command_build_and_parse(void)
     TEST_ASSERT_EQUAL_UINT16(2, value_len);
     TEST_ASSERT_EQUAL_HEX8(0x34, value[0]);
 
-    // A property id past 127 needs two packed octets, so the value offset moves out by one: 0x100
+    // A property id past 127 needs two packed octets. Thus the value offset moves out by one: 0x100
     // is 0b1_0000000, low seven bits 0 with the continuation bit, then 1 -> 80 02.
     uint16_t thread_value3 = Thread.spinel_command_build(thread_work, 0x83, SPINEL_CMD_PROP_VALUE_IS, 0x100u,
                                                          (const uint8_t *)"\xAA", 1, out, sizeof(out));
@@ -430,7 +433,7 @@ void test_spinel_value_round_trip(void)
 }
 
 // One read past the end latches err for the whole sequence, and one write past cap makes the
-// finished length 0: a caller checks once at the end rather than after every field.
+// finished length 0: a caller checks once at the end and not after every field.
 void test_spinel_cursor_bounds_latch(void)
 {
     static const uint8_t VALUE[3] = {0x01, 0x02, 0x03};
@@ -491,7 +494,7 @@ void test_spinel_property_registry(void)
 }
 
 // LAST_STATUS carries a packed integer. The spinel status registry puts the reset causes in one
-// block, SPINEL_STATUS_RESET__BEGIN = 112 up to SPINEL_STATUS_RESET__END = 128 exclusive, so all
+// block, SPINEL_STATUS_RESET__BEGIN = 112 up to SPINEL_STATUS_RESET__END = 128 exclusive. Thus all
 // sixteen name RESET - RESET_WATCHDOG at 120 among them - and 111 and 128 are outside it.
 void test_spinel_status_names(void)
 {
@@ -527,7 +530,7 @@ void test_spinel_last_status_decode(void)
     uint8_t value[5];
     uint8_t thread_u8 = Thread.spinel_pack_uint(thread_work, SPINEL_STATUS_RESET_POWER_ON, value, sizeof(value));
     const uint8_t vlen = thread_u8;
-    TEST_ASSERT_EQUAL_UINT8(1, vlen); // 112 < 128, so one byte
+    TEST_ASSERT_EQUAL_UINT8(1, vlen); // 112 < 128. Thus one byte
 
     uint8_t cmdbuf[16];
     uint16_t thread_value =

@@ -194,7 +194,7 @@ int protocore_zlib_packet(uint8_t *work, SshDeflate *z, const uint8_t *src, size
         }
 
         // Insert each consumed position into the hash chains for later matches. The byte comparison
-        // above validates every candidate, so a stale insert can only cost ratio, never correctness.
+        // above validates every candidate. Thus a stale insert can only cost ratio, never correctness.
         size_t end = i + advance;
         while (i < end)
         {

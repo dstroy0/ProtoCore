@@ -6,13 +6,17 @@
 // enable-sequence step, the CANopen SDO Controlword-write build, the SDO Statusword-read decode,
 // and the cyclic PDO command-pack / status-unpack - all pure value logic and codec calls over a
 // stack-resident CanFrame (see shared/can/can.h). Same shape as performance_benching/device/modbus: a pure
-// protocol/profile layer with no hardware involved, so every call here exercises the real
+// protocol/profile layer with no hardware involved. Thus every call here exercises the real
 // production code path - there is no CAN transceiver to stub, and none is touched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/cia402 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/canopen/canopen.h"
 #include "services/fieldbus/cia402/cia402.h"

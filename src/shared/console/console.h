@@ -1,0 +1,97 @@
+// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file console.h
+ * @brief One line of text to the console: numer.build writes it, and the platform writes the octets.
+ *
+ * A program writes its text to the console through this call, and takes no C library call. The line is
+ * PROTOCORE_CONSOLE_LINE_MAX octets at most. A line that does not fit is refused, and nothing goes out.
+ *
+ * @author  Douglas Quigg (dstroy0)
+ * @date    2026
+ */
+
+#ifndef PROTOCORE_SHARED_CONSOLE_H
+#define PROTOCORE_SHARED_CONSOLE_H
+
+#include "memoria_operor/memoria_operor.h" // memor.set: the spaces of a pad
+#include "numeros_scribo/numeros_scribo.h" // numer.build: the text of the line
+
+#if defined(ESP_PLATFORM)
+#include "protocore_config.h" // the ESP arm of protocore_platform_console_write
+#else
+#include "test/core_setup/hal/host/host_os.h" // the host arm of protocore_platform_console_write
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** @brief The octets of one line, its terminator included. */
+#ifndef PROTOCORE_CONSOLE_LINE_MAX
+#define PROTOCORE_CONSOLE_LINE_MAX 512u
+#endif
+
+/**
+ * @brief Write the fields of @p spec, filled with @p vals, to the console stream @p stream.
+ *
+ * @param stream a PROTOCORE_CONSOLE_* value
+ * @param spec   the fields, with MMGR_END at the end
+ * @param vals   the values of the fields that take one
+ * @param nvals  the count of @p vals
+ * @return       the octets of the line, or 0 where it did not build
+ */
+static inline size_t protocore_console_put(uint8_t stream, const mmgr_field *spec, const mmgr_fval *vals, size_t nvals)
+{
+    char line[PROTOCORE_CONSOLE_LINE_MAX];
+    const size_t n =
+        EMBED_CALL(numer.build, NumerosCfg, .out = line, .cap = sizeof(line), .spec = spec, .vals = vals, .nvals = nvals);
+    if (n != 0u)
+    {
+        // Explicit cast narrows the length, which PROTOCORE_CONSOLE_LINE_MAX holds far below 2^32
+        (void)protocore_platform_console_write(stream, line, (uint32_t)n);
+    }
+    return n;
+}
+
+/**
+ * @brief Write spaces at @p at until the cell that starts at @p start is @p width octets wide.
+ *
+ * A cell that is already that wide gets no space. The pad stops at the last octet before the terminator room.
+ *
+ * @return the offset after the cell
+ */
+static inline size_t protocore_console_pad(char *out, size_t cap, size_t start, size_t at, size_t width)
+{
+    const size_t want = start + width;
+    const size_t end = (want < cap) ? want : cap - 1u;
+    if (at >= end)
+    {
+        return at;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out + at, .bytes = end - at, .val = (uint8_t)' ');
+    return end;
+}
+
+/** @brief Write @p len octets of the text @p out to the console stream @p stream. */
+static inline void protocore_console_write(uint8_t stream, const char *out, size_t len)
+{
+    // Explicit cast narrows the length, which a caller holds to its line buffer, far below 2^32
+    (void)protocore_platform_console_write(stream, out, (uint32_t)len);
+}
+
+/** @brief Write "@p what: error @p code" and a newline to the error stream, for a call of the OS that failed. */
+static inline void protocore_console_fail(const char *what, int code)
+{
+    static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, 8u, ": error "}, MMGR_I64, {MMGR_FK_LIT, 0u, 1u, "\n"},
+                                      MMGR_END};
+    const mmgr_fval vals[] = {MMGR_VSTR(what), MMGR_VI64((int64_t)code)};
+    (void)protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, vals, 2u);
+}
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // PROTOCORE_SHARED_CONSOLE_H

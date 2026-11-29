@@ -18,7 +18,7 @@
  *     build_flags = -DPROTOCORE_ENABLE_ACCEPT_THROTTLE=1
  *                   -DPROTOCORE_ACCEPT_THROTTLE_MAX=20
  *                   -DPROTOCORE_ACCEPT_THROTTLE_WINDOW_MS=1000
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_ACCEPT_THROTTLE 1

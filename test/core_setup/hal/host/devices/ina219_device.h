@@ -6,6 +6,7 @@
 // The governing document is SBOS448G (August 2008, revised December 2015), cached at
 // docs/learn/datasheets/ina219.pdf. Every constant below carries the section it came from:
 //
+// ```
 //   8.6.2.1  Config register 00h, reset 399Fh: RST 15, BRNG 13, PG 12:11, BADC 10:7, SADC 6:3,
 //            MODE 2:0. PG 00b/01b/10b/11b is +/-40 / 80 / 160 / 320 mV.
 //   8.6.3.1  Shunt voltage register 01h, two's complement, LSB 10 uV, clipped to the PG range
@@ -15,12 +16,15 @@
 //   8.6.4.1  Calibration register 05h, reset 0. Bit FS0 takes no part in the calculation.
 //   8.5.2    Eq 4: Current Register = Shunt Voltage Register * Calibration Register / 4096
 //            Eq 5: Power Register   = Current Register * Bus Voltage Register / 5000
+// ```
 //
 // Equation 5 names "Bus Voltage Register", and the published LSBs say which value that is. With
 // Power_LSB = 20 * Current_LSB (Eq 3), bus LSB 4 mV and P = V * I:
 //
+// ```
 //   PowerReg * 20 * Current_LSB = (CurrentReg * Current_LSB) * (BusCount * 0.004)
 //   PowerReg = CurrentReg * BusCount / 5000
+// ```
 //
 // so it is the 13-bit count in bits 15:3, not the register word. A worked case closes on it: at
 // 100 mohm and 100 uA/bit the calibration is 4096, 1 A gives shunt register 10000 and current
@@ -81,7 +85,7 @@ static inline void protocore_ina219_dev_init(protocore_ina219_dev *d)
 
 // The four measurement registers, computed from the applied voltages and the programmed
 // calibration. They are recomputed per read because the part converts continuously in the default
-// mode, so a read reports what is on the pins now.
+// mode. Thus a read reports what is on the pins now.
 static inline void protocore_ina219_dev_convert(protocore_ina219_dev *d)
 {
     // 8.6.3.1: 10 uV per count, clipped to the range PG selects.
@@ -113,7 +117,7 @@ static inline uint32_t protocore_ina219_dev_txn(void *ctx, const uint8_t *w, uin
     if (w && wlen)
     {
         d->ptr = w[0];
-        // 8.6.3.1 through 8.6.3.4 make the measurement registers read only, so a write that
+        // 8.6.3.1 through 8.6.3.4 make the measurement registers read only. Thus a write that
         // selects one only moves the pointer.
         if (wlen >= 3u && (d->ptr == PROTOCORE_INA219_DEV_CONFIG || d->ptr == PROTOCORE_INA219_DEV_CALIBRATION))
         {

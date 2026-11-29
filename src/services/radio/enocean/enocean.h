@@ -25,17 +25,16 @@ EMBED_BEGIN_DECLS
  * source address) and payload. Bridge it northbound with protocore_gateway_uplink(). Pure - you feed
  * it the UART bytes - so it is fully host-testable. See example EnOceanGateway.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_ENOCEAN_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief ESP3 sync byte that starts every telegram. */
 #define ESP3_SYNC 0x55
@@ -74,7 +73,7 @@ typedef struct
     uint8_t status;         ///< status octet (repeater count + telegram-type bits)
 } protocore_erp1;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     uint8_t (*esp3_crc8)(const uint8_t *, const uint8_t *, uint16_t);
@@ -88,7 +87,7 @@ PROTOCORE_NS_LAYOUT(EnoceanNs, esp3_crc8, esp3_parse, esp3_build, erp1_parse, er
 
 /**
  * @brief CRC-8 used by ESP3 (polynomial 0x07, MSB-first, init 0x00).
- * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
  * @return The uint8_t.
@@ -96,7 +95,7 @@ PROTOCORE_NS_LAYOUT(EnoceanNs, esp3_crc8, esp3_parse, esp3_build, erp1_parse, er
 uint8_t protocore_enocean_esp3_crc8(const uint8_t *work, const uint8_t *buf, uint16_t len);
 /**
  * @brief Frame one ESP3 telegram from the front of raw.
- * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param raw Raw
  * @param len Len
  * @param out Out
@@ -105,7 +104,7 @@ uint8_t protocore_enocean_esp3_crc8(const uint8_t *work, const uint8_t *buf, uin
 int protocore_enocean_esp3_parse(const uint8_t *work, const uint8_t *raw, uint16_t len, protocore_esp3_packet *out);
 /**
  * @brief Assemble an ESP3 telegram into out.
- * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param type Type
  * @param data Data
  * @param data_len Data len
@@ -120,7 +119,7 @@ uint16_t protocore_enocean_esp3_build(const uint8_t *work, protocore_esp3_type t
                                       uint16_t cap);
 /**
  * @brief Decode an ERP1 radio telegram: RORG + payload + 4-octet sender id + .
- * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param data Data
  * @param len Len
  * @param out Out
@@ -129,7 +128,7 @@ uint16_t protocore_enocean_esp3_build(const uint8_t *work, protocore_esp3_type t
 embed_bool protocore_enocean_erp1_parse(const uint8_t *work, const uint8_t *data, uint16_t len, protocore_erp1 *out);
 /**
  * @brief Assemble an ERP1 radio telegram (the inverse of .
- * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param rorg Rorg

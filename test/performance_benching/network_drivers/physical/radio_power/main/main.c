@@ -5,11 +5,14 @@
 // *control* service - its real work is esp_wifi_set_ps() radio calls (protocore_radio_power_apply /
 // busy_hold / busy_release), which are hardware side effects, not a deterministic CPU codec. The
 // only genuinely pure, side-effect-free operations are the power-save mode -> name lookup and the
-// current-mode getter, so those are all that is benched here (kept for coverage/consistency across
+// current-mode getter. Thus those are all that is benched here (kept for coverage/consistency across
 // the performance_benching/device suite; the figure is not a meaningful throughput number).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/radio_power -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "network_drivers/physical/radio_power/radio_power.h"
 

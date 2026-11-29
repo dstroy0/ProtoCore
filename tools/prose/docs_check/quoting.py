@@ -56,7 +56,15 @@ QUOTED = (
 # backticks anywhere goes quiet, the same trade QUOTED and PASSAGE already make. Bounded to
 # markdown alongside PASSAGE, except the backtick span, which reads the same way in a comment and is
 # where a comment names a symbol.
-NAMED_SPAN = re.compile(r"`[^`\n]{1,300}`")
+#
+# A Doxygen name command is the same kind of span. The token after @p, @c, @a, @e, @ref, @param,
+# @tparam, @var, @retval or @file names a parameter, a member, a symbol or a file. It is code, and
+# not prose. The name ends at the first character that an identifier, a scope, a member access or
+# a file name cannot have.
+NAMED_SPAN = re.compile(
+    r"`[^`\n]{1,300}`"
+    r"|[@\\](?:p|c|a|e|ref|param(?:\[[a-z,]+\])?|tparam|var|retval|file)[ \t]+[A-Za-z_]\w*(?:(?:::|->|[./])\w+)*"
+)
 NAMED_IN_MARKDOWN = (
     # Italic, excluding a neighbouring asterisk so **bold** is not read as an italic span opening
     # on its second asterisk, and excluding a cell separator for the reason above.

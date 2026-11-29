@@ -1,16 +1,20 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the Modbus TCP slave codec (Modbus Application Protocol):
-// Modbus.process_adu takes a complete ADU (MBAP header + PDU) and produces the response ADU - parse
-// the MBAP header, dispatch the function code against the data model, build the reply. Pure (no
-// sockets, no heap); the PROTO_MODBUS rx handler (not benched) references a few transport symbols,
-// stubbed below. The device number comes from the rig /bench endpoint; this host ns/op + MB/s is a
-// relative baseline. Build + run:
+// Host-side microbenchmark for the Modbus TCP slave codec (Modbus Application Protocol). The call Modbus.process_adu
+// takes a complete ADU (MBAP header + PDU) and produces the response ADU. It parses the MBAP header, dispatches the
+// function code against the data model, and builds the reply. Pure (no sockets, no heap). The PROTO_MODBUS rx handler
+// (not benched) references a few transport symbols, with stubs below. The device number comes from the rig /bench
+// endpoint; this host ns/op + MB/s is a relative baseline.
+//
+// Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_MODBUS=1 test/performance_benching/services/modbus/host.c
 //   src/services/fieldbus/modbus/modbus.c src/memoria_operor/memoria_operor.h.c
 //   src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bm && /tmp/bm
+// ```
 
 #define PROTOCORE_ENABLE_MODBUS 1
 #include "network_drivers/transport/tcp/tcp.h" // TcpConn / conn_pool type (for the stubs)
@@ -19,10 +23,9 @@
 #include "host_bench.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
 
-// The PROTO_MODBUS rx handler (not exercised) references these transport symbols; stub them so the pure
-// codec benches without pulling in transport + lwIP.
+// The PROTO_MODBUS rx handler (not exercised) references these transport symbols. Stub them. Thus the pure codec
+// benches with no transport + lwIP.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 
 bool protocore_conn_send(uint8_t slot, const void *data, uint16_t len)

@@ -14,7 +14,7 @@
 
 #if PROTOCORE_ENABLE_LWM2M
 
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "services/iot/lwm2m/lwm2m_tlv/lwm2m_tlv.h"
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the bounded String measure
@@ -44,7 +44,7 @@ typedef struct
 /**
  * @brief The codec's compile-time storage: the two cursors, and the staging octets between them.
  *
- * All of it BSS, so a payload costs no heap.
+ * All of it BSS. Thus a payload costs no heap.
  */
 struct Lwm2mTlvStorage
 {
@@ -53,7 +53,7 @@ struct Lwm2mTlvStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define LWM2M_TLV_OFF_CTX 0u
 static_assert(LWM2M_TLV_OFF_CTX + sizeof(struct Lwm2mTlvStorage) <= PROTOCORE_LWM2M_TLV_BORROW,
@@ -103,17 +103,22 @@ typedef struct
 } Lwm2mTlvOwnCtx;
 static Lwm2mTlvOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(lwm2m_tlv_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LWM2M_TLV_BORROW));
+LocusCarcerum(lwm2m_tlv_span_site, MMGR_MINIMUM_SECURITY(lwm2m_tlv_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_lwm2m_tlv_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_LWM2M_TLV_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&lwm2m_tlv_span_site.lwm2m_tlv_span_cells,
+                                                             PROTOCORE_LWM2M_TLV_BORROW);
     }
     return s_own.span;
 }
 
-// Bind the sink buffer and clear the cursor. A sink with no buffer starts poisoned, so every later
+// Bind the sink buffer and clear the cursor. A sink with no buffer starts poisoned. Thus every later
 // write and the finish fail closed.
 void protocore_lwm2m_tlv_open(uint8_t *work)
 {
@@ -213,7 +218,7 @@ void protocore_lwm2m_tlv_write_boolean(uint8_t *work)
 }
 
 // Measure the String to its NUL within the sink's capacity and emit its octets. A string that long
-// cannot fit beside a Type byte and an Identifier, so the write poisons the cursor.
+// cannot fit beside a Type byte and an Identifier. Thus the write poisons the cursor.
 void protocore_lwm2m_tlv_write_string(uint8_t *work)
 {
     if (!Lwm2mTlvV.val.string_value)
@@ -239,7 +244,7 @@ void protocore_lwm2m_tlv_write_float(uint8_t *work)
     protocore_lwm2m_tlv_write(work);
 }
 
-// Count the octets emitted. A poisoned cursor reports 0, so a truncated payload never leaves.
+// Count the octets emitted. A poisoned cursor reports 0. Thus a truncated payload never leaves.
 void protocore_lwm2m_tlv_finish(uint8_t *work)
 {
     Lwm2mTlvV.ok = !LWM2M_TLV_CTX(work)->w.overflow;
@@ -332,7 +337,7 @@ void protocore_lwm2m_tlv_value_integer(const uint8_t *work)
     Lwm2mTlvV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 Lwm2mTlvVars Lwm2mTlvV;
 

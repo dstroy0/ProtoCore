@@ -24,7 +24,7 @@
  *
  * Register generations: S3/S2 = "hw_ver1", ESP32-P4 and newer = "hw_ver3". The RSA block's own register
  * offsets are identical across both; only the peripheral base and the clock/reset/power control registers
- * differ. The classic ESP32 has no single-shot MODMULT, so it (and native builds) leave PROTOCORE_RSA_MODMUL_HW
+ * differ. The classic ESP32 has no single-shot MODMULT. Thus it (and native builds) leave PROTOCORE_RSA_MODMUL_HW
  * undefined and callers use their software field layer.
  *
  * ═══════════════════════════════════════════════════════════════════════════
@@ -46,7 +46,7 @@
 
 // Every ESP32 die whose RSA/MPI accelerator has the single-shot MODMULT operation. HW-verified on-device
 // (main_cryptobench RFC KATs): S3, P4, C6. Register-map-complete and compile-verified pending an on-device
-// KAT on their rigs: S2, C3, C5, H2. The classic ESP32 has no single-shot MODMULT (two MULT passes), so it -
+// KAT on their rigs: S2, C3, C5, H2. The classic ESP32 has no single-shot MODMULT (two MULT passes). Thus it -
 // and native builds - leave this undefined and callers use the software field layer.
 #if defined(ARDUINO) && ((defined(CONFIG_IDF_TARGET_ESP32S3) && CONFIG_IDF_TARGET_ESP32S3) ||                          \
                          (defined(CONFIG_IDF_TARGET_ESP32S2) && CONFIG_IDF_TARGET_ESP32S2) ||                          \
@@ -61,7 +61,7 @@
 #ifdef PROTOCORE_RSA_MODMUL_HW
 
 // Raw memory-mapped register access - the only primitive; no vendor REG_* macro. A read and a write
-// rather than one lvalue, because a host build models the bus that carries them and a narrow or
+// and not one lvalue, because a host build models the bus that carries them and a narrow or
 // byte-swapped access cannot be a dereference. Guarded so a host build, which has no peripheral
 // window, keeps the modelled accessors from the host arm.
 #ifndef PROTOCORE_HW_RD
@@ -187,7 +187,7 @@
 /**
  * @brief Acquire the RSA accelerator for a run of modular multiplies (PC lock + direct-register bring-up).
  * @note  Bracket every batch of @ref protocore_rsa_modmul with acquire/release. Implemented in esp_crypto_hal.cpp
- *        (the exclusivity mutex must be one global instance, so it cannot live in this header). Poll-only.
+ *        (the exclusivity mutex must be one global instance. Thus it cannot live in this header). Poll-only.
  */
 EMBED_BEGIN_DECLS
 void protocore_rsa_hw_acquire(void);
@@ -203,7 +203,7 @@ EMBED_END_DECLS
  * @param m      the modulus (canonical @p words limbs).
  * @param mprime Montgomery m' = -m^-1 mod 2^32.
  * @param rinv   R^2 mod m; preloaded into the result block so MODMULT returns the plain residue x*y mod m
- *               rather than a Montgomery form. Output is canonical (< m).
+ *               and not a Montgomery form. Output is canonical (< m).
  */
 static inline void protocore_rsa_modmul(uint32_t *z, const uint32_t *x, const uint32_t *y, const uint32_t *m,
                                         uint32_t mprime, const uint32_t *rinv, unsigned words)

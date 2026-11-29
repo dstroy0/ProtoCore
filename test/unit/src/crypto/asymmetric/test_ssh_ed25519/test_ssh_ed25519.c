@@ -7,14 +7,14 @@
 //
 // Two load-bearing cases. test_rfc7748_scalar_multiplication reproduces both X25519 vectors from
 // RFC 7748 sec 5.2 and the iterated results the same section publishes after 1 and 1,000 rounds;
-// the iteration feeds each output back in as the next u-coordinate, so a single wrong limb carry
+// the iteration feeds each output back in as the next u-coordinate. Thus a single wrong limb carry
 // anywhere in the ladder diverges long before round 1,000. test_rfc8032_signature_vectors
 // reproduces the four RFC 8032 sec 7.1 vectors byte for byte, public key and signature both, which
 // pins the clamping, the deterministic nonce, the scalar reduction mod L, and the encoding.
 
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -105,8 +105,8 @@ void test_rfc7748_scalar_multiplication(void)
     {
         uint8_t r[32];
         x25519(r, k, u);
-        memcpy(u, k, 32);
-        memcpy(k, r, 32);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (u), .src = (k), .bytes = (32));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (k), .src = (r), .bytes = (32));
         if (i == 1)
         {
             unhex("422c8e7a6227d7bca1350b3e2bb7279f7897b87bb6854b783c60e80311ae3079", want);
@@ -141,14 +141,14 @@ void test_rfc7748_diffie_hellman_vector(void)
 }
 
 // RFC 7748 sec 5: "implementations of X25519 ... MUST mask the most significant bit in the final
-// byte" of a received u-coordinate. Every published vector is already canonical, so setting bit 255
+// byte" of a received u-coordinate. Every published vector is already canonical. Thus setting bit 255
 // is the only way to reach that mask; the result may not move.
 void test_rfc7748_high_bit_of_u_is_masked(void)
 {
     uint8_t scalar[32], u[32], u_set[32], from_clear[32], from_set[32];
     unhex("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4", scalar);
     unhex("e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c", u);
-    memcpy(u_set, u, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (u_set), .src = (u), .bytes = (32));
     u_set[31] |= 0x80u;
 
     x25519(from_clear, scalar, u);
@@ -164,11 +164,11 @@ void test_small_order_points_yield_zero(void)
     static const uint8_t ZERO[32] = {0};
     unhex("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4", scalar);
 
-    memset(u, 0, 32); // u = 0, the point of order 1
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (u), .val = (uint8_t)(0), .bytes = (32)); // u = 0, the point of order 1
     x25519(out, scalar, u);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ZERO, out, 32);
 
-    memset(u, 0, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (u), .val = (uint8_t)(0), .bytes = (32));
     u[0] = 1; // u = 1, the point of order 2
     x25519(out, scalar, u);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ZERO, out, 32);
@@ -228,11 +228,11 @@ void test_verify_refuses_tampering(void)
     unhex("af82", msg);
     TEST_ASSERT_TRUE(ed_verify(g_work, pub, msg, 2, sig));
 
-    memcpy(bad, sig, 64);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (sig), .bytes = (64));
     bad[0] ^= 0x01; // R
     TEST_ASSERT_FALSE(ed_verify(g_work, pub, msg, 2, bad));
 
-    memcpy(bad, sig, 64);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (sig), .bytes = (64));
     bad[32] ^= 0x01; // S, still canonical
     TEST_ASSERT_FALSE(ed_verify(g_work, pub, msg, 2, bad));
 
@@ -240,7 +240,7 @@ void test_verify_refuses_tampering(void)
     TEST_ASSERT_FALSE(ed_verify(g_work, pub, badmsg, 2, sig));
 
     uint8_t badpub[32];
-    memcpy(badpub, pub, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (badpub), .src = (pub), .bytes = (32));
     badpub[0] ^= 0x01;
     TEST_ASSERT_FALSE(ed_verify(g_work, badpub, msg, 2, sig));
 
@@ -249,7 +249,7 @@ void test_verify_refuses_tampering(void)
 }
 
 // RFC 8032 sec 5.1.7 step 1 decodes S "in the range 0 <= s < L" and calls the signature invalid when
-// that decoding fails. S and S+L both satisfy the group equation, so an implementation that skips
+// that decoding fails. S and S+L both satisfy the group equation. Thus an implementation that skips
 // the range check accepts a second, different encoding of the same signature.
 void test_verify_refuses_non_canonical_s(void)
 {
@@ -264,17 +264,17 @@ void test_verify_refuses_non_canonical_s(void)
           sig);
     unhex("af82", msg);
 
-    memcpy(bad, sig, 64);
-    memcpy(bad + 32, L_LE, 32); // S = L, the first value out of range
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (sig), .bytes = (64));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad + 32), .src = (L_LE), .bytes = (32)); // S = L, the first value out of range
     TEST_ASSERT_FALSE(ed_verify(g_work, pub, msg, 2, bad));
 
-    memcpy(bad, sig, 64);
-    memset(bad + 32, 0xFF, 32); // S = 2^256-1, far above L
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (sig), .bytes = (64));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bad + 32), .val = (uint8_t)(0xFF), .bytes = (32)); // S = 2^256-1, far above L
     TEST_ASSERT_FALSE(ed_verify(g_work, pub, msg, 2, bad));
 }
 
 // RFC 8032 sec 5.1.7: a public key that does not decode to a curve point makes the signature
-// invalid. Roughly half of all 32-octet strings are not valid encodings, so sweeping candidates
+// invalid. Roughly half of all 32-octet strings are not valid encodings. Thus sweeping candidates
 // with an in-range S drives the decode-failure arm. None can verify, valid point or not, because
 // the message does not match the signature.
 void test_verify_refuses_an_undecodable_public_key(void)
@@ -286,14 +286,14 @@ void test_verify_refuses_an_undecodable_public_key(void)
     for (int i = 0; i < 64; i++)
     {
         uint8_t cand[32];
-        memset(cand, 0, 32);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (cand), .val = (uint8_t)(0), .bytes = (32));
         cand[0] = (uint8_t)i;
         cand[16] = (uint8_t)(i * 7 + 1);
         TEST_ASSERT_FALSE(ed_verify(g_work, cand, msg, 2, sig));
     }
 }
 
-// Signing is deterministic (RFC 8032 sec 5.1.6 derives the nonce from the key and the message), so
+// Signing is deterministic (RFC 8032 sec 5.1.6 derives the nonce from the key and the message). Thus
 // the same inputs must produce the same 64 octets every time, and a long multi-block message must
 // still round-trip.
 void test_signing_is_deterministic_and_round_trips(void)
@@ -316,7 +316,7 @@ void test_signing_is_deterministic_and_round_trips(void)
 
 // ---- GF(2^255-19) field arithmetic ----------------------------------------
 
-// pack() emits the canonical little-endian encoding, so unpack then pack is the identity on any
+// pack() emits the canonical little-endian encoding. Thus unpack then pack is the identity on any
 // canonical input, and the encoding's high bit is ignored on the way in (RFC 7748 sec 5).
 void test_gf_pack_unpack_round_trip(void)
 {
@@ -344,10 +344,10 @@ void test_gf_multiplication_identities(void)
     protocore_gf_unpack(a, bytes);
 
     uint8_t enc[32];
-    memset(enc, 0, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (enc), .val = (uint8_t)(0), .bytes = (32));
     enc[0] = 1;
     protocore_gf_unpack(one, enc);
-    memset(enc, 0, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (enc), .val = (uint8_t)(0), .bytes = (32));
     protocore_gf_unpack(zero, enc);
 
     protocore_gf_mul(r1, a, one);
@@ -357,7 +357,7 @@ void test_gf_multiplication_identities(void)
 
     protocore_gf_mul(r1, a, zero);
     protocore_gf_pack(p1, r1);
-    memset(enc, 0, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (enc), .val = (uint8_t)(0), .bytes = (32));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(enc, p1, 32);
 
     protocore_gf_sq(r1, a);
@@ -386,7 +386,7 @@ void test_gf_add_sub_and_inverse(void)
     protocore_gf_inv(t, a);
     protocore_gf_mul(r, a, t);
     protocore_gf_pack(p, r);
-    memset(want, 0, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (want), .val = (uint8_t)(0), .bytes = (32));
     want[0] = 1;
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, p, 32);
 }
@@ -415,23 +415,23 @@ void test_gf_cswap(void)
     protocore_gf_pack(pb, b);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(b0, pa, 32);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(a0, pb, 32);
-    TEST_ASSERT_TRUE(memcmp(a0, b0, 32) != 0); // the two really did move
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a0), .other = (b0), .bytes = (32))) != 0); // the two really did move
 }
 
-// p-1 is the largest canonical element; p itself and 2^255-1 both reduce back into range, so pack
+// p-1 is the largest canonical element; p itself and 2^255-1 both reduce back into range. Thus pack
 // must never emit an encoding at or above p.
 void test_gf_pack_reduces_to_canonical(void)
 {
     // p = 2^255 - 19, little-endian: ed ff ... ff 7f
     uint8_t p_le[32], out[32], want[32];
     protocore_gf a;
-    memset(p_le, 0xFF, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p_le), .val = (uint8_t)(0xFF), .bytes = (32));
     p_le[0] = 0xED;
     p_le[31] = 0x7F;
 
     protocore_gf_unpack(a, p_le);
     protocore_gf_pack(out, a);
-    memset(want, 0, 32); // p == 0 mod p
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (want), .val = (uint8_t)(0), .bytes = (32)); // p == 0 mod p
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, out, 32);
 
     p_le[0] = 0xEC; // p-1, already canonical

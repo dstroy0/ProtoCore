@@ -16,7 +16,7 @@ static uint8_t s_H[32];
 
 // The sec 7.2 expectations below came from an independent implementation of that section (python
 // hashlib) reading the section text, not from this code - so a match means the derivation agrees
-// with the RFC rather than with itself.
+// with the RFC and not with itself.
 static const uint8_t K7_2_A[] = {0x9A, 0x5A, 0x36, 0x79, 0x1B, 0x45, 0x0D, 0x2D, 0xAF, 0xAA, 0x8D,
                                  0xEC, 0x44, 0xEC, 0x58, 0x69, 0xDE, 0x2A, 0x87, 0x9D, 0x29, 0xE7,
                                  0x93, 0x6F, 0xBF, 0xC0, 0xF7, 0xFF, 0xFE, 0xAE, 0x63, 0x88};
@@ -135,7 +135,7 @@ void test_sec6_payload_offset_matches_the_in_place_form(void)
 
 void test_sec6_at_least_four_bytes_of_padding(void)
 {
-    // Every payload length across two blocks, so the tightest case is covered rather than assumed.
+    // Every payload length across two blocks. Thus the tightest case is covered and not assumed.
     for (size_t len = 1; len <= 32; len++)
     {
         uint8_t payload[32];
@@ -188,7 +188,7 @@ void test_sec6_minimum_packet_is_sixteen_bytes(void)
 
 void test_sec6_block_aligned_payload_still_pads(void)
 {
-    // 4 + 1 + 3 = 8, so a 3-byte payload would be aligned with no padding at all.
+    // 4 + 1 + 3 = 8. Thus a 3-byte payload would be aligned with no padding at all.
     const uint8_t payload[] = {SSH_MSG_IGNORE, 1, 2};
     const size_t wlen = frame(payload, sizeof(payload));
     TEST_ASSERT_GREATER_OR_EQUAL_UINT8(4u, s_wire[4]);

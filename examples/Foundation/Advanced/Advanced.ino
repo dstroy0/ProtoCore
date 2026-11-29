@@ -6,7 +6,7 @@
  * @brief Advanced example: RESTful CRUD APIs, header verification, and
  *        zero-allocation JSON parsing.
  *
- * This example showcases:
+ * This example shows:
  *   1. RESTful CRUD endpoints (GET, POST, PATCH, DELETE) for a mock sensor DB.
  *   2. Strict HTTP request validation:
  *      - Authorization (bearer token) verified before modifications.
@@ -22,6 +22,9 @@
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -62,28 +65,28 @@ static bool slot_in_use(int i)
 bool is_authorized(const HttpReq *req)
 {
     const char *auth_hdr = HttpParser.get_header(protocore_http_parser_span(), req, "Authorization");
-    return (auth_hdr && strcmp(auth_hdr, EXPECTED_TOKEN) == 0);
+    return (auth_hdr && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (auth_hdr), .cap = MMGR_CARCER_MAX, .other = (EXPECTED_TOKEN), .ci = EMBED_FALSE)) == 0);
 }
 
 /** @brief Scan a float value out of a simple JSON body (no heap). */
 bool json_get_float(const char *json, const char *key, float &out_val)
 {
     char key_pattern[32];
-    snprintf(key_pattern, sizeof(key_pattern), "\"%s\":", key);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\":") - 1u), "\":"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(key))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(key_pattern), .cap = (size_t)(sizeof(key_pattern)), .spec = spec, .vals = values, .nvals = 1u); }());
 
-    const char *ptr = strstr(json, key_pattern);
+    const char *ptr = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX, .other = (key_pattern), .other_cap = MMGR_CARCER_MAX));
     if (!ptr)
     {
         return false;
     }
 
-    ptr += strlen(key_pattern);
+    ptr += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (key_pattern), .cap = MMGR_CARCER_MAX);
     while (*ptr == ' ' || *ptr == '\t')
     {
         ptr++;
     }
 
-    out_val = (float)atof(ptr);
+    out_val = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = ptr);
     return true;
 }
 
@@ -91,15 +94,15 @@ bool json_get_float(const char *json, const char *key, float &out_val)
 bool json_get_string(const char *json, const char *key, char *out_buf, size_t max_len)
 {
     char key_pattern[32];
-    snprintf(key_pattern, sizeof(key_pattern), "\"%s\":", key);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\":") - 1u), "\":"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(key))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(key_pattern), .cap = (size_t)(sizeof(key_pattern)), .spec = spec, .vals = values, .nvals = 1u); }());
 
-    const char *ptr = strstr(json, key_pattern);
+    const char *ptr = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX, .other = (key_pattern), .other_cap = MMGR_CARCER_MAX));
     if (!ptr)
     {
         return false;
     }
 
-    ptr += strlen(key_pattern);
+    ptr += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (key_pattern), .cap = MMGR_CARCER_MAX);
     while (*ptr == ' ' || *ptr == '\t' || *ptr == '"')
     {
         ptr++;
@@ -118,26 +121,26 @@ bool json_get_string(const char *json, const char *key, char *out_buf, size_t ma
 bool json_get_bool(const char *json, const char *key, bool &out_val)
 {
     char key_pattern[32];
-    snprintf(key_pattern, sizeof(key_pattern), "\"%s\":", key);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\":") - 1u), "\":"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(key))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(key_pattern), .cap = (size_t)(sizeof(key_pattern)), .spec = spec, .vals = values, .nvals = 1u); }());
 
-    const char *ptr = strstr(json, key_pattern);
+    const char *ptr = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX, .other = (key_pattern), .other_cap = MMGR_CARCER_MAX));
     if (!ptr)
     {
         return false;
     }
 
-    ptr += strlen(key_pattern);
+    ptr += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (key_pattern), .cap = MMGR_CARCER_MAX);
     while (*ptr == ' ' || *ptr == '\t')
     {
         ptr++;
     }
 
-    if (strncmp(ptr, "true", 4) == 0)
+    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (ptr), .cap = (4), .other = ("true"), .ci = EMBED_FALSE) < (size_t)(4)) == 0)
     {
         out_val = true;
         return true;
     }
-    if (strncmp(ptr, "false", 5) == 0)
+    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (ptr), .cap = (5), .other = ("false"), .ci = EMBED_FALSE) < (size_t)(5)) == 0)
     {
         out_val = false;
         return true;
@@ -155,10 +158,10 @@ void handle_get_sensors(uint8_t slot_id, HttpReq *req)
 {
     const char *active_filter = HttpParser.get_query(protocore_http_parser_span(), req, "active");
     bool filter_by_active = (active_filter != nullptr);
-    bool active_target_val = (filter_by_active && strcmp(active_filter, "1") == 0);
+    bool active_target_val = (filter_by_active && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (active_filter), .cap = MMGR_CARCER_MAX, .other = ("1"), .ci = EMBED_FALSE)) == 0);
 
     char response_buf[512];
-    int len = snprintf(response_buf, sizeof(response_buf), "[");
+    int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[") - 1u), "["}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
 
     bool first = true;
     for (int i = 0; i < MAX_SENSORS; i++)
@@ -174,15 +177,13 @@ void handle_get_sensors(uint8_t slot_id, HttpReq *req)
 
         if (!first)
         {
-            len += snprintf(response_buf + len, sizeof(response_buf) - len, ",");
+            len += ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf + len), .cap = (size_t)(sizeof(response_buf) - len), .spec = spec, .vals = nullptr, .nvals = 0u); }());
         }
         first = false;
 
-        len += snprintf(response_buf + len, sizeof(response_buf) - len,
-                        "{\"id\":%d,\"name\":\"%s\",\"temp\":%.1f,\"active\":%s}", sensor_db[i].id, sensor_db[i].name,
-                        sensor_db[i].temperature, sensor_db[i].active ? "true" : "false");
+        len += ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"temp\":") - 1u), "\",\"temp\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"active\":") - 1u), ",\"active\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sensor_db[i].id)), MMGR_VSTR((const char *)(sensor_db[i].name)), MMGR_VFIX((double)(sensor_db[i].temperature)), MMGR_VSTR((const char *)(sensor_db[i].active ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf + len), .cap = (size_t)(sizeof(response_buf) - len), .spec = spec, .vals = values, .nvals = 4u); }());
     }
-    snprintf(response_buf + len, sizeof(response_buf) - len, "]");
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("]") - 1u), "]"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf + len), .cap = (size_t)(sizeof(response_buf) - len), .spec = spec, .vals = nullptr, .nvals = 0u); }());
 
     send_text(slot_id, 200, "application/json", response_buf);
 }
@@ -193,13 +194,13 @@ void handle_get_sensors(uint8_t slot_id, HttpReq *req)
  */
 void handle_get_sensor_by_id(uint8_t slot_id, HttpReq *req)
 {
-    if (strlen(req->path) <= 13)
+    if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req->path), .cap = MMGR_CARCER_MAX) <= 13)
     {
         send_text(slot_id, 400, "text/plain", "Missing sensor ID");
         return;
     }
 
-    int id = atoi(req->path + 13);
+    int id = ((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (req->path + 13)));
     if (id < 0 || id >= MAX_SENSORS || !slot_in_use(id))
     {
         send_text(slot_id, 404, "application/json", "{\"error\":\"Sensor not found\"}");
@@ -207,8 +208,7 @@ void handle_get_sensor_by_id(uint8_t slot_id, HttpReq *req)
     }
 
     char response_buf[192];
-    snprintf(response_buf, sizeof(response_buf), "{\"id\":%d,\"name\":\"%s\",\"temp\":%.1f,\"active\":%s}",
-             sensor_db[id].id, sensor_db[id].name, sensor_db[id].temperature, sensor_db[id].active ? "true" : "false");
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"temp\":") - 1u), "\",\"temp\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"active\":") - 1u), ",\"active\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sensor_db[id].id)), MMGR_VSTR((const char *)(sensor_db[id].name)), MMGR_VFIX((double)(sensor_db[id].temperature)), MMGR_VSTR((const char *)(sensor_db[id].active ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 4u); }());
 
     send_text(slot_id, 200, "application/json", response_buf);
 }
@@ -226,7 +226,7 @@ void handle_create_sensor(uint8_t slot_id, HttpReq *req)
     }
 
     const char *content_type = HttpParser.get_header(protocore_http_parser_span(), req, "Content-Type");
-    if (!content_type || strstr(content_type, "application/json") == nullptr)
+    if (!content_type || ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (content_type), .cap = MMGR_CARCER_MAX, .other = ("application/json"), .other_cap = MMGR_CARCER_MAX)) == nullptr)
     {
         send_text(slot_id, 400, "text/plain", "400 Bad Request: Content-Type must be application/json");
         return;
@@ -261,14 +261,13 @@ void handle_create_sensor(uint8_t slot_id, HttpReq *req)
     }
 
     sensor_db[empty_slot].id = empty_slot;
-    strncpy(sensor_db[empty_slot].name, name, sizeof(sensor_db[empty_slot].name) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = (name), .cap = (sizeof(sensor_db[empty_slot].name)), .dst = (sensor_db[empty_slot].name));
     sensor_db[empty_slot].temperature = temp;
     sensor_db[empty_slot].active = active;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &sensor_db[empty_slot].in_use, .value = 1u);
 
     char response_buf[192];
-    snprintf(response_buf, sizeof(response_buf), "{\"id\":%d,\"name\":\"%s\",\"status\":\"created\"}", empty_slot,
-             sensor_db[empty_slot].name);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"status\":\"created\"}") - 1u), "\",\"status\":\"created\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(empty_slot)), MMGR_VSTR((const char *)(sensor_db[empty_slot].name))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 2u); }());
 
     send_text(slot_id, 201, "application/json", response_buf);
 }
@@ -285,13 +284,13 @@ void handle_patch_sensor(uint8_t slot_id, HttpReq *req)
         return;
     }
 
-    if (strlen(req->path) <= 13)
+    if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req->path), .cap = MMGR_CARCER_MAX) <= 13)
     {
         send_text(slot_id, 400, "text/plain", "Missing sensor ID");
         return;
     }
 
-    int id = atoi(req->path + 13);
+    int id = ((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (req->path + 13)));
     if (id < 0 || id >= MAX_SENSORS || !slot_in_use(id))
     {
         send_text(slot_id, 404, "application/json", "{\"error\":\"Sensor not found\"}");
@@ -312,8 +311,7 @@ void handle_patch_sensor(uint8_t slot_id, HttpReq *req)
     }
 
     char response_buf[192];
-    snprintf(response_buf, sizeof(response_buf), "{\"id\":%d,\"name\":\"%s\",\"temp\":%.1f,\"active\":%s}",
-             sensor_db[id].id, sensor_db[id].name, sensor_db[id].temperature, sensor_db[id].active ? "true" : "false");
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"temp\":") - 1u), "\",\"temp\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"active\":") - 1u), ",\"active\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sensor_db[id].id)), MMGR_VSTR((const char *)(sensor_db[id].name)), MMGR_VFIX((double)(sensor_db[id].temperature)), MMGR_VSTR((const char *)(sensor_db[id].active ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 4u); }());
 
     send_text(slot_id, 200, "application/json", response_buf);
 }
@@ -330,13 +328,13 @@ void handle_delete_sensor(uint8_t slot_id, HttpReq *req)
         return;
     }
 
-    if (strlen(req->path) <= 13)
+    if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req->path), .cap = MMGR_CARCER_MAX) <= 13)
     {
         send_text(slot_id, 400, "text/plain", "Missing sensor ID");
         return;
     }
 
-    int id = atoi(req->path + 13);
+    int id = ((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (req->path + 13)));
     if (id < 0 || id >= MAX_SENSORS || !slot_in_use(id))
     {
         send_text(slot_id, 404, "application/json", "{\"error\":\"Sensor not found\"}");

@@ -17,7 +17,7 @@
 #if PROTOCORE_ENABLE_EUROMAP77
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "services/opcua/models/euromap77/euromap77.h"
 #include "services/opcua/opcua.h"
 
@@ -76,7 +76,7 @@ enum : uint32_t // NOSONAR(cpp:S3642): as above, node ids used as bare uint32_t
 
 // All EUROMAP 77 model state, owned by one instance (internal linkage): the bound IMM pointer the
 // resolvers read from. Null until protocore_em77_bind(); a Read/Browse before binding is a clean miss
-// (BadNodeIdUnknown), so the server never dereferences a null model.
+// (BadNodeIdUnknown). Thus the server never dereferences a null model.
 typedef struct
 {
     const EmImm *imm;
@@ -84,17 +84,17 @@ typedef struct
     uint16_t ns_gt; // and the one it gave EUROMAP83_NS_URI, which owns the two job types
 } EuroMap77Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define EUROMAP77_OFF_CTX 0u
 static_assert(EUROMAP77_OFF_CTX + sizeof(EuroMap77Ctx) <= PROTOCORE_EUROMAP77_BORROW,
               "PROTOCORE_EUROMAP77_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     EUROMAP77_OFF_CTX % _Alignof(EuroMap77Ctx) == 0,
     "EUROMAP77_OFF_CTX is not a multiple of alignof(EuroMap77Ctx) - EUROMAP77_CTX() would return a misaligned "
@@ -173,7 +173,7 @@ static int32_t add_obj(const EuroMap77Ctx *c, OpcUaReference *out, int32_t n, ui
                    OPCUA_TYPEDEF_BASE_OBJECT);
 }
 // A container the GeneralTypes NodeSet types: the two job objects, whose types live in that model's
-// namespace rather than the core one.
+// namespace and not the core one.
 static int32_t add_gt_obj(const EuroMap77Ctx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
                           const char *name, uint32_t type_id)
 {
@@ -197,7 +197,7 @@ static int32_t add_prop(const EuroMap77Ctx *c, OpcUaReference *out, int32_t n, u
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -209,12 +209,17 @@ typedef struct
 } Euromap77OwnCtx;
 static Euromap77OwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(euromap77_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EUROMAP77_BORROW));
+LocusCarcerum(euromap77_span_site, MMGR_MINIMUM_SECURITY(euromap77_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_euromap77_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_EUROMAP77_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&euromap77_span_site.euromap77_span_cells,
+                                                             PROTOCORE_EUROMAP77_BORROW);
     }
     return s_own.span;
 }
@@ -227,20 +232,20 @@ void protocore_euromap77_bind(uint8_t *work)
 
     EuroMap77Ctx *c = EUROMAP77_CTX(work);
     c->imm = imm;
-    // The NamespaceArray is the server's (Part 3 sec 8.2.2), so the indices these nodes are served
-    // at are whatever it gave these two URIs rather than a number this model picked.
+    // The NamespaceArray is the server's (Part 3 sec 8.2.2). Thus the indices these nodes are served
+    // at are whatever it gave these two URIs and not a number this model picked.
     c->ns = protocore_opcua_namespace_index(EUROMAP77_NS_URI);
     c->ns_gt = protocore_opcua_namespace_index(EUROMAP83_NS_URI);
     Euromap77V.ns = c->ns;
     Euromap77V.ok = EMBED_TRUE;
 }
 
-// OPC UA Part 4 sec 5.11.2: Read is a Server service over the Server's AddressSpace, so this is the
-// server's OpcUaReadHandler contract rather than an entry of this module's own.
+// OPC UA Part 4 sec 5.11.2: Read is a Server service over the Server's AddressSpace. Thus this is the
+// server's OpcUaReadHandler contract and not an entry of this module's own.
 static embed_bool em77_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_euromap77_span();
 
     const EuroMap77Ctx *c = EUROMAP77_CTX(work);
@@ -338,12 +343,12 @@ static embed_bool em77_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaV
     }
 }
 
-// OPC UA Part 4 sec 5.9.2: Browse is a Server service that discovers a Node's References, so this is
-// the server's OpcUaBrowseHandler contract rather than an entry of this module's own.
+// OPC UA Part 4 sec 5.9.2: Browse is a Server service that discovers a Node's References. Thus this is
+// the server's OpcUaBrowseHandler contract and not an entry of this module's own.
 static int32_t em77_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_euromap77_span();
 
     const EuroMap77Ctx *c = EUROMAP77_CTX(work);

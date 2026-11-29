@@ -5,12 +5,12 @@
 //
 // The load-bearing case is test_rfc9110_date_from_the_active_source. RFC 9110 sec 5.6.7 prints
 // exactly one IMF-fixdate example, and reproducing it octet for octet from the epoch a registered
-// source reported is what proves the registry and the formatter are joined correctly rather than
+// source reported is what proves the registry and the formatter are joined correctly and not
 // each being right alone. These cases used to live in test_time_source and test_ntp_service,
 // because the joining lived in an escape hatch inside each of those modules. It is one module with
-// one consumer now, so the cases are here.
+// one consumer now. Thus the cases are here.
 //
-// The other half - "no clock yet means no header rather than a wrong one" - is RFC 9110's rule,
+// The other half - "no clock yet means no header and not a wrong one" - is RFC 9110's rule,
 // not a preference: a Date is omitted when the origin has no trustworthy clock.
 //
 // NOT tested here: a caller-supplied buffer that is too short. There is no caller-supplied buffer -
@@ -18,7 +18,7 @@
 // write a partial date is test_http_date's test_short_buffer_yields_empty_not_partial.
 
 #include "server/io/http_clock/http_clock.h"
-#include "services/timing_position/time_source/time_source.h"
+#include "server/clock/time_source/time_source.h"
 #include "shared/http_date/http_date.h"
 #include <unity.h>
 
@@ -77,8 +77,8 @@ void test_no_date_with_no_source_registered(void)
     TEST_ASSERT_EQUAL_UINT(0u, HttpClockV.n);
 }
 
-// The span is the module's own bytes and is the same span every call, so the rendered text stays
-// where the caller was told to find it rather than moving under a second call.
+// The span is the module's own bytes and is the same span every call. Thus the rendered text stays
+// where the caller was told to find it and not moving under a second call.
 void test_the_span_is_stable_across_calls(void)
 {
     uint8_t *first = protocore_http_clock_span();

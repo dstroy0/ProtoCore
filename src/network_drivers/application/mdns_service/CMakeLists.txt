@@ -7,7 +7,7 @@ protocore_add_module(network_drivers/application/mdns_service
   PRIVATE_DEPS
     server/core/worker
     mmgr
-    network_drivers/network/dns/dns_wire
+    network_drivers/application/dns/dns_wire
     network_drivers/physical/physical
     network_drivers/transport/udp/server
 )

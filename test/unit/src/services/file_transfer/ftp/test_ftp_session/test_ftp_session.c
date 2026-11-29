@@ -5,8 +5,8 @@
 //
 // RFC 959 sec 5.4 prints the minimum command sequence a STOR needs; this drives it a step at a
 // time, the way the caller does. The session is non-blocking: each call answers BUSY until the
-// server's reply is in, so the loop below delivers a reply through the connected pcb and calls
-// again. The host pcb model captures what goes out, so the commands are read off the wire.
+// server's reply is in. Thus the loop below delivers a reply through the connected pcb and calls
+// again. The host pcb model captures what goes out. Thus the commands are read off the wire.
 //
 // test_ftp covers the wire codec these steps build and parse. This covers the state machine that
 // orders them, its refusals, and what it does with a connection that never comes up.
@@ -16,7 +16,8 @@
 
 #include "network_drivers/transport/tcp/client/client.h"
 
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -35,16 +36,13 @@ void setUp(void)
 {
     set_millis(0);
     protocore_net_host_reply_reset();
-    protocore_net_host_tx_len = 0;
-    for (int i = 0; i < PROTOCORE_NET_HOST_PCBS; i++)
-    {
-        memset(&protocore_net_host_pcbs[i], 0, sizeof(protocore_pcb));
-    }
     for (int i = 0; i < PROTOCORE_CLIENT_CONNS; i++)
     {
         TcpClientV.cid = i;
         TcpClient.close(protocore_tcp_client_span());
     }
+    // A stack that holds no connection, and a peer that holds none and has captured nothing.
+    host_peer_begin();
     uint8_t *work = protocore_ftp_session_span();
     if (work)
     {
@@ -63,31 +61,26 @@ void tearDown(void)
     protocore_net_host_reply_reset();
 }
 
-// The control connection the session opened: the pcb the pool handed out that carries a recv
-// callback. This is the seam the stack itself would deliver through.
-static protocore_pcb *wired_pcb(void)
+// The control connection that the session dialed to port 21 of the peer, as the peer holds it. The pump lets
+// the handshake finish first.
+static int control(void)
 {
-    for (int i = 0; i < PROTOCORE_NET_HOST_PCBS; i++)
-    {
-        if (protocore_net_host_pcbs[i].in_use && protocore_net_host_pcbs[i].on_recv != NULL)
-        {
-            return &protocore_net_host_pcbs[i];
-        }
-    }
-    return NULL;
+    host_peer_pump();
+    return host_peer_conn_to(21u);
 }
 
-// Hand the server's reply to the control connection, the way the stack does.
+// The block of the stack for the control connection, or NULL.
+static protocore_pcb *wired_pcb(void)
+{
+    return host_peer_stack_pcb(control());
+}
+
+// One reply of the server, sent by the peer on the control connection.
 static void deliver(const char *line)
 {
-    protocore_pcb *p = wired_pcb();
-    TEST_ASSERT_NOT_NULL(p);
-    protocore_pbuf b;
-    memset(&b, 0, sizeof(b));
-    b.payload = (void *)(uintptr_t)line;
-    b.len = (uint16_t)strlen(line);
-    b.tot_len = b.len;
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, p->on_recv(p->arg, p, &b, PROTOCORE_NET_OK));
+    const int conn = control();
+    TEST_ASSERT_NOT_EQUAL_INT(-1, conn);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX), host_peer_send(conn, line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX)));
 }
 
 static FtpTarget g_target;
@@ -126,7 +119,7 @@ void test_the_span_carves_the_session(void)
     TEST_ASSERT_TRUE(sizeof(FtpSessionCtx) <= PROTOCORE_FTP_SESSION_BORROW);
 }
 
-// A borrow arrives zeroed and 0 is a valid socket handle, so the carve seats both handles closed.
+// A borrow arrives zeroed and 0 is a valid socket handle. Thus the carve seats both handles closed.
 void test_both_handles_are_seated_closed(void)
 {
     uint8_t *work = protocore_ftp_session_span();
@@ -138,7 +131,7 @@ void test_both_handles_are_seated_closed(void)
 // What it refuses before dialing
 // ---------------------------------------------------------------------------
 
-// A transfer with no host, no path or no source has nothing to send, so no connection is opened.
+// A transfer with no host, no path or no source has nothing to send. Thus no connection is opened.
 void test_an_incomplete_request_opens_nothing(void)
 {
     uint8_t *work = protocore_ftp_session_span();
@@ -186,22 +179,22 @@ void test_the_login_sequence_is_user_pass_type_epsv(void)
 
     deliver("220 ready\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
-    TEST_ASSERT_NOT_NULL(strstr(sent(), "USER anonymous\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("USER anonymous\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     deliver("331 need password\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
-    TEST_ASSERT_NOT_NULL(strstr(sent(), "PASS guest@\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("PASS guest@\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     deliver("230 logged in\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
-    TEST_ASSERT_NOT_NULL(strstr(sent(), "TYPE I\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("TYPE I\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     deliver("200 type set\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
-    TEST_ASSERT_NOT_NULL(strstr(sent(), "EPSV\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("EPSV\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// A login the server refuses ends the transfer rather than sending the next command.
+// A login the server refuses ends the transfer and not sending the next command.
 void test_a_refused_login_ends_the_transfer(void)
 {
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
@@ -209,7 +202,7 @@ void test_a_refused_login_ends_the_transfer(void)
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
     deliver("530 not logged in\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
-    TEST_ASSERT_NULL(strstr(sent(), "TYPE I\r\n"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("TYPE I\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 2428 sec 3: a 229 answers EPSV with the port in (|||port|), and the data connection reuses
@@ -228,7 +221,7 @@ void test_epsv_opens_the_data_connection_and_sends_stor(void)
 
     deliver("229 Entering Extended Passive Mode (|||41234|)\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
-    TEST_ASSERT_NOT_NULL(strstr(sent(), "STOR /upload/O1234.nc\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("STOR /upload/O1234.nc\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // A server that answers 500 to EPSV gets PASV instead, which is why the fallback is there.
@@ -246,5 +239,5 @@ void test_a_refused_epsv_falls_back_to_pasv(void)
 
     deliver("500 unknown command\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
-    TEST_ASSERT_NOT_NULL(strstr(sent(), "PASV\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("PASV\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }

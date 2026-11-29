@@ -3,20 +3,21 @@
 //
 // Host tests for the heap/stack guardrails (server/core/guardrails/guardrails.h).
 //
-// No standard governs a heap counter, so every expectation here except the serializer's is a
+// No standard governs a heap counter. Thus every expectation here except the serializer's is a
 // PROPERTY, stated as such: the floor comparison is strict, the three breach bits are disjoint
 // powers of two so an OR loses nothing, and each floor reads exactly one field. The serializer is
 // anchored on RFC 8259: sec 4 fixes the object form (members separated by ',', name and value by
 // ':') and sec 6 fixes the number form, which is what makes the emitted text a JSON object a panel
-// can parse rather than a string that merely looks like one.
+// can parse and not a string that merely looks like one.
 //
 // test_the_floor_is_strictly_below is the load-bearing case: this evaluator is what sheds load or
-// reboots, so an off-by-one at the floor either fires an episode early on a healthy device or
+// reboots. Thus an off-by-one at the floor either fires an episode early on a healthy device or
 // misses the one byte before exhaustion.
 
 #include "server/core/guardrails/guardrails.h"
 #include "test/core_setup/hal/host/host_platform.h" // protocore_host_set_heap / _stack: what the seam reports
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -32,7 +33,7 @@ void tearDown(void)
 #define FRAG_MIN 4096u
 #define STACK_MIN 512u
 
-// The snapshot and the floors ride on the handle, so each case binds them and reads the mask back
+// The snapshot and the floors ride on the handle. Thus each case binds them and reads the mask back
 // off it.
 static uint8_t eval(uint32_t free_heap, uint32_t min_free, uint32_t largest, uint32_t stack)
 {
@@ -64,7 +65,7 @@ static int json_of(protocore_health *h, char *out, size_t cap)
     return GuardrailsV.n;
 }
 
-// A guardrail trips when a value is BELOW its floor, so the floor itself is still healthy and one
+// A guardrail trips when a value is BELOW its floor. Thus the floor itself is still healthy and one
 // less than it is not. Checked on all three at once and on each boundary in turn.
 void test_the_floor_is_strictly_below(void)
 {
@@ -82,7 +83,7 @@ void test_each_floor_reads_one_field(void)
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_BREACH_STACK, eval(HEAP_MIN, 0, FRAG_MIN, 0));
 }
 
-// min_free_heap is reported, not judged: there is no floor member for it, so a low-water mark at
+// min_free_heap is reported, not judged: there is no floor member for it. Thus a low-water mark at
 // zero on an otherwise healthy device trips nothing.
 void test_the_low_water_mark_is_not_a_guardrail(void)
 {
@@ -90,7 +91,7 @@ void test_the_low_water_mark_is_not_a_guardrail(void)
 }
 
 // The three bits are OR'd into one mask. So they must be distinct powers of two for the mask to
-// name every breach that happened rather than only the last one.
+// name every breach that happened and not only the last one.
 void test_the_breach_bits_are_disjoint_powers_of_two(void)
 {
     const uint8_t all = PROTOCORE_BREACH_HEAP | PROTOCORE_BREACH_FRAG | PROTOCORE_BREACH_STACK;
@@ -118,10 +119,10 @@ void test_json_is_an_rfc8259_object(void)
     char buf[128];
     int n = json_of(&h, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_STRING(WANT, buf);
-    TEST_ASSERT_EQUAL_INT((int)strlen(buf), n);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 }
 
-// sec 6: "leading zeros are not allowed", so a zero field is the single digit 0.
+// sec 6: "leading zeros are not allowed". Thus a zero field is the single digit 0.
 void test_json_writes_zero_as_one_digit(void)
 {
     protocore_health h = {0, 0, 0, 0};
@@ -130,7 +131,7 @@ void test_json_writes_zero_as_one_digit(void)
     TEST_ASSERT_EQUAL_STRING("{\"free_heap\":0,\"min_free_heap\":0,\"largest_free_block\":0,\"stack_free\":0}", buf);
 }
 
-// The widest a field can be: 2^32-1 renders in full rather than wrapping or clipping.
+// The widest a field can be: 2^32-1 renders in full and not wrapping or clipping.
 void test_json_writes_the_full_32_bit_range(void)
 {
     protocore_health h = {4294967295u, 4294967295u, 4294967295u, 4294967295u};
@@ -187,7 +188,7 @@ void test_the_sampler_reports_the_stated_counters(void)
     Guardrails.sample(protocore_guardrails_span());
 }
 
-// check() samples and judges in one step, so a device stated healthy reports no breach and one
+// check() samples and judges in one step. Thus a device stated healthy reports no breach and one
 // stated exhausted reports every floor it crossed. A counter of zero is a breach, not an all-clear.
 void test_check_judges_what_the_sampler_read(void)
 {
@@ -215,11 +216,11 @@ static void on_breach(uint8_t breaches, const protocore_health *h)
     g_seen_health = *h;
 }
 
-// begin() installs the callback on the handle's own storage, so a second begin replaces it and a
+// begin() installs the callback on the handle's own storage. Thus a second begin replaces it and a
 // null one silences the report without changing what check() returns.
 void test_begin_installs_and_replaces_the_callback(void)
 {
-    protocore_host_set_heap(0u, 0u, 0u, 0u); // every floor crossed, so a callback has something to report
+    protocore_host_set_heap(0u, 0u, 0u, 0u); // every floor crossed. Thus a callback has something to report
     protocore_host_set_stack(0u);
 
     g_seen_mask = 0u;

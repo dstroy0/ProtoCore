@@ -8,7 +8,7 @@
  * The sibling of @ref esp_crypto_hal.h, same construction and same reasons. crypto/hash drives ONE
  * primitive here: compress one message block into a running hash state. Padding, block buffering and
  * the finalize-into-a-copy that keeps a context running are software on both arms and stay in
- * sha256.c / sha512.c, so this file is the compression step and nothing else.
+ * sha256.c / sha512.c. Thus this file is the compression step and nothing else.
  *
  * SELF-CONTAINED - no vendor headers or symbols
  * The die is identified in its board profile, which is where PROTOCORE_SHA_BASE and the clock, reset
@@ -37,7 +37,7 @@
     "esp_sha_hal: PROTOCORE_HAS_HW_SHA is on but this die states no SHA register map - add its base and clock/reset bits to its board profile"
 #endif
 
-// A host build has no peripheral window, so the accessor comes from the host arm and this file's own
+// A host build has no peripheral window. Thus the accessor comes from the host arm and this file's own
 // definition below is skipped - which is what lets the capability be compiled and run off-target.
 #if PROTOCORE_HOST
 #include "test/core_setup/hal/host/host_hw_reg.h"
@@ -46,9 +46,9 @@
 EMBED_BEGIN_DECLS
 
 // Raw memory-mapped register access - the only primitive; no vendor REG_* macro. A read and a write
-// rather than one lvalue, because a host build models the bus that carries them and a narrow or
+// and not one lvalue, because a host build models the bus that carries them and a narrow or
 // byte-swapped access cannot be a dereference. On silicon both are the direct volatile access. The
-// AES and RSA HALs state the same pair, so a build that pulls in several agrees on it.
+// AES and RSA HALs state the same pair. Thus a build that pulls in several agrees on it.
 #ifndef PROTOCORE_HW_RD
 #define PROTOCORE_HW_RD(a) (*(volatile const uint32_t *)(uintptr_t)(a))
 #endif
@@ -86,12 +86,21 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Acquire the SHA accelerator for a run of blocks (PC lock + direct-register bring-up).
  * @note  Bracket every streaming digest with acquire/release. Implemented in esp_sha_hal.c (the
- *        exclusivity mutex must be one global instance, so it cannot live in this header). Poll-only.
+ *        exclusivity mutex must be one global instance. Thus it cannot live in this header). Poll-only.
  */
 void protocore_sha_hw_acquire(void);
 
 /** @brief Release the SHA accelerator (drop the PC lock). */
 void protocore_sha_hw_release(void);
+
+/**
+ * @brief Set the accelerator up for one block: clock it, take it out of reset, and turn its completion IRQ off.
+ * @note  Another user of the part may gate the clock between two blocks. Thus each block starts with this.
+ */
+void protocore_sha_hw_setup(void);
+
+/** @brief Tear the accelerator down after one block: hold it in reset and gate its clock. */
+void protocore_sha_hw_teardown(void);
 
 /**
  * @brief Compress one message block into @p h. Requires @ref protocore_sha_hw_acquire first.
@@ -104,6 +113,15 @@ void protocore_sha_hw_release(void);
  * @param first   true for the first block of a digest (the accelerator supplies the standard IV),
  *                false to compress onto the state written back from @p h.
  */
+// The H bank holds the state in the byte order of the digest: each word big-endian, and the high half of a 64-bit
+// lane before its low half. The caller holds each word as a number, and each 64-bit lane as two words in the order
+// of memory. Thus this gives the register place of word @p i, and the write and the read swap its bytes.
+static inline unsigned protocore_sha_hw_h_place(uint32_t mode, unsigned i)
+{
+    const embed_bool lanes64 = mode == PROTOCORE_SHA_MODE_384 || mode == PROTOCORE_SHA_MODE_512;
+    return lanes64 ? (i ^ 1u) : i;
+}
+
 static inline void protocore_sha_hw_block(uint32_t mode, uint32_t *h, unsigned hwords, const uint32_t *blk,
                                           unsigned bwords, embed_bool first)
 {
@@ -112,8 +130,8 @@ static inline void protocore_sha_hw_block(uint32_t mode, uint32_t *h, unsigned h
     {
         for (unsigned i = 0; i < hwords; i++)
         {
-            // this context's running state, so two digests do not interleave in one bank
-            PROTOCORE_HW_WR(PROTOCORE_SHA_H_MEM + 4u * i, h[i]);
+            // this context's running state. Thus two digests do not interleave in one bank
+            PROTOCORE_HW_WR(PROTOCORE_SHA_H_MEM + 4u * protocore_sha_hw_h_place(mode, i), __builtin_bswap32(h[i]));
         }
     }
     for (unsigned i = 0; i < bwords; i++)
@@ -137,7 +155,7 @@ static inline void protocore_sha_hw_block(uint32_t mode, uint32_t *h, unsigned h
     }
     for (unsigned i = 0; i < hwords; i++)
     {
-        h[i] = PROTOCORE_HW_RD(PROTOCORE_SHA_H_MEM + 4u * i);
+        h[i] = __builtin_bswap32(PROTOCORE_HW_RD(PROTOCORE_SHA_H_MEM + 4u * protocore_sha_hw_h_place(mode, i)));
     }
 }
 

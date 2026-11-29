@@ -7,7 +7,7 @@
  *
  * K(i) = HMAC-SHA256(Ki, [i]_32be || fixed) for i = 1, 2, ..., concatenated and truncated to the
  * requested length. The PRF is the @ref HmacSha256Ns entries, which carry the hardware acceleration
- * underneath them, so this file is the same on every target.
+ * underneath them. Thus this file is the same on every target.
  *
  * Nothing here owns storage or touches the pool. The caller hands over PROTOCORE_KDF_BORROW bytes and
  * this file splits them by offset: the PRF's own bytes, then the counter and the block it writes.
@@ -23,7 +23,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 // The one definition, private to this TU. Only what is not derivable: the counter and the block K(i)
-// lands in. K(i) is derived from Ki, so it is key material and never lands on the stack.
+// lands in. K(i) is derived from Ki. Thus it is key material and never lands on the stack.
 typedef struct
 {
     uint8_t block[PROTOCORE_HMAC_SHA256_LEN]; ///< K(i)
@@ -38,10 +38,10 @@ static_assert(KDF_OFF_CTX + sizeof(KdfCtx) <= PROTOCORE_KDF_BORROW,
               "PROTOCORE_KDF_BORROW is short of the PRF's bytes, the counter and the block - raise it in "
               "protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(KDF_OFF_CTX % _Alignof(KdfCtx) == 0,
               "KDF_OFF_CTX is not a multiple of alignof(KdfCtx) - KDF_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");

@@ -7,14 +7,18 @@
 // protocore_mms_read_response() BER-encodes the matching confirmed-response carrying a caller-encoded
 // AccessResult Data value; protocore_mms_parse() walks the outer PDU header (tag + invokeID + service
 // tag). All three are pure, zero-heap, no-stdlib TLV work over caller buffers - no sockets. Like
-// performance_benching/device/modbus, this is a pure protocol codec, so every call exercises the real production
+// performance_benching/device/modbus, this is a pure protocol codec. Thus every call exercises the real production
 // path; the TPKT/COTP framing and the port-102 socket (services/fieldbus/cotp + transport) are deliberately
 // out of scope here - only the deterministic PDU codec is benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/mms -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/energy/mms/mms.h"
 

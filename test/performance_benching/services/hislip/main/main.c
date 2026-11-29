@@ -6,13 +6,17 @@
 // PayloadLength, big-endian), the Initialize handshake build/parse, and the Data / DataEND framing
 // that carries a SCPI payload. Every function here is a pure, zero-heap codec (the same class of
 // service as performance_benching/device/modbus): the two TCP connections a real HiSLIP session runs over are the
-// application's, so no sockets / transport are involved and every call exercises real production
+// application's. Thus no sockets / transport are involved and every call exercises real production
 // code. Sample vectors are the byte-exact IVI-6.1 worked examples lifted from test/test_hislip.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/hislip -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/instrumentation/hislip/hislip.h"
 

@@ -3,35 +3,39 @@
 //
 // Host tests for the TLS 1.3 stream handshake driver (network_drivers/tls/tls.h).
 //
-// The load-bearing case is test_full_handshake_on_rfc8448_key_material. Every key this server runs
-// on is a published octet string: the X25519 pairs, the ServerHello Random and the ECDHE shared
-// secret are printed in RFC 8448 sec 3 (Simple 1-RTT Handshake), and the Ed25519 credential is
-// RFC 8032 sec 7.1 TEST 1. So the server's key_share and the secret the test client recovers are
-// compared with numbers the documents publish, not with a second run of the same code. The message
-// field offsets come from RFC 8446 sec 4.1.3 / 4.2.8 / 4.4.2 / 4.4.3 / 4.4.4 and are cross-checked
-// against the 90-octet ServerHello dump in RFC 8448 sec 3. The 44-octet RawPublicKey credential is
-// DER derived from RFC 8410 sec 3 and sec 4 in the comment that carries it.
+// The main case is test_full_handshake_on_rfc8448_key_material. Every key of this server is a
+// published octet string. RFC 8448 sec 3 (Simple 1-RTT Handshake) prints the X25519 pairs, the
+// ServerHello Random and the ECDHE shared secret. The Ed25519 credential is RFC 8032 sec 7.1 TEST 1.
+// Thus the test compares the key_share of the server, and the secret that the test client recovers,
+// with numbers that the documents publish. It does not compare them with a second run of the same
+// code.
 //
-// The alert cases are anchored on RFC 8446 sec 6 and sec 6.2, which name the alert for each fault
-// class outright: sec 6 for a length that runs past the message boundary (decode_error), sec 4 for
-// a handshake message received out of order (unexpected_message), sec 4.4.4 for a Finished whose
-// contents do not verify (decrypt_error), sec 4.1.1 for parameters that do not overlap
-// (handshake_failure or insufficient_security - the RFC permits either, so the case accepts either).
+// The message field offsets come from RFC 8446 sec 4.1.3 / 4.2.8 / 4.4.2 / 4.4.3 / 4.4.4. The test
+// also checks them against the 90-octet ServerHello dump in RFC 8448 sec 3. The 44-octet
+// RawPublicKey credential is DER from RFC 8410 sec 3 and sec 4, in the comment that carries it.
 //
-// test_a_missing_key_share_owes_a_hello_retry_request FAILS by design. RFC 8446 sec 4.1.1 makes a
-// HelloRetryRequest a MUST when the server selects a group the client offered without a matching
-// key_share; this driver refuses the connection instead. The case asserts the RFC's requirement.
+// The alert cases rest on RFC 8446 sec 6 and sec 6.2, which name the alert for each fault class:
+//
+// - sec 6: a length past the message boundary (decode_error).
+// - sec 4: a handshake message out of order (unexpected_message).
+// - sec 4.4.4: a Finished whose contents do not verify (decrypt_error).
+// - sec 4.1.1: parameters that do not overlap (handshake_failure or insufficient_security). The RFC
+//   permits either. Thus the case accepts either.
+//
+// test_a_missing_key_share_owes_a_hello_retry_request FAILS by design. RFC 8446 sec 4.1.1 makes a HelloRetryRequest a
+// MUST when the server selects a group that the client offered with no matching key_share. This driver refuses the
+// connection. The case asserts the requirement of the RFC.
 
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h"
 #include "crypto/hash/sha256/sha256.h"
 #include "crypto/hash/sha512/sha512.h"
-#include "network_drivers/presentation/http/http3/tls13_rpk/tls13_rpk.h"
+#include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/record/record.h"
 #include "network_drivers/tls/tls.h"
 #include "x509_fixture.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -73,9 +77,12 @@ static const uint8_t SERVER_RANDOM[32] = {0xa6, 0xaf, 0x06, 0xa4, 0x12, 0x18, 0x
                                           0x24, 0x9c, 0xd3, 0x4c, 0x95, 0x93, 0x0c, 0x8a, 0xc5, 0xcb, 0x14,
                                           0x34, 0xda, 0xc1, 0x55, 0x77, 0x2e, 0xd3, 0xe2, 0x69, 0x28};
 
-// RFC 8446 sec 4.1.3: "the HelloRetryRequest message uses the same structure as the ServerHello, but
-// with Random set to the special value of the SHA-256 of \"HelloRetryRequest\"", printed there as
-// CF 21 AD 74 E5 9A 61 11 BE 1D 8C 02 1E 65 B8 91 C2 A2 11 16 7A BB 8C 5E 07 9E 09 E2 C8 A8 33 9C.
+// RFC 8446 sec 4.1.3: the HelloRetryRequest message has the same structure as the ServerHello. Its
+// Random is the special value SHA-256("HelloRetryRequest"), which the section prints:
+//
+// ```
+// CF 21 AD 74 E5 9A 61 11 BE 1D 8C 02 1E 65 B8 91 C2 A2 11 16 7A BB 8C 5E 07 9E 09 E2 C8 A8 33 9C
+// ```
 static const uint8_t HRR_RANDOM[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C,
                                        0x02, 0x1E, 0x65, 0xB8, 0x91, 0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB,
                                        0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C};
@@ -94,8 +101,8 @@ static uint8_t g_srv_out[2048];
 
 static uint8_t g_cli_ks_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
 static uint8_t g_cli_hash_work[PROTOCORE_SHA256_BORROW] __attribute__((aligned(4)));
-// Handed to Curve25519, Ed25519 and SHA-512 in turn, so it is sized for the widest of them:
-// PROTOCORE_ED25519_BORROW is 768 + PROTOCORE_SHA512_BORROW, above PROTOCORE_CURVE25519_BORROW.
+// Curve25519, Ed25519 and SHA-512 get it in turn. Thus its size fits the widest of them: PROTOCORE_ED25519_BORROW is
+// 768 + PROTOCORE_SHA512_BORROW, above PROTOCORE_CURVE25519_BORROW.
 static uint8_t g_sign_work[PROTOCORE_ED25519_BORROW > PROTOCORE_CURVE25519_BORROW ? PROTOCORE_ED25519_BORROW
                                                                                   : PROTOCORE_CURVE25519_BORROW]
     __attribute__((aligned(8)));
@@ -108,13 +115,13 @@ static TlsRecordKeys g_cli_ap_tx;
 
 void setUp(void)
 {
-    memset(&g_cfg, 0, sizeof(g_cfg));
-    memset(g_cli_ks_bytes, 0, sizeof(g_cli_ks_bytes));
-    memset(&g_cli_ks, 0, sizeof(g_cli_ks));
-    memset(&g_cli_hs_rx, 0, sizeof(g_cli_hs_rx));
-    memset(&g_cli_hs_tx, 0, sizeof(g_cli_hs_tx));
-    memset(&g_cli_ap_rx, 0, sizeof(g_cli_ap_rx));
-    memset(&g_cli_ap_tx, 0, sizeof(g_cli_ap_tx));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_cfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cli_ks_bytes), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_ks_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cli_ks), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_ks)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cli_hs_rx), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_hs_rx)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cli_hs_tx), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_hs_tx)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cli_ap_rx), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_ap_rx)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cli_ap_tx), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_ap_tx)));
 
     g_cfg.ed25519_seed = SERVER_ED_SEED;
     g_cfg.ed25519_pub = SERVER_ED_PUB;
@@ -135,8 +142,8 @@ static size_t be24(const uint8_t *p)
     return ((size_t)p[0] << 16) | ((size_t)p[1] << 8) | (size_t)p[2];
 }
 
-// Walk an extension block of RFC 8446 sec 4.2 Extension records - extension_type(2),
-// extension_data<0..2^16-1> - and report whether @p type appears carrying exactly @p body.
+// Walk an extension block of RFC 8446 sec 4.2 Extension records: extension_type(2), extension_data<0..2^16-1>. Report
+// if @p type appears with exactly @p body.
 static embed_bool ext_carries(const uint8_t *ext, size_t ext_len, uint16_t type, const uint8_t *body, size_t body_len)
 {
     size_t i = 0;
@@ -150,7 +157,7 @@ static embed_bool ext_carries(const uint8_t *ext, size_t ext_len, uint16_t type,
         }
         if (t == type)
         {
-            return (embed_bool)(n == body_len && memcmp(ext + i + 4, body, body_len) == 0);
+            return (embed_bool)(n == body_len && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ext + i + 4), .other = (body), .bytes = (body_len))) == 0);
         }
         i += 4 + n;
     }
@@ -235,7 +242,7 @@ static size_t build_client_hello(uint8_t *out, embed_bool with_x25519_group, emb
         out[i++] = 0x1d;
         out[i++] = 0x00;
         out[i++] = 0x20;
-        memcpy(out + i, CLIENT_X25519_PUB, 32);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + i), .src = (CLIENT_X25519_PUB), .bytes = (32));
         i += 32;
     }
 
@@ -260,7 +267,7 @@ static void init_server(void)
 
 static int feed(const uint8_t *rec, size_t rec_len)
 {
-    memcpy(g_conn.rx, rec, rec_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_conn.rx), .src = (rec), .bytes = (rec_len));
     TlsConnectionV.conn = &g_conn;
     TlsConnectionV.io.rx_len = rec_len;
     TlsConnectionV.out_args.out = g_srv_out;
@@ -304,13 +311,17 @@ static void cli_keys(TlsRecordKeys *keys, const uint8_t *secret)
     TlsRecord.keys_derive(NULL);
 }
 
-// RFC 8446 sec 4.4.3 prints the content covered by a server CertificateVerify signature for a
-// transcript hash of 32 octets of 0x01:
+// RFC 8446 sec 4.4.3 prints the signed content of a server CertificateVerify, for a transcript
+// hash of 32 octets of 0x01:
+//
+// ```
 //   64 octets of 0x20, then
 //   544c5320312e332c20736572766572204365727469666963617465566572696679  ("TLS 1.3, server
 //                                                                        CertificateVerify", 33)
 //   00                                                                 (the separator)
 //   32 octets of 0x01                                                  (the hash)
+// ```
+//
 // 64 + 33 + 1 + 32 = 130 octets.
 void test_rfc8446_cert_verify_content_worked_example(void)
 {
@@ -320,11 +331,11 @@ void test_rfc8446_cert_verify_content_worked_example(void)
     uint8_t hash[32];
     uint8_t out[160];
 
-    memset(hash, 0x01, sizeof(hash));
-    memset(want, 0x20, 64);
-    memcpy(want + 64, SERVER_CTX, 33);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (hash), .val = (uint8_t)(0x01), .bytes = (sizeof(hash)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (want), .val = (uint8_t)(0x20), .bytes = (64));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want + 64), .src = (SERVER_CTX), .bytes = (33));
     want[97] = 0x00;
-    memset(want + 98, 0x01, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (want + 98), .val = (uint8_t)(0x01), .bytes = (32));
 
     Tls13MsgV.cert_verify_content_args.out = out;
     Tls13MsgV.cert_verify_content_args.cap = sizeof(out);
@@ -335,9 +346,9 @@ void test_rfc8446_cert_verify_content_worked_example(void)
     TEST_ASSERT_EQUAL_UINT(130u, Tls13MsgV.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, out, 130);
 
-    // Same section: the client's context string differs by one word, so the two contents must not
-    // be equal - that separation is the whole point of the string.
-    memcpy(want + 64, CLIENT_CTX, 33);
+    // Same section: the context string of the client differs by one word. Thus the two contents must not be equal. That
+    // separation is the purpose of the string.
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want + 64), .src = (CLIENT_CTX), .bytes = (33));
     Tls13MsgV.cert_verify_content_args.out = out;
     Tls13MsgV.cert_verify_content_args.cap = sizeof(out);
     Tls13MsgV.cert_verify_content_args.transcript_hash = hash;
@@ -348,8 +359,8 @@ void test_rfc8446_cert_verify_content_worked_example(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, out, 130);
 }
 
-// One whole handshake driven by a test client that holds the RFC 8448 sec 3 client key pair against
-// a server holding that trace's server key pair and the RFC 8032 TEST 1 Ed25519 credential.
+// One whole handshake, driven by a test client with the RFC 8448 sec 3 client key pair. The server has the server key
+// pair of that trace, and the RFC 8032 TEST 1 Ed25519 credential.
 void test_full_handshake_on_rfc8448_key_material(void)
 {
     uint8_t ch[512];
@@ -379,9 +390,9 @@ void test_full_handshake_on_rfc8448_key_material(void)
     int wrote = feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, sizeof(rec));
     TEST_ASSERT_TRUE_MESSAGE(wrote > 0, "the server owed a flight");
 
-    // sec 5.1: TLSPlaintext is type(1) + legacy_record_version(2) + length(2), and
-    // legacy_record_version "MUST be set to 0x0303 for all records generated by a TLS 1.3
-    // implementation other than an initial ClientHello". The trace's own record reads 16 03 03 00 5a.
+    // sec 5.1: TLSPlaintext is type(1) + legacy_record_version(2) + length(2). A TLS 1.3
+    // implementation MUST write legacy_record_version 0x0303 on all records, except an initial
+    // ClientHello. The own record of the trace reads 16 03 03 00 5a.
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_TLS_CT_HANDSHAKE, g_srv_out[0]);
     TEST_ASSERT_EQUAL_HEX16(0x0303, be16(g_srv_out + 1));
 
@@ -398,7 +409,10 @@ void test_full_handshake_on_rfc8448_key_material(void)
     // ServerHello, sec 4.1.3: msg_type(1) legacy_version(2) random(32) legacy_session_id_echo<0..32>
     // cipher_suite(2) legacy_compression_method(1) extensions<6..2^16-1>. With an empty session id
     // the offsets are those of the 90-octet ServerHello printed in RFC 8448 sec 3:
+    //
+    // ```
     //   02 00 00 56 | 03 03 | a6 af .. 69 28 | 00 | 13 01 | 00 | 00 2e | 00 33 00 24 00 1d 00 20 ..
+    // ```
     const uint8_t *sh = view.fragment;
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_SERVER_HELLO, sh[0]);
     TEST_ASSERT_EQUAL_UINT(view.frag_len, 4u + be24(sh + 1));
@@ -408,9 +422,8 @@ void test_full_handshake_on_rfc8448_key_material(void)
     TEST_ASSERT_EQUAL_HEX16(PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256, be16(sh + 39));
     TEST_ASSERT_EQUAL_UINT8(0u, sh[41]);
 
-    // sec 4.2.1: "A server which negotiates TLS 1.3 MUST respond by sending a 'supported_versions'
-    // extension containing the selected version value (0x0304)". Extension order is not fixed, so
-    // the block is walked rather than indexed.
+    // sec 4.2.1: a server that negotiates TLS 1.3 MUST send a 'supported_versions' extension with the selected version
+    // value (0x0304). The extension order can change. Thus the test walks the block, and does not index it.
     static const uint8_t TLS13[2] = {0x03, 0x04};
     const uint8_t *sh_ext = sh + 44;
     const size_t sh_ext_len = be16(sh + 42);
@@ -465,7 +478,7 @@ void test_full_handshake_on_rfc8448_key_material(void)
         size_t body = (size_t)be16(g_srv_out + off + 3);
         size_t whole = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + body;
         TEST_ASSERT_TRUE(off + whole <= (size_t)wrote);
-        // sec 5.2: "TLSCiphertext.opaque_type ... is set to the value 23 (application_data)".
+        // sec 5.2: TLSCiphertext.opaque_type has the value 23 (application_data).
         TEST_ASSERT_EQUAL_HEX8(PROTOCORE_TLS_CT_APPLICATION_DATA, g_srv_out[off]);
         TEST_ASSERT_EQUAL_HEX16(0x0303, be16(g_srv_out + off + 1));
 
@@ -488,22 +501,26 @@ void test_full_handshake_on_rfc8448_key_material(void)
 
         if (msg[0] == TLS_HS_CERTIFICATE)
         {
-            // sec 4.4.2: certificate_request_context<0..2^8-1> then certificate_list<0..2^24-1> of
-            // CertificateEntry - cert_data<1..2^24-1> then extensions<0..2^16-1>. One entry here,
-            // so msg[4]=0, msg[5..7]=list length, msg[8..10]=cert_data length, msg[11..]=cert_data.
+            // sec 4.4.2: certificate_request_context<0..2^8-1>, then certificate_list<0..2^24-1> of CertificateEntry:
+            // cert_data<1..2^24-1>, then extensions<0..2^16-1>. One entry here. Thus msg[4]=0, msg[5..7]=list length,
+            // msg[8..10]=cert_data length, msg[11..]=cert_data.
             TEST_ASSERT_EQUAL_UINT8(0u, msg[4]);
             TEST_ASSERT_EQUAL_UINT((size_t)PROTOCORE_TLS13_ED25519_SPKI_LEN, be24(msg + 8));
             // RFC 7250 sec 3 RawPublicKey: cert_data is a DER SubjectPublicKeyInfo. RFC 8410 sec 4
-            // gives SPKI = SEQUENCE { AlgorithmIdentifier, BIT STRING }; sec 3 gives id-Ed25519 =
-            // { 1 3 101 112 }, whose DER value octets are 40*1+3 = 0x2B, 101 = 0x65, 112 = 0x70:
+            // gives `SPKI = SEQUENCE { AlgorithmIdentifier, BIT STRING }`. Its sec 3 gives
+            // `id-Ed25519 = { 1 3 101 112 }`. The DER value octets are 40*1+3 = 0x2B, 101 = 0x65,
+            // and 112 = 0x70:
+            //
+            // ```
             //   06 03 2B 65 70              OID, 3 value octets
             //   30 05 <that>                AlgorithmIdentifier, PARAMS absent, 5 content octets
             //   03 21 00 <32 key octets>    BIT STRING, 33 content octets, 0 unused bits
             //   30 2A <the two above>       SPKI, 7 + 35 = 42 = 0x2A content octets -> 44 total
+            // ```
             static const uint8_t SPKI_PREFIX[12] = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03,
                                                     0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
             TEST_ASSERT_EQUAL_UINT8_ARRAY(SPKI_PREFIX, msg + 11, sizeof(SPKI_PREFIX));
-            memcpy(peer_pub, msg + 11 + sizeof(SPKI_PREFIX), 32);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (peer_pub), .src = (msg + 11 + sizeof(SPKI_PREFIX)), .bytes = (32));
             TEST_ASSERT_EQUAL_UINT8_ARRAY(SERVER_ED_PUB, peer_pub, 32);
         }
         if (msg[0] == TLS_HS_CERTIFICATE_VERIFY)
@@ -515,7 +532,7 @@ void test_full_handshake_on_rfc8448_key_material(void)
             TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, be16(msg + 4));
             TEST_ASSERT_EQUAL_UINT(64u, (size_t)be16(msg + 6));
             TEST_ASSERT_EQUAL_UINT((size_t)PROTOCORE_ED25519_SIG_LEN, (size_t)be16(msg + 6));
-            memcpy(cv_sig, msg + 8, PROTOCORE_ED25519_SIG_LEN);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cv_sig), .src = (msg + 8), .bytes = (PROTOCORE_ED25519_SIG_LEN));
         }
         if (msg[0] == TLS_HS_FINISHED)
         {
@@ -568,7 +585,7 @@ void test_full_handshake_on_rfc8448_key_material(void)
     fin_msg[1] = 0;
     fin_msg[2] = 0;
     fin_msg[3] = 32;
-    memcpy(fin_msg + 4, verify, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (fin_msg + 4), .src = (verify), .bytes = (32));
 
     TlsRecordV.key.keys = &g_cli_hs_tx;
     TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
@@ -632,10 +649,9 @@ void test_full_handshake_on_rfc8448_key_material(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(CLIENT_MSG, pt, sizeof(CLIENT_MSG));
 }
 
-// RFC 8446 sec 4.1.1: "If the server is unable to negotiate a supported set of parameters (i.e.,
-// there is no overlap between the client and server parameters), it MUST abort the handshake with
-// either a 'handshake_failure' or 'insufficient_security' fatal alert". The RFC permits either, so
-// the case accepts either; 40 and 71 are the sec 6.2 code points.
+// RFC 8446 sec 4.1.1: when the client and server parameters do not overlap, the server MUST abort
+// the handshake. It sends a 'handshake_failure' or an 'insufficient_security' fatal alert. The RFC
+// permits either. Thus the case accepts either. 40 and 71 are the sec 6.2 code points.
 void test_no_overlapping_parameters_is_a_handshake_failure(void)
 {
     uint8_t ch[512];
@@ -666,12 +682,14 @@ void test_no_overlapping_parameters_is_a_handshake_failure(void)
     }
 }
 
-// FAILS BY DESIGN. RFC 8446 sec 4.1.1: "If the server selects an (EC)DHE group and the client did
-// not offer a compatible 'key_share' extension in the initial ClientHello, the server MUST respond
-// with a HelloRetryRequest (Section 4.1.4) message." This ClientHello lists x25519 in
-// supported_groups - so the sec 4.1.1 no-overlap abort does not apply - and carries no key_share.
-// The HelloRetryRequest is a ServerHello (sec 4.1.3) whose Random is the published SHA-256 of
-// "HelloRetryRequest". handshake.c answers handshake_failure instead and writes nothing.
+// FAILS BY DESIGN. RFC 8446 sec 4.1.1: the server can select an (EC)DHE group for which the initial
+// ClientHello has no compatible 'key_share' extension. The server MUST then answer with a
+// HelloRetryRequest (Section 4.1.4). This ClientHello lists x25519 in supported_groups, and carries
+// no key_share. Thus the sec 4.1.1 no-overlap abort does not apply.
+//
+// The HelloRetryRequest is a
+// ServerHello (sec 4.1.3) whose Random is the published SHA-256 of "HelloRetryRequest". The file
+// handshake.c answers handshake_failure, and writes nothing.
 void test_a_missing_key_share_owes_a_hello_retry_request(void)
 {
     uint8_t ch[512];
@@ -693,11 +711,11 @@ void test_a_missing_key_share_owes_a_hello_retry_request(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(HRR_RANDOM, view.fragment + 6, 32);
 }
 
-// RFC 8446 sec 6: "Peers which receive a message which cannot be parsed according to the syntax
-// (e.g., have a length extending beyond the message boundary or contain an out-of-range length)
-// MUST terminate the connection with a 'decode_error' alert." Both faults here are that: a
-// ClientHello whose 24-bit body length names four octets more than the record carries, and a
-// record cut short of the five-octet TLSPlaintext header of sec 5.1.
+// RFC 8446 sec 6: a peer that cannot parse a message by its syntax MUST terminate the connection
+// with a 'decode_error' alert. Examples are a length past the message boundary, or an out-of-range
+// length. Both faults here are of that kind. The first is a ClientHello whose 24-bit body length
+// names four octets more than the record carries. The second is a record shorter than the
+// five-octet TLSPlaintext header of sec 5.1.
 void test_a_length_past_the_message_boundary_is_a_decode_error(void)
 {
     uint8_t ch[512];
@@ -716,17 +734,17 @@ void test_a_length_past_the_message_boundary_is_a_decode_error(void)
     TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, server_alert());
 }
 
-// RFC 8446 sec 4: "Protocol messages MUST be sent in the order defined in Section 4.4.1 and shown in
-// the diagrams in Section 2. A peer which receives a handshake message in an unexpected order MUST
-// abort the handshake with an 'unexpected_message' alert." A Finished before any ClientHello is
-// that. sec 6.2 names the same alert for "premature Application Data", which is the second half.
+// RFC 8446 sec 4: a peer MUST send protocol messages in the order of Section 4.4.1, as the diagrams
+// in Section 2 show. A peer that gets a handshake message out of order MUST abort the handshake with
+// an 'unexpected_message' alert. A Finished before a ClientHello is that case. RFC 8446 sec 6.2
+// names the same alert for premature Application Data, and that is the second half.
 void test_a_message_in_the_wrong_order_is_unexpected_message(void)
 {
     uint8_t rec[1024];
 
     init_server();
     uint8_t fin[4 + 32];
-    memset(fin, 0, sizeof(fin));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (fin), .val = (uint8_t)(0), .bytes = (sizeof(fin)));
     fin[0] = TLS_HS_FINISHED;
     fin[3] = 32;
     TEST_ASSERT_EQUAL_INT(-1, feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, fin, sizeof(fin), rec, sizeof(rec)));
@@ -740,10 +758,10 @@ void test_a_message_in_the_wrong_order_is_unexpected_message(void)
     TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, server_alert());
 }
 
-// RFC 8446 sec 5: an unencrypted change_cipher_spec record "consisting of the single byte value
-// 0x01 at any time after the first ClientHello message has been sent or received and before the
-// peer's Finished message has been received ... MUST simply drop it without further processing".
-// Dropped means the connection is untouched: no alert, no failure, nothing written back.
+// RFC 8446 sec 5: an unencrypted change_cipher_spec record of the single byte value 0x01 can arrive
+// after the first ClientHello, and before the Finished of the peer. The receiver MUST drop it, with
+// no more work. The drop means that the connection does not change. It sends no alert and no bytes,
+// and it does not fail.
 void test_a_middlebox_change_cipher_spec_is_dropped(void)
 {
     uint8_t ch[512];
@@ -759,9 +777,9 @@ void test_a_middlebox_change_cipher_spec_is_dropped(void)
     TEST_ASSERT_FALSE(server_established());
 }
 
-// RFC 8446 sec 4.4.4: "Recipients of Finished messages MUST verify that the contents are correct and
-// if incorrect MUST terminate the connection with a 'decrypt_error' alert." The record here opens
-// under the right key, so the record layer is satisfied and only verify_data is wrong.
+// RFC 8446 sec 4.4.4: the recipient of a Finished message MUST verify its contents. If they are not
+// correct, it MUST terminate the connection with a 'decrypt_error' alert. The record here opens
+// under the right key. Thus the record layer passes, and only verify_data is wrong.
 void test_a_wrong_client_finished_is_decrypt_error(void)
 {
     uint8_t ch[512];
@@ -803,7 +821,7 @@ void test_a_wrong_client_finished_is_decrypt_error(void)
     cli_keys(&g_cli_hs_tx, g_cli_ks.s + TLS13_KS_CLIENT_HS);
 
     uint8_t fin_msg[4 + 32];
-    memset(fin_msg, 0xA5, sizeof(fin_msg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (fin_msg), .val = (uint8_t)(0xA5), .bytes = (sizeof(fin_msg)));
     fin_msg[0] = TLS_HS_FINISHED;
     fin_msg[1] = 0;
     fin_msg[2] = 0;
@@ -822,9 +840,9 @@ void test_a_wrong_client_finished_is_decrypt_error(void)
     TEST_ASSERT_FALSE(server_established());
 }
 
-// Application traffic keys exist only once the handshake completes (RFC 8446 sec 7.1: the
-// application traffic secrets are derived from the Master Secret and Transcript-Hash(ClientHello..
-// server Finished)). Before that there is nothing to seal or open with, whatever the caller asks.
+// Application traffic keys exist only after the handshake completes. RFC 8446 sec 7.1 derives the
+// application traffic secrets from the Master Secret and Transcript-Hash(ClientHello.. server
+// Finished). Before that, there is nothing to seal or open with, for each request of the caller.
 void test_application_data_needs_the_handshake(void)
 {
     uint8_t buf[256];
@@ -851,9 +869,9 @@ void test_application_data_needs_the_handshake(void)
     TEST_ASSERT_FALSE(server_established());
 }
 
-// RFC 8446 sec 6: "Upon transmission or receipt of a fatal alert message, both parties MUST
-// immediately close the connection ... without sending or receiving any additional data." A failed
-// connection therefore keeps refusing, and the alert it ended on does not change.
+// RFC 8446 sec 6: after a fatal alert message goes out or arrives, both parties MUST close the
+// connection immediately. They must not send or receive more data. Thus a failed connection
+// continues to refuse, and its last alert does not change.
 void test_a_failed_connection_stays_failed(void)
 {
     static const uint8_t SHORT_RECORD[3] = {0x16, 0x03, 0x03};
@@ -866,16 +884,16 @@ void test_a_failed_connection_stays_failed(void)
     TEST_ASSERT_FALSE(server_established());
 }
 
-// The client half drives the same driver from the other end, so the two are run against each other
-// in one process: every record one writes is fed to the other, and both must reach DONE. The key
-// material is the same published RFC 8448 sec 3 / RFC 8032 sec 7.1 TEST 1 octets the server cases
-// use, so a handshake that completes here completes on numbers the documents print.
+// The client half drives the same driver from the other end. Thus the test runs the two against each other in one
+// process. Every record that one writes goes to the other, and both must reach DONE. The key material is the same
+// published RFC 8448 sec 3 / RFC 8032 sec 7.1 TEST 1 octets as in the server cases. Thus a handshake that completes
+// here completes on numbers that the documents print.
 static TlsConn g_cli_conn;
 static TlsConnConfig g_cli_cfg;
 static uint8_t g_cli_out[2048];
 
-// A TLS record is content_type(1) legacy_record_version(2) length(2) then that many bytes
-// (RFC 8446 sec 5.1), so a flight of them is walked without knowing what is inside.
+// A TLS record is content_type(1) legacy_record_version(2) length(2), then that many bytes (RFC 8446 sec 5.1). Thus the
+// code walks a flight of them, with no knowledge of their contents.
 static size_t record_len(const uint8_t *rec, size_t avail)
 {
     if (avail < 5)
@@ -886,7 +904,7 @@ static size_t record_len(const uint8_t *rec, size_t avail)
     return n <= avail ? n : 0;
 }
 
-// Feed every record in [buf, buf+len) to the connection now bound, returning what it wrote back.
+// Feed every record in [buf, buf+len) to the connection now bound, and return what it wrote back.
 static size_t feed_records(TlsConn *into, const uint8_t *buf, size_t len, uint8_t *out, size_t out_cap)
 {
     size_t written = 0;
@@ -895,7 +913,7 @@ static size_t feed_records(TlsConn *into, const uint8_t *buf, size_t len, uint8_
         const size_t rn = record_len(buf + off, len - off);
         TEST_ASSERT_NOT_EQUAL_MESSAGE(0u, rn, "a record ran past the flight");
         TlsConnectionV.conn = into;
-        memcpy(into->rx, buf + off, rn);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (into->rx), .src = (buf + off), .bytes = (rn));
         TlsConnectionV.io.rx_len = rn;
         TlsConnectionV.out_args.out = out + written;
         TlsConnectionV.out_args.out_cap = out_cap - written;
@@ -911,7 +929,7 @@ static size_t feed_records(TlsConn *into, const uint8_t *buf, size_t len, uint8_
 static void drive_full_handshake(TlsCipher cipher)
 {
     // The client offers its own ephemeral pair and requires the server's raw public key.
-    memset(&g_cli_cfg, 0, sizeof(g_cli_cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cli_cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_cfg)));
     g_cli_cfg.ephemeral_priv = CLIENT_X25519_PRIV;
     g_cli_cfg.random = SERVER_RANDOM; // any 32 fresh bytes; the trace's are as good as another's
     g_cli_cfg.peer_pub = SERVER_ED_PUB;
@@ -952,7 +970,7 @@ static void drive_full_handshake(TlsCipher cipher)
     TEST_ASSERT_EQUAL_UINT8(0u, TlsConnectionV.u8);
     TEST_ASSERT_NOT_EQUAL_MESSAGE(0u, fin, "the client wrote no Finished");
 
-    // The server accepts it and is done too.
+    // The server accepts it, and also finishes.
     (void)feed_records(&g_conn, g_cli_out, fin, g_srv_out, sizeof(g_srv_out));
     TEST_ASSERT_TRUE_MESSAGE(server_established(), "the server did not complete");
     TEST_ASSERT_EQUAL_UINT8(0u, server_alert());
@@ -1013,10 +1031,10 @@ void test_client_and_server_complete_a_handshake(void)
     TEST_ASSERT_EQUAL_UINT(32u, g_conn.ks.len);
 }
 
-// RFC 8446 sec 7.1 keys the schedule off the suite's hash, and sec 4.4.1 runs the Transcript-Hash
-// under the same one, so TLS_AES_256_GCM_SHA384 moves the transcript, every secret and the record
-// AEAD together. The same state machine drives it: what changes is what the suite bound, not the
-// code path, and both ends reaching application data is what proves it.
+// RFC 8446 sec 7.1 keys the schedule off the hash of the suite, and sec 4.4.1 runs the Transcript-Hash under the same
+// one. Thus TLS_AES_256_GCM_SHA384 moves the transcript, every secret and the record AEAD together. The same state
+// machine drives it. The suite binding changes, and the code path does not. Both ends get to application data, and that
+// proves it.
 void test_the_sha384_suite_completes_a_handshake(void)
 {
     drive_full_handshake(TLS_CIPHER_AES_256_GCM_SHA384);
@@ -1026,12 +1044,12 @@ void test_the_sha384_suite_completes_a_handshake(void)
     TEST_ASSERT_EQUAL_UINT8(TLS_CIPHER_AES_256_GCM_SHA384, g_conn.ap_rx.cipher);
 }
 
-// sec 4.1.3: the server selects "from the list in ClientHello.cipher_suites". A client offering only
-// 0x1301 to a listener configured for 0x1302 shares no suite, which is a handshake_failure and not a
-// ServerHello naming something the client never offered.
+// sec 4.1.3: the server selects from the list in ClientHello.cipher_suites. A client that offers only 0x1301 to a
+// listener configured for 0x1302 shares no suite. The result is a handshake_failure. It is not a ServerHello with a
+// suite that the client never offered.
 void test_a_client_that_did_not_offer_the_listeners_suite_is_refused(void)
 {
-    memset(&g_cli_cfg, 0, sizeof(g_cli_cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cli_cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_cfg)));
     g_cli_cfg.ephemeral_priv = CLIENT_X25519_PRIV;
     g_cli_cfg.random = SERVER_RANDOM;
     g_cli_cfg.peer_pub = SERVER_ED_PUB;
@@ -1059,7 +1077,7 @@ void test_a_client_that_did_not_offer_the_listeners_suite_is_refused(void)
     TEST_ASSERT_NOT_EQUAL(0u, ch);
 
     TlsConnectionV.conn = &g_conn;
-    memcpy(g_conn.rx, g_cli_out, ch);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_conn.rx), .src = (g_cli_out), .bytes = (ch));
     TlsConnectionV.io.rx_len = ch;
     TlsConnectionV.out_args.out = g_srv_out;
     TlsConnectionV.out_args.out_cap = sizeof(g_srv_out);
@@ -1068,15 +1086,15 @@ void test_a_client_that_did_not_offer_the_listeners_suite_is_refused(void)
     TEST_ASSERT_EQUAL_UINT8(ALERT_HANDSHAKE_FAILURE, server_alert());
 }
 
-// peer_pub is the whole of peer authentication on this arm, so a client configured with the wrong
-// one must refuse the server's Certificate rather than complete (sec 4.4.2).
+// peer_pub is all of the peer authentication on this arm. Thus a client configured with the wrong one must refuse the
+// Certificate of the server, and not complete (sec 4.4.2).
 void test_a_client_refuses_the_wrong_peer_key(void)
 {
     static uint8_t WRONG[32];
-    memcpy(WRONG, SERVER_ED_PUB, sizeof(WRONG));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (WRONG), .src = (SERVER_ED_PUB), .bytes = (sizeof(WRONG)));
     WRONG[0] ^= 0x01;
 
-    memset(&g_cli_cfg, 0, sizeof(g_cli_cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cli_cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_cfg)));
     g_cli_cfg.ephemeral_priv = CLIENT_X25519_PRIV;
     g_cli_cfg.random = SERVER_RANDOM;
     g_cli_cfg.peer_pub = WRONG;
@@ -1097,14 +1115,14 @@ void test_a_client_refuses_the_wrong_peer_key(void)
     const size_t ch = TlsConnectionV.n;
     const size_t flight = feed_records(&g_conn, g_cli_out, ch, g_srv_out, sizeof(g_srv_out));
 
-    // The flight is fed record by record until one is refused; the Certificate is that one.
+    // The test feeds the flight record by record until the client refuses one. The Certificate is that one.
     embed_bool refused = EMBED_FALSE;
     for (size_t off = 0; off < flight;)
     {
         const size_t rn = record_len(g_srv_out + off, flight - off);
         TEST_ASSERT_NOT_EQUAL(0u, rn);
         TlsConnectionV.conn = &g_cli_conn;
-        memcpy(g_cli_conn.rx, g_srv_out + off, rn);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_cli_conn.rx), .src = (g_srv_out + off), .bytes = (rn));
         TlsConnectionV.io.rx_len = rn;
         TlsConnectionV.out_args.out = g_cli_out;
         TlsConnectionV.out_args.out_cap = sizeof(g_cli_out);
@@ -1125,11 +1143,11 @@ void test_a_client_refuses_the_wrong_peer_key(void)
 }
 
 // ---------------------------------------------------------------------------
-// The certificate path: the server presents a real X.509 leaf and the client
+// The certificate path. The server presents a real X.509 leaf. The client
 // validates it to the anchor, matches the name, and checks the
-// CertificateVerify under the key that certificate carries. The certificates
-// are the OpenSSL-made fixture the crypto/x509 suites parse, so nothing here
-// is a certificate this codebase encoded for itself.
+// CertificateVerify under the key of that certificate. The certificates
+// are the OpenSSL-made fixture that the crypto/x509 suites parse. Thus no
+// certificate here comes from an encoder in this codebase.
 // ---------------------------------------------------------------------------
 
 // Drive one full handshake with the two configurations given. Returns the client's state.
@@ -1168,7 +1186,7 @@ static embed_bool run_handshake(TlsConnConfig *cli_cfg, TlsConnConfig *srv_cfg)
         return EMBED_FALSE;
     }
 
-    // Fed record by record so a refusal stops here rather than tripping feed_records' assertion.
+    // Fed record by record. Thus a refusal stops here, and does not trip the assertion of feed_records.
     size_t back = 0;
     for (size_t off = 0; off < flight;)
     {
@@ -1178,7 +1196,7 @@ static embed_bool run_handshake(TlsConnConfig *cli_cfg, TlsConnConfig *srv_cfg)
             return EMBED_FALSE;
         }
         TlsConnectionV.conn = &g_cli_conn;
-        memcpy(g_cli_conn.rx, g_srv_out + off, rn);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_cli_conn.rx), .src = (g_srv_out + off), .bytes = (rn));
         TlsConnectionV.io.rx_len = rn;
         TlsConnectionV.out_args.out = g_cli_out + back;
         TlsConnectionV.out_args.out_cap = sizeof(g_cli_out) - back;
@@ -1187,7 +1205,7 @@ static embed_bool run_handshake(TlsConnConfig *cli_cfg, TlsConnConfig *srv_cfg)
         {
             return EMBED_FALSE;
         }
-        back += (size_t)TlsConnectionV.i32; // the client's Finished, once the flight is closed
+        back += (size_t)TlsConnectionV.i32; // the Finished of the client, after the end of the flight
         off += rn;
     }
     TlsConnectionV.conn = &g_cli_conn;
@@ -1201,10 +1219,10 @@ static embed_bool run_handshake(TlsConnConfig *cli_cfg, TlsConnConfig *srv_cfg)
     return EMBED_TRUE;
 }
 
-// The certificate the fixture's Ed25519 leaf is, presented and validated for real.
+// The certificate of the Ed25519 leaf of the fixture, presented and validated for real.
 static void x509_configs(TlsConnConfig *cli, TlsConnConfig *srv, const char *host)
 {
-    memset(cli, 0, sizeof(*cli));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cli), .val = (uint8_t)(0), .bytes = (sizeof(*cli)));
     cli->ephemeral_priv = CLIENT_X25519_PRIV;
     cli->random = SERVER_RANDOM;
     cli->ca_der = X509_CA_ED25519_DER;
@@ -1212,7 +1230,7 @@ static void x509_configs(TlsConnConfig *cli, TlsConnConfig *srv, const char *hos
     cli->hostname = host;
     cli->now = X509_ED25519_NOT_BEFORE + 60u;
 
-    memset(srv, 0, sizeof(*srv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (srv), .val = (uint8_t)(0), .bytes = (sizeof(*srv)));
     srv->ed25519_seed = X509_ED25519_LEAF_SEED;
     srv->ed25519_pub = NULL; // the certificate carries the key, not a raw public key
     srv->ephemeral_priv = SERVER_X25519_PRIV;
@@ -1232,8 +1250,8 @@ void test_a_certificate_chain_authenticates_the_server(void)
     TEST_ASSERT_TRUE_MESSAGE(server_established(), "the server did not complete");
 }
 
-// RFC 6125 sec 6.4: the certificate must speak for the name that was asked for. The same chain,
-// a name it does not carry, must not complete.
+// RFC 6125 sec 6.4: the certificate must speak for the requested name. The same chain, with a name that it does not
+// carry, must not complete.
 void test_a_certificate_for_another_name_is_refused(void)
 {
     TlsConnConfig cli, srv;
@@ -1244,8 +1262,8 @@ void test_a_certificate_for_another_name_is_refused(void)
     TEST_ASSERT_EQUAL_UINT8(ALERT_HANDSHAKE_FAILURE, TlsConnectionV.u8);
 }
 
-// RFC 5280 sec 6.1: the chain has to reach the anchor the client was configured with. A different
-// CA's certificate is a good certificate signed by the wrong key.
+// RFC 5280 sec 6.1: the chain must get to the anchor of the client configuration. The certificate of a different CA is
+// a good certificate, signed by the wrong key.
 void test_a_chain_to_another_anchor_is_refused(void)
 {
     TlsConnConfig cli, srv;
@@ -1258,7 +1276,7 @@ void test_a_chain_to_another_anchor_is_refused(void)
     TEST_ASSERT_EQUAL_UINT8(ALERT_HANDSHAKE_FAILURE, TlsConnectionV.u8);
 }
 
-// sec 6.1.3 (a)(2): a certificate outside its validity window is refused, both ways.
+// sec 6.1.3 (a)(2): the client refuses a certificate outside its validity window, at both ends of the window.
 void test_a_certificate_outside_its_validity_is_refused(void)
 {
     TlsConnConfig cli, srv;
@@ -1271,12 +1289,12 @@ void test_a_certificate_outside_its_validity_is_refused(void)
     TEST_ASSERT_FALSE_MESSAGE(run_handshake(&cli, &srv), "an expired certificate was accepted");
 }
 
-// The CertificateVerify is checked under the key the certificate carries, so a server that presents
-// this leaf while signing with another key must not be believed.
+// The client checks the CertificateVerify under the key of the certificate. Thus a server that presents this leaf, and
+// signs with another key, must fail.
 void test_a_certificate_signed_by_the_wrong_key_is_refused(void)
 {
     static uint8_t other_seed[32];
-    memcpy(other_seed, X509_ED25519_LEAF_SEED, sizeof(other_seed));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_seed), .src = (X509_ED25519_LEAF_SEED), .bytes = (sizeof(other_seed)));
     other_seed[0] ^= 0x01;
 
     TlsConnConfig cli, srv;

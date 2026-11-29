@@ -57,8 +57,8 @@ typedef struct
  * @brief MD4 / MD5 / HMAC-MD5.
  *
  * A caller sets the members a call takes, invokes it through ::Md, and reads the outcome off the same
- * handle, with the bytes it runs out of. How those bytes are carved is this module's and is never
- * named here.
+ * handle, with the bytes it runs out of. This module alone sets the layout of those bytes, and this file never names
+ * it.
  *
  * @code{.c}
  *   Md.md4_init(work);
@@ -92,10 +92,10 @@ typedef struct
  * @var MdNs::hmac_md5
  *                         HMAC-MD5 (RFC 2104), the NTLMv2 MAC primitive
  *
- * @c work is PROTOCORE_MD_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes it, holds
- * it, releases it, nor wipes it. That is what keeps the NTLM password and session-key material in it from outliving the
- * caller. The borrow IS the digest, so two running digests are two borrows and never collide.
+ * @c work is PROTOCORE_MD_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the call.
+ * Thus nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes it,
+ * holds it, releases it, nor wipes it. That is what keeps the NTLM password and session-key material in it from
+ * outliving the caller. The borrow IS the digest. Thus two running digests are two borrows and never collide.
  *
  * No storage member and no context: a caller sets operands and reads @ref MdVars::ok, and that is all
  * the surface there is.
@@ -123,8 +123,8 @@ typedef struct
     void (*const hmac_md5)(uint8_t *work);
 } MdNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in MdV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in MdV, or a region of the borrow at a fixed offset.
 void protocore_md_md5_init(uint8_t *work);
 void protocore_md_md4_init(uint8_t *work);
 void protocore_md_update(uint8_t *work);
@@ -133,10 +133,10 @@ void protocore_md_md5(uint8_t *work);
 void protocore_md_md4(uint8_t *work);
 void protocore_md_hmac_md5(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Md.md5_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Md.md5_init(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const MdNs Md __attribute__((unused)) = {
     .md5_init = protocore_md_md5_init,
     .md4_init = protocore_md_md4_init,

@@ -3,14 +3,14 @@
 //
 // Host tests for the interface-bridge glue's bind table (server/net/iface_bridge/iface_bridge_hw.h).
 //
-// No standard governs a device-server bind table, so every expectation comes from two places: the
+// No standard governs a device-server bind table. Thus every expectation comes from two places: the
 // contract iface_bridge_hw.h publishes for IfaceBridgeHw.publish - "false if the target is null,
 // the rule table is full, or the bind table is full" - and the bounds protocore_config.h states
 // (PROTOCORE_BRIDGE_MAX_RULES, PROTOCORE_BRIDGE_STREAM_CHUNK). The rest are properties that hold
 // whatever the implementation: a refused publish consumes no slot, reset returns the table to
 // empty, and a slot resolves to the rule it was published with.
 //
-// The module source is included rather than linked so rule_for_slot - file-static, and the lookup
+// The module source is included and not linked so rule_for_slot - file-static, and the lookup
 // every accept and poll callback runs through - is testable directly. The env therefore must not
 // also build iface_bridge_hw.c.
 //
@@ -96,7 +96,7 @@ void test_a_null_target_is_refused_and_takes_no_slot(void)
     TEST_ASSERT_EQUAL_UINT8(0, IfaceBridgeV.u8);
 }
 
-// The pure table refuses a duplicate port+proto, and publish reports that refusal rather than
+// The pure table refuses a duplicate port+proto, and publish reports that refusal and not
 // binding a listener to a rule that was never stored.
 void test_a_duplicate_port_is_refused(void)
 {
@@ -117,7 +117,7 @@ void test_a_duplicate_port_is_refused(void)
     TEST_ASSERT_EQUAL_UINT8(1, IfaceBridgeV.u8);
 }
 
-// The same port on the other protocol is a different rule, so it binds.
+// The same port on the other protocol is a different rule. Thus it binds.
 void test_the_protocol_is_part_of_the_key(void)
 {
     BridgeTarget t = uart_target(9600);
@@ -139,7 +139,7 @@ void test_the_protocol_is_part_of_the_key(void)
 }
 
 // Header: the bind table is bounded by PROTOCORE_BRIDGE_MAX_RULES, and the publish past it is
-// refused rather than overwriting a live bind.
+// refused and not overwriting a live bind.
 void test_the_bind_table_fills_at_its_bound(void)
 {
     BridgeTarget t = uart_target(9600);
@@ -163,7 +163,7 @@ void test_the_bind_table_fills_at_its_bound(void)
     }
 }
 
-// Header: reset clears "all listener bindings and rules (start from empty)" - both tables, so a
+// Header: reset clears "all listener bindings and rules (start from empty)" - both tables. Thus a
 // re-provision cannot inherit a rule whose listener is gone.
 void test_reset_clears_every_bind_and_every_rule(void)
 {
@@ -185,7 +185,7 @@ void test_reset_clears_every_bind_and_every_rule(void)
     TEST_ASSERT_EQUAL_UINT8(0, IfaceBridgeV.u8);
 }
 
-// The stream chunk lives in the borrow, so it is covered by the same assert the context is, and
+// The stream chunk lives in the borrow. Thus it is covered by the same assert the context is, and
 // carries the size protocore_config.h states.
 void test_the_stream_chunk_is_in_the_borrow(void)
 {

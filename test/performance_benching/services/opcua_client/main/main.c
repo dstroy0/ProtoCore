@@ -4,7 +4,7 @@
 // On-device CCOUNT microbenchmark for the OPC UA Binary client codec (services/fieldbus/opcua_client): the
 // request builders a client sends (Hello, OpenSecureChannel, Read) and the response parsers it runs
 // (ReadResponse -> Variants, BrowseResponse -> references). All of it is transport-agnostic - every
-// function works on a caller-supplied byte buffer, so like services/fieldbus/modbus this is a pure protocol
+// function works on a caller-supplied byte buffer. Thus like services/fieldbus/modbus this is a pure protocol
 // codec with no hardware involved: this rig has no socket, and none is needed. Every call here is the
 // real production code path.
 //
@@ -15,10 +15,15 @@
 // deterministic measurement. Out of scope: protocore_opcua_rx() (the ESP32 TCP data handler) and any real
 // socket I/O - the transport is the application's job, not this codec's.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/opcua_client -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/opcua/opcua.h"
 #include "services/opcua/opcua_client/opcua_client.h"
@@ -72,7 +77,7 @@ void dbench_run(void)
         {
             OpcUaVariant sv[2];
             uint32_t ss[2];
-            memset(sv, 0, sizeof(sv));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
             sv[0].type = OPCUA_VAR_UINT32;
             sv[0].u32 = 4242;
             ss[0] = OPCUA_STATUS_GOOD;

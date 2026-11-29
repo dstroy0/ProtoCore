@@ -13,7 +13,9 @@
 
 #include "network_drivers/presentation/codec/deflate/deflate/deflate.h"
 #include "network_drivers/presentation/codec/inflate/inflate.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -28,8 +30,8 @@ static uint8_t g_plain[2048];
 
 void setUp(void)
 {
-    memset(g_comp, 0, sizeof(g_comp));
-    memset(g_plain, 0, sizeof(g_plain));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_comp), .val = (uint8_t)(0), .bytes = (sizeof(g_comp)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_plain), .val = (uint8_t)(0), .bytes = (sizeof(g_plain)));
 }
 
 void tearDown(void)
@@ -77,9 +79,9 @@ static size_t round_trip(const uint8_t *src, size_t src_len)
 
 // The exact octets, derived from RFC 1951 and RFC 7692 with no reference implementation involved.
 //
-// "A" alone. The block header is BFINAL=0 then BTYPE=01 (sec 3.2.3, written low bit first), so
+// "A" alone. The block header is BFINAL=0 then BTYPE=01 (sec 3.2.3, written low bit first). Thus
 // bit0 = 0, bit1 = 1, bit2 = 0. 'A' is 65 and sec 3.2.6 gives literals 0-143 the 8-bit codes
-// 00110000 upward, so 'A' is 00110000 + 65 = 01110001, put out most significant bit first
+// 00110000 upward. Thus 'A' is 00110000 + 65 = 01110001, put out most significant bit first
 // (sec 3.1.1) into bits 3..10. Then end-of-block, symbol 256, the 7-bit 0000000, into bits 11..17.
 // Then the sync flush: BFINAL=0, BTYPE=00 (bits 18..20) and an align to the octet.
 //
@@ -87,7 +89,7 @@ static size_t round_trip(const uint8_t *src, size_t src_len)
 //   bits  8..15 = 0,0,1,0,0,0,0,0 -> 0x04
 //   bits 16..23 = 0                -> 0x00
 //
-// The empty stored block's 00 00 ff ff tail is then dropped (RFC 7692 sec 7.2.1), so the payload is
+// The empty stored block's 00 00 ff ff tail is then dropped (RFC 7692 sec 7.2.1). Thus the payload is
 // those three octets.
 void test_rfc1951_fixed_block_bytes(void)
 {
@@ -123,7 +125,7 @@ void test_rfc1951_fixed_block_bytes(void)
 }
 
 // The payload never sets BFINAL: a permessage-deflate message is one block in a stream the peer
-// keeps reading (RFC 7692 sec 7.2.1), so bit 0 of the first octet is 0 and bits 1..2 are BTYPE=01.
+// keeps reading (RFC 7692 sec 7.2.1). Thus bit 0 of the first octet is 0 and bits 1..2 are BTYPE=01.
 void test_payload_is_a_non_final_fixed_block(void)
 {
     size_t n = compress((const uint8_t *)"whatever", 8);
@@ -132,7 +134,7 @@ void test_payload_is_a_non_final_fixed_block(void)
     TEST_ASSERT_EQUAL_HEX8(0x02, g_comp[0] & 0x06u); // BTYPE = 01, fixed Huffman
 }
 
-// The stripped tail is exactly the four octets RFC 7692 sec 7.2.1 names, so appending them back is
+// The stripped tail is exactly the four octets RFC 7692 sec 7.2.1 names. Thus appending them back is
 // what makes the payload a complete stream again. Nothing is written past the reported length.
 void test_marker_is_stripped_from_the_reported_length(void)
 {
@@ -148,7 +150,7 @@ void test_marker_is_stripped_from_the_reported_length(void)
 void test_round_trip_text(void)
 {
     const char *s = "Hello, World! Hello, World! Hello, World!";
-    round_trip((const uint8_t *)s, strlen(s));
+    round_trip((const uint8_t *)s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
 }
 
 void test_round_trip_empty(void)
@@ -162,7 +164,7 @@ void test_round_trip_single_byte(void)
     round_trip(&ONE, 1);
 }
 
-// Every octet value, so a literal outside the 8-bit code range (sec 3.2.6 gives 144-255 nine bits)
+// Every octet value. Thus a literal outside the 8-bit code range (sec 3.2.6 gives 144-255 nine bits)
 // is emitted at its own width.
 void test_round_trip_every_octet_value(void)
 {
@@ -175,7 +177,7 @@ void test_round_trip_every_octet_value(void)
 }
 
 // Highly repetitive input must actually shrink, which is the only evidence that the LZ77 matcher
-// finds back-references at all rather than emitting literals forever.
+// finds back-references at all and not emitting literals forever.
 void test_repetitive_input_shrinks(void)
 {
     uint8_t buf[512];
@@ -191,13 +193,13 @@ void test_repetitive_input_shrinks(void)
 void test_json_frame_shrinks(void)
 {
     const char *s = "{\"type\":\"telemetry\",\"temp\":21.5,\"hum\":48,\"temp\":21.5,\"hum\":48,\"temp\":21.5}";
-    size_t n = strlen(s);
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(round_trip((const uint8_t *)s, n) < n);
 }
 
 // Far more positions than the bounded chain walk visits, all sharing one three-octet prefix and
-// each followed by a distinct octet, so every candidate stops at the shortest match the format
-// allows and the walk exhausts its budget rather than exiting early.
+// each followed by a distinct octet. Thus every candidate stops at the shortest match the format
+// allows and the walk exhausts its budget and not exiting early.
 void test_hash_chain_exhaustion_round_trips(void)
 {
     uint8_t buf[480];
@@ -217,7 +219,7 @@ void test_hash_chain_exhaustion_round_trips(void)
 void test_match_past_the_window_is_not_used(void)
 {
     uint8_t buf[600];
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
     buf[0] = 'Q';
     buf[1] = 'R';
     buf[2] = 'S';
@@ -232,7 +234,7 @@ void test_match_past_the_window_is_not_used(void)
 void test_longest_match_round_trips(void)
 {
     uint8_t buf[600];
-    memset(buf, 'x', sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)('x'), .bytes = (sizeof(buf)));
     round_trip(buf, sizeof(buf));
 }
 
@@ -262,7 +264,7 @@ void test_random_input_round_trips(void)
     }
 }
 
-// A small alphabet makes matches everywhere, so the chain walk runs deep on every position.
+// A small alphabet makes matches everywhere. Thus the chain walk runs deep on every position.
 void test_low_entropy_input_round_trips(void)
 {
     uint8_t buf[512];
@@ -277,7 +279,7 @@ void test_low_entropy_input_round_trips(void)
     }
 }
 
-// Output that will not fit is reported rather than written past the caller's buffer.
+// Output that will not fit is reported and not written past the caller's buffer.
 void test_output_overflow_fails_closed(void)
 {
     uint8_t buf[256];

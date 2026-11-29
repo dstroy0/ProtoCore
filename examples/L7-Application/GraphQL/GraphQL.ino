@@ -20,12 +20,15 @@
  *
  * NOTE: enable it for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_GRAPHQL=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_GRAPHQL 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/iot/graphql/graphql.h"
 
@@ -35,42 +38,41 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 static bool resolver(const char *path, const protocore_gql_args *args, protocore_gql_value *out)
 {
-    if (!strcmp(path, "heap"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)))
     {
         out->type = protocore_gql_type::PROTOCORE_GQL_INT;
         out->i = ESP.getFreeHeap();
         return true;
     }
-    if (!strcmp(path, "uptime"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)))
     {
         out->type = protocore_gql_type::PROTOCORE_GQL_INT;
         out->i = millis() / 1000;
         return true;
     }
-    if (!strcmp(path, "net.rssi"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("net.rssi"), .ci = EMBED_FALSE)))
     {
         out->type = protocore_gql_type::PROTOCORE_GQL_INT;
         out->i = protocore_physical_rssi();
         return true;
     }
-    if (!strcmp(path, "net.ip"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("net.ip"), .ci = EMBED_FALSE)))
     {
         static char ip[20];
         uint32_t v4 = protocore_physical_egress_ipv4();
-        snprintf(ip, sizeof(ip), "%u.%u.%u.%u", (unsigned)(v4 & 0xFF), (unsigned)((v4 >> 8) & 0xFF),
-                 (unsigned)((v4 >> 16) & 0xFF), (unsigned)((v4 >> 24) & 0xFF));
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)(v4 & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((v4 >> 8) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((v4 >> 16) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((v4 >> 24) & 0xFF)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (size_t)(sizeof(ip)), .spec = spec, .vals = values, .nvals = 4u); }());
         out->type = protocore_gql_type::PROTOCORE_GQL_STR;
         out->s = ip;
         return true;
     }
-    if (!strcmp(path, "greet"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("greet"), .ci = EMBED_FALSE)))
     {
         GraphQLV.argument.values = args;
         GraphQLV.argument.name = "name";
         GraphQL.arg_str(protocore_graphql_span());
         const char *who = GraphQLV.ok ? GraphQLV.text : "?";
         static char b[64];
-        snprintf(b, sizeof(b), "hi %s", who);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hi ") - 1u), "hi "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(who))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         out->type = protocore_gql_type::PROTOCORE_GQL_STR;
         out->s = b;
         return true;

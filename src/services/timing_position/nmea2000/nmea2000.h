@@ -7,7 +7,7 @@
  *        J1939 over CAN.
  *
  * NMEA 2000 is J1939 at the transport layer (the same 29-bit priority / PGN / source /
- * destination identifier), so this codec reuses the J1939 id encode / decode
+ * destination identifier). Thus this codec reuses the J1939 id encode / decode
  * (`PROTOCORE_ENABLE_NMEA2000` force-enables `PROTOCORE_ENABLE_J1939`). What it adds is the
  * NMEA-specific **Fast Packet** transport: messages of 9..223 octets are split across CAN
  * frames using a per-frame control octet (sequence counter + frame counter) instead of the
@@ -205,7 +205,7 @@ typedef struct
 /** @brief Decoded Engine Parameters, Dynamic (PGN 127489): the full engine-monitoring picture. Each measured
  *  field clears its validity flag for a not-available raw; the two discrete-status words are raw bitfields. */
 typedef struct // NOSONAR(cpp:S1820): one decoded PGN is one logical message; the field count mirrors the
-               // protocol's signals, so splitting the struct would be artificial, not clearer
+               // protocol's signals. Thus splitting the struct would be artificial, not clearer
 {
     uint8_t instance; ///< engine instance
     embed_bool oil_pressure_valid;
@@ -300,7 +300,7 @@ embed_bool protocore_n2k_decode_cog_sog_rapid(const uint8_t *payload, size_t len
 embed_bool protocore_n2k_decode_engine_rapid(const uint8_t *payload, size_t len, N2kEngineRapid *out);
 
 /**
- * @brief Decode an Engine Parameters Dynamic (PGN 127489) payload into @p out. This is a Fast Packet PGN, so
+ * @brief Decode an Engine Parameters Dynamic (PGN 127489) payload into @p out. This is a Fast Packet PGN. Thus
  *        @p payload is the reassembled message body.
  * @return true iff @p len is at least 26 octets (the full engine-parameters record); false otherwise.
  */

@@ -4,7 +4,7 @@
 // On-device CCOUNT microbenchmark for the write-ahead log (services/storage/wal): the CRC-32 and the record
 // encode - the pure per-record CPU ops. The store append/checkpoint path is deliberately not benched
 // here: it is I/O-bound (its real cost is the flash/SD write, not CPU) and needs a large backing
-// device, so it is covered by the host bench (performance_benching/bench_datastore.cpp) over a RAM disk instead.
+// device. Thus it is covered by the host bench (performance_benching/bench_datastore.cpp) over a RAM disk instead.
 //
 // Build/flash:  idf.py -C test/performance_benching/wal -t upload --upload-port COM7
 #include "device_bench.h"

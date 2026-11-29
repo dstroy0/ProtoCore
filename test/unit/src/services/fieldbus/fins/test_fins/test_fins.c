@@ -11,7 +11,7 @@
 // expected octet below is placed from that table, and the address arithmetic is shown in-line.
 
 #include "services/fieldbus/fins/fins.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -30,7 +30,7 @@ void tearDown(void)
 static FinsHeader master_header(void)
 {
     FinsHeader h;
-    memset(&h, 0, sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
     h.icf = FINS_ICF_COMMAND;
     h.rsv = 0x00;
     h.gct = 0x02;
@@ -67,12 +67,15 @@ void test_published_header_constants(void)
 }
 
 // MEMORY AREA READ of 10 words from D100:
+//
+// ```
 //   header  80 00 02 00 01 00 00 02 00 00
 //   command 01 01                                       (MRC/SRC = 0101)
 //   params  82        memory-area code, DM word
 //           00 64     beginning word address, big-endian: D100 -> 100 -> 0x0064
 //           00        bit number, 0 for a word read
 //           00 0A     number of items, big-endian: 10 -> 0x000A
+// ```
 void test_memory_area_read_octets(void)
 {
     static const uint8_t WANT[18] = {
@@ -157,7 +160,7 @@ void test_operating_mode_commands(void)
 }
 
 // Every routing octet survives build then parse, in its own position. A header whose fields are
-// transposed still round-trips through a codec that swapped two of them, so each value here is
+// transposed still round-trips through a codec that swapped two of them. Thus each value here is
 // distinct.
 void test_header_round_trip(void)
 {
@@ -187,7 +190,7 @@ void test_header_round_trip(void)
     TEST_ASSERT_EQUAL_size_t(15u, n);
 
     FinsCommand c;
-    memset(&c, 0, sizeof(c));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (uint8_t)(0), .bytes = (sizeof(c)));
     FinsV.parse_command_args.buf = buf;
     FinsV.parse_command_args.len = n;
     FinsV.parse_command_args.out = &c;
@@ -211,7 +214,7 @@ void test_header_round_trip(void)
 
 // A response inserts a two-octet end code between the echoed command code and the data. MRES = 0
 // and SRES = 0 is the only normal completion; anything else is an error the caller must see
-// verbatim rather than folded into a single flag.
+// verbatim and not folded into a single flag.
 void test_response_end_code(void)
 {
     static const uint8_t OK[16] = {
@@ -221,7 +224,7 @@ void test_response_end_code(void)
         0x12, 0x34,                                                 // one DM word
     };
     FinsResponse r;
-    memset(&r, 0, sizeof(r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (uint8_t)(0), .bytes = (sizeof(r)));
     FinsV.parse_response_args.buf = OK;
     FinsV.parse_response_args.len = sizeof(OK);
     FinsV.parse_response_args.out = &r;
@@ -237,7 +240,7 @@ void test_response_end_code(void)
     TEST_ASSERT_EQUAL_HEX8(0x34u, r.data[1]);
 
     uint8_t err[14];
-    memcpy(err, OK, sizeof(err));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (err), .src = (OK), .bytes = (sizeof(err)));
     err[12] = 0x11;
     err[13] = 0x01; // a non-zero end code, surfaced as its two octets
     FinsV.parse_response_args.buf = err;
@@ -251,11 +254,11 @@ void test_response_end_code(void)
 }
 
 // A response is at least header + MRC + SRC + MRES + SRES = 14 octets, and a command at least
-// header + MRC + SRC = 12. One octet short of either is refused rather than read past.
+// header + MRC + SRC = 12. One octet short of either is refused and not read past.
 void test_parsers_refuse_short_frames(void)
 {
     uint8_t buf[32];
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
 
     FinsCommand c;
     FinsV.parse_command_args.buf = buf;
@@ -330,7 +333,7 @@ void test_builders_refuse_a_short_buffer(void)
     Fins.build_memory_area_read(fins_work);
     TEST_ASSERT_EQUAL_size_t(18u, FinsV.n);
 
-    // The prefix fits but the write data does not: still 0, not a headerless partial write.
+    // The prefix fits but the write data does not: the result is still 0, and no partial write without a header.
     FinsV.build_memory_area_write_args.buf = buf;
     FinsV.build_memory_area_write_args.cap = 21;
     FinsV.build_memory_area_write_args.h = &h;

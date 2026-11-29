@@ -15,15 +15,15 @@
 
 void dbench_run(void)
 {
-    // The bytes the module runs out of, taken once. Every entry below is called with it.
+    // The bytes of the module, taken once. Every entry below gets them.
     uint8_t *w = protocore_vl53l0x_span();
 
     for (;;)
     {
         DBENCH_BANNER("vl53l0x");
         volatile uint32_t sink = 0;
-        // The arguments are set outside the timed expression and the entry is called inside it, so
-        // what is timed is one call and not the staging that precedes it.
+        // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
+        // time of one call, and not of the work before it.
         Vl53l0xV.range_mm_args.hi = 0x03;
         Vl53l0xV.range_mm_args.lo = 0xE8;
         DBENCH_OP("Vl53l0x.range_mm", 200000, (Vl53l0x.range_mm(w), sink += Vl53l0xV.mm));

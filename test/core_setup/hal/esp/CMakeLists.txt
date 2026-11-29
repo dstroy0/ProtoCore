@@ -5,7 +5,7 @@
 # buses, and the platform facts the IDF reports - MAC, partitions, OTA, core dump, heap, TWAI.
 #
 # Entered only when ESP_PLATFORM is set, from hal/CMakeLists.txt. Every source here includes an
-# ESP-IDF header, so this directory is not a module that a host build gates off - it is one a host
+# ESP-IDF header. Thus this directory is not a module that a host build gates off - it is one a host
 # build has no compiler for.
 #
 # The accelerator files each take a FreeRTOS semaphore around the peripheral, because the peripheral
@@ -19,9 +19,9 @@ protocore_add_module(test/core_setup/hal/esp
     esp_crypto_hal.c
     esp_platform.c
     esp_sha_hal.c
-    esp_wifi_radio.c
+    esp_wifi_link.c
   DEPS
     crypto/asymmetric/bignum
-    network_drivers/physical/wifi_link
     mmgr
+    vendor/idemip
 )

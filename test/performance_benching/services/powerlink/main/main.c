@@ -5,15 +5,19 @@
 // building the four cyclic EPL messages - SoC / PReq / PRes via protocore_epl_soc/preq/pres (each a thin
 // wrapper over protocore_epl_build, which lays down [messageType][dest][source][payload...]) - and parsing a
 // received frame back into an EplFrame with protocore_epl_parse. All pure, zero heap, no stdlib: like
-// services/fieldbus/modbus this is a pure protocol codec, so every call here exercises the real production code
+// services/fieldbus/modbus this is a pure protocol codec. Thus every call here exercises the real production code
 // path. Deliberately out of scope: the raw-L2 (ethertype 0x88AB) transmit and the isochronous MN cycle
 // timing (the preempting-task model) - those are the transport/scheduling half, not the frame codec, and
-// this rig drives no network, so nothing hardware/socket-facing is touched or stubbed.
+// this rig drives no network. Thus nothing hardware/socket-facing is touched or stubbed.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/powerlink -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/powerlink/powerlink.h"
 

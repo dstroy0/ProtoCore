@@ -4,19 +4,25 @@
 
 ## What this example teaches
 
-**IKEv2** (RFC 7296) is the key-exchange protocol that negotiates **IPsec** security associations - the
-standards-track way to build a secure tunnel to a machine over an untrusted network, over UDP 500 / 4500. `services/ikev2` is **tier 1** of that stack: the pure wire codec. It builds and parses the
-28-octet IKE header and the payload chain (SA, KE, Nonce, IDi/IDr, AUTH, Notify, Delete, Traffic
-Selectors, and the SK encrypted envelope) into fixed caller buffers, with no heap.
+**IKEv2** (RFC 7296) is the key exchange protocol for the negotiation of **IPsec** security associations.
+It is the standard way to build a secure tunnel to a machine over a network that you do not trust, over
+UDP 500 / 4500.
 
-> **Scope.** This tier does the **framing only**. The Diffie-Hellman math, the SKEYSEED / SK\_\* key
-> derivation, the SK AEAD, and the IKE_SA_INIT -> IKE_AUTH state machine are later tiers (they reuse the
-> curve25519 / AES-GCM / HMAC the library already ships). So the KE public value and nonce in this
-> sketch are **placeholders** - it emits a structurally valid IKE_SA_INIT and can walk any IKEv2
-> message, but it does not complete a handshake.
+`services/security/ikev2` is **tier 1** of that stack: the pure wire codec. It builds and reads the
+28-octet IKE header and the payload chain, with no heap. The payloads are SA, KE, Nonce, IDi/IDr, AUTH,
+`Notify`, `Delete`, `Traffic Selectors` and the SK encrypted envelope. They go into a fixed buffer of the
+caller.
 
-An IKEv2 message is a fixed header then a forward-linked chain of payloads, each with a 4-byte generic
-header (next-payload + critical bit + length):
+**Scope.** This tier does **only the frame format**. It does not do the Diffie-Hellman math, the SKEYSEED /
+SK\_\* key derivation, the SK AEAD or the IKE_SA_INIT -> IKE_AUTH state machine. Those parts can use the
+curve25519 / AES-GCM / HMAC code of the library.
+
+Thus the KE public value and the nonce in this sketch are **values that only fill the place**. The sketch
+sends an IKE_SA_INIT with a valid structure, and can read each IKEv2 message. But it does not complete a
+handshake.
+
+An IKEv2 message is a fixed header, then a chain of payloads. Each payload points to the next, and has a
+4-byte generic header (next payload + critical bit + length):
 
 ```cpp
 IkeHeader h = { .next_payload = IkePayloadType::IKE_PL_SA, .version = PROTOCORE_IKE_VERSION, .exchange = IkeExchange::IKE_SA_INIT, ... };
@@ -32,15 +38,18 @@ IkePayloadIter it;  protocore_ike_payload_iter_init(&it, h.next_payload, buf + P
 IkePayload pl;  while (protocore_ike_payload_next(&it, &pl)) { /* pl.type, pl.body, pl.body_len */ }
 ```
 
-The sketch builds an IKE_SA_INIT, hexdumps it, and walks its own payload chain. If you set `GATEWAY_IP`
-it also fires the message at that gateway on UDP 500 and parses whatever comes back - a real gateway
-usually answers a well-formed but crypto-incomplete IKE_SA_INIT with an `INVALID_KE_PAYLOAD` or
-`COOKIE` **Notify**, which the codec parses and prints (proof the parser handles a real peer's framing).
+The sketch builds an IKE_SA_INIT, writes it in hexadecimal, and reads its own payload chain. If you set
+`GATEWAY_IP`, it also sends the message to that gateway on UDP 500, and reads the answer.
+
+A real gateway usually answers an IKE_SA_INIT with a correct form but no complete crypto. It sends an
+`INVALID_KE_PAYLOAD` or `COOKIE` **`Notify`**. The codec reads it and writes it. That proves that the parser
+reads the frames of a real peer correctly.
 
 ## Prerequisites
 
-Nothing is required for the build + self-parse output. To see a real reply, point `GATEWAY_IP` at an
-IKEv2 responder (e.g. a strongSwan / libreswan host, or a router's IPsec endpoint) reachable on UDP 500.
+The build, and the output of the parse of its own message, need nothing. To see a real reply, point
+`GATEWAY_IP` at an IKEv2 responder on UDP 500. That can be a `strongSwan` / `libreswan` host, or the IPsec
+endpoint of a router.
 
 ## Build and run
 
@@ -66,7 +75,8 @@ IP: 192.168.1.42
 
 ## Annotated source
 
-The complete sketch is [IKEv2.ino](IKEv2.ino). The codec itself is in
-[src/services/security/ikev2/ikev2/ikev2.h](../../../src/services/security/ikev2/ikev2/ikev2.h); the header, payload chain, and the
-SA -> proposal -> transform tree (including the key-length attribute) are verified against RFC 7296 +
-the IANA registry and cross-checked byte-for-byte against scapy's IKEv2 codec.
+The complete sketch is [`IKEv2.ino`](IKEv2.ino). The codec itself is in
+[`src/services/security/ikev2/ikev2/ikev2.h`](../../../src/services/security/ikev2/ikev2/ikev2.h). A check
+against RFC 7296 and the IANA registry verifies the header, the payload chain, and the SA -> proposal ->
+transform tree (with the key length attribute). A check against the IKEv2 codec of `scapy` gives the same
+bytes.

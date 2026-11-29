@@ -11,7 +11,7 @@
  * codec builds a sentence (adding the `$`, checksum, and CR/LF) and parses one (validating the
  * checksum and splitting the fields), with `cellul.to_float` / `cellul.to_long` field-value helpers.
  *
- * GPS / marine receivers are cheap UART breakouts, so on an ESP32 this is a plain
+ * GPS / marine receivers are cheap UART breakouts. Thus on an ESP32 this is a plain
  * `HardwareSerial` link (commonly 4800 or 9600 baud); the UART is the application's. Pure
  * codec, host-tested. Bridge position / wind / depth data onto Wi-Fi.
  *
@@ -64,7 +64,7 @@ embed_bool protocore_nmea0183_field_int(const Nmea0183 *m, uint8_t idx, long *ou
 //
 // These lift a parsed sentence (protocore_nmea0183_parse) into a position struct: the ddmm.mmmm coordinates
 // become signed decimal degrees (hemisphere-adjusted), and the hhmmss.ss / ddmmyy fields split into their
-// components. Coordinates are read through the float field helper, so their precision is float's (~1 m).
+// components. Coordinates are read through the float field helper. Thus their precision is float's (~1 m).
 
 /** @brief Decoded GGA (fix data). */
 typedef struct
@@ -136,7 +136,7 @@ typedef struct
 embed_bool protocore_nmea0183_parse_gsv(const Nmea0183 *m, protocore_nmea_gsv *out);
 
 /** @brief Decoded ZDA (UTC time + calendar date + local zone offset). Unlike RMC this carries the full
- *  4-digit year, so it is the sentence to read for wall-clock time sync. */
+ *  4-digit year. Thus it is the sentence to read for wall-clock time sync. */
 typedef struct
 {
     uint8_t hour;   ///< UTC time
@@ -223,7 +223,7 @@ typedef struct
 embed_bool protocore_nmea0183_parse_dpt(const Nmea0183 *m, protocore_nmea_dpt *out);
 
 /** @brief Decoded HDG (magnetic heading + deviation + variation): the compass sentence. The deviation and
- *  variation are signed with East positive / West negative, so true heading = heading + deviation + variation. */
+ *  variation are signed with East positive / West negative. Thus true heading = heading + deviation + variation. */
 typedef struct
 {
     float heading_deg;   ///< magnetic sensor heading (degrees)

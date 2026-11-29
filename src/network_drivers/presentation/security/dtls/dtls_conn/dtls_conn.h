@@ -49,27 +49,26 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief Largest inbound handshake message body reassembled (ClientHello / client Finished). */
 #define PROTOCORE_DTLS_CONN_REASM_CAP 1024
 
 /** @brief Largest single outbound handshake message (Certificate-dominated; one record per message
- *         in this phase, so the certificate plus framing must fit one record). */
+ *         in this phase. Thus the certificate plus framing must fit one record). */
 #define PROTOCORE_DTLS_CONN_MSG_CAP 1024
 
 /** @brief Largest serialized peer address the HelloRetryRequest cookie binds (IPv6 16 + port 2). */
 #define PROTOCORE_DTLS_PEER_ADDR_MAX 18
 
 /** @brief Length of the connection id the server chooses for itself (RFC 9146 / RFC 9147 §9): the id the
- *         client must place in every record it sends, so the server can route by it across an address
+ *         client must place in every record it sends. Thus the server can route by it across an address
  *         change. 4 bytes is ample per-connection entropy; must be <= @ref PROTOCORE_DTLS_CID_MAX. */
 #define PROTOCORE_DTLS_CONN_LOCAL_CID_LEN 4
 
 /** @brief Most handshake fragments in one outbound flight. A message longer than the connection's
- *         PMTU becomes several, so this is a fragment count, not a message count (§4.3, §5.5). */
+ *         PMTU becomes several. Thus this is a fragment count, not a message count (§4.3, §5.5). */
 #define PROTOCORE_DTLS_FLIGHT_MSGS 16
 
 /** @brief Most a record adds around a handshake fragment: the unified header carrying a connection
@@ -77,7 +76,7 @@ EMBED_BEGIN_DECLS
  *         so this bounds both. */
 #define PROTOCORE_DTLS_REC_OVERHEAD_MAX (1 + PROTOCORE_DTLS_CID_MAX + 2 + 2 + PROTOCORE_DTLS_TAG_LEN)
 
-/** @brief Buffer for the current flight's DTLS handshake fragments, so it can be retransmitted with
+/** @brief Buffer for the current flight's DTLS handshake fragments. Thus it can be retransmitted with
  *         fresh record sequence numbers. Sized for the Certificate-dominated server flight. */
 #define PROTOCORE_DTLS_FLIGHT_CAP (PROTOCORE_DTLS_CONN_MSG_CAP + 512)
 
@@ -133,7 +132,7 @@ typedef struct
     Tls13KeySchedule ks;                         ///< TLS 1.3 key schedule, over @ref ks_store
     uint8_t ks_store[PROTOCORE_TLS13_KS_BORROW]; ///< the schedule's terms and its HKDF's bytes
     // The transcript hash and the one-off hashes taken beside it work out of these. Live and die with
-    // this connection, so no hash on the handshake path touches a pool.
+    // this connection. Thus no hash on the handshake path touches a pool.
     uint8_t hash_work[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
     uint8_t hash_work2[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
     uint8_t sign_work[PROTOCORE_SHA512_BORROW];     ///< the CertificateVerify signature's SHA-512
@@ -340,9 +339,8 @@ typedef struct
  * @var DtlsConnNs::seal_app
  *                            seal application data into one record
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -382,8 +380,8 @@ typedef struct
     void (*const seal_app)(const uint8_t *work);
 } DtlsConnNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in DtlsServerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in DtlsServerV, or a region of the borrow at a fixed offset.
 void protocore_dtls_server_init(const uint8_t *work);
 void protocore_dtls_server_process(uint8_t *work);
 void protocore_dtls_server_timeout_ms(const uint8_t *work);
@@ -396,10 +394,10 @@ void protocore_dtls_server_local_cid(const uint8_t *work);
 void protocore_dtls_server_open_app(const uint8_t *work);
 void protocore_dtls_server_seal_app(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `DtlsServer.init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `DtlsServer.init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const DtlsConnNs DtlsServer __attribute__((unused)) = {
     .init = protocore_dtls_server_init,
     .process = protocore_dtls_server_process,

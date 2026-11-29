@@ -68,7 +68,7 @@ typedef struct
  * the same handle. No slot member: one call runs at a time and names no session.
  *
  * No storage member: the builders write the caller's region, and the URI and content a trigger
- * builds live on that call's own frame, so nothing survives a call.
+ * builds live on that call's own frame. Thus nothing survives a call.
  *
  * @var WebhookVars::request
  *                            the target URI a POST names and the content it carries
@@ -112,17 +112,17 @@ typedef struct
     void (*const ifttt_trigger)(const uint8_t *work);
 } WebhookNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in WebhookV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in WebhookV, or a region of the borrow at a fixed offset.
 void protocore_webhook_ifttt_url(const uint8_t *work);
 void protocore_webhook_ifttt_payload(const uint8_t *work);
 void protocore_webhook_post(const uint8_t *work);
 void protocore_webhook_ifttt_trigger(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Webhook.ifttt_url(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Webhook.ifttt_url(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const WebhookNs Webhook __attribute__((unused)) = {
     .ifttt_url = protocore_webhook_ifttt_url,
     .ifttt_payload = protocore_webhook_ifttt_payload,

@@ -14,7 +14,7 @@
 // reordering the octets must change it.
 
 #include "shared/crc/crc.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -87,7 +87,7 @@ void test_catalogue_check_values(void)
 }
 
 // Reflected and unreflected variants of one polynomial must NOT agree - proof the reflect flags are
-// actually wired through rather than ignored.
+// actually wired through and not ignored.
 void test_reflection_flags_actually_apply(void)
 {
     TEST_ASSERT_NOT_EQUAL(check_of(&PROTOCORE_CRC16_XMODEM), check_of(&PROTOCORE_CRC16_KERMIT));
@@ -121,7 +121,7 @@ void test_streaming_matches_the_one_shot(void)
 }
 
 // An intermediate register is not a finished CRC: the output reflection and the final XOR belong to
-// final, so folding every octet and reading the register without it must differ.
+// final. Thus folding every octet and reading the register without it must differ.
 void test_the_intermediate_register_is_not_the_crc(void)
 {
     const protocore_crc_params *p = &PROTOCORE_CRC32_ISO_HDLC;
@@ -135,7 +135,7 @@ void test_single_bit_flip_changes_the_crc(void)
 {
     const protocore_crc_params *p = &PROTOCORE_CRC16_MODBUS;
     uint8_t buf[9];
-    memcpy(buf, CHECK_INPUT, sizeof(buf));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (CHECK_INPUT), .bytes = (sizeof(buf)));
     const uint32_t base = compute(p, buf, sizeof(buf));
 
     for (size_t byte = 0; byte < sizeof(buf); byte++)
@@ -161,7 +161,7 @@ void test_order_sensitivity(void)
 // Leading zero octets must change the result, or length-extension mistakes go undetected.
 void test_leading_zeros_are_significant(void)
 {
-    const protocore_crc_params *p = &PROTOCORE_CRC16_MODBUS; // non-zero init, so zeros do fold in
+    const protocore_crc_params *p = &PROTOCORE_CRC16_MODBUS; // non-zero init. Thus zeros do fold in
     const uint8_t one[1] = {0x00};
     const uint8_t two[2] = {0x00, 0x00};
     TEST_ASSERT_NOT_EQUAL(compute(p, one, 1), compute(p, two, 2));
@@ -201,7 +201,7 @@ void test_out_of_range_width_is_clamped(void)
 // ARE the reference implementations, and they are interop-proven against real peers - so the engine
 // replacing them has to agree with them octet for octet, not merely reproduce a catalogue check
 // value. Each loop below is transcribed verbatim from the service that owned it (this env compiles
-// no service sources, so they cannot simply be linked).
+// no service sources. Thus they cannot simply be linked).
 //
 // Do NOT "simplify" them to call the engine, or this test starts comparing the engine against
 // itself and proves nothing.
@@ -328,8 +328,8 @@ static uint8_t ref_sensirion(const uint8_t *d, size_t n)
 
 void test_engine_matches_the_hand_rolled_implementations(void)
 {
-    // A spread of lengths, including the empty and single-octet degenerate cases, over a buffer with
-    // both high-bit-set and zero octets so a sign or shift mistake cannot hide.
+    // A spread of lengths, including the empty and single-octet degenerate cases, over a buffer with both high-bit-set
+    // and zero octets. Thus a sign or shift mistake cannot hide.
     uint8_t buf[64];
     for (size_t i = 0; i < sizeof(buf); i++)
     {

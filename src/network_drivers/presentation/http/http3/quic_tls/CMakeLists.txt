@@ -13,5 +13,5 @@ protocore_add_module(network_drivers/presentation/http/http3/quic_tls
     crypto/ct_eq
     crypto/pqc/mlkem
     mmgr
-    network_drivers/presentation/http/http3/tls13_msg
+    network_drivers/tls/tls13_msg
 )

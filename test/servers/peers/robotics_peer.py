@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """OPC UA for Robotics (OPC 40010-1) interop with asyncua (an independent OPC UA stack).
 
-The *device is the server*: it exposes the MotionDeviceSystem model (services/machine_tool/robotics). This peer
-connects and browses the full tree by BrowseName - taken from the Browse ReferenceDescriptions, the way
-a real client discovers a model whose namespace URI is not yet in the NamespaceArray - and reads live
-Values, asserting the OPC 40010-1 structure and that the axes track the moving robot. Each poll is a
-short connect/browse/read/disconnect (real client polling; stays inside the base server's secure-channel
-token window).
+The *device is the server*: it exposes the MotionDeviceSystem model (services/machine_tool/robotics). This peer connects
+and browses the full tree by BrowseName, which it takes from the Browse ReferenceDescriptions. A real client finds a
+model in the same way when its namespace URI is not yet in the NamespaceArray.
+
+The peer reads live Values. It asserts the OPC 40010-1 structure, and that the axes follow the robot as it moves. Each
+poll is a short connect, browse, read and disconnect, as a real client polls. Thus each poll stays inside the token
+window of the secure channel of the base server.
 """
 
 from __future__ import annotations

@@ -11,7 +11,7 @@
 // every switch on the segment drops.
 
 #include "services/fieldbus/rawl2/rawl2.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -119,7 +119,7 @@ void test_8021q_tag_layout(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, f.payload, sizeof(PAYLOAD));
 }
 
-// The PCP is three bits and the VID twelve, so each field's extremes must survive and neither may
+// The PCP is three bits and the VID twelve. Thus each field's extremes must survive and neither may
 // bleed into the other.
 void test_vlan_tci_field_widths(void)
 {
@@ -240,7 +240,7 @@ void test_tagged_and_untagged_stay_distinct(void)
         TEST_ASSERT_EQUAL_HEX16(TYPES[i], a.ethertype);
         TEST_ASSERT_EQUAL_HEX16(TYPES[i], b.ethertype);
         TEST_ASSERT_EQUAL_UINT(a.payload_len, b.payload_len);
-        TEST_ASSERT_EQUAL_INT(0, memcmp(a.payload, b.payload, a.payload_len));
+        TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a.payload), .other = (b.payload), .bytes = (a.payload_len))));
     }
 }
 
@@ -262,7 +262,7 @@ void test_fcs_published_check_value(void)
 
     // a single flipped bit anywhere changes the FCS, which is the whole point of carrying one
     uint8_t flipped[9];
-    memcpy(flipped, CHECK, sizeof(CHECK));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (flipped), .src = (CHECK), .bytes = (sizeof(CHECK)));
     flipped[4] ^= 0x01;
     Rawl2V.fcs_args.bytes = flipped;
     Rawl2V.fcs_args.len = sizeof(flipped);
@@ -342,7 +342,7 @@ void test_parse_refuses_a_short_frame(void)
 }
 
 // A builder given less room than the frame needs writes nothing, and a null address or a nonzero
-// payload length with a null pointer is refused rather than dereferenced.
+// payload length with a null pointer is refused and not dereferenced.
 void test_build_refuses_bad_arguments(void)
 {
     static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};

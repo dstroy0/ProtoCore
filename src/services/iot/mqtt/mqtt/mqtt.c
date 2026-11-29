@@ -6,10 +6,10 @@
  * @brief The MQTT Client: the Control Packet codec (OASIS MQTT Version 3.1.1 sec 2, sec 3) and the
  *        one Network Connection it runs over (sec 4.2).
  *
- * The codec half holds nothing and works in the caller's buffers. The transport half owns one
- * Network Connection: the outbound TCP client under it, the shared persistent client TLS session for
- * `mqtts://`, the receive reassembly, the wire buffer, and the QoS 1 and QoS 2 in-flight window. All
- * of it static; no heap.
+ * The codec half holds nothing, and works in the buffers of the caller. The transport half owns one Network Connection.
+ * That is the outbound TCP client under it, the receive reassembly, and the wire buffer. It is also the QoS 1 and QoS 2
+ * window of messages that wait for an acknowledgment. All of it is static, with no heap. The connect refuses
+ * `mqtts://`, because the library has no TLS engine for the client side.
  */
 
 #include "services/iot/mqtt/mqtt/mqtt.h"
@@ -17,13 +17,14 @@
 
 #if PROTOCORE_ENABLE_MQTT
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the bounded field lengths
-#include "memoria_operor/memoria_operor.h" // memor.cpy / memor.chr / memor.move_down / memor.set: the spans a packet is built from
-#include "shared/utf8/utf8.h"              // Utf8.valid: a Topic Name is a UTF-8 encoded string (sec 1.5.3)
+#include "cellularum_laboro/cellularum_laboro.h" // The bounded field lengths (cellul.len).
+#include "memoria_operor/memoria_operor.h"       // The spans of each packet build: memor.cpy / chr / move_down / set.
+#include "shared/utf8/utf8.h"                    // Utf8.valid: a Topic Name is a UTF-8 encoded string (sec 1.5.3)
 
 EMBED_BEGIN_DECLS
 
 #if PROTOCORE_HAS_NET_STACK
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/transport/tcp/client/client.h" // TcpClient: the outbound transport (L4)
 #include "server/clock/clock.h"                          // protocore_millis: the link timer and Keep Alive
 #include "server/core/worker/worker.h"                   // secure.persist_span: this module's storage
@@ -37,9 +38,9 @@ EMBED_BEGIN_DECLS
 // Literals
 // ---------------------------------------------------------------------------
 
-#define MQ_REMLEN_BITS 7       // data bits per Remaining Length octet (sec 2.2.3)
-#define MQ_REMLEN_DATA 0x7F    // those bits as a mask
-#define MQ_REMLEN_MORE 0x80    // the continuation bit of one Remaining Length octet
+#define MQ_REMLEN_BITS 7       // Data bits per `Remaining Length` octet (sec 2.2.3).
+#define MQ_REMLEN_DATA 0x7F    // Those bits as a mask.
+#define MQ_REMLEN_MORE 0x80    // The continuation bit of one `Remaining Length` octet.
 #define MQ_REMLEN_OCTETS_MAX 4 // the field is at most four octets (sec 2.2.3)
 
 #define MQ_TYPE_SHIFT 4    // the Control Packet type sits in byte 1 bits 7-4 (sec 2.2.1)
@@ -65,8 +66,8 @@ EMBED_BEGIN_DECLS
 
 #define MQ_CONNACK_SESSION_PRESENT 0x01 // Session Present, byte 1 bit 0 (sec 3.2.2.2)
 
-#define MQ_ACK_REMAINING_LENGTH 2 // PUBACK / PUBREC / PUBREL / PUBCOMP carry a Packet Identifier only
-#define MQ_ACK_PACKET_LEN 4       // and so are four octets whole (sec 3.4 - sec 3.7)
+#define MQ_ACK_REMAINING_LENGTH 2 // PUBACK / PUBREC / PUBREL / PUBCOMP carry only a Packet Identifier.
+#define MQ_ACK_PACKET_LEN 4       // Thus they are four octets in all (sec 3.4 - sec 3.7).
 #define MQ_EMPTY_PACKET_LEN 2     // PINGREQ and DISCONNECT have no variable header (sec 3.12, sec 3.14)
 
 #define MQ_FIELD_PREFIX 2 // every UTF-8 encoded string and binary field is length prefixed (sec 1.5.3)
@@ -82,13 +83,13 @@ static const mmgr_field MQ_LOG_CONNACK[] = {
 
 /** @brief Where an outbound QoS 1 or QoS 2 exchange has got to (MQTT 3.1.1 sec 4.3.2, sec 4.3.3). */
 EMBED_ENUM_BYTE(MqttInflightState,
-                MQTT_INFLIGHT_FREE = 0, ///< the slot holds no exchange
-                MQTT_INFLIGHT_ACK,      ///< sent, awaiting PUBACK (QoS 1) or PUBREC (QoS 2)
-                MQTT_INFLIGHT_COMP,     ///< PUBREC seen, awaiting PUBCOMP (QoS 2)
+                MQTT_INFLIGHT_FREE = 0, ///< the entry has no exchange
+                MQTT_INFLIGHT_ACK,      ///< sent; waits for PUBACK (QoS 1) or PUBREC (QoS 2)
+                MQTT_INFLIGHT_COMP,     ///< PUBREC seen; waits for PUBCOMP (QoS 2)
 );
 
-// One outbound QoS 1 or QoS 2 exchange. The PUBLISH stays in tx - a re-delivery rewinds the worker
-// to the start of it - so this records what identifies and times the exchange, not the octets.
+// One outbound QoS 1 or QoS 2 exchange. The PUBLISH stays in tx, and a new delivery moves the worker back to its start.
+// Thus this records the identity and the times of the exchange, and not the octets.
 typedef struct
 {
     uint16_t packet_id; ///< the Packet Identifier the exchange runs under (sec 2.3.1)
@@ -97,10 +98,11 @@ typedef struct
     size_t len; ///< the framed PUBLISH length, bounded by PROTOCORE_MQTT_BUF_SIZE
 } MqttInflight;
 
-/** @brief How far the Network Connection has come up. Anything but IDLE means a connect is in flight. */
+/** @brief The stage of the Network Connection. A value other than IDLE means that a connect is in flight. */
 EMBED_ENUM_BYTE(MqttLinkState,
                 MQTT_LINK_IDLE = 0, ///< no connect in flight
-                MQTT_LINK_TCP,      ///< the transport slot is coming up
+                MQTT_LINK_DIAL,     ///< the name of the Server resolves; each step asks the dial again
+                MQTT_LINK_TCP,      ///< the transport connection starts
                 MQTT_LINK_TLS,      ///< the TLS handshake advances one flight per step
                 MQTT_LINK_CONNACK,  ///< CONNECT is on the wire, its CONNACK has not arrived (sec 3.2)
 );
@@ -108,48 +110,49 @@ EMBED_ENUM_BYTE(MqttLinkState,
 /**
  * @brief The Client's compile-time storage: the one Network Connection and everything it holds.
  *
- * All of it static, so a session costs no heap. The receive and wire buffers are one borrow from the
- * secure pool's persistent end, split at a stated offset - reclaiming per packet would wipe them each
- * time, and mark/release is a bump discipline whose release here would reclaim another module's
- * borrow.
+ * All of it is static. Thus a session costs no heap. The receive and wire buffers are one borrow from the persistent
+ * end of the secure pool, split at a stated offset. A reclaim for each packet wipes them each time. Mark/release is a
+ * bump discipline, and a release here reclaims the borrow of another module.
  */
 struct MqttStorage
 {
-    int cid;           ///< the outbound transport slot, or < 0 when none is held
+    int cid;           ///< the outbound transport connection, or < 0 when there is none
     embed_bool closed; ///< the peer closed or errored, as the pump saw it
 
-    MqttLinkState link;      ///< how far the Network Connection has come up
+    MqttLinkState link;      ///< the stage of the Network Connection
     uint32_t timer;          ///< when the connect started
-    uint32_t link_budget_ms; ///< what the whole connect is given
+    uint32_t link_budget_ms; ///< the arguments of the whole connect
+    const char *host;        ///< the name of the Server that the dial resolves
+    uint16_t port;           ///< the port of the Server
 
     uint8_t *rx;         ///< receive reassembly, and the scratch a build assembles a body in
     size_t rx_len;       ///< octets currently in rx
     uint8_t *tx;         ///< the wire buffer holding one framed Control Packet
     size_t tx_len;       ///< octets of the framed packet
     size_t tx_off;       ///< octets already put on the wire
-    embed_bool tx_ready; ///< a packet is framed and waiting for a worker
+    embed_bool tx_ready; ///< a framed packet waits for a worker
 
     embed_bool use_tls;    ///< the Network Connection runs over TLS
     embed_bool session_up; ///< the Server accepted the CONNECT (sec 3.2.2.3)
     int connack_code;      ///< the Connect Return code the CONNACK carried, -1 until it arrives
 
     uint16_t keep_alive;     ///< the Keep Alive the CONNECT stated (sec 3.1.2.10)
-    uint32_t last_tx_ms;     ///< when the last Control Packet finished going out
-    embed_bool ping_pending; ///< a PINGREQ is awaiting its PINGRESP (sec 3.12, sec 3.13)
+    uint32_t last_tx_ms;     ///< when the last Control Packet finished its send
+    embed_bool ping_pending; ///< a PINGREQ waits for its PINGRESP (sec 3.12, sec 3.13)
     uint32_t ping_sent_ms;   ///< when that PINGREQ went out
     uint16_t next_packet_id; ///< the next Packet Identifier to hand out (sec 2.3.1)
 
     MqttMessageCb on_message;                            ///< where an inbound Application Message goes
     char topic[PROTOCORE_MQTT_MAX_TOPIC];                ///< the Topic Name a parse copies out of an inbound PUBLISH
     MqttInflight inflight[PROTOCORE_MQTT_MAX_INFLIGHT];  ///< the outbound QoS 1 and QoS 2 window
-    uint16_t rx_packet_id[PROTOCORE_MQTT_RX_QOS2_SLOTS]; ///< inbound QoS 2 ids held from PUBREC to PUBCOMP
+    uint16_t rx_packet_id[PROTOCORE_MQTT_RX_QOS2_SLOTS]; ///< inbound QoS 2 ids, kept from PUBREC to PUBCOMP
 };
 
 #endif // PROTOCORE_HAS_NET_STACK
 
 #if PROTOCORE_HAS_NET_STACK
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define MQTT_OFF_CTX 0u
 static_assert(MQTT_OFF_CTX + sizeof(struct MqttStorage) <= PROTOCORE_MQTT_BORROW,
@@ -172,12 +175,20 @@ typedef struct
 } MqttOwnCtx;
 static MqttOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(mqtt_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MQTT_BORROW));
+LocusCarcerum(mqtt_span_site, MMGR_MAXIMUM_SECURITY(mqtt_span_cells));
+
+// The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(mqtt_text_cells, PROTOCORE_CELLBLOCK_BYTES(2u * PROTOCORE_MQTT_BUF_SIZE));
+LocusCarcerum(mqtt_text_site, MMGR_MAXIMUM_SECURITY(mqtt_text_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_mqtt_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_MQTT_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&mqtt_span_site.mqtt_span_cells, PROTOCORE_MQTT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         MQTT_CTX(s_own.span)->cid = -1;
         MQTT_CTX(s_own.span)->next_packet_id = 1;
@@ -187,7 +198,7 @@ uint8_t *protocore_mqtt_span(void)
 #endif // PROTOCORE_HAS_NET_STACK
 
 // ---------------------------------------------------------------------------
-// Codec: the octet moves every build and parse is made of (pure, host-testable)
+// Codec: the octet moves of every build and parse (pure, host-testable)
 // ---------------------------------------------------------------------------
 
 // Write v as the two-octet big-endian integer the wire uses (sec 1.5.2).
@@ -221,9 +232,8 @@ static inline size_t put_str(uint8_t *p, const char *s)
                      s ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = PROTOCORE_MQTT_BUF_SIZE) : 0);
 }
 
-// Encode len as a Remaining Length field of 1 to 4 octets, seven data bits and a continuation bit
-// each, least significant first. Returns the octets written, 0 above the four-octet maximum
-// (sec 2.2.3).
+// Encode len as a `Remaining Length` field of 1 to 4 octets. Each octet has seven data bits and a continuation bit,
+// least significant first. Returns the octets written, and 0 above the four-octet maximum (sec 2.2.3).
 static size_t encode_remlen(uint8_t *out, uint32_t len)
 {
     if (len > PROTOCORE_MQTT_REMAINING_LENGTH_MAX)
@@ -244,8 +254,8 @@ static size_t encode_remlen(uint8_t *out, uint32_t len)
     return n;
 }
 
-// Decode a Remaining Length field, reporting the value and the octets it took. False when the field
-// is not all present or a fifth continuation octet follows (sec 2.2.3).
+// Decode a `Remaining Length` field. Report the value, and the octets that it took. False when the field is not all
+// present, or a fifth continuation octet follows (sec 2.2.3).
 static embed_bool decode_remlen(const uint8_t *buf, size_t avail, uint32_t *value, size_t *used)
 {
     uint32_t v = 0;
@@ -269,8 +279,8 @@ static embed_bool decode_remlen(const uint8_t *buf, size_t avail, uint32_t *valu
     return EMBED_FALSE;
 }
 
-// Compose byte 1, the Remaining Length over blen, and the body already assembled elsewhere. Returns
-// the whole Control Packet length, 0 when it does not fit cap (sec 2.2).
+// Compose byte 1, the `Remaining Length` field over blen, and the body that another step already assembled. Returns the
+// whole Control Packet length, and 0 when it does not fit cap (sec 2.2).
 static size_t compose(uint8_t *out, size_t cap, uint8_t byte1, const uint8_t *body, size_t blen)
 {
     uint8_t rl[MQ_REMLEN_OCTETS_MAX];
@@ -337,8 +347,8 @@ void protocore_mqtt_decode_remaining_length(const uint8_t *work)
     MqttV.ok = EMBED_TRUE;
 }
 
-// CONNECT: Protocol Name, Protocol Level, Connect Flags, Keep Alive, then the payload's Client
-// Identifier, Will Topic, Will Message, User Name and Password, in that order (sec 3.1).
+// CONNECT: Protocol Name, Protocol Level, Connect Flags, and Keep Alive. Then the payload has Client Identifier, Will
+// Topic, Will Message, User Name and Password, in that order (sec 3.1).
 void protocore_mqtt_build_connect(const uint8_t *work)
 {
     (void)work;
@@ -380,8 +390,7 @@ void protocore_mqtt_build_connect(const uint8_t *work)
     put_u16(body + n, MqttV.session.keep_alive);
     n += MQ_FIELD_PREFIX;
 
-    // Every payload field the flags called for, measured against the body scratch before any of it
-    // is written.
+    // Every payload field that the flags call for, measured against the body scratch before the first write.
     size_t need = MQ_FIELD_PREFIX + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = MqttV.session.client_id,
                                                .cap = PROTOCORE_MQTT_BUF_SIZE);
     if (MqttV.will.topic)
@@ -437,7 +446,7 @@ void protocore_mqtt_build_publish(const uint8_t *work)
         return;
     }
     // MQTT-3.3.2-2: the Topic Name in a PUBLISH MUST NOT contain wildcard characters. A subscribe
-    // Topic Filter may, so this is publish-only.
+    // Topic Filter may. Thus this is publish-only.
     for (const char *t = topic; *t; t++)
     {
         if (*t == '+' || *t == '#')
@@ -531,7 +540,7 @@ void protocore_mqtt_build_unsubscribe(const uint8_t *work)
     MqttV.ok = MqttV.n != 0;
 }
 
-// PUBACK, PUBREC, PUBREL or PUBCOMP: a Packet Identifier and nothing else (sec 3.4 - sec 3.7).
+// PUBACK, PUBREC, PUBREL or PUBCOMP: only a Packet Identifier (sec 3.4 - sec 3.7).
 void protocore_mqtt_build_ack(const uint8_t *work)
 {
     (void)work;
@@ -579,7 +588,7 @@ void protocore_mqtt_build_disconnect(const uint8_t *work)
     MqttV.ok = EMBED_TRUE;
 }
 
-// The fixed header: the type and flags of byte 1, then the Remaining Length behind it (sec 2.2).
+// The fixed header: the type and flags of byte 1, then the `Remaining Length` field after it (sec 2.2).
 void protocore_mqtt_parse_fixed_header(const uint8_t *work)
 {
     (void)work;
@@ -602,8 +611,8 @@ void protocore_mqtt_parse_fixed_header(const uint8_t *work)
     MqttV.ok = EMBED_TRUE;
 }
 
-// A PUBLISH variable header and payload: the Topic Name, the Packet Identifier when QoS is above 0,
-// and the Payload that fills what the Remaining Length leaves (sec 3.3).
+// A PUBLISH variable header and payload. That is the Topic Name, and the Packet Identifier when QoS is above 0. Then
+// the Payload fills the rest of the `Remaining Length` field (sec 3.3).
 void protocore_mqtt_parse_publish(const uint8_t *work)
 {
     (void)work;
@@ -624,8 +633,8 @@ void protocore_mqtt_parse_publish(const uint8_t *work)
     {
         return; // the Topic Name and its NUL must fit
     }
-    // sec 1.5.3: a UTF-8 encoded string must be well-formed (MQTT-1.5.3-1) and must not encode
-    // U+0000 (MQTT-1.5.3-2).
+    // sec 1.5.3: a UTF-8 encoded string must have a correct form (MQTT-1.5.3-1), and must not encode U+0000
+    // (MQTT-1.5.3-2).
     Utf8V.args.s = buf + off;
     Utf8V.args.n = tlen;
     Utf8.valid(work);
@@ -711,7 +720,7 @@ void protocore_mqtt_parse_suback(const uint8_t *work)
 // ---------------------------------------------------------------------------
 #if PROTOCORE_HAS_NET_STACK
 
-// The next Packet Identifier, skipping 0 because a real one is never 0 (sec 2.3.1).
+// The next Packet Identifier. Skip 0, because a real one is never 0 (sec 2.3.1).
 static uint16_t next_packet_id(uint8_t *work)
 {
     uint16_t p = MQTT_CTX(work)->next_packet_id++;
@@ -732,19 +741,19 @@ static void bind_codec_buffers(uint8_t *work)
     MqttV.buf.body_cap = PROTOCORE_MQTT_BUF_SIZE;
 }
 
-// Take this module's storage on first use and hold it: one borrow from the secure pool's persistent
-// end - the end no mark walks - reused for every packet. One borrow and not two, because each
-// carries a block header rounded up to the arena alignment. The region is split at a stated offset,
-// rx first and tx behind it.
+// Take the storage of this module on first use, and keep it. It is one borrow from the persistent end of the secure
+// pool, where no mark walks, and every packet uses it. One borrow, and not two, because each borrow carries a block
+// header rounded up to the arena alignment. The code splits the region at a stated offset, rx first and tx after it.
 static embed_bool mem_bind(uint8_t *work)
 {
     if (MQTT_CTX(work)->rx != NULL)
     {
         return EMBED_TRUE;
     }
-    mmgr_span region =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(2u * PROTOCORE_MQTT_BUF_SIZE),
-                   .cap = 2u * PROTOCORE_MQTT_BUF_SIZE);
+    mmgr_span region = EMBED_CALL(
+        spat.from, SpatiumCfg,
+        .buf = (uint8_t *)protocore_secure_persist_from(&mqtt_text_site.mqtt_text_cells, 2u * PROTOCORE_MQTT_BUF_SIZE),
+        .cap = 2u * PROTOCORE_MQTT_BUF_SIZE);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = region))
     {
         return EMBED_FALSE;
@@ -764,9 +773,9 @@ static embed_bool tx_plain(uint8_t *work, const uint8_t *data, size_t len)
     return TcpClientV.ok;
 }
 
-// Append what the transport holds to the reassembly buffer. One read: the transport already knows
-// how much it has and the worker is calling across passes, so a loop here would only ask a socket
-// that has nothing. A full buffer stops draining, which is the backpressure the peer sees.
+// Append the bytes of the transport to the reassembly buffer. One read, because the transport already knows its count,
+// and the worker calls across passes. Thus a loop here only asks a socket that has nothing. A full buffer stops the
+// drain, and the peer sees that as backpressure.
 static void fill_plain(uint8_t *work)
 {
     size_t room = PROTOCORE_MQTT_BUF_SIZE - MQTT_CTX(work)->rx_len;
@@ -792,8 +801,8 @@ static void fill_plain(uint8_t *work)
     MQTT_CTX(work)->rx_len += n;
 }
 
-// Raise the flag over the Control Packet the codec just framed into tx. A packet offered while one
-// is still going out is refused rather than overwriting it. This layer never reaches the wire.
+// Raise the flag over the Control Packet that the codec just framed into tx. While a packet still goes out, the call
+// refuses a new one, and does not overwrite it. This layer never gets to the wire.
 static embed_bool tx_arm(uint8_t *work, size_t len)
 {
     if (MQTT_CTX(work)->tx_ready || len == 0)
@@ -806,9 +815,9 @@ static embed_bool tx_arm(uint8_t *work, size_t len)
     return EMBED_TRUE;
 }
 
-// Put the flagged packet on the wire. The worker owns this connection and the pool the packet sits
-// in, so it moves the octets itself: what the transport takes now, the rest on a later pass, and the
-// flag drops once the last octet is out.
+// Put the flagged packet on the wire. The worker owns this connection, and the pool of the packet. Thus it moves the
+// octets itself. The transport takes some now, and the rest on a later pass. The flag drops after the last octet goes
+// out.
 static void tx_drain(uint8_t *work)
 {
     if (!MQTT_CTX(work)->tx_ready)
@@ -827,7 +836,7 @@ static void tx_drain(uint8_t *work)
     }
 }
 
-// Close the Network Connection (sec 4.2). A link still coming up is given up with the slot.
+// Close the Network Connection (sec 4.2). A link that is not up yet stops, and the close releases its connection entry.
 static void link_close(uint8_t *work)
 {
     if (MQTT_CTX(work)->cid >= 0)
@@ -840,7 +849,7 @@ static void link_close(uint8_t *work)
     MQTT_CTX(work)->link = MQTT_LINK_IDLE;
 }
 
-// The in-flight slot running the exchange for this Packet Identifier, or -1.
+// The in-flight entry that runs the exchange for this Packet Identifier, or -1.
 static int inflight_find(uint8_t *work, uint16_t packet_id)
 {
     for (int i = 0; i < PROTOCORE_MQTT_MAX_INFLIGHT; i++)
@@ -854,7 +863,7 @@ static int inflight_find(uint8_t *work, uint16_t packet_id)
     return -1;
 }
 
-// Hold an inbound QoS 2 Packet Identifier from PUBREC until PUBCOMP, so a repeat of the same
+// Hold an inbound QoS 2 Packet Identifier from PUBREC until PUBCOMP. Thus a repeat of the same
 // PUBLISH delivers the Application Message once (sec 4.3.3).
 static void rx_id_add(uint8_t *work, uint16_t packet_id)
 {
@@ -891,8 +900,8 @@ static void rx_id_del(uint8_t *work, uint16_t packet_id)
     }
 }
 
-// Frame one acknowledgement into tx and flag it for the worker (sec 3.4 - sec 3.7). False when a
-// packet is already going out and this one was refused rather than overwriting it.
+// Frame one acknowledgement into tx, and flag it for the worker (sec 3.4 - sec 3.7). False when a packet already goes
+// out. Then the call refuses this one, and does not overwrite the first.
 static embed_bool send_ack(uint8_t *work, MqttType type, uint16_t packet_id)
 {
     bind_codec_buffers(work);
@@ -902,7 +911,7 @@ static embed_bool send_ack(uint8_t *work, MqttType type, uint16_t packet_id)
     return tx_arm(work, MqttV.n);
 }
 
-// Act on one whole Control Packet sitting where the worker put it.
+// Act on one whole Control Packet, in the place where the worker put it.
 static void handle_packet(uint8_t *work, const uint8_t *body, MqttType type, uint8_t flags, uint32_t rl)
 {
     MqttV.buf.in = body;
@@ -927,8 +936,8 @@ static void handle_packet(uint8_t *work, const uint8_t *body, MqttType type, uin
         protocore_mqtt_parse_publish(work);
         if (!MqttV.ok)
         {
-            // MQTT-4.8.0-1: a protocol violation MUST close the Network Connection the offending
-            // Control Packet arrived on. Both QoS bits set is one (MQTT-3.3.1-4).
+            // MQTT-4.8.0-1: a protocol violation MUST close the Network Connection of the bad Control Packet. Both QoS
+            // bits set is one (MQTT-3.3.1-4).
             link_close(work);
             break;
         }
@@ -988,7 +997,7 @@ static void handle_packet(uint8_t *work, const uint8_t *body, MqttType type, uin
         break;
     }
 
-    case MQTT_PUBREL: // the Server releasing an inbound QoS 2 message: answer PUBCOMP (sec 4.3.3)
+    case MQTT_PUBREL: // the Server releases an inbound QoS 2 message: answer PUBCOMP (sec 4.3.3)
     {
         protocore_mqtt_parse_ack(work);
         uint16_t packet_id = MqttV.packet.packet_id;
@@ -1016,10 +1025,10 @@ static void handle_packet(uint8_t *work, const uint8_t *body, MqttType type, uin
     }
 }
 
-// Fill from the transport, then act on every whole Control Packet the buffer now holds. The loop is
-// bounded by the octets already received and never waits. It ends on the first packet that is not
-// all here, and what is left of it shifts down to wait for the next fill. Each packet is handled
-// where it landed, so nothing is copied out to parse it.
+// Fill from the transport, then act on every whole Control Packet that the buffer now holds. The octets already
+// received bound the loop, and it never waits. It ends on the first packet that is not all here. The rest of that
+// packet shifts down, and waits for the next fill. The code acts on each packet where it landed. Thus the parse needs
+// no copy.
 static void process_rx(uint8_t *work)
 {
     fill_plain(work);
@@ -1051,15 +1060,36 @@ static void process_rx(uint8_t *work)
         MQTT_CTX(work)->rx_len -= off;
         if (MQTT_CTX(work)->rx_len != 0)
         {
-            // The tail overlaps what it moves onto, so this is the overlapping move.
+            // The tail overlaps the bytes that it moves onto. Thus this is the move for an overlap.
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = MQTT_CTX(work)->rx, .src = MQTT_CTX(work)->rx + off,
                        .bytes = MQTT_CTX(work)->rx_len);
         }
     }
 }
 
-// Step the Network Connection one stage per call. Nothing here waits: the transport slot, the
-// handshake and the CONNACK each report where they are and the caller comes back on its own tick.
+// The name of the Server resolves, then the transport connection opens. While the query is out, the dial reports busy,
+// and the next step asks again.
+static void dial_step(uint8_t *work)
+{
+    DialV.dial.host = MQTT_CTX(work)->host;
+    DialV.dial.port = MQTT_CTX(work)->port;
+    DialV.dial.timeout_ms = MQTT_CTX(work)->link_budget_ms;
+    Dial.open(protocore_tcp_client_span());
+    if (DialV.state == PROTOCORE_DNS_BUSY)
+    {
+        return;
+    }
+    MQTT_CTX(work)->cid = DialV.i32;
+    if (MQTT_CTX(work)->cid < 0)
+    {
+        link_close(work); // the name did not resolve, or no connection entry is free
+        return;
+    }
+    MQTT_CTX(work)->link = MQTT_LINK_TCP;
+}
+
+// Step the Network Connection one stage per call. Nothing here waits. The dial, the transport connection, the
+// handshake and the CONNACK each report their stage, and the caller comes back on its own tick.
 static void link_step(uint8_t *work)
 {
     if (MQTT_CTX(work)->closed || (Clock.ms - MQTT_CTX(work)->timer) >= MQTT_CTX(work)->link_budget_ms)
@@ -1069,6 +1099,10 @@ static void link_step(uint8_t *work)
     }
     switch (MQTT_CTX(work)->link)
     {
+    case MQTT_LINK_DIAL:
+        dial_step(work);
+        return;
+
     case MQTT_LINK_TCP:
         TcpClientV.cid = MQTT_CTX(work)->cid;
         TcpClient.connected(protocore_tcp_client_span());
@@ -1127,7 +1161,7 @@ void protocore_mqtt_connect(const uint8_t *work)
     }
     if (!mem_bind(work))
     {
-        return; // no storage: fail closed rather than build into nothing
+        return; // no storage: fail closed and not build into nothing
     }
 
     // Every session-scoped field starts over.
@@ -1146,8 +1180,8 @@ void protocore_mqtt_connect(const uint8_t *work)
     MQTT_CTX(work)->keep_alive = MqttV.session.keep_alive;
     MQTT_CTX(work)->use_tls = MqttV.server.use_tls;
 
-    // Frame CONNECT now, while the caller's session and will members still hold: the payload
-    // assembles in rx and the whole packet lands in tx, where it waits for the link.
+    // Frame CONNECT now, while the session and will members of the caller are still valid. The payload assembles in rx.
+    // The whole packet goes into tx, and waits there for the link.
     bind_codec_buffers(work);
     protocore_mqtt_build_connect(work);
     if (MqttV.n == 0)
@@ -1157,19 +1191,17 @@ void protocore_mqtt_connect(const uint8_t *work)
     MQTT_CTX(work)->tx_len = MqttV.n;
 
     MQTT_CTX(work)->link_budget_ms = PROTOCORE_MQTT_CONNECT_MS;
-    TcpClientV.dial.host = MqttV.server.host;
-    TcpClientV.dial.port = MqttV.server.port;
-    TcpClientV.dial.timeout_ms = MQTT_CTX(work)->link_budget_ms;
-    TcpClient.open(protocore_tcp_client_span());
-    MQTT_CTX(work)->cid = TcpClientV.i32;
-    if (MQTT_CTX(work)->cid < 0)
+    MQTT_CTX(work)->host = MqttV.server.host;
+    MQTT_CTX(work)->port = MqttV.server.port;
+    MQTT_CTX(work)->cid = -1;
+    MQTT_CTX(work)->link = MQTT_LINK_DIAL;
+    MQTT_CTX(work)->timer = Clock.ms;
+    dial_step(work); // a dotted quad opens here, in the call
+    if (MQTT_CTX(work)->link == MQTT_LINK_IDLE)
     {
         return;
     }
-
-    MQTT_CTX(work)->link = MQTT_LINK_TCP;
-    MQTT_CTX(work)->timer = Clock.ms;
-    MqttV.ok = EMBED_TRUE; // started, not connected: step the loop and read connected()
+    MqttV.ok = EMBED_TRUE; // started, and not connected yet: step the loop and read connected()
 }
 
 void protocore_mqtt_publish(const uint8_t *work)
@@ -1190,9 +1222,8 @@ void protocore_mqtt_publish(const uint8_t *work)
         return;
     }
 
-    // QoS 1 and QoS 2 take an in-flight slot. The PUBLISH itself stays in tx - a re-delivery rewinds
-    // the worker to the start of it - so the slot records only what identifies and times the
-    // exchange (sec 4.3.2, sec 4.3.3).
+    // QoS 1 and QoS 2 take an in-flight entry. The PUBLISH stays in tx, and a new delivery moves the worker back to its
+    // start. Thus the entry records only the identity and the times of the exchange (sec 4.3.2, sec 4.3.3).
     int slot = -1;
     for (int i = 0; i < PROTOCORE_MQTT_MAX_INFLIGHT; i++)
     {
@@ -1248,11 +1279,11 @@ void protocore_mqtt_unsubscribe(const uint8_t *work)
 
 void protocore_mqtt_loop(const uint8_t *work)
 {
-    // A connect still coming up takes one step per call, and nothing below it runs until the Server
-    // answered: this is the tick the connect hands the link to.
+    // A connect that is not up yet takes one step per call. Nothing below it runs until the Server answers. The connect
+    // gives the link to this tick.
     if (MQTT_CTX(work)->link != MQTT_LINK_IDLE)
     {
-        tx_drain(work); // CONNECT is framed and flagged from the first step; carry it out
+        tx_drain(work); // the first step frames and flags CONNECT; carry it out
         link_step(work);
         MqttV.ok = MQTT_CTX(work)->session_up;
         return;
@@ -1276,9 +1307,9 @@ void protocore_mqtt_loop(const uint8_t *work)
 
     uint32_t now = Clock.ms;
 
-    // Keep Alive (sec 3.1.2.10): send PINGREQ once the interval passed with nothing sent
-    // (sec 3.12), and close the Network Connection when no PINGRESP comes back within another
-    // interval, which sec 3.1.2.10 says a Client SHOULD do after a reasonable time (sec 3.13).
+    // Keep Alive (sec 3.1.2.10): send PINGREQ after an interval with no send (sec 3.12). Close the Network Connection
+    // when no PINGRESP comes back in another interval (sec 3.13). sec 3.1.2.10 says that a Client SHOULD do that after
+    // a reasonable time.
     if (MQTT_CTX(work)->keep_alive)
     {
         uint32_t ka = (uint32_t)MQTT_CTX(work)->keep_alive * 1000u;
@@ -1299,10 +1330,9 @@ void protocore_mqtt_loop(const uint8_t *work)
         }
     }
 
-    // Re-deliver unacknowledged in-flight QoS 1 and QoS 2 messages (sec 4.3.2, sec 4.3.3). The
-    // PUBLISH is still in tx, so a resend sets DUP where it lies (MQTT-3.3.1-1) and rewinds the
-    // worker to the start of it; a QoS 2 exchange past PUBREC resends PUBREL instead
-    // (MQTT-4.3.3-1 forbids resending the PUBLISH once PUBREL has gone).
+    // Deliver again the unacknowledged in-flight QoS 1 and QoS 2 messages (sec 4.3.2, sec 4.3.3). The PUBLISH is still
+    // in tx. Thus a resend sets DUP in place (MQTT-3.3.1-1), and moves the worker back to its start. A QoS 2 exchange
+    // past PUBREC sends PUBREL again. MQTT-4.3.3-1 forbids a new send of the PUBLISH after PUBREL went.
     for (int i = 0; i < PROTOCORE_MQTT_MAX_INFLIGHT; i++)
     {
         if (MQTT_CTX(work)->inflight[i].state == MQTT_INFLIGHT_FREE)
@@ -1315,16 +1345,16 @@ void protocore_mqtt_loop(const uint8_t *work)
         }
         if (MQTT_CTX(work)->inflight[i].state == MQTT_INFLIGHT_ACK)
         {
-            // One packet is in flight at a time, so tx holds that PUBLISH.
+            // One packet is in flight at a time. Thus tx holds that PUBLISH.
             MQTT_CTX(work)->tx[0] |= MQ_PUB_DUP;
             if (!tx_arm(work, MQTT_CTX(work)->inflight[i].len))
             {
-                continue; // still going out; the next pass retries
+                continue; // the send continues; the next pass tries again
             }
         }
         else if (!send_ack(work, MQTT_PUBREL, MQTT_CTX(work)->inflight[i].packet_id))
         {
-            continue; // still going out; the next pass retries
+            continue; // the send continues; the next pass tries again
         }
         MQTT_CTX(work)->inflight[i].sent_ms = now;
     }
@@ -1393,7 +1423,7 @@ void protocore_mqtt_disconnect(const uint8_t *work)
 
 #endif // PROTOCORE_HAS_NET_STACK
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 MqttVars MqttV;
 

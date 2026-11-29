@@ -5,7 +5,7 @@
  * @file http_date.c
  * @brief The IMF-fixdate an HTTP Date header carries. See http_date.h.
  *
- * Pure: the destination is the caller's and nothing is held between calls, so there is no storage
+ * Pure: the destination is the caller's and nothing is held between calls. Thus there is no storage
  * member.
  */
 
@@ -15,7 +15,7 @@
 
 // The day-name and month literals of RFC 9110 sec 5.6.7, in the order struct tm numbers them:
 // tm_wday counts from Sunday and tm_mon from January. The grammar spells both with ABNF's
-// case-sensitive %s prefix and states "HTTP-date is case sensitive", so these are the exact octets.
+// case-sensitive %s prefix and states "HTTP-date is case sensitive". Thus these are the exact octets.
 static const char PROTOCORE_HTTP_DATE_DAY[7][3] = {{'S', 'u', 'n'}, {'M', 'o', 'n'}, {'T', 'u', 'e'}, {'W', 'e', 'd'},
                                                    {'T', 'h', 'u'}, {'F', 'r', 'i'}, {'S', 'a', 't'}};
 
@@ -61,9 +61,13 @@ void protocore_http_date_format(const uint8_t *work)
         return;
     }
     // IMF-fixdate (RFC 9110 sec 5.6.7):
+    //
+    // ```
     //   day-name "," SP day SP month SP year SP hour ":" minute ":" second SP "GMT"
-    // Every field is fixed width, so the whole form is 29 octets and the builder's one bound decides
-    // whether it lands. finish reports 0 when it did not fit, which empties the buffer rather than
+    // ```
+    //
+    // Every field is fixed width. Thus the whole form is 29 octets and the builder's one bound decides
+    // whether it lands. finish reports 0 when it did not fit, which empties the buffer and not
     // leaving a partial date.
     size_t b = 0;
     b = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = out_cap, .at = b,
@@ -92,8 +96,8 @@ void protocore_http_date_format(const uint8_t *work)
     HttpDateV.n = (uint8_t)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = out_cap, .at = b);
     if (HttpDateV.n == 0)
     {
-        // The builder appends as it goes, so an overflow leaves the octets it managed to write.
-        // Half an IMF-fixdate is a different instant, so the destination is emptied.
+        // The builder appends as it goes. Thus an overflow leaves the octets it managed to write.
+        // Half an IMF-fixdate is a different instant. Thus the destination is emptied.
         out[0] = '\0';
     }
 }

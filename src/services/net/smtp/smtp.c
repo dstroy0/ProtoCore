@@ -5,16 +5,16 @@
  * @file smtp.c
  * @brief The client half of one SMTP session (RFC 5321) - implementation. See smtp.h for the model.
  *
- * ::SmtpNs::run is the dialogue: greeting, EHLO, optional STARTTLS, optional AUTH, MAIL / RCPT /
- * DATA, QUIT, every octet through the seam in ::SmtpNs::transport. ::SmtpNs::send binds that seam
- * to ::TcpClient and, when the security says so, to the client TLS session.
+ * The call ::SmtpNs::run is the dialogue. Its steps are the 220 reply, EHLO, an optional STARTTLS, an optional AUTH,
+ * MAIL / RCPT / DATA, and QUIT. Every octet goes through the seam in ::SmtpNs::transport. The call ::SmtpNs::send binds
+ * that seam to ::TcpClient. When the security says so, it also binds the seam to the client TLS session.
  */
 
 #include "services/net/smtp/smtp.h"
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the bounded length this library uses
 #include "protocore_config.h"
 #include "server/clock/clock.h"        // protocore_millis, pcdelay
-#include "server/core/worker/worker.h" // the persistent end this module's key material is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the key material of this module.
 #include "verba_scribo/verba_scribo.h" // verba_scribo frame builder
 
 #if PROTOCORE_ENABLE_SMTP
@@ -24,6 +24,7 @@
 EMBED_BEGIN_DECLS
 
 #if PROTOCORE_HAS_NET_STACK
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/transport/tcp/client/client.h" // TcpClient: the outbound transport
 #endif
 
@@ -39,7 +40,7 @@ EMBED_BEGIN_DECLS
 #define SMTP_REPLY_AUTH_OK 235       // Authentication Succeeded
 #define SMTP_REPLY_AUTH_CONTINUE 334 // server challenge, base64 in the text part
 
-// The EHLO keyword whose presence decides whether the channel can be upgraded (RFC 3207 sec 3).
+// The EHLO keyword whose presence decides whether the client can upgrade the channel (RFC 3207 sec 3).
 #define SMTP_KEYWORD_STARTTLS "STARTTLS"
 
 // The Domain the EHLO argument carries when the caller names none (RFC 5321 sec 4.1.1.1).
@@ -49,19 +50,19 @@ EMBED_BEGIN_DECLS
 // Types
 // ---------------------------------------------------------------------------
 
-/** @brief The one live channel: its transport slot, its read deadline, and its TLS state. */
+/** @brief The one live channel: its transport connection, its read deadline, and its TLS state. */
 typedef struct
 {
-    int cid;               ///< the ::TcpClient slot this session rides
+    int cid;               ///< the ::TcpClient connection that this session uses
     uint32_t deadline;     ///< the protocore_millis() value the current read gives up at
     const char *host;      ///< the server name; the SNI an upgrade offers
-    embed_bool tls_active; ///< every later record on this channel is encrypted
+    embed_bool tls_active; ///< TLS encrypts every later record on this channel
 } SmtpChannel;
 
 /**
  * @brief The module's compile-time storage: the live channel and every fixed buffer.
  *
- * All of it BSS, so a session costs no heap and nothing large lands on a task stack.
+ * All of it BSS. Thus a session costs no heap and nothing large lands on a task stack.
  */
 struct SmtpStorage
 {
@@ -71,11 +72,11 @@ struct SmtpStorage
     char reply[PROTOCORE_SMTP_REPLY_MAX]; ///< one reply, continuation lines included (RFC 5321 sec 4.5.3.1.5)
     char content[PROTOCORE_SMTP_MSG_MAX]; ///< the assembled message and its end of mail data indication
     int code;                             ///< the code the last complete reply carried
-    embed_bool keyword_seen;              ///< the last EHLO reply advertised the keyword that was probed for
+    embed_bool keyword_seen;              ///< the last EHLO reply advertised the keyword that the probe looked for
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SMTP_OFF_CTX 0u
 static_assert(SMTP_OFF_CTX + sizeof(struct SmtpStorage) <= PROTOCORE_SMTP_BORROW,
@@ -92,9 +93,13 @@ static_assert(SMTP_OFF_CTX + sizeof(struct SmtpStorage) <= PROTOCORE_SMTP_BORROW
 // Reply parsing (RFC 5321 sec 4.2)
 // ---------------------------------------------------------------------------
 
-// Is buf[0..len) a complete reply? RFC 5321 sec 4.2 gives
-// Reply-line = *( Reply-code "-" [ textstring ] CRLF ) Reply-code [ SP textstring ] CRLF,
-// so continuation lines carry '-' after the code and the final line carries SP or nothing. On a
+// Is buf[0..len) a complete reply? RFC 5321 sec 4.2 gives this grammar:
+//
+// ```
+// Reply-line = *( Reply-code "-" [ textstring ] CRLF ) Reply-code [ SP textstring ] CRLF
+// ```
+//
+// Thus continuation lines carry '-' after the code, and the final line carries SP or nothing. On a
 // complete reply, write the three digits to *code and return true.
 static embed_bool reply_complete(const char *buf, size_t len, int *code)
 {
@@ -118,11 +123,11 @@ static embed_bool reply_complete(const char *buf, size_t len, int *code)
         }
         start = i + 2; // the next line begins after the CRLF
     }
-    return EMBED_FALSE; // no final line yet - more octets are needed
+    return EMBED_FALSE; // no final line yet - the reply needs more octets
 }
 
-// Case-insensitive compare of @p n octets. RFC 5321 sec 4.1.1.1: EHLO keywords may be specified in
-// upper, lower, or mixed case and MUST be recognized case-insensitively.
+// Case-insensitive compare of @p n octets. RFC 5321 sec 4.1.1.1: a client can write EHLO keywords in upper, lower, or
+// mixed case. The receiver MUST recognize them without regard to case.
 static embed_bool keyword_ieq(const char *a, const char *b, size_t n)
 {
     for (size_t i = 0; i < n; i++)
@@ -145,10 +150,15 @@ static embed_bool keyword_ieq(const char *a, const char *b, size_t n)
     return EMBED_TRUE;
 }
 
-// Does @p keyword appear as a whole ehlo-keyword of its own? RFC 5321 sec 4.1.1.1 gives
-// ehlo-line = ehlo-keyword *( SP ehlo-param ), one per reply line after the code and its separator,
-// so the keyword starts at offset 4 and ends at a space or the CRLF. Matching it whole is what
-// keeps "STARTTLSX" from reading as STARTTLS.
+// Does @p keyword appear as a whole ehlo-keyword of its own? RFC 5321 sec 4.1.1.1 gives this
+// grammar, one line for each reply line after the code and its separator:
+//
+// ```
+// ehlo-line = ehlo-keyword *( SP ehlo-param )
+// ```
+//
+// Thus the keyword starts at offset 4 and ends at a space or the CRLF. A whole match stops
+// "STARTTLSX" from reading as STARTTLS.
 static embed_bool ehlo_has_keyword(const char *buf, size_t len, const char *keyword)
 {
     size_t wlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = keyword,
@@ -246,9 +256,9 @@ static SmtpResult command_expect(uint8_t *work, const char *line, int want, Smtp
     return (SMTP_CTX(work)->code == want) ? SMTP_OK : bad;
 }
 
-// The 220 Greeting, then EHLO. RFC 5321 sec 3.1 and sec 3.2: the server opens with a greeting and
-// the client answers with EHLO, which requests the list of extensions the server supports. The
-// command stays in store->line, which the STARTTLS path reissues verbatim.
+// The 220 reply, then EHLO. RFC 5321 sec 3.1 and sec 3.2: the server opens with a 220 reply, and the client answers
+// with EHLO. EHLO requests the list of extensions that the server supports. The command stays in store->line, which the
+// STARTTLS path sends again verbatim.
 static SmtpResult initiate_session(uint8_t *work)
 {
     SmtpResult r = read_reply(work, NULL);
@@ -288,8 +298,8 @@ static SmtpResult initiate_session(uint8_t *work)
 // STARTTLS (RFC 3207 sec 4): the 220, the handshake, then the session starts over.
 static SmtpResult upgrade_starttls(uint8_t *work)
 {
-    // RFC 3207 sec 3: the keyword is how a server states it can negotiate TLS. Absent it, the
-    // exchange stops here rather than carrying AUTH credentials over a cleartext channel.
+    // RFC 3207 sec 3: the keyword is how a server states that it can negotiate TLS. Without it, the exchange stops
+    // here, and AUTH credentials do not go over a cleartext channel.
     if (!SMTP_CTX(work)->keyword_seen)
     {
         return SMTP_ERR_NO_STARTTLS;
@@ -307,9 +317,9 @@ static SmtpResult upgrade_starttls(uint8_t *work)
     {
         return SMTP_ERR_TLS;
     }
-    // RFC 3207 sec 4.2: the protocol is reset to its initial state and the client MUST discard any
-    // knowledge obtained from the server that did not come from the TLS negotiation, so EHLO goes
-    // out again and the encrypted reply is the extension list that counts.
+    // RFC 3207 sec 4.2: the protocol goes back to its initial state. The client MUST discard any knowledge from the
+    // server that did not come from the TLS negotiation. Thus EHLO goes out again, and the encrypted reply is the
+    // extension list that counts.
     return command_expect(work, SMTP_CTX(work)->line, SMTP_REPLY_OK, SMTP_ERR_PROTOCOL);
 }
 
@@ -333,8 +343,8 @@ static SmtpResult auth_response(uint8_t *work, const char *secret)
     return command(work, SMTP_CTX(work)->b64);
 }
 
-// AUTH LOGIN: the username, then the password, each answering a 334 challenge, and 235 on success
-// (RFC 4954 sec 4 and sec 6). LOGIN itself is not RFC-defined; see the SmtpAuthArgs doc.
+// AUTH LOGIN: the username, then the password, each one the answer to a 334 challenge, and 235 on success (RFC 4954 sec
+// 4 and sec 6). No RFC defines LOGIN itself. Refer to the SmtpAuthArgs doc.
 static SmtpResult authenticate(uint8_t *work)
 {
     SmtpResult r = command_expect(work, "AUTH LOGIN\r\n", SMTP_REPLY_AUTH_CONTINUE, SMTP_ERR_AUTH);
@@ -359,11 +369,11 @@ static SmtpResult authenticate(uint8_t *work)
     return (SMTP_CTX(work)->code == SMTP_REPLY_AUTH_OK) ? SMTP_OK : SMTP_ERR_AUTH;
 }
 
-// Assemble what DATA carries into store->content: the RFC 5322 header fields, the empty line that
-// separates them from the body (sec 2.1), the body with every LF rewritten to CRLF, and the
-// "<CRLF>.<CRLF>" end of mail data indication (RFC 5321 sec 4.1.1.4). RFC 5321 sec 4.5.2: before
-// sending a line of mail text the client checks its first character, and a leading period gets one
-// more period inserted ahead of it. Returns the length, or a negative ::SmtpResult.
+// Assemble what DATA carries into store->content. That is the RFC 5322 header fields, and the empty line that separates
+// them from the body (sec 2.1). Then comes the body with every LF rewritten to CRLF, and the "<CRLF>.<CRLF>" end of
+// mail data indication (RFC 5321 sec 4.1.1.4). RFC 5321 sec 4.5.2: before the client sends a line of mail text, it
+// checks the first character. A leading period gets one more period in front of it. Returns the length, or a negative
+// ::SmtpResult.
 static int build_content(uint8_t *work)
 {
     char *out = SMTP_CTX(work)->content;
@@ -394,7 +404,7 @@ static int build_content(uint8_t *work)
         char c = b[i];
         if (c == '\r')
         {
-            continue; // CR is dropped and LF becomes CRLF, so every line ends exactly once
+            continue; // The loop drops CR, and LF becomes CRLF. Thus every line ends exactly once.
         }
         if (c == '\n')
         {
@@ -422,10 +432,9 @@ static int build_content(uint8_t *work)
         out[n++] = c;
         at_line_start = EMBED_FALSE;
     }
-    // RFC 5321 sec 4.1.1.4: the first CRLF of the terminating sequence is the one that ends the
-    // final line of the message, and an extra CRLF MUST NOT be added. n is past the fixed header
-    // section so it always exceeds 2, and the only CR written above is the one the LF rewrite emits
-    // immediately before its LF, so the pair test reads a real line end.
+    // RFC 5321 sec 4.1.1.4: the first CRLF of the end sequence also ends the final line of the message. The client MUST
+    // NOT add an extra CRLF. The count n is past the fixed header section. Thus it always exceeds 2. The only CR above
+    // comes from the LF rewrite, immediately before its LF. Thus the pair test reads a real line end.
     if (!(n >= 2 && out[n - 2] == '\r' && out[n - 1] == '\n'))
     {
         if (n + 2 > cap)
@@ -496,9 +505,9 @@ static SmtpResult mail_transaction(uint8_t *work)
     return SMTP_OK;
 }
 
-// DATA, the assembled content, then the reply that accepts or refuses the message. RFC 5321
-// sec 4.1.1.4: the receiver normally sends 354 to DATA and then treats the lines that follow as
-// mail data; on the end of mail data indication it MUST send an OK reply or a failure reply.
+// DATA, the assembled content, then the reply that accepts or refuses the message. RFC 5321 sec 4.1.1.4: the receiver
+// normally sends 354 to DATA. It then treats the lines that follow as mail data. On the end of mail data indication, it
+// MUST send an OK reply or a failure reply.
 static SmtpResult data_transfer(uint8_t *work)
 {
     SmtpResult r = command_expect(work, "DATA\r\n", SMTP_REPLY_START_INPUT, SMTP_ERR_PROTOCOL);
@@ -532,12 +541,16 @@ typedef struct
 } SmtpOwnCtx;
 static SmtpOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(smtp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SMTP_BORROW));
+LocusCarcerum(smtp_span_site, MMGR_MAXIMUM_SECURITY(smtp_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_smtp_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_SMTP_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&smtp_span_site.smtp_span_cells, PROTOCORE_SMTP_BORROW);
     }
     return s_own.span;
 }
@@ -607,7 +620,7 @@ void protocore_smtp_run(uint8_t *work)
 
 #if PROTOCORE_HAS_NET_STACK
 
-// Cleartext write. TcpClient clamps one send to 0xFFFF octets, so a longer buffer walks out in
+// Cleartext write. TcpClient clamps one send to 0xFFFF octets. Thus a longer buffer walks out in
 // chunks and the call reports success only when all of it went.
 static int plain_send(void *ctx, const uint8_t *data, size_t len)
 {
@@ -633,8 +646,8 @@ static int plain_send(void *ctx, const uint8_t *data, size_t len)
     return (int)len;
 }
 
-// Cleartext read. The deadline is taken fresh here, so PROTOCORE_SMTP_TIMEOUT_MS bounds one reply
-// rather than the whole session.
+// Cleartext read. Each read sets a new deadline here. Thus PROTOCORE_SMTP_TIMEOUT_MS bounds one reply and not the whole
+// session.
 static int plain_recv(void *ctx, uint8_t *buf, size_t cap)
 {
     SmtpChannel *chan = (SmtpChannel *)ctx;
@@ -665,7 +678,7 @@ static int plain_recv(void *ctx, uint8_t *buf, size_t cap)
     return -1; // the reply never completed inside its budget
 }
 
-// The seam the engine holds for the whole session. A STARTTLS upgrade flips what these reach, so
+// The seam the engine holds for the whole session. A STARTTLS upgrade flips what these reach. Thus
 // the engine never swaps transports mid-session and cannot keep writing cleartext after the switch.
 static int wire_send(void *ctx, const uint8_t *data, size_t len)
 {
@@ -696,22 +709,38 @@ void protocore_smtp_send(const uint8_t *work)
     }
 
     SmtpChannel *chan = &SMTP_CTX(work)->chan;
-    TcpClientV.dial.host = SmtpV.session.host;
-    TcpClientV.dial.port = SmtpV.session.port;
-    TcpClientV.dial.timeout_ms = PROTOCORE_SMTP_TIMEOUT_MS;
-    TcpClient.open(protocore_tcp_client_span());
-    if (TcpClientV.i32 < 0)
+    chan->deadline = Clock.ms + PROTOCORE_SMTP_TIMEOUT_MS;
+
+    // The name of the server resolves first, a step at a time, inside the same budget. Then the dial opens the
+    // connection to the address.
+    for (;;)
+    {
+        DialV.dial.host = SmtpV.session.host;
+        DialV.dial.port = SmtpV.session.port;
+        DialV.dial.timeout_ms = PROTOCORE_SMTP_TIMEOUT_MS;
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        if ((int32_t)(chan->deadline - Clock.ms) <= 0)
+        {
+            finish(work, SMTP_ERR_CONNECT);
+            return;
+        }
+        pcdelay(5);
+    }
+    if (DialV.i32 < 0)
     {
         finish(work, SMTP_ERR_CONNECT);
         return;
     }
-    chan->cid = TcpClientV.i32;
+    chan->cid = DialV.i32;
     chan->host = SmtpV.session.host;
     chan->tls_active = EMBED_FALSE;
-    chan->deadline = Clock.ms + PROTOCORE_SMTP_TIMEOUT_MS;
 
-    // open() takes a slot and starts the name lookup. The connection exists only once connected()
-    // says so, so the open is stepped here until it lands, closes, or runs out of budget.
+    // The call open() takes a connection entry and sends the connect. The connection exists only when connected() says
+    // so. Thus this loop steps the open until it lands, closes, or runs out of budget.
     for (;;)
     {
         TcpClientV.cid = chan->cid;
@@ -754,7 +783,7 @@ void protocore_smtp_send(const uint8_t *work)
     chan->cid = -1;
 }
 
-#else // no outbound transport is built: run() over a caller's seam still works, send() cannot dial.
+#else // the build has no outbound transport: run() over a caller's seam still works, send() cannot dial.
 
 void protocore_smtp_send(const uint8_t *work)
 {
@@ -763,7 +792,7 @@ void protocore_smtp_send(const uint8_t *work)
 
 #endif // PROTOCORE_HAS_NET_STACK
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SmtpVars SmtpV;
 

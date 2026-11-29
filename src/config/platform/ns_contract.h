@@ -5,29 +5,28 @@
 
 /**
  * @file ns_contract.h
- * @brief What a namespace IS: how its table is stored, how its slots are pinned, and how a call
- *        with several operands is written.
+ * @brief What a namespace IS: the storage of its table, the pins of its dispatch positions, and the form of a call with
+ *        several operands.
  *
- * Taken from MMgr (include/MMgr/src/mmgr_compiler_directives.h), which is the shape this tree is
- * converging on. The three pieces are the whole contract:
+ * The shape comes from MMgr (include/MMgr/src/mmgr_compiler_directives.h), and this tree moves to that shape. The three
+ * pieces are the whole contract:
  *
- *   PROTOCORE_NS         the table is `static const`, which is what lets a call through it inline
- *   PROTOCORE_NS_LAYOUT  every entry is pinned to its dispatch slot, at compile time
- *   PROTOCORE_CALL       an entry's operands travel as a compound literal, not on a shared global
+ * - PROTOCORE_NS: the table is `static const`. Thus a call through it can inline.
+ * - PROTOCORE_NS_LAYOUT: the build pins every entry to its dispatch position.
+ * - PROTOCORE_CALL: the operands of an entry go in a compound literal, and not in a shared global.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
-#include <assert.h> // static_assert, which every pin below is written with
-#include <stddef.h> // offsetof
+#include <assert.h> // The call static_assert, which writes every pin below.
+#include <stddef.h> // The macro offsetof.
 
 /**
  * @brief Suppress the unused warning. Every module ends in a namespace most callers only partly use.
  *
- * The table is `static const` in the header, so a translation unit that includes the module and
- * calls two of its twelve entries still declares all twelve, and a plain -Wunused build would
- * report the ones it did not reach.
+ * The table is `static const` in the header. Thus a translation unit that includes the module and calls two of its
+ * twelve entries still declares all twelve. A plain -Wunused build reports the ones that it did not use.
  */
 #ifndef PROTOCORE_UNUSED
 #if defined(__GNUC__) || defined(__clang__)
@@ -37,7 +36,7 @@
 #endif
 #endif
 
-/** @brief Paste two tokens after expanding both. */
+/** @brief Expand two tokens, then paste them. */
 #define PROTOCORE_CAT_(a, b) a##b
 #define PROTOCORE_CAT(a, b) PROTOCORE_CAT_(a, b)
 
@@ -55,38 +54,36 @@
     N
 
 /**
- * @brief Call an entry with a compound literal, so the aggregate never appears at the call site.
+ * @brief Call an entry with a compound literal. Thus the aggregate never appears at the call site.
  *
  *     #define protocore_sha256_hash(...) PROTOCORE_CALL(protocore_sha256_hash_at, Sha256HashArgs, __VA_ARGS__)
  *     Sha256.hash(.data = p, .len = n, .out = digest);
  *
- * This is what replaces the operands global. Writing `Sha256V.hash_args.data = p;` before every call
- * put one module's arguments in a place every other translation unit can reach and every reentrant
- * path can overwrite; a compound literal is the caller's, lives on the caller's stack, and cannot be
- * read by anyone else.
+ * This replaces the operands global. A write of `Sha256V.hash_args.data = p;` before every call puts the arguments of
+ * one module where every other translation unit can get to them. Every reentrant path can also overwrite them. A
+ * compound literal belongs to the caller, and lives on the stack of the caller. No other code can read it.
  *
- * Two properties come from the standard rather than the compiler, so they hold on every target:
- * unnamed fields are zero initialised, which is how a default costs nothing and is never spelled;
- * and a compound literal in argument position lives until the end of the enclosing block, so the
- * entry may hold the pointer for the whole call.
+ * Two properties come from the standard, and not from the compiler. Thus they hold on every target. Unnamed fields
+ * start at zero, and thus a default costs nothing and the caller never writes it. A compound literal in argument
+ * position lives until the end of the block around it. Thus the entry can keep the pointer for the whole call.
  *
- * Designated initialisers are the intended spelling. A positional call still compiles, but -Wextra
- * reports the fields it left behind and designated calls it does not.
+ * Designated initializers are the correct form. A positional call still compiles, but -Wextra reports the fields that
+ * it omits, and does not report them for designated calls.
  */
 #define PROTOCORE_CALL(entry, ArgsType, ...) entry(&(ArgsType){__VA_ARGS__})
 
-/** @brief Size of a function pointer. Not void *, which is the wrong ruler where code and data
+/** @brief Size of a function pointer. Not void *, because that size is wrong where code and data
  *         pointers differ in width. */
 #define PROTOCORE_FP_SIZE (sizeof(void (*)(void)))
 
-/** @brief Assert one member sits at one dispatch slot. */
+/** @brief Assert that one member is at one dispatch position. */
 #define PROTOCORE_NS_SLOT(T, member, slot)                                                                             \
     static_assert(offsetof(T, member) == (size_t)(slot) * PROTOCORE_FP_SIZE,                                           \
                   #T "." #member " is not at dispatch slot " #slot)
 
 /*
- * Unrolled rather than recursive, because a failed assert should name the member and the slot and
- * nothing else. One line per arity.
+ * Unrolled and not recursive, because a failed assert must name only the member and the position. One line for each
+ * arity.
  */
 #define PROTOCORE_NS_L1(T, a1) PROTOCORE_NS_SLOT(T, a1, 0);
 #define PROTOCORE_NS_L2(T, a1, a2) PROTOCORE_NS_L1(T, a1) PROTOCORE_NS_SLOT(T, a2, 1);
@@ -482,16 +479,15 @@
     PROTOCORE_NS_SLOT(T, a72, 71);
 
 /**
- * @brief Pin every dispatch slot of a table that is nothing but function pointers.
+ * @brief Pin every dispatch position of a table that has only function pointers.
  *
  *     PROTOCORE_NS_LAYOUT(Sha256Ns, init, update, final, hash);
  *
- * A `<X>Ns` is a run of function pointers, and a positional initialiser mis-wires silently when a
- * member is inserted, removed or moved - which this tree has already been bitten by: radio_power.c
- * initialised its table positionally across a feature-flag split, so an arm that compiled out
- * shifted every member below it onto the wrong function, and it still built. This asserts each
- * named member is at its own slot, in the order given, and that sizeof is exactly that many
- * pointers, so the mis-wiring fails at the declaration instead of at a wrong call.
+ * A `<X>Ns` is a run of function pointers. A positional initializer goes to the wrong function with no report when an
+ * edit adds, removes or moves a member. A table with positions across a feature-flag split has that defect. An arm that
+ * compiles out moves every member below it onto the wrong function, and the build still succeeds. This asserts that
+ * each named member is at its own position in the given order, and that sizeof is exactly that many pointers. Thus a
+ * wrong wire fails at the declaration, and not at a wrong call.
  *
  * Costs nothing at run time.
  */
@@ -501,11 +497,10 @@
         #T " has a member that is not in its dispatch list, or is padded")
 
 /**
- * @brief Pin the dispatch slots of a table that carries state after its entries.
+ * @brief Pin the dispatch positions of a table that carries state after its entries.
  *
- * A table whose tail is not function pointers cannot be pinned by sizeof, so @p tail names the
- * first member after the run and its offset does the same job: insert or drop an entry and the tail
- * moves, which fails.
+ * sizeof cannot pin a table whose tail is not function pointers. Thus @p tail names the first member after the run, and
+ * its offset does the same job. If an edit adds or removes an entry, the tail moves, and the assert fails.
  */
 #define PROTOCORE_NS_LAYOUT_OPEN(T, tail, ...)                                                                         \
     PROTOCORE_CAT(PROTOCORE_NS_L, PROTOCORE_NARG(__VA_ARGS__))(T, __VA_ARGS__) static_assert(                          \
@@ -513,12 +508,11 @@
         #T "." #tail " does not begin where the dispatch run ends")
 
 /**
- * @brief Storage for a dispatch table. The const is load bearing.
+ * @brief Storage for a dispatch table. The const is necessary.
  *
- * Measured on gcc: a call through a `static const <X>Ns` devirtualises to the inlined body, the same
- * instructions as calling the entry directly, and the same call through a non-const one does not -
- * that becomes a real call with a frame. clang devirtualises both, so const is what makes the two
- * agree.
+ * On gcc, a call through a `static const <X>Ns` devirtualizes to the inlined body. Those are the same instructions as a
+ * direct call of the entry. The same call through a non-const table does not, and becomes a real call with a frame.
+ * clang devirtualizes both. Thus const makes the two compilers agree.
  */
 #define PROTOCORE_NS static const
 

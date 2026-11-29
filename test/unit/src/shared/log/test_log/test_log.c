@@ -4,11 +4,11 @@
 // Host tests for the abstract logging macros (shared/log/log.h), built at PROTOCORE_LOG_LEVEL_INFO
 // so DEBUG sits below the floor.
 //
-// No standard governs this module, so every case is a PROPERTY of the contract log.h states.
+// No standard governs this module. Thus every case is a PROPERTY of the contract log.h states.
 //
 // The load-bearing pair is test_a_discarded_call_emits_nothing and
 // test_a_discarded_call_does_not_evaluate_its_arguments. The whole reason the filter is the
-// preprocessor rather than a runtime comparison is that a call below the floor must cost nothing -
+// preprocessor and not a runtime comparison is that a call below the floor must cost nothing -
 // no sink call, no ring entry, and no evaluation of the arguments it names. A macro that quietly
 // evaluated its arguments would reintroduce exactly the cost the design exists to remove, and
 // nothing but a side-effecting argument can detect it.
@@ -17,7 +17,9 @@
 
 #include "numeros_scribo/numeros_scribo.h"
 #include "server/core/logbuf/logbuf.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -48,12 +50,12 @@ static void capture(uint8_t level, const char *line)
     g_sink_line[0] = '\0';
     if (line)
     {
-        size_t n = strlen(line);
+        size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX);
         if (n >= sizeof(g_sink_line))
         {
             n = sizeof(g_sink_line) - 1;
         }
-        memcpy(g_sink_line, line, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_sink_line), .src = (line), .bytes = (n));
         g_sink_line[n] = '\0';
     }
 }
@@ -110,7 +112,7 @@ void tearDown(void)
     install(NULL);
 }
 
-// DEBUG is below the floor this build was compiled at, so the call reaches neither sink nor ring.
+// DEBUG is below the floor this build was compiled at. Thus the call reaches neither sink nor ring.
 void test_a_discarded_call_emits_nothing(void)
 {
     static const mmgr_fval V[] = {MMGR_VSTR("eth0")};
@@ -130,7 +132,7 @@ void test_a_discarded_call_does_not_evaluate_its_arguments(void)
     TEST_ASSERT_EQUAL_INT(0, g_sink_calls);
     TEST_ASSERT_EQUAL_UINT16(0u, held());
 
-    // the same probes on an emitted level ARE evaluated, so the probes themselves work
+    // the same probes on an emitted level ARE evaluated. Thus the probes themselves work
     PROTOCORE_LOGI(spec_probe(), value_probe(V), 1);
     TEST_ASSERT_EQUAL_INT(2, g_evaluated);
     TEST_ASSERT_EQUAL_INT(1, g_sink_calls);
@@ -167,7 +169,7 @@ void test_the_emitted_line_is_the_built_frame(void)
     TEST_ASSERT_EQUAL_STRING("rx 4096", g_sink_line);
 }
 
-// A NULL string field renders as empty rather than as "(null)" or a crash.
+// A NULL string field renders as empty and not as "(null)" or a crash.
 void test_a_null_string_field_renders_empty(void)
 {
     static const mmgr_fval V[] = {MMGR_VSTR(NULL)};
@@ -224,7 +226,7 @@ void test_clearing_the_sink(void)
     TEST_ASSERT_EQUAL_UINT16(2u, held());
 }
 
-// A frame with no spec has no shape to build, so nothing is emitted at all.
+// A frame with no spec has no shape to build. Thus nothing is emitted at all.
 void test_a_null_spec_emits_nothing(void)
 {
     static const mmgr_fval V[] = {MMGR_VSTR("eth0")};
@@ -234,7 +236,7 @@ void test_a_null_spec_emits_nothing(void)
     TEST_ASSERT_EQUAL_UINT16(0u, held());
 }
 
-// Values that do not match the spec are refused by the builder, so the line comes out empty rather
+// Values that do not match the spec are refused by the builder. Thus the line comes out empty rather
 // than carrying a string reinterpreted as a number.
 void test_mismatched_values_yield_an_empty_line(void)
 {
@@ -256,7 +258,7 @@ void test_mismatched_values_yield_an_empty_line(void)
 void test_a_line_that_does_not_fit_is_emitted_empty(void)
 {
     static char big[PROTOCORE_LOG_LINE_LEN * 2];
-    memset(big, 'x', sizeof(big) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('x'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
 
     const mmgr_fval v[] = {MMGR_VSTR(big)};

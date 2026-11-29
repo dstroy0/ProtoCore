@@ -7,7 +7,8 @@
 #include "numeros_scribo/numeros_scribo.h"
 #include "server/core/proto_handler/proto_handler.h"
 #include <stdint.h>
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "rx_feed.h"
 #include <unity.h>
@@ -26,7 +27,7 @@ static int g_cmd_count;
 static void cmd_cb(const char *line, uint8_t id)
 {
     (void)id;
-    strncpy(g_last_cmd, line, sizeof(g_last_cmd) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_last_cmd), .src = (line), .cap = (sizeof(g_last_cmd)));
     g_last_cmd[sizeof(g_last_cmd) - 1] = '\0';
     g_cmd_count++;
 }
@@ -83,7 +84,7 @@ void test_line_echoed_and_dispatched()
     TEST_ASSERT_EQUAL_INT(1, g_cmd_count);
 
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "hello"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("hello"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_backspace_first_line()
@@ -160,8 +161,8 @@ void test_print_broadcast()
     TelnetV.out.text = "hi there";
     Telnet.println(protocore_telnet_span());
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "hi there"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("hi there"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_unknown_slot_is_noop()
@@ -280,7 +281,7 @@ void test_output_escaping_and_printf()
     TelnetV.out.val = (const mmgr_fval[]){MMGR_VU32(7u)};
     TelnetV.out.nv = 1;
     Telnet.frame(protocore_telnet_span());
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "n=7"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("n=7"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_inactive_conn_sends_nothing()
@@ -339,7 +340,7 @@ void test_line_no_cmd_cb_is_noop()
     TelnetV.slot = (uint8_t)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_INT(0, g_cmd_count);
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "> "));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("> "), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_backspace_del_and_empty_noop()
@@ -368,7 +369,7 @@ void test_line_buffer_overflow_truncates()
     push_bytes(0, seq, sizeof(seq));
     TelnetV.slot = (uint8_t)(0);
     Telnet.rx(protocore_telnet_span());
-    TEST_ASSERT_EQUAL_UINT(TELNET_BUF_SIZE - 1, strlen(g_last_cmd));
+    TEST_ASSERT_EQUAL_UINT(TELNET_BUF_SIZE - 1, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_last_cmd), .cap = MMGR_CARCER_MAX));
 }
 
 void test_print_println_null_and_printf_empty()
@@ -402,9 +403,9 @@ void test_print_println_null_and_printf_empty()
 
 void test_protocore_handler_accessor()
 {
-    // The three arms are trampolines: the dispatcher hands them a slot, and they turn that into the
-    // namespace call. So what is checkable is that each is installed and that driving one has the
-    // same effect as invoking the entry - not that it IS the entry, which it cannot be.
+    // The three arms are trampolines: the dispatcher gives them a connection index, and they turn that into the
+    // namespace call. So what is checkable is that each is installed and that driving one has the same effect as
+    // invoking the entry - not that it IS the entry, which it cannot be.
     const ProtoHandler *h = (Telnet.proto_handler(protocore_telnet_span()), TelnetV.handler);
     TEST_ASSERT_NOT_NULL(h);
     TEST_ASSERT_NOT_NULL(h->on_accept);

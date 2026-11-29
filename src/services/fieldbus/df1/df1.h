@@ -33,9 +33,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define DF1_DLE 0x10
 #define DF1_STX 0x02
@@ -93,7 +92,7 @@ typedef struct
  *   Df1.bcc_args.data = ...;
  *   Df1.bcc_args.len = ...;
  *   Df1.bcc(work);
- *   // Df1.value is what the call reports
+ *   // Result: Df1.value
  * @endcode
  *
  * @var Df1Vars::bcc_args
@@ -121,9 +120,8 @@ typedef struct
  * @var Df1Ns::parse_frame
  *                          parse + validate a full-duplex frame, un-stuffing the application ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -149,17 +147,17 @@ typedef struct
     void (*const parse_frame)(const uint8_t *work);
 } Df1Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Df1V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Df1V, or a region of the borrow at a fixed offset.
 void protocore_df1_bcc(const uint8_t *work);
 void protocore_df1_crc(const uint8_t *work);
 void protocore_df1_build_frame(const uint8_t *work);
 void protocore_df1_parse_frame(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Df1.bcc(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Df1.bcc(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const Df1Ns Df1 __attribute__((unused)) = {
     .bcc = protocore_df1_bcc,
     .crc = protocore_df1_crc,

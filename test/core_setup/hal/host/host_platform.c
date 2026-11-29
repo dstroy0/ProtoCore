@@ -3,7 +3,7 @@
 
 /**
  * @file host_platform.c
- * @brief Host backend for the device seams in protocore_platform.h, so every caller above them runs.
+ * @brief Host backend for the device seams in protocore_platform.h. Thus every caller above them runs.
  *
  * One table in BSS per seam, and a setter beside each so a test states the device fact it wants and
  * then drives the real module against it. Nothing here talks to hardware: the point is that
@@ -297,7 +297,7 @@ int protocore_platform_bt_release(void)
 {
     if (s_hp.bt_released)
     {
-        return 0; // already handed back, so this call released nothing
+        return 0; // already handed back. Thus this call released nothing
     }
     s_hp.bt_released = 1;
     return 1;
@@ -352,14 +352,14 @@ void protocore_platform_ota_abort(void)
 
 void protocore_platform_img_rollback(void)
 {
-    // The device call does not return; the host records it and does, so a test can assert on it.
+    // The device call does not return; the host records it and does. Thus a test can assert on it.
     s_hp.img_rolled_back = 1;
     s_hp.img_state = PROTOCORE_PLATFORM_IMG_INVALID;
 }
 
 uint8_t protocore_platform_partition_walk(protocore_platform_partition *out, uint8_t max)
 {
-    // The host has no flash and no partition table, so the walk reports none rather than inventing
+    // The host has no flash and no partition table. Thus the walk reports none and not inventing
     // entries a caller would then serve as though they described real storage.
     (void)out;
     (void)max;
@@ -424,7 +424,7 @@ int protocore_platform_can_open(int tx_pin, int rx_pin, uint32_t bitrate)
     (void)tx_pin;
     (void)rx_pin;
     // The same four rates the controller has timing terms for. An unlisted one is refused here too,
-    // so a test sees the device's answer rather than a host that accepts anything.
+    // so a test sees the device's answer and not a host that accepts anything.
     if (s_hp.can_open || (bitrate != 1000000u && bitrate != 500000u && bitrate != 250000u && bitrate != 125000u))
     {
         return 0;

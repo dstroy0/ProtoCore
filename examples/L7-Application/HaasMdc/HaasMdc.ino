@@ -14,7 +14,7 @@
  *   ?Q600 <var> -> a macro / system variable
  *
  * A reply's payload is framed between STX (0x02) and ETB (0x17), then CR LF and a `>` prompt; the
- * codec scans for those delimiters, so read_frame just accumulates bytes through the ETB. Point
+ * codec scans for those delimiters. Thus read_frame just accumulates bytes through the ETB. Point
  * HAAS_IP at a control with MDC enabled (Setting 143). See README.
  *
  * Build flags (platformio.ini):  build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_HAAS_MDC=1
@@ -27,6 +27,7 @@
 #include "protocore.h" // library entry header (also sets the src/ include root)
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "services/machine_tool/haas_mdc/haas_mdc.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -107,11 +108,19 @@ static void query_value(int cid, uint16_t q, const char *label)
 
 static void run_session(const char *host)
 {
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = PROTOCORE_HAAS_MDC_TCP_PORT;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    DialV.dial.host = host;
+    DialV.dial.port = PROTOCORE_HAAS_MDC_TCP_PORT;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    int cid = DialV.i32;
     if (cid < 0)
     {
         Serial.println("[haas] connect failed");

@@ -5,17 +5,21 @@
 // (services/fieldbus/df1): the BCC and CRC-16/ARC checksums, the frame builder (DLE STX + DLE
 // byte-stuffing + DLE ETX + check), and the validating, un-stuffing parser - all pure (no
 // heap, no UART). Worked example for performance_benching/device/<service>/: a pure protocol codec with no
-// hardware involved, so every call here exercises the real production code path (contrast
+// hardware involved. Thus every call here exercises the real production code path (contrast
 // with performance_benching/device/ads1115, a peripheral driver where the bus transaction itself is
 // stubbed). Vectors below are copied straight out of test/test_df1/test_df1.cpp
 // (test_bcc_vector, test_crc_vector, test_round_trip_bcc, test_round_trip_crc) - already
 // known-good against AB pub. 1770-6.5.16; out of scope: the serial UART transport itself,
 // which DF1 rides on but this codec never touches.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/df1 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/df1/df1.h"
 

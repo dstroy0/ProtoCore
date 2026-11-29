@@ -1,8 +1,8 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Same reason as test_quic_conn: this suite reads the engine's stream table, so it compiles
-// h3_conn.c into itself rather than widening h3_conn.h. The env's src list drops h3_conn.c.
+// Same reason as test_quic_conn: this suite reads the engine's stream table. Thus it compiles
+// h3_conn.c into itself and not widening h3_conn.h. The env's src list drops h3_conn.c.
 #include "network_drivers/presentation/http/http3/h3_conn/h3_conn.c"
 #include "network_drivers/presentation/http/http3/h3_frame/h3_frame.h"
 #include "network_drivers/presentation/http/http3/qpack/qpack.h"
@@ -10,7 +10,9 @@
 #include "network_drivers/presentation/http/http3/quic_conn/quic_conn.h"
 #include "network_drivers/presentation/http/http3/quic_frame/quic_frame.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -37,11 +39,11 @@ static void on_request(void *, uint8_t *, uint64_t sid, const char *method, cons
                        const uint8_t *body, size_t body_len)
 {
     g_sid = sid;
-    strncpy(g_method, method, sizeof(g_method) - 1);
-    strncpy(g_path, path, sizeof(g_path) - 1);
-    strncpy(g_auth, authority, sizeof(g_auth) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_method), .src = (method), .cap = (sizeof(g_method)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_path), .src = (path), .cap = (sizeof(g_path)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_auth), .src = (authority), .cap = (sizeof(g_auth)));
     g_body_len = body_len < sizeof(g_body) ? body_len : sizeof(g_body);
-    memcpy(g_body, body, g_body_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_body), .src = (body), .bytes = (g_body_len));
     g_requests++;
 }
 
@@ -56,7 +58,7 @@ static void minimal_qc(QuicConnCtx *qc)
 {
     // The span is the connection's, not the call's; the stream pointers are re-wired from it.
     uint8_t *b = qc->b;
-    memset(qc, 0, sizeof(*qc));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (qc), .val = (uint8_t)(0), .bytes = (sizeof(*qc)));
     qc->b = b;
     quic_conn_slot_storage(qc);
     for (int i = 0; i < 3; i++)
@@ -108,14 +110,14 @@ static H3Stream *find_h3(H3ConnCtx *h3, uint64_t id)
 static char e_status[8], e_ctype[32];
 static embed_bool protocore_resp_emit(void *, const char *name, size_t nlen, const char *value, size_t vlen)
 {
-    if (nlen == 7 && memcmp(name, ":status", 7) == 0)
+    if (nlen == 7 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (name), .other = (":status"), .bytes = (7))) == 0)
     {
-        memcpy(e_status, value, vlen);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e_status), .src = (value), .bytes = (vlen));
         e_status[vlen] = '\0';
     }
-    else if (nlen == 12 && memcmp(name, "content-type", 12) == 0)
+    else if (nlen == 12 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (name), .other = ("content-type"), .bytes = (12))) == 0)
     {
-        memcpy(e_ctype, value, vlen);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e_ctype), .src = (value), .bytes = (vlen));
         e_ctype[vlen] = '\0';
     }
     return EMBED_TRUE;
@@ -345,7 +347,7 @@ void test_respond_body_too_large()
     H3ConnV.app_args.app = NULL;
     H3Conn.init(g_h3_b);
     static uint8_t big[PROTOCORE_H3_STREAM_BUF + 200];
-    memset(big, 'x', sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('x'), .bytes = (sizeof(big)));
     H3ConnV.respond_args.stream_id = 0;
     H3ConnV.respond_args.status = 200;
     H3ConnV.respond_args.content_type = "text/plain";
@@ -427,7 +429,7 @@ void test_overlong_field_truncated()
     g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
 
     TEST_ASSERT_EQUAL_INT(1, g_requests);
-    TEST_ASSERT_EQUAL_UINT(PROTOCORE_H3_METHOD_LEN - 1, strlen(g_method));
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_H3_METHOD_LEN - 1, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_method), .cap = MMGR_CARCER_MAX));
 }
 
 void test_h3_pseudo_header_name_variants()
@@ -459,7 +461,7 @@ void test_h3_pseudo_header_name_variants()
     size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
     size_t rp = h3_frame_n;
 
-    strcpy(g_auth, "unset");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_auth), .src = ("unset"), .cap = MMGR_CARCER_MAX);
     g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(1, g_requests);
     TEST_ASSERT_EQUAL_STRING("GET", g_method);
@@ -666,7 +668,7 @@ void test_h3_stream_buffer_overflow_clamped()
     H3Conn.init(g_h3_b);
 
     static uint8_t big[PROTOCORE_H3_STREAM_BUF + 64];
-    memset(big, 0x00, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x00), .bytes = (sizeof(big)));
     g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, big, sizeof(big), EMBED_FALSE);
 
     H3Stream *st = find_h3(&g_h3, 0);

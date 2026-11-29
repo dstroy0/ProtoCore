@@ -74,8 +74,8 @@ static embed_bool get_str(const uint8_t *buf, size_t len, size_t *pos, char *out
     return EMBED_TRUE;
 }
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -378,7 +378,7 @@ void protocore_edge_cache_sd_purge_all(const uint8_t *work)
         EdgeCacheSdV.count = 0;
         return;
     }
-    // purge_all still verifies each value is an edge serialization before deleting, so a shared dbm is safe;
+    // purge_all still verifies each value is an edge serialization before deleting. Thus a shared dbm is safe;
     // that needs a scratch buffer to read each value into.
     uint8_t scratch[PROTOCORE_EDGE_SD_VALUE_MAX];
     EdgeCacheSdV.count = purge_matching(db, NULL, scratch, sizeof(scratch));
@@ -386,7 +386,7 @@ void protocore_edge_cache_sd_purge_all(const uint8_t *work)
 
 #endif // PROTOCORE_ENABLE_DBM
 
-// Designated, so a member's position in the struct does not decide what it binds to. The five
+// Designated. Thus a member's position in the struct does not decide what it binds to. The five
 // store operations exist only where the flag compiled the database backend in.
 /** @brief The operands and the outcome. */
 EdgeCacheSdVars EdgeCacheSdV;

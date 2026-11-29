@@ -31,9 +31,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define TPKT_VERSION 0x03  ///< RFC 1006 TPKT version (always 3)
 #define TPKT_HEADER_SIZE 4 ///< version + reserved + 2-octet length
@@ -135,7 +134,7 @@ typedef struct
  *   Cotp.tpkt_build_args.payload = ...;
  *   Cotp.tpkt_build_args.payload_len = ...;
  *   Cotp.tpkt_build(work);
- *   // Cotp.n is what the call reports
+ *   // Result: Cotp.n
  * @endcode
  *
  * @var CotpVars::tpkt_build_args
@@ -168,9 +167,8 @@ typedef struct
  * @var CotpNs::parse
  *                     parse a COTP TPDU (typically the TPKT payload)
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -198,8 +196,8 @@ typedef struct
     void (*const parse)(const uint8_t *work);
 } CotpNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in CotpV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in CotpV, or a region of the borrow at a fixed offset.
 void protocore_cotp_tpkt_build(const uint8_t *work);
 void protocore_cotp_tpkt_parse(const uint8_t *work);
 void protocore_cotp_build_dt(const uint8_t *work);
@@ -207,10 +205,10 @@ void protocore_cotp_build_cr(const uint8_t *work);
 void protocore_cotp_build_cc(const uint8_t *work);
 void protocore_cotp_parse(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Cotp.tpkt_build(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Cotp.tpkt_build(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const CotpNs Cotp __attribute__((unused)) = {
     .tpkt_build = protocore_cotp_tpkt_build,
     .tpkt_parse = protocore_cotp_tpkt_parse,

@@ -5,7 +5,7 @@
 
 The directory form walks <dir>, renders every file whose extension is in
 WALK_EXTS, and writes <dest>/<name>_<ext>_<n>.png. Pages break on whole lines
-once the page holds kb_per_page kilobytes, so a line never splits across two.
+once the page holds kb_per_page kilobytes. Thus a line never splits across two.
 """
 
 import os
@@ -115,7 +115,7 @@ def render_tree(root, dest, kb_per_page, size, font, cw):
 
 def main():
     # Both forms take a source and a destination. Without this the missing argument surfaced as an
-    # IndexError traceback, which says a tool broke rather than that it was called wrongly, and the
+    # IndexError traceback, which says a tool broke and not that it was called wrongly, and the
     # usage text that answers it is sitting in this file's own docstring.
     if len(sys.argv) < 3:
         sys.stderr.write(__doc__)

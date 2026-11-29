@@ -18,15 +18,19 @@
  *
  * Edit the lines marked "CHANGE ME" below, flash, and open Serial @ 115200.
  *
- * NOTE (PlatformIO): DNC is compiled into the *library*, so the flag must reach the whole build:
+ * NOTE (PlatformIO): DNC is compiled into the *library*. Thus the flag must reach the whole build:
  * `build_flags = -DPROTOCORE_ENABLE_DNC=1`. In the Arduino IDE it is set for you in build_opt.h.
  */
 
 #define PROTOCORE_ENABLE_DNC 1
 
 #include "protocore.h"
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "services/machine_tool/dnc/dnc_stream/dnc_stream.h" // dnc_stream + DncCfg / DncCode
 
 
@@ -96,11 +100,19 @@ static int cl_recv(void *ctx, uint8_t *buf, size_t cap)
 
 void send_program()
 {
-    TcpClientV.dial.host = CNC_HOST;
-    TcpClientV.dial.port = CNC_PORT;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    DialV.dial.host = CNC_HOST;
+    DialV.dial.port = CNC_PORT;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    int cid = DialV.i32;
     if (cid < 0)
     {
         Serial.println("connect failed - is the controller's program port reachable?");
@@ -108,12 +120,12 @@ void send_program()
     }
 
     DncCfg cfg;
-    memset(&cfg, 0, sizeof(cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof(cfg)), .val = (uint8_t)(0));
     cfg.code = DNC_CODE_ISO; // ISO 7-bit / ASCII; use DncCode::DNC_CODE_EIA for an EIA RS-244 controller
     cfg.crlf = true;                  // many controllers expect CR before the LF End-of-Block
     cfg.leader_len = 16;              // a short NUL runout before/after the program
 
-    DncStreamResult rc = dnc_stream(&cfg, PROGRAM, strlen(PROGRAM), cl_send, cl_recv, &cid);
+    DncStreamResult rc = dnc_stream(&cfg, PROGRAM, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PROGRAM), .cap = MMGR_CARCER_MAX), cl_send, cl_recv, &cid);
     if (rc == DNC_STREAM_OK)
     {
         Serial.println("program sent - the controller has the full drip-feed");

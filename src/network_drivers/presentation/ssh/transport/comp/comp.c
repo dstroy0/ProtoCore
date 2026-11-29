@@ -16,7 +16,7 @@
 
 #include "network_drivers/presentation/ssh/transport/inflate/inflate.h"
 #include "network_drivers/presentation/ssh/transport/zlib/zlib.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 // The per-connection compressor holds a window-sized work buffer + a window-sized hash chain (tens
 // of KB).
@@ -48,17 +48,17 @@ typedef struct
     SshCompState comp[MAX_SSH_CONNS];
 } SshCompCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define COMP_OFF_CTX 0u
 static_assert(COMP_OFF_CTX + sizeof(SshCompCtx) <= PROTOCORE_SSH_COMP_BORROW,
               "PROTOCORE_SSH_COMP_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(COMP_OFF_CTX % _Alignof(SshCompCtx) == 0,
               "COMP_OFF_CTX is not a multiple of alignof(SshCompCtx) - COMP_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -72,15 +72,19 @@ static_assert(COMP_OFF_CTX % _Alignof(SshCompCtx) == 0,
 // The one owned instance, private to this TU: the pointer to the bytes taken for the table.
 static uint8_t *s_span;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from. The transport and
-// the server both drive one connection's compressor, so the bytes are the module's rather than
-// either caller's, and they are persistent because the streams take context over from packet to
-// packet. Plaintext: session data, no key material.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_comp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_COMP_BORROW));
+LocusCarcerum(ssh_comp_span_site, MMGR_MINIMUM_SECURITY(ssh_comp_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow. The transport and the
+// server both drive one connection's compressor. Thus the bytes are the module's and not either caller's, and they are
+// persistent because the streams take context over from packet to packet. Plaintext: session data, no key material.
 uint8_t *protocore_ssh_comp_span(void)
 {
     if (s_span == NULL)
     {
-        s_span = (uint8_t *)protocore_plain_persist(PROTOCORE_SSH_COMP_BORROW);
+        s_span =
+            (uint8_t *)protocore_plain_persist_from(&ssh_comp_span_site.ssh_comp_span_cells, PROTOCORE_SSH_COMP_BORROW);
     }
     return s_span;
 }
@@ -149,8 +153,8 @@ void protocore_comp_on_newkeys(uint8_t *work, uint8_t i)
     {
         return;
     }
-    // RFC 4253 sec 6.2: "The compression context is initialized after each key exchange", so a
-    // re-exchange starts both streams over rather than carrying the previous LZ77 window across it.
+    // RFC 4253 sec 6.2: "The compression context is initialized after each key exchange". Thus a
+    // re-exchange starts both streams over and not carrying the previous LZ77 window across it.
     SshCompState *c = &COMP_CTX(work)->comp[i];
     if (c->s2c_alg == SSH_COMP_ZLIB)
     {

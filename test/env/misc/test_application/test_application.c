@@ -1,6 +1,7 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "numeros_scribo/numeros_scribo.h"
 #include "lfs_mock.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
@@ -10,7 +11,9 @@
 #include "rx_feed.h"
 #include "server/core/proto_handler/proto_handler.h"
 #include "server/storage/mnt/mnt.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include <unity.h>
 
 static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
@@ -127,7 +130,7 @@ static char g_body_seen[32];
 static void body_handler(uint8_t id, HttpReq *req)
 {
     (void)id;
-    strncpy(g_body_seen, (const char *)req->body, sizeof(g_body_seen) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_body_seen), .src = ((const char *)req->body), .cap = (sizeof(g_body_seen)));
 }
 
 static char g_query_seen[48];
@@ -138,7 +141,7 @@ static void query_handler(uint8_t id, HttpReq *req)
     const char *v = http_parser_text;
     if (v)
     {
-        strncpy(g_query_seen, v, sizeof(g_query_seen) - 1);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_query_seen), .src = (v), .cap = (sizeof(g_query_seen)));
     }
 }
 
@@ -150,7 +153,7 @@ static void header_handler(uint8_t id, HttpReq *req)
     const char *v = http_parser_text;
     if (v)
     {
-        strncpy(g_header_seen, v, sizeof(g_header_seen) - 1);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_header_seen), .src = (v), .cap = (sizeof(g_header_seen)));
     }
 }
 
@@ -168,7 +171,7 @@ static void stats_handler(uint8_t id, HttpReq *req)
 
 void setUp(void)
 {
-    memset(g_mark, 0, sizeof(g_mark));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_mark), .val = (uint8_t)(0), .bytes = (sizeof(g_mark)));
     set_millis(0);
     ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
     ConnPool.init(protocore_conn_pool_span());
@@ -431,7 +434,7 @@ void stress_last_route_dispatched_in_full_table(void)
     for (int i = 0; i < MAX_ROUTES - 1; i++)
     {
         char path[16];
-        snprintf(path, sizeof(path), "/r%d", i);
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (size_t)(sizeof(path)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/r") - 1u), "/r"}, MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         on_http(path, HTTP_GET, mark7);
     }
     on_http("/last", HTTP_GET, mark0);
@@ -580,13 +583,13 @@ void test_uri_too_long_auto_resets_slot(void)
 
     char req[MAX_PATH_LEN + 64];
     int idx = 0;
-    memcpy(req + idx, "GET /", 5);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (req + idx), .src = ("GET /"), .bytes = (5));
     idx += 5;
     for (int i = 0; i < MAX_PATH_LEN; i++)
     {
         req[idx++] = 'a';
     }
-    memcpy(req + idx, " HTTP/1.1\r\n\r\n", 13);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (req + idx), .src = (" HTTP/1.1\r\n\r\n"), .bytes = (13));
     idx += 13;
     req[idx] = '\0';
 
@@ -626,9 +629,9 @@ void test_redirect_emits_location_and_status(void)
     tcp_capture_reset();
     redirect(0, 301, "/index.html");
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "HTTP/1.1 301 Moved Permanently"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Location: /index.html\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Content-Length: 0\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 301 Moved Permanently"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Location: /index.html\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 0\r\n"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
@@ -642,7 +645,7 @@ void test_redirect_invalid_code_defaults_to_302(void)
     tcp_capture_reset();
     redirect(0, 200, "/elsewhere");
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "HTTP/1.1 302 Found"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 302 Found"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -678,9 +681,9 @@ void test_serve_static_file_and_mime(void)
     handle();
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Content-Type: text/css"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "body{color:red}"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Type: text/css"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("body{color:red}"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_cache_control(void)
@@ -702,8 +705,8 @@ void test_serve_static_cache_control(void)
     handle();
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Cache-Control: max-age=3600"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Cache-Control: max-age=3600"), .other_cap = MMGR_CARCER_MAX)));
 
     set_cache_control("");
     arm_slot(0, "GET /style.css HTTP/1.1\r\nHost: x\r\n\r\n");
@@ -712,7 +715,7 @@ void test_serve_static_cache_control(void)
     handle();
     out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NULL(strstr(out, "Cache-Control:"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Cache-Control:"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_index_fallback(void)
@@ -732,9 +735,9 @@ void test_serve_static_index_fallback(void)
     handle();
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Content-Type: text/html"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "<h1>home</h1>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Type: text/html"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("<h1>home</h1>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_gzip_when_accepted(void)
@@ -755,9 +758,9 @@ void test_serve_static_gzip_when_accepted(void)
     handle();
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Content-Type: application/javascript"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Content-Encoding: gzip"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Type: application/javascript"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Encoding: gzip"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_wildcard_and_route_full(void)
@@ -777,7 +780,7 @@ void test_serve_static_wildcard_and_route_full(void)
     handle();
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out, "HTTP/1.1 200 OK"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
 
     for (int i = 0; i < MAX_ROUTES + 3; i++)
     {
@@ -792,7 +795,7 @@ static void hdr_guard_handler(uint8_t id, HttpReq *req)
 {
     (void)req;
     static char big[512];
-    memset(big, 'a', sizeof(big) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('a'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
     set_cookie(id, "toobig", big, NULL);
     proto_add_response_header(id, "X-Ok", "1");
@@ -814,8 +817,8 @@ void test_response_header_cookie_guards(void)
     handle();
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out, "X-Ok: 1"));
-    TEST_ASSERT_NULL(strstr(out, "toobig"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("X-Ok: 1"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("toobig"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_no_gzip_when_not_accepted(void)
@@ -836,8 +839,8 @@ void test_serve_static_no_gzip_when_not_accepted(void)
     handle();
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NULL(strstr(out, "Content-Encoding: gzip"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "console.log(1)"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Encoding: gzip"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("console.log(1)"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_traversal_not_leaked(void)
@@ -856,7 +859,7 @@ void test_serve_static_traversal_not_leaked(void)
     handle();
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NULL(strstr(out, "topsecret"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("topsecret"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_missing_is_404(void)
@@ -875,7 +878,7 @@ void test_serve_static_missing_is_404(void)
     handle();
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out, "404"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("404"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_etag_conditional_get(void)
@@ -895,8 +898,8 @@ void test_serve_static_etag_conditional_get(void)
     handle();
     const char *out1 = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out1, "HTTP/1.1 200 OK"));
-    const char *etp = strstr(out1, "ETag: ");
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out1), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    const char *etp = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out1), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("ETag: "), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(etp);
     char etag[40];
     etp += 6;
@@ -909,16 +912,16 @@ void test_serve_static_etag_conditional_get(void)
     etag[i] = '\0';
 
     char req[160];
-    snprintf(req, sizeof(req), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: %s\r\n\r\n", etag);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: ") - 1u), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(etag))}, .nvals = 1u));
     arm_slot(0, req);
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
     const char *out2 = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out2, "304 Not Modified"));
-    TEST_ASSERT_NOT_NULL(strstr(out2, etag));
-    TEST_ASSERT_NULL(strstr(out2, "<html>hi</html>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out2), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out2), .cap = PROTOCORE_NET_HOST_TXCAP, .other = (etag), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out2), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("<html>hi</html>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_inm_star_list_weak(void)
@@ -938,7 +941,7 @@ void test_serve_static_inm_star_list_weak(void)
     handle();
     const char *out1 = tcp_captured();
     tcp_capture_disable();
-    const char *etp = strstr(out1, "ETag: ");
+    const char *etp = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out1), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("ETag: "), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(etp);
     char etag[40];
     etp += 6;
@@ -956,37 +959,37 @@ void test_serve_static_inm_star_list_weak(void)
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "304 Not Modified"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 
-    snprintf(req, sizeof(req), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: W/%s\r\n\r\n", etag);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: W/") - 1u), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: W/"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(etag))}, .nvals = 1u));
     arm_slot(0, req);
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "304 Not Modified"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 
-    snprintf(req, sizeof(req), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"nope\", %s\r\n\r\n", etag);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"nope\", ") - 1u), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"nope\", "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(etag))}, .nvals = 1u));
     arm_slot(0, req);
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "304 Not Modified"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 
     arm_slot(0, "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"a\", \"b\"\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "HTTP/1.1 200 OK"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 
     arm_slot(0, "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"nope\", \r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "HTTP/1.1 200 OK"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -1010,18 +1013,18 @@ void test_serve_static_last_modified_conditional_get(void)
     handle();
     o = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(o, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(o, "Last-Modified: Thu, 01 Jan 1970 00:16:40 GMT\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Last-Modified: Thu, 01 Jan 1970 00:16:40 GMT\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
-    snprintf(req, sizeof(req), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: %s\r\n\r\n", LM);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: ") - 1u), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(LM))}, .nvals = 1u));
     arm_slot(0, req);
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
     o = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(o, "304 Not Modified"));
-    TEST_ASSERT_NULL(strstr(o, "<html>hi</html>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("<html>hi</html>"), .other_cap = MMGR_CARCER_MAX)));
 
     arm_slot(0, "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: Thu, 01 Jan 1970 00:16:39 GMT\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
@@ -1029,8 +1032,8 @@ void test_serve_static_last_modified_conditional_get(void)
     handle();
     o = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(o, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(o, "<html>hi</html>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("<html>hi</html>"), .other_cap = MMGR_CARCER_MAX)));
 
     arm_slot(0, "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: Fri, 02 Jan 1970 00:00:00 GMT\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
@@ -1038,18 +1041,17 @@ void test_serve_static_last_modified_conditional_get(void)
     handle();
     o = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(o, "304 Not Modified"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
 
-    snprintf(req, sizeof(req),
-             "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"deadbeef\"\r\nIf-Modified-Since: %s\r\n\r\n", LM);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"deadbeef\"\r\nIf-Modified-Since: ") - 1u), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"deadbeef\"\r\nIf-Modified-Since: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(LM))}, .nvals = 1u));
     arm_slot(0, req);
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
     o = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(o, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(o, "<html>hi</html>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("<html>hi</html>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_ims_field_comparisons(void)
@@ -1071,15 +1073,15 @@ void test_serve_static_ims_field_comparisons(void)
     char req[200];
     for (size_t i = 0; i < sizeof(ims) / sizeof(ims[0]); i++)
     {
-        snprintf(req, sizeof(req), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: %s\r\n\r\n", ims[i]);
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: ") - 1u), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(ims[i]))}, .nvals = 1u));
         arm_slot(0, req);
         conn_pool[0].pcb = protocore_net_host_pcb();
         tcp_capture_reset();
         handle();
         const char *o = tcp_captured();
         tcp_capture_disable();
-        TEST_ASSERT_NOT_NULL(strstr(o, "304 Not Modified"));
-        TEST_ASSERT_NULL(strstr(o, "<html>hi</html>"));
+        TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
+        TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("<html>hi</html>"), .other_cap = MMGR_CARCER_MAX)));
     }
 
     arm_slot(0, "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: Wed, 01 Jan 1969 00:16:40 GMT\r\n\r\n");
@@ -1088,8 +1090,8 @@ void test_serve_static_ims_field_comparisons(void)
     handle();
     const char *o = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(o, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(o, "<html>hi</html>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("<html>hi</html>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_no_timestamp(void)
@@ -1109,8 +1111,8 @@ void test_serve_static_no_timestamp(void)
     handle();
     const char *o = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(o, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NULL(strstr(o, "Last-Modified:"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Last-Modified:"), .other_cap = MMGR_CARCER_MAX)));
 
     arm_slot(0, "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: Thu, 01 Jan 2099 00:00:00 GMT\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
@@ -1118,8 +1120,8 @@ void test_serve_static_no_timestamp(void)
     handle();
     o = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(o, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(o, "<html>hi</html>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("<html>hi</html>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_static_if_modified_since_malformed(void)
@@ -1141,15 +1143,15 @@ void test_serve_static_if_modified_since_malformed(void)
     for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
     {
         char req[200];
-        snprintf(req, sizeof(req), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: %s\r\n\r\n", bad[i]);
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: ") - 1u), "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(bad[i]))}, .nvals = 1u));
         arm_slot(0, req);
         conn_pool[0].pcb = protocore_net_host_pcb();
         tcp_capture_reset();
         handle();
         const char *o = tcp_captured();
         tcp_capture_disable();
-        TEST_ASSERT_NOT_NULL(strstr(o, "HTTP/1.1 200 OK"));
-        TEST_ASSERT_NOT_NULL(strstr(o, "<html>hi</html>"));
+        TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+        TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (o), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("<html>hi</html>"), .other_cap = MMGR_CARCER_MAX)));
     }
 }
 
@@ -1160,9 +1162,9 @@ static int g_log_bytes;
 static int g_log_calls;
 static void capture_log(const char *m, const char *p, int s, int b)
 {
-    strncpy(g_log_method, m, sizeof(g_log_method) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_log_method), .src = (m), .cap = (sizeof(g_log_method)));
     g_log_method[sizeof(g_log_method) - 1] = '\0';
-    strncpy(g_log_path, p, sizeof(g_log_path) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_log_path), .src = (p), .cap = (sizeof(g_log_path)));
     g_log_path[sizeof(g_log_path) - 1] = '\0';
     g_log_status = s;
     g_log_bytes = b;
@@ -1194,12 +1196,12 @@ void test_stats_endpoint_emits_json(void)
     handle();
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out, "application/json"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"uptime_ms\""));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"requests\""));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"http_2xx\""));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"http_4xx\""));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"active_conns\""));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("application/json"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"uptime_ms\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"requests\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"http_2xx\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"http_4xx\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"active_conns\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 #if PROTOCORE_ENABLE_METRICS
@@ -1216,20 +1218,20 @@ void test_metrics_emits_prometheus(void)
     tcp_capture_reset();
     metrics(0);
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "text/plain; version=0.0.4"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "# TYPE protocore_http_requests_total counter"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "protocore_http_responses_total{class=\"2xx\"}"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "protocore_free_heap_bytes"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "protocore_uptime_seconds"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("text/plain; version=0.0.4"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("# TYPE protocore_http_requests_total counter"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("protocore_http_responses_total{class=\"2xx\"}"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("protocore_free_heap_bytes"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("protocore_uptime_seconds"), .other_cap = MMGR_CARCER_MAX)));
 
-    const char *body = strstr(out, "\r\n\r\n");
+    const char *body = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(body);
     body += 4;
     int samples = 0;
     for (const char *ln = body; *ln;)
     {
-        const char *eol = strchr(ln, '\n');
-        size_t len = eol ? (size_t)(eol - ln) : strlen(ln);
+        const char *eol = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (ln), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('\n')));
+        size_t len = eol ? (size_t)(eol - ln) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ln), .cap = MMGR_CARCER_MAX);
         while (len && (ln[len - 1] == '\r' || ln[len - 1] == ' '))
         {
             len--;
@@ -1281,8 +1283,8 @@ void test_sse_broadcast_after_upgrade_matches_path(void)
     handle();
     protocore_sse_broadcast("/events", "hello", "msg", NULL);
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "text/event-stream"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "data: hello"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("text/event-stream"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("data: hello"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 #endif
@@ -1356,9 +1358,9 @@ void test_sse_send_api(void)
     tcp_capture_reset();
     protocore_sse_send(0, "hi", "msg", "42");
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "event: msg"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "id: 42"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "data: hi"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("event: msg"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("id: 42"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("data: hi"), .other_cap = MMGR_CARCER_MAX)));
 
     tcp_capture_reset();
     protocore_sse_broadcast("/other", "skip", NULL, NULL);
@@ -1414,8 +1416,8 @@ void test_status_text_reason_phrases(void)
         tcp_capture_reset();
         send_text(0, cases[i].code, "text/plain", "x");
         char want[48];
-        snprintf(want, sizeof(want), "HTTP/1.1 %d %s", cases[i].code, cases[i].reason);
-        TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), want));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(want), .cap = (size_t)(sizeof(want)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(cases[i].code)), MMGR_VSTR((const char *)(cases[i].reason))}, .nvals = 2u));
+        TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = (want), .other_cap = MMGR_CARCER_MAX)));
     }
     tcp_capture_disable();
 }
@@ -1434,13 +1436,13 @@ void test_send_binary_body_with_nul(void)
     const char *out = tcp_captured();
     size_t out_len = tcp_captured_len();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out, "HTTP/1.1 200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Content-Type: application/grpc-web+proto\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Content-Length: 10\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Type: application/grpc-web+proto\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 10\r\n"), .other_cap = MMGR_CARCER_MAX)));
     size_t hdr_end = 0;
     for (size_t i = 0; i + 4 <= out_len; i++)
     {
-        if (memcmp(out + i, "\r\n\r\n", 4) == 0)
+        if (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out + i), .other = ("\r\n\r\n"), .bytes = (4))) == 0)
         {
             hdr_end = i + 4;
             break;
@@ -1448,7 +1450,7 @@ void test_send_binary_body_with_nul(void)
     }
     TEST_ASSERT_TRUE(hdr_end > 0);
     TEST_ASSERT_EQUAL_UINT(sizeof(body), (unsigned)(out_len - hdr_end));
-    TEST_ASSERT_EQUAL_INT(0, memcmp(out + hdr_end, body, sizeof(body)));
+    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out + hdr_end), .other = (body), .bytes = (sizeof(body)))));
 }
 
 void test_allow_header_lists_methods(void)
@@ -1463,11 +1465,11 @@ void test_allow_header_lists_methods(void)
     tcp_capture_reset();
     handle();
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "405"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "PATCH"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "OPTIONS"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "HEAD"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "PUT"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("405"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("PATCH"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("OPTIONS"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HEAD"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("PUT"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -1562,8 +1564,8 @@ void test_redirect_response_and_code_normalization(void)
     HttpConn.reset(protocore_http_conn_span());
     tcp_capture_reset();
     redirect(0, 307, "/new");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "307 Temporary Redirect"));
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Location: /new"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("307 Temporary Redirect"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Location: /new"), .other_cap = MMGR_CARCER_MAX)));
 
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
     conn_pool[0].pcb = protocore_net_host_pcb();
@@ -1571,7 +1573,7 @@ void test_redirect_response_and_code_normalization(void)
     HttpConn.reset(protocore_http_conn_span());
     tcp_capture_reset();
     redirect(0, 200, "/z");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "302 Found"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("302 Found"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -1586,8 +1588,8 @@ void test_request_error_paths_te_method_ws(void)
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "405"));
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Allow:"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("405"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Allow:"), .other_cap = MMGR_CARCER_MAX)));
 
 #if PROTOCORE_ENABLE_WEBSOCKET
 
@@ -1595,14 +1597,14 @@ void test_request_error_paths_te_method_ws(void)
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "400"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("400"), .other_cap = MMGR_CARCER_MAX)));
 
     arm_slot(0, "GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                 "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 12\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "426"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("426"), .other_cap = MMGR_CARCER_MAX)));
 #endif
     tcp_capture_disable();
 }
@@ -1617,14 +1619,14 @@ void test_ws_sse_upgrade_failure_paths(void)
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "400"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("400"), .other_cap = MMGR_CARCER_MAX)));
 
     arm_slot(0, "GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                 "Sec-WebSocket-Version: 13\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "400"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("400"), .other_cap = MMGR_CARCER_MAX)));
 
     WsV.slot = 1;
     Ws.alloc(protocore_ws_span());
@@ -1635,7 +1637,7 @@ void test_ws_sse_upgrade_failure_paths(void)
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "101"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("101"), .other_cap = MMGR_CARCER_MAX)));
     Ws.init(protocore_ws_span());
     tcp_capture_disable();
 #endif
@@ -1652,7 +1654,7 @@ void test_sse_upgrade_pool_exhausted(void)
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "text/event-stream"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("text/event-stream"), .other_cap = MMGR_CARCER_MAX)));
     Sse.init(protocore_sse_span());
     tcp_capture_disable();
 }
@@ -1662,32 +1664,32 @@ void test_response_headers_that_do_not_fit_are_refused(void)
 {
 
     char bigct[800];
-    memset(bigct, 'a', 750);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigct), .val = (uint8_t)('a'), .bytes = (750));
     bigct[750] = '\0';
     arm_slot(0, "GET /x HTTP/1.1\r\nHost: x\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     send_text(0, 200, bigct, "ok");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "HTTP/1.1 500"));
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Connection: close"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 500"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: close"), .other_cap = MMGR_CARCER_MAX)));
 
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "\r\n\r\n"));
-    TEST_ASSERT_NULL(strstr(tcp_captured(), "aaaa"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("aaaa"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 
     char midct[600];
-    memset(midct, 'b', 500);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (midct), .val = (uint8_t)('b'), .bytes = (500));
     midct[500] = '\0';
     char hv[250];
-    memset(hv, 'c', 240);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (hv), .val = (uint8_t)('c'), .bytes = (240));
     hv[240] = '\0';
     arm_slot(0, "GET /y HTTP/1.1\r\nHost: x\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
     proto_add_response_header(0, "X-Big", hv);
     tcp_capture_reset();
     send_text(0, 200, midct, "ok");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "HTTP/1.1 500"));
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "\r\n\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("HTTP/1.1 500"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -1711,7 +1713,7 @@ static void capture_params_handler(uint8_t id, HttpReq *req)
     (void)id;
     handler_called = EMBED_TRUE;
     g_seen_param_count = req->path_param_count;
-    memcpy(g_seen_params, req->path_params, sizeof(g_seen_params));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_seen_params), .src = (req->path_params), .bytes = (sizeof(g_seen_params)));
 }
 
 void test_stats_counters_ignore_sub_200_status(void)
@@ -1724,10 +1726,10 @@ void test_stats_counters_ignore_sub_200_status(void)
     stats(1);
     const char *out = tcp_captured();
     tcp_capture_disable();
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"requests\":1"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"http_2xx\":0"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"http_4xx\":0"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "\"http_5xx\":0"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"requests\":1"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"http_2xx\":0"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"http_4xx\":0"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"http_5xx\":0"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_response_trailer_cors_block_and_null_disable(void)
@@ -1736,13 +1738,13 @@ void test_response_trailer_cors_block_and_null_disable(void)
     live_slot(0);
     tcp_capture_reset();
     send_text(0, 200, "text/plain", "ok");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Access-Control-Allow-Origin: https://a.example\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Access-Control-Allow-Origin: https://a.example\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     set_cors(NULL);
     live_slot(0);
     tcp_capture_reset();
     send_text(0, 200, "text/plain", "ok");
-    TEST_ASSERT_NULL(strstr(tcp_captured(), "Access-Control-Allow-Origin"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Access-Control-Allow-Origin"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -1764,8 +1766,8 @@ void test_cache_control_null_clears_header(void)
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "200 OK"));
-    TEST_ASSERT_NULL(strstr(tcp_captured(), "Cache-Control"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Cache-Control"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
     lfsm_format();
     MntV.args.backend = lfsm();
@@ -1780,7 +1782,7 @@ void test_empty_route_pattern_matches_nothing(void)
     tcp_capture_reset();
     handle();
     TEST_ASSERT_FALSE(handler_called);
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "404"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("404"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -1798,15 +1800,15 @@ void test_path_param_capture_limits(void)
     on_http("/k/:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", HTTP_GET, capture_params_handler);
     char req[160];
     char big[60];
-    memset(big, 'v', sizeof(big) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('v'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
-    snprintf(req, sizeof(req), "GET /k/%s HTTP/1.1\r\nHost: x\r\n\r\n", big);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /k/") - 1u), "GET /k/"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u), " HTTP/1.1\r\nHost: x\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(big))}, .nvals = 1u));
     arm_slot(0, req);
     conn_pool[0].pcb = protocore_net_host_pcb();
     handle();
     TEST_ASSERT_TRUE(handler_called);
-    TEST_ASSERT_EQUAL_UINT(QUERY_KEY_LEN - 1, (unsigned)strlen(g_seen_params[0].key));
-    TEST_ASSERT_EQUAL_UINT(QUERY_VAL_LEN - 1, (unsigned)strlen(g_seen_params[0].val));
+    TEST_ASSERT_EQUAL_UINT(QUERY_KEY_LEN - 1, (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_seen_params[0].key), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_UINT(QUERY_VAL_LEN - 1, (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_seen_params[0].val), .cap = MMGR_CARCER_MAX));
 }
 
 void test_path_param_segment_mismatches(void)
@@ -1829,7 +1831,7 @@ void test_path_param_segment_mismatches(void)
         tcp_capture_reset();
         handle();
         TEST_ASSERT_FALSE_MESSAGE(handler_called, misses[i]);
-        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(tcp_captured(), "404"), misses[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("404"), .other_cap = MMGR_CARCER_MAX)), misses[i]);
     }
 
     handler_called = EMBED_FALSE;
@@ -1887,7 +1889,7 @@ void test_entity_too_large_auto_413(void)
     tcp_capture_reset();
     handle();
     TEST_ASSERT_FALSE(handler_called);
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "413 Payload Too Large"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("413 Payload Too Large"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -1900,8 +1902,8 @@ void test_allow_header_dedupes_repeated_method(void)
     tcp_capture_reset();
     handle();
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "Allow: POST\r\n"));
-    TEST_ASSERT_NULL(strstr(out, "POST, POST"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Allow: POST\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("POST, POST"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -1914,8 +1916,8 @@ void test_error_close_head_and_dead_connection(void)
     tcp_capture_reset();
     handle();
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "405 Method Not Allowed"));
-    TEST_ASSERT_NULL(strstr(out, "\r\n\r\nMethod Not Allowed"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("405 Method Not Allowed"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\nMethod Not Allowed"), .other_cap = MMGR_CARCER_MAX)));
 
     arm_slot(0, "GET /po HTTP/1.1\r\nHost: x\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
@@ -1937,19 +1939,19 @@ void test_transfer_encoding_on_semantic_ingress_is_501(void)
     on_http("/te", HTTP_POST, record_handler);
     live_slot(0);
     HttpReq *r = &http_pool[0];
-    snprintf(r->method, sizeof(r->method), "POST");
-    snprintf(r->path, sizeof(r->path), "/te");
-    r->path_idx = strlen(r->path);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(r->method), .cap = (size_t)(sizeof(r->method)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST") - 1u), "POST"}, MMGR_END}, .vals = NULL, .nvals = 0u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(r->path), .cap = (size_t)(sizeof(r->path)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/te") - 1u), "/te"}, MMGR_END}, .vals = NULL, .nvals = 0u));
+    r->path_idx = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r->path), .cap = MMGR_CARCER_MAX);
     r->version = HTTP_11;
-    snprintf(r->headers[0].key, sizeof(r->headers[0].key), "transfer-encoding");
-    snprintf(r->headers[0].val, sizeof(r->headers[0].val), "chunked");
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(r->headers[0].key), .cap = (size_t)(sizeof(r->headers[0].key)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("transfer-encoding") - 1u), "transfer-encoding"}, MMGR_END}, .vals = NULL, .nvals = 0u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(r->headers[0].val), .cap = (size_t)(sizeof(r->headers[0].val)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("chunked") - 1u), "chunked"}, MMGR_END}, .vals = NULL, .nvals = 0u));
     r->header_count = 1;
     r->parse_state = PARSE_COMPLETE;
 
     tcp_capture_reset();
     handle();
     TEST_ASSERT_FALSE(handler_called);
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "501 Not Implemented"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("501 Not Implemented"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -1969,8 +1971,8 @@ void test_static_mount_rejects_non_get_methods(void)
     tcp_capture_reset();
     handle();
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "405"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Allow: GET, HEAD\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("405"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Allow: GET, HEAD\r\n"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
     lfsm_format();
     MntV.args.backend = lfsm();
@@ -1987,7 +1989,7 @@ void test_send_null_payload_and_slot_bounds(void)
 
     tcp_capture_reset();
     send_text(0, 200, "text/plain", (const char *)NULL);
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Content-Length: 0\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 0\r\n"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -1995,28 +1997,28 @@ void test_send_body_framing_paths(void)
 {
 
     live_slot(0);
-    snprintf(http_pool[0].method, sizeof(http_pool[0].method), "HEAD");
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(http_pool[0].method), .cap = (size_t)(sizeof(http_pool[0].method)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HEAD") - 1u), "HEAD"}, MMGR_END}, .vals = NULL, .nvals = 0u));
     tcp_capture_reset();
     send_text(0, 200, "text/plain", "abcdef");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Content-Length: 6\r\n"));
-    TEST_ASSERT_NULL(strstr(tcp_captured(), "abcdef"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 6\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("abcdef"), .other_cap = MMGR_CARCER_MAX)));
 
     live_slot(0);
     tcp_capture_reset();
     send_text(0, 200, "text/plain", "");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Content-Length: 0\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 0\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     static char big[RESP_HDR_BUF_SIZE + 64];
-    memset(big, 'B', sizeof(big) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('B'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
     live_slot(0);
     tcp_capture_reset();
     send_text(0, 200, "text/plain", big);
     const char *out = tcp_captured();
     char want[40];
-    snprintf(want, sizeof(want), "Content-Length: %u\r\n", (unsigned)(sizeof(big) - 1));
-    TEST_ASSERT_NOT_NULL(strstr(out, want));
-    TEST_ASSERT_EQUAL_UINT(sizeof(big) - 1, (unsigned)strlen(strstr(out, "\r\n\r\n") + 4));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(want), .cap = (size_t)(sizeof(want)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Content-Length: ") - 1u), "Content-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VU64((uint64_t)((unsigned)(sizeof(big) - 1)))}, .nvals = 1u));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = (want), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_EQUAL_UINT(sizeof(big) - 1, (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)) + 4), .cap = MMGR_CARCER_MAX));
     tcp_capture_disable();
 }
 
@@ -2044,7 +2046,7 @@ void test_send_empty_and_redirect_dead_connection_guards(void)
 
 static const char *tmpl_resolver(const char *name)
 {
-    return strcmp(name, "who") == 0 ? "world" : NULL;
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("who"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 ? "world" : NULL;
 }
 
 void test_send_template_placeholder_edges(void)
@@ -2053,12 +2055,12 @@ void test_send_template_placeholder_edges(void)
     tcp_capture_reset();
     send_template(0, 200, "text/plain", "a{{0123456789012345678901234567890123}}b", tmpl_resolver);
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "a{{0123456789012345678901234567890123}}b"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("a{{0123456789012345678901234567890123}}b"), .other_cap = MMGR_CARCER_MAX)));
 
     live_slot(0);
     tcp_capture_reset();
     send_template(0, 204, "text/plain", "", tmpl_resolver);
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Content-Length: 0\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 0\r\n"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -2068,8 +2070,8 @@ void test_send_chunked_without_source(void)
     tcp_capture_reset();
     send_chunked(0, 200, "text/plain", NULL, NULL);
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "Transfer-Encoding: chunked\r\n"));
-    TEST_ASSERT_NULL(strstr(out, "0\r\n\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Transfer-Encoding: chunked\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_FALSE(protocore_resp_holds_slot(0));
     tcp_capture_disable();
 }
@@ -2083,35 +2085,55 @@ static size_t chunk_src_fill(uint8_t *buf, size_t cap, void *ctx)
         return 0;
     }
     size_t n = cap < 40 ? cap : 40;
-    memset(buf, 'q', n);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)('q'), .bytes = (n));
     return n;
 }
 
 void test_chunked_pump_small_window_and_connection_lost(void)
 {
+    // The head of this response, measured on one whole exchange of it.
     g_chunk_calls = 0;
-    mock_sndbuf_set(64);
     live_slot(0);
     tcp_capture_reset();
     send_chunked(0, 200, "text/plain", chunk_src_fill, NULL);
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Transfer-Encoding: chunked\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "28\r\nqqqq"));
+    const char *const head_end = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_NOT_NULL(head_end);
+    const uint16_t head_len = (uint16_t)(head_end + 4 - tcp_captured());
     TEST_ASSERT_FALSE(protocore_resp_holds_slot(0));
 
+    // A small window: the peer holds its ACKs back, and the send storage takes the head and 64 octets, one framed chunk
+    // of 40. The rest waits for room, and the response ends once the peer acknowledges.
     g_chunk_calls = 0;
-    mock_sndbuf_set(0);
     live_slot(0);
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, (uint16_t)(head_len + 64u)));
+    tcp_capture_reset();
+    send_chunked(0, 200, "text/plain", chunk_src_fill, NULL);
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Transfer-Encoding: chunked\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("28\r\nqqqq"), .other_cap = MMGR_CARCER_MAX)));
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
+    for (unsigned poll = 0u; poll < 16u && protocore_resp_holds_slot(0); poll++)
+    {
+        host_peer_pump();
+        handle();
+    }
+    TEST_ASSERT_FALSE(protocore_resp_holds_slot(0));
+
+    // No room past the head: the response holds the slot, and the loss of the connection ends it.
+    g_chunk_calls = 0;
+    live_slot(0);
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, head_len));
     tcp_capture_reset();
     send_chunked(0, 200, "text/plain", chunk_src_fill, NULL);
     TEST_ASSERT_TRUE(protocore_resp_holds_slot(0));
 
+    protocore_pcb *const lost = conn_pool[0].pcb;
     conn_pool[0].pcb = NULL;
     handle();
     TEST_ASSERT_FALSE(protocore_resp_holds_slot(0));
-    TEST_ASSERT_NULL(strstr(tcp_captured(), "qqqq"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("qqqq"), .other_cap = MMGR_CARCER_MAX)));
 
-    mock_sndbuf_set(MOCK_SNDBUF_DEFAULT);
     tcp_capture_disable();
+    host_peer_hold(host_peer_conn_of(lost), EMBED_FALSE);
 }
 
 void test_response_header_null_value_empty_attrs_and_overflow(void)
@@ -2124,7 +2146,7 @@ void test_response_header_null_value_empty_attrs_and_overflow(void)
     set_cookie(0, "sid", "abc", "");
 
     char filler[EXTRA_HDR_BUF_SIZE];
-    memset(filler, 'f', sizeof(filler) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (filler), .val = (uint8_t)('f'), .bytes = (sizeof(filler) - 1));
     filler[sizeof(filler) - 1] = '\0';
     proto_add_response_header(0, "X-Too-Big", filler);
     set_cookie(0, "big", filler, NULL);
@@ -2132,12 +2154,12 @@ void test_response_header_null_value_empty_attrs_and_overflow(void)
     tcp_capture_reset();
     send_text(0, 200, "text/plain", "ok");
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "X-Keep: 1\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Set-Cookie: sid=abc\r\n"));
-    TEST_ASSERT_NULL(strstr(out, "X-Null"));
-    TEST_ASSERT_NULL(strstr(out, "c-null"));
-    TEST_ASSERT_NULL(strstr(out, "X-Too-Big"));
-    TEST_ASSERT_NULL(strstr(out, "ffff"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("X-Keep: 1\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Set-Cookie: sid=abc\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("X-Null"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("c-null"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("X-Too-Big"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("ffff"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 
@@ -2155,7 +2177,7 @@ void test_mime_type_extension_edges(void)
 static void push_ws_text_frame(uint8_t slot, const char *text)
 {
     const uint8_t mask[4] = {0x11, 0x22, 0x33, 0x44};
-    size_t n = strlen(text);
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     uint8_t hdr[6] = {0x81, (uint8_t)(0x80 | n), mask[0], mask[1], mask[2], mask[3]};
     TcpConn *c = &conn_pool[slot];
     for (size_t i = 0; i < sizeof(hdr); i++)
@@ -2171,10 +2193,7 @@ static void push_ws_text_frame(uint8_t slot, const char *text)
 static void ws_upgrade_slot0(const char *path)
 {
     char req[220];
-    snprintf(req, sizeof(req),
-             "GET %s HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-             "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
-             path);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET ") - 1u), "GET "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n") - 1u), " HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
     arm_slot(0, req);
     conn_pool[0].pcb = protocore_net_host_pcb();
     handle();
@@ -2186,7 +2205,7 @@ void test_ws_upgrade_without_connect_handler(void)
     on_ws("/wsn", NULL, NULL, NULL);
     tcp_capture_reset();
     ws_upgrade_slot0("/wsn");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "101 Switching Protocols"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("101 Switching Protocols"), .other_cap = MMGR_CARCER_MAX)));
     WsV.slot = 0;
     Ws.find(protocore_ws_span());
     TEST_ASSERT_NOT_NULL(WsV.found);
@@ -2235,7 +2254,7 @@ void test_ws_upgrade_handshake_gate(void)
         conn_pool[0].pcb = protocore_net_host_pcb();
         tcp_capture_reset();
         handle();
-        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(tcp_captured(), "400"), bad[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("400"), .other_cap = MMGR_CARCER_MAX)), bad[i]);
     }
 
     arm_slot(0, "GET /wsg HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
@@ -2243,7 +2262,7 @@ void test_ws_upgrade_handshake_gate(void)
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "426 Upgrade Required"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("426 Upgrade Required"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
 }
 #endif
@@ -2295,7 +2314,7 @@ void test_sse_upgrade_fires_connect_handler(void)
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
     handle();
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "text/event-stream"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("text/event-stream"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_INT(1, g_sse_connect_calls);
     TEST_ASSERT_NOT_NULL(sse_find(0));
     TEST_ASSERT_EQUAL_UINT8(sse_find(0)->protocore_sse_id, g_sse_connected_id);

@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """FANUC FOCAS Ethernet interop reference (independent of fwlib32).
 
-The proprietary FANUC fwlib32 library is *not* used or required: like diohpix/pyfanuc, this speaks
-the FOCAS wire protocol directly. It has two uses:
+This peer does *not* use the proprietary FANUC fwlib32 library, and it does not need it. As diohpix/pyfanuc does, it
+speaks the FOCAS wire protocol directly. It has two uses:
 
   focas-server : a mock FANUC CNC on TCP 8193 that the device (a FOCAS client) connects to. It
                  answers the open handshake and a small set of read functions with canned ODBSYS /
@@ -14,8 +14,8 @@ the FOCAS wire protocol directly. It has two uses:
                  network, no device). Prints the exact hex so it can be diffed against the C
                  byte-exact vectors in test/test_focas. Run: `python focas_peer.py selftest`.
 
-This module is the independent oracle for src/services/focas: the framing here is written from the
-same spec the C codec implements, so agreement between the two is real cross-checking.
+This module is the independent oracle for src/services/focas. The framing here comes from the same spec as the C codec.
+Thus, when the two agree, the check is real.
 """
 
 from __future__ import annotations

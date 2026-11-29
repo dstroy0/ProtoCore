@@ -23,10 +23,10 @@
 EMBED_BEGIN_DECLS
 
 // The one definition of SshKexHashCtx - private to this TU. It sits at KEXHASH_OFF_CTX in the
-// caller's borrow, so its size never leaves this file and no consumer can name it.
+// caller's borrow. Thus its size never leaves this file and no consumer can name it.
 //
 // Only what is not derivable: which hash the negotiated method bound this digest to. The regions live
-// at fixed offsets in the caller's borrow, so a macro computes them from the pointer rather than the
+// at fixed offsets in the caller's borrow. Thus a macro computes them from the pointer and not the
 // context storing them.
 typedef struct
 {
@@ -34,7 +34,7 @@ typedef struct
 } SshKexHashCtx;
 
 // The caller's borrow, split: the region the bound hash runs in, then the selection. SHA-512 is the
-// wider of the two, so its borrow is the region and a SHA-256 digest leaves the tail unused. The hash
+// wider of the two. Thus its borrow is the region and a SHA-256 digest leaves the tail unused. The hash
 // takes the front so its own alignment is the borrow's.
 #define KEXHASH_OFF_HASH 0u
 #define KEXHASH_OFF_CTX (KEXHASH_OFF_HASH + PROTOCORE_SHA512_BORROW)
@@ -44,10 +44,10 @@ static_assert(KEXHASH_OFF_CTX + sizeof(SshKexHashCtx) <= PROTOCORE_SSH_KEXHASH_B
 static_assert(PROTOCORE_SHA256_BORROW <= PROTOCORE_SHA512_BORROW,
               "the SHA-256 arm runs in the SHA-512 region, so it must be the narrower of the two");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(KEXHASH_OFF_CTX % _Alignof(SshKexHashCtx) == 0,
               "KEXHASH_OFF_CTX is not a multiple of alignof(SshKexHashCtx) - KEXHASH_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");

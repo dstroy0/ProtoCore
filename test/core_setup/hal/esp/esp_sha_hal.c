@@ -6,7 +6,7 @@
  * @brief SHA-accelerator ownership: the exclusivity mutex and the direct-register bring-up.
  *
  * The sibling of esp_crypto_hal.c, same construction. The exclusivity mutex must be ONE global
- * instance shared by every translation unit that drives the accelerator, so acquire/release live here
+ * instance shared by every translation unit that drives the accelerator. Thus acquire/release live here
  * (a header-only `static` would give each TU its own copy - not a lock). No `soc/` header, no
  * `esp_sha_*` / `sha_hal_*` / `sha_ll_*` symbol.
  */
@@ -38,7 +38,7 @@ static embed_bool sha_is_up(void)
 
 // Bring the accelerator up by direct register writes: enable the bus clock, pulse the SHA reset, then
 // release the sibling resets that would otherwise hold SHA in reset. The clock/reset registers are
-// RMW-shared with other peripherals, so the caller holds s_sha.hw_mux. Each RMW is an explicit
+// RMW-shared with other peripherals. Thus the caller holds s_sha.hw_mux. Each RMW is an explicit
 // read-modify-write of one bit.
 static void sha_bring_up(void)
 {
@@ -82,10 +82,35 @@ void protocore_sha_hw_acquire(void)
     PROTOCORE_HW_WR(PROTOCORE_SHA_INT_ENA, 0u); // poll only, no completion IRQ
 }
 
+void protocore_sha_hw_setup(void)
+{
+    if (!sha_is_up())
+    {
+        portENTER_CRITICAL(&s_sha.hw_mux);
+        sha_bring_up();
+        portEXIT_CRITICAL(&s_sha.hw_mux);
+    }
+    PROTOCORE_HW_WR(PROTOCORE_SHA_INT_ENA, 0u); // poll only, no completion IRQ
+}
+
+void protocore_sha_hw_teardown(void)
+{
+    // The reverse of the bring-up: hold the block in reset, then gate its bus clock. The registers are
+    // RMW-shared with other peripherals. Thus each RMW is one bit, under s_sha.hw_mux.
+    portENTER_CRITICAL(&s_sha.hw_mux);
+    uint32_t v = PROTOCORE_HW_RD(PROTOCORE_SHA_RST_REG);
+    v |= PROTOCORE_SHA_RST_BIT; // assert SHA reset
+    PROTOCORE_HW_WR(PROTOCORE_SHA_RST_REG, v);
+    v = PROTOCORE_HW_RD(PROTOCORE_SHA_CLK_REG);
+    v &= ~PROTOCORE_SHA_CLK_BIT; // bus clock off
+    PROTOCORE_HW_WR(PROTOCORE_SHA_CLK_REG, v);
+    portEXIT_CRITICAL(&s_sha.hw_mux);
+}
+
 void protocore_sha_hw_release(void)
 {
     // Leave the peripheral clocked for the next digest; it is re-brought-up on the next acquire only if
-    // some other user gated its clock meanwhile. The H bank is restored per block by the caller, so
+    // some other user gated its clock meanwhile. The H bank is restored per block by the caller. Thus
     // nothing of this digest is left relied upon across the release.
     (void)xSemaphoreGiveRecursive(s_sha.lock); // a give on a mutex this task holds has no failure to report
 }

@@ -9,7 +9,7 @@
  * MQTT or Modbus) implements one ProtoHandler and registers it with the session
  * layer, which owns the registry and the storage behind it: the server tick
  * (server_tick) routes each connection event - and the main loop (handle())
- * polls each active slot - through ::Protocols by ProtoConn, so a new protocol
+ * polls each active slot - through ::Protocols by ProtoConn. Thus a new protocol
  * plugs in by registering a handler instead of editing the dispatchers.
  *
  * This file declares the callback record and nothing else. Registering a handler
@@ -19,7 +19,7 @@
  *
  * All callbacks are nullable, run on the main-loop task, and take the affected
  * connection slot index. The built-in HTTP/Telnet/SSH handlers are registered
- * lazily on first lookup, so dispatch works even before begin() (the native
+ * lazily on first lookup. Thus dispatch works even before begin() (the native
  * test harness drives server_tick() directly).
  */
 

@@ -7,7 +7,7 @@
  *
  * The header carries the types, the staging rings and the injection helpers, all of which any
  * number of translation units may include. The four functions memoriam_praetereo.c dispatches to are
- * defined here alone, so they override its weak defaults without colliding with each other.
+ * defined here alone. Thus they override its weak defaults without colliding with each other.
  */
 
 #define PROTOCORE_DMA_HOST_IMPL

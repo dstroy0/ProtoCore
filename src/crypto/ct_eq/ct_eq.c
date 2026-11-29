@@ -10,7 +10,7 @@
  * leaves the answer on the same handle.
  *
  * Nothing here carves the borrow, holds state between calls or touches the pool. The two buffers are
- * the caller's, so the module needs no bytes of its own and defines no context.
+ * the caller's. Thus the module needs no bytes of its own and defines no context.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

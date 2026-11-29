@@ -7,7 +7,7 @@
  *
  * The SHT3x (SHT30/31/35) is a small, accurate temperature + humidity sensor on the I2C bus.
  * This reads it once a second and prints the values. Every reading is protected by a CRC-8 the
- * chip sends with its data, so a bad wire shows up as a "checksum failed" rather than a wrong
+ * chip sends with its data. Thus a bad wire shows up as a "checksum failed" rather than a wrong
  * number. A great first soldering / wiring project, and the sensor most weather / room-monitor
  * projects start from.
  *

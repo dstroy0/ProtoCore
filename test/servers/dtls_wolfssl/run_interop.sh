@@ -17,7 +17,7 @@ PORT="${DTLS_INTEROP_PORT:-11150}"
 mkdir -p "$WORK"
 
 # --- 1. wolfSSL with DTLS 1.3 (release tarballs ship a pre-built configure, but only the source
-#        tarball is a GitHub asset here, so build from the git tag. Needs autoconf/automake/libtool) ---
+#        tarball is a GitHub asset here. Thus build from the git tag. Needs autoconf/automake/libtool) ---
 CLIENT="$WORK/wolfssl/examples/client/client"
 # Rebuild if the client is missing or was built without DTLS connection-id (RFC 9146, --enable-dtlscid)
 # or Raw Public Keys (RFC 7250, --enable-rpk) support.
@@ -59,7 +59,7 @@ g++ -O2 -std=gnu++17 -DPROTOCORE_ENABLE_DTLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -I"$
 #   Common client flags: -u DTLS/UDP, -v 4 DTLS 1.3, -d skip cert-chain verification of the throwaway
 #   cert (the CertificateVerify signature is still checked). The client runs from the wolfSSL dir so
 #   its default ./certs/ resolves.
-#   Run A (default groups): wolfSSL leads with a non-X25519 key_share, so the server answers with a
+#   Run A (default groups): wolfSSL leads with a non-X25519 key_share. Thus the server answers with a
 #     HelloRetryRequest and renegotiates the group to X25519 (RFC 9147 sec 5.1) - the HRR interop path.
 #   Run B (-t): wolfSSL offers an X25519 key_share up front - the one-round-trip path.
 run_once() { # <label> <client-extra-flags> <require-hrr:0|1> <require-cid:0|1>
@@ -96,10 +96,10 @@ run_once() { # <label> <client-extra-flags> <require-hrr:0|1> <require-cid:0|1>
 
 run_once "HRR (default groups)" "" 1
 run_once "direct X25519 (-t)" "-t" 0
-# Connection ID (RFC 9146 / RFC 9147 sec 9): the client offers a CID, so the server places it in the
+# Connection ID (RFC 9146 / RFC 9147 sec 9): the client offers a CID. Thus the server places it in the
 # records it sends and chooses its own CID for the client's records; the full exchange runs with CIDs.
 run_once "connection ID (--cid)" "-t --cid feedc0de" 0 1
-# Raw Public Keys (RFC 7250): wolfSSL --rpk offers server_certificate_type = RawPublicKey ONLY, so the
+# Raw Public Keys (RFC 7250): wolfSSL --rpk offers server_certificate_type = RawPublicKey ONLY. Thus the
 # server MUST present its Ed25519 SubjectPublicKeyInfo (not the X.509 chain) or the client rejects it -
 # a completed handshake + app-data echo is proof the server sent a conformant RawPublicKey.
 run_once "Raw Public Keys (--rpk)" "-t --rpk" 0

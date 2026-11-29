@@ -5,9 +5,8 @@
  * @file websocket.h
  * @brief Layer 6 (Presentation) -- WebSocket frame parser and connection pool.
  *
- * Implements RFC 6455 framing with a fixed-size payload buffer per slot.
- * Connections are tracked in ws_pool[MAX_WS_CONNS]; each entry maps to one
- * TCP slot in conn_pool[] via slot_id.
+ * Implements RFC 6455 framing with a fixed-size payload buffer for each connection. ws_pool[MAX_WS_CONNS] holds the
+ * connections. Each entry maps to one TCP connection in conn_pool[] through slot_id.
  *
  * **Frame format (client to server)**
  * ```
@@ -39,7 +38,7 @@
  * WS_MASK0..3      -- read 4-byte masking key
  * WS_PAYLOAD       -- accumulate payload bytes (unmasked)
  * WS_FRAME_READY   -- complete frame waiting for dispatch
- * WS_CLOSED        -- connection closed; slot may be recycled
+ * WS_CLOSED        -- connection closed; the entry is free for use again
  * WS_ERROR         -- protocol error; close frame sent
  * ```
  *
@@ -47,11 +46,9 @@
  * - A reassembled message must fit in WS_FRAME_SIZE bytes; larger closes 1009.
  * - RSV bits must be zero (no extensions supported).
  *
- * **Fragmentation (RFC 6455 §5.4)**
- * Fragmented data messages are reassembled into `buf` across continuation
- * frames; the message is delivered only when the FIN frame arrives. Control
- * frames (ping/pong/close) may be interleaved between fragments and are
- * handled immediately without disturbing the partial message.
+ * **Fragmentation (RFC 6455 §5.4)** The parser assembles fragmented data messages into `buf` across continuation
+ * frames. It delivers the message only when the FIN frame arrives. Control frames (ping/pong/close) can come between
+ * fragments. The parser handles them immediately, and does not change the partial message.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -71,16 +68,16 @@ EMBED_BEGIN_DECLS
 #include "network_drivers/presentation/codec/inflate/inflate.h"
 
 /**
- * @brief Scratch borrowed while compressing one outbound message.
+ * @brief Scratch that the compressor borrows for one outbound message.
  *
- * The deflate state and the output buffer are live together. PROTOCORE_WS_DEFLATE_MAX bounds the payload
- * the compressor will accept, which is what turns `len + len/8 + 16` into a constant.
+ * The deflate state and the output buffer are live together. PROTOCORE_WS_DEFLATE_MAX bounds the payload that the
+ * compressor accepts. That bound makes `len + len/8 + 16` a constant.
  */
 #define PROTOCORE_PLAINTEXT_WORK_WS_SEND                                                                               \
     (DEFLATE_SCRATCH_SIZE + PROTOCORE_WS_DEFLATE_MAX + (PROTOCORE_WS_DEFLATE_MAX / 8) + 16)
 
 /**
- * @brief Scratch borrowed while decompressing one reassembled inbound message.
+ * @brief Scratch that the decompressor borrows for one assembled inbound message.
  *
  * Input (message + the RFC 7692 00 00 ff ff marker), output, and the inflate tables are live
  * together. The parser closes 1009 before a message exceeds WS_FRAME_SIZE, which bounds the input.
@@ -108,7 +105,7 @@ EMBED_ENUM_BYTE(WsOpcode,
 /** @brief WebSocket close status codes (RFC 6455 §7.4.1). */
 EMBED_ENUM_BYTE(WsCloseCode,
                 WS_CLOSE_NORMAL = 1000,          ///< Normal closure.
-                WS_CLOSE_GOING_AWAY = 1001,      ///< Endpoint going away.
+                WS_CLOSE_GOING_AWAY = 1001,      ///< The endpoint goes away.
                 WS_CLOSE_PROTOCOL = 1002,        ///< Protocol error.
                 WS_CLOSE_UNSUPPORTED = 1003,     ///< Received a data type the endpoint cannot accept (RFC 6455).
                 WS_CLOSE_INVALID_PAYLOAD = 1007, ///< Text message that is not valid UTF-8 (RFC 6455 8.1).
@@ -121,19 +118,19 @@ EMBED_ENUM_BYTE(WsCloseCode,
 
 /** @brief States of the WebSocket frame parser. */
 EMBED_ENUM_BYTE(WsParseState,
-                WS_HEADER1,     ///< Awaiting first header byte (FIN, RSV, opcode).
-                WS_HEADER2,     ///< Awaiting second header byte (MASK, 7-bit length).
-                WS_LEN16_HI,    ///< Reading extended 16-bit length, high byte.
-                WS_LEN16_LO,    ///< Reading extended 16-bit length, low byte.
-                WS_LEN64,       ///< Consuming 8-byte 64-bit length (always rejected).
-                WS_MASK0,       ///< Reading masking key byte 0.
-                WS_MASK1,       ///< Reading masking key byte 1.
-                WS_MASK2,       ///< Reading masking key byte 2.
-                WS_MASK3,       ///< Reading masking key byte 3.
-                WS_PAYLOAD,     ///< Accumulating payload bytes.
+                WS_HEADER1,     ///< Waits for the first header byte (FIN, RSV, opcode).
+                WS_HEADER2,     ///< Waits for the second header byte (MASK, 7-bit length).
+                WS_LEN16_HI,    ///< Reads the extended 16-bit length, high byte.
+                WS_LEN16_LO,    ///< Reads the extended 16-bit length, low byte.
+                WS_LEN64,       ///< Reads the 8-byte 64-bit length, and always rejects it.
+                WS_MASK0,       ///< Reads masking key byte 0.
+                WS_MASK1,       ///< Reads masking key byte 1.
+                WS_MASK2,       ///< Reads masking key byte 2.
+                WS_MASK3,       ///< Reads masking key byte 3.
+                WS_PAYLOAD,     ///< Collects payload bytes.
                 WS_FRAME_READY, ///< Complete frame ready for dispatch.
-                WS_CLOSED,      ///< Connection closed; slot may be recycled.
-                WS_ERROR        ///< Protocol error; close frame has been queued.
+                WS_CLOSED,      ///< Connection closed; the entry is free for use again.
+                WS_ERROR        ///< Protocol error; the close frame is in the queue.
 );
 
 // ---------------------------------------------------------------------------
@@ -149,13 +146,13 @@ EMBED_ENUM_BYTE(WsParseState,
 typedef struct
 {
     uint8_t ws_id;     ///< Index into ws_pool[] (set at init).
-    uint8_t slot_id;   ///< Owning TCP slot in conn_pool[].
-    uint8_t route_id;  ///< The handler set this channel was opened for.
+    uint8_t slot_id;   ///< The TCP connection in conn_pool[] that owns this entry.
+    uint8_t route_id;  ///< The handler set of this channel.
     embed_bool active; ///< True when this entry is in use.
 
     WsParseState parse_state; ///< Current frame parser state.
-    WsOpcode opcode;          ///< Opcode of the frame being parsed.
-    embed_bool fin;           ///< FIN bit of the frame being parsed.
+    WsOpcode opcode;          ///< Opcode of the frame that the parser reads.
+    embed_bool fin;           ///< FIN bit of the frame that the parser reads.
     embed_bool masked;        ///< True if client sent a masking key.
 
     uint8_t mask_key[4];            ///< Client masking key.
@@ -164,12 +161,11 @@ typedef struct
     uint8_t len64_count;            ///< Bytes consumed from 64-bit length.
     uint8_t buf[WS_FRAME_SIZE + 1]; ///< Reassembled message payload, null-terminated.
 
-    // Fragmentation state (RFC 6455 §5.4). A data message may span multiple
-    // frames (first text/binary with FIN=0, then continuation frames). Control
-    // frames may be interleaved and use a separate buffer so they never clobber
-    // the partially-assembled data message.
+    // Fragmentation state (RFC 6455 §5.4). A data message can go across multiple frames (first text/binary with FIN=0,
+    // then continuation frames). Control frames can come between them. They use a separate buffer, and thus never
+    // overwrite the partly assembled data message.
     embed_bool fragmenting;   ///< True between a non-FIN data frame and its FIN.
-    WsOpcode msg_opcode;      ///< Opcode of the data message being assembled.
+    WsOpcode msg_opcode;      ///< Opcode of the data message that the parser assembles.
     uint32_t msg_len;         ///< Bytes assembled so far across all fragments.
     uint8_t ctl_buf[125 + 1]; ///< Control-frame payload (ping/pong/close), null-terminated.
 
@@ -187,7 +183,7 @@ extern WsConn ws_pool[MAX_WS_CONNS];
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Callback fired when a WebSocket connection is established.
+ * @brief Callback that runs when a WebSocket connection opens.
  *
  * @param ws_id  Index into ws_pool[] for this connection.
  */
@@ -206,7 +202,7 @@ typedef void (*WsMessageHandler)(uint8_t ws_id);
 /**
  * @brief Callback fired when a WebSocket connection closes.
  *
- * @param ws_id  Index into ws_pool[] (slot is still valid during callback).
+ * @param ws_id  Index into ws_pool[] (the entry stays valid during the callback).
  */
 typedef void (*WsCloseHandler)(uint8_t ws_id);
 
@@ -236,12 +232,12 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Ws, and reads the outcome off the
  * same handle.
  *
- * The handlers live here, not in the route table: a route decides where a request goes, and what
- * runs once the socket is open belongs to this module. A route stores the id, so nothing above
- * holds a pointer into here and the same handler set can serve more than one route.
+ * The handlers are in this module, and not in the route table. A route decides where a request goes. The code that runs
+ * when the socket is open belongs to this module. A route stores the id. Thus no layer above holds a pointer into here,
+ * and one handler set can serve more than one route.
  *
  * @var WsVars::slot
- *                          the TCP slot a call acts on
+ *                          the TCP connection that a call acts on
  * @var WsVars::ws_id
  *                          the socket a call names
  * @var WsVars::id
@@ -273,7 +269,7 @@ typedef struct
  * @var WsNs::route_add
  *                             record one route's handlers
  * @var WsNs::route_reset
- *                             empty the handler table; a route holds the id an add returned, so
+ *                             empty the handler table; a route holds the id an add returned. Thus
  *                             this empties with the routes
  * @var WsNs::route_connect
  *                             the connect handler an id names
@@ -282,19 +278,24 @@ typedef struct
  * @var WsNs::route_close
  *                             the close handler an id names
  * @var WsNs::init
- *                             set every pool slot inactive; called once from begin()
+ *                             set every pool entry inactive; begin() calls it once
  * @var WsNs::active
  *                             whether ws_id is a valid, in-use socket
  * @var WsNs::payload_of
  *                             the reassembled message payload for ws_id
  * @var WsNs::alloc
- *                             take a socket and bind it to a TCP slot
+ *                             take a socket and bind it to a TCP connection
  * @var WsNs::find
- *                             the socket bound to a TCP slot
+ *                             the socket bound to a TCP connection
  * @var WsNs::free
- *                             release the socket bound to a TCP slot
+ *                             release the socket bound to a TCP connection
+ * @var WsNs::channel_open
+ *                             take a socket for a TCP connection, and run the connect of its route; ok tells if it
+ *                             opened
+ * @var WsNs::channel_close
+ *                             run the close of the route of a socket, then release the socket; ok tells if it had one
  * @var WsNs::parse
- *                             feed the slot's bytes through the frame state machine
+ *                             feed the bytes of the connection through the frame state machine
  * @var WsNs::feed_byte
  *                             feed one already-plaintext byte through it
  * @var WsNs::reset_frame
@@ -306,14 +307,14 @@ typedef struct
  * @var WsNs::close
  *                             send a Close frame and mark the socket WS_CLOSED
  *
- * Every entry takes the module's borrow. How those bytes are carved is websocket.c's and is never
- * named here. ::protocore_ws_span is where a caller gets one.
+ * Every entry takes the borrow of the module. websocket.c alone sets the layout of those bytes, and this file never
+ * names it. A caller gets one from ::protocore_ws_span.
  *
  * A caller that needs immediate delivery flushes the connection itself after a send.
  */
 typedef struct
 {
-    uint8_t slot;       ///< the TCP slot a call acts on
+    uint8_t slot;       ///< the TCP connection that a call acts on
     uint8_t ws_id;      ///< the socket a call names
     uint8_t id;         ///< the route id a lookup names
     WsConn *conn;       ///< the socket a call acts on, when it takes one by pointer
@@ -322,7 +323,7 @@ typedef struct
 #if PROTOCORE_ENABLE_WS_DEFLATE
     embed_bool pmd; ///< what an alloc records on the new connection: RFC 7692 permessage-deflate,
                     ///< as the handshake negotiated it. The layer that read the Sec-WebSocket-
-                    ///< Extensions header is the only one that knows, so it states it here.
+                    ///< Extensions header is the only one that knows. Thus it states it here.
 #endif
     WsRouteArgs route; ///< the handlers one route records
     WsFrameArgs frame; ///< one frame's type, payload and close status
@@ -352,6 +353,8 @@ typedef struct
     void (*const alloc)(uint8_t *work);
     void (*const find)(uint8_t *work);
     void (*const free)(uint8_t *work);
+    void (*const channel_open)(uint8_t *work);
+    void (*const channel_close)(uint8_t *work);
     void (*const parse)(uint8_t *work);
     void (*const feed_byte)(uint8_t *work);
     void (*const reset_frame)(uint8_t *work);
@@ -360,8 +363,8 @@ typedef struct
     void (*const close)(uint8_t *work);
 } WsNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in WsV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs is an
+// operand in WsV, or a region of the borrow at a fixed offset.
 void protocore_ws_route_add(uint8_t *work);
 void protocore_ws_route_reset(uint8_t *work);
 void protocore_ws_route_connect(uint8_t *work);
@@ -373,6 +376,8 @@ void protocore_ws_payload_of(uint8_t *work);
 void protocore_ws_alloc(uint8_t *work);
 void protocore_ws_find(uint8_t *work);
 void protocore_ws_free(uint8_t *work);
+void protocore_ws_channel_open(uint8_t *work);
+void protocore_ws_channel_close(uint8_t *work);
 void protocore_ws_parse(uint8_t *work);
 void protocore_ws_feed_byte(uint8_t *work);
 void protocore_ws_reset_frame(uint8_t *work);
@@ -380,10 +385,10 @@ void protocore_ws_send_frame(uint8_t *work);
 void protocore_ws_set_frag_size(uint8_t *work);
 void protocore_ws_close(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Ws.route_add(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Ws.route_add(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const WsNs Ws __attribute__((unused)) = {
     .route_add = protocore_ws_route_add,
     .route_reset = protocore_ws_route_reset,
@@ -396,6 +401,8 @@ static const WsNs Ws __attribute__((unused)) = {
     .alloc = protocore_ws_alloc,
     .find = protocore_ws_find,
     .free = protocore_ws_free,
+    .channel_open = protocore_ws_channel_open,
+    .channel_close = protocore_ws_channel_close,
     .parse = protocore_ws_parse,
     .feed_byte = protocore_ws_feed_byte,
     .reset_frame = protocore_ws_reset_frame,
@@ -404,7 +411,7 @@ static const WsNs Ws __attribute__((unused)) = {
     .close = protocore_ws_close,
 };
 
-/** @brief Not an entry: an entry takes a borrow and this is where that borrow comes from. */
+/** @brief Not an entry. An entry takes a borrow, and that borrow comes from here. */
 uint8_t *protocore_ws_span(void);
 
 EMBED_END_DECLS

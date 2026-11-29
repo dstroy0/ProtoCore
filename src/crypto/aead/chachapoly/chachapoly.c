@@ -20,7 +20,7 @@
 
 EMBED_BEGIN_DECLS
 
-// The one definition, private to this TU. It sits at CHACHAPOLY_OFF_CTX in the caller's borrow, so its size
+// The one definition, private to this TU. It sits at CHACHAPOLY_OFF_CTX in the caller's borrow. Thus its size
 // never leaves this file and no consumer can name it.
 //
 // Only what is not derivable: the nonce, the derived one-time Poly1305 key, the computed tag, and the
@@ -34,8 +34,8 @@ typedef struct
 } ChachaPolyCtx;
 
 // The caller's borrow, split: the per-packet working set, then the regions the nested ChaCha20 and
-// Poly1305 run out of. Those two are driven through their own namespaces, so this borrow carries a
-// region for each rather than naming any term of theirs.
+// Poly1305 run out of. Those two are driven through their own namespaces. Thus this borrow carries a
+// region for each and not naming any term of theirs.
 #define CHACHAPOLY_OFF_CTX 0u
 #define CHACHAPOLY_OFF_CHACHA (CHACHAPOLY_OFF_CTX + sizeof(ChachaPolyCtx))
 #define CHACHAPOLY_OFF_POLY (CHACHAPOLY_OFF_CHACHA + PROTOCORE_CHACHA20_BORROW)
@@ -43,10 +43,10 @@ static_assert(CHACHAPOLY_OFF_POLY + PROTOCORE_POLY1305_BORROW <= PROTOCORE_CHACH
               "PROTOCORE_CHACHAPOLY_BORROW is short of the per-packet working set and the two nested "
               "borrows - raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     CHACHAPOLY_OFF_CTX % _Alignof(ChachaPolyCtx) == 0,
     "CHACHAPOLY_OFF_CTX is not a multiple of alignof(ChachaPolyCtx) - CHACHAPOLY_CTX() would return a misaligned "

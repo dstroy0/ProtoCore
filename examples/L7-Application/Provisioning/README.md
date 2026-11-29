@@ -4,11 +4,12 @@
 
 ## What this example teaches
 
-On first boot, with no stored credentials, the device brings up a softAP
-("PC-Setup") and a catch-all DNS responder (raw lwIP UDP, no add-on library),
-so joining the AP with a phone pops a credentials form. The submitted SSID/PSK
-persist to NVS; on the next boot the device finds them, connects as a station, and
-serves normally. No external libraries are needed: just WiFi softAP, lwIP UDP, and
+At the first boot, with no stored credentials, the device starts a `softAP` ("PC-Setup"). It also starts a
+DNS responder that answers each name (raw lwIP UDP, no added library). Thus when a phone joins the AP, a
+credentials form opens.
+
+The device writes the SSID and PSK from the form to NVS. At the next boot, the device finds them, connects
+as a station, and serves as usual. It needs no external library: only the WiFi `softAP`, lwIP UDP and
 Preferences (NVS).
 
 **The boot decision: load credentials, else open the portal.**
@@ -19,18 +20,17 @@ if (protocore_provisioning_load(ssid, sizeof(ssid), psk, sizeof(psk))) {
     PhysicalV.wifi.ssid = ssid;
     PhysicalV.wifi.password = psk;
     Physical.wifi_init(protocore_physical_span());          // we have creds -> normal station
-    server.on("/", HttpMethod::HTTP_GET, handle_root);
-    server.begin(80);
+    on_http("/", HTTP_GET, handle_root);
+    begin_http(80, NULL);
 } else {
-    server.begin(80);
+    begin_http(80, NULL);
     protocore_provisioning_begin(server, "PC-Setup"); // no creds -> captive portal
 }
 ```
 
-`protocore_prov_load()` returns false until the device has been provisioned;
-`protocore_prov_begin()` stands up the softAP, the catch-all DNS, and the
-form handler that writes NVS and reboots. To re-provision later, call
-`protocore_prov_clear()` (for example from a button handler).
+`protocore_prov_load()` returns false until the device has its credentials. `protocore_prov_begin()` starts
+the `softAP`, the DNS that answers each name, and the form handler that writes NVS and does a reboot. To
+give new credentials later, call `protocore_prov_clear()` (for example from a button handler).
 
 ## Build and run
 
@@ -40,31 +40,41 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/L7-Application/Provisioning/Provisioning.ino
 ```
 
-Flash, join the WiFi network "PC-Setup" with a phone, open any page to reach
-the captive portal, and submit your network's SSID/password. The device reboots
-into station mode.
+Flash, join the WiFi network "PC-Setup" with a phone, and open a page to get to the captive portal. Send
+the SSID and password of your network. The device does a reboot into station mode.
 
 ## Annotated source
 
-The complete sketch ([Provisioning.ino](Provisioning.ino)), reproduced
-verbatim with added explanatory comments:
+The complete sketch ([`Provisioning.ino`](Provisioning.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+/**
+ * @file Provisioning.ino
+ * @brief First-boot WiFi provisioning via a captive portal (PROTOCORE_ENABLE_PROVISIONING).
+ *
+ * On first boot (no stored credentials) the device starts a softAP
+ * "PC-Setup" and a catch-all DNS responder (raw lwIP UDP - no add-on
+ * library). Thus connecting a phone pops the credentials form. Submitted SSID/PSK
+ * persist to NVS and the device reboots into station mode and serves normally.
+ *
+ * No external libraries: only WiFi (softAP), lwIP UDP, and Preferences (NVS).
+ * To re-provision, call protocore_provisioning_clear() (e.g. from a button handler).
+ */
+
 #define PROTOCORE_ENABLE_PROVISIONING 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
-#include "services/provisioning_service.h"
+#include "server/core/provisioning_service/provisioning_service.h"
 
-PC server;
 
 void handle_root(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
-    server.send(slot_id, 200, "text/plain", "Provisioned - hello from station mode!");
+    send_text(slot_id, 200, "text/plain", "Provisioned - hello from station mode!");
 }
 
 void setup()
@@ -73,7 +83,7 @@ void setup()
 
     char ssid[33];
     char psk[64];
-    if (protocore_provisioning_load(ssid, sizeof(ssid), psk, sizeof(psk)))
+    if (Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), psk, sizeof(psk)))
     {
         // Credentials present: connect as a normal station.
         PhysicalV.wifi.ssid = ssid;
@@ -82,26 +92,28 @@ void setup()
         Serial.print("Connecting to ");
         Serial.println(ssid);
         while (!protocore_physical_wifi_up())
+        {
             delay(250);
-        uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-        Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+        }
+        uint32_t ip = protocore_physical_egress_ipv4();
+        Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                       (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-        server.on("/", HttpMethod::HTTP_GET, handle_root);
-        server.begin(80);
+        on_http("/", HTTP_GET, handle_root);
+        begin_http(80, NULL);
         Serial.println("Station mode; serving on port 80");
     }
     else
     {
-        // No credentials: bring up the captive portal (softAP + catch-all DNS + form).
-        server.begin(80);
-        protocore_provisioning_begin(server, "PC-Setup");
+        // No credentials: bring up the captive portal.
+        begin_http(80, NULL);
+        Prov.begin(protocore_provisioning_service_span(), "PC-Setup");
         Serial.println("Provisioning: join WiFi 'PC-Setup' and open any page");
     }
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

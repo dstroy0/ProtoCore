@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The version a source file was last edited against, carried on its copyright line.
 
-A release bump rewrites the nine sites in .bumpversion.cfg and nothing else, so a file's own
+A release bump rewrites the nine sites in .bumpversion.cfg and nothing else. Thus a file's own
 history is invisible: nothing in it says which release its current contents belong to. The stamp
-records that. It is written by the pre-commit hook onto the files a commit touches, so it moves
-per file rather than per release, and a file that has not changed since v1.0.9 still says so.
+records that. It is written by the pre-commit hook onto the files a commit touches. Thus it moves
+per file and not per release, and a file that has not changed since v1.0.9 still says so.
 
 The stamp goes in front of the copyright, which every owned source file already carries as its
 first or second line:
@@ -15,12 +15,12 @@ first or second line:
     # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
     <!-- ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com> -->
 
-Inserting before `Copyright` keeps whatever comment syntax the file already opened with, so C,
+Inserting before `Copyright` keeps whatever comment syntax the file already opened with. Thus C,
 Python, shell, markdown, linker scripts and assembly all take the same edit with no per-type table.
 
 Scope is scripts and source under src/, test/, test/core_setup/, include/ and tools/. Build output,
 __pycache__ and vendored trees are not source. Generated files carry a stamp emitted by their
-generator, so this tool skips them rather than writing a stamp the next regeneration would drop.
+generator. Thus this tool skips them and not writing a stamp the next regeneration would drop.
 
 Modes:
   --list    print the scope, and what is skipped and why

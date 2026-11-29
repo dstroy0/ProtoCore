@@ -5,9 +5,9 @@
 
 ## What this example teaches
 
-The capstone of the v5 ingest pipeline: a **wireless gateway**. A southbound radio
-(LoRa / nRF24 / Zigbee / ... reached over SPI / I2C / UART) receives frames, and the
-device **bridges** them to the web stack - MQTT / HTTP / WebSocket.
+The top level of the input pipeline: a **wireless gateway**. A radio on the device side (LoRa / nRF24 /
+Zigbee / ..., over SPI / I2C / UART) receives frames. The device sends them through a **bridge** to the web
+stack: MQTT / HTTP / WebSocket.
 
 ```
 radio RX --DMA--> callback --post--> FORWARD lane --> codec --> protocore_gateway_uplink()
@@ -19,13 +19,13 @@ radio RX --DMA--> callback --post--> FORWARD lane --> codec --> protocore_gatewa
 
 Everything below the codec is a feature from earlier examples:
 
-- **[DMA](../../Peripherals/DmaIngest/README.md)** reads the radio's bytes into a static buffer and
-  fires a completion.
+- **[DMA](../../Peripherals/DmaIngest/README.md)** reads the bytes of the radio into a static buffer, and
+  signals the end of the transfer.
 - The **[FORWARD lane](../../Foundation/PreemptLanes/README.md)** carries the frame off the
   interrupt to a task.
-- A tiny **per-radio codec** (here: the first two bytes are the source node address, the
-  rest is payload) turns raw bytes into an addressed frame.
-- The **gateway** (`services/gateway`) envelopes and publishes it.
+- A very small **codec for each radio** turns raw bytes into a frame with an address. Here the first two
+  bytes are the source node address, and the other bytes are the payload.
+- The **gateway** (`services/radio/gateway`) puts it in an envelope, and publishes it.
 
 ## The gateway
 
@@ -45,23 +45,24 @@ protocore_gateway_uplink(0, 0x42, payload, len, rssi);           // -> publishes
 
 - **Envelope**: each uplink builds a `protocore_gateway_msg` with the source address, port, RSSI,
   and a sequence number. `protocore_gateway_topic()` formats a routing key `<prefix>/<port>/<addr>`.
-- **Downlink**: `protocore_gateway_downlink(port, dst_addr, payload, len)` transmits a northbound
-  command back out the radio via the port's transmit callback.
-- **Rate cap**: a per-port `rate_cap` (frames/second) throttles a chatty radio; excess is
-  dropped, not blocked.
-- **Fail-closed**: no installed sink, an unknown port, an exceeded cap, or a callback
-  refusing drops the frame and is counted (`protocore_gateway_get_stats()`), never blocks.
+- **Downlink**: `protocore_gateway_downlink(port, dst_addr, payload, len)` sends a command from the
+  network side back out of the radio, through the transmit callback of the port.
+- **Rate cap**: the `rate_cap` of each port (frames/second) puts a limit on a radio that sends too much.
+  The gateway drops each frame above the cap, and does not block.
+- **It fails closed**: the gateway drops the frame and counts it (`protocore_gateway_get_stats()`). It
+  does this when there is no sink, when the port is unknown, when the cap is full, or when a callback
+  refuses it. It never blocks.
 
-The radio TX and the northbound publish are **callbacks**, so this runs with no radio
-hardware: the sketch feeds simulated frames through the DMA simulator and prints the
-publishes. A real build swaps the feed for the module's SPI RX and the publish for an
-MQTT client - the pipeline is unchanged.
+The radio TX and the publish to the network side are **callback functions**. Thus this runs with no radio
+hardware. The sketch gives simulated frames to the DMA simulator, and writes each publish. A real build
+uses the SPI RX of the module in place of the simulator, and an MQTT client in place of the publish. The
+pipeline does not change.
 
 Storage is static (zero heap): `PROTOCORE_GW_MAX_PORTS` ports.
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

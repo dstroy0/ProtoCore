@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Host tests for the TLS 1.3 messages the DTLS 1.3 handshake adds to the shared message codec
-// (network_drivers/presentation/http/http3/tls13_msg.h), built for the DTLS path.
+// (network_drivers/tls/tls13_msg/tls13_msg.h), built for the DTLS path.
 //
 // Two published constants carry this suite. RFC 8446 sec 4.1.3 prints the HelloRetryRequest random -
 // the SHA-256 of "HelloRetryRequest" - as 32 hex octets, and a ServerHello carrying it IS a
-// HelloRetryRequest, so a wrong byte turns a retry into a real ServerHello. RFC 8410 sec 10.1 prints
+// HelloRetryRequest. Thus a wrong byte turns a retry into a real ServerHello. RFC 8410 sec 10.1 prints
 // a complete Ed25519 SubjectPublicKeyInfo, which is the RFC 7250 RawPublicKey credential this module
 // emits. test_rfc8446_hello_retry_request_random and test_rfc8410_ed25519_spki are those two.
 
 #include "crypto/asymmetric/ed25519/ed25519.h"
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h"
-#include "network_drivers/presentation/http/http3/tls13_rpk/tls13_rpk.h"
-#include <string.h>
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -32,8 +32,11 @@ static uint8_t g_out[256];
 
 // RFC 8446 sec 4.1.3: "the HelloRetryRequest message uses the same structure as the ServerHello, but
 // with Random set to the special value of the SHA-256 of "HelloRetryRequest":
+//
+// ```
 //     CF 21 AD 74 E5 9A 61 11 BE 1D 8C 02 1E 65 B8 91
 //     C2 A2 11 16 7A BB 8C 5E 07 9E 09 E2 C8 A8 33 9C"
+// ```
 void test_rfc8446_hello_retry_request_random(void)
 {
     static const uint8_t HRR[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C,
@@ -48,8 +51,11 @@ void test_rfc8446_hello_retry_request_random(void)
 // of sec 4.2.8 carrying only the selected group, and the sec 4.2.2 cookie (44).
 //
 // Octet count, from those field lists:
+//
+// ```
 //   legacy_version 2 + random 32 + session_id 1 + cipher_suite 2 + compression 1
 //   + extensions length 2 + extensions (6 + 6 + 10) = 62 body octets behind the 4-octet header.
+// ```
 void test_dtls_hello_retry_request_bytes(void)
 {
     static const uint8_t COOKIE[4] = {0xAA, 0xBB, 0xCC, 0xDD};
@@ -115,11 +121,11 @@ void test_tls_hello_retry_request_codepoints(void)
 
 // RFC 8446 sec 4.4.1: when a HelloRetryRequest is used, ClientHello1 is replaced in the transcript by
 // "message_hash || 00 00 Hash.length || Hash(ClientHello1)". message_hash is handshake type 254 and
-// Hash.length is 32 for SHA-256, so the whole synthetic message is 36 octets.
+// Hash.length is 32 for SHA-256. Thus the whole synthetic message is 36 octets.
 void test_rfc8446_message_hash(void)
 {
     uint8_t ch1[32];
-    memset(ch1, 0x5A, sizeof(ch1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ch1), .val = (uint8_t)(0x5A), .bytes = (sizeof(ch1)));
     Tls13MsgV.build_message_hash_args.out = g_out;
     Tls13MsgV.build_message_hash_args.cap = sizeof(g_out);
     Tls13MsgV.build_message_hash_args.ch1_hash = ch1;
@@ -134,7 +140,7 @@ void test_rfc8446_message_hash(void)
 }
 
 // RFC 8446 sec 4.3.1: EncryptedExtensions is handshake type 8 wrapping an Extension list. The DTLS
-// profile carries no ALPN and no transport parameters, so the list is empty and the whole message is
+// profile carries no ALPN and no transport parameters. Thus the list is empty and the whole message is
 // the 4-octet header plus a zero length.
 void test_rfc8446_empty_encrypted_extensions(void)
 {
@@ -278,7 +284,7 @@ void test_rfc9147_legacy_cookie_must_be_empty(void)
 {
     uint8_t bad[sizeof(DTLS_CH)];
     Tls13ClientHello ch;
-    memcpy(bad, DTLS_CH, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (DTLS_CH), .bytes = (sizeof(bad)));
     bad[39] = 0x01; // the legacy_cookie length, right after the empty legacy_session_id
     Tls13MsgV.parse_client_hello_args.msg = bad;
     Tls13MsgV.parse_client_hello_args.len = sizeof(bad);
@@ -303,7 +309,7 @@ void test_builders_refuse_a_short_destination(void)
 {
     static const uint8_t COOKIE[4] = {0xAA, 0xBB, 0xCC, 0xDD};
     uint8_t ch1[32];
-    memset(ch1, 0, sizeof(ch1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ch1), .val = (uint8_t)(0), .bytes = (sizeof(ch1)));
     Tls13MsgV.build_hello_retry_request_args.out = g_out;
     Tls13MsgV.build_hello_retry_request_args.cap = 65;
     Tls13MsgV.build_hello_retry_request_args.session_id = NULL;

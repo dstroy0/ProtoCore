@@ -6,12 +6,12 @@
 // RFC 7296 sec 3.1 Figure 4 fixes the 28-octet IKE header field by field, and sec 3.2 fixes the
 // generic payload header that every payload begins with. test_rfc7296_ike_header_layout is the
 // load-bearing case: every expected octet in it is read straight off that figure and the field list
-// beneath it, so a wrong offset or a little-endian integer cannot pass. The typed payloads below
+// beneath it. Thus a wrong offset or a little-endian integer cannot pass. The typed payloads below
 // come from sec 3.3 through 3.15 the same way, and the Curve25519 key exchange (Diffie-Hellman Group
 // Num 31, RFC 8031 sec 3) is checked against RFC 7748 sec 6.1's published X25519 test vector.
 
 #include "services/security/ikev2/ikev2/ikev2.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -31,6 +31,8 @@ static const uint8_t SPI_I[8] = {0x92, 0x1F, 0x4E, 0x77, 0x9B, 0x28, 0xC1, 0x03}
 static const uint8_t SPI_R[8] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
 // RFC 7296 sec 3.1 Figure 4, in order:
+//
+// ```
 //   octets 0-7   IKE SA Initiator's SPI
 //   octets 8-15  IKE SA Responder's SPI, zero in the first message of an initial exchange
 //   octet 16     Next Payload
@@ -39,6 +41,7 @@ static const uint8_t SPI_R[8] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}
 //   octet 19     Flags, X|X|R|V|I|X|X|X: I is 0x08, V is 0x10, R is 0x20
 //   octets 20-23 Message ID, big endian
 //   octets 24-27 Length, big endian
+// ```
 void test_rfc7296_ike_header_layout(void)
 {
     TEST_ASSERT_EQUAL_INT(28, PROTOCORE_IKE_HDR_LEN);
@@ -52,8 +55,8 @@ void test_rfc7296_ike_header_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x10, PROTOCORE_IKE_FLAG_VERSION);
     TEST_ASSERT_EQUAL_HEX8(0x20, PROTOCORE_IKE_FLAG_RESPONSE);
 
-    memcpy(IkeV.hdr.init_spi, SPI_I, 8);
-    memcpy(IkeV.hdr.resp_spi, SPI_R, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (IkeV.hdr.init_spi), .src = (SPI_I), .bytes = (8));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (IkeV.hdr.resp_spi), .src = (SPI_R), .bytes = (8));
     IkeV.hdr.next_payload = IKE_PL_SA;
     IkeV.hdr.version = PROTOCORE_IKE_VERSION;
     IkeV.hdr.exchange = IKE_SA_INIT;
@@ -76,7 +79,7 @@ void test_rfc7296_ike_header_layout(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_out, 28);
 
     // The same octets read back give the same header.
-    memset(&IkeV.hdr, 0, sizeof(IkeV.hdr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&IkeV.hdr), .val = (uint8_t)(0), .bytes = (sizeof(IkeV.hdr)));
     IkeV.wire.msg = WANT;
     IkeV.wire.len = sizeof(WANT);
     Ike.hdr_parse(ikev2_work);
@@ -100,10 +103,10 @@ void test_rfc7296_ike_header_layout(void)
     }
 }
 
-// The Length is stamped last, once the payloads are laid down, so it is patched at octets 24..27.
+// The Length is stamped last, once the payloads are laid down. Thus it is patched at octets 24..27.
 void test_length_is_patched_in_place(void)
 {
-    memset(g_out, 0, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (32));
     IkeV.out.buf = g_out;
     IkeV.out.cap = sizeof(g_out);
     IkeV.msg.length = 0xDEADBEEFu;
@@ -217,7 +220,7 @@ void test_payload_chain_is_walked_forward(void)
 }
 
 // A Payload Length below the generic header, or one that runs past the payload area, is malformed:
-// the walk stops rather than reading outside the message.
+// the walk stops and not reading outside the message.
 void test_payload_chain_rejects_bad_lengths(void)
 {
     IkePayloadIter it;
@@ -422,7 +425,7 @@ void test_rfc7296_nonce_id_and_auth_payloads(void)
     TEST_ASSERT_EQUAL_HEX8(0x14, g_out[3]);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(NONCE, g_out + 4, 16);
 
-    // ID Type 3 is ID_RFC822_ADDR (sec 3.5), so the Identification Data is the address itself.
+    // ID Type 3 is ID_RFC822_ADDR (sec 3.5). Thus the Identification Data is the address itself.
     static const char EMAIL[] = "ike@example.com";
     IkeV.pl.next_payload = IKE_PL_AUTH;
     IkeV.pl.data = (const uint8_t *)EMAIL;
@@ -590,7 +593,7 @@ void test_rfc7296_delete_payload(void)
 
 // RFC 7296 sec 3.13: Number of TSs then three RESERVED octets. Sec 3.13.1: each selector is TS Type,
 // IP Protocol ID, Selector Length, Start Port, End Port, Starting Address, Ending Address. TS Type 7
-// is TS_IPV4_ADDR_RANGE, so its addresses are 4 octets and the selector is 16 octets long.
+// is TS_IPV4_ADDR_RANGE. Thus its addresses are 4 octets and the selector is 16 octets long.
 void test_rfc7296_traffic_selectors(void)
 {
     static const uint8_t LO4[4] = {10, 0, 0, 0};
@@ -835,7 +838,7 @@ void test_rfc7748_curve25519_key_exchange(void)
     TEST_ASSERT_EQUAL_size_t(32, IkeV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K, secret, 32);
 
-    memset(secret, 0, sizeof(secret));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (secret), .val = (uint8_t)(0), .bytes = (sizeof(secret)));
     IkeV.ke.our_priv = B_PRIV;
     IkeV.ke.peer_pub = A_PUB;
     Ike.dh_compute(ikev2_work);
@@ -844,7 +847,7 @@ void test_rfc7748_curve25519_key_exchange(void)
 }
 
 // Only Group Num 31 is implemented, and its values are 32 octets. Anything else produces nothing
-// rather than a shorter or a wrong-group key.
+// and not a shorter or a wrong-group key.
 void test_dh_refuses_other_groups_and_lengths(void)
 {
     static const uint8_t PRIV[32] = {1};
@@ -935,7 +938,7 @@ void test_rfc7296_suite_key_lengths(void)
     TEST_ASSERT_EQUAL_size_t(20, lens.sk_e);
 
     // A PRF this schedule does not implement, an unknown integrity transform, and a key length that
-    // is not a whole number of octets, are each refused rather than guessed at.
+    // is not a whole number of octets, are each refused and not guessed at.
     suite.prf = 2;
     Ike.suite_keylengths(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -986,8 +989,8 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(short_out, long_out, 32); // T1 is the same block either way
 
     // The blocks after T1 are not repeats of it: Ti feeds Ti+1.
-    TEST_ASSERT_TRUE(memcmp(long_out, long_out + 32, 32) != 0);
-    TEST_ASSERT_TRUE(memcmp(long_out + 32, long_out + 64, 32) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out), .other = (long_out + 32), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out + 32), .other = (long_out + 64), .bytes = (32))) != 0);
 
     // A different key or a different seed is a different stream.
     uint8_t other[32];
@@ -997,14 +1000,14 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     IkeV.keymat.seed = SEED2;
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
-    TEST_ASSERT_TRUE(memcmp(short_out, other, 32) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) != 0);
 
     IkeV.keymat.seed = SEED;
     static const uint8_t KEY2[32] = {0x0c};
     IkeV.keymat.prf_key = KEY2;
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
-    TEST_ASSERT_TRUE(memcmp(short_out, other, 32) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) != 0);
 
     // Nothing to expand into, no key and no seed are each refused.
     IkeV.keymat.prf_key = KEY;
@@ -1051,7 +1054,7 @@ void test_rfc7296_stateless_cookie(void)
     IkeV.out.cap = sizeof(cookie);
     Ike.cookie_compute(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(33, IkeV.n);
-    TEST_ASSERT_EQUAL_HEX8(7, cookie[0]); // VersionIDofSecret leads, so the secret can be rotated
+    TEST_ASSERT_EQUAL_HEX8(7, cookie[0]); // VersionIDofSecret leads. Thus the secret can be rotated
 
     IkeV.notify.cookie = cookie;
     IkeV.notify.cookie_len = sizeof(cookie);
@@ -1071,12 +1074,12 @@ void test_rfc7296_stateless_cookie(void)
     TEST_ASSERT_FALSE(IkeV.ok);
     IkeV.notify.secret = SECRET;
 
-    // sec 2.6 writes the cookie as <VersionIDofSecret> | Hash(Ni | IPi | SPIi | <secret>), so the
+    // sec 2.6 writes the cookie as <VersionIDofSecret> | Hash(Ni | IPi | SPIi | <secret>). Thus the
     // version octet sits outside the hash. It names which secret to recompute with, and a verify
     // takes it from the cookie itself. Changing it therefore changes which secret the caller looks
     // up, not whether the hash agrees.
     uint8_t reversioned[PROTOCORE_IKE_COOKIE_LEN];
-    memcpy(reversioned, cookie, sizeof(reversioned));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (reversioned), .src = (cookie), .bytes = (sizeof(reversioned)));
     reversioned[0] = (uint8_t)(reversioned[0] ^ 0x01);
     IkeV.notify.cookie = reversioned;
     IkeV.notify.cookie_len = sizeof(reversioned);
@@ -1088,7 +1091,7 @@ void test_rfc7296_stateless_cookie(void)
     for (size_t i = 1; i < PROTOCORE_IKE_COOKIE_LEN; i++)
     {
         uint8_t bad[PROTOCORE_IKE_COOKIE_LEN];
-        memcpy(bad, cookie, sizeof(bad));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (cookie), .bytes = (sizeof(bad)));
         bad[i] = (uint8_t)(bad[i] ^ 0x01);
         IkeV.notify.cookie = bad;
         IkeV.notify.cookie_len = sizeof(bad);

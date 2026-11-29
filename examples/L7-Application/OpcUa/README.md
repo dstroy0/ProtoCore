@@ -4,16 +4,17 @@
 
 ## What this example teaches
 
-OPC UA is the dominant industrial interoperability protocol. This opens an OPC UA
-Binary endpoint on TCP/4840 implementing the type codec, UA-TCP (UACP) framing, the
-Hello/Acknowledge handshake, the SecureChannel (OpenSecureChannel, SecurityPolicy
-None), the Session (CreateSession + ActivateSession), and the Read / Write / Browse
-services - so a real client (UaExpert, open62541, Python `asyncua`) completes the
-handshake, opens a secure channel, activates a session, browses the Objects folder,
-and reads/writes node values. Like Modbus ([ModbusTcp](../ModbusTcp)), it is
-just another protocol on its own port, sharing the HTTP server's pool and event loop.
+OPC UA is the most common industrial interoperability protocol. This opens an OPC UA Binary endpoint on
+TCP/4840. It has the type codec and the UA-TCP (UACP) frame format. It has the Hello/Acknowledge
+handshake, the SecureChannel (OpenSecureChannel, SecurityPolicy None), and the Session (CreateSession +
+ActivateSession). It also has the Read / Write / Browse services.
 
-**Three resolvers map a tiny address space onto live values.** Read returns a value
+Thus a real client (UaExpert, open62541, Python `asyncua`) completes the handshake and opens a secure
+channel. It starts a session, does a browse of the Objects directory, and reads and writes node values.
+As Modbus ([ModbusTcp](../ModbusTcp)), it is one more protocol on its own port. It shares the pool and the
+event loop of the HTTP server.
+
+**Three resolver functions map a very small address space to live values.** Read returns a value
 for a node id (false -> `BadNodeIdUnknown`):
 
 ```cpp
@@ -40,17 +41,17 @@ static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribu
 }
 ```
 
-Browse fills the references under the standard Objects folder (`ns=0;i=85`) so the
-variables show up in a client's address-space tree.
+Browse fills the references under the standard Objects directory (`ns=0;i=85`). Thus the variables come
+into view in the address space tree of a client.
 
-**Register the handlers, then listen before `begin()`:**
+**Register each handler, then listen before `begin()`:**
 
 ```cpp
 protocore_opcua_set_read_handler(protocore_opcua_read);
 protocore_opcua_set_write_handler(protocore_opcua_write);
 protocore_opcua_set_browse_handler(protocore_opcua_browse);
-server.listen(4840, ProtoConn::PROTO_OPCUA); // before begin() - it activates the listeners
-server.begin(80);
+listen(4840, PROTO_OPCUA); // before begin() - it activates the listeners
+begin_http(80, NULL);
 ```
 
 ## Build and run
@@ -62,17 +63,38 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 ```
 
 Connect a client to `opc.tcp://<ip>:4840` (UaExpert, or
-`python -m asyncua.tools.uals -u opc.tcp://<ip>:4840`) and browse/read the Objects
-folder.
+`python -m asyncua.tools.uals -u opc.tcp://<ip>:4840`) and browse and read the Objects
+directory.
 
 ## Annotated source
 
-The complete sketch ([OpcUa.ino](OpcUa.ino)), reproduced verbatim with added
-explanatory comments:
+The complete sketch ([`OpcUa.ino`](OpcUa.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file OpcUa.ino
+ * @brief OPC UA Binary server - SecureChannel + Session + Read/Write + Browse (PROTOCORE_ENABLE_OPCUA).
+ *
+ * Opens an OPC UA endpoint on TCP/4840. Implements the OPC UA Binary type codec,
+ * UA-TCP (UACP) framing, the Hello/Acknowledge handshake, the SecureChannel
+ * (OpenSecureChannel, SecurityPolicy None), the Session (CreateSession +
+ * ActivateSession), the Read service, the Browse service, and CloseSession /
+ * CloseSecureChannel. Thus a client (UaExpert, open62541, Python asyncua, ...)
+ * completes the handshake, opens a secure channel, activates a session, browses the
+ * Objects folder, and reads node values, all via registered resolvers.
+ *
+ *   listen(4840, ProtoConn::PROTO_OPCUA)  -> HEL/ACK, OPN, CreateSession, ActivateSession, Read, Browse, Close
+ *
+ * The HTTP server on :80 runs alongside, sharing the same connection pool and
+ * event loop - OPC UA is just another protocol on its own port.
+ *
+ * NOTE: enable it for the whole build. In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_OPCUA=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_OPCUA 1
 
@@ -83,7 +105,6 @@ explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 static uint32_t setpoint = 100; // a writable variable, exposed at ns=1;i=10
 
@@ -93,23 +114,25 @@ static uint32_t setpoint = 100; // a writable variable, exposed at ns=1;i=10
 static bool protocore_opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
 {
     if (ns != 1 || attribute != OPCUA_ATTR_VALUE)
+    {
         return false;
+    }
     switch (id)
     {
     case 1:
-        out->type = OpcUaVariantType::OPCUA_VAR_UINT32;
+        out->type = OPCUA_VAR_UINT32;
         out->u32 = millis() / 1000;
         return true;
     case 2:
-        out->type = OpcUaVariantType::OPCUA_VAR_UINT32;
+        out->type = OPCUA_VAR_UINT32;
         out->u32 = ESP.getFreeHeap();
         return true;
     case 3:
-        out->type = OpcUaVariantType::OPCUA_VAR_DOUBLE;
+        out->type = OPCUA_VAR_DOUBLE;
         out->f64 = 23.5;
         return true;
     case 10:
-        out->type = OpcUaVariantType::OPCUA_VAR_UINT32;
+        out->type = OPCUA_VAR_UINT32;
         out->u32 = setpoint;
         return true;
     default:
@@ -121,7 +144,7 @@ static bool protocore_opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, O
 // Good (0) on success, or a Bad code the client surfaces as the write result.
 static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribute, const OpcUaVariant *value)
 {
-    if (ns == 1 && id == 10 && attribute == OPCUA_ATTR_VALUE && value->type == OpcUaVariantType::OPCUA_VAR_UINT32)
+    if (ns == 1 && id == 10 && attribute == OPCUA_ATTR_VALUE && value->type == OPCUA_VAR_UINT32)
     {
         setpoint = value->u32;
         return 0; // Good
@@ -134,7 +157,9 @@ static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribu
 static int32_t protocore_opcua_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
 {
     if (ns != 0 || id != 85) // i=85 == Objects folder
+    {
         return -1;
+    }
     static const char *names[3] = {"Uptime", "FreeHeap", "Temperature"};
     int32_t n = 0;
     for (uint32_t i = 0; i < 3 && (uint32_t)n < max; i++, n++)
@@ -159,23 +184,25 @@ void setup()
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
     while (!protocore_physical_wifi_up())
+    {
         delay(250);
-    Serial.print("IP: ");
+    }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "OPC UA on :4840"); });
+    on_http("/", HTTP_GET,
+              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "OPC UA on :4840"); });
     protocore_opcua_set_read_handler(protocore_opcua_read);     // serve Reads for ns=1;i=1..3,10
     protocore_opcua_set_write_handler(protocore_opcua_write);   // accept Writes to ns=1;i=10 (the setpoint)
     protocore_opcua_set_browse_handler(protocore_opcua_browse); // list those under the Objects folder
-    server.listen(4840, ProtoConn::PROTO_OPCUA);       // OPC UA Binary endpoint - before begin() (it activates listeners)
-    server.begin(80);
+    listen(4840, PROTO_OPCUA);  // OPC UA Binary endpoint - before begin() (it activates listeners)
+    begin_http(80, NULL);
     Serial.println("OPC UA endpoint: opc.tcp://<ip>:4840 (handshake + SecureChannel + Session + Read/Write + Browse)");
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

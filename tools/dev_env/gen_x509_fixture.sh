@@ -4,7 +4,7 @@
 # The X.509 suite is checked against certificates OpenSSL made, and against the values OpenSSL
 # itself reports for them. A parser checked only against DER its own author assembled proves the
 # author's idea of the encoding twice over - which is how a parser and its suite come to agree on
-# the same bug. This keeps the fixture reproducible rather than a blob nobody can re-derive.
+# the same bug. This keeps the fixture reproducible and not a blob nobody can re-derive.
 #
 #   tools/dev_env/gen_x509_fixture.sh
 #
@@ -51,7 +51,7 @@ newkey() {
     esac
 }
 
-# One CA per algorithm, and one leaf under each. A leaf's signature is made with its CA's key, so
+# One CA per algorithm, and one leaf under each. A leaf's signature is made with its CA's key. Thus
 # each verification path is reached by a certificate an independent implementation signed - three
 # leaves under one Ed25519 CA would have exercised the Ed25519 verifier three times and the others
 # never.
@@ -70,11 +70,11 @@ for alg in ed25519 p256 rsa; do
     openssl x509 -in "$alg.pem" -outform DER -out "$alg.der"
 done
 
-# The Ed25519 CA is also the one the parse cases name, so it keeps the plain name.
+# The Ed25519 CA is also the one the parse cases name. Thus it keeps the plain name.
 cp ca_ed25519.der ca.der
 cp ca_ed25519.pem ca.pem
 
-# The Ed25519 leaf's own key, so a TLS suite can present that certificate and sign the
+# The Ed25519 leaf's own key. Thus a TLS suite can present that certificate and sign the
 # CertificateVerify a peer checks under it. PKCS#8, whose last 32 octets are the RFC 8032 seed.
 openssl pkey -in ed25519.key -outform DER -out ed25519_key.der
 

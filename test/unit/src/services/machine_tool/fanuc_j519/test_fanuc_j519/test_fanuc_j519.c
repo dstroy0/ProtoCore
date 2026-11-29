@@ -4,19 +4,25 @@
 // Host tests for the FANUC Stream Motion (J519) UDP codec (services/machine_tool/fanuc_j519.h).
 //
 // FANUC publishes no open specification for J519. The only public description of the wire format is
-// the reference fanuc_j519.h:48-51 itself names - the Wireshark dissector
+// the reference that fanuc_j519.h:48-51 names: the Wireshark dissector
 // packet-fanuc-stream-motion-j519.lua v0.1.1 (G.A. vd. Hoorn, GPL-2.0,
 // github.com/fanuc-stream-motion/packet-fanuc-stream-motion-j519). Every field offset, packet size,
-// type code, enumeration and status bit below is read out of that file, with the dissector's own
-// line cited in the case. Two independent clients from the same author corroborate the layout and
-// are cited where they add evidence:
+// type code, enumeration and status bit below comes from that file. Each case cites the line of the
+// dissector.
+//
+// Two independent clients from the same author agree with the layout. A case cites them where they
+// add evidence:
+//
+// ```
 //   fanuc_j519_utils/scripts/start_robot_state (Apache-2.0, talks to a real controller)
 //   J4nn1K/fanuc-stream-motion src/utils.py    (explainRobData / commandpack)
+// ```
 //
-// FAILING BY DESIGN - THE CODEC'S BYTE ORDER CONTRADICTS ITS OWN CITED REFERENCE.
-// test_header_words_are_big_endian, test_body_integers_are_big_endian and
-// test_axis_values_are_big_endian_binary32 assert big-endian and currently fail. All three sources
-// read the wire big-endian and none reads it little-endian:
+// BYTE ORDER. Three cases pin it: test_header_words_are_big_endian, test_body_integers_are_big_endian
+// and test_axis_values_are_big_endian_binary32. All three sources read the wire big-endian, and none
+// reads it little-endian:
+//
+// ```
 //   dissector:310  extract_pkt_type -> buf((offset+0),4):uint(), and Wireshark's TvbRange:uint() is
 //                  documented "Get a Big Endian (network order) unsigned integer" (le_uint() is the
 //                  little-endian call and appears nowhere in the file)
@@ -26,17 +32,13 @@
 //                  (network order)" (le_float() appears nowhere)
 //   start_robot_state:29  struct.pack('>2I', J519_PKT_START, J519_VERSION) - '>' is big-endian
 //   utils.py:20-126,136-178  every unpack/pack in explainRobData and commandpack uses '>I','>H','>B','>f'
-// fanuc_j519.h:16 states the opposite ("every multi-octet field is LITTLE-endian") and fanuc_j519.c
-// implements it with endian.wr32le / rd32le / wr16le / rd16le and wr_f32le / rd_f32le. The header's
-// claim has no source; the three failing cases carry the source. A controller-facing fix is the six
-// helpers in fanuc_j519.c switched to the be forms plus the sentence at fanuc_j519.h:16.
+// ```
 //
 // PROPERTIES, NO PUBLISHED VALUE: the round-trip, residue, refusal and bounds cases. They hold for
-// any byte order and are the reason the rest of the suite still means something while the order is
-// wrong.
+// any byte order.
 
 #include "services/machine_tool/fanuc_j519/fanuc_j519.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -51,6 +53,8 @@ static uint8_t g_buf[256];
 static uint8_t g_alt[256];
 
 // dissector:49-57 states each packet length as a sum of its own fields:
+//
+// ```
 //   SZ_HEADER      = 8
 //   SZ_START_PKT   = SZ_HEADER                                                            =   8
 //   SZ_STOP_PKT    = SZ_HEADER                                                            =   8
@@ -58,6 +62,7 @@ static uint8_t g_alt[256];
 //   SZ_REQUEST_PKT = 8 + (2*4)                                       = 8 + 8              =  16
 //   SZ_STATE_PKT   = 8 + (4 + (2*1) + (3*2) + 4 + (9*4)*3)           = 8 + (4+2+6+4+108)  = 132
 //   SZ_ACK_PKT     = 8 + ((4*4) + (20*4) + (20*4))                   = 8 + (16+80+80)     = 184
+// ```
 void test_packet_lengths(void)
 {
     TEST_ASSERT_EQUAL_UINT(8u, (size_t)PROTOCORE_J519_LEN_START);
@@ -72,8 +77,8 @@ void test_packet_lengths(void)
     TEST_ASSERT_EQUAL_UINT(184u, (size_t)PROTOCORE_J519_LEN_ACK);
 }
 
-// dissector:41 DEFAULT_J519_PORT = 60015; :46 MAX_NUM_AXES = 9, the count disf_pos_data is called
-// with for every position block; :348 num_elem = 20 inside disf_threshold_data.
+// dissector:41 DEFAULT_J519_PORT = 60015. Line :46 MAX_NUM_AXES = 9 is the count that each call of
+// disf_pos_data gets for a position block. Line :348 has num_elem = 20 inside disf_threshold_data.
 void test_udp_port_and_block_counts(void)
 {
     TEST_ASSERT_EQUAL_INT(60015, PROTOCORE_J519_UDP_PORT);
@@ -125,12 +130,16 @@ void test_threshold_type_codes(void)
     TEST_ASSERT_EQUAL_INT(2, J519_THR_JERK);
 }
 
-// dissector:71-76 publishes bit POSITIONS 0..3 ("NOTE: bit positions, not masks") and turns each into
+// dissector:71-76 publishes bit POSITIONS 0..3 ("NOTE: bit positions, not masks"). It turns each into
 // a mask at :241-244 with bit.lshift(1, pos). The same arithmetic:
+//
+// ```
 //   CMD_READY     pos 0 -> 1 << 0 = 0x01
 //   CMD_READY_ACK pos 1 -> 1 << 1 = 0x02
 //   SYSRDY_ON     pos 2 -> 1 << 2 = 0x04
 //   IN_MOTION     pos 3 -> 1 << 3 = 0x08
+// ```
+//
 // utils.py:182-185 masks the same octet with 0b0001, 0b0010, 0b0100, 0b1000.
 void test_status_bit_masks(void)
 {
@@ -142,10 +151,10 @@ void test_status_bit_masks(void)
                            J519_STATUS_READY | J519_STATUS_CMD_RECEIVED | J519_STATUS_SYSRDY | J519_STATUS_IN_MOTION);
 }
 
-// Fill a motion command with distinct values so any field landing at the wrong offset shows up.
+// Fill a motion command with distinct values. Thus a field at the wrong offset shows up.
 static void fill_motion(J519MotionCommand *cmd)
 {
-    memset(cmd, 0, sizeof(*cmd));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cmd), .val = (uint8_t)(0), .bytes = (sizeof(*cmd)));
     cmd->version_no = 1u;
     cmd->sequence_no = 0x11223344u;
     cmd->last_data = 0x5A;
@@ -165,7 +174,7 @@ static void fill_motion(J519MotionCommand *cmd)
 
 static void fill_status(J519RobotStatus *st)
 {
-    memset(st, 0, sizeof(*st));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (st), .val = (uint8_t)(0), .bytes = (sizeof(*st)));
     st->version_no = 1u;
     st->sequence_no = 0x01020304u;
     st->status = J519_STATUS_READY | J519_STATUS_SYSRDY;
@@ -183,6 +192,8 @@ static void fill_status(J519RobotStatus *st)
 }
 
 // disf_p2r_cmd_pkt (dissector:383-428) walks the body from the end of the 8-octet header:
+//
+// ```
 //   +0  sequence_no    4   -> 8..11
 //   +4  last_data      1   -> 12
 //   +5  read_io_type   1   -> 13
@@ -195,13 +206,15 @@ static void fill_status(J519RobotStatus *st)
 //   +16 write_io_value 2   -> 24..25
 //   +18 cmd.unused     2   -> 26..27
 //   +20 joint data   9*4   -> 28..63
-// The single-octet fields pin those offsets without depending on byte order.
+// ```
+//
+// The single-octet fields pin those offsets for any byte order.
 void test_motion_octet_field_offsets(void)
 {
     J519MotionCommand cmd;
     fill_motion(&cmd);
 
-    memset(g_buf, 0xEE, sizeof(g_buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(g_buf)));
     TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
 
     TEST_ASSERT_EQUAL_HEX8(0x5A, g_buf[12]);
@@ -216,6 +229,8 @@ void test_motion_octet_field_offsets(void)
 }
 
 // disf_r2p_state_pkt (dissector:440-485), same walk from the end of the header:
+//
+// ```
 //   +0  sequence_no    4   -> 8..11
 //   +4  status         1   -> 12
 //   +5  read_io_type   1   -> 13
@@ -226,27 +241,31 @@ void test_motion_octet_field_offsets(void)
 //   +16 cartesian    9*4   -> 24..59
 //   +52 joint pose   9*4   -> 60..95
 //   +88 motor current 9*4  -> 96..131
-// utils.py explainRobData slices the identical windows (data[12:13] status, data[13:14] read io type,
-// data[20:24] time stamp, data[24:28] X, data[60:64] J1, data[96:100] J1 motor current).
+// ```
+//
+// utils.py explainRobData slices the identical windows. They are data[12:13] status, data[13:14] read
+// io type, data[20:24] time stamp, data[24:28] X, data[60:64] J1, and data[96:100] J1 motor current.
 void test_status_octet_field_offsets(void)
 {
     J519RobotStatus st;
     fill_status(&st);
 
-    memset(g_buf, 0xEE, sizeof(g_buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(g_buf)));
     TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, sizeof(g_buf), &st));
     TEST_ASSERT_EQUAL_HEX8(J519_STATUS_READY | J519_STATUS_SYSRDY, g_buf[12]);
     TEST_ASSERT_EQUAL_HEX8((uint8_t)J519_IO_UI, g_buf[13]);
     TEST_ASSERT_EQUAL_HEX8(0xEE, g_buf[132]);
 }
 
-// FAILING BY DESIGN. dissector:310 reads the type word with TvbRange:uint() and :568 adds both header
-// words with TreeItem:add(). Both are documented big-endian, and the little-endian calls (le_uint,
-// add_le) appear nowhere in the file. start_robot_state:29 packs the same two words '>2I'.
-// So a Start carrying version 0x04030201 is
+// dissector:310 reads the type word with TvbRange:uint(), and :568 adds both header words with
+// TreeItem:add(). The documentation of both says big-endian, and the little-endian calls (le_uint,
+// add_le) appear nowhere in the file. start_robot_state:29 packs the same two words '>2I'. Thus a
+// Start with version 0x04030201 is as follows:
+//
+// ```
 //   type    0x00000000 -> 00 00 00 00
 //   version 0x04030201 -> 04 03 02 01
-// fanuc_j519.c wr_header uses endian.wr32le, which emits 01 02 03 04 for the version word.
+// ```
 void test_header_words_are_big_endian(void)
 {
     TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_start(g_buf, sizeof(g_buf), 0x04030201u));
@@ -258,12 +277,15 @@ void test_header_words_are_big_endian(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_STOP, g_buf, 8);
 }
 
-// FAILING BY DESIGN. Same reference, same reason, for the body integers: utils.py unpacks every one
-// with '>I' / '>H' (sequence_no data[8:12], read io index data[14:16], time stamp data[20:24]) and
-// commandpack packs them the same way.
+// Same reference, same reason, for the body integers. utils.py unpacks every one with '>I' / '>H'.
+// They are sequence_no data[8:12], read io index data[14:16], and time stamp data[20:24]. commandpack
+// packs them the same way.
+//
+// ```
 //   Motion sequence_no   0x11223344 -> 11 22 33 44 at 8..11
 //   Motion read_io_index 0x0102     -> 01 02       at 14..15
 //   Status time_stamp    0x44556677 -> 44 55 66 77 at 20..23
+// ```
 void test_body_integers_are_big_endian(void)
 {
     J519MotionCommand cmd;
@@ -282,15 +304,19 @@ void test_body_integers_are_big_endian(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TS, g_buf + 20, 4);
 }
 
-// FAILING BY DESIGN. dissector:334 reads every axis word with TvbRange:float(), documented big-endian
-// (le_float() appears nowhere); utils.py packs and unpacks each one '>f'.
-// IEEE-754 binary32, from the format's own definition (sign | 8-bit exponent, bias 127 | 23-bit
-// fraction), then written most significant octet first:
+// dissector:334 reads every axis word with TvbRange:float(), which its documentation calls big-endian
+// (le_float() appears nowhere). utils.py packs and unpacks each one '>f'. The IEEE-754 binary32 form
+// comes from the format's own definition (sign | 8-bit exponent, bias 127 | 23-bit fraction). The
+// most significant octet goes first:
+//
+// ```
 //   1.0f   = +1.0    * 2^0 -> exp 127 = 0x7F -> 0 01111111 000...  = 0x3F800000 -> 3F 80 00 00
 //   9.0f   = +1.125  * 2^3 -> exp 130 = 0x82 -> 0 10000010 0010... = 0x41100000 -> 41 10 00 00
 //   100.0f = +1.5625 * 2^6 -> exp 133 = 0x85 -> 0 10000101 1001... = 0x42C80000 -> 42 C8 00 00
-// The Motion joint block starts at 28, so axis 1 (1.0f) is 28..31 and axis 9 (9.0f) is 60..63.
-// The Status Cartesian block starts at 24, so its axis 1 (100.0f) is 24..27.
+// ```
+//
+// The Motion joint block starts at 28. Thus axis 1 (1.0f) is 28..31 and axis 9 (9.0f) is 60..63.
+// The Status Cartesian block starts at 24. Thus its axis 1 (100.0f) is 24..27.
 void test_axis_values_are_big_endian_binary32(void)
 {
     J519MotionCommand cmd;
@@ -309,37 +335,37 @@ void test_axis_values_are_big_endian_binary32(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(HUNDRED_F, g_buf + 24, 4);
 }
 
-// Property: a packet is a function of the command alone, so building the same command into buffers
-// pre-filled with different patterns gives identical octets - no reserved field carries residue.
+// Property: a packet is a function of the command alone. Thus the same command, built into buffers
+// pre-filled with different patterns, gives identical octets. No reserved field carries residue.
 void test_builders_leave_no_residue(void)
 {
     J519MotionCommand cmd;
     fill_motion(&cmd);
-    memset(g_buf, 0xEE, sizeof(g_buf));
-    memset(g_alt, 0x00, sizeof(g_alt));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(g_buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_alt), .val = (uint8_t)(0x00), .bytes = (sizeof(g_alt)));
     TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
     TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_alt, sizeof(g_alt), &cmd));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_buf, g_alt, 64);
 
     J519RobotStatus st;
     fill_status(&st);
-    memset(g_buf, 0xEE, sizeof(g_buf));
-    memset(g_alt, 0x00, sizeof(g_alt));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(g_buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_alt), .val = (uint8_t)(0x00), .bytes = (sizeof(g_alt)));
     TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, sizeof(g_buf), &st));
     TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_alt, sizeof(g_alt), &st));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_buf, g_alt, 132);
 
     J519Ack ack;
-    memset(&ack, 0, sizeof(ack));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (uint8_t)(0), .bytes = (sizeof(ack)));
     ack.axis_no = 3u;
-    memset(g_buf, 0xEE, sizeof(g_buf));
-    memset(g_alt, 0x00, sizeof(g_alt));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(g_buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_alt), .val = (uint8_t)(0x00), .bytes = (sizeof(g_alt)));
     TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_buf, sizeof(g_buf), &ack));
     TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_alt, sizeof(g_alt), &ack));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_buf, g_alt, 184);
 }
 
-// Property: the builder and the parser are the two halves of one codec, so every field a Motion
+// Property: the builder and the parser are the two halves of one codec. Thus every field a Motion
 // carries comes back unchanged whatever order the octets are in.
 void test_motion_round_trip(void)
 {
@@ -348,7 +374,7 @@ void test_motion_round_trip(void)
     TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
 
     J519MotionCommand back;
-    memset(&back, 0xFF, sizeof(back));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&back), .val = (uint8_t)(0xFF), .bytes = (sizeof(back)));
     TEST_ASSERT_TRUE(protocore_j519_parse_motion(g_buf, 64u, &back));
     TEST_ASSERT_EQUAL_UINT32(cmd.version_no, back.version_no);
     TEST_ASSERT_EQUAL_UINT32(cmd.sequence_no, back.sequence_no);
@@ -367,7 +393,7 @@ void test_motion_round_trip(void)
     }
 }
 
-// Property: the same identity for the robot -> PC Status, including all three position blocks.
+// Property: the same identity for the robot -> PC Status, with all three position blocks.
 void test_status_round_trip(void)
 {
     J519RobotStatus st;
@@ -375,7 +401,7 @@ void test_status_round_trip(void)
     TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, sizeof(g_buf), &st));
 
     J519RobotStatus back;
-    memset(&back, 0xFF, sizeof(back));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&back), .val = (uint8_t)(0xFF), .bytes = (sizeof(back)));
     TEST_ASSERT_TRUE(protocore_j519_parse_status(g_buf, 132u, &back));
     TEST_ASSERT_EQUAL_UINT32(st.version_no, back.version_no);
     TEST_ASSERT_EQUAL_UINT32(st.sequence_no, back.sequence_no);
@@ -393,26 +419,27 @@ void test_status_round_trip(void)
     }
 }
 
-// Property: the Request / Ack pair round-trips too, both threshold tables and the reserved word the
-// dissector labels Unknown0 (:251) included - a word with no known meaning must still survive.
+// Property: the Request / Ack pair round-trips too. That covers both threshold tables, and the
+// reserved word that the dissector labels Unknown0 (:251). A word with no known purpose must still
+// survive.
 void test_request_and_ack_round_trip(void)
 {
     J519Request req;
-    memset(&req, 0, sizeof(req));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (uint8_t)(0), .bytes = (sizeof(req)));
     req.version_no = 1u;
     req.axis_no = 3u;
     req.threshold_type = J519_THR_ACCELERATION;
 
     TEST_ASSERT_EQUAL_UINT(16u, protocore_j519_build_request(g_buf, sizeof(g_buf), &req));
     J519Request rback;
-    memset(&rback, 0xFF, sizeof(rback));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rback), .val = (uint8_t)(0xFF), .bytes = (sizeof(rback)));
     TEST_ASSERT_TRUE(protocore_j519_parse_request(g_buf, 16u, &rback));
     TEST_ASSERT_EQUAL_UINT32(req.version_no, rback.version_no);
     TEST_ASSERT_EQUAL_UINT32(req.axis_no, rback.axis_no);
     TEST_ASSERT_EQUAL_UINT32(req.threshold_type, rback.threshold_type);
 
     J519Ack ack;
-    memset(&ack, 0, sizeof(ack));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (uint8_t)(0), .bytes = (sizeof(ack)));
     ack.version_no = 1u;
     ack.axis_no = 3u;
     ack.threshold_type = J519_THR_ACCELERATION;
@@ -424,12 +451,12 @@ void test_request_and_ack_round_trip(void)
         ack.threshold_max_load[i] = (float)((i + 1) * 5) / 2.0f;
     }
 
-    memset(g_buf, 0xEE, sizeof(g_buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(g_buf)));
     TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_buf, sizeof(g_buf), &ack));
     TEST_ASSERT_EQUAL_HEX8(0xEE, g_buf[184]);
 
     J519Ack aback;
-    memset(&aback, 0xFF, sizeof(aback));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&aback), .val = (uint8_t)(0xFF), .bytes = (sizeof(aback)));
     TEST_ASSERT_TRUE(protocore_j519_parse_ack(g_buf, 184u, &aback));
     TEST_ASSERT_EQUAL_UINT32(ack.axis_no, aback.axis_no);
     TEST_ASSERT_EQUAL_UINT32(ack.threshold_type, aback.threshold_type);
@@ -442,15 +469,15 @@ void test_request_and_ack_round_trip(void)
     }
 }
 
-// Property: binary32 is a bit pattern, so signed zero, the subnormal edge and the largest finite
-// value must come back bit-identical, not merely numerically close.
+// Property: binary32 is a bit pattern. Thus signed zero, the subnormal edge and the largest finite
+// value must come back bit-identical, and not only numerically close.
 void test_axis_values_survive_the_binary32_packing(void)
 {
     static const float V[PROTOCORE_J519_AXES] = {0.0f,    -1.0f,         0.5f,     -0.5f, 1234.5f,
                                                  -0.125f, 3.4028235e38f, 1.5e-38f, -0.0f};
     J519MotionCommand cmd;
-    memset(&cmd, 0, sizeof(cmd));
-    memcpy(cmd.joint_data, V, sizeof(V));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (uint8_t)(0), .bytes = (sizeof(cmd)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cmd.joint_data), .src = (V), .bytes = (sizeof(V)));
     TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
 
     J519MotionCommand back;
@@ -461,10 +488,10 @@ void test_axis_values_survive_the_binary32_packing(void)
     }
 }
 
-// dissector:290-307 selects a packet's length from its type AND its direction, and :637-641 works
-// around the shared code 0 by testing the datagram length ("if pkt_type == PKT_TYPE_STATE_PKT and
-// buf_len == SZ_START_PKT then it is a Start"). Length is therefore what separates Start from Status
-// and Request from Ack, so a parser must take its own length and no other.
+// dissector:290-307 selects a packet's length from its type AND its direction. Lines :637-641 work
+// around the shared code 0 with a test of the datagram length ("if pkt_type == PKT_TYPE_STATE_PKT and
+// buf_len == SZ_START_PKT then it is a Start"). Thus the length separates Start from Status, and
+// Request from Ack. A parser must take its own length and no other.
 void test_length_separates_the_shared_type_codes(void)
 {
     J519RobotStatus st;
@@ -480,26 +507,26 @@ void test_length_separates_the_shared_type_codes(void)
     TEST_ASSERT_FALSE(protocore_j519_parse_status(g_buf, 8u, &sback));
 
     J519Ack ack;
-    memset(&ack, 0, sizeof(ack));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (uint8_t)(0), .bytes = (sizeof(ack)));
     J519Ack aback;
     TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_buf, sizeof(g_buf), &ack));
     TEST_ASSERT_TRUE(protocore_j519_parse_ack(g_buf, 184u, &aback));
     TEST_ASSERT_FALSE(protocore_j519_parse_ack(g_buf, 183u, &aback));
 
     J519Request req;
-    memset(&req, 0, sizeof(req));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (uint8_t)(0), .bytes = (sizeof(req)));
     J519Request rback;
     TEST_ASSERT_EQUAL_UINT(16u, protocore_j519_build_request(g_buf, sizeof(g_buf), &req));
     TEST_ASSERT_TRUE(protocore_j519_parse_request(g_buf, 16u, &rback));
     TEST_ASSERT_FALSE(protocore_j519_parse_ack(g_buf, 16u, &aback));
 }
 
-// Property, byte order aside: the type word occupies header octets 0..3, so altering any one of them
-// alters the word and the parser must refuse the packet whichever end the word is read from.
+// Property, byte order aside: the type word occupies header octets 0..3. Thus a change to any one of
+// them changes the word. The parser must refuse the packet, from whichever end it reads the word.
 void test_parsers_check_the_type_word(void)
 {
     J519Request req;
-    memset(&req, 0, sizeof(req));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (uint8_t)(0), .bytes = (sizeof(req)));
     J519Request rback;
     for (int i = 0; i < 4; i++)
     {
@@ -510,7 +537,7 @@ void test_parsers_check_the_type_word(void)
     }
 
     J519MotionCommand cmd;
-    memset(&cmd, 0, sizeof(cmd));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (uint8_t)(0), .bytes = (sizeof(cmd)));
     TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
     J519MotionCommand mback;
     TEST_ASSERT_TRUE(protocore_j519_parse_motion(g_buf, 64u, &mback));
@@ -541,18 +568,18 @@ void test_peek_needs_a_whole_header(void)
     TEST_ASSERT_EQUAL_UINT32(1u, ver);
 }
 
-// Bounds refusal: one octet short of the packet's own length writes nothing, and a missing argument
-// is reported rather than dereferenced.
+// Bounds refusal: one octet short of the packet's own length writes nothing. The builder reports a
+// null argument, and does not dereference it.
 void test_builders_refuse_a_short_buffer(void)
 {
     J519MotionCommand cmd;
-    memset(&cmd, 0, sizeof(cmd));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (uint8_t)(0), .bytes = (sizeof(cmd)));
     J519RobotStatus st;
-    memset(&st, 0, sizeof(st));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&st), .val = (uint8_t)(0), .bytes = (sizeof(st)));
     J519Request req;
-    memset(&req, 0, sizeof(req));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (uint8_t)(0), .bytes = (sizeof(req)));
     J519Ack ack;
-    memset(&ack, 0, sizeof(ack));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (uint8_t)(0), .bytes = (sizeof(ack)));
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_start(g_buf, 7u, 1u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_stop(g_buf, 7u, 1u));
@@ -573,7 +600,7 @@ void test_builders_refuse_a_short_buffer(void)
 void test_parsers_refuse_missing_arguments(void)
 {
     J519MotionCommand cmd;
-    memset(&cmd, 0, sizeof(cmd));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (uint8_t)(0), .bytes = (sizeof(cmd)));
     TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
 
     TEST_ASSERT_FALSE(protocore_j519_parse_motion(g_buf, 64u, NULL));

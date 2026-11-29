@@ -47,7 +47,7 @@ def browse_name(node):
 def namespaces(path):
     """The file's NamespaceUris, as the index a NodeId's ns= means inside THIS file.
 
-    Index 0 is always the core OPC UA namespace and is not listed, so the table starts at 1.
+    Index 0 is always the core OPC UA namespace and is not listed. Thus the table starts at 1.
     """
     root = ET.parse(path).getroot()
     uris = [CORE_NS]

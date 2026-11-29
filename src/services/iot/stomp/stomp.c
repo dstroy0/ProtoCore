@@ -10,7 +10,7 @@
  * build() writes `command EOL *( header EOL ) EOL *OCTET NULL` (sec 9), escaping every
  * header-name and header-value per sec 4.1. parse() walks the same grammar in place and slices the
  * command, the header entries and the body out of the caller's buffer. Pure: nothing is held
- * between calls, so there is no storage member.
+ * between calls. Thus there is no storage member.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -182,7 +182,7 @@ void protocore_stomp_build(const uint8_t *work)
     out[pos++] = '\n';
     if (a->body_len)
     {
-        // pos <= cap here, so cap - pos is the room left and never wraps.
+        // pos <= cap here. Thus cap - pos is the room left and never wraps.
         if (!a->body || a->body_len > cap - pos)
         {
             return;
@@ -307,7 +307,7 @@ void protocore_stomp_parse(const uint8_t *work)
     // *OCTET NULL.
     if (have_content_length)
     {
-        // cur <= len here, so len - cur is the room left and never wraps. Sec 4.3.1 reads exactly
+        // cur <= len here. Thus len - cur is the room left and never wraps. Sec 4.3.1 reads exactly
         // content_length octets, then the NULL that ends the frame.
         if (content_length >= len - cur)
         {
@@ -423,7 +423,7 @@ void protocore_stomp_unescape(const uint8_t *work)
     StompV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 StompVars StompV;
 

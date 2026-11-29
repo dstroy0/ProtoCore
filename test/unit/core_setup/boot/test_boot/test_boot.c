@@ -3,9 +3,9 @@
 //
 // Host tests for the reset handler's loops (test/core_setup/boot/protocore_boot.h).
 //
-// No standard governs a startup file, so every expectation here is a PROPERTY, stated as such. The
+// No standard governs a startup file. Thus every expectation here is a PROPERTY, stated as such. The
 // load-bearing one is that each loop writes exactly the words it was given and not one more:
-// .data and .bss are adjacent in both linker scripts, so a copy that runs one word long writes
+// .data and .bss are adjacent in both linker scripts. Thus a copy that runs one word long writes
 // through the front of .bss, and a zero that runs one word long writes through the front of the
 // stack. Neither shows up as a crash - it shows up much later as a variable that was correct at
 // reset and is not now. The guard words on both sides of every region are what catch it.
@@ -27,7 +27,7 @@ void tearDown(void)
 
 #define GUARD 0xA5A5A5A5u
 
-// A region with a guard word on each side, so a loop that overruns either end is caught.
+// A region with a guard word on each side. Thus a loop that overruns either end is caught.
 #define REGION_WORDS 8u
 static uint32_t s_src[REGION_WORDS];
 static uint32_t s_dst[REGION_WORDS + 2u];
@@ -48,7 +48,7 @@ static void arm_regions(void)
     s_bss[REGION_WORDS + 1u] = GUARD;
 }
 
-// The regions as a linker script would hand them over: payload starting one word in, so index 0 and
+// The regions as a linker script would hand them over: payload starting one word in. Thus index 0 and
 // the last index are the guards.
 static protocore_boot_regions armed(uint32_t data_words, uint32_t bss_words)
 {
@@ -144,12 +144,12 @@ void test_null_regions_are_skipped(void)
     TEST_ASSERT_EQUAL_HEX32(0xDEADBEEFu, s_bss[1]); // .bss skipped
 }
 
-// The stack. Static, so it is not the frame this test runs on and the paint's own ceiling does not
+// The stack. Static. Thus it is not the frame this test runs on and the paint's own ceiling does not
 // land in the middle of it.
 #define STACK_WORDS 64u
 static uint32_t s_stack[STACK_WORDS];
 
-// The paint stops at the calling frame, so it reports how far it got and every word it claims is
+// The paint stops at the calling frame. Thus it reports how far it got and every word it claims is
 // painted, with the rest untouched.
 void test_paint_covers_the_region_below_the_frame(void)
 {
@@ -187,7 +187,7 @@ void test_unused_counts_the_paint_from_the_low_end(void)
     TEST_ASSERT_EQUAL_UINT32(0u, protocore_boot_stack_unused(s_stack, STACK_WORDS));
 }
 
-// A stack that was never painted reads as fully used rather than fully free, so an unpainted build
+// A stack that was never painted reads as fully used and not fully free. Thus an unpainted build
 // under-reports headroom instead of claiming headroom it cannot prove.
 void test_an_unpainted_stack_reports_nothing_free(void)
 {

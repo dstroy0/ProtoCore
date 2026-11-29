@@ -3,16 +3,14 @@
 
 /**
  * @file response.c
- * @brief Response building: template rendering, chunked/streaming responses, response headers and
- *        cookies, MIME typing.
+ * @brief Response build: template render, chunked/streaming responses, response headers and cookies, and MIME types.
  *
- * The {{name}} template is walked twice - once to size the body, once to stream it - so a rendered
- * response costs no buffer regardless of its length. A chunked body that outruns the TCP send
- * window is paged across worker loops by the pump, whose per-slot state this file owns and no
- * other file can name.
+ * The step walks the {{name}} template two times: one time to size the body, and one time to stream it. Thus a rendered
+ * response costs no buffer, for each length. The pump pages a chunked body that is larger than the TCP send window
+ * across worker loops. This file owns the per-connection state of the pump, and no other file can name it.
  */
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.len: send_text measures the body it was handed
+#include "cellularum_laboro/cellularum_laboro.h" // cellul.len: send_text measures the body that it gets
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http.h"
 #include "network_drivers/session/session.h"                 // the per-connection tables this reads
@@ -30,10 +28,10 @@
 #include "network_drivers/application/web_assets/web_assets.h" // PROTOCORE_STATS_JSON / PROTOCORE_METRICS_PROM (generated)
 #include "server/clock/clock.h" // protocore_millis: the library clock, not the platform's
 
-// Render @p v as decimal into the fixed field @p dst. Both exposition snapshots below fill a
-// dozen of these. Unlike snprintf, verba_finis.finish() does NOT terminate when the value would not
-// fit - it reports 0 and leaves the buffer untouched - so an over-long value must be turned
-// into an empty field explicitly, or the exposition would serve the PREVIOUS snapshot's digits.
+// Render @p v as decimal into the fixed field @p dst. Both exposition snapshots below fill a dozen of these.
+// verba_finis.finish() does NOT terminate when the value does not fit, as snprintf does. It reports 0, and does not
+// change the buffer. Thus the code must make an over-long value into an empty field. If not, the exposition serves the
+// digits of the PREVIOUS snapshot.
 static void num_field(char *dst, size_t cap, uint32_t v)
 {
     size_t b = 0;
@@ -51,12 +49,11 @@ static uint8_t hex_work[16]; // the borrow an entry takes; Hex never reads it
 // Chunked-send state - owned here
 // ---------------------------------------------------------------------------
 //
-// A chunked body larger than the TCP send window cannot go out in one dispatch, so send_chunked()
-// records what remains and chunk_send_pump() pages it out across worker loops. The state is one
-// entry per slot and nothing outside this file can name it: the poll asks protocore_resp_holds_slot()
-// instead of reading it.
+// A chunked body larger than the TCP send window cannot go out in one dispatch. Thus send_chunked() records what
+// remains, and chunk_send_pump() pages it out across worker loops. The state is one entry for each connection, and
+// nothing outside this file can name it. The poll asks protocore_resp_holds_slot(), and does not read it.
 
-// Per-slot chunked-send continuation: what is left to emit and how to frame it.
+// Per-connection chunked-send continuation: what remains to send, and how to frame it.
 typedef struct
 {
     ChunkSource source; ///< body generator (active==false means none).
@@ -64,7 +61,7 @@ typedef struct
     int status;         ///< response status, for note_response.
     int total;          ///< body bytes emitted so far (excludes framing).
     embed_bool keep;    ///< keep-alive vs close at completion.
-    embed_bool active;  ///< a chunked response is in progress on this slot.
+    embed_bool active;  ///< a chunked response is in progress on this connection.
     embed_bool raw;     ///< HTTP/1.0 client: stream the body unframed, close-delimited (no chunk wrapping).
 } ChunkSend;
 
@@ -73,9 +70,8 @@ typedef struct
 {
     ChunkSend chunk[MAX_CONNS];
 
-    // The header blocks every response emits. They live with the code that emits them rather than on
-    // the server object they used to hang off, which is why the readers below are functions: a
-    // caller needs the bytes, not the storage.
+    // The header blocks of every response. They are with the code that writes them. Thus the readers below are
+    // functions, because a caller needs the bytes, and not the storage.
     embed_bool cors_enabled;
     char cors_header_buf[CORS_HDR_BUF_SIZE];
     char cache_control_buf[CACHE_CONTROL_BUF_SIZE];
@@ -106,14 +102,13 @@ char *protocore_resp_extra_hdr(uint8_t slot)
 /*
  * Enable CORS and pre-build the Access-Control response header block.
  *
- * The header string is constructed once here rather than at response time, so the hot path emits
- * bytes it already has. It is injected verbatim into every response while cors_enabled is set.
+ * The code builds the header string one time here, and not at response time. Thus the hot path sends bytes that it
+ * already has. Every response gets it as it is, while cors_enabled is true.
  *
- * These two setters live beside the buffers they fill. They were in protocore.c, reaching across
- * for storage this file owns - which is why the readers above had to hand out a writable pointer to
- * a buffer whose capacity only this file knows. A reader hands back bytes; a writer is the owner.
+ * These two setters are beside the buffers that they fill. Thus no reader gives out a writable pointer to a buffer
+ * whose capacity only this file knows. A reader gives back bytes, and a writer is the owner.
  *
- * Passing an empty or null origin disables CORS: only the flag matters at dispatch time.
+ * An empty or null origin disables CORS, because only the flag counts at dispatch time.
  *
  * @param origin Value for the Access-Control-Allow-Origin header, e.g. "*".
  */
@@ -180,16 +175,17 @@ void protocore_resp_reset(void)
 // ---------------------------------------------------------------------------
 // Template rendering
 //
-// Walk a template once: when @p pcb is null only the output length is summed
-// (pass 1); when @p pcb is set each literal run and resolved {{name}} value is
-// written to it (pass 2). Walking twice avoids buffering the whole body, so
-// memory use is constant. The resolver must be deterministic across the two
-// passes. A "{{" with no matching "}}", or a name longer than 32 chars, is
-// emitted literally.
+// Walk a template one time. When @p pcb is null, the walk only sums the output length (pass 1). When @p pcb is not
+// null, the walk writes each literal run and resolved {{name}} value to it (pass 2). Two walks need no buffer for the
+// whole body. Thus memory use is constant.
+//
+// The resolver must be deterministic across the two passes. The walk copies an open brace pair with no close, and a
+// name longer than 32 chars, as it is.
 // ---------------------------------------------------------------------------
-// Consume one "{{name}}" placeholder at @p p (advancing it), sizing into @p total and, when
-// @p emit, streaming the resolved value. An unterminated or over-long (> 32 char) name is emitted
-// as a literal "{{" and the scan resumes just past it.
+
+// Take one "{{name}}" placeholder at @p p, and move @p p past it. Add its size to @p total. When
+// @p emit is true, stream the resolved value. For a name with no end, or a name longer than 32 chars,
+// write a literal "{{". The scan then continues just after it.
 static void tmpl_take_placeholder(uint8_t slot, const char **p, TemplateVar resolver, embed_bool emit, size_t *total)
 {
     const char *at = *p;
@@ -219,8 +215,8 @@ static void tmpl_take_placeholder(uint8_t slot, const char **p, TemplateVar reso
     {
         val = "";
     }
-    // Bounded by what the send can carry, which is the width of its length parameter. Spelling that
-    // as a literal stated the same bound twice, in two places that could disagree.
+    // The width of the length parameter of the send sets the bound. A literal states the same bound two times, in two
+    // places that can disagree.
     size_t vlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = val, .cap = UINT16_MAX);
     *total += vlen;
     if (emit && vlen)
@@ -254,8 +250,8 @@ static size_t tmpl_walk(uint8_t slot, const char *tmpl, TemplateVar resolver, em
         }
         size_t rlen = (size_t)(p - run);
         total += rlen;
-        // "{{", so the scan loop above always advances p at least one byte and a literal run is
-        // always >= 1. (The vlen test in tmpl_take_placeholder, which CAN be 0, is exercised.)
+        // "{{". Thus the scan loop above always moves p forward at least one byte, and a literal run is always >= 1.
+        // The tests cover the vlen test in tmpl_take_placeholder, which CAN be 0.
         if (emit && rlen)
         {
             ConnPoolV.slot = slot;
@@ -333,13 +329,13 @@ void send_template(uint8_t slot_id, int code, const char *content_type, const ch
 // ---------------------------------------------------------------------------
 // Chunked (streaming) responses
 //
-// send_chunked() writes the headers, then pulls the body from a ChunkSource one
-// piece at a time, emitting each as an HTTP/1.1 chunk ("<hexlen>\r\n<data>\r\n",
-// RFC 7230 §4.1) and finally the terminating "0\r\n\r\n". Like the file pump, the
-// body pages across worker loops as the TCP send window drains (chunk_send_pump,
-// resumed by the sent callback), so a response is unbounded in constant memory and
-// never truncated at the window. The source's ctx must outlive the response (see
-// ChunkSource). One chunked response per slot at a time.
+// send_chunked() writes the headers, then pulls the body from a ChunkSource one piece at a time. It sends each piece as
+// an HTTP/1.1 chunk ("<hexlen>\r\n<data>\r\n", RFC 7230 §4.1), and then the last "0\r\n\r\n". As with the file pump,
+// the body pages across worker loops as the TCP send window drains. The sent callback starts chunk_send_pump again.
+// Thus a response has no bound, in constant memory, and never stops at the window.
+//
+// The ctx of the source must last longer than the response (see ChunkSource). One chunked response for each connection
+// at a time.
 // ---------------------------------------------------------------------------
 
 void send_chunked(uint8_t slot_id, int code, const char *content_type, ChunkSource source, void *ctx)
@@ -360,10 +356,9 @@ void send_chunked(uint8_t slot_id, int code, const char *content_type, ChunkSour
     embed_bool keep;
     const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
 
-    // RFC 7230 3.3.1: chunked is an HTTP/1.1 transfer-coding - it MUST NOT be sent
-    // to an HTTP/1.0 (or unknown-version) client. Fall back to a close-delimited
-    // body: omit Transfer-Encoding, force Connection: close, stream the body
-    // unframed, and signal its end by closing the connection (RFC 7230 3.3.3).
+    // RFC 7230 3.3.1: chunked is an HTTP/1.1 transfer encoding. A server must not send it to an HTTP/1.0 client, or to
+    // a client of an unknown version. Use a close-delimited body. Omit Transfer-Encoding, force Connection: close, and
+    // stream the body with no frame. Then close the connection to signal its end (RFC 7230 3.3.3).
     embed_bool raw = (http_pool[slot_id].version != HTTP_11);
 
     char header[RESP_HDR_BUF_SIZE];
@@ -421,8 +416,8 @@ void send_chunked(uint8_t slot_id, int code, const char *content_type, ChunkSour
     chunk_send_pump(slot_id);
 }
 
-// Page a pending chunked response: pull pieces from the source and frame them into
-// the send window each worker loop, resuming on later loops as the window drains.
+// Page a pending chunked response. On each worker loop, pull pieces from the source, and frame them into the send
+// window. Continue on later loops as the window drains.
 void chunk_send_pump(uint8_t slot_id)
 {
     ChunkSend *s = &s_resp.chunk[slot_id];
@@ -439,16 +434,17 @@ void chunk_send_pump(uint8_t slot_id)
         return;
     }
 
-    // A body still being paged out is active, not idle: keep the CONN_TIMEOUT_MS idle sweep off
-    // it so a transient send stall on a large stream cannot reap the slot mid-transfer.
+    // A body that still pages out is active, and not idle. Keep the CONN_TIMEOUT_MS idle sweep off it. Thus a transient
+    // send stall on a large stream cannot reap the connection during the transfer.
     ConnPoolV.slot = slot_id;
     ConnPool.touch_active(protocore_conn_pool_span());
 
-    // Frame each chunk in ONE buffer so it goes out in a single tcpip_thread round-trip (was three -
-    // size line, body, CRLF - each a ~23 us marshal on-device). Reserve CHUNK_HDR_RESERVE bytes ahead
-    // of the body for the "<hex>\r\n" size line and 2 after for the trailing CRLF, so the source writes
-    // the body in place and the whole "<hex>\r\n<body>\r\n" is one Tcp.conn->send with no extra copy.
-    // FRAME reserves send-window room for that framing; the raw (HTTP/1.0) path sends the body verbatim.
+    // Frame each chunk in ONE buffer. Thus it goes out in a single tcpip_thread round-trip, and not in three (size
+    // line, body, CRLF), each a ~23 us marshal on the device. Reserve CHUNK_HDR_RESERVE bytes before the body for the
+    // "<hex>\r\n" size line, and 2 after it for the CRLF at the end. Thus the source writes the body in place. The
+    // whole "<hex>\r\n<body>\r\n" is then one Tcp.conn->send, with no extra copy.
+    //
+    // FRAME reserves send-window room for that frame. The raw (HTTP/1.0) path sends the body as it is.
     static const embed_u16 CHUNK_HDR_RESERVE = 8; // "<hex>\r\n" is <= 6 bytes for a chunk <= 0xFFFF
     const embed_u16 FRAME = s->raw ? 0 : 12;
     uint8_t framed[CHUNK_HDR_RESERVE + CHUNK_BUF_SIZE + 2];
@@ -478,7 +474,7 @@ void chunk_send_pump(uint8_t slot_id)
                 ConnPoolV.slot = slot_id;
                 ConnPoolV.io.data = "0\r\n\r\n";
                 ConnPoolV.io.len = 5;
-                ConnPool.send(protocore_conn_pool_span()); // terminating chunk (1.1 only)
+                ConnPool.send(protocore_conn_pool_span()); // last chunk (1.1 only)
             }
             ConnPoolV.slot = slot_id;
             ConnPool.flush(protocore_conn_pool_span());
@@ -489,7 +485,7 @@ void chunk_send_pump(uint8_t slot_id)
         }
         if (n > cap)
         {
-            n = cap; // defensive: a misbehaving source must not overrun the window
+            n = cap; // defensive: a bad source must not overrun the window
         }
 
         if (s->raw)
@@ -501,10 +497,11 @@ void chunk_send_pump(uint8_t slot_id)
         }
         else
         {
-            // Prepend the size line (right-justified against the body) + append the trailing CRLF,
-            // then send the framed chunk in one call. The size line is a hand-written hex (protocore_hex_u32),
-            // not snprintf("%x") - the format-string parse dwarfed the few nibble writes on the hot
-            // per-chunk path (performance_benching/server/send_pump: ~9x on the host, more on device).
+            // Put the size line in front (right-justified against the body), and append the CRLF at the end. Then send
+            // the framed chunk in one call. The size line uses a hand-written hex (protocore_hex_u32), because a
+            // format string parse costs much more than the nibble writes on the hot per-chunk path. Thus there is no
+            // snprintf("%x") here. performance_benching/server/send_pump measures ~9x on the host, and more on the
+            // device.
             char digits[8];
             HexV.args.v = (uint32_t)n;
             HexV.io.out = digits;
@@ -529,10 +526,9 @@ void chunk_send_pump(uint8_t slot_id)
 // ---------------------------------------------------------------------------
 // Custom response headers / cookies
 //
-// Appended to a fixed per-slot buffer during a handler and injected into the
-// send paths above. A header that would overflow the buffer is dropped whole
-// (the buffer is rewound to its prior length) so a malformed half-line never
-// reaches the wire.
+// A handler appends it to a fixed per-connection buffer, and the send paths above add it. The step drops a whole header
+// that overflows the buffer, and sets the buffer back to its earlier length. Thus a malformed half-line never gets to
+// the wire.
 // ---------------------------------------------------------------------------
 
 void proto_add_response_header(uint8_t slot_id, const char *name, const char *value)
@@ -551,8 +547,8 @@ void proto_add_response_header(uint8_t slot_id, const char *name, const char *va
     hb3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hb3_out, .cap = room, .at = hb3, .text = ": ");
     hb3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hb3_out, .cap = room, .at = hb3, .text = value);
     hb3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hb3_out, .cap = room, .at = hb3, .text = "\r\n");
-    // A latched builder may have written the pieces that did fit, so rewinding to `used` is what
-    // drops the header whole rather than leaving a truncated one.
+    // A latched builder can write the pieces that fit. Thus a reset to `used` drops the whole header, and does not
+    // leave a truncated one.
     if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = hb3_out, .cap = room, .at = hb3) == 0)
     {
         buf[used] = '\0';
@@ -685,10 +681,9 @@ const char *mime_type(const char *path)
 // ---------------------------------------------------------------------------
 
 #if PROTOCORE_ENABLE_STATS
-// The stats body is an editable template asset (src/web_assets/input/PROTOCORE_STATS_JSON.json)
-// rendered through the {{name}} engine, like /metrics - values are substituted by
-// name, with no printf-format coupling. Snapshot into statics just before the
-// (twice-invoked, size + emit) resolver runs.
+// The stats body is an editable template asset (src/web_assets/input/PROTOCORE_STATS_JSON.json). The {{name}} engine
+// renders it, as for /metrics. The engine puts in values by name, with no printf-format coupling. Copy a snapshot into
+// statics just before the resolver runs, two times (size + write).
 typedef struct
 {
     char uptime[12];
@@ -733,9 +728,9 @@ static const char *stats_var(const char *name)
     {
         return s_stats.active;
     }
-    // The not-found tail is unreachable: stats_var is only ever invoked by stats() against
-    // PROTOCORE_STATS_JSON, and that asset's seven placeholders are exactly the seven names tested here,
-    // so the last one always matches. Kept because the resolver has to answer an unknown name.
+    // The not-found tail cannot run. Only stats() calls stats_var, against PROTOCORE_STATS_JSON. The seven placeholders
+    // of that asset are exactly the seven names that this tests. Thus the last one always matches. It stays, because
+    // the resolver must answer an unknown name.
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "free_heap", .cap = sizeof("free_heap"),
                    .ci = EMBED_FALSE))
     {
@@ -756,13 +751,13 @@ void stats(uint8_t slot_id)
     uint32_t heap = 0;
 #endif
 
-    // One read of the bucket, not four reads of four owners: a report that gathered field by field
-    // could straddle two server states while it was still formatting the first.
+    // One read of the bucket, and not four reads of four owners. A report that collects field by field can span two
+    // server states while it formats the first.
     protocore_signal_snapshot sig;
     SignalV.out = &sig;
     Signal.know(protocore_signaling_span());
 
-    // millis() is a 32-bit tick counter, so the uptime field wraps with it.
+    // millis() is a 32-bit tick counter. Thus the uptime field wraps with it.
     num_field(s_stats.uptime, sizeof(s_stats.uptime), (uint32_t)up);
     num_field(s_stats.requests, sizeof(s_stats.requests), sig.requests_total);
     num_field(s_stats.n2xx, sizeof(s_stats.n2xx), sig.responses_2xx);
@@ -776,11 +771,10 @@ void stats(uint8_t slot_id)
 #endif // PROTOCORE_ENABLE_STATS
 
 #if PROTOCORE_ENABLE_METRICS
-// The Prometheus exposition is an editable template asset (src/web_assets/input/
-// PROTOCORE_METRICS_PROM.txt) rendered through the {{name}} engine, so values are
-// substituted by name (no printf format coupling). metrics() snapshots the live
-// values into these statics just before send_template(), which invokes the
-// resolver twice (size + emit) - deterministic because the snapshot is fixed.
+// The Prometheus exposition is an editable template asset (src/web_assets/input/ PROTOCORE_METRICS_PROM.txt). The
+// {{name}} engine renders it. Thus the engine puts in values by name, with no printf format coupling. The call
+// metrics() copies the live values into these statics just before send_template(). That call runs the resolver two
+// times (size + write). The result is deterministic, because the snapshot does not change.
 typedef struct
 {
     char uptime[12];
@@ -849,11 +843,9 @@ static const char *metrics_var(const char *name)
     {
         return s_metrics.heapsize;
     }
-    // The not-found tail is unreachable: metrics_var is only ever driven by the placeholders in
-    // PROTOCORE_METRICS_PROM.txt, and every one of the 11 resolves to a case above. That is not an
-    // assumption - test_metrics_emits_prometheus asserts every emitted sample line carries a
-    // value, which fails the moment a placeholder stops resolving (as three of them silently did
-    // until the resolver names were aligned with the template).
+    // The not-found tail cannot run. Only the placeholders in PROTOCORE_METRICS_PROM.txt drive metrics_var, and each of
+    // the 11 resolves to a case above. A test proves that. test_metrics_emits_prometheus asserts that every sample line
+    // carries a value. Thus it fails when a placeholder stops its resolve.
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "max_alloc_heap", .cap = sizeof("max_alloc_heap"),
                    .ci = EMBED_FALSE))
     {
@@ -900,17 +892,16 @@ void metrics(uint8_t slot_id)
 }
 #endif // PROTOCORE_ENABLE_METRICS
 
-// Finish a response: flush, then either begin the graceful CONN_CLOSING dwell
-// (close path) or leave the slot active for reuse (keep-alive). The HTTP parser
-// is reset either way, returning a kept-alive slot to PARSE_METHOD ready for the
-// next request. The slot stays CONN_ACTIVE through the write on BOTH paths so its
-// callbacks stay live; the close path then dwells in CONN_CLOSING from here, so the
-// slot is reclaimed only once the peer ACKs the response (or the CLOSING timeout fires), not
-// before it is delivered.
+// Finish a response: flush, then begin the graceful CONN_CLOSING dwell (close path), or leave the connection active for
+// its next request (keep-alive). The step resets the HTTP parser in both cases, and a kept-alive connection goes back
+// to PARSE_METHOD. The connection stays CONN_ACTIVE through the write on BOTH paths. Thus its callbacks stay live. The
+// close path then dwells in CONN_CLOSING from here.
 //
-// The connection is addressed by slot alone and the transport resolves the pcb internally, the
-// same way the RX read path does: no pcb is threaded through the app layer, so the send target
-// cannot disagree with the slot.
+// Thus the pool takes the connection back only after the peer ACKs the response, or the CLOSING timeout fires, and not
+// before the delivery.
+//
+// The step addresses the connection by its index alone, and the transport finds the pcb internally, as the RX read path
+// does. No pcb goes through the app layer. Thus the send target cannot disagree with the connection index.
 void protocore_resp_end(uint8_t slot_id, int code, int body_len, embed_bool keep, embed_bool pre_flushed)
 {
     if (!pre_flushed)
@@ -940,8 +931,8 @@ const char *protocore_resp_conn_hdr(uint8_t slot_id, embed_bool *keep_out)
 #else
     (void)slot_id;
 #endif
-    // The null half cannot fire: every call site passes the address of its own local `keep`. Kept so
-    // the signature keeps saying the report-back is optional.
+    // The null half cannot fire, because every call site passes the address of its own local `keep`. It stays, because
+    // the signature then tells that the report-back is optional.
     if (keep_out)
     {
         *keep_out = keep;
@@ -949,27 +940,25 @@ const char *protocore_resp_conn_hdr(uint8_t slot_id, embed_bool *keep_out)
     return keep ? "Connection: keep-alive\r\n" : "Connection: close\r\n";
 }
 
-// Append the shared response trailer (CORS block + custom headers + Connection +
-// the terminating blank line) to a header buffer already holding the status line
-// and per-response headers. One owner for the trailer every dynamic response ends
-// with. Returns the new total length.
+// Append the shared response trailer to a header buffer that already holds the status line and per-response headers.
+// The trailer is the CORS block + custom headers + Connection + the blank line at the end. One owner for the trailer at
+// the end of every dynamic response. Returns the new total length.
 const char PROTOCORE_RESP_HDR_OVERFLOW[] = "HTTP/1.1 500 Internal Server Error\r\n"
                                            "Content-Length: 0\r\n"
                                            "Connection: close\r\n\r\n";
-// Taken with sizeof at the definition, where the array bound is still visible. The send site sees
-// only `extern const char[]`, so measuring it there would mean scanning a string whose length was
-// known when it was written.
+// The step takes sizeof at the definition, where the array bound is still visible. The send site sees only `extern
+// const char[]`. Thus a measure there is a scan of a string whose length the code already knows.
 const size_t PROTOCORE_RESP_HDR_OVERFLOW_LEN = sizeof(PROTOCORE_RESP_HDR_OVERFLOW) - 1;
 
 int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, const char *cl)
 {
-    // hlen is the caller's status-line length from verba_finis.finish, which reports 0 for a status line
-    // that did not fit. Appending the trailer at offset 0 in that case would emit a response with
-    // no status line at all, so 0 propagates as failure and the caller sends a canned reply.
+    // hlen is the status-line length of the caller, from verba_finis.finish. That call reports 0 for a status line that
+    // did not fit. A trailer at offset 0 then gives a response with no status line. Thus 0 goes back as a failure, and
+    // the caller sends a canned reply.
     //
-    // A response either fits or is refused; it is never clamped to cap and sent. A header block cut
-    // mid-field has no terminating CRLF, so the peer reads the body as continued headers and the
-    // connection desynchronizes - worse than sending nothing.
+    // A response fits, or the step refuses it. The step never clamps it to cap and sends it. A header block cut in the
+    // middle of a field has no CRLF at its end. Thus the peer reads the body as more headers, and the connection loses
+    // sync. That is worse than no send.
     if (hlen <= 0)
     {
         return 0;
@@ -979,12 +968,12 @@ int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, 
         return 0;
     }
 #if PROTOCORE_ENABLE_HTTP_CLOCK
-    // RFC 7231 7.1.1.2: emit Date only when a real wall-clock time exists; a clock-less device (no
-    // synced/valid time source yet) omits it. The time comes from the multi-source registry (any
-    // enabled NTP / GPS / RTC / ... by priority) when PROTOCORE_ENABLE_TIME_SOURCE is set, else straight
-    // from NTP. Which of those a build has is HttpClock's decision, not this one's.
+    // RFC 7231 7.1.1.2: send Date only when a real wall-clock time exists. A device with no clock (no synced/valid time
+    // source yet) omits it. With PROTOCORE_ENABLE_TIME_SOURCE on, the time comes from the multi-source registry (each
+    // enabled NTP / GPS / RTC / ... source, by priority). If not, it comes directly from NTP. HttpClock decides which
+    // of those a build has, and this function does not.
     char date_hdr[48] = "";
-    // No borrow is in scope anywhere on the response path, so the span comes from the module that
+    // No borrow is in scope anywhere on the response path. Thus the span comes from the module that
     // owns the bytes and the entry carves its region out of it.
     HttpClock.date(protocore_http_clock_span());
     if (HttpClockV.n > 0)
@@ -1020,7 +1009,7 @@ int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, 
     int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb411_out, .cap = sb411_cap, .at = sb411);
     if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .out = sb411_out, .cap = sb411_cap, .at = sb411))
     {
-        return 0; // trailer does not fit: refuse the response rather than send a headless one
+        return 0; // trailer does not fit: refuse the response and not send a headless one
     }
     return hlen + n;
 }
@@ -1028,18 +1017,17 @@ int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, 
 /**
  * @brief Send an HTTP response whose body is a null-terminated string.
  *
- * @param slot_id      Connection slot index.
+ * @param slot_id      Connection index.
  * @param code         HTTP status code, e.g. 200.
  * @param content_type MIME type string, e.g. "application/json".
  * @param payload      Null-terminated body string to send; null sends an empty body.
  */
 void send_text(uint8_t slot_id, int code, const char *content_type, const char *payload)
 {
-    // Null-terminated convenience wrapper over the explicit-length send: the only difference between
-    // the two is who scans for the length, so text is bin plus one scan rather than a second sender.
-    // 0xFFFF is how far the scan is willing to look, not a claim the caller's string is that long:
-    // a body is a handler's string of unstated capacity, and the bound is what keeps a missing
-    // terminator from becoming an unbounded walk.
+    // A null-terminated convenience wrapper over the explicit-length send. The only difference between the two is the
+    // owner of the scan for the length. Thus text is bin plus one scan, and not a second sender. 0xFFFF is the limit of
+    // the scan, and not a claim about the length of the string of the caller. A body is a string of a handler with no
+    // stated capacity. The bound keeps an absent terminator from an unbounded walk.
     send_bin(slot_id, code, content_type, (const uint8_t *)payload,
              (payload != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = payload, .cap = 0xFFFF) : 0);
 }
@@ -1053,10 +1041,10 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
     const char *payload = (const char *)body;
     const TcpConn *conn = &conn_pool[slot_id];
 #if PROTOCORE_ENABLE_HTTP2 || PROTOCORE_ENABLE_HTTP3
-    // A self-framing protocol (HTTP/2, HTTP/3) installed its own response sink at negotiation /
-    // dispatch time; route through it and let it own its framing + connection lifecycle. This runs
-    // before the HTTP/1.1 pcb check because that check is a TCP-transport concern (the HTTP/3 slot
-    // has no pcb by design, and an h2 connection manages its own).
+    // A protocol with its own frame format (HTTP/2, HTTP/3) installed its own response sink at negotiation / dispatch
+    // time. Route through it, and let it own its frame and connection lifecycle. This runs before the HTTP/1.1 pcb
+    // check, because that check is a TCP-transport concern. The HTTP/3 entry has no pcb by design, and an h2 connection
+    // manages its own.
     if (http_resp_sink[slot_id])
     {
         http_resp_sink[slot_id](slot_id, code, content_type, payload, body_len);
@@ -1103,10 +1091,9 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
     hlen = proto_append_resp_trailer(header, sizeof(header), hlen, slot_id, cl);
     if (hlen == 0)
     {
-        // The headers do not fit RESP_HDR_BUF_SIZE (an over-long content type, or a custom-header
-        // block that filled the buffer). Truncating them would emit a header block with no
-        // terminating CRLF and desync the connection, so a fixed reply that always fits goes out
-        // instead and the connection closes.
+        // The headers do not fit RESP_HDR_BUF_SIZE: an over-long content type, or a custom-header block that filled the
+        // buffer. A truncation gives a header block with no CRLF at its end, and the connection loses sync. Thus a
+        // fixed reply that always fits goes out, and the connection closes.
         ConnPoolV.slot = slot_id;
         ConnPoolV.io.data = PROTOCORE_RESP_HDR_OVERFLOW;
         ConnPoolV.io.len = (embed_u16)PROTOCORE_RESP_HDR_OVERFLOW_LEN;
@@ -1115,8 +1102,8 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
         return;
     }
 
-    // The slot stays CONN_ACTIVE through the write for both paths; protocore_resp_end then
-    // begins the CONN_CLOSING dwell on the close path (finalized once ACKed).
+    // The connection stays CONN_ACTIVE through the write for both paths. protocore_resp_end then begins the
+    // CONN_CLOSING dwell on the close path, and the ACK finalizes it.
 
     HttpV.slot = slot_id;
     Http.req_is_head(protocore_http_span());
@@ -1124,8 +1111,8 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
 
     // HEAD responses carry the headers (incl. Content-Length) but no body. For a
     // body that fits the header scratch, coalesce headers+body into a single send
-    // so the response costs one tcpip_thread round-trip rather than two. The final
-    // write carries the flush (Tcp.conn->send_flush) and protocore_resp_end skips it, so a
+    // so the response costs one tcpip_thread round-trip and not two. The final
+    // write carries the flush (Tcp.conn->send_flush) and protocore_resp_end skips it. Thus a
     // small keep-alive response is one marshal (write+output).
     if (!head && payload_len > 0 && (size_t)hlen + (size_t)payload_len <= sizeof(header))
     {
@@ -1160,11 +1147,11 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
 /**
  * @brief Send a status-line-and-headers response with `Content-Length: 0`.
  *
- * Used for CORS preflight (204) and any response where only status headers are needed. Takes the
- * same slot lifecycle as send_bin(): a self-framing protocol's sink wins if one is installed, an
- * inactive slot is reset without writing, and protocore_resp_end() owns the close-or-recycle decision.
+ * For the CORS preflight (204), and for each response that needs only status headers. It has the same connection
+ * lifecycle as send_bin(). An installed sink of a protocol with its own frame format wins. The step resets an inactive
+ * connection with no write. protocore_resp_end() owns the decision to close or to keep the connection.
  *
- * @param slot_id Connection slot index.
+ * @param slot_id Connection index.
  * @param code    HTTP status code, e.g. 204.
  */
 void send_empty(uint8_t slot_id, int code)

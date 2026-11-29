@@ -11,7 +11,7 @@
  *  - **SNMPv1**, RFC 1157 sec 4: `Message ::= SEQUENCE { version version-1(0), community OCTET
  *    STRING, data ANY }`. RFC 1157 sec 3.2.5 makes the community the whole of authentication: a
  *    message is authentic when it belongs to the community it names. RFC 1157 sec 4.1 says an
- *    entity that fails authentication notes the failure and discards the datagram, so an unknown
+ *    entity that fails authentication notes the failure and discards the datagram. Thus an unknown
  *    community is answered with nothing at all.
  *  - **SNMPv2c**, RFC 1901 sec 3: the same wrapper with version(1), carrying the RFC 3416 PDUs.
  *
@@ -25,7 +25,7 @@
  * held in the entry or fetched through a getter, as sysUpTime.0 is. String and OBJECT IDENTIFIER
  * values are referenced by pointer and must outlive the agent.
  *
- * Message processing is pure: request octets in, response octets out, no socket and no heap, so
+ * Message processing is pure: request octets in, response octets out, no socket and no heap. Thus
  * it is unit-tested with no network stack under it. RFC 3417 sec 3.2 suggests command responders
  * listen on UDP port 161, which @ref SnmpAgentNs::listen binds through the transport UDP service.
  * SNMPv3 is the separate USM layer, reached through ::SnmpV3.
@@ -60,7 +60,7 @@ EMBED_ENUM_BYTE(SnmpErr, SNMP_ERR_NO_ERROR = 0, SNMP_ERR_TOO_BIG = 1, SNMP_ERR_N
  * @brief The value half of a variable-binding (RFC 3416 sec 3).
  *
  * Only the field matching @ref type carries anything. String and OBJECT IDENTIFIER values are
- * referenced, not copied, so they must stay valid.
+ * referenced, not copied. Thus they must stay valid.
  */
 typedef struct
 {
@@ -125,7 +125,7 @@ typedef struct
     uint8_t *out;           ///< where the Response-PDU TLV is written
     size_t out_cap;         ///< how many octets that holds
     embed_bool allow_write; ///< a SetRequest-PDU is authorized (RFC 3416 sec 4.2.5)
-    embed_bool v2c;         ///< report per-binding exceptions rather than v1 error-status
+    embed_bool v2c;         ///< report per-binding exceptions and not v1 error-status
 } SnmpPduArgs;
 
 /**
@@ -198,8 +198,8 @@ typedef struct
     void (*const listen)(const uint8_t *work);
 } SnmpAgentNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SnmpAgentV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SnmpAgentV, or a region of the borrow at a fixed offset.
 void protocore_snmp_agent_init(uint8_t *work);
 void protocore_snmp_agent_set_rw_community(uint8_t *work);
 void protocore_snmp_agent_set_system(uint8_t *work);
@@ -210,10 +210,10 @@ void protocore_snmp_agent_dispatch_pdu(uint8_t *work);
 void protocore_snmp_agent_process(uint8_t *work);
 void protocore_snmp_agent_listen(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SnmpAgent.init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SnmpAgent.init(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const SnmpAgentNs SnmpAgent __attribute__((unused)) = {
     .init = protocore_snmp_agent_init,
     .set_rw_community = protocore_snmp_agent_set_rw_community,
@@ -229,9 +229,9 @@ static const SnmpAgentNs SnmpAgent __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_SNMP_AGENT_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

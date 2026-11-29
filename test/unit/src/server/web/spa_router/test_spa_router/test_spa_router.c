@@ -3,16 +3,18 @@
 //
 // Host tests for single-page-app routing and conditional UI streaming (server/web/spa_router/spa_router.h).
 //
-// No standard governs "serve the shell or serve the file", so apart from RFC 3986 sec 3.3 - which
+// No standard governs "serve the shell or serve the file". Thus apart from RFC 3986 sec 3.3 - which
 // defines a path as segments separated by "/", making the LAST segment the one that can carry a
-// filename - these expectations are PROPERTIES, and the header comment says so rather than inventing
+// filename - these expectations are PROPERTIES, and the header comment says so and not inventing
 // a citation. The load-bearing one is test_stream_output_is_chunk_size_independent: the streamer
-// resumes mid-fragment, so the same fragment set must produce byte-identical output whether it is
+// resumes mid-fragment. Thus the same fragment set must produce byte-identical output whether it is
 // drained one octet at a time or in one buffer larger than the whole page. A resume that loses or
 // repeats an octet is invisible at any single buffer size and corrupts the page at every other.
 
 #include "server/web/spa_router/spa_router.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -62,7 +64,7 @@ void test_extension_lives_in_the_last_segment(void)
 
 // --- the routing decision -------------------------------------------------------------------------
 
-// "/" and "" are the app entry point, so they serve the shell rather than looking for a file.
+// "/" and "" are the app entry point. Thus they serve the shell and not looking for a file.
 void test_root_serves_the_shell(void)
 {
     SpaRouterV.route_args.path = "/";
@@ -79,7 +81,7 @@ void test_root_serves_the_shell(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action);
 }
 
-// The API prefix is tested before the extension rule, so an endpoint that happens to end in a dotted
+// The API prefix is tested before the extension rule. Thus an endpoint that happens to end in a dotted
 // segment still reaches its handler instead of being looked up on the filesystem.
 void test_api_prefix_passes_through(void)
 {
@@ -153,7 +155,7 @@ void test_route_ex_matches_plain_route_when_healthy(void)
     for (size_t i = 0; i < sizeof(PATHS) / sizeof(PATHS[0]); i++)
     {
         // The plain decision is captured before the extended one runs: both report through
-        // SpaRouter.action, so comparing them in one expression would compare the second with itself.
+        // SpaRouter.action. Thus comparing them in one expression would compare the second with itself.
         SpaRouterV.route_args.path = PATHS[i];
         SpaRouterV.route_args.api_prefix = "/api/";
         SpaRouter.route(spa_router_work);
@@ -236,7 +238,7 @@ static size_t drain(const protocore_ui_fragment *frags, size_t count, void *ctx,
     SpaRouter.ui_stream_begin(spa_router_work);
     for (;;)
     {
-        // The done test is read into a local rather than sitting in the loop condition: the
+        // The done test is read into a local and not sitting in the loop condition: the
         // condition is re-evaluated every iteration, and the namespace reports through one member.
         SpaRouterV.ui_stream_done_args.s = &s;
         SpaRouter.ui_stream_done(spa_router_work);
@@ -255,21 +257,21 @@ static size_t drain(const protocore_ui_fragment *frags, size_t count, void *ctx,
             break;
         }
         TEST_ASSERT_TRUE(total + n < out_cap);
-        memcpy(out + total, chunk, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + total), .src = (chunk), .bytes = (n));
         total += n;
     }
     out[total] = '\0';
     return total;
 }
 
-// The stream resumes mid-fragment, so the concatenation is the same for every buffer size from one
+// The stream resumes mid-fragment. Thus the concatenation is the same for every buffer size from one
 // octet up to more than the whole page.
 void test_stream_output_is_chunk_size_independent(void)
 {
     char whole[512];
     size_t n = drain(PAGE, 4, NULL, 64, whole, sizeof(whole));
     TEST_ASSERT_EQUAL_STRING("<html><body><div id=status>RUN</div></body></html>", whole);
-    TEST_ASSERT_EQUAL_UINT(strlen("<html><body><div id=status>RUN</div></body></html>"), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("<html><body><div id=status>RUN</div></body></html>"), .cap = MMGR_CARCER_MAX), n);
 
     for (size_t cap = 1; cap <= 64; cap++)
     {
@@ -280,7 +282,7 @@ void test_stream_output_is_chunk_size_independent(void)
     }
 }
 
-// A predicate runs when the stream reaches its fragment, not once at begin(), so state that changes
+// A predicate runs when the stream reaches its fragment, not once at begin(). Thus state that changes
 // mid-render is reflected by the fragments after the change.
 void test_predicates_run_as_the_stream_reaches_them(void)
 {
@@ -374,7 +376,7 @@ void test_empty_and_all_skipped_streams_finish_immediately(void)
     TEST_ASSERT_TRUE(SpaRouterV.ok);
 }
 
-// A fragment whose html pointer is null is skipped like a false predicate rather than dereferenced.
+// A fragment whose html pointer is null is skipped like a false predicate and not dereferenced.
 void test_null_fragment_body_is_skipped(void)
 {
     static const protocore_ui_fragment FRAGS[] = {

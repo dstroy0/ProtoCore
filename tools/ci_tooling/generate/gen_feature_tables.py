@@ -42,7 +42,7 @@ ROOT = dr.repo_root(__file__)
 FEATURES_MD = os.path.join(ROOT, "docs", FEATURES_MD_NAME)
 CONFIG_H = os.path.join(ROOT, "src", "protocore_config.h")
 
-# Internal derived flags: auto-set from other flags, not user-facing opt-ins, so they
+# Internal derived flags: auto-set from other flags, not user-facing opt-ins. Thus they
 # get no FEATURES.md entry of their own. Every other PROTOCORE_ENABLE_* must be documented
 # (the coverage guard below fails CI otherwise - this is how the whole industrial-protocol
 # wave once drifted out of the feature grid unnoticed).
@@ -68,7 +68,7 @@ def render_table(title, rows, link_prefix):
     `width="100%"`, every cell is a fixed `width="20%"` (COLUMNS = 5 => equal fifths), and the
     short last row is padded with empty cells so all five columns line up instead of the
     remaining cells stretching to fill. Cells are `align="left"` so the flags read as a tidy
-    left-aligned grid rather than drifting to center. The `feature-table` class + `td:empty`
+    left-aligned grid and not drifting to center. The `feature-table` class + `td:empty`
     rule in the docs site (docs/custom.css) hide the padding cells and theme the borders on top.
     """
     colw = f"{100 // COLUMNS}%"
@@ -121,7 +121,7 @@ def build_block(link_prefix):
     # grouped the same way), and docs/FEATURES.md remains the source both are generated from.
     total = len(entries)
     # link_prefix is the path TO FEATURES.md ("docs/FEATURES.md" from the repo root, "FEATURES.md"
-    # from inside docs/), so the directory the diagrams sit in has to come off it rather than being
+    # from inside docs/). Thus the directory the diagrams sit in has to come off it and not being
     # assumed - the two targets are at different depths.
     docs_dir = link_prefix[: -len(FEATURES_MD_NAME)]
     rows = []
@@ -134,9 +134,9 @@ def build_block(link_prefix):
 
     return "\n".join(
         [
-            f"**{total} features**, every one a compile-time `PROTOCORE_ENABLE_*` flag that is off unless you ask"
-            " for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templating and chunked responses are"
-            " always on and are not flags.",
+            f"**{total} features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask"
+            " for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are"
+            " always on, and they are not flags.",
             "",
             '<a href="https://dstroy0.github.io/ProtoCore/features.html" title="Browse every feature">',
             '  <img alt="Feature map: the OSI stack and the feature groups on each layer"'
@@ -147,9 +147,9 @@ def build_block(link_prefix):
             "| --- | --- | --- |",
             *rows,
             "",
-            "**[Browse all of them →](https://dstroy0.github.io/ProtoCore/features.html)** - filterable, grouped"
-            f" by layer, one line each. Full descriptions live in [FEATURES.md]({link_prefix});"
-            " both are generated from it, so they cannot drift.",
+            "**[Browse all of them →](https://dstroy0.github.io/ProtoCore/features.html)**: a filter, a group"
+            f" for each layer and one line for each feature. The full descriptions are in [FEATURES.md]({link_prefix})."
+            " Both pages come from it, and thus they cannot drift.",
         ]
     )
 

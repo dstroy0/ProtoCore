@@ -17,10 +17,10 @@
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/network/network.h" // SshNetwork: the socket seam
 #include "network_drivers/presentation/ssh/ssh.h"
-#include "network_drivers/presentation/ssh/transport/transport/transport.h" // ssh_sess, ssh_pkt - session and packet state
-#include "numeros_scribo/numeros_scribo.h"                                  // mmgr_fval - the log field value
-#include "octetus_introitus_exitus/octetus_introitus_exitus.h" // byteio.rd_u32 / byteio.rd_str - the one length-prefixed reader
-#include "server/core/worker/worker.h" // temporary_buf_alloc / persistent_buf_release - the dispatch reply buffer
+#include "network_drivers/presentation/ssh/transport/transport/transport.h" // ssh_sess, ssh_pkt: session and packet state.
+#include "numeros_scribo/numeros_scribo.h"                                  // mmgr_fval: the log field value.
+#include "octetus_introitus_exitus/octetus_introitus_exitus.h" // byteio.rd_u32 / byteio.rd_str: the length-prefixed reader.
+#include "server/core/worker/worker.h" // temporary_buf_alloc / persistent_buf_release: the dispatch reply buffer.
 #include "shared/log/log.h"            // PROTOCORE_LOGD
 
 #if PROTOCORE_ENABLE_SSH_SFTP || PROTOCORE_ENABLE_SSH_SCP
@@ -33,7 +33,7 @@
 #endif
 
 // ---------------------------------------------------------------------------
-// RFC 4254 sec 5 - channel multiplexing
+// RFC 4254 sec 5 - channel multiplex
 // ---------------------------------------------------------------------------
 
 SshChannel ssh_chan[MAX_SSH_CONNS][PROTOCORE_SSH_MAX_CHANNELS];
@@ -55,13 +55,14 @@ typedef struct
     SshForwardConfirmCb forward_confirm_cb;
     SshPtyReqCb pty_req_cb;
     SshWindowChangeCb window_change_cb;
-    // Unconditional, like every other hook here. PROTOCORE_SSH_CONNECTION_BORROW has no SFTP or
-    // SCP term, so gating these four saved no bytes and only forced the setters to be written
-    // twice - once recording, once doing nothing.
+    // Unconditional, as every other hook here is. PROTOCORE_SSH_CONNECTION_BORROW has no SFTP or SCP term. Thus a gate
+    // on these four saves no bytes, and needs two forms of each setter: one that records, and one that does nothing.
     SshSftpOpenCb protocore_sftp_open_cb;
     SshSftpDataCb protocore_sftp_data_cb;
+    SshSftpCloseCb protocore_sftp_close_cb;
     SshScpOpenCb protocore_scp_open_cb;
     SshScpDataCb protocore_scp_data_cb;
+    SshScpCloseCb protocore_scp_close_cb;
 } SshConnHandlers;
 
 // A remote-forward binding: a listener this SSH connection asked us to open (RFC 4254 sec 7.1).
@@ -83,11 +84,11 @@ struct SshConnectionStorage
 {
     SshRFwdBind rbind[PROTOCORE_SSH_RFWD_MAX];
     SshConnHandlers handlers;  ///< the application hooks this layer calls back into
-    SshForwardPolicyCb policy; ///< what a local forward (ssh -L) is admitted by
+    SshForwardPolicyCb policy; ///< the admission rule of a local forward (ssh -L)
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_CONNECTION_OFF_CTX 0u
 static_assert(SSH_CONNECTION_OFF_CTX + sizeof(struct SshConnectionStorage) <= PROTOCORE_SSH_CONNECTION_BORROW,
@@ -110,18 +111,23 @@ typedef struct
 } SshConnectionOwnCtx;
 static SshConnectionOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_connection_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_CONNECTION_BORROW));
+LocusCarcerum(ssh_connection_span_site, MMGR_MAXIMUM_SECURITY(ssh_connection_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ssh_connection_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_SSH_CONNECTION_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&ssh_connection_span_site.ssh_connection_span_cells,
+                                                              PROTOCORE_SSH_CONNECTION_BORROW);
     }
     return s_own.span;
 }
 
 // ---------------------------------------------------------------------------
-// RFC 4254 sec 5.2 - window arithmetic and channel signalling
+// RFC 4254 sec 5.2 - window arithmetic and channel signals
 // ---------------------------------------------------------------------------
 
 void protocore_ssh_connection_flow_init(const uint8_t *work)
@@ -234,7 +240,7 @@ void protocore_ssh_connection_flow_peer_add(const uint8_t *work)
 }
 
 // ---------------------------------------------------------------------------
-// Channel signaling (RFC 4254 sec 5)
+// Channel signals (RFC 4254 sec 5)
 // ---------------------------------------------------------------------------
 
 int32_t protocore_ssh_sig_build_open_failure(uint8_t *out, size_t cap, uint32_t peer_id, uint32_t reason,
@@ -407,6 +413,13 @@ void protocore_ssh_connection_set_sftp_data_cb(const uint8_t *work)
 
     SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_sftp_data_cb = cb;
 }
+void protocore_ssh_connection_set_sftp_close_cb(const uint8_t *work)
+{
+    (void)work;
+    SshSftpCloseCb cb = SshConnectionV.sftp_close_cb;
+
+    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_sftp_close_cb = cb;
+}
 
 // The reader is the half that really is conditional - gated in the header too, and nothing calls it
 // when the subsystem is off.
@@ -414,6 +427,10 @@ void protocore_ssh_connection_set_sftp_data_cb(const uint8_t *work)
 SshSftpOpenCb protocore_ssh_channel_sftp_open_cb(void)
 {
     return SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_sftp_open_cb;
+}
+SshSftpCloseCb protocore_ssh_channel_sftp_close_cb(void)
+{
+    return SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_sftp_close_cb;
 }
 #endif
 
@@ -431,12 +448,23 @@ void protocore_ssh_connection_set_scp_data_cb(const uint8_t *work)
 
     SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_scp_data_cb = cb;
 }
+void protocore_ssh_connection_set_scp_close_cb(const uint8_t *work)
+{
+    (void)work;
+    SshScpCloseCb cb = SshConnectionV.scp_close_cb;
+
+    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_scp_close_cb = cb;
+}
 
 // As above: only the reader is conditional.
 #if PROTOCORE_ENABLE_SSH_SCP
 SshScpOpenCb protocore_ssh_channel_scp_open_cb(void)
 {
     return SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_scp_open_cb;
+}
+SshScpCloseCb protocore_ssh_channel_scp_close_cb(void)
+{
+    return SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_scp_close_cb;
 }
 #endif
 
@@ -532,8 +560,8 @@ void protocore_ssh_connection_chan_by_id(const uint8_t *work)
     return;
 }
 
-// A pending server-initiated channel @p id on connection @p i (awaiting the client's
-// CONFIRMATION / FAILURE), or nullptr.
+// A pending server-initiated channel @p id on connection @p i, until the CONFIRMATION / FAILURE of the client, or
+// nullptr.
 static SshChannel *chan_pending_by_id(uint8_t i, uint32_t id)
 {
     if (i >= MAX_SSH_CONNS || id >= PROTOCORE_SSH_MAX_CHANNELS || !ssh_chan[i][id].pending)
@@ -543,13 +571,12 @@ static SshChannel *chan_pending_by_id(uint8_t i, uint32_t id)
     return &ssh_chan[i][id];
 }
 
-// Take slot @p slot for a new channel, clearing whatever the previous one left behind.
+// Take the entry `slot` for a new channel, and clear what the earlier channel left behind.
 //
-// RFC 4254 sec 5.3: "The channel is considered closed for a party when it has both sent and
-// received SSH_MSG_CHANNEL_CLOSE, and the party may then reuse the channel number." Reuse is
-// permitted, and chan_alloc only tests open/pending, so a recycled slot still carries the previous
-// channel's EOF latches - the same pair the close path set on its way out. Every open goes through
-// here so a new channel starts with none of it.
+// RFC 4254 sec 5.3: after a party sent and received SSH_MSG_CHANNEL_CLOSE, its channel is not open. It can then use the
+// channel number again. chan_alloc tests only open/pending. Thus a used entry still carries the EOF latches of the
+// earlier channel, the same pair that the close path set. Every open goes through here. Thus a new channel starts with
+// none of it.
 static SshChannel *chan_take(uint8_t i, int slot)
 {
     SshChannel *c = &ssh_chan[i][slot];
@@ -584,8 +611,8 @@ void protocore_ssh_connection_chan_alloc(const uint8_t *work)
 // CHANNEL_OPEN → CONFIRMATION / FAILURE
 // ---------------------------------------------------------------------------
 
-// Both message bodies are built by the signaling owner (ssh_flow_control); the mux only supplies the
-// channel it resolved and the ids the wire carries.
+// The signal owner (ssh_flow_control) builds both message bodies. The mux supplies only the channel that it found, and
+// the ids of the wire.
 static int build_open_failure(uint8_t *out, size_t cap, uint32_t sender, uint32_t reason, size_t *out_len)
 {
     return protocore_ssh_sig_build_open_failure(out, cap, sender, reason, out_len);
@@ -710,9 +737,9 @@ void protocore_ssh_connection_global_request_handle(const uint8_t *work)
         return;
     }
 
-    // Any other global request is unrecognized: RFC 4254 §4 -> REQUEST_FAILURE when the
-    // client wants a reply, otherwise silently ignored. (Never UNIMPLEMENTED: the
-    // GLOBAL_REQUEST message type is known; only this request name is not.)
+    // The codec does not know each other global request. RFC 4254 §4 -> REQUEST_FAILURE when the client wants a reply,
+    // and ignore it with no message if not. Never UNIMPLEMENTED, because the codec knows the GLOBAL_REQUEST message
+    // type, and only this request name is new to it.
     if (want_reply)
     {
         if (cap < 1)
@@ -793,7 +820,7 @@ void protocore_ssh_connection_channel_open_forwarded(const uint8_t *work)
     off += 4;
 
     SshChannel *c = chan_take(i, slot);
-    c->pending = EMBED_TRUE; // awaiting the client's CHANNEL_OPEN_CONFIRMATION
+    c->pending = EMBED_TRUE; // until the CHANNEL_OPEN_CONFIRMATION of the client
     c->type = SSH_CHAN_FORWARDED_TCPIP;
     SshConnectionV.flow.f = &c->flow;
     SshConnectionV.flow.local_window = SSH_CHAN_WINDOW;
@@ -864,7 +891,7 @@ void protocore_ssh_connection_channel_handle_open_failure(const uint8_t *work)
     }
     uint32_t ch = c->local_id;
     c->pending = EMBED_FALSE;
-    c->open = EMBED_FALSE; // free the slot; the client refused the forward
+    c->open = EMBED_FALSE; // free the entry; the client refused the forward
     if (SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.forward_confirm_cb)
     {
         SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.forward_confirm_cb(i, ch, EMBED_FALSE);
@@ -913,10 +940,9 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
         (type_len == 7 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "session", .bytes = 7) == 0);
     embed_bool is_dtcpip =
         (type_len == 12 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "direct-tcpip", .bytes = 12) == 0);
-    // RFC 4254 sec 7.2: "When a connection comes to a port for which remote forwarding has been
-    // requested, a channel is opened to forward the port to the other side." It travels toward the
-    // end that asked for the forward, so only that end accepts it; the listening end is the one that
-    // sends them and treats an inbound one as a type it does not serve.
+    // RFC 4254 sec 7.2: for a connection to a port with a remote forward, the listen end opens a channel to the other
+    // side. That channel travels toward the end that asked for the forward. Thus only that end accepts it. The listen
+    // end sends them, and treats an inbound one as a type that it does not serve.
     embed_bool is_fwd_tcpip = (type_len == 15 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = type,
                                                             .other = "forwarded-tcpip", .bytes = 15) == 0) &&
                               ssh_pkt[i].is_client;
@@ -1025,9 +1051,8 @@ void protocore_ssh_connection_pty_req_fields_present(const uint8_t *work)
 // RFC 4254 sec 8 - encoding of terminal modes
 // ---------------------------------------------------------------------------
 
-// "Opcodes 1 to 159 have a single uint32 argument. Opcodes 160 to 255 are not yet defined, and
-// cause parsing to stop (they should only be used after any other data). The stream is terminated
-// by opcode TTY_OP_END (0x00)."
+// RFC 4254 sec 8: opcodes 1 to 159 have a single uint32 argument. Opcodes 160 to 255 have no definition yet, and they
+// stop the parse. They must come only after all other data. Opcode TTY_OP_END (0x00) ends the stream.
 #define SSH_TTY_OP_END 0u
 #define SSH_TTY_OP_ARG_LAST 159u
 
@@ -1044,7 +1069,7 @@ void protocore_ssh_connection_pty_modes_valid(const uint8_t *work)
         const uint8_t op = modes[k];
         if (op == SSH_TTY_OP_END || op > SSH_TTY_OP_ARG_LAST)
         {
-            k++; // the terminator, or the first undefined opcode: nothing past it is read
+            k++; // the terminator, or the first undefined opcode: the parse reads nothing past it
             break;
         }
         if (k + 5u > len)
@@ -1104,8 +1129,8 @@ void protocore_ssh_connection_pty_req_parse(const uint8_t *work)
         SshConnectionV.ok = EMBED_FALSE;
         return;
     }
-    // TERM is an environment variable value; anything past what this build carries is dropped
-    // rather than refused, since the value is informational.
+    // TERM is an environment variable value. The codec drops the part past what this build carries, and does not refuse
+    // it, because the value is only for information.
     uint32_t n = term_len;
     if (n > sizeof(out->term) - 1u)
     {
@@ -1197,9 +1222,9 @@ void protocore_ssh_connection_channel_handle_request(const uint8_t *work)
         return;
     }
 
-    // RFC 4254: each request type carries its own mandatory fields after want_reply, and a request
-    // truncated before them is not the request it names. The offset is read from a copy so the
-    // file-transfer classifier below still sees the request-specific argument where it expects it.
+    // RFC 4254: each request type carries its own mandatory fields after want_reply. A request that stops before them
+    // is not the request that it names. The step reads the offset from a copy. Thus the file-transfer classifier below
+    // still sees the request-specific argument at its expected place.
     size_t fields = off;
     embed_bool accept = EMBED_FALSE;
     if (rtype_len == 5 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "shell", .bytes = 5) == 0)
@@ -1226,9 +1251,9 @@ void protocore_ssh_connection_channel_handle_request(const uint8_t *work)
     }
     else if (rtype_len == 7 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "pty-req", .bytes = 7) == 0)
     {
-        // sec 6.2: allocate a terminal for this session. The dimensions are "only informational",
-        // so this layer records them and whoever runs the session decides whether it has a terminal
-        // to give. No handler means no terminal, which is CHANNEL_FAILURE rather than a false yes.
+        // sec 6.2: allocate a terminal for this session. The dimensions are "only informational". Thus this layer
+        // records them, and the owner of the session decides if it has a terminal to give. No handler means no
+        // terminal, and that gives CHANNEL_FAILURE, and not a false yes.
         SshPtyRequest pty;
         SshConnectionV.pty.p = payload;
         SshConnectionV.chan.len = len;
@@ -1249,8 +1274,8 @@ void protocore_ssh_connection_channel_handle_request(const uint8_t *work)
     else if (rtype_len == 13 &&
              EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "window-change", .bytes = 13) == 0)
     {
-        // sec 6.7: "A response SHOULD NOT be sent to this message." The reply below is gated on
-        // want_reply, which sec 6.7 fixes FALSE, so a conforming peer is answered nothing.
+        // sec 6.7: a receiver should not answer this message. The reply below has a gate on want_reply, which sec 6.7
+        // fixes FALSE. Thus a correct peer gets no answer.
         SshPtyRequest dim;
         SshConnectionV.pty.p = payload;
         SshConnectionV.chan.len = len;
@@ -1287,6 +1312,9 @@ void protocore_ssh_connection_channel_handle_request(const uint8_t *work)
     accept = SshAppServerV.accept;
 #endif
 
+    // A callback above can call this module again and write the reply length. The reply starts empty again, so a
+    // request with want_reply FALSE draws no octets.
+    *out_len = 0;
     if (!want_reply)
     {
         SshConnectionV.i32 = 0;
@@ -1362,8 +1390,8 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
 
     if (dlen > 0)
     {
-        // A forwarding channel's bytes are the forward's whatever else is bound; a session channel's
-        // go to the sec 6.5 service that claimed it, or to the application when none did.
+        // The bytes of a forward channel go to the forward, for each other binding. The bytes of a session channel go
+        // to the sec 6.5 service that claimed it, or to the application when none did.
         switch (c->type)
         {
         case SSH_CHAN_DIRECT_TCPIP:
@@ -1410,6 +1438,9 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
         }
     }
 
+    // A callback above can call this module again, as an echo does with channel_send_data, and that call writes the
+    // reply length. The reply of this message starts empty again, so the caller sends no octets that it did not write.
+    *out_len = 0;
     // Replenish the window once it drops below half.
     uint32_t add = 0;
     SshConnectionV.flow.f = &c->flow;
@@ -1555,8 +1586,8 @@ void protocore_ssh_connection_channel_handle_window_adjust(const uint8_t *work)
 // EOF + CLOSE
 // ---------------------------------------------------------------------------
 
-// Frame EOF for an open channel and latch that we sent it. The channel stays open, so the peer's
-// direction keeps carrying (RFC 4254 sec 5.3).
+// Frame EOF for an open channel, and latch that this end sent it. The channel stays open. Thus the direction of the
+// peer continues to carry data (RFC 4254 sec 5.3).
 static int build_eof_chan(SshChannel *c, uint8_t *out, size_t *out_len, size_t cap)
 {
     if (!c || protocore_ssh_sig_build_eof(c->peer_id, out, cap, out_len) < 0)
@@ -1587,10 +1618,9 @@ void protocore_ssh_connection_channel_build_eof(const uint8_t *work)
     return;
 }
 
-// Frame CLOSE for an open channel and mark it closed (shared by the inbound
-// handler and the app/teardown path).
-// Send CHANNEL_CLOSE once, and free the channel number only when both directions closed.
-// Freeing the slot is the mux's half; the message body is the signaling owner's.
+// Frame CLOSE for an open channel, and mark it closed. The inbound handler and the app/teardown path share this. Send
+// CHANNEL_CLOSE one time, and free the channel number only when both directions closed. The mux frees the entry, and
+// the signal owner builds the message body.
 static int build_close_chan(SshChannel *c, uint8_t *out, size_t *out_len, size_t cap)
 {
     if (!c)
@@ -1613,7 +1643,7 @@ static int build_close_chan(SshChannel *c, uint8_t *out, size_t *out_len, size_t
     }
     if (c->close_sent && c->close_received)
     {
-        c->open = EMBED_FALSE; // both halves are in: the channel number may be reused
+        c->open = EMBED_FALSE; // both halves are in: the channel number is free for a new channel
     }
     return 0;
 }
@@ -1639,11 +1669,11 @@ void protocore_ssh_connection_channel_build_close(const uint8_t *work)
 }
 
 // ---------------------------------------------------------------------------
-// RFC 4254 sec 5.2 / sec 5.3 / sec 7.2 - putting a channel message on the stream
+// RFC 4254 sec 5.2 / sec 5.3 / sec 7.2 - put a channel message on the stream
 // ---------------------------------------------------------------------------
 
-// CHANNEL_DATA and forwarded-tcpip CHANNEL_OPEN are built straight into the framer's span, so a
-// full-size payload is framed where it was written. EOF and CLOSE are five bytes and go by value.
+// The codec builds CHANNEL_DATA and forwarded-tcpip CHANNEL_OPEN directly into the span of the framer. Thus the frame
+// of a full-size payload is at the place of its write. EOF and CLOSE are five bytes, and go by value.
 
 void protocore_ssh_connection_channel_send_data(const uint8_t *work)
 {
@@ -1738,10 +1768,10 @@ void protocore_ssh_connection_channel_send_close(const uint8_t *work)
 }
 
 // ---------------------------------------------------------------------------
-// RFC 4254 sec 6.10 - returning exit status
+// RFC 4254 sec 6.10 - return the exit status
 // ---------------------------------------------------------------------------
-// Both are CHANNEL_REQUEST with want_reply FALSE, so nothing is expected back and the channel is
-// closed after. Built in the framer's span like any other message this layer sends.
+// Both are CHANNEL_REQUEST with want_reply FALSE. Thus no answer comes back, and the channel closes
+// after them. The code builds them in the span of the framer, as each other message of this layer.
 
 void protocore_ssh_connection_channel_send_exit_status(const uint8_t *work)
 {
@@ -1927,9 +1957,9 @@ void protocore_ssh_connection_channel_handle_close(const uint8_t *work)
 
 #if PROTOCORE_SSH_PORT_FORWARD
 
-// Remote forwarding (ssh -R) allocates a real listener and bridges each accepted socket to a
-// server-initiated forwarded-tcpip channel. sec 7.1 decides which bindings exist. The socket those
-// bindings accept on is the listening role's, and its handler binds into the registry elsewhere.
+// The remote forward (ssh -R) allocates a real listener, and bridges each accepted socket to a server-initiated
+// forwarded-tcpip channel. sec 7.1 decides which bindings exist. The listen role owns the socket of those bindings, and
+// its handler binds into the registry in another file.
 
 // All SSH local-forward (ssh -L) state, owned by one instance (internal linkage): the policy
 // callback. The channel is its ssh_chan row; the socket it bridges is the network layer's.
@@ -1939,41 +1969,13 @@ void protocore_ssh_connection_channel_handle_close(const uint8_t *work)
 static const int kFwdBurst = 4;
 
 // ===========================================================================
-// Remote forwarding (ssh -R): the client asks the server to LISTEN on a port and
-// carry each accepted connection back over a server-initiated forwarded-tcpip
-// channel. One bind == one listener the sec 4.1 role opened; one bridge == one accepted
-// conn_pool slot glued to one SSH channel. All storage static (no heap).
+// Remote forward (ssh -R): the client asks the server to LISTEN on a port. The server carries each accepted connection
+// back over a server-initiated forwarded-tcpip channel. One bind == one listener that the sec 4.1 role opened. One
+// bridge == one accepted conn_pool connection, bound to one SSH channel. All storage is static (no heap).
 // ===========================================================================
 
-// direct-tcpip open: check policy, connect to host:port (blocking), bind a slot.
-// Returns 0 to confirm the channel, < 0 to refuse (denied / connect failed / full).
-static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host, size_t host_len, uint16_t port)
-{
-    char hbuf[PROTOCORE_SSH_FWD_HOST_MAX];
-    if (host_len == 0 || host_len >= sizeof(hbuf))
-    {
-        return -1;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hbuf, .src = host, .bytes = host_len);
-    hbuf[host_len] = 0;
-    if (SSH_CONNECTION_CTX(protocore_ssh_connection_span())->policy &&
-        !SSH_CONNECTION_CTX(protocore_ssh_connection_span())->policy(hbuf, port))
-    {
-        return -1; // target administratively denied
-    }
-    // blocks on DNS + connect
-    SshNetworkV.ssh_slot = ssh_slot;
-    SshNetworkV.stream.channel = channel;
-    SshNetworkV.dial.host = hbuf;
-    SshNetworkV.dial.port = port;
-    SshNetworkV.dial.timeout_ms = PROTOCORE_SSH_FWD_CONNECT_MS;
-    SshNetwork.chan_open(protocore_ssh_network_span());
-    if (SshNetworkV.i32 < 0)
-    {
-        return -1; // -> CHANNEL_OPEN_FAILURE (connect failed)
-    }
-    return 0;
-}
+// The direct-tcpip open (ssh -L) dials the destination that the peer names. A name resolves above this layer. Thus
+// network_drivers/application/ssh_forward installs that open through forward_open_cb.
 
 // Inbound channel bytes. direct-tcpip (ssh -L): client -> outbound target socket.
 // forwarded-tcpip (ssh -R): client -> the accepted socket we bridged back to it.
@@ -2031,7 +2033,7 @@ static int on_rforward_open(uint8_t ssh_slot, const char *addr, size_t addr_len,
 {
     if (bind_port == 0)
     {
-        return -1; // ephemeral-port allocation is not supported: require an explicit port
+        return -1; // no support for an ephemeral-port allocation: require an explicit port
     }
     if (rbind_find(ssh_slot, bind_port))
     {
@@ -2042,7 +2044,7 @@ static int on_rforward_open(uint8_t ssh_slot, const char *addr, size_t addr_len,
     {
         return -1; // remote-forward table full
     }
-    // sec 7.1 decides that this binding exists; the socket it accepts on is the listening role's.
+    // sec 7.1 decides that this binding exists, and the listen role owns the socket that it accepts on.
     SshServerV.bind_port = bind_port;
     SshServer.rfwd_listener_open(protocore_ssh_server_span());
     const int li = SshServerV.i32;
@@ -2064,7 +2066,7 @@ static int on_rforward_open(uint8_t ssh_slot, const char *addr, size_t addr_len,
     return bind_port;
 }
 
-// Cancel a remote forward: stop accepting new connections (existing bridges finish).
+// Cancel a remote forward: accept no new connections, and let the current bridges finish.
 static int on_rforward_cancel(uint8_t ssh_slot, const char *addr, size_t addr_len, uint16_t bind_port)
 {
     (void)addr;
@@ -2110,8 +2112,8 @@ static void on_forward_confirm(uint8_t ssh_slot, uint32_t channel, embed_bool ok
 
 #endif // PROTOCORE_SSH_PORT_FORWARD
 
-// RFC 4254 sec 7.2: a connection arriving on a forwarded listener names the binding that asked for
-// it, and the forwarded-tcpip CHANNEL_OPEN echoes that binding's address and port.
+// RFC 4254 sec 7.2: a connection that arrives on a forwarded listener names the binding that asked for it. The
+// forwarded-tcpip CHANNEL_OPEN echoes the address and port of that binding.
 void protocore_ssh_connection_forward_binding(const uint8_t *work)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
@@ -2152,6 +2154,13 @@ void protocore_ssh_connection_set_forward_policy_cb(const uint8_t *work)
 #endif
 }
 
+#if PROTOCORE_SSH_PORT_FORWARD
+SshForwardPolicyCb protocore_ssh_channel_forward_policy_cb(void)
+{
+    return SSH_CONNECTION_CTX(protocore_ssh_connection_span())->policy;
+}
+#endif
+
 void protocore_ssh_connection_forward_begin(const uint8_t *work)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
@@ -2160,8 +2169,6 @@ void protocore_ssh_connection_forward_begin(const uint8_t *work)
     {
         SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].active = EMBED_FALSE;
     }
-    SshConnectionV.forward_open_cb = on_forward_open;
-    protocore_ssh_connection_set_forward_open_cb(work);
     SshConnectionV.forward_data_cb = on_forward_data;
     protocore_ssh_connection_set_forward_data_cb(work);
     // Remote forwarding (ssh -R): the request/cancel seam, the open-confirmation
@@ -2237,12 +2244,12 @@ void protocore_ssh_connection_forward_pump(const uint8_t *work)
             protocore_ssh_connection_channel_send_data(work);
             if (SshConnectionV.i32 < 0)
             {
-                break; // sized to the window, so this should send; retry next poll
+                break; // sized to the window. Thus this should send; retry next poll
             }
         }
 
-        // Target closed and fully drained: this direction sends no more, so half-close it with
-        // CHANNEL_EOF, once. The channel stays open and the peer keeps sending (RFC 4254 sec 5.3).
+        // The target is not open, and is fully drained. Thus this direction sends no more. Thus half-close it with
+        // CHANNEL_EOF, one time. The channel stays open, and the peer continues to send (RFC 4254 sec 5.3).
         SshNetworkV.ssh_slot = ssh_slot;
         SshNetworkV.stream.channel = ch;
         SshNetwork.chan_drained(protocore_ssh_network_span());
@@ -2253,7 +2260,7 @@ void protocore_ssh_connection_forward_pump(const uint8_t *work)
             protocore_ssh_connection_channel_send_eof(work);
         }
 
-        // Both directions have signaled EOF: terminate the channel and drop the socket, once.
+        // Both directions sent EOF. End the channel, and drop the socket, one time.
         if (c->eof_sent && c->relay_eof && !c->close_sent)
         {
             // The socket goes now; the channel number stays taken until the peer's CLOSE answers
@@ -2315,9 +2322,9 @@ void protocore_ssh_connection_dispatch(uint8_t *work)
     }
     const SshSession *s = &ssh_sess[i];
 
-    // The reply buffer is borrowed for this dispatch, not carried on the worker stack: it is the
-    // single largest frame on the SSH path and the handshake below it is the deepest call chain in
-    // the library. temporary_buf_alloc binds the capacity to the allocation.
+    // The reply buffer is a borrow for this dispatch, and not on the worker stack. It is the single largest frame on
+    // the SSH path. The handshake below it is the deepest call chain in the library. The call temporary_buf_alloc binds
+    // the capacity to the allocation.
     mmgr_span reply = EMBED_CALL(
         spat.from, SpatiumCfg,
         .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(SSH_PKT_BUF_SIZE, protocore_plain_owner()),
@@ -2332,8 +2339,8 @@ void protocore_ssh_connection_dispatch(uint8_t *work)
     switch (msg_type)
     {
     case SSH_MSG_GLOBAL_REQUEST:
-        // RFC 4254 §4: connection-wide request (e.g. tcpip-forward for ssh -R). Only
-        // meaningful post-auth; reply REQUEST_SUCCESS/FAILURE when want_reply is set.
+        // RFC 4254 §4: connection-wide request (e.g. tcpip-forward for ssh -R). It has an effect only after auth. Reply
+        // REQUEST_SUCCESS/FAILURE when want_reply is 1.
         if (!s->authed)
         {
             protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
@@ -2393,8 +2400,8 @@ void protocore_ssh_connection_dispatch(uint8_t *work)
         return;
 
     case SSH_MSG_CHANNEL_OPEN_CONFIRMATION:
-        // The client's reply to a server-initiated forwarded-tcpip open (ssh -R): record
-        // the peer window and start the bridge. A stray confirm is ignored (not fatal).
+        // The reply of the client to a server-initiated forwarded-tcpip open (ssh -R): record the peer window, and
+        // start the bridge. The codec ignores a stray confirm, which is not fatal.
         if (!s->authed)
         {
             protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
@@ -2448,7 +2455,7 @@ void protocore_ssh_connection_dispatch(uint8_t *work)
         SshNetworkV.ssh_slot = i;
         SshNetworkV.msg.payload = reply.buf;
         SshNetworkV.msg.len = n;
-        SshNetwork.emit(protocore_ssh_network_span()); // SUCCESS/FAILURE only when want_reply was set
+        SshNetwork.emit(protocore_ssh_network_span()); // SUCCESS/FAILURE only when want_reply is 1
         protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
         SshConnectionV.i32 = 0;
         return;
@@ -2476,14 +2483,14 @@ void protocore_ssh_connection_dispatch(uint8_t *work)
         SshNetworkV.ssh_slot = i;
         SshNetworkV.msg.payload = reply.buf;
         SshNetworkV.msg.len = n;
-        SshNetwork.emit(protocore_ssh_network_span()); // WINDOW_ADJUST when the receive window is replenished
+        SshNetwork.emit(protocore_ssh_network_span()); // WINDOW_ADJUST when the receive window gets a refill
         protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
         SshConnectionV.i32 = 0;
         return;
 
     case SSH_MSG_CHANNEL_EXTENDED_DATA:
-        // RFC 4254 sec 5.2: either side may send it, so it is accounted against the window rather
-        // than answered with UNIMPLEMENTED.
+        // RFC 4254 sec 5.2: each side can send it. Thus the codec counts it against the window, and does not answer it
+        // with UNIMPLEMENTED.
         if (!s->authed)
         {
             protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
@@ -2506,14 +2513,14 @@ void protocore_ssh_connection_dispatch(uint8_t *work)
         SshNetworkV.ssh_slot = i;
         SshNetworkV.msg.payload = reply.buf;
         SshNetworkV.msg.len = n;
-        SshNetwork.emit(protocore_ssh_network_span()); // WINDOW_ADJUST when the receive window is replenished
+        SshNetwork.emit(protocore_ssh_network_span()); // WINDOW_ADJUST when the receive window gets a refill
         protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
         SshConnectionV.i32 = 0;
         return;
 
     case SSH_MSG_CHANNEL_WINDOW_ADJUST:
-        // RFC 4254 sec 5: the connection protocol runs on top of userauth, so every channel message
-        // is refused before authentication, these two included.
+        // RFC 4254 sec 5: the connection protocol runs on top of userauth. Thus the codec refuses every channel message
+        // before authentication, these two too.
         if (!s->authed)
         {
             protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
@@ -2570,8 +2577,8 @@ void protocore_ssh_connection_dispatch(uint8_t *work)
         return;
 
     default: {
-        // RFC 4253 sec 11.4: an unrecognized message is answered with SSH_MSG_UNIMPLEMENTED, which
-        // the transport builds - message 3 and the receive counter are both its.
+        // RFC 4253 sec 11.4: a peer answers an unrecognized message with SSH_MSG_UNIMPLEMENTED. The transport builds
+        // it, because it owns message 3 and the receive counter.
         size_t un = 0;
         if (ssh_pkt_unimplemented(i, reply.buf, &un, reply.cap) == 0)
         {
@@ -2587,7 +2594,7 @@ void protocore_ssh_connection_dispatch(uint8_t *work)
     }
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SshConnectionVars SshConnectionV;
 

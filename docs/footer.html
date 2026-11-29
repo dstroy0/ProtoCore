@@ -345,7 +345,7 @@ $generatedby&#160;<a href="https://www.doxygen.org/index.html"><img class="foote
             // Orient the whole body to the swim direction like a real squid -
             // jetting mantle-first, but leading with the tentacles while hunting -
             // instead of staying upright. The SVG is drawn mantle-up / tentacles
-            // -down, so "forward up" is -90deg.
+            // -down. Thus "forward up" is -90deg.
             const speed = Math.hypot(velX, velY);
             const hunting = (mode === 'hunting' || mode === 'striking' || mode === 'latched');
             let heading = rotation;
@@ -398,7 +398,7 @@ $generatedby&#160;<a href="https://www.doxygen.org/index.html"><img class="foote
                 if (mode !== 'idle') {
                     const cx = posX + 18, cy = posY + 18;
                     // Cursor angle in the body's own (rotated) frame; tentacles hang
-                    // at local +90deg, so the extra curl is small once the body has
+                    // at local +90deg. Thus the extra curl is small once the body has
                     // already turned to point them at the cursor.
                     const scr = Math.atan2(mouseY - cy, mouseX - cx) * 180 / Math.PI;
                     const localAng = ((scr - rotation - 90 + 540) % 360) - 180;
@@ -496,7 +496,7 @@ $generatedby&#160;<a href="https://www.doxygen.org/index.html"><img class="foote
             ink.style.top = `${posY + 16}px`;
             
             // 180 degrees opposite to acceleration is angle + Math.PI.
-            // SVG defaults to pointing UP (-90 or 270 deg), so we rotate by angle + 270 degrees.
+            // SVG defaults to pointing UP (-90 or 270 deg). Thus we rotate by angle + 270 degrees.
             const angleDegrees = angle * (180 / Math.PI);
             const rotDegrees = angleDegrees + 270;
             

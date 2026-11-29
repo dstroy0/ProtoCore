@@ -5,15 +5,17 @@
 // decode of a 1 KiB payload. A deterministic ns/op + MB/s baseline that complements the on-device
 // ESP32-S3 numbers. The host figure is a relative baseline (a fast desktop/RPi core), not the device
 // cost. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/performance_benching/common
 //   test/performance_benching/network_drivers/presentation/base64/host.c
 //   src/network_drivers/presentation/codec/base64/base64.c -o /tmp/hb && /tmp/hb
+// ```
 
 #include "network_drivers/presentation/codec/base64/base64.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t base64_work[16]; // the borrow an entry takes; Base64 never reads it
 

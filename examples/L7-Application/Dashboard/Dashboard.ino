@@ -16,7 +16,7 @@
  * the separately compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_DASHBOARD=1
  * (PROTOCORE_ENABLE_SSE is required,
- * WebSocket enables the controls. Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it
+ * WebSocket enables the controls. Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it
  * builds as-is.)
  *
  * Flash, then open http://<ip>/dashboard.
@@ -27,6 +27,8 @@
 #define PROTOCORE_ENABLE_WEBSOCKET 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/web/dashboard/dashboard.h"
 #include <math.h>
@@ -53,11 +55,11 @@ static const protocore_widget WIDGETS[] = {
 static void on_control(const char *key, float value)
 {
     Serial.printf("control %s = %.1f\n", key, (double)value);
-    if (strcmp(key, "led") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX, .other = ("led"), .ci = EMBED_FALSE)) == 0)
     {
         digitalWrite(LED_PIN, value >= 0.5f ? HIGH : LOW);
     }
-    else if (strcmp(key, "bright") == 0)
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX, .other = ("bright"), .ci = EMBED_FALSE)) == 0)
     {
         analogWrite(LED_PIN, (int)value);
     }

@@ -18,22 +18,29 @@ EMBED_BEGIN_DECLS
  * or revalidation never stalls the worker. The transport seam is protocore_client on the device and a mock in
  * host tests. Zero heap; the buffer is fixed (`PROTOCORE_EDGE_FETCH_BUF`).
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_EDGE_FETCHER_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
+
+/**
+ * @brief What open answers while the name of the origin resolves. The caller calls open again on a later pump.
+ *
+ * Every other value below zero is a fail.
+ */
+#define PROTOCORE_EDGE_FETCH_OPEN_BUSY (-16)
 
 /** @brief The origin transport, bound to protocore_client on the device and a mock in host tests. */
 typedef struct EdgeFetchTransport
 {
-    int (*open)(void *ctx, const char *host, uint16_t port, uint32_t timeout_ms); ///< cid >= 0, or < 0 on failure
+    int (*open)(void *ctx, const char *host, uint16_t port,
+                uint32_t timeout_ms); ///< cid >= 0, ::PROTOCORE_EDGE_FETCH_OPEN_BUSY, or < 0 on failure
     embed_bool (*connected)(void *ctx, int cid); ///< step the open along; true once it is up
     embed_bool (*send)(void *ctx, int cid, const void *data, size_t len);
     size_t (*read)(void *ctx, int cid, uint8_t *buf, size_t cap); ///< 0 = nothing available right now
@@ -56,10 +63,13 @@ typedef struct
 {
     EdgeFetchStatus st;
     int cid;
+    embed_bool dialing; ///< the name of the origin resolves; each pump calls open again
+    const char *host;   ///< the origin that open dials. It outlives the fetch
+    uint16_t port;      ///< the port of the origin
     uint32_t start_ms;
     uint32_t got;     ///< bytes accumulated
     uint32_t req_len; ///< request bytes parked at the head of buf until the connection is up
-    embed_bool sent;  ///< the request reached the transport, so buf now takes the response
+    embed_bool sent;  ///< the request reached the transport. Thus buf now takes the response
     int status;       ///< HTTP status (valid when DONE)
     size_t head_len;
     size_t body_off;
@@ -67,7 +77,7 @@ typedef struct
     uint8_t buf[PROTOCORE_EDGE_FETCH_BUF];
 } EdgeFetch;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*begin)(const uint8_t *, EdgeFetch *, const EdgeFetchTransport *, const char *, uint16_t, const void *,
@@ -80,7 +90,7 @@ PROTOCORE_NS_LAYOUT(EdgeFetchNs, begin, pump, end, edge_resp_complete);
 
 /**
  * @brief Open the origin connection and park request; begin the fetch. Sets .
- * @param work PROTOCORE_EDGE_FETCHER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_FETCHER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param f F
  * @param t T
  * @param host Host
@@ -93,7 +103,7 @@ void protocore_edge_fetcher_begin(const uint8_t *work, EdgeFetch *f, const EdgeF
                                   uint16_t port, const void *request, size_t req_len, uint32_t now_ms);
 /**
  * @brief Drain available bytes and advance. On DONE the response is parsed .
- * @param work PROTOCORE_EDGE_FETCHER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_FETCHER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param f F
  * @param t T
  * @param now_ms Now ms
@@ -103,14 +113,14 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const uint8_t *work, EdgeFetch *f, c
                                             uint32_t now_ms);
 /**
  * @brief Release the transport connection (idempotent).
- * @param work PROTOCORE_EDGE_FETCHER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_FETCHER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param f F
  * @param t T
  */
 void protocore_edge_fetcher_end(const uint8_t *work, EdgeFetch *f, const EdgeFetchTransport *t);
 /**
  * @brief Is the accumulated response complete? (headers terminated + body .
- * @param work PROTOCORE_EDGE_FETCHER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_EDGE_FETCHER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
  * @param conn_closed Conn closed

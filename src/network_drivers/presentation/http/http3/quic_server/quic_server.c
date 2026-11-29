@@ -21,10 +21,11 @@
 #include "server/core/worker/worker.h" // the two engines' byte spans
 
 #include "network_drivers/transport/udp/server/server.h" // UdpListener: the bound port datagrams arrive on
+#include "shared/ip/ip.h" // PROTOCORE_IP_STR_MAX: the text of an IPv6 peer
 
 EMBED_BEGIN_DECLS
 
-// The pool (QuicConn + H3Conn per slot) and the ingest ring are large, so on a PSRAM board they can
+// The pool (QuicConn + H3Conn per slot) and the ingest ring are large. Thus on a PSRAM board they can
 // be moved to external RAM (like the HTTP/2 pool). Default is internal DRAM; a build that overflows
 // sets PROTOCORE_QUIC_SERVER_IN_PSRAM=1 on a core built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY.
 #ifndef PROTOCORE_QUIC_SERVER_IN_PSRAM
@@ -58,7 +59,7 @@ typedef struct
 {
     uint8_t data[PROTOCORE_QUIC_MAX_DATAGRAM];
     uint16_t len;
-    char ip[16];
+    char ip[PROTOCORE_IP_STR_MAX];
     uint16_t port;
 } QuicIngest;
 
@@ -70,7 +71,7 @@ typedef struct
     uint8_t *qc;  ///< PROTOCORE_QUIC_CONN_CTX_BORROW secure bytes: the QUIC connection
     uint8_t *qcb; ///< PROTOCORE_QUIC_CONN_BORROW plaintext bytes it owes its streams
     uint8_t *h3;  ///< PROTOCORE_H3_CONN_BORROW plaintext bytes: the HTTP/3 connection
-    char peer_ip[16];
+    char peer_ip[PROTOCORE_IP_STR_MAX];
     uint16_t peer_port;
     uint32_t last_ms; ///< protocore_millis() of the last datagram received (idle-reaping clock)
 } QuicSlot;
@@ -100,7 +101,7 @@ typedef struct
 } QuicServerCtx;
 
 // The caller's borrow, split: the control state, then the connection pool, then the ingest ring.
-// One pointer arrives and every region is that pointer plus a compile-time offset, so the assert
+// One pointer arrives and every region is that pointer plus a compile-time offset. Thus the assert
 // below proves the span covers them before anything runs.
 #define QSRV_OFF_CTX 0u
 #define QSRV_OFF_POOL (QSRV_OFF_CTX + sizeof(QuicServerCtx))
@@ -109,10 +110,10 @@ static_assert(QSRV_OFF_RING + (size_t)PROTOCORE_QUIC_INGEST_RING * sizeof(QuicIn
               "PROTOCORE_QUIC_SERVER_BORROW is short of the server - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(QSRV_OFF_CTX % _Alignof(QuicServerCtx) == 0,
               "QSRV_OFF_CTX is not a multiple of alignof(QuicServerCtx) - QSRV_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -141,12 +142,17 @@ static_assert(QSRV_OFF_RING % _Alignof(QuicIngest) == 0,
 // itself. The two callbacks below carry the transport's signature and reach it through here.
 static uint8_t *s_span;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(quic_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_SERVER_BORROW));
+LocusCarcerum(quic_server_span_site, MMGR_MINIMUM_SECURITY(quic_server_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_quic_server_span(void)
 {
     if (s_span == NULL)
     {
-        s_span = (uint8_t *)protocore_plain_persist(PROTOCORE_QUIC_SERVER_BORROW);
+        s_span = (uint8_t *)protocore_plain_persist_from(&quic_server_span_site.quic_server_span_cells,
+                                                         PROTOCORE_QUIC_SERVER_BORROW);
     }
     return s_span;
 }
@@ -370,7 +376,7 @@ static QuicSlot *route(uint8_t *work, const uint8_t *dg, size_t len, embed_bool 
     if (len < 1)
     // only the true branch is unreachable - route(work)'s sole call site is
     // protocore_quic_server_poll, fed by ring_pop(work) from a ring that ring_push(work) (both
-    // ingest paths) already refuses to fill with len==0, so len>=1 always holds here
+    // ingest paths) already refuses to fill with len==0. Thus len>=1 always holds here
     {
         return NULL;
     }
@@ -415,7 +421,7 @@ static QuicSlot *route(uint8_t *work, const uint8_t *dg, size_t len, embed_bool 
         {
             continue;
         }
-        // A short header carries no length, so the id is read at the one length this server chooses.
+        // A short header carries no length. Thus the id is read at the one length this server chooses.
         QuicConnV.owns_args.dcid = dg + 1;
         QuicConnV.owns_args.dcid_len = PROTOCORE_QUIC_SCID_LEN;
         QuicConn.owns(s->qc);
@@ -440,7 +446,7 @@ static void flush_and_reap(uint8_t *work, uint32_t now_ms)
         QuicConnV.bind.b = s->qcb;
         QuicConnV.timeout_args.now_ms = now_ms;
         QuicConn.on_timeout(s->qc); // retransmit a lost handshake flight (PTO)
-        // Drained: send is called until it reports nothing left, so the call is the condition.
+        // Drained: send is called until it reports nothing left. Thus the call is the condition.
         for (;;)
         {
             QuicConnV.send_args.out = out;
@@ -465,7 +471,7 @@ static void flush_and_reap(uint8_t *work, uint32_t now_ms)
 static void udp_ingest_cb(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)ctx;
-    char ip[16];
+    char ip[PROTOCORE_IP_STR_MAX];
     uint16_t port = 0;
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = ip;
@@ -598,7 +604,7 @@ embed_bool protocore_quic_server_respond(uint32_t conn_id, uint64_t stream_id, i
     return QuicServer.ok;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 QuicServerNs QuicServer = {
     .begin = begin, .poll = poll, .respond = respond, .active_conns = active_conns, .stop = stop};
 

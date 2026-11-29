@@ -7,10 +7,15 @@
 // counter (ESP.getCycleCount() reads CCOUNT @ 240 MHz), and prints "CB <op> ..." lines over USB-CDC.
 //
 // Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+//
+// ```
 //   pio run -e rig_s3_cryptobench -t upload --upload-port COM7
+// ```
+//
 // then capture the "CB " lines (open the port with RTS/DTR de-asserted so the JTAG side is not wedged;
 // pulse RTS once to reset and re-run the one-shot bench under capture).
 #include <Arduino.h>
+#include "memoria_operor/memoria_operor.h"
 #include <Preferences.h>
 
 // --- self-implemented crypto (no PROTOCORE_ENABLE_* guard: part of src/) ---
@@ -56,7 +61,7 @@
 
 static uint8_t tw[4096]; // test-side working bytes for the crypto entry points
 
-// CCOUNT ticks at the CPU clock, which differs per die (S3 240 MHz, P4 360 MHz), so the cycle->time
+// CCOUNT ticks at the CPU clock, which differs per die (S3 240 MHz, P4 360 MHz). Thus the cycle->time
 // conversion must read the live frequency - a hardcoded 240 inflates every P4 us/ns/MB/s by 1.5x. Set from
 // getCpuFrequencyMhz() at the top of the bench task; the raw cycle counts are frequency-independent.
 static double g_mhz = 240.0;
@@ -98,7 +103,7 @@ static void crypto_bench_task(void *)
     bool rsa_loaded = (protocore_ssh_rsa_load_pubkey() == 0);
 
     static uint8_t buf[2048];
-    memset(buf, 0xA5, sizeof buf);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .bytes = (sizeof buf), .val = (uint8_t)(0xA5));
     g_mhz = (double)getCpuFrequencyMhz(); // real CPU clock for the cycle->time conversion (240 S3, 360 P4)
 
     // Loop the timing so a serial capture opened at any time catches a full start..DONE cycle.
@@ -170,7 +175,7 @@ static void crypto_bench_task(void *)
 #if PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS
         {
             // Keyed context, built once - what QUIC and DTLS do now that the key lives in their per-level
-            // key material rather than being handed in raw on every record.
+            // key material and not being handed in raw on every record.
             uint8_t key16[16] = {0}, nonce12[12] = {0}, aad16[16] = {0};
             static uint8_t qout[BULK + PROTOCORE_AES128GCM_TAG_LEN];
             static uint8_t qws[PROTOCORE_WORK_AES128GCM] __attribute__((aligned(8)));
@@ -229,7 +234,7 @@ static void crypto_bench_task(void *)
         // ================= KEX / scalar-mult (one-shot) =================
         {
             uint8_t sk[32], pk[32], peer[32] = {9}, shared[32];
-            memset(sk, 0x11, 32);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (sk), .bytes = (32), .val = (uint8_t)(0x11));
             BENCH_OP("protocore_x25519_base (KEX ephem)", 32, protocore_x25519_base(pk, sk));
             BENCH_OP("protocore_x25519 (KEX shared)", 32, protocore_x25519(shared, sk, peer));
         }
@@ -250,7 +255,7 @@ static void crypto_bench_task(void *)
             protocore_bignum base, exp, out;
             uint8_t base_be[256] = {0}, exp_be[256];
             base_be[255] = 2; // g = 2
-            memset(exp_be, 0x5A, 256);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (exp_be), .bytes = (256), .val = (uint8_t)(0x5A));
             exp_be[0] = 0x5A; // < p
             bn_from_bytes(&base, base_be, 256);
             bn_from_bytes(&exp, exp_be, 256);
@@ -269,7 +274,7 @@ static void crypto_bench_task(void *)
         // ================= SIGNATURES (one-shot) =================
         {
             // On-device KAT: RFC 8032 sec 7.1 TEST 2. pubkey = a*B and the signature's R = r*B both go
-            // through the fixed-base comb, so a byte-exact match proves the comb sign is correct on the HW.
+            // through the fixed-base comb. Thus a byte-exact match proves the comb sign is correct on the HW.
             static const uint8_t K_SEED[32] = {0x4c, 0xcd, 0x08, 0x9b, 0x28, 0xff, 0x96, 0xda, 0x9d, 0xb6, 0xc3,
                                                0x46, 0xec, 0x11, 0x4e, 0x0f, 0x5b, 0x8a, 0x31, 0x9f, 0x35, 0xab,
                                                0xa6, 0x24, 0xda, 0x8c, 0xf6, 0xed, 0x4f, 0xb8, 0xa6, 0xfb};
@@ -285,8 +290,8 @@ static void crypto_bench_task(void *)
             uint8_t kp[32], ks[64];
             protocore_ed25519_pubkey(tw, kp, K_SEED);
             protocore_ed25519_sign(tw, ks, K_MSG, 1, K_SEED);
-            bool pok = memcmp(kp, K_PUB, 32) == 0;
-            bool sok = memcmp(ks, K_SIG, 64) == 0;
+            bool pok = ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (kp), .other = (K_PUB), .bytes = (32))) == 0;
+            bool sok = ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ks), .other = (K_SIG), .bytes = (64))) == 0;
             bool vok = protocore_ed25519_verify(tw, K_PUB, K_MSG, 1, K_SIG); // comb drives the S*B half of verify
             bool selfver = protocore_ed25519_verify(tw, kp, K_MSG, 1, ks);   // the comb-signed sig verifies too
             Serial.printf("CB ed25519 KAT: pubkey=%d sign=%d verify=%d selfver=%d %s\n", (int)pok, (int)sok, (int)vok,
@@ -294,8 +299,8 @@ static void crypto_bench_task(void *)
         }
         {
             uint8_t seed[32], pub[32], msg[32], sig[64];
-            memset(seed, 0x33, 32);
-            memset(msg, 0x44, 32);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (seed), .bytes = (32), .val = (uint8_t)(0x33));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .bytes = (32), .val = (uint8_t)(0x44));
             protocore_ed25519_pubkey(tw, pub, seed);
             protocore_ed25519_sign(tw, sig, msg, 32, seed);
             volatile bool ok = false;
@@ -329,15 +334,15 @@ static void crypto_bench_task(void *)
             uint8_t katsig[64], katpub[65], katshared[32];
             bool haspub = protocore_ecdsa_p256_pubkey(katpub, KAT_PRIV);
             bool ks = protocore_ecdsa_p256_sign(katsig, tw, (const uint8_t *)"sample", 6, KAT_PRIV);
-            // The mbedtls signing path (a non-S3 die without PROTOCORE_ECDSA_MPI_HW, e.g. the P4) uses a random k, so
+            // The mbedtls signing path (a non-S3 die without PROTOCORE_ECDSA_MPI_HW, e.g. the P4) uses a random k. Thus
             // it emits a VALID signature that intentionally will not match the RFC 6979 deterministic vector.
             // Gate PASS on validity (verify the sig we just made); report the deterministic byte-match separately
             // (it holds only on the RFC-6979 MODMULT path - the S3).
             bool ksok = ks && haspub && protocore_ecdsa_p256_verify(katpub, tw, (const uint8_t *)"sample", 6, katsig);
-            bool det = ks && memcmp(katsig, KAT_SIG, 64) == 0;
+            bool det = ks && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (katsig), .other = (KAT_SIG), .bytes = (64))) == 0;
             bool kpok = haspub && protocore_ecdsa_p256_verify(katpub, tw, (const uint8_t *)"sample", 6, KAT_SIG);
             bool keok = protocore_ecdsa_p256_ecdh(katshared, ECDH_R_PUB, ECDH_I_PRIV) &&
-                        memcmp(katshared, ECDH_SHARED, 32) == 0;
+                        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (katshared), .other = (ECDH_SHARED), .bytes = (32))) == 0;
             Serial.printf("CB ecdsa_p256 KAT: sign_valid=%d rfc6979_exact=%d verify=%d ecdh=%d %s\n", (int)ksok,
                           (int)det, (int)kpok, (int)keok, (ksok && kpok && keok) ? "PASS" : "*** FAIL ***");
         }

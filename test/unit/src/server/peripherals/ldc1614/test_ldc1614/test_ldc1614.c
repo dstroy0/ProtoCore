@@ -131,7 +131,7 @@ void test_equation4_sensor_frequency(void)
     Ldc1614V.sensor_freq_hz_args.fref_hz = 40000000u;
     Ldc1614.sensor_freq_hz(protocore_ldc1614_span());
     TEST_ASSERT_EQUAL_UINT64(0ULL, Ldc1614V.hz);
-    // the product exceeds 32 bits long before the shift, so a 32-bit intermediate would wrap here.
+    // the product exceeds 32 bits long before the shift. Thus a 32-bit intermediate would wrap here.
     Ldc1614V.sensor_freq_hz_args.data28 = 1u << 27;
     Ldc1614V.sensor_freq_hz_args.fref_hz = 35000000u;
     Ldc1614.sensor_freq_hz(protocore_ldc1614_span());
@@ -171,7 +171,7 @@ void test_build_config_writes_the_datasheet_registers_in_order(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[5]);
 }
 
-// Tables 27 and 28 make the reserved fields mandatory values rather than don't-cares: CONFIG[5:0]
+// Tables 27 and 28 make the reserved fields mandatory values and not don't-cares: CONFIG[5:0]
 // must be b00'0001 and MUX_CONFIG[12:3] must be b00'0100'0001. A write that gets them wrong is
 // "improper device operation" per section 7.6.1, and nothing reports it.
 void test_build_config_honors_the_reserved_fields(void)
@@ -188,7 +188,7 @@ void test_build_config_honors_the_reserved_fields(void)
     const uint16_t mux = (uint16_t)(((uint16_t)buf[16] << 8) | buf[17]);
     const uint16_t config = (uint16_t)(((uint16_t)buf[19] << 8) | buf[20]);
 
-    // equation 4 only holds at divider 1, so both dividers are 1: FIN_DIVIDER0 [15:12], FREF [9:0].
+    // equation 4 only holds at divider 1. Thus both dividers are 1: FIN_DIVIDER0 [15:12], FREF [9:0].
     TEST_ASSERT_EQUAL_UINT16(1, (clock_dividers >> 12) & 0x000F);
     TEST_ASSERT_EQUAL_UINT16(1, clock_dividers & 0x03FF);
 

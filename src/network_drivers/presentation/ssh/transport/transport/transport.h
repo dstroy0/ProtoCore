@@ -25,13 +25,13 @@ EMBED_BEGIN_DECLS
 /**
  * @brief One direction's codec state, handed to the packet layer per call.
  *
- * RFC 4253 sec 6 sits under sec 7, so the codec is told which keys to use rather than reading the
- * session that negotiated them. Each direction switches on its own SSH_MSG_NEWKEYS (sec 7.3).
+ * RFC 4253 sec 6 is under sec 7. Thus the codec gets the keys to use, and does not read the session that negotiated
+ * them. Each direction switches on its own SSH_MSG_NEWKEYS (sec 7.3).
  */
 typedef struct
 {
     embed_bool enc; ///< that direction's cipher/MAC is active
-    uint8_t epoch;  ///< key epoch it reads out of ssh_keys[slot][]
+    uint8_t epoch;  ///< key epoch that it reads out of `ssh_keys[slot][]`
 } SshDir;
 
 /** @brief Negotiated key-exchange method. */
@@ -54,9 +54,9 @@ EMBED_ENUM_BYTE(SshHostkeyAlg,
 /**
  * @brief SSH transport/session state for one connection (BSS pool).
  *
- * Holds the handshake phase plus the values that must persist across messages to compute the
- * exchange hash H: the identification strings (V_C, V_S) and the two KEXINIT payloads (I_C, I_S).
- * The exchange hash from the first KEX is retained as the session id.
+ * Holds the handshake phase, plus the values that must persist across messages for the exchange hash H. Those are the
+ * identification strings (V_C, V_S), and the two KEXINIT payloads (I_C, I_S). The session keeps the exchange hash of
+ * the first KEX as the session id.
  */
 typedef struct
 {
@@ -64,15 +64,15 @@ typedef struct
 
     SshKexAlg kex_alg;         ///< negotiated in KEXINIT.
     SshHostkeyAlg hostkey_alg; ///< negotiated in KEXINIT.
-    // RFC 4253 sec 7.1 negotiates each direction's cipher and MAC from its own name-list, so the two
+    // RFC 4253 sec 7.1 negotiates each direction's cipher and MAC from its own name-list. Thus the two
     // directions may differ and are kept apart from KEXINIT through to key install.
     uint8_t cipher_alg_c2s; ///< SSH_CIPHER_* client-to-server.
     uint8_t cipher_alg_s2c; ///< SSH_CIPHER_* server-to-client.
     uint8_t mac_alg_c2s;    ///< SSH_MAC_* client-to-server (aes cipher only; 0 = hmac-sha2-256).
     uint8_t mac_alg_s2c;    ///< SSH_MAC_* server-to-client (aes cipher only; 0 = hmac-sha2-256).
 
-    // Every buffer below is the constants region of the connection's span, at its own named offset.
-    // Null until the connection claims the slot and splits that borrow.
+    // Every buffer below is the constants region of the connection's span, at its own named offset. Null until the
+    // connection claims its index, and splits that borrow.
     uint8_t *ecdh_sk; ///< 32B: X25519 scalar / P-256 d, ephemeral private. Wiped by ssh_dh_wipe().
     uint8_t *ecdh_pk; ///< 32B: X25519 ephemeral public (curve25519 KEX only).
 
@@ -96,17 +96,17 @@ typedef struct
     uint8_t session_id_len;     ///< Session id length (the first KEX's exchange-hash length).
     embed_bool have_session_id; ///< True once the first KEX completes.
 
-    // RFC 4253 sec 6 is a layer under sec 7, so the codec is handed one of these per call rather
-    // than reading them. Each switches on its own SSH_MSG_NEWKEYS (sec 7.3).
+    // RFC 4253 sec 6 is a layer under sec 7. Thus the codec gets one of these on each call, and does not read them.
+    // Each switches on its own SSH_MSG_NEWKEYS (sec 7.3).
     SshDir out; ///< Our outbound direction: encrypted once we sent NEWKEYS, and the epoch it reads.
     SshDir in;  ///< Our inbound direction: encrypted once the peer's arrives.
 
     embed_bool kex_active; ///< An exchange is running, from KEXINIT to NEWKEYS (sec 9).
-    // sec 7.1 restricts what may be sent from the moment THIS end sends its KEXINIT until it sends
-    // its NEWKEYS, which is a narrower window than kex_active: an exchange is already running while
-    // this end is still waiting to send its own KEXINIT, and that first one must not be refused.
-    embed_bool kexinit_sent; ///< This end sent its KEXINIT and not yet its NEWKEYS (sec 7.1).
-    // sec 9: "the state of the higher-level protocols is not affected by the key exchange", so a
+    // RFC 4253 sec 7.1 limits the messages from the time that THIS end sends its KEXINIT until it sends its
+    // NEWKEYS. That window is narrower than kex_active. An exchange already runs while this end has
+    // not sent its own KEXINIT yet, and the code must not refuse that first one.
+    embed_bool kexinit_sent; ///< This end sent its KEXINIT, and not its NEWKEYS yet (sec 7.1).
+    // sec 9: the key exchange does not change the state of the higher-level protocols. Thus a
     // re-exchange has to put the connection back where it interrupted it. The phase alone cannot say
     // where that was - every exchange ends in SSH_PHASE_NEWKEYS however it started.
     SshPhase phase_before_kex;       ///< What to resume when this exchange completes (sec 9).
@@ -117,15 +117,15 @@ typedef struct
     uint32_t last_kex_ms;            ///< protocore_millis() when the last KEX completed.
 } SshSession;
 
-/** @brief Static pool of SSH session state (BSS), one per SSH slot. */
+/** @brief Static pool of SSH session state (BSS), one for each SSH connection. */
 extern SshSession ssh_sess[MAX_SSH_CONNS];
 
 /**
  * @brief Steer KEX and host-key negotiation toward RSA with DH-group14, or toward curve25519 with
  *        ed25519.
  *
- * Both suites are advertised whatever this is set to; it orders them, so a peer that supports only
- * one still connects. Runtime-selectable, before the handshake.
+ * This end advertises both suites for each value of this, and the value sets their order. Thus a peer that supports
+ * only one still connects. Runtime-selectable, before the handshake.
  */
 void ssh_kex_set_prefer_rsa(embed_bool prefer);
 
@@ -133,38 +133,37 @@ void ssh_kex_set_prefer_rsa(embed_bool prefer);
 embed_bool ssh_kex_prefer_rsa(void);
 
 /**
- * @brief The session identifier for slot @p i, or null before the first key exchange completes.
+ * @brief The session identifier of connection @p i, or null before the first key exchange completes.
  *
- * RFC 4253 sec 10: "When the service starts, it may have access to the session identifier generated
- * during the key exchange." It is the first exchange's hash H (sec 7.2) and does not change on a
- * re-exchange, so a service that binds to it stays bound.
+ * RFC 4253 sec 10: when the service starts, it can get the session identifier from the key exchange. It is the hash H
+ * of the first exchange (sec 7.2), and does not change on a re-exchange. Thus a service that binds to it stays bound.
  *
- * @param i    SSH slot index.
+ * @param i    SSH connection index.
  * @param len  Set to the identifier's length: 32 for the SHA-256 methods, 64 for the SHA-512 one.
  */
 const uint8_t *ssh_session_id(uint8_t i, size_t *len);
 
 /**
- * @brief Latch the first exchange's hash as slot @p i's session identifier (RFC 4253 sec 7.2).
+ * @brief Latch the hash of the first exchange as the session identifier of connection @p i (RFC 4253 sec 7.2).
  *
- * "The exchange hash H from the first key exchange is additionally used as the session identifier."
- * Both roles compute H in their own half of sec 8 and hand it here; the second and later exchanges
- * are ignored, so the identifier never moves under a service that bound to it.
+ * The exchange hash H of the first key exchange is also the session identifier. Both roles calculate H in their own
+ * half of sec 8, and give it here. This step ignores the second and later exchanges. Thus the identifier never moves
+ * under a service that bound to it.
  */
 void ssh_session_id_latch(uint8_t i, const uint8_t *h, size_t h_len);
 
-/** @brief True when @p a hashes with SHA-512 rather than SHA-256 (RFC 8268, RFC 8731). */
+/** @brief True when @p a hashes with SHA-512 and not SHA-256 (RFC 8268, RFC 8731). */
 embed_bool ssh_kex_is_sha512(SshKexAlg a);
 
 /**
  * @brief Verify the server's signature over the exchange hash with its host key (RFC 4253 sec 8).
  *
- * @param i       the SSH slot the exchange belongs to
+ * @param i       the SSH connection of the exchange
  * @param ks      the host key blob the server sent
  * @param ks_len  its length
  * @param sig     the signature blob
  * @param sig_len its length
- * @param h       the exchange hash the signature is taken over
+ * @param h       the exchange hash that the signature covers
  * @param h_len   its length
  * @return true when the signature checks out under the blob's own algorithm.
  */
@@ -188,7 +187,7 @@ typedef struct
     size_t cap;     ///< how much room it has
 } SshTransportOut;
 
-/** @brief RFC 4253 sec 8: every term the exchange hash H is taken over, and where H lands. */
+/** @brief RFC 4253 sec 8: every term that the exchange hash H covers, and the place that gets H. */
 typedef struct
 {
     embed_bool pub_is_string;          ///< the peer public value is a string, not an mpint
@@ -219,7 +218,7 @@ typedef struct
 /**
  * @brief The RFC 4253 transport state machine, as the operations both roles consume.
  *
- * One member per rule the RFC states, so a section number resolves to exactly one implementation.
+ * One member per rule the RFC states. Thus a section number resolves to exactly one implementation.
  * Role selects which half of a mirrored pair a caller sends - it does not select a second machine.
  *
  * @var SshTransportNs::recv_ident
@@ -227,7 +226,7 @@ typedef struct
  * @var SshTransportNs::send_ident
  *                                       sec 4.2 send ours
  * @var SshTransportNs::kexinit_build
- *                                       sec 7.1 build our KEXINIT, keeping a copy for H
+ *                                       sec 7.1 build the KEXINIT of this end, and keep a copy for H
  * @var SshTransportNs::kexinit_parse
  *                                       sec 7.1 parse the peer's and negotiate every list
  * @var SshTransportNs::kex_generate
@@ -243,19 +242,19 @@ typedef struct
  * @var SshTransportNs::rekey_due
  *                                       sec 9 the volume and time budget since the last exchange
  * @var SshTransportNs::begin_rekey
- *                                       sec 9 start a re-exchange, when not already doing one
+ *                                       sec 9 start a re-exchange, when none is in progress
  *
  * A caller sets the members a call takes, invokes it through ::SshTransport, and reads the outcome
  * off the same handle.
  *
  * @var SshTransportVars::slot
- *                                         the SSH slot a call acts on
+ *                                         the SSH connection of a call
  * @var SshTransportVars::pkt
  *                                         sec 6 the bytes one message occupies
  * @var SshTransportVars::out_args
  *                                         where a build or a send writes
  * @var SshTransportVars::kexhash
- *                                         sec 8 the terms the exchange hash H is taken over
+ *                                         sec 8 the terms that the exchange hash H covers
  * @var SshTransportVars::rekey
  *                                         sec 9 the volume and time budget since the last exchange
  * @var SshTransportVars::ok
@@ -266,10 +265,10 @@ typedef struct
 
 typedef struct
 {
-    uint8_t slot;             ///< the SSH slot a call acts on
+    uint8_t slot;             ///< the SSH connection of a call
     SshPacketArgs pkt;        ///< sec 6 the bytes one message occupies
     SshTransportOut out_args; ///< where a build or a send writes
-    SshKexHashArgs kexhash;   ///< sec 8 the terms the exchange hash H is taken over
+    SshKexHashArgs kexhash;   ///< sec 8 the terms that the exchange hash H covers
     SshRekeyArgs rekey;       ///< sec 9 the volume and time budget since the last exchange
     embed_bool ok;
     int i32;
@@ -294,8 +293,8 @@ typedef struct
     void (*const begin_rekey)(const uint8_t *work);
 } SshTransportNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SshTransportV or a region of the borrow at a fixed offset.
+// What the table binds. The .c defines each one time, and each takes one parameter. All else that an entry needs is an
+// operand in SshTransportV, or a region of the borrow at a fixed offset.
 void protocore_ssh_transport_recv_ident(const uint8_t *work);
 void protocore_ssh_transport_send_ident(const uint8_t *work);
 void protocore_ssh_transport_kexinit_build(const uint8_t *work);
@@ -308,10 +307,10 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work);
 void protocore_ssh_transport_rekey_due(const uint8_t *work);
 void protocore_ssh_transport_begin_rekey(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SshTransport.recv_ident(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SshTransport.recv_ident(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SshTransportNs SshTransport __attribute__((unused)) = {
     .recv_ident = protocore_ssh_transport_recv_ident,
     .send_ident = protocore_ssh_transport_send_ident,
@@ -329,9 +328,9 @@ static const SshTransportNs SshTransport __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_SSH_TRANSPORT_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */
@@ -339,11 +338,11 @@ uint8_t *protocore_ssh_transport_span(void);
 
 /**
  * @brief Install the server's ssh-ed25519 host key (RFC 8709) from its 32-byte private seed.
- * @param seed the private seed; its public key is derived here and both are kept.
+ * @param seed the private seed. This derives its public key, and keeps both.
  */
 void protocore_ssh_hostkey_ed25519_set(const uint8_t seed[32]);
 
-/** @brief Whether an ssh-ed25519 host key is installed. */
+/** @brief If this end has an installed ssh-ed25519 host key. */
 embed_bool protocore_ssh_hostkey_ed25519_available(void);
 
 /**
@@ -352,19 +351,21 @@ embed_bool protocore_ssh_hostkey_ed25519_available(void);
  */
 void protocore_ssh_hostkey_ecdsa_set(const uint8_t *priv);
 
-/** @brief Whether an ecdsa-sha2-nistp256 host key is installed. */
+/** @brief If this end has an installed ecdsa-sha2-nistp256 host key. */
 embed_bool protocore_ssh_hostkey_ecdsa_available(void);
 
 /** @brief Reader shorthand: SSH_TRANSPORT->kexinit_parse(...). */
 #define SSH_TRANSPORT (&SshTransport)
 
 #if PROTOCORE_SSH_KEX_BENCH
-// Wall-clock KEX bench (perf / FEATURE_PERFORMANCE): one owned context holding the two device-side compute
-// spans of a key exchange, in microseconds. ssh_kex_generate records the ephemeral-keygen span (one X25519
-// base multiply for a curve25519 KEX) into last_kexgen_us; ssh_kexdh_handle records the reply span
-// (shared-secret X25519 + host-key sign + exchange hash + KDF + reply assembly) into last_kexreply_us and
-// bumps kex_count. The rig firmware watches kex_count and prints both over its own serial - src writes and
-// output. Compiled out entirely unless PROTOCORE_SSH_KEX_BENCH is defined (a rig-only measurement build).
+// Wall-clock KEX bench (perf / FEATURE_PERFORMANCE). One owned context holds the two device-side compute spans of a key
+// exchange, in microseconds. The call ssh_kex_generate records the ephemeral-keygen span into last_kexgen_us. That is
+// one X25519 base multiply for a curve25519 KEX.
+//
+// The call ssh_kexdh_handle records the reply span into last_kexreply_us, and increments kex_count. The reply span is
+// the shared-secret X25519, the host-key sign, the exchange hash, the KDF and the reply assembly. The rig firmware
+// watches kex_count, and prints both over its own serial. The build has none of this unless it defines
+// PROTOCORE_SSH_KEX_BENCH (a rig-only measurement build).
 typedef struct
 {
     volatile long long last_kexgen_us;   ///< ssh_kex_generate: ephemeral X25519 base-multiply span.
@@ -380,9 +381,9 @@ extern SshKexBenchCtx protocore_ssh_kex_bench;
 /**
  * @brief One key exchange's derivation inputs, passed by reference.
  *
- * Every value here is fixed for the whole of a KEX and read by each of the six derivations, so it
- * travels as one pointer: an argument list this wide spills past the register window and pays for it
- * on every call, at the deepest call depth in the library.
+ * Every value here stays the same for the whole KEX, and each of the six derivations reads it. Thus it travels as one
+ * pointer. An argument list this wide spills past the register window. That costs time on every call, at the deepest
+ * call depth in the library.
  */
 typedef struct
 {
@@ -403,127 +404,126 @@ typedef struct
 /**
  * @brief Per-connection SSH binary packet state.
  *
- * Allocated in ssh_pool[] (BSS); one entry per SSH connection slot.
- * Key material is in ssh_keys[] - a separate BSS symbol to prevent linear
- * overflow from packet buffers into key material.
+ * In ssh_pool[] (BSS), with one entry for each SSH connection. Key material is in ssh_keys[] - a separate BSS symbol to
+ * prevent linear overflow from packet buffers into key material.
  */
 typedef struct
 {
-    // RFC 4253 sec 6.4: incremented per packet and never reset, not even across a re-exchange, so
-    // these stay with the codec rather than moving to the session with the protocol flags.
-    uint32_t seq_no_send; ///< Outgoing sequence number.
-    uint32_t seq_no_recv; ///< Incoming sequence number.
+    // RFC 4253 sec 6.4: incremented per packet and never reset, not even across a re-exchange. Thus
+    // these stay with the codec and not moving to the session with the protocol flags.
+    uint32_t seq_no_send; ///< Outbound sequence number.
+    uint32_t seq_no_recv; ///< Inbound sequence number.
 
-    // SSH keys are named by direction (client->server "c2s", server->client "s2c"), fixed by RFC 4253
-    // §7.2 regardless of role. A server sends s2c / receives c2s; a client is the mirror. This flag
-    // selects the direction at each cipher/MAC site so one packet implementation serves both roles.
-    // Default false = server (so existing server code is unchanged); ssh_pkt_set_client() flips it.
+    // SSH keys have names by direction: client->server "c2s", and server->client "s2c". RFC 4253 §7.2 fixes them for
+    // each role. A server sends s2c and receives c2s, and a client is the mirror. This flag selects the direction at
+    // each cipher/MAC site. Thus one packet implementation serves both roles. Default false = server, and
+    // ssh_pkt_set_client() changes it.
     embed_bool is_client;
 
-    // Receive reassembly: we may receive partial packets across TCP segments. rx_buf is the whole of
-    // the data packet region of the connection's span, at its own named offset.
+    // Receive reassembly: this end can receive partial packets across TCP segments. The buffer rx_buf is all of the
+    // data packet region of the span of the connection, at its own named offset.
     uint8_t *rx_buf; ///< SSH_RX_ASM_CAP bytes at SSH_OFF_RX_ASM. Null until claimed.
     size_t rx_len;   ///< Bytes currently in rx_buf.
 
-    // One finished packet waiting for a worker to put it on the wire. The codec frames into
-    // tx_wire and raises tx_ready; the worker sends from tx_off and lowers the flag when the last
-    // byte is out. The codec never reaches the wire itself.
+    // One finished packet, which waits for a worker to put it on the wire. The codec frames into tx_wire and raises
+    // tx_ready; the worker sends from tx_off and lowers the flag when the last byte is out. The codec never reaches the
+    // wire itself.
     //
-    // tx_wire is taken once from the secure pool's persistent end - the end no mark walks - and
-    // reused for every packet on this slot. Releasing per packet would wipe the whole wire buffer
-    // each time, and the mark end cannot hold it anyway: mark/release is a bump discipline, so one
-    // slot's release would reclaim another slot's borrow.
-    uint8_t *tx_wire;    ///< The wire buffer for this slot. Null until the first packet.
+    // tx_wire comes one time from the persistent end of the secure pool, the end that no mark walks. Every packet on
+    // this connection uses it again. A release for each packet wipes the whole wire buffer each time. The mark end
+    // cannot hold it in all cases, because mark/release is a bump discipline. Thus the release of one connection takes
+    // back the borrow of another connection.
+    uint8_t *tx_wire;    ///< The wire buffer of this connection. Null until the first packet.
     size_t tx_len;       ///< Bytes of the framed packet.
     size_t tx_off;       ///< Bytes already put on the wire.
-    embed_bool tx_ready; ///< A packet is framed and waiting for a worker.
+    embed_bool tx_ready; ///< A packet has its frame, and waits for a worker.
 
-    // The packet MAC and the key exchange work out of these, and they come from the same one borrow as
-    // tx_wire. Held for the slot's life so neither costs a borrow or a wipe on the packet path.
+    // The packet MAC and the key exchange work out of these, and they come from the same one borrow as tx_wire. They
+    // stay for the life of the connection. Thus neither costs a borrow or a wipe on the packet path.
     uint8_t *mac_work; ///< PROTOCORE_HMAC_SHA256_BORROW bytes. Null until the first packet.
-    // SSH_CIPHER_WORK_LEN bytes for the negotiated record cipher, its own region so a MAC and a
-    // cipher on the same packet never reach each other's bytes.
+    // SSH_CIPHER_WORK_LEN bytes for the negotiated record cipher, in its own region. Thus a MAC and a cipher on the
+    // same packet never touch the bytes of each other.
     uint8_t *cipher_work;
     // PROTOCORE_CRYPTO_BORROW_MAX bytes for the handshake's crypto: the exchange hash, the RFC 4253 sec 7.2 KDF,
-    // the host-key signature and the userauth one. Those run in sequence, never at once, so they share.
+    // the host-key signature and the userauth one. Those run in sequence, never at once. Thus they share.
     uint8_t *crypto_work;
 } SshPacketState;
 
-/** @brief Static packet state pool (BSS). One entry per SSH slot. */
+/** @brief Static packet state pool (BSS). One entry for each SSH connection. */
 extern SshPacketState ssh_pkt[MAX_SSH_CONNS];
 
 /**
- * @brief Initialize the packet state for SSH connection slot @p i.
+ * @brief Initialize the packet state of SSH connection @p i.
  *
- * Zeroes the sequence numbers and the transmit state, keeping the slot's storage pointers. The
- * protocol flags are the session's (ssh_transport.h) and are reset by ssh_transport_init().
+ * Zeroes the sequence numbers and the transmit state, and keeps the storage pointers of the connection. The session
+ * owns the protocol flags (ssh_transport.h), and ssh_transport_init() resets them.
  *
- * @param i  SSH slot index.
+ * @param i  SSH connection index.
  */
 void ssh_pkt_init(uint8_t i);
 
 /**
- * @brief Bind the session state for SSH connection slot @p i to the slot's storage.
+ * @brief Bind the session state of SSH connection @p i to the storage of that connection.
  *
- * Zeroes the session, then points each of its buffers and both key epochs at their offsets within
- * the slot, leaves the phase at SSH_PHASE_IDENT with the first key exchange already running, and
- * marks both epochs inactive.
+ * Zeroes the session. Then points each of its buffers and both key epochs at their offsets in the span of the
+ * connection. Leaves the phase at SSH_PHASE_IDENT, with the first key exchange already running, and marks both epochs
+ * inactive.
  *
- * @param i  SSH slot index.
+ * @param i  SSH connection index.
  */
 void ssh_transport_init(uint8_t i);
 
 /**
- * @brief Take the slot's one persistent borrow if it has none yet, and split it.
+ * @brief Take the one persistent borrow of the connection if it has none yet, and split it.
  *
- * Sets @ref SshPacketState::tx_wire, @ref SshPacketState::mac_work and @ref SshPacketState::crypto_work.
- * Idempotent, and false only when the pool cannot cover the slot.
+ * Sets @ref SshPacketState::tx_wire, @ref SshPacketState::mac_work and @ref SshPacketState::crypto_work. Idempotent,
+ * and false only when the pool cannot cover the connection.
  */
 embed_bool ssh_pkt_slot_storage(SshPacketState *s);
 
 /**
- * @brief Mark slot @p i as the SSH client role (call once, right after ssh_pkt_init).
+ * @brief Mark connection @p i as the SSH client role (call one time, directly after ssh_pkt_init).
  *
- * Flips the send/receive key direction: the client encrypts with the c2s key set and decrypts with
- * the s2c one, the mirror of the server. Without this a slot defaults to the server role.
+ * Flips the send/receive key direction: the client encrypts with the c2s key set and decrypts with the s2c one, the
+ * mirror of the server. Without this, a connection has the server role by default.
  */
 void ssh_pkt_set_client(uint8_t i);
 
 /**
  * @brief Frame the @p payload_len bytes already written at @p wire + @ref SSH_WIRE_PAYLOAD_OFF.
  *
- * The in-place form of ssh_pkt_send(): same framing, padding, encryption and MAC, over a payload the
- * caller has already placed. @p wire holds the finished packet on return.
+ * The in-place form of ssh_pkt_send(). It does the same frame, padding, encryption and MAC. The payload is
+ * already in place from the caller. @p wire holds the finished packet on return.
  *
  * @return 0 on success, -1 on overflow or sequence-number exhaustion.
  */
 int ssh_pkt_send_at(uint8_t i, uint8_t *wire, size_t payload_len, size_t *out_len, size_t wire_cap, const SshDir *dir);
 
 /**
- * @brief Frame @p payload for slot @p i into the secure pool and raise the flag a worker drains.
+ * @brief Frame @p payload of connection @p i into the secure pool, and raise the flag that a worker drains.
  *
- * Borrows the wire buffer itself, for a caller that already holds its message somewhere else -
- * handshake and control traffic, which is small and infrequent. On return the packet is framed and
- * @ref SshPacketState::tx_ready is set; a worker puts the bytes on the wire and releases the
- * borrow. This layer never reaches the wire.
+ * Borrows the wire buffer itself, for a caller that already holds its message in a different place. That is handshake
+ * and control traffic, which is small and infrequent. On return, the packet has its frame, and the step sets @ref
+ * SshPacketState::tx_ready. A worker puts the bytes on the wire, and releases the borrow. This layer never reaches the
+ * wire.
  *
- * @return 0 on success, -1 if a packet is already pending, the pool is exhausted, or framing fails.
+ * @return 0 on success. -1 if a packet already waits, the pool has no space, or the frame step fails.
  */
 int ssh_pkt_emit(uint8_t i, const uint8_t *payload, size_t len, const SshDir *dir);
 
 /**
  * @brief Build and send one SSH binary packet.
  *
- * Frames @p payload according to RFC 4253 §6:
+ * Frames @p payload as RFC 4253 §6 specifies:
  *   - Adds random padding to align to 16-byte boundary.
  *   - If encrypted: encrypts with AES-256-CTR, appends HMAC-SHA2-256 MAC.
  *   - Increments seq_no_send; closes connection if threshold reached.
  *
- * The serialized packet is written into @p out.  *@p out_len is set to the
- * number of bytes written.  @p out must be at least
+ * The step writes the serialized packet into @p out, and sets *@p out_len to
+ * the number of bytes. The buffer @p out must be at least
  * (4 + 1 + payload_len + 16 + 32) bytes.
  *
- * @param i           SSH slot index.
+ * @param i           SSH connection index.
  * @param payload     Plaintext SSH message payload.
  * @param payload_len Length of @p payload.
  * @param out         Output buffer for the wire packet.
@@ -538,24 +538,24 @@ int ssh_pkt_send(uint8_t i, const uint8_t *payload, size_t payload_len, uint8_t 
 /**
  * @brief Callback invoked once per complete, verified inbound SSH message.
  *
- * @param slot         SSH slot index.
+ * @param conn_index   SSH connection index of the message.
  * @param msg_type     First payload byte (SSH message number).
  * @param payload      Decrypted message payload (includes @p msg_type at [0]).
  * @param payload_len  Length of @p payload.
  */
-typedef void (*ssh_msg_handler_t)(uint8_t slot, uint8_t msg_type, const uint8_t *payload, size_t payload_len);
+typedef void (*ssh_msg_handler_t)(uint8_t conn_index, uint8_t msg_type, const uint8_t *payload, size_t payload_len);
 
 /**
  * @brief Receive and process one or more SSH binary packets from @p data.
  *
- * Appends @p len bytes from @p data to the receive buffer for slot @p i,
- * then extracts complete packets.  For each complete packet:
+ * Appends @p len bytes from @p data to the receive buffer of connection @p i, then extracts complete packets. For each
+ * complete packet:
  *   - If encrypted: decrypts with AES-256-CTR, verifies HMAC-SHA2-256.
- *     Closes connection (returns -1) on MAC failure without processing payload.
+ *     Closes connection (returns -1) on MAC failure, and does not touch the payload.
  *   - Increments seq_no_recv; closes connection if threshold reached.
- *   - Calls @p handler(slot, msg_type, payload, payload_len) for the payload.
+ * - Calls `handler(conn_index, msg_type, payload, payload_len)` for the payload.
  *
- * @param i        SSH slot index.
+ * @param i        SSH connection index.
  * @param data     Received bytes (from TCP).
  * @param len      Number of bytes in @p data.
  * @param handler  Callback invoked once per complete, verified packet.
@@ -568,9 +568,9 @@ int ssh_pkt_recv(uint8_t i, const uint8_t *data, size_t len, ssh_msg_handler_t h
 /**
  * @brief Send SSH_MSG_DISCONNECT with reason @p reason_code.
  *
- * Sends the packet, then zeroes the packet state and key material for slot @p i.
+ * Sends the packet, then zeroes the packet state and key material of connection @p i.
  *
- * @param i            SSH slot index.
+ * @param i            SSH connection index.
  * @param reason_code  One of SSH_DISCONNECT_* constants.
  * @param out          Output buffer for the wire packet.
  * @param out_len      Set to the number of bytes written.
@@ -589,17 +589,17 @@ int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, size_t *ou
 #define SSH_UNIMPLEMENTED_LEN 5u
 
 /**
- * @brief Build the SSH_MSG_UNIMPLEMENTED payload answering the packet slot @p i last received.
+ * @brief Build the SSH_MSG_UNIMPLEMENTED payload for the last packet that connection @p i received.
  *
- * "An implementation MUST respond to all unrecognized messages with an SSH_MSG_UNIMPLEMENTED
- * message in the order in which the messages were received." The sequence number it carries is
- * the receive counter's, which this layer owns; the caller frames and sends the payload.
+ * RFC 4253 sec 11.4: an implementation must answer each unrecognized message with an SSH_MSG_UNIMPLEMENTED, in the
+ * order of receipt. Its sequence number is that of the receive counter, and this layer owns that counter. The caller
+ * frames and sends the payload.
  *
- * @param i        SSH slot index.
+ * @param i        SSH connection index.
  * @param out      Output buffer for the payload.
  * @param out_len  Set to SSH_UNIMPLEMENTED_LEN.
  * @param out_cap  Capacity of @p out.
- * @return 0 on success, -1 on a bad slot or too small a buffer.
+ * @return 0 on success, -1 on a bad connection index or a buffer that is too small.
  */
 int ssh_pkt_unimplemented(uint8_t i, uint8_t *out, size_t *out_len, size_t out_cap);
 
@@ -607,9 +607,9 @@ int ssh_pkt_unimplemented(uint8_t i, uint8_t *out, size_t *out_len, size_t out_c
 // RFC 4253 sec 7.2 - key material
 // ---------------------------------------------------------------------------
 
-// These two are anonymous enums: the constants are what the code names, and the negotiated value
-// travels as a uint8_t through ssh_kex_install_keys, ssh_mac_is_etm, ssh_mac_len, and the
-// per-direction cipher_mode_* / mac_mode_* session fields.
+// These two are anonymous enums, and the code names their constants. The negotiated value travels as a uint8_t through
+// ssh_kex_install_keys, ssh_mac_is_etm and ssh_mac_len. It also goes through the per-direction cipher_mode_* /
+// mac_mode_* session fields.
 
 /** @brief Negotiated bulk cipher for a session. */
 enum
@@ -639,8 +639,8 @@ static inline uint8_t ssh_mac_len(uint8_t mac_mode)
     return (mac_mode == SSH_MAC_HMAC_SHA512 || mac_mode == SSH_MAC_HMAC_SHA512_ETM) ? 64 : 32;
 }
 
-// Secure wipe: the canonical mmgr_zero_buf() lives in locus_carcerum/locus_carcerum.h (included above). Use it for
-// any buffer that held key material - a volatile store the compiler may not elide, unlike a dead memset.
+// Secure wipe: the canonical mmgr_zero_buf() lives in locus_carcerum/locus_carcerum.h (included above). Use it for each
+// buffer with key material. It is a volatile store that the compiler must not remove, as it can remove a dead memset.
 
 // ---------------------------------------------------------------------------
 // Session key material  (one entry per SSH connection)
@@ -650,18 +650,19 @@ static inline uint8_t ssh_mac_len(uint8_t mac_mode)
  * @brief AES-256-CTR + HMAC-SHA2-256 session keys for one SSH connection.
  *
  * This struct occupies a separate BSS symbol (ssh_keys[]) from the packet
- * receive buffer (ssh_pool[].pkt_buf).  See the security model at the top
+ * receive buffer (ssh_pool[].pkt_buf). See the security model at the top
  * of this file for why that separation matters.
  *
- * Key derivation follows RFC 4253 §7.2.  After the DH exchange hash H is
- * known and K is available, six values are derived:
+ * Key derivation follows RFC 4253 §7.2. After the DH exchange hash H and K are available, the step derives six values:
  *
+ * ```
  *   IV_c2s  = SHA256(K || H || "A" || session_id)   [16 bytes]
  *   IV_s2c  = SHA256(K || H || "B" || session_id)   [16 bytes]
  *   key_c2s = SHA256(K || H || "C" || session_id)   [32 bytes]
  *   key_s2c = SHA256(K || H || "D" || session_id)   [32 bytes]
  *   mac_c2s = SHA256(K || H || "E" || session_id)   [32 bytes]
  *   mac_s2c = SHA256(K || H || "F" || session_id)   [32 bytes]
+ * ```
  *
  * aes_key/aes_ctr C→S are the client-to-server key + counter (server decrypts inbound); S→C are the
  * reverse (server encrypts outbound).
@@ -669,13 +670,12 @@ static inline uint8_t ssh_mac_len(uint8_t mac_mode)
 typedef struct
 {
     // aes256-ctr stores the raw 32-byte key and the 16-byte IV per direction and rebuilds its key schedule
-    // per packet in the shared crypto scratch, so no expanded CTR key lingers here. The IV is the running
+    // per packet in the shared crypto scratch. Thus no expanded CTR key lingers here. The IV is the running
     // 128-bit counter (see aes256ctr.h).
     //
-    // aes256-gcm@openssh.com shares aes_iv_* (the modes are mutually exclusive) but NOT aes_key_* - see the
-    // keyed contexts below.
-    // Every key buffer below is one epoch of the kmt region of the connection's span, at its own
-    // named offset. Null until the connection claims the slot and splits its borrow.
+    // aes256-gcm@openssh.com shares aes_iv_* (the modes are mutually exclusive) but NOT aes_key_* - see the keyed
+    // contexts below. Every key buffer below is one epoch of the kmt region of the connection's span, at its own named
+    // offset. Null until the connection claims its index, and splits its borrow.
     uint8_t *aes_key_c2s; ///< PROTOCORE_AES256CTR_KEY_LEN: AES key C→S (server decrypts inbound).
     uint8_t *aes_key_s2c; ///< PROTOCORE_AES256CTR_KEY_LEN: AES key S→C (server encrypts outbound).
     uint8_t *aes_iv_c2s;  ///< PROTOCORE_AES256CTR_CTR_LEN: AES IV C→S (CTR counter / GCM nonce); advances per packet.
@@ -683,8 +683,8 @@ typedef struct
 
     uint8_t *mac_key_c2s; ///< 64B: HMAC key, client-to-server (aes mode); 32 bytes for SHA-256, 64 for SHA-512.
     uint8_t *mac_key_s2c; ///< 64B: HMAC key, server-to-client (aes mode).
-    // RFC 4253 sec 7.1 negotiates the cipher and the MAC per direction, so each is stored per direction
-    // and a session may run different ones each way (0 = aes256-ctr / hmac-sha2-256 E&M).
+    // RFC 4253 sec 7.1 negotiates the cipher and the MAC for each direction. Thus the session keeps each for
+    // each direction, and can run different ones each way (0 = aes256-ctr / hmac-sha2-256 E&M).
     uint8_t mac_mode_c2s;    ///< SSH_MAC_* client-to-server (aes256-ctr only).
     uint8_t mac_mode_s2c;    ///< SSH_MAC_* server-to-client (aes256-ctr only).
     uint8_t cipher_mode_c2s; ///< SSH_CIPHER_* client-to-server.
@@ -696,25 +696,25 @@ typedef struct
     // aes256-gcm@openssh.com (RFC 5647) reuses aes_iv_* above (mode-exclusive with CTR): the low 12 bytes
     // are the nonce, advanced per packet by AesGcm.iv_increment. No separate MAC key.
     //
-    // It does NOT use aes_key_*. A GCM key becomes a keyed context at install time and the raw key is
-    // wiped there, so in this mode the expanded schedule is the only key material resident - strictly
-    // less than CTR mode keeps. The context stays for the life of the key because standing one up costs
-    // ~9,200 cycles on an ESP32-S3, a fixed price per packet that dominates small interactive traffic
-    // (see aesgcm.h). Wiped on rekey and by ssh_keymat_wipe() on close.
-    // These two open the kmt epoch, so the region's 8-alignment is the epoch's own start.
+    // It does NOT use aes_key_*. A GCM key becomes a keyed context at install time, and the install step wipes the raw
+    // key. Thus, in this mode, the expanded schedule is the only key material in memory, which is less than CTR mode
+    // keeps. The context stays for the life of the key. A new context costs ~9,200 cycles on an ESP32-S3, for each
+    // packet, and that is the largest cost of small interactive traffic (see aesgcm.h).
+    //
+    // A rekey wipes it, and ssh_keymat_wipe() wipes it on close. These two open the kmt epoch. Thus the 8-alignment of
+    // the region is the start of the epoch.
     uint8_t *gcm_ctx_c2s; ///< PROTOCORE_AESGCM_BORROW: keyed GCM context C→S (server opens inbound).
     uint8_t *gcm_ctx_s2c; ///< PROTOCORE_AESGCM_BORROW: keyed GCM context S→C (server seals outbound).
 
-    embed_bool active; ///< True once keys are installed after successful KEX.
+    embed_bool active; ///< True after the install of the keys, after a successful KEX.
 } SshKeyMat;
 
 /**
  * @brief Pool of session key material, two epochs per MAX_SSH_CONNS.
  *
- * RFC 4253 sec 7.3 switches each direction on its own NEWKEYS, so a re-key derives into the epoch
- * neither direction is reading and each direction moves to it when its NEWKEYS crosses.
- * The SshDir the codec is handed selects which one that site reads.
- * Zeroed on connection close by ssh_keymat_wipe(slot).
+ * RFC 4253 sec 7.3 switches each direction on its own NEWKEYS. Thus a re-key derives into the epoch that no direction
+ * reads, and each direction moves to it when its NEWKEYS crosses. The SshDir that the codec gets selects the epoch of
+ * that site. ssh_keymat_wipe() zeroes it on connection close.
  */
 extern SshKeyMat ssh_keys[MAX_SSH_CONNS][2];
 
@@ -725,23 +725,17 @@ extern SshKeyMat ssh_keys[MAX_SSH_CONNS][2];
 /**
  * @brief Ephemeral Diffie-Hellman state for one SSH connection.
  *
- * The three protocore_bignum fields (y, f, K) together hold 768 bytes of sensitive
- * material.  The entire struct is wiped by ssh_dh_wipe() immediately after
- * session keys are derived from K.
+ * The three protocore_bignum fields (y, f, K) together hold 768 bytes of sensitive material. The call ssh_dh_wipe()
+ * wipes the whole struct immediately after the derivation of the session keys from K.
  *
  * FIELD LIFETIME:
- *   y  - generated by ssh_dh_generate(); zeroed in ssh_dh_wipe().
- * @code{.c}
- *   f  - computed in ssh_dh_generate() as g^y mod p; sent in KEXDH_REPLY;
- * @endcode
- *         zeroed in ssh_dh_wipe().
- * @code{.c}
- *   K  - computed in ssh_dh_finish() as e^y mod p; used for key derivation;
- * @endcode
- *         zeroed in ssh_dh_wipe() AFTER keys are installed.
+ *   - y: ssh_dh_generate() makes it, and ssh_dh_wipe() zeroes it.
+ *   - f: ssh_dh_generate() calculates it as g^y mod p, and sends it in KEXDH_REPLY. ssh_dh_wipe() zeroes it.
+ *   - K: ssh_dh_finish() calculates it as e^y mod p, for the key derivation. ssh_dh_wipe() zeroes it AFTER the
+ *     install of the keys.
  */
-// All three sit in the kmt region of the connection's span, each at its own named offset, after the
-// two key epochs. Null until the connection claims the slot and splits its borrow.
+// All three sit in the kmt region of the connection's span, each at its own named offset, after the two key epochs.
+// Null until the connection claims its index, and splits its borrow.
 typedef struct
 {
     protocore_bignum *y; ///< Server ephemeral private DH scalar (SENSITIVE - wiped after KEX).
@@ -753,22 +747,21 @@ typedef struct
 extern SshDhState ssh_dh[MAX_SSH_CONNS];
 
 /**
- * @brief Generate slot @p i's DH ephemeral: a random y, and f = g^y mod p (RFC 4253 sec 8).
- * @return 0 on success, -1 if the slot has no storage.
+ * @brief Generate the DH ephemeral of connection @p i: a random y, and f = g^y mod p (RFC 4253 sec 8).
+ * @return 0 on success, -1 if the connection has no storage.
  */
 int ssh_dh_generate(uint8_t i);
 
 /**
- * @brief Derive the RFC 4253 sec 7.2 keys from K, H and the session id into slot @p i's epoch,
- *        one letter per direction.
+ * @brief Derive the RFC 4253 sec 7.2 keys from K, H and the session id into the epoch of connection @p i, one letter
+ *        for each direction.
  */
 /**
  * @brief One RFC 4253 sec 7.2 derivation: @p out_len bytes of the key @p label names.
  *
- * "Encryption keys MUST be computed as HASH, of a known value and K": K1 = HASH(K || H || X ||
- * session_id) with X the label byte, and where more bytes are wanted than one hash gives,
- * "the key is extended by computing HASH of the concatenation of K and H and the entire key so
- * far" - K2 = HASH(K || H || K1), K3 = HASH(K || H || K1 || K2), key = K1 || K2 || K3.
+ * RFC 4253 sec 7.2: each encryption key is a HASH of a known value and K. K1 = HASH(K || H || X || session_id), with X
+ * the label byte. For more bytes than one hash gives, the key grows with a HASH of K, H and the whole key up to that
+ * point. Thus K2 = HASH(K || H || K1), K3 = HASH(K || H || K1 || K2), and key = K1 || K2 || K3.
  *
  * @param in       the inputs of the key derivation (RFC 4253 sec 7.2): the shared secret K, the exchange hash H and the
  * session identifier.
@@ -785,10 +778,10 @@ void ssh_kex_install_keys(uint8_t i, const SshKdfInputs *in);
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Zero all key material for slot @p i on disconnect or KEX failure.
+ * @brief Zero all key material of connection @p i on disconnect or KEX failure.
  *
- * Each buffer is wiped through its pointer at its own declared length: the bytes are the
- * connection's, and zeroing the struct would clear the bindings and leave the keys in the span.
+ * The step wipes each buffer through its pointer, at its own declared length. The bytes are those of the connection. A
+ * zero of the struct clears the bindings, and leaves the keys in the span.
  */
 static inline void ssh_keymat_wipe(uint8_t i)
 {
@@ -801,9 +794,9 @@ static inline void ssh_keymat_wipe(uint8_t i)
         SshKeyMat *km = &ssh_keys[i][e];
         if (km->gcm_ctx_c2s != NULL)
         {
-            // A keyed GCM context may hold what the accelerator arm attached, so zeroing the bytes alone
-            // would leak it once per closed connection. Release first, then wipe. Each direction owns its
-            // context, and only the direction that negotiated GCM stood one up.
+            // A keyed GCM context can hold what the accelerator arm attached. Thus a zero of the bytes alone leaks it,
+            // one time for each closed connection. Release first, then wipe. Each direction owns its context, and only
+            // the direction that negotiated GCM has one.
             if (km->active && km->cipher_mode_c2s == SSH_CIPHER_AES256GCM)
             {
                 AesGcm.key_wipe(km->gcm_ctx_c2s);
@@ -832,11 +825,11 @@ static inline void ssh_keymat_wipe(uint8_t i)
 }
 
 /**
- * @brief Zero every ephemeral KEX private for slot @p i after keys are derived.
+ * @brief Zero every ephemeral KEX private of connection @p i after the key derivation.
  *
- * The scalars live in the connection's kmt region, so the wipe follows the pointers to the bytes.
- * Zeroing the struct itself would only clear the pointers and leave the scalars in the span. The
- * X25519 / P-256 pair sits beside y, f and K, so one call covers both of its members.
+ * The scalars are in the kmt region of the connection. Thus the wipe follows the pointers to the bytes. A zero of the
+ * struct itself clears only the pointers, and leaves the scalars in the span. The X25519 / P-256 pair sits beside y, f
+ * and K. Thus one call covers both of its members.
  */
 static inline void ssh_dh_wipe(uint8_t i)
 {
@@ -874,7 +867,7 @@ int ssh_pkt_build_disconnect(uint32_t reason_code, const char *desc, size_t desc
 /** @brief Dispatch one decrypted message; 50 and above go up to the authentication protocol. */
 int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, size_t len);
 
-/** @brief Emit a fresh KEXINIT for slot @p i once its volume or time budget is spent. */
+/** @brief Send a new KEXINIT for connection @p i, when it uses all of its volume or time budget. */
 void ssh_transport_key_re_exchange(uint8_t i);
 
 /**
@@ -886,8 +879,8 @@ int ssh_transport_service_request(const uint8_t *payload, size_t len, uint8_t *o
 
 /**
  * @brief Take the peer identification string off @p buf (RFC 4253 sec 4.2).
- * @return 1 once it is whole and the phase advanced, 0 while more bytes are needed, -1 on a
- *         string the section does not admit. @p off is left at the first binary packet byte.
+ * @return 1 when the string is whole and the phase moves forward. 0 while the step needs more bytes, and -1 on a string
+ *         that the section does not admit. The step leaves @p off at the first binary packet byte.
  */
 int ssh_transport_version_exchange_recv(uint8_t i, const uint8_t *buf, size_t n, size_t *off);
 
@@ -896,11 +889,11 @@ int ssh_transport_version_exchange_recv(uint8_t i, const uint8_t *buf, size_t n,
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// RFC 4253 sec 8 - the shared secret K, from the initiating role's side
+// RFC 4253 sec 8 - the shared secret K, from the side of the role that starts the exchange
 // ---------------------------------------------------------------------------
 
 /**
- * @brief The initiating role's ephemeral, as the sec 8 method needs to read it.
+ * @brief The ephemeral of the role that starts the exchange, as the sec 8 method needs to read it.
  *
  * @var SshKexEphemeral::alg
  *                                  the negotiated method, which selects every term below
@@ -909,7 +902,7 @@ int ssh_transport_version_exchange_recv(uint8_t i, const uint8_t *buf, size_t n,
  * @var SshKexEphemeral::hybrid_sk
  *                                  a PQ/T hybrid's decapsulation key, null for the classical methods
  * @var SshKexEphemeral::work
- *                                  crypto scratch, borrowed from the caller's slot
+ *                                  crypto scratch, borrowed from the connection of the caller
  */
 typedef struct
 {
@@ -922,10 +915,9 @@ typedef struct
 /**
  * @brief Compute K from the peer's exchange value, for the role that sent the first message.
  *
- * One switch over the negotiated method, beside the responder half that shares this file: RFC 4253
- * sec 8 is the transport's, whichever end is running it. K is written right-aligned into @p k_be,
- * which is how sec 8 and sec 7.2 both consume it - as an mpint for the classical methods, and as a
- * fixed 32 or 64-byte string for the hybrids.
+ * One switch over the negotiated method, beside the responder half in this file. RFC 4253 sec 8 belongs to the
+ * transport, for each end that runs it. The step writes K right-aligned into @p k_be, and sec 8 and sec 7.2 both read
+ * it in that form. It is an mpint for the classical methods, and a fixed 32 or 64-byte string for the hybrids.
  *
  * @param e             This end's ephemeral for the exchange.
  * @param peer_pub      The peer's exchange value: Q_S, f, or ciphertext || Q_S for a hybrid.
@@ -942,15 +934,15 @@ embed_bool ssh_pubkey_blob_valid(const uint8_t *blob, uint32_t blob_len);
 /**
  * @brief True when @p pk_algo names an algorithm this end verifies, and @p blob is of its key type.
  *
- * RFC 4252 sec 7: "Any public key algorithm may be offered for use in authentication... If the
- * server does not support some algorithm, it MUST simply reject the request." The name arrives
- * independently of the blob, so both are checked against what the blob parsers here accept: either
- * RSA signature name takes an "ssh-rsa" blob, the other two take a blob named for themselves.
+ * RFC 4252 sec 7 lets a client offer each public key algorithm for authentication. A server that does not support the
+ * algorithm must reject the request. The name arrives separately from the blob. Thus the step checks both against what
+ * the blob parsers here accept. Each RSA signature name takes an "ssh-rsa" blob, and each of the other two takes a blob
+ * with its own name.
  */
 embed_bool ssh_pubkey_algo_supported(const char *pk_algo, const uint8_t *blob, uint32_t blob_len);
 
 /**
- * @brief Verify @p sig over @p signed_data against the public key in @p blob, out of slot @p i's
+ * @brief Verify @p sig over @p signed_data against the public key in @p blob, in connection @p i's
  * crypto_work. The key type comes from the blob; @p pk_algo steers the RSA signature hash (RFC 8332).
  */
 embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob, uint32_t blob_len, const uint8_t *sig,

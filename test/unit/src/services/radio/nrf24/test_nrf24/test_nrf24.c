@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 #include "services/radio/nrf24/nrf24.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -39,11 +39,11 @@ static void mock_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
         uint8_t n = (uint8_t)(len - 1);
         if (reg == 0x0A && n == 5)
         {
-            memcpy(g.rx_addr_p0, tx + 1, 5);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g.rx_addr_p0), .src = (tx + 1), .bytes = (5));
         }
         else if (reg == 0x10 && n == 5)
         {
-            memcpy(g.tx_addr, tx + 1, 5);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g.tx_addr), .src = (tx + 1), .bytes = (5));
         }
         else if (reg == 0x07)
         {
@@ -93,7 +93,7 @@ static nrf_config default_cfg()
 
 void setUp()
 {
-    memset(&g, 0, sizeof(g));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g), .val = (uint8_t)(0), .bytes = (sizeof(g)));
     g.present = EMBED_TRUE;
 }
 void tearDown()

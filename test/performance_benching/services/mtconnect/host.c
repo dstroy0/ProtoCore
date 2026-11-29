@@ -4,16 +4,18 @@
 // Host-side microbenchmark for the MTConnect agent response codec (services/machine_tool/mtconnect): building a
 // streams document of 20 observations. A deterministic ns/op + MB/s baseline complementing the
 // on-device ESP32-S3 number; the host figure is a relative baseline, not the device cost. Build:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/performance_benching/common -DPROTOCORE_ENABLE_MTCONNECT=1
 //   test/performance_benching/services/mtconnect/host.c
 //   src/network_drivers/presentation/codec/base64/base64.c src/services/machine_tool/mtconnect/mtconnect.c
 //   src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/hb && /tmp/hb
+// ```
 
 #include "services/machine_tool/mtconnect/mtconnect.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 int main(void)
 {

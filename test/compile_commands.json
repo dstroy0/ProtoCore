@@ -360,10 +360,10 @@
     "output": ".pio/build/native_h3_server/src/mmgr/secure.o"
   },
   {
-    "command": "/usr/bin/gcc -o .pio/build/native_h3_server/src/network_drivers/presentation/http/http3/tls13_msg.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -DBODY_BUF_SIZE=512 -DPROTOCORE_ENFORCE_HOST_HEADER=0 -DPROTOCORE_ENABLE_STATS=1 -DPROTOCORE_ENABLE_METRICS=1 -DPROTOCORE_ENABLE_ETAG=1 -DPROTOCORE_ENABLE_WEB_TERMINAL=1 -DPROTOCORE_HTTP_EMIT_DATE=1 -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_HTTP3=1 -I.pio/libdeps/native_h3_server/littlefs/include -I.pio/libdeps/native_h3_server/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/presentation/http/http3/tls13_msg.c",
+    "command": "/usr/bin/gcc -o .pio/build/native_h3_server/src/network_drivers/tls/tls13_msg.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -DBODY_BUF_SIZE=512 -DPROTOCORE_ENFORCE_HOST_HEADER=0 -DPROTOCORE_ENABLE_STATS=1 -DPROTOCORE_ENABLE_METRICS=1 -DPROTOCORE_ENABLE_ETAG=1 -DPROTOCORE_ENABLE_WEB_TERMINAL=1 -DPROTOCORE_HTTP_EMIT_DATE=1 -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_HTTP3=1 -I.pio/libdeps/native_h3_server/littlefs/include -I.pio/libdeps/native_h3_server/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/tls/tls13_msg.c",
     "directory": "@ROOT@",
-    "file": "src/network_drivers/presentation/http/http3/tls13_msg.c",
-    "output": ".pio/build/native_h3_server/src/network_drivers/presentation/http/http3/tls13_msg.o"
+    "file": "src/network_drivers/tls/tls13_msg.c",
+    "output": ".pio/build/native_h3_server/src/network_drivers/tls/tls13_msg.o"
   },
   {
     "command": "/usr/bin/gcc -o .pio/build/native_swar/src/network_drivers/presentation/security/dtls/dtls_conn.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/presentation/security/dtls/dtls_conn.c",
@@ -552,10 +552,10 @@
     "output": ".pio/build/native_swar/src/services/energy/dnp3/dnp3.o"
   },
   {
-    "command": "/usr/bin/gcc -o .pio/build/native_swar/src/network_drivers/network/dns_resolver.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/network/dns_resolver.c",
+    "command": "/usr/bin/gcc -o .pio/build/native_swar/src/network_drivers/application/dns_resolver.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/application/dns_resolver.c",
     "directory": "@ROOT@",
-    "file": "src/network_drivers/network/dns_resolver.c",
-    "output": ".pio/build/native_swar/src/network_drivers/network/dns_resolver.o"
+    "file": "src/network_drivers/application/dns_resolver.c",
+    "output": ".pio/build/native_swar/src/network_drivers/application/dns_resolver.o"
   },
   {
     "command": "/usr/bin/g++ -o .pio/build/native_swar/src/services/net/dns_server/dns_server.o -c -std=c++14 -fno-exceptions -DPLATFORMIO=60119 -DPROTOCORE_HOST=1 -Itest/mocks -Itest/support -Isrc src/services/net/dns_server/dns_server.cpp",
@@ -1416,10 +1416,10 @@
     "output": ".pio/build/native_swar/src/services/fieldbus/profinet/profinet.o"
   },
   {
-    "command": "/usr/bin/gcc -o .pio/build/native_swar/src/services/radio/promisc/promisc.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/services/radio/promisc/promisc.c",
+    "command": "/usr/bin/gcc -o .pio/build/native_swar/src/network_drivers/datalink/promisc/promisc.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/datalink/promisc/promisc.c",
     "directory": "@ROOT@",
-    "file": "src/services/radio/promisc/promisc.c",
-    "output": ".pio/build/native_swar/src/services/radio/promisc/promisc.o"
+    "file": "src/network_drivers/datalink/promisc/promisc.c",
+    "output": ".pio/build/native_swar/src/network_drivers/datalink/promisc/promisc.o"
   },
   {
     "command": "/usr/bin/gcc -o .pio/build/native_swar/src/services/iot/protobuf/protobuf.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/services/iot/protobuf/protobuf.c",
@@ -1530,10 +1530,10 @@
     "output": ".pio/build/native_swar/src/services/southbound/southbound.o"
   },
   {
-    "command": "/usr/bin/gcc -o .pio/build/native_swar/src/network_drivers/session/scp/scp.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/session/scp/scp.c",
+    "command": "/usr/bin/gcc -o .pio/build/native_swar/src/network_drivers/application/scp/scp.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/application/scp/scp.c",
     "directory": "@ROOT@",
-    "file": "src/network_drivers/session/scp/scp.c",
-    "output": ".pio/build/native_swar/src/network_drivers/session/scp/scp.o"
+    "file": "src/network_drivers/application/scp/scp.c",
+    "output": ".pio/build/native_swar/src/network_drivers/application/scp/scp.o"
   },
   {
     "command": "/usr/bin/gcc -o .pio/build/native_swar/src/services/instrumentation/scpi/scpi.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/services/instrumentation/scpi/scpi.c",
@@ -1830,10 +1830,10 @@
     "output": ".pio/build/native_swar/src/network_drivers/application/mdns_service/mdns_service.o"
   },
   {
-    "command": "/usr/bin/gcc -o .pio/build/native_swar/src/network_drivers/session/scp/ssh_scp.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/session/scp/ssh_scp.c",
+    "command": "/usr/bin/gcc -o .pio/build/native_swar/src/network_drivers/application/scp/ssh_scp.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/application/scp/ssh_scp.c",
     "directory": "@ROOT@",
-    "file": "src/network_drivers/session/scp/ssh_scp.c",
-    "output": ".pio/build/native_swar/src/network_drivers/session/scp/ssh_scp.o"
+    "file": "src/network_drivers/application/scp/ssh_scp.c",
+    "output": ".pio/build/native_swar/src/network_drivers/application/scp/ssh_scp.o"
   },
   {
     "command": "/usr/bin/gcc -o .pio/build/native_swar/src/network_drivers/application/sftp/ssh_sftp.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/network_drivers/application/sftp/ssh_sftp.c",
@@ -2064,10 +2064,10 @@
     "output": ".pio/build/native_swar/src/services/timing_position/gnss/ntrip_caster_listener.o"
   },
   {
-    "command": "/usr/bin/g++ -o .pio/build/native_swar/src/services/timing_position/time_source/time_source.o -c -std=c++14 -fno-exceptions -DPLATFORMIO=60119 -DPROTOCORE_HOST=1 -Itest/mocks -Itest/support -Isrc src/services/timing_position/time_source/time_source.cpp",
+    "command": "/usr/bin/g++ -o .pio/build/native_swar/src/server/clock/time_source/time_source.o -c -std=c++14 -fno-exceptions -DPLATFORMIO=60119 -DPROTOCORE_HOST=1 -Itest/mocks -Itest/support -Isrc src/server/clock/time_source/time_source.cpp",
     "directory": "@ROOT@",
-    "file": "src/services/timing_position/time_source/time_source.cpp",
-    "output": ".pio/build/native_swar/src/services/timing_position/time_source/time_source.o"
+    "file": "src/server/clock/time_source/time_source.cpp",
+    "output": ".pio/build/native_swar/src/server/clock/time_source/time_source.o"
   },
   {
     "command": "/usr/bin/gcc -o .pio/build/native_swar/src/services/timing_position/ubx/ubx.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/services/timing_position/ubx/ubx.c",
@@ -2712,10 +2712,10 @@
     "output": ".pio/build/native_swar/src/server/security/audit_log/audit_log.o"
   },
   {
-    "command": "/usr/bin/gcc -o .pio/build/native_swar/src/services/timing_position/time_source/time_source.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/services/timing_position/time_source/time_source.c",
+    "command": "/usr/bin/gcc -o .pio/build/native_swar/src/server/clock/time_source/time_source.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -I.pio/libdeps/native_swar/littlefs/include -I.pio/libdeps/native_swar/littlefs/src -Itest/mocks -Itest/support -Isrc src/server/clock/time_source/time_source.c",
     "directory": "@ROOT@",
-    "file": "src/services/timing_position/time_source/time_source.c",
-    "output": ".pio/build/native_swar/src/services/timing_position/time_source/time_source.o"
+    "file": "src/server/clock/time_source/time_source.c",
+    "output": ".pio/build/native_swar/src/server/clock/time_source/time_source.o"
   },
   {
     "command": "/usr/bin/gcc -o .pio/build/native_upload/lib2ee/littlefs/lfs.o -c -std=c11 -fno-exceptions -DPLATFORMIO=60119 -D_POSIX_C_SOURCE=200809L -DPROTOCORE_HOST=1 -DPROTOCORE_ENFORCE_HOST_HEADER=0 -DPROTOCORE_ENABLE_UPLOAD=1 -DBODY_BUF_SIZE=64 -I.pio/libdeps/native_upload/littlefs/include -I.pio/libdeps/native_upload/littlefs/src -Itest/mocks -Itest/support -Isrc .pio/libdeps/native_upload/littlefs/src/lfs.c",

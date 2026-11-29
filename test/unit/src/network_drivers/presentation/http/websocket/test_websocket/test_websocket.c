@@ -5,7 +5,9 @@
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/presentation/http/websocket/websocket.h"
 #include "network_drivers/transport/tcp/common/common.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "rx_feed.h"
 #include <unity.h>
@@ -78,7 +80,7 @@ static size_t build_frame(uint8_t *dst, WsOpcode opcode, embed_bool fin, const u
 
     if (payload && payload_len > 0)
     {
-        memcpy(dst + pos, payload, payload_len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (dst + pos), .src = (payload), .bytes = (payload_len));
         pos += payload_len;
     }
     return pos;
@@ -124,7 +126,7 @@ void test_sha1_rfc6455_handshake_key()
 
     const char *input = "dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     uint8_t digest[PROTOCORE_SHA1_DIGEST_LEN];
-    Sha1.hash(tw, (const uint8_t *)input, strlen(input), digest);
+    Sha1.hash(tw, (const uint8_t *)input, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (input), .cap = MMGR_CARCER_MAX), digest);
 
     const uint8_t expected[PROTOCORE_SHA1_DIGEST_LEN] = {0xB3, 0x7A, 0x4F, 0x2C, 0xC0, 0x62, 0x4F, 0x16, 0x90, 0xF6,
                                                          0x46, 0x06, 0xCF, 0x38, 0x59, 0x45, 0xB2, 0xBE, 0xC4, 0xEA};
@@ -136,7 +138,7 @@ void test_sha1_different_inputs_different_digests()
     uint8_t d1[PROTOCORE_SHA1_DIGEST_LEN], d2[PROTOCORE_SHA1_DIGEST_LEN];
     Sha1.hash(tw, (const uint8_t *)"abc", 3, d1);
     Sha1.hash(tw, (const uint8_t *)"abd", 3, d2);
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(d1, d2, PROTOCORE_SHA1_DIGEST_LEN));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d1), .other = (d2), .bytes = (PROTOCORE_SHA1_DIGEST_LEN))));
 }
 
 void test_base64_encode_one_byte()
@@ -540,7 +542,7 @@ void test_ws_parse_payload_stored_correctly()
     WsConn *ws = WsV.found;
     const char *text = "Hello";
     uint8_t frame[16];
-    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, (uint16_t)strlen(text), EMBED_TRUE);
+    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
     push_bytes(0, frame, flen);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1119,7 +1121,7 @@ void stress_ws_parse_incremental_byte_by_byte()
     WsConn *ws = WsV.found;
     const char *text = "Incremental";
     uint8_t frame[20];
-    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, (uint16_t)strlen(text), EMBED_TRUE);
+    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
     for (size_t i = 0; i < flen; i++)
     {
         push_bytes(0, &frame[i], 1);
@@ -1167,8 +1169,8 @@ void stress_ws_parse_two_consecutive_frames()
     const char *t1 = "first";
     const char *t2 = "second";
     uint8_t f1[16], f2[16];
-    size_t l1 = build_frame(f1, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)t1, (uint16_t)strlen(t1), EMBED_TRUE);
-    size_t l2 = build_frame(f2, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)t2, (uint16_t)strlen(t2), EMBED_TRUE);
+    size_t l1 = build_frame(f1, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)t1, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t1), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
+    size_t l2 = build_frame(f2, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)t2, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t2), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
 
     push_bytes(0, f1, l1);
     WsV.conn = ws;
@@ -1234,7 +1236,7 @@ void test_ws_permessage_deflate_outbound()
     ws->pmd = EMBED_TRUE;
 
     const char *msg = "The quick brown fox. The quick brown fox. The quick brown fox.";
-    uint16_t mlen = (uint16_t)strlen(msg);
+    uint16_t mlen = (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX);
 
     tcp_capture_reset();
     WsV.conn = ws;
@@ -1262,7 +1264,7 @@ void test_ws_permessage_deflate_outbound()
 
     uint8_t comp[256];
     TEST_ASSERT_TRUE(plen + 4 <= sizeof(comp));
-    memcpy(comp, sent + hdr, plen);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (comp), .src = (sent + hdr), .bytes = (plen));
     comp[plen] = 0x00;
     comp[plen + 1] = 0x00;
     comp[plen + 2] = 0xff;
@@ -1416,7 +1418,7 @@ void test_ws_pmd_negotiated_uncompressed_frame_accepted()
     ws->pmd = EMBED_TRUE;
     const char *text = "plain";
     uint8_t frame[16];
-    size_t n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, (uint16_t)strlen(text), EMBED_TRUE);
+    size_t n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
     push_bytes(0, frame, n);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1648,15 +1650,16 @@ void test_ws_send_frame_header_write_failure()
     WsV.frag_size = 0;
     Ws.set_frag_size(protocore_ws_span());
     tcp_capture_reset();
-    mock_send_fail_after(0);
+    // The peer holds its ACKs back, and the stack has no room left: the header does not fit.
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 0u));
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_TEXT;
     WsV.frame.payload = (const uint8_t *)"hi";
     WsV.frame.len = 2;
     Ws.send_frame(protocore_ws_span());
     TEST_ASSERT_FALSE(WsV.ok);
-    mock_send_fail_after(-1);
     tcp_capture_disable();
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
 }
 
 void test_ws_send_frame_payload_write_failure()
@@ -1667,15 +1670,16 @@ void test_ws_send_frame_payload_write_failure()
     WsV.frag_size = 0;
     Ws.set_frag_size(protocore_ws_span());
     tcp_capture_reset();
-    mock_send_fail_after(1);
+    // The peer holds its ACKs back, and the stack has room for the 2-octet header alone: the payload does not fit.
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 2u));
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_TEXT;
     WsV.frame.payload = (const uint8_t *)"hi";
     WsV.frame.len = 2;
     Ws.send_frame(protocore_ws_span());
     TEST_ASSERT_FALSE(WsV.ok);
-    mock_send_fail_after(-1);
     tcp_capture_disable();
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
 }
 
 void test_ws_send_frame_zero_length_payload()
@@ -1746,15 +1750,17 @@ void test_ws_send_frame_fragmentation_mid_send_failure()
     Ws.set_frag_size(protocore_ws_span());
     const uint8_t msg[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     tcp_capture_reset();
-    mock_send_fail_after(2);
+    // The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets: the
+    // second fragment does not fit.
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 6u));
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_BINARY;
     WsV.frame.payload = msg;
     WsV.frame.len = sizeof(msg);
     Ws.send_frame(protocore_ws_span());
     TEST_ASSERT_FALSE(WsV.ok);
-    mock_send_fail_after(-1);
     tcp_capture_disable();
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
     WsV.frag_size = 0;
     Ws.set_frag_size(protocore_ws_span());
 }

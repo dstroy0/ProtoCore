@@ -9,15 +9,17 @@
  * (ISBN 978-1-64331-224-8) - the OMAC PackML state model and PackTags. The 17-state model, the numeric
  * StateCurrent values, the command set, and the transition graph below follow that document.
  *
- * PackML is the OMAC / ISA-88 state model that packaging and process machines expose so a line
- * controller (usually over OPC UA) can command and observe them uniformly. Two pieces:
+ * PackML is the OMAC / ISA-88 state model that packaging and process machines expose. Thus a line
+ * controller (usually over OPC UA) can command and observe them all in the same way. Two pieces:
  *
- *  - the **state machine**: 17 states (Stopped/Idle/Execute/Held/Suspended/Complete/Aborted plus the
- *    transient "acting" states Starting/Resetting/Holding/... that auto-advance when their action
- *    finishes) driven by the control commands (Reset/Start/Stop/Hold/Unhold/Suspend/Unsuspend/Abort/
- *    Clear). Stop and Abort are the near-universal transitions to the shutdown / fault branches.
- *  - the **PackTags**: the standard Command / Status / Admin tag groups the model surfaces - the current
- *    state + unit mode, the requested/actual machine speed, and the production counters.
+ *  - the **state machine**: 17 states, which the control commands drive
+ *    (Reset/Start/Stop/Hold/Unhold/Suspend/Unsuspend/Abort/Clear). The states are
+ *    `Stopped/Idle/Execute/Held/Suspended/Complete/Aborted`, plus the transient `Acting` states
+ *    (`Starting/Resetting/Holding/...`). An `Acting` state advances by itself when its action
+ *    finishes. Stop and Abort are the transitions to the shutdown / fault branches from almost
+ *    every state.
+ *  - the **PackTags**: the standard Command / Status / Admin tag groups of the model. They are the
+ *    current state + unit mode, the requested/actual machine speed, and the production counters.
  *
  * This is a pure, fixed-BSS service: no heap, no I/O. The state engine (protocore_packml_command /
  * protocore_packml_state_complete) is a pure transition table. The owned service (protocore_packml_svc_*) layers the
@@ -38,27 +40,29 @@ EMBED_BEGIN_DECLS
 
 /**
  * @brief PackML unit / machine state. The underlying value is the ISA-TR88.00.02 StateCurrent wire number
- *        (1..17), so casting to the byte a PackTags Status.StateCurrent carries is a no-op at the boundary.
+ *        (1..17). Thus casting to the byte a PackTags Status.StateCurrent carries is a no-op at the boundary.
  */
 EMBED_ENUM_BYTE(PackMlState,
-                PACK_ML_STATE_UNDEFINED = 0,     ///< not yet initialized
-                PACK_ML_STATE_CLEARING = 1,      ///< acting: clearing a fault (Aborted -> Stopped)
-                PACK_ML_STATE_STOPPED = 2,       ///< wait: powered, safe, not producing
-                PACK_ML_STATE_STARTING = 3,      ///< acting: Idle -> Execute
-                PACK_ML_STATE_IDLE = 4,          ///< wait: ready to start
-                PACK_ML_STATE_SUSPENDED = 5,     ///< wait: paused by an external condition (starved/blocked)
-                PACK_ML_STATE_EXECUTE = 6,       ///< wait/producing: the machine does its work
-                PACK_ML_STATE_STOPPING = 7,      ///< acting: -> Stopped
-                PACK_ML_STATE_ABORTING = 8,      ///< acting: -> Aborted (fault)
-                PACK_ML_STATE_ABORTED = 9,       ///< wait: faulted; needs Clear
-                PACK_ML_STATE_HOLDING = 10,      ///< acting: Execute -> Held
-                PACK_ML_STATE_HELD = 11,         ///< wait: production paused by the operator
-                PACK_ML_STATE_UNHOLDING = 12,    ///< acting: Held -> Execute
-                PACK_ML_STATE_SUSPENDING = 13,   ///< acting: Execute -> Suspended
-                PACK_ML_STATE_UNSUSPENDING = 14, ///< acting: Suspended -> Execute
-                PACK_ML_STATE_RESETTING = 15,    ///< acting: Stopped/Complete -> Idle
-                PACK_ML_STATE_COMPLETING = 16,   ///< acting: Execute (production done) -> Complete
-                PACK_ML_STATE_COMPLETE = 17      ///< wait: the production run finished
+                PACK_ML_STATE_UNDEFINED = 0, ///< Not yet initialized.
+                PACK_ML_STATE_CLEARING = 1,  ///< `Acting`: clears a fault (Aborted -> Stopped).
+                PACK_ML_STATE_STOPPED = 2,   ///< `Wait`: powered, safe, with no production.
+                PACK_ML_STATE_STARTING = 3,  ///< `Acting`: Idle -> Execute.
+                PACK_ML_STATE_IDLE = 4,      ///< `Wait`: ready to start.
+                PACK_ML_STATE_SUSPENDED = 5, ///< `Wait`: paused by an external condition (starved/blocked).
+
+                PACK_ML_STATE_EXECUTE = 6,  ///< `Wait`, with production: the machine does its work.
+                PACK_ML_STATE_STOPPING = 7, ///< `Acting`: -> Stopped.
+                PACK_ML_STATE_ABORTING = 8, ///< `Acting`: -> Aborted (fault).
+                PACK_ML_STATE_ABORTED = 9,  ///< `Wait`: faulted; needs Clear.
+                PACK_ML_STATE_HOLDING = 10, ///< `Acting`: Execute -> `Held`.
+                PACK_ML_STATE_HELD = 11,    ///< `Wait`: the operator paused production.
+
+                PACK_ML_STATE_UNHOLDING = 12,    ///< `Acting`: `Held` -> Execute.
+                PACK_ML_STATE_SUSPENDING = 13,   ///< `Acting`: Execute -> Suspended.
+                PACK_ML_STATE_UNSUSPENDING = 14, ///< `Acting`: Suspended -> Execute.
+                PACK_ML_STATE_RESETTING = 15,    ///< `Acting`: Stopped/Complete -> Idle.
+                PACK_ML_STATE_COMPLETING = 16,   ///< `Acting`: Execute (production done) -> Complete.
+                PACK_ML_STATE_COMPLETE = 17      ///< `Wait`: the production run finished.
 );
 
 /** @brief PackML control command (the Command.CntrlCmd tag). Value is the conventional CntrlCmd number. */
@@ -67,7 +71,7 @@ EMBED_ENUM_BYTE(PackMlCommand, PACK_ML_COMMAND_PROTOCORE_NONE = 0, PACK_ML_COMMA
                 PACK_ML_COMMAND_SUSPEND = 6, PACK_ML_COMMAND_UNSUSPEND = 7, PACK_ML_COMMAND_ABORT = 8,
                 PACK_ML_COMMAND_CLEAR = 9);
 
-/** @brief PackML unit mode (Command.UnitMode / Status.UnitModeCurrent). Producing is the full state model. */
+/** @brief PackML unit mode (Command.UnitMode / Status.UnitModeCurrent). `Producing` is the full state model. */
 EMBED_ENUM_BYTE(PackMlMode, PACK_ML_MODE_PRODUCING = 1, PACK_ML_MODE_MAINTENANCE = 2, PACK_ML_MODE_MANUAL = 3);
 
 // ---------------------------------------------------------------------------
@@ -75,25 +79,25 @@ EMBED_ENUM_BYTE(PackMlMode, PACK_ML_MODE_PRODUCING = 1, PACK_ML_MODE_MAINTENANCE
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Apply a control command to a state and return the resulting state.
+ * @brief Apply a control command to a state, and return the new state.
  *
- * Stop and Abort are the universal transitions (Abort from every state except the abort branch; Stop from
- * every state except the abort branch and the already-stopping/stopped/clearing states). Otherwise only the
- * command valid in @p s per the model transitions; an invalid command returns @p s unchanged.
+ * Stop and Abort are the universal transitions. Abort applies in every state except the abort branch. Stop applies in
+ * every state except the abort branch and the `Stopping`, Stopped and `Clearing` states. In each other case, only the
+ * valid command in @p s causes a transition of the model. An invalid command returns @p s unchanged.
  */
 PackMlState protocore_packml_command(PackMlState s, PackMlCommand c);
 
 /**
- * @brief Advance an "acting" (transient) state to its target once its action completes (the SC / State
- *        Complete transition, e.g. Starting -> Execute, Aborting -> Aborted). A "wait" state is returned
- *        unchanged - only acting states auto-advance.
+ * @brief Advance an `Acting` (transient) state to its target when its action completes. That is the SC / State Complete
+ *        transition, for example `Starting` -> Execute, `Aborting` -> Aborted. A `Wait` state comes back unchanged,
+ *        because only `Acting` states advance by themselves.
  */
 PackMlState protocore_packml_state_complete(PackMlState s);
 
-/** @brief The production cycle finished: Execute -> Completing. Any other state is returned unchanged. */
+/** @brief The production cycle finished: Execute -> `Completing`. Each other state comes back unchanged. */
 PackMlState protocore_packml_execute_complete(PackMlState s);
 
-/** @brief True if @p s is an acting (transient, auto-advancing) state rather than a wait (stable) state. */
+/** @brief True if @p s is an `Acting` state (transient, and advances by itself), and not a `Wait` (stable) state. */
 embed_bool protocore_packml_is_acting(PackMlState s);
 
 /** @brief True if @p c is a legal command in @p s (i.e. protocore_packml_command would change the state). */
@@ -131,8 +135,8 @@ void protocore_packml_svc_init(PackMlMode mode);
 embed_bool protocore_packml_svc_command(PackMlCommand c);
 
 /**
- * @brief Signal that the current acting state's action finished (the machine's State-Complete). Advances
- *        an acting state to its target; a no-op in a wait state.
+ * @brief Signal that the action of the current `Acting` state finished (the State-Complete of the machine). Advances an
+ *        `Acting` state to its target; does nothing in a `Wait` state.
  * @return the new state.
  */
 PackMlState protocore_packml_svc_state_complete(void);
@@ -144,10 +148,10 @@ PackMlState protocore_packml_svc_state_complete(void);
  */
 void protocore_packml_svc_count(embed_bool defective);
 
-/** @brief End the production run: Execute -> Completing (then State-Complete carries it to Complete). */
+/** @brief End the production run: Execute -> `Completing`, then State-Complete takes it to Complete. */
 embed_bool protocore_packml_svc_complete_run(void);
 
-/** @brief Request a unit-mode change. Allowed only in a stable, non-producing state (Stopped/Idle/Aborted). */
+/** @brief Request a unit-mode change. Permitted only in a stable state with no production (Stopped/Idle/Aborted). */
 embed_bool protocore_packml_svc_set_mode(PackMlMode mode);
 
 /** @brief Set the commanded machine speed (Command.MachSpeed); reflected as MachSpeedActual while in Execute. */
