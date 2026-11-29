@@ -18,8 +18,9 @@ EMBED_BEGIN_DECLS
  * A registry of minified CSS themes in flash (DROM), for serving/switching a theme at runtime.
  * Behind PROTOCORE_ENABLE_THEMES so a build that does not want it links nothing.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
- * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
+ * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
+ * a caller drives every namespace the same way.
  */
 
 /** @brief One embedded theme: its name and its minified CSS (NUL-terminated flash string). */
@@ -34,7 +35,7 @@ extern const protocore_theme_blob PROTOCORE_THEME_BLOBS[];
 
 extern const size_t PROTOCORE_THEME_BLOB_COUNT;
 
-/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
+/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
 typedef struct
 {
     const char *(*css)(uint8_t *, const char *);

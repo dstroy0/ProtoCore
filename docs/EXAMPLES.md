@@ -1,6 +1,6 @@
 # Examples
 
-The library ships 152 runnable examples under `examples/`. Each group is an OSI layer, and the
+The library ships 151 runnable examples under `examples/`. Each group is an OSI layer, and the
 examples have numbers in each group. **Each example has its own README.** It gives a
 walkthrough, the build flags of the example, the build and run steps, and the full source with
 comments for a new user. This page is only the index: click an example below.
@@ -39,7 +39,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 <div class="pc-examples">
 
 <details open>
-<summary>CORE · Foundation · 10 examples</summary>
+<summary>CORE · Foundation · 9 examples</summary>
 
 <p class="pc-desc">Start here: the lesson path (Basic -> Advanced -> Expert -> Sysadmin -> Configuration). Then the server architecture examples: the preempt task queue, the lanes and the interface forward:</p>
 
@@ -47,7 +47,6 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2Foundation_2Basic_2README "Basic"
 - @subpage md_examples_2Foundation_2Configuration_2README "Configuration"
 - @subpage md_examples_2Foundation_2Expert_2README "Expert"
-- @subpage md_examples_2Foundation_2IdemIpPing_2README "IdemIpPing"
 - @subpage md_examples_2Foundation_2InterfaceForward_2README "InterfaceForward"
 - @subpage md_examples_2Foundation_2IPv6_2README "IPv6"
 - @subpage md_examples_2Foundation_2PreemptLanes_2README "PreemptLanes"
