@@ -268,7 +268,7 @@ Most of the jump from a bare sketch to a running server comes from the WiFi/lwIP
 
 Measured on `esp32dev` (Arduino core). The **default server** (HTTP + WebSocket + SSE + multipart + static files + Basic auth) is **735 KB flash / 64.6 KB RAM** on a chip with 1,280 KB flash / 320 KB RAM. Each feature past that is optional and links only what you name.
 
-**[Build footprint of each feature →](docs/FOOTPRINTS.md)**: 79 features that add measurable flash. Isolated builds measure each one as a range, from the best case to the worst case. In the best case, its dependencies are already in the link. In the worst case, the budget includes them. The absolute total of each example is there too.
+**[Build footprint of each feature →](docs/FOOTPRINTS.md)**: 85 features that add measurable flash. Isolated builds measure each one as a range, from the best case to the worst case. In the best case, its dependencies are already in the link. In the worst case, the budget includes them. The absolute total of each example is there too.
 
 <!-- prettier-ignore-end -->
 

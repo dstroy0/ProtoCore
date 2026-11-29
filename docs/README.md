@@ -286,6 +286,28 @@ src/
 │   │   │   ├── binary_asset_blobs.c
 │   │   │   ├── binary_asset_blobs.h
 │   │   │   └── CMakeLists.txt
+│   │   ├── dns/
+│   │   │   ├── dial/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── dial.c
+│   │   │   │   └── dial.h
+│   │   │   ├── dns/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── dns.c
+│   │   │   │   └── dns.h
+│   │   │   ├── dns_resolver/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── dns_resolver.c
+│   │   │   │   └── dns_resolver.h
+│   │   │   ├── dns_server/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── dns_server.c
+│   │   │   │   └── dns_server.h
+│   │   │   ├── dns_wire/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── dns_wire.c
+│   │   │   │   └── dns_wire.h
+│   │   │   └── CMakeLists.txt
 │   │   ├── file_serving/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── file_serving.c
@@ -321,6 +343,16 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── ptp.c
 │   │   │   └── ptp.h
+│   │   ├── scp/
+│   │   │   ├── scp/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── scp.c
+│   │   │   │   └── scp.h
+│   │   │   ├── ssh_scp/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── ssh_scp.c
+│   │   │   │   └── ssh_scp.h
+│   │   │   └── CMakeLists.txt
 │   │   ├── sftp/
 │   │   │   ├── sftp/
 │   │   │   │   ├── CMakeLists.txt
@@ -353,6 +385,10 @@ src/
 │   │   │   │   ├── spnego.c
 │   │   │   │   └── spnego.h
 │   │   │   └── CMakeLists.txt
+│   │   ├── ssh_forward/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── ssh_forward.c
+│   │   │   └── ssh_forward.h
 │   │   ├── upload_service/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── upload_service.c
@@ -371,46 +407,20 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── datalink.c
 │   │   │   └── datalink.h
+│   │   ├── promisc/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── promisc.c
+│   │   │   └── promisc.h
 │   │   ├── roaming/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── roaming.c
 │   │   │   └── roaming.h
 │   │   └── CMakeLists.txt
 │   ├── network/
-│   │   ├── dns/
-│   │   │   ├── dns/
-│   │   │   │   ├── CMakeLists.txt
-│   │   │   │   ├── dns.c
-│   │   │   │   └── dns.h
-│   │   │   ├── dns_resolver/
-│   │   │   │   ├── CMakeLists.txt
-│   │   │   │   ├── dns_resolver.c
-│   │   │   │   └── dns_resolver.h
-│   │   │   ├── dns_server/
-│   │   │   │   ├── CMakeLists.txt
-│   │   │   │   ├── dns_server.c
-│   │   │   │   └── dns_server.h
-│   │   │   ├── dns_wire/
-│   │   │   │   ├── CMakeLists.txt
-│   │   │   │   ├── dns_wire.c
-│   │   │   │   └── dns_wire.h
-│   │   │   └── CMakeLists.txt
 │   │   ├── forward/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── forward.c
 │   │   │   └── forward.h
-│   │   ├── stack/
-│   │   │   ├── stack_net/
-│   │   │   │   ├── CMakeLists.txt
-│   │   │   │   ├── stack_net.c
-│   │   │   │   └── stack_net.h
-│   │   │   ├── stack_tcp/
-│   │   │   │   ├── CMakeLists.txt
-│   │   │   │   ├── stack_tcp.c
-│   │   │   │   └── stack_tcp.h
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── stack.c
-│   │   │   └── stack.h
 │   │   ├── CMakeLists.txt
 │   │   ├── network.c
 │   │   └── network.h
@@ -423,10 +433,6 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── radio_power.c
 │   │   │   └── radio_power.h
-│   │   ├── wifi_link/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── wifi_link.c
-│   │   │   └── wifi_link.h
 │   │   └── CMakeLists.txt
 │   ├── presentation/
 │   │   ├── codec/
@@ -542,14 +548,6 @@ src/
 │   │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   │   ├── quic_varint.c
 │   │   │   │   │   └── quic_varint.h
-│   │   │   │   ├── tls13_msg/
-│   │   │   │   │   ├── CMakeLists.txt
-│   │   │   │   │   ├── tls13_msg.c
-│   │   │   │   │   └── tls13_msg.h
-│   │   │   │   ├── tls13_rpk/
-│   │   │   │   │   ├── CMakeLists.txt
-│   │   │   │   │   ├── tls13_rpk.c
-│   │   │   │   │   └── tls13_rpk.h
 │   │   │   │   └── CMakeLists.txt
 │   │   │   ├── http_parser/
 │   │   │   │   ├── CMakeLists.txt
@@ -671,24 +669,6 @@ src/
 │   │   ├── presentation.c
 │   │   └── presentation.h
 │   ├── session/
-│   │   ├── scp/
-│   │   │   ├── scp/
-│   │   │   │   ├── CMakeLists.txt
-│   │   │   │   ├── scp.c
-│   │   │   │   └── scp.h
-│   │   │   ├── ssh_scp/
-│   │   │   │   ├── CMakeLists.txt
-│   │   │   │   ├── ssh_scp.c
-│   │   │   │   └── ssh_scp.h
-│   │   │   └── CMakeLists.txt
-│   │   ├── sse/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── sse.c
-│   │   │   └── sse.h
-│   │   ├── ws/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── ws.c
-│   │   │   └── ws.h
 │   │   ├── CMakeLists.txt
 │   │   ├── session.c
 │   │   └── session.h
@@ -704,6 +684,14 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── record.c
 │   │   │   └── record.h
+│   │   ├── tls13_msg/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── tls13_msg.c
+│   │   │   └── tls13_msg.h
+│   │   ├── tls13_rpk/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── tls13_rpk.c
+│   │   │   └── tls13_rpk.h
 │   │   ├── CMakeLists.txt
 │   │   ├── tls.c
 │   │   └── tls.h
@@ -772,6 +760,10 @@ src/
 │   └── protocore.c
 ├── server/
 │   ├── clock/
+│   │   ├── time_source/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── time_source.c
+│   │   │   └── time_source.h
 │   │   ├── clock.c
 │   │   ├── clock.h
 │   │   └── CMakeLists.txt
@@ -1550,10 +1542,6 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── nrf24.c
 │   │   │   └── nrf24.h
-│   │   ├── promisc/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── promisc.c
-│   │   │   └── promisc.h
 │   │   ├── radio_sniff/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── radio_sniff.c
@@ -1693,10 +1681,6 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── nmea2000.c
 │   │   │   └── nmea2000.h
-│   │   ├── time_source/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── time_source.c
-│   │   │   └── time_source.h
 │   │   ├── ubx/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── ubx.c
@@ -1733,6 +1717,8 @@ src/
 │   ├── can/
 │   │   ├── can.h
 │   │   └── CMakeLists.txt
+│   ├── console/
+│   │   └── console.h
 │   ├── crc/
 │   │   ├── CMakeLists.txt
 │   │   ├── crc.c
@@ -1752,7 +1738,8 @@ src/
 │   ├── ip/
 │   │   ├── CMakeLists.txt
 │   │   ├── ip.c
-│   │   └── ip.h
+│   │   ├── ip.h
+│   │   └── ip_form.h
 │   ├── log/
 │   │   ├── CMakeLists.txt
 │   │   ├── log.c
@@ -2148,7 +2135,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_HTTP_ROUTE` | `0` |  |
 | `PROTOCORE_ENABLE_HW_HEALTH` | `0` |  |
 | `PROTOCORE_ENABLE_ICCP` | `0` |  |
-| `PROTOCORE_ENABLE_IDEMIP` | `0` |  |
 | `PROTOCORE_ENABLE_IEC60870` | `0` |  |
 | `PROTOCORE_ENABLE_IFACE_BRIDGE` | `0` |  |
 | `PROTOCORE_ENABLE_IKEV2` | `0` |  |
@@ -2600,6 +2586,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SSH_FWD_CONNECT_MS` | `3000` | Blocking connect timeout (ms) when opening a forward target. |
 | `PROTOCORE_SSH_FWD_HOST_MAX` | `64` | Maximum forward target hostname length, with the null terminator. |
 | `PROTOCORE_SSH_FWD_MAX` | `2` | Maximum concurrent forwarded TCP connections (must be <= PROTOCORE_CLIENT_CONNS). |
+| `PROTOCORE_SSH_IDLE_MS` | `600000u` | Idle limit (ms) of each connection that an SSH port accepts, and of each port that an ssh -R forward opens. |
 | `PROTOCORE_SSH_PORT_FORWARD` | `0` | SSH TCP port forwarding (`direct-tcpip`, i.e. |
 | `PROTOCORE_SSH_PTY_TERM_MAX` | `24` | Max stored TERM value from a pty-req (RFC 4254 sec 6.2). |
 | `PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS` | `60000u` |  |
@@ -2610,19 +2597,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SSH_ZLIB_IN_PSRAM` | `0` | Place the per-connection SSH compression state in external PSRAM (ESP32). |
 | `PROTOCORE_SSH_ZLIB_MAX_IN` | `2048` | Largest uncompressed payload that the s2c compressor accepts in one call (bytes). |
 | `PROTOCORE_SSH_ZLIB_WINDOW` | `8192` | SSH s2c DEFLATE sliding-window size in bytes (max back-reference distance). |
-| `PROTOCORE_STACK_NET_ARP_RETRY_MS` | `1000u` | The milliseconds between two ARP requests of one active open. |
-| `PROTOCORE_STACK_NET_ARP_WAIT_MS` | `3000u` | The milliseconds that an active open waits for the ARP row of its next hop. |
-| `PROTOCORE_STACK_NET_LISTENERS` | `4u` | The TCP control blocks of the raw API that listen, apart from one for each entry. |
-| `PROTOCORE_STACK_NET_PBUFS` | `4u` | The packet buffers of the raw API, which carry received text to the transport. |
-| `PROTOCORE_STACK_NET_PBUF_BYTES` | `1460u` | The octets of each packet buffer of the raw API. |
-| `PROTOCORE_STACK_NET_RX_BYTES` | `2048u` | The octets of the receive ring of each entry, a power of two. |
-| `PROTOCORE_STACK_NET_SEGMENT_BYTES` | `1028u` | The octets of each transmit segment of an entry: the count in front, and the text of one write. |
-| `PROTOCORE_STACK_NET_TASK_CORE` | `0` | The core of that task. |
-| `PROTOCORE_STACK_NET_TASK_STACK` | `8192` | The stack octets of the task that runs the pass of the stack. |
-| `PROTOCORE_STACK_NET_UDP_PCBS` | `8u` | The UDP control blocks of the raw API, at most IDEMIP_UDP_PCBS. |
-| `PROTOCORE_STACK_TCP_EVENTS` | `32u` | The StackTcpEvent records that the event ring of the TCP of the stack holds, a power of two. |
-| `PROTOCORE_STACK_TCP_FIN_WAIT_2_MS` | `60000u` | The milliseconds that a TCB stays in FIN-WAIT-2 after its entry goes back. |
-| `PROTOCORE_STACK_TCP_SEGMENTS` | `4u` | The segments of the transmit ring of each TCP connection, a power of two. |
 | `PROTOCORE_STATSD_BORROW` | `512u` |  |
 | `PROTOCORE_STATSD_LINE_MAX` | `256` | Stack buffer for one StatsD line (bytes; caps metric name + value + tags). |
 | `PROTOCORE_STATSD_PORT` | `8125` | Default StatsD collector UDP port (StatsD/Graphite standard). |
@@ -2631,6 +2605,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SYSLOG_DEFAULT_PORT` | `514` | Default syslog collector UDP port (RFC 5426 well-known 514; overridable at runtime via Syslog.collector.port + Syslog.init and here for a non-standard collector). |
 | `PROTOCORE_SYSLOG_FIELD_MAX` | `32` | Maximum syslog HOSTNAME / APP-NAME field length (with the NUL). |
 | `PROTOCORE_SYSLOG_MSG_MAX` | `256` | Maximum formatted syslog datagram length in bytes (RFC 5424 line). |
+| `PROTOCORE_TCP_CLIENT_IN_PSRAM` | `0` | Place the span of the outbound TCP client pool in external PSRAM (ESP32). |
 | `PROTOCORE_TCP_NODELAY` | `1` | Disable Nagle's algorithm (set TCP_NODELAY) on every accepted connection. |
 | `PROTOCORE_TC_MAX_WINDOW_SAMPLES` | `4096` | Max samples a window may hold (pretrigger_samples + posttrigger_samples), static-allocated. |
 | `PROTOCORE_THEMES_INCLUDE_TRADEMARKED` | `1` | Include the trademark-named themes in the embedded set (default on / open-source). |
