@@ -6,10 +6,13 @@
 // framing - no TLS, no AEAD, no socket - so it links standalone. The crypto (AES-SIV-CMAC-256 + the TLS
 // exporter) sits on top and is not part of these hot ops. The device figure comes from the rig /bench op;
 // this host ns/op + MB/s is a relative baseline. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_NTS=1 test/performance_benching/services/nts/host.c
 //   src/network_drivers/application/nts/nts.c src/memoria_operor/memoria_operor.h.c
 //   src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bn && /tmp/bn
+// ```
 
 #define PROTOCORE_ENABLE_NTS 1
 #include "network_drivers/application/nts/nts.h"
@@ -17,7 +20,6 @@
 #include "host_bench.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t nts_work[16]; // the borrow an entry takes; Nts never reads it
 
@@ -34,8 +36,8 @@ int main(void)
 {
     uint8_t out[512];
 
-    // A realistic NTS-KE server response: next-protocol NTPv4, the AES-SIV-CMAC-256 AEAD, one 32-byte
-    // cookie, and the end-of-message record - the stream the client parses on every key establishment.
+    // A realistic NTS-KE server response: next-protocol NTPv4, the AES-SIV-CMAC-256 AEAD, one 32-byte cookie, and the
+    // end-of-message record. The client parses this stream on every key establishment.
     uint8_t resp[512];
     size_t rl = 0;
     const uint8_t next_proto[2] = {0x00, NTS_NEXT_PROTO_NTPV4};

@@ -53,20 +53,21 @@
 #endif
 #ifdef PROTOCORE_SSH_KEX_BENCH
 // The one owned KEX-bench context (see ssh_transport.h). Set by ssh_kex_generate / ssh_kexdh_handle; the
-// rig firmware prints it. Single active connection during a bench run, so a plain instance suffices.
+// rig firmware prints it. Single active connection during a bench run. Thus a plain instance suffices.
 SshKexBenchCtx protocore_ssh_kex_bench = {0, 0, 0};
 #endif
 
 SshSession ssh_sess[MAX_SSH_CONNS];
 // ---------------------------------------------------------------------------
-// Negotiable algorithms. The server supports two KEX methods and two host-key
-// types; cipher / MAC / compression are fixed. Negotiation is crypto-agnostic and
-// steers toward whichever suite ssh_kex_set_prefer_rsa() selects (default: RSA/DH,
-// hardware-accelerated on ESP32), while still advertising both suites so a client
-// that supports only one still connects.
+// Negotiable algorithms. The server supports two KEX methods and two host-key types. The cipher, the MAC and the
+// compression do not change.
+//
+// The negotiation does not depend on the crypto. It moves toward the suite that ssh_kex_set_prefer_rsa() selects
+// (default: RSA/DH, hardware-accelerated on ESP32). It still advertises both suites. Thus a client that supports only
+// one still connects.
 // ---------------------------------------------------------------------------
 
-// Arrays, not pointers: sizeof() over these is what the KEXINIT worst case below sums.
+// Arrays, and not pointers, because the KEXINIT worst case below sums sizeof() over these.
 static const char KEX_DH[] = "diffie-hellman-group14-sha256";
 static const char KEX_C25519[] = "curve25519-sha256";
 static const char KEX_C25519_LIBSSH[] = "curve25519-sha256@libssh.org"; // identical wire protocol
@@ -123,7 +124,7 @@ static const char ALG_COMP_ZLIB[] = "none";
     (SSH_ADV_MLKEM + SSH_ADV_SNTRUP + SSH_ADV(KEX_DH) + SSH_ADV(KEX_ECDH_NISTP256) + SSH_ADV(KEX_C25519) +             \
      SSH_ADV(KEX_C25519_LIBSSH) + sizeof(",ext-info-s"))
 
-// server_host_key_algorithms: all four, which is what a build holding every key type advertises.
+// server_host_key_algorithms: all four, for a build that holds all key types.
 #define SSH_HKLIST_MAX                                                                                                 \
     (SSH_ADV(HOSTKEY_RSA_SHA512) + SSH_ADV(HOSTKEY_RSA_SHA256) + SSH_ADV(HOSTKEY_ECDSA) + SSH_ADV(HOSTKEY_ED))
 
@@ -135,29 +136,28 @@ static const char ALG_COMP_ZLIB[] = "none";
 static_assert(PROTOCORE_SSH_KEXINIT_S_MAX >= SSH_KEXINIT_S_WORST,
               "PROTOCORE_SSH_KEXINIT_S_MAX must cover every name this build advertises: raise it in ssh_transport.h");
 
-// The two lists are joined in these before they reach the payload, so each holds its own worst case.
+// The code joins the two lists in these before they get to the payload. Thus each holds its own worst case.
 #define SSH_KEXLIST_BUF 192
 #define SSH_HKLIST_BUF 64
 static_assert(SSH_KEXLIST_BUF >= SSH_KEXLIST_MAX, "kexlist[] drops an advertised KEX name: raise SSH_KEXLIST_BUF");
 static_assert(SSH_HKLIST_BUF >= SSH_HKLIST_MAX, "hklist[] drops an advertised host-key name: raise SSH_HKLIST_BUF");
 
-// All SSH transport host-key/KEX state, owned by one instance (internal linkage): the runtime
-// KEX preference (true = prefer the hardware-accelerated RSA/DH suite) and the optional
-// ssh-ed25519 host key (the RSA host key is loaded via ssh_rsa). One named owner, cross-TU
-// unreachable.
+// All SSH transport host-key/KEX state, which one instance owns (internal linkage). It has the runtime KEX preference
+// (true = prefer the hardware-accelerated RSA/DH suite). It has the optional ssh-ed25519 host key, and ssh_rsa loads
+// the RSA host key. One named owner, which other translation units cannot get to.
 struct SshTransportStorage
 {
     uint8_t ed_seed[32];                               ///< ssh-ed25519 host signing seed.
     uint8_t ed_pub[32];                                ///< its raw public key.
-    embed_bool ed_have;                                ///< that key is loaded.
+    embed_bool ed_have;                                ///< that key is in use.
     uint8_t ecdsa_priv[PROTOCORE_ECDSA_P256_PRIV_LEN]; ///< P-256 host private scalar d.
     uint8_t ecdsa_pub[PROTOCORE_ECDSA_P256_PUB_LEN];   ///< P-256 host public point (0x04||X||Y).
-    embed_bool ecdsa_have;                             ///< that key is loaded.
+    embed_bool ecdsa_have;                             ///< that key is in use.
     embed_bool prefer_rsa; ///< the runtime KEX preference: prefer the accelerated RSA/DH suite.
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_TRANSPORT_OFF_CTX 0u
 static_assert(SSH_TRANSPORT_OFF_CTX + sizeof(struct SshTransportStorage) <= PROTOCORE_SSH_TRANSPORT_BORROW,
@@ -180,12 +180,17 @@ typedef struct
 } SshTransportOwnCtx;
 static SshTransportOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_transport_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_TRANSPORT_BORROW));
+LocusCarcerum(ssh_transport_span_site, MMGR_MAXIMUM_SECURITY(ssh_transport_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ssh_transport_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_SSH_TRANSPORT_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&ssh_transport_span_site.ssh_transport_span_cells,
+                                                              PROTOCORE_SSH_TRANSPORT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         SSH_TRANSPORT_CTX(s_own.span)->prefer_rsa = EMBED_TRUE;
     }
@@ -203,7 +208,7 @@ embed_bool ssh_kex_prefer_rsa(void)
 
 void protocore_ssh_hostkey_ed25519_set(const uint8_t seed[32])
 {
-    // The public key derives through SHA-512, out of slot 0's bytes.
+    // The public key derives through SHA-512, out of the bytes of connection 0.
     if (!ssh_pkt_slot_storage(&ssh_pkt[0]))
     {
         return;
@@ -246,7 +251,7 @@ static embed_bool hostkey_rsa_available(void)
 // server-sig-algs (RFC 8308) uses the same host-key ordering. Written into a caller buffer.
 static void build_kex_list(char *out, size_t cap, embed_bool as_client)
 {
-    // The indicator is the list's last name, so it carries the separator that precedes it.
+    // The indicator is the list's last name. Thus it carries the separator that precedes it.
     char ext_info[SSH_EXT_INFO_INDICATOR_MAX];
     ext_info[0] = ',';
     const char *extension_text = Extension.info_indicator(protocore_ssh_transport_span(), as_client);
@@ -256,10 +261,10 @@ static void build_kex_list(char *out, size_t cap, embed_bool as_client)
     const char *dh = KEX_DH;
     const char *ec = KEX_ECDH_NISTP256; // NIST P-256 ECDH (RFC 5656)
     size_t n = 0;
-    // Post-quantum hybrids advertised first: a PQC-capable peer (OpenSSH 9.9+, which also lists them
-    // first) negotiates one over classical X25519, closing the harvest-now-decrypt-later gap. Each
-    // is gated independently so a footprint-bound build can offer ML-KEM only (kexlist[192] holds
-    // the full both-hybrid list with margin, so the appends never truncate).
+    // Post-quantum hybrids advertised first: a PQC-capable peer (OpenSSH 9.9+, which also lists them first) negotiates
+    // one over classical X25519, closing the harvest-now-decrypt-later gap. Each has its own gate. Thus a build with a
+    // small footprint can offer only ML-KEM. The buffer kexlist[192] holds the full list of both hybrids, with margin,
+    // and thus the appends never truncate.
 #if PROTOCORE_ENABLE_PQC_KEX
     char *const sb_mlkem_out = out + n;
     const size_t sb_mlkem_cap = cap - n;
@@ -299,8 +304,6 @@ static void build_kex_list(char *out, size_t cap, embed_bool as_client)
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb157_out, .cap = sb157_cap, .at = sb157, .text = ",");
         sb157 =
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb157_out, .cap = sb157_cap, .at = sb157, .text = c2);
-        sb157 = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = sb157_out, .cap = sb157_cap, .at = sb157,
-                           .text = ",", .text_len = sizeof(",") - 1u);
         sb157 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb157_out, .cap = sb157_cap, .at = sb157,
                            .text = ext_info);
         if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb157_out, .cap = sb157_cap, .at = sb157) == 0)
@@ -327,8 +330,6 @@ static void build_kex_list(char *out, size_t cap, embed_bool as_client)
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb159_out, .cap = sb159_cap, .at = sb159, .text = ",");
         sb159 =
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb159_out, .cap = sb159_cap, .at = sb159, .text = dh);
-        sb159 = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = sb159_out, .cap = sb159_cap, .at = sb159,
-                           .text = ",", .text_len = sizeof(",") - 1u);
         sb159 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb159_out, .cap = sb159_cap, .at = sb159,
                            .text = ext_info);
         if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb159_out, .cap = sb159_cap, .at = sb159) == 0)
@@ -339,9 +340,8 @@ static void build_kex_list(char *out, size_t cap, embed_bool as_client)
 }
 static void build_hostkey_list(char *out, size_t cap, embed_bool as_client)
 {
-    // Both rsa-sha2-512 and rsa-sha2-256 are backed by the one "ssh-rsa" host key
-    // (RFC 8332): advertise 512 before 256 (OpenSSH's order). A server lists the keys it holds,
-    // a client every algorithm verify_host_sig accepts.
+    // The one "ssh-rsa" host key is behind both rsa-sha2-512 and rsa-sha2-256 (RFC 8332). Advertise 512 before 256, in
+    // the order of OpenSSH. A server lists the keys it holds, a client every algorithm verify_host_sig accepts.
     embed_bool rsa = hostkey_rsa_available();
     embed_bool ed = protocore_ssh_hostkey_ed25519_available();
     embed_bool ec = protocore_ssh_hostkey_ecdsa_available();
@@ -394,8 +394,8 @@ static void build_hostkey_list(char *out, size_t cap, embed_bool as_client)
     }
 }
 
-// RFC 4253 sec 7.1: "The first algorithm in each name-list MUST be the preferred (guessed)
-// algorithm." Its length, which is the whole list when there is no comma.
+// RFC 4253 sec 7.1: "The first algorithm in each name-list MUST be the preferred (guessed) algorithm." Its length. With
+// no comma, that is the length of the whole list.
 static uint32_t namelist_first_len(const uint8_t *list, uint32_t len)
 {
     uint32_t k = 0;
@@ -417,10 +417,10 @@ static embed_bool first_name_is(const uint8_t *peer, uint32_t peer_len, const ch
     return peer_len == ol && EMBED_CALL(memor.cmp, MemoriaCfg, .src = peer, .other = ours, .bytes = ol) == 0;
 }
 
-// RFC 4253 sec 7.1: "If both sides make the same guess, that algorithm MUST be used." Each side's
-// guess is the first name in its kex_algorithms and its server_host_key_algorithms, so the guesses
-// agree only when the peer's two first names are the two this end lists first. Built from the same
-// two builders that write our KEXINIT, so the preference order has one owner.
+// RFC 4253 sec 7.1 requires the use of the algorithm when both sides make the same guess. The guess of each side is the
+// first name in its kex_algorithms and its server_host_key_algorithms. Thus the guesses agree only when the peer's two
+// first names are the two this end lists first. Built from the same two builders that write our KEXINIT. Thus the
+// preference order has one owner.
 static embed_bool same_guess(const uint8_t *peer_kex, uint32_t peer_kex_len, const uint8_t *peer_hk,
                              uint32_t peer_hk_len, embed_bool as_client)
 {
@@ -459,11 +459,9 @@ embed_bool namelist_contains(const uint8_t *list, uint32_t len, const char *want
     return EMBED_FALSE;
 }
 
-// One negotiation candidate: an algorithm name, the tag we store if it is chosen, and
-// whether we can actually perform it (e.g. we hold the matching host key).
-// A negotiation candidate: the wire name, the algorithm it selects, and whether we can perform it.
-// One type serves every family (kex / hostkey / cipher / mac / compression): each family is an enum,
-// an enum constant is an int, and the selected value lands in a uint8_t session field either way.
+// A negotiation candidate: the wire name, the algorithm that it selects, and if this end can do it. For example, this
+// end must hold the matching host key. One type serves every family (kex / hostkey / cipher / mac / compression). Each
+// family is an enum, an enum constant is an int, and the selected value goes into a uint8_t session field in all cases.
 typedef struct
 {
     const char *name;
@@ -486,14 +484,17 @@ static int cand_match(const uint8_t *tok, uint32_t tlen, const AlgCand *cands, i
     return -1;
 }
 
-// RFC 4253 §7.1: the chosen algorithm is the first name on the CLIENT's name-list that the server also
-// supports - CLIENT preference, not ours. Two peers whose preference orders differ must still converge, so
-// the rule is fixed to the client's order. Iterate the client's comma-separated list in order; for each
-// name take the first available server candidate that matches. (Steering to our preferred algorithm is
-// done by the order WE advertise in KEXINIT, which a client that has no strong preference will follow.)
-// Returns the position of the winning entry in the client's list, or -1 when nothing matched. The
-// position is what RFC 4253 sec 7.1 calls the guess: a client guesses with its first-listed algorithm,
-// so a win at 0 means it guessed right.
+// RFC 4253 §7.1: the chosen algorithm is the first name on the name-list of the CLIENT that the server also supports.
+// The preference of the CLIENT decides, and not that of this end. Two peers with different preference orders must still
+// converge. Thus the rule follows the order of the client.
+//
+// Go through the comma-separated list of the client in order. For each name, take the first available server candidate
+// that matches. The order that THIS END advertises in KEXINIT moves a client with no strong preference to the preferred
+// algorithm.
+//
+// Returns the position of the selected entry in the list of the client, or -1 when nothing matched. RFC 4253 sec 7.1
+// calls the position the guess. A client guesses with its first algorithm. Thus a match at 0 means that it guessed
+// correctly.
 static int negotiate_alg(const uint8_t *peer_list, uint32_t nlen, const AlgCand *cands, int n, int *out,
                          embed_bool as_client)
 {
@@ -562,7 +563,7 @@ void ssh_transport_init(uint8_t i)
     s->ecdh_pk = base + SSH_OFF_ECDH_PK;
     PhaseMachineV.reset_args.i = i;
     PhaseMachine.reset(protocore_ssh_transport_span());
-    s->kex_active = EMBED_TRUE; // the first exchange is running from the moment the slot opens
+    s->kex_active = EMBED_TRUE; // the first exchange runs from the time that the connection opens
 
     // Both key epochs, one stride apart; epoch_in / epoch_out select which one a site reads.
     for (uint8_t e = 0; e < 2u; e++)
@@ -681,7 +682,7 @@ void protocore_ssh_transport_recv_ident(const uint8_t *work)
     while (k < len)
     {
         uint8_t c = data[k++];
-        // RFC 4253 sec 4.2: "The null character MUST NOT be sent."
+        // RFC 4253 sec 4.2 forbids the null character in the identification string.
         if (c == '\0')
         {
             SshTransportV.i32 = -1;
@@ -689,7 +690,7 @@ void protocore_ssh_transport_recv_ident(const uint8_t *work)
         }
         if (c == '\n')
         {
-            // End of a line. Strip a trailing CR if present.
+            // End of a line. Strip a CR at its end, if there is one.
             uint16_t n = s->ident_len;
             if (n > 0 && s->ident_buf[n - 1] == '\r')
             {
@@ -714,7 +715,7 @@ void protocore_ssh_transport_recv_ident(const uint8_t *work)
                 return;
             }
             // RFC 4253 sec 4.2 lets the server send other lines before its identification string
-            // and requires the client to process them, so only the client skips a non-SSH line.
+            // and requires the client to process them. Thus only the client skips a non-SSH line.
             if (!ssh_pkt[i].is_client)
             {
                 SshTransportV.i32 = -1;
@@ -766,21 +767,28 @@ void protocore_ssh_transport_kexinit_build(const uint8_t *work)
     EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = (const uint8_t *)cookie, .bytes = sizeof(cookie));
 
     char kexlist[SSH_KEXLIST_BUF];
-    // All four host-key algs = "ssh-ed25519,ecdsa-sha2-nistp256,rsa-sha2-512,rsa-sha2-256" is 57
-    // chars + NUL; a smaller buffer silently drops rsa-sha2-256 when all three key types are loaded.
+    // All four host-key algs = "ssh-ed25519,ecdsa-sha2-nistp256,rsa-sha2-512,rsa-sha2-256" is 57 chars + NUL. A smaller
+    // buffer drops rsa-sha2-256 with no message, when all three key types are in use.
     char hklist[SSH_HKLIST_BUF];
     build_kex_list(kexlist, sizeof(kexlist), as_client);
     build_hostkey_list(hklist, sizeof(hklist), as_client);
-    protocore_ssh_wr_cstr(&w, kexlist);         // kex_algorithms (preference-ordered, + ext-info-s)
-    protocore_ssh_wr_cstr(&w, hklist);          // server_host_key_algorithms (only keys we hold)
-    protocore_ssh_wr_cstr(&w, ALG_CIPHER_LIST); // encryption c2s (chacha20-poly1305 preferred, aes256-ctr fallback)
-    protocore_ssh_wr_cstr(&w, ALG_CIPHER_LIST); // encryption s2c
-    protocore_ssh_wr_cstr(&w, ALG_MAC_LIST);    // mac c2s (used only with aes256-ctr; ignored for the AEAD cipher)
-    protocore_ssh_wr_cstr(&w, ALG_MAC_LIST);    // mac s2c
-    protocore_ssh_wr_cstr(&w, ALG_COMP_ZLIB);   // compression c2s (zlib@openssh.com / zlib when built in, else none)
-    protocore_ssh_wr_cstr(&w, ALG_COMP_ZLIB);   // compression s2c (zlib@openssh.com / zlib when built in, else none)
-    protocore_ssh_wr_cstr(&w, "");              // languages c2s
-    protocore_ssh_wr_cstr(&w, "");              // languages s2c
+    // The ten name-lists of RFC 4253 sec 7.1, in order:
+    // - `kex_algorithms`, in preference order, + ext-info-s.
+    // - `server_host_key_algorithms`, only for the keys that this end holds.
+    // - Encryption c2s and s2c: chacha20-poly1305 first, aes256-ctr as fallback.
+    // - MAC c2s and s2c: only for aes256-ctr, and the AEAD cipher ignores it.
+    // - Compression c2s and s2c: zlib@openssh.com / zlib in a zlib build, or none.
+    // - Languages c2s and s2c: empty.
+    protocore_ssh_wr_cstr(&w, kexlist);
+    protocore_ssh_wr_cstr(&w, hklist);
+    protocore_ssh_wr_cstr(&w, ALG_CIPHER_LIST);
+    protocore_ssh_wr_cstr(&w, ALG_CIPHER_LIST);
+    protocore_ssh_wr_cstr(&w, ALG_MAC_LIST);
+    protocore_ssh_wr_cstr(&w, ALG_MAC_LIST);
+    protocore_ssh_wr_cstr(&w, ALG_COMP_ZLIB);
+    protocore_ssh_wr_cstr(&w, ALG_COMP_ZLIB);
+    protocore_ssh_wr_cstr(&w, "");
+    protocore_ssh_wr_cstr(&w, "");
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = 0);                 // first_kex_packet_follows = false
     EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = 0, .bytes = 4); // reserved
 
@@ -813,11 +821,11 @@ void protocore_ssh_transport_kexinit_build(const uint8_t *work)
     return;
 }
 
-// A KEXINIT name-list is an RFC 4251 sec 5 string holding comma-separated names, so reading one is
+// A KEXINIT name-list is an RFC 4251 sec 5 string holding comma-separated names. Thus reading one is
 // protocore_ssh_read_string_at(). What makes it a name-list is what negotiate_alg()/namelist_contains() do with it.
 
-// Negotiate the key-exchange method from the client's kex_algorithms name-list, in our preference order
-// (PQC hybrid first when enabled; RSA group first when prefer_rsa). false = no mutual method.
+// Negotiate the key-exchange method from the kex_algorithms name-list of the client, in the preference order of this
+// end. The PQC hybrid is first when it is on, and the RSA group is first with prefer_rsa. false = no mutual method.
 static int negotiate_kex(const uint8_t *list, uint32_t nlen, SshKexAlg *out, embed_bool as_client)
 {
     AlgCand kc[6];
@@ -853,8 +861,8 @@ static int negotiate_kex(const uint8_t *list, uint32_t nlen, SshKexAlg *out, emb
     return idx;
 }
 
-// Negotiate the host-key algorithm, restricted to keys we actually hold. rsa-sha2-512/256 share the one
-// RSA key (RFC 8332), ecdsa-sha2-nistp256 is a distinct P-256 key. false = no mutual algorithm.
+// Negotiate the host-key algorithm, only for keys that this end holds. The names rsa-sha2-512/256 share the one RSA key
+// (RFC 8332), and ecdsa-sha2-nistp256 is a distinct P-256 key. false = no mutual algorithm.
 static int negotiate_hostkey(const uint8_t *list, uint32_t nlen, SshHostkeyAlg *out, embed_bool as_client)
 {
     embed_bool rsa = hostkey_rsa_available();
@@ -911,9 +919,9 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
         return;
     }
 
-    // RFC 4253 sec 9: an exchange starts only when one is not already running. Between our KEXINIT
-    // and NEWKEYS one is, and before the identification strings none can, so a KEXINIT arriving in
-    // those phases is refused instead of discarding the state in flight.
+    // RFC 4253 sec 9: an exchange starts only when one is not already running. Between our KEXINIT and NEWKEYS one is,
+    // and before the identification strings none can. Thus this end refuses a KEXINIT that arrives in those phases, and
+    // keeps the state in flight.
     PhaseMachineV.admits_kexinit_args.i = i;
     PhaseMachine.admits_kexinit(work);
     if (!PhaseMachineV.ok)
@@ -953,9 +961,8 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
         SshTransportV.i32 = -1;
         return;
     }
-    // RFC 8308 sec 2.2: "If a server receives an 'ext-info-c', or a client receives an
-    // 'ext-info-s', it MAY send an SSH_MSG_EXT_INFO message." The indicator is the peer's role's,
-    // which is the opposite of this end's.
+    // RFC 8308 sec 2.2 lets a server send SSH_MSG_EXT_INFO after an 'ext-info-c', and a client after an 'ext-info-s'.
+    // The indicator is that of the role of the peer. That role is the opposite of the role of this end.
     const char *extension_text = Extension.info_indicator(work, !as_client);
     s->ext_info_enabled = namelist_contains(list, nlen, extension_text);
     // sec 7.1: "The first algorithm in each name-list MUST be the preferred (guessed) algorithm."
@@ -1016,7 +1023,7 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
                            {"hmac-sha2-512-etm@openssh.com", SSH_MAC_HMAC_SHA512_ETM, EMBED_TRUE},
                            {ALG_MAC, SSH_MAC_HMAC_SHA256, EMBED_TRUE},
                            {"hmac-sha2-512", SSH_MAC_HMAC_SHA512, EMBED_TRUE}};
-    // A MAC is negotiated only for the direction that runs aes256-ctr; both AEAD ciphers carry their own.
+    // The negotiation selects a MAC only for the direction that runs aes256-ctr. Both AEAD ciphers carry their own.
     embed_bool need_mac_c2s = (s->cipher_alg_c2s == SSH_CIPHER_AES256CTR);
     embed_bool need_mac_s2c = (s->cipher_alg_s2c == SSH_CIPHER_AES256CTR);
     int m_c2s = SSH_MAC_HMAC_SHA256;
@@ -1081,7 +1088,7 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
 #endif
 
     // Two language name-lists (RFC 4253 sec 7.1, ignored), then the guess flag and the reserved uint32.
-    // Each read advances off, so these are the first list and then the second.
+    // Each read advances off. Thus these are the first list and then the second.
     if (!protocore_ssh_read_string_at(payload, len, &off, &list, &nlen))
     {
         SshTransportV.i32 = -1;
@@ -1097,10 +1104,10 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
         SshTransportV.i32 = -1;
         return;
     }
-    // "If both sides make the same guess, that algorithm MUST be used", and "If the other party's
-    // guess was wrong, and this field was TRUE, the next packet MUST be silently ignored." The guess
-    // is each side's first-listed kex and host-key algorithm, so it held only when the peer's first
-    // names are also this end's first names - not merely when negotiation settled on the peer's.
+    // RFC 4253 sec 7.1 requires the use of the algorithm when both sides make the same guess. When the guess of the
+    // other party is wrong, and this field is TRUE, the receiver must ignore the next packet. The guess is the first
+    // kex and host-key algorithm of each side. Thus the guess is correct only when the first names of the peer are also
+    // the first names of this end. A negotiation that selects the names of the peer is not sufficient.
     const embed_bool guessed = payload[off] != 0;
     s->drop_guessed_kex_pkt =
         guessed && !same_guess(peer_kex_first, peer_kex_first_len, peer_hk_first, peer_hk_first_len, as_client);
@@ -1117,7 +1124,7 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
 // SshKexHash), no large buffer.
 // ---------------------------------------------------------------------------
 
-// The exchange hash runs in the slot's crypto_work, which spans PROTOCORE_CRYPTO_BORROW_MAX.
+// The exchange hash runs in the crypto_work of the connection, which spans PROTOCORE_CRYPTO_BORROW_MAX.
 static_assert(PROTOCORE_SSH_KEXHASH_BORROW <= PROTOCORE_CRYPTO_BORROW_MAX,
               "the slot's crypto_work is short of one exchange-hash digest - raise "
               "PROTOCORE_CRYPTO_BORROW_MAX in protocore_config.h");
@@ -1144,8 +1151,8 @@ static void hash_string(uint8_t *work, const uint8_t *data, size_t len)
     hash_bytes(work, data, len);
 }
 
-// Hash an SSH mpint from a fixed-width big-endian integer: strip leading zero
-// bytes, prepend a 0x00 if the top bit is set (to keep it positive).
+// Hash an SSH mpint from a fixed-width big-endian integer. Strip the leading zero bytes. Add a 0x00 in front of a value
+// whose top bit is 1, to keep it positive.
 static void hash_mpint(uint8_t *work, const uint8_t *be, size_t len)
 {
     size_t off = 0;
@@ -1179,14 +1186,14 @@ embed_bool ssh_kex_is_sha512(SshKexAlg a)
     return a == SSH_KEX_SNTRUP761_X25519;
 }
 
-// Method-neutral exchange hash. The client/server public values are hashed as SSH
-// strings for an ECDH KEX (Q_C, Q_S; RFC 8731) or the PQ/T hybrid (C_INIT, S_REPLY), or as mpints
-// for a finite-field DH KEX (e, f; RFC 4253 §8). K is an mpint for the classical methods but a plain
-// string for the hybrid (its K is a fixed-length HASH output, RFC 4251 §5 / draft-ietf-sshm). cpub/
-// spub are big-endian, right-aligned in their buffers, so hash_mpint / hash_string produce the
-// canonical minimal encoding.
-// @p out holds SSH_KEXHASH_MAX_LEN; the exchange-hash length (32 or 64) is written to @p out_len and
-// selected by @p is512 (the negotiated KEX's hash). Returns 0, or -1 on a bad slot.
+// Method-neutral exchange hash. The hash takes the client/server public values as SSH strings for an ECDH KEX (Q_C,
+// Q_S; RFC 8731) or the PQ/T hybrid (C_INIT, S_REPLY). It takes them as mpints for a finite-field DH KEX (e, f; RFC
+// 4253 §8). K is an mpint for the classical methods. For the hybrid, K is a plain string, because it is a fixed-length
+// HASH output (RFC 4251 §5 / draft-ietf-sshm).
+//
+// cpub/ spub are big-endian, right-aligned in their buffers. Thus hash_mpint / hash_string give the canonical minimal
+// encoding. @p out holds SSH_KEXHASH_MAX_LEN. The call writes the exchange-hash length (32 or 64) to @p out_len, and @p
+// is512 (the hash of the negotiated KEX) selects it. Returns 0, or -1 on a bad connection index.
 void protocore_ssh_transport_exchange_hash(const uint8_t *work)
 {
     (void)work;
@@ -1309,7 +1316,10 @@ static embed_bool parse_ed25519_pubkey(const uint8_t *blob, uint32_t blen, uint8
 }
 
 // Parse an "ecdsa-sha2-nistp256" public-key blob (RFC 5656 §3.1):
+//
+// ```
 //   string("ecdsa-sha2-nistp256") string("nistp256") string(Q = 0x04||X||Y, 65 bytes).
+// ```
 static embed_bool parse_ecdsa_pubkey(const uint8_t *blob, uint32_t blen, uint8_t *pub)
 {
     size_t off = 0;
@@ -1385,8 +1395,8 @@ embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, size_t ks_len, const
         return EMBED_FALSE;
     }
 
-    // The key material is staged in the arena rather than on the worker stack: this runs at the
-    // deepest point of the handshake, under the curve and bignum paths.
+    // The key material goes in the arena, and not on the worker stack. This runs at the deepest point of the handshake,
+    // under the curve and bignum paths.
     mmgr_span n_be = EMBED_CALL(spat.from, SpatiumCfg,
                                 .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_RSA_KEY_BYTES,
                                                                                                protocore_plain_owner()),
@@ -1426,7 +1436,7 @@ embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, size_t ks_len, const
         break;
     case SSH_HOSTKEY_RSA_SHA256:
     case SSH_HOSTKEY_RSA_SHA512: {
-        // RFC 8332: the signature hash comes from the negotiated algorithm name, not the key blob.
+        // RFC 8332: the signature hash comes from the negotiated algorithm name, and not from the key blob.
         protocore_rsa_hash rh = PROTOCORE_RSA_HASH_SHA256;
         if (ssh_sess[i].hostkey_alg == SSH_HOSTKEY_RSA_SHA512)
         {
@@ -1527,9 +1537,12 @@ static int parse_ecdh_init_p256(const uint8_t *payload, size_t len, uint8_t qc[P
 }
 
 // Encode the server host-key blob K_S for the negotiated host-key algorithm.
+//
+// ```
 //   rsa-sha2-256/512     → "ssh-rsa" blob (ssh_rsa_encode_pubkey)
 //   ssh-ed25519          → string("ssh-ed25519") || string(pub32)          (RFC 8709 §4)
 //   ecdsa-sha2-nistp256  → string(name) || string("nistp256") || string(Q) (RFC 5656 §3.1)
+// ```
 static int encode_hostkey(uint8_t i, uint8_t *ks, size_t *ks_len, size_t cap)
 {
     if (ssh_sess[i].hostkey_alg == SSH_HOSTKEY_ED25519)
@@ -1618,8 +1631,8 @@ static int sign_hash(uint8_t i, const uint8_t *H, size_t h_len, uint8_t *sig, si
     {
         return -1;
     }
-    // Staged inside the guard: as the right operand of `||` the signature must not be computed when
-    // the caller's buffer is already too small for it.
+    // Staged inside the guard. As the right operand of `||`, the signature does not run when the buffer of the caller
+    // is already too small for it.
     if (sig_cap < PROTOCORE_RSA_SIG_BYTES)
     {
         return -1;
@@ -1644,7 +1657,10 @@ static int sign_hash(uint8_t i, const uint8_t *H, size_t h_len, uint8_t *sig, si
 }
 
 // Assemble SSH_MSG_KEXDH_REPLY (== KEX_ECDH_REPLY / KEX_HYBRID_REPLY, msg 31):
+//
+// ```
 //   byte(31) || string(K_S) || (mpint f | string Q_S | string S_REPLY) || string( string(sig_name) || string(sig) )
+// ```
 static int build_kex_reply(uint8_t i, const uint8_t *ks, size_t ks_len, const uint8_t *spub, size_t spub_len,
                            const char *sig_name, const uint8_t *sig, size_t sig_len, uint8_t *out, size_t *out_len,
                            size_t cap)
@@ -1708,9 +1724,9 @@ void protocore_ssh_transport_kex_generate(const uint8_t *work)
     }
     if (a == SSH_KEX_ECDH_NISTP256)
     {
-        // P-256 ECDH ephemeral: a random scalar d in [1, n) stored in ecdh_sk. The 65-byte public
-        // point Q_S = d*G is re-derived in ssh_kexdh_handle (avoids a curve-specific session field).
-        // Re-draw on the negligible chance a raw 32-byte value is 0 or >= n (an invalid P-256 scalar).
+        // P-256 ECDH ephemeral: a random scalar d in [1, n) stored in ecdh_sk. The call ssh_kexdh_handle derives the
+        // 65-byte public point Q_S = d*G again, and thus the session needs no curve-specific field. Re-draw on the
+        // negligible chance a raw 32-byte value is 0 or >= n (an invalid P-256 scalar).
         uint8_t qtmp[PROTOCORE_ECDSA_P256_PUB_LEN];
         for (int t = 0; t < 8; t++)
         { // hands back an invalid P-256 scalar, which no host build can provoke
@@ -1721,7 +1737,7 @@ void protocore_ssh_transport_kex_generate(const uint8_t *work)
             if (ecdsa_ok)
             {
                 SshTransportV.i32 = 0;
-                return; // valid scalar with overwhelming probability
+                return; // valid scalar with a very high probability
             }
         }
         SshTransportV.i32 = -1;
@@ -1731,10 +1747,10 @@ void protocore_ssh_transport_kex_generate(const uint8_t *work)
 }
 
 #if PROTOCORE_ENABLE_PQC_KEX
-// mlkem768x25519-sha256 (draft-ietf-sshm-mlkem-hybrid-kex): from the client's SSH_MSG_KEX_HYBRID_INIT
-// (byte 30 || string C_INIT, C_INIT = ek(1184) || Q_C(32)), ML-KEM-Encaps to the peer's key and X25519
-// against Q_C, then combine K = SHA256(K_PQ || K_CL). Writes S_REPLY = ciphertext(1088) || Q_S(32) and
-// the 32-byte shared secret. Returns 0, or -1 on a malformed C_INIT, bad ML-KEM key, or low-order point.
+// mlkem768x25519-sha256 (draft-ietf-sshm-mlkem-hybrid-kex). It takes the SSH_MSG_KEX_HYBRID_INIT of the client: byte
+// 30 || string C_INIT, with C_INIT = ek(1184) || Q_C(32). It runs ML-KEM-Encaps to the key of the peer, and X25519
+// against Q_C. It then combines K = SHA256(K_PQ || K_CL). Writes S_REPLY = ciphertext(1088) || Q_S(32) and the 32-byte
+// shared secret. Returns 0, or -1 on a malformed C_INIT, bad ML-KEM key, or low-order point.
 static int hybrid_mlkem_x25519(uint8_t i, const uint8_t *payload, size_t len, uint8_t s_reply[MLKEM768_CT_BYTES + 32],
                                uint8_t k_out[32])
 {
@@ -1801,10 +1817,10 @@ static int hybrid_mlkem_x25519(uint8_t i, const uint8_t *payload, size_t len, ui
 #endif // PROTOCORE_ENABLE_PQC_KEX (ML-KEM hybrid)
 
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
-// sntrup761x25519-sha512@openssh.com: from C_INIT (byte 30 || string, string = sntrup761_pk(1158) ||
-// Q_C(32)), sntrup761-Encaps to the peer's key and X25519 against Q_C, then combine K = SHA512(K_PQ ||
-// K_CL) (64 bytes). Writes S_REPLY = ciphertext(1039) || Q_S(32) and the 64-byte shared secret. Returns
-// 0, or -1 on a malformed C_INIT or a low-order X25519 point.
+// sntrup761x25519-sha512@openssh.com. It takes C_INIT: byte 30 || string, with string = sntrup761_pk(1158) || Q_C(32).
+// It runs sntrup761-Encaps to the key of the peer, and X25519 against Q_C. It then combines K = SHA512(K_PQ || K_CL)
+// (64 bytes). Writes S_REPLY = ciphertext(1039) || Q_S(32) and the 64-byte shared secret. Returns 0, or -1 on a
+// malformed C_INIT or a low-order X25519 point.
 static int hybrid_sntrup761_x25519(uint8_t *work, uint8_t i, const uint8_t *payload, size_t len,
                                    uint8_t s_reply[PROTOCORE_SNTRUP761_CT_BYTES + 32], uint8_t k_out[64])
 {
@@ -1871,10 +1887,11 @@ void protocore_ssh_transport_kexdh_reply(const uint8_t *work)
     uint32_t kexreply_t0 = protocore_platform_micros();
 #endif
 
-    // 1. Shared secret K + the two public values, per negotiated KEX method. cpub_p / spub_p point at
-    //    the values hashed into H (local buffers for DH / curve, the larger C_INIT / S_REPLY blobs for
-    //    the hybrid); k_hash / k_hash_len select K's encoding (an mpint for DH / curve, a fixed 32-byte
-    //    string for the hybrid). k_be holds K right-aligned so hash_mpint / the KDF strip to minimal.
+    // 1. Shared secret K + the two public values, for each negotiated KEX method. The pointers cpub_p / spub_p point at
+    //    the values in the hash H. Those are local buffers for DH / curve, and the larger C_INIT / S_REPLY blobs for
+    //    the hybrid. The pair k_hash / k_hash_len selects the encoding of K. It is an mpint for DH / curve, and a fixed
+    //    32-byte string for the hybrid. The buffer k_be holds K right-aligned. Thus hash_mpint / the KDF strip it to
+    //    its minimal form.
     uint8_t k_be[256];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = k_be, .val = 0, .bytes = sizeof(k_be));
     uint8_t cpub[256];
@@ -2107,14 +2124,13 @@ void protocore_ssh_transport_newkeys_sent(const uint8_t *work)
     {
         return;
     }
-    // We have emitted our SSH_MSG_NEWKEYS: our outbound direction is now encrypted and reads the
-    // epoch this exchange derived (RFC 4253 sec 7.3). Sending it also closes the sec 7.1 window this
-    // end opened with its KEXINIT.
+    // This end sent its SSH_MSG_NEWKEYS. The outbound direction now encrypts, with the epoch that this exchange derived
+    // (RFC 4253 sec 7.3). The send also closes the sec 7.1 window that this end opened with its KEXINIT.
     ssh_sess[i].out.epoch = 1u - ssh_sess[i].out.epoch;
     ssh_sess[i].out.enc = EMBED_TRUE;
     ssh_sess[i].kexinit_sent = EMBED_FALSE;
 #if PROTOCORE_ENABLE_SSH_ZLIB
-    // "zlib" (non-delayed) starts its s2c (outbound) stream here; idempotent, so a re-key does not restart it.
+    // "zlib" (non-delayed) starts its s2c (outbound) stream here; idempotent. Thus a re-key does not restart it.
     Comp.on_newkeys(protocore_ssh_comp_span(), i);
 #endif
 }
@@ -2128,8 +2144,8 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
         SshTransportV.i32 = -1;
         return;
     }
-    // RFC 4253 sec 7.3: NEWKEYS ends a key exchange, so one arriving in any other phase ends nothing
-    // and the connection goes down.
+    // RFC 4253 sec 7.3: NEWKEYS ends a key exchange. Thus a NEWKEYS that arrives in another phase ends nothing, and the
+    // connection goes down.
     PhaseMachineV.admits_newkeys_args.i = i;
     PhaseMachine.admits_newkeys(work);
     if (!PhaseMachineV.ok)
@@ -2137,14 +2153,14 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
         SshTransportV.i32 = -1;
         return;
     }
-    // We received the peer's SSH_MSG_NEWKEYS: our inbound direction is now encrypted and reads
-    // the epoch this exchange derived (RFC 4253 sec 7.3). Both directions are keyed once we get here
-    // (the server always sends its NEWKEYS first), so the KEX is complete.
+    // This end received the SSH_MSG_NEWKEYS of the peer. The inbound direction now decrypts, with the epoch that this
+    // exchange derived (RFC 4253 sec 7.3). Here, both directions have their keys, because the server always sends its
+    // NEWKEYS first. Thus the KEX is complete.
     ssh_sess[i].in.epoch = 1u - ssh_sess[i].in.epoch;
     ssh_sess[i].in.enc = EMBED_TRUE;
     ssh_sess[i].kex_active = EMBED_FALSE;
-    // Both directions are on the new epoch, so the old one is released: its keyed GCM contexts go
-    // back and its whole stride in the connection's span is zeroed (RFC 4253 sec 7.3).
+    // Both directions are on the new epoch. Thus the old one goes back. Its keyed GCM contexts go back, and its whole
+    // stride in the span of the connection becomes zero (RFC 4253 sec 7.3).
     if (ssh_sess[i].in.epoch == ssh_sess[i].out.epoch)
     {
         SshKeyMat *old = &ssh_keys[i][1u - ssh_sess[i].in.epoch];
@@ -2167,10 +2183,10 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
         old->active = EMBED_FALSE;
     }
     // On the first KEX advance to the service phase; on a re-key the connection
-    // is already authenticated, so resume the open (channel) phase.
+    // is already authenticated. Thus resume the open (channel) phase.
     PhaseMachineV.newkeys_done_args.i = i;
     PhaseMachine.newkeys_done(work);
-    // Reset the re-key timer: the volume/time budget is measured from this completed KEX.
+    // Reset the re-key timer. The volume/time budget starts from this completed KEX.
     ssh_sess[i].last_kex_ms = Clock.ms;
     SshTransportV.i32 = 0;
     return;
@@ -2237,7 +2253,7 @@ void protocore_ssh_transport_begin_rekey(const uint8_t *work)
 }
 
 // The RFC 4253 transitions, named. One instance.
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SshTransportVars SshTransportV;
 // ---------------------------------------------------------------------------
@@ -2254,7 +2270,7 @@ SshPacketState ssh_pkt[MAX_SSH_CONNS];
 // ---------------------------------------------------------------------------
 
 // Compute the padding needed so that (5 + payload_len + padding) is a
-// multiple of 16 (AES block size).  Minimum padding = 4 bytes (RFC 4253 §6).
+// multiple of 16 (AES block size). Minimum padding = 4 bytes (RFC 4253 §6).
 static size_t compute_padding(size_t payload_len)
 {
     size_t total = 5 + payload_len; // 4-byte length + 1-byte padding_len + payload
@@ -2267,7 +2283,7 @@ static size_t compute_padding(size_t payload_len)
     return padding;
 }
 
-// The slot index of @p s, which points into ssh_pkt[]: what the connection's memory map is keyed on.
+// The connection index of @p s, which points into ssh_pkt[]. The memory map of the connection uses it as its key.
 static inline uint8_t pkt_slot(const SshPacketState *s)
 {
     return (uint8_t)(s - ssh_pkt);
@@ -2293,9 +2309,8 @@ embed_bool ssh_pkt_slot_storage(SshPacketState *s)
     return EMBED_TRUE;
 }
 
-// Compute the MAC over 4-byte seq_no || buf using the HMAC named by mac_mode, working out of the
-// slot's own bytes. For E&M the buf is the plaintext packet; for ETM it is the length field ||
-// ciphertext. Writes ssh_mac_len() bytes.
+// Compute the MAC over 4-byte seq_no || buf with the HMAC that mac_mode names, in the own bytes of the connection. For
+// E&M the buf is the plaintext packet; for ETM it is the length field || ciphertext. Writes ssh_mac_len() bytes.
 static void compute_mac_mode(uint8_t mac_mode, uint8_t *work, const uint8_t *mac_key, uint32_t seq_no,
                              const uint8_t *buf, size_t buf_len, uint8_t *mac_out)
 {
@@ -2328,8 +2343,8 @@ void ssh_pkt_init(uint8_t i)
         return;
     }
     SshPacketState *s = &ssh_pkt[i];
-    // The wire buffer is a persistent borrow bound to the slot, not to the connection on it: it is
-    // never released, so it carries across to the next connection this slot serves.
+    // The wire buffer is a persistent borrow, bound to the connection index, and not to the connection itself. It never
+    // goes back. Thus it carries across to the next connection at this index.
     uint8_t *wire = s->tx_wire;
     uint8_t *macw = s->mac_work;
     uint8_t *ciphw = s->cipher_work;
@@ -2356,11 +2371,10 @@ void ssh_pkt_set_client(uint8_t i)
 // Emit: frame one packet into the secure pool and raise the flag a worker drains
 // ---------------------------------------------------------------------------
 
-// RFC 4253 sec 7.1: "Once a party sent a SSH_MSG_KEXINIT message for key exchange or
-// re-exchange, until it sent a SSH_MSG_NEWKEYS message ... it MUST NOT send any messages other
-// than: Transport layer generic messages (1 to 19) (but SSH_MSG_SERVICE_REQUEST and
-// SSH_MSG_SERVICE_ACCEPT MUST NOT be sent); Algorithm negotiation messages (20 to 29) (but further
-// SSH_MSG_KEXINIT messages MUST NOT be sent); Specific key exchange method messages (30 to 49)."
+// RFC 4253 sec 7.1: between its SSH_MSG_KEXINIT and its SSH_MSG_NEWKEYS, a party can send only three groups of
+// messages. These are the transport layer generic messages (1 to 19), but not SSH_MSG_SERVICE_REQUEST and
+// SSH_MSG_SERVICE_ACCEPT. They are also the algorithm negotiation messages (20 to 29), but not more SSH_MSG_KEXINIT
+// messages. The last group is the messages of the key exchange method (30 to 49).
 static embed_bool kex_window_admits(uint8_t msg)
 {
     if (msg >= 30u && msg <= 49u)
@@ -2378,8 +2392,8 @@ static embed_bool kex_window_admits(uint8_t msg)
     return EMBED_FALSE; // 50 and up: userauth and the connection protocol wait for NEWKEYS
 }
 
-// True when slot @p i may put a message of this number on the wire right now. The window opens when
-// this end sends its KEXINIT, not when an exchange starts: at that point it has yet to send its own.
+// True when connection @p i can put a message of this number on the wire now. The window opens when this end sends its
+// KEXINIT, and not when an exchange starts. At the start of an exchange, this end did not send its own KEXINIT yet.
 static embed_bool ssh_may_send(uint8_t i, uint8_t msg)
 {
     return i < MAX_SSH_CONNS && (!ssh_sess[i].kexinit_sent || kex_window_admits(msg));
@@ -2404,10 +2418,10 @@ int ssh_pkt_emit(uint8_t i, const uint8_t *payload, size_t len, const SshDir *di
         return -1;
     }
 
-    // A packet already framed and not yet drained: append this one after it. The slot holds two
-    // (SSH_WIRE_CAP), so a server pair framed back-to-back leaves on the same drain rather than the
-    // second being dropped. The fill point is tx_len; ssh_pkt_send frames from there and bumps the
-    // send sequence, so the two packets carry consecutive seq numbers.
+    // A packet is already in its frame, and the drain did not send it yet. Append this one after it. The wire of the
+    // connection holds two (SSH_WIRE_CAP). Thus a server pair with frames back-to-back leaves on the same drain, and
+    // the second does not drop. The fill point is tx_len; ssh_pkt_send frames from there and bumps the send sequence.
+    // Thus the two packets carry consecutive seq numbers.
     size_t off = 0;
     if (s->tx_ready)
     {
@@ -2430,8 +2444,8 @@ int ssh_pkt_emit(uint8_t i, const uint8_t *payload, size_t len, const SshDir *di
 // ---------------------------------------------------------------------------
 // Direction-aware key selection (RFC 4253 §7.2 names keys by direction, not role)
 // ---------------------------------------------------------------------------
-// A client sends c2s / receives s2c; a server is the mirror. Selecting the key set through these
-// keeps one send and one receive implementation correct for both roles.
+// A client sends c2s and receives s2c, and a server is the mirror. The selection of the key set through
+// these keeps one send and one receive implementation correct for both roles.
 
 static inline const uint8_t *km_send_chacha(const SshKeyMat *km, embed_bool cli)
 {
@@ -2453,9 +2467,9 @@ static inline const uint8_t *km_recv_aes_key(const SshKeyMat *km, embed_bool cli
 {
     return cli ? km->aes_key_s2c : km->aes_key_c2s;
 }
-// GCM keeps a keyed context per direction rather than a raw key: the schedule is built once at install
-// (ssh_dh.c) and reused per packet, because standing one up costs ~9,200 cycles regardless of packet
-// size and would otherwise dominate small interactive traffic.
+// GCM keeps a keyed context for each direction, and not a raw key. The install step (ssh_dh.c) builds the schedule one
+// time, and each packet uses it again. A new schedule costs ~9,200 cycles for each packet size. Without the kept
+// context, that cost is the largest part of small interactive traffic.
 static inline uint8_t *km_send_gcm(SshKeyMat *km, embed_bool cli)
 {
     return cli ? km->gcm_ctx_c2s : km->gcm_ctx_s2c;
@@ -2476,7 +2490,7 @@ static inline const uint8_t *km_recv_mac(const SshKeyMat *km, embed_bool cli)
 {
     return cli ? km->mac_key_s2c : km->mac_key_c2s;
 }
-// The cipher and the MAC are negotiated per direction (RFC 4253 sec 7.1), so the mode travels with the
+// The negotiation selects the cipher and the MAC for each direction (RFC 4253 sec 7.1). Thus the mode travels with the
 // key set: what we send under, and what we expect to receive under.
 static inline uint8_t km_send_cipher(const SshKeyMat *km, embed_bool cli)
 {
@@ -2521,7 +2535,7 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, size_t payload_len, size_t *out_len
     {
         return -1;
     }
-    // The payload was built in place at SSH_WIRE_PAYLOAD_OFF, so its message number is there.
+    // The build of the payload is in place at SSH_WIRE_PAYLOAD_OFF. Thus its message number is there.
     const uint8_t msg_no = (payload_len >= 1) ? out[SSH_WIRE_PAYLOAD_OFF] : 0u;
     if (payload_len < 1 || !ssh_may_send(i, msg_no))
     {
@@ -2547,14 +2561,14 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, size_t payload_len, size_t *out_len
     }
 
 #if PROTOCORE_ENABLE_SSH_ZLIB
-    // Compression (RFC 4253 §6.2) transforms the payload BEFORE padding/encryption, once the s2c
-    // stream is active. The compressor is stateful (context takeover), so this call must be followed
-    // by a full send - the same atomicity the stateful cipher below already requires. The wire buffer
-    // is sized (SSH_WIRE_CAP) so the compressed payload can never overflow out_cap and desync.
+    // Compression (RFC 4253 §6.2) changes the payload BEFORE the padding and the encryption, when the s2c stream is
+    // active. The compressor keeps state (context takeover). Thus a full send must come after this call, with the same
+    // atomicity as the stateful cipher below. The wire buffer has the size SSH_WIRE_CAP. Thus the compressed payload
+    // can never overflow out_cap and lose sync.
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), i);
     if (comp_ok)
     {
-        // TODO(slot): the compressor's output still borrows; it has no named offset yet.
+        // TODO(connection span): the output of the compressor still borrows, and it has no named offset yet.
         size_t bound = ssh_deflate_bound(payload_len);
         uint8_t *cbuf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(bound, protocore_plain_owner());
         size_t clen = 0;
@@ -2583,12 +2597,15 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, size_t payload_len, size_t *out_len
     }
 #endif
 
-    // Padding block size and base differ by mode. chacha/gcm (AEAD) and aes-ETM exclude the 4-byte
-    // length from the block-alignment (it is AAD / sent in clear); plain aes-E&M includes it.
+    // The padding block size and base change with the mode. The AEAD modes chacha/gcm, and aes-ETM, do not count the
+    // 4-byte length in the block alignment. There, the length is AAD, or clear text. Plain aes-E&M counts it.
+    //
+    // ```
     //   chacha    : block 8,  base = padding_length + payload
     //   aes GCM   : block 16, base = padding_length + payload   (RFC 5647 sec 7.3)
     //   aes ETM   : block 16, base = padding_length + payload
     //   aes E&M / plaintext : block 16, base = length + padding_length + payload  (compute_padding)
+    // ```
     const embed_bool cli = s->is_client; // send direction: client uses c2s, server uses s2c
     const uint8_t send_cipher = km_send_cipher(km, cli);
     const uint8_t send_mac_mode = km_send_mac_mode(km, cli);
@@ -2640,7 +2657,7 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, size_t payload_len, size_t *out_len
         return -1;
     }
 
-    // Frame around the payload already sitting at out + SSH_WIRE_PAYLOAD_OFF.
+    // Frame around the payload that is already at out + SSH_WIRE_PAYLOAD_OFF.
     write_u32_be(out, (uint32_t)pkt_len); // packet_length
     out[4] = (uint8_t)pad_len;            // padding_length
     RngV.fill_args.out = out + 5 + payload_len;
@@ -2721,9 +2738,9 @@ int ssh_pkt_send(uint8_t i, const uint8_t *payload, size_t payload_len, uint8_t 
 // Receive
 // ---------------------------------------------------------------------------
 
-// Dispatch one decrypted packet payload (message-type byte + data) to @p handler, first decompressing
-// it when the client-to-server compression stream is active (RFC 4253 sec 6.2). Compression only runs
-// after NEWKEYS / auth success, so the pre-auth plaintext path never enters the c2s branch.
+// Dispatch one decrypted packet payload (message-type byte + data) to @p handler. First decompress it, when the
+// client-to-server compression stream is active (RFC 4253 sec 6.2). Compression only runs after NEWKEYS / auth success.
+// Thus the pre-auth plaintext path never enters the c2s branch.
 // @return 0 on success (handler invoked, or skipped for a flush-only packet), -1 on a malformed
 //         compressed stream / decompression overflow (the caller must wipe + disconnect).
 static int ssh_dispatch_payload(uint8_t i, const uint8_t *payload, size_t payload_len, ssh_msg_handler_t handler)
@@ -2762,24 +2779,22 @@ static int ssh_dispatch_payload(uint8_t i, const uint8_t *payload, size_t payloa
     return 0;
 }
 
-// Extract one packet from the head of the RX buffer and dispatch it to @p handler. Every cipher path
-// returns the same tri-state so ssh_pkt_recv's extract loop can stay flat: 1 = one packet consumed (keep
-// extracting), 0 = incomplete (need more bytes, stop), -1 = fatal (the buffer is already wiped on the paths
-// that require it; the caller must disconnect). One function per cipher mode keeps each within the nesting
-// and cognitive-complexity budget that the single inline switch blew past.
+// Extract one packet from the head of the RX buffer, and dispatch it to @p handler. Every cipher path returns the same
+// tri-state. Thus the extract loop of ssh_pkt_recv can stay flat. 1 = one packet used (continue). 0 = not complete
+// (need more bytes, stop). -1 = fatal: the paths that need it already wiped the buffer, and the caller must disconnect.
+// One function for each cipher mode keeps each within the budget of depth and cognitive complexity.
 
 static int ssh_recv_chachapoly(uint8_t i, SshPacketState *s, const SshKeyMat *km, ssh_msg_handler_t handler)
 {
-    // chacha20-poly1305@openssh.com. Keyed by the sequence number, so decrypting the
-    // length is stateless/repeatable - no cipher-state peek/restore is needed.
+    // chacha20-poly1305@openssh.com. The sequence number is the key. Thus the decrypt of the length has no state, and
+    // can repeat. It needs no cipher-state peek/restore.
     const uint8_t *rk = km_recv_chacha(km, s->is_client); // recv: client s2c, server c2s
     ChachaPolyV.length_args.key = rk;
     ChachaPolyV.length_args.enc_len = s->rx_buf;
     ChachaPolyV.length_args.seqnr = s->seq_no_recv;
     ChachaPoly.get_length(s->cipher_work);
     uint32_t pkt_len = ChachaPolyV.length;
-    // The whole packet must fit the reassembly region (RFC 4253 sec 6.1: 35000 bytes including the
-    // tag), which is what rx_buf spans.
+    // The whole packet must fit the reassembly region that rx_buf spans (RFC 4253 sec 6.1: 35000 bytes with the tag).
     if (pkt_len < 1 || pkt_len > SSH_RX_ASM_CAP - 4 - PROTOCORE_CHACHAPOLY_TAG_LEN)
     {
         mmgr_zero_buf(s->rx_buf, s->rx_len);
@@ -2792,8 +2807,8 @@ static int ssh_recv_chachapoly(uint8_t i, SshPacketState *s, const SshKeyMat *km
         return 0; // incomplete packet
     }
 
-    // Verify the Poly1305 tag over the ciphertext, then decrypt in place. The tag is checked before
-    // a single byte is written, so a failure leaves the ciphertext untouched and no plaintext.
+    // Verify the Poly1305 tag over the ciphertext, then decrypt in place. The check of the tag comes before the write
+    // of a single byte. Thus a failure leaves the ciphertext as it is, and no plaintext.
     ChachaPolyV.decrypt_args.key = rk;
     ChachaPolyV.decrypt_args.src = s->rx_buf;
     ChachaPolyV.decrypt_args.dest = s->rx_buf;
@@ -2841,12 +2856,12 @@ static int ssh_recv_chachapoly(uint8_t i, SshPacketState *s, const SshKeyMat *km
 
 static int ssh_recv_aesgcm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
 {
-    // aes256-gcm@openssh.com (RFC 5647): the 4-byte packet_length is sent in the clear and is
-    // the AEAD's additional authenticated data. The 16-byte GCM tag is verified over
-    // (length || ciphertext) BEFORE any plaintext is produced.
+    // aes256-gcm@openssh.com (RFC 5647). The 4-byte packet_length goes in the clear, and is the additional
+    // authenticated data of the AEAD. The step verifies the 16-byte GCM tag over (length || ciphertext) BEFORE it makes
+    // any plaintext.
     uint32_t pkt_len = read_u32_be(s->rx_buf);
-    // The encrypted portion (pkt_len) must be a positive whole number of AES blocks, and the whole
-    // packet must fit the reassembly region (RFC 4253 sec 6.1: 35000 bytes including the tag).
+    // The encrypted part (pkt_len) must be a positive whole number of AES blocks. The whole packet must fit the
+    // reassembly region (RFC 4253 sec 6.1: 35000 bytes with the tag).
     if (pkt_len < 1 || pkt_len > SSH_RX_ASM_CAP - 4 - PROTOCORE_AESGCM_TAG_LEN || (pkt_len % 16) != 0)
     {
         mmgr_zero_buf(s->rx_buf, s->rx_len);
@@ -2924,13 +2939,13 @@ static int ssh_recv_aesgcm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_
 
 static int ssh_recv_ctr_etm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
 {
-    // aes256-ctr + encrypt-then-MAC: the 4-byte packet_length is sent in the clear, and the
-    // MAC is verified over (length || ciphertext) BEFORE anything is decrypted.
+    // aes256-ctr + encrypt-then-MAC. The 4-byte packet_length goes in the clear. The step verifies the MAC over
+    // (length || ciphertext) BEFORE it decrypts anything.
     uint32_t pkt_len = read_u32_be(s->rx_buf);
     const uint8_t recv_mac_mode = km_recv_mac_mode(km, s->is_client);
     size_t mac_tag = ssh_mac_len(recv_mac_mode);
-    // The encrypted portion (pkt_len) must be a positive whole number of AES blocks, and the whole
-    // packet must fit the reassembly region (RFC 4253 sec 6.1: 35000 bytes including the mac).
+    // The encrypted part (pkt_len) must be a positive whole number of AES blocks. The whole packet must fit the
+    // reassembly region (RFC 4253 sec 6.1: 35000 bytes with the mac).
     if (pkt_len < 1 || pkt_len > SSH_RX_ASM_CAP - 4 - mac_tag || (pkt_len % 16) != 0)
     {
         mmgr_zero_buf(s->rx_buf, s->rx_len);
@@ -2961,9 +2976,8 @@ static int ssh_recv_ctr_etm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg
     }
     s->seq_no_recv++;
 
-    // MAC verified -> decrypt in place (advances c2s_ctx by exactly pkt_len/16 blocks). The MAC
-    // covered length || ciphertext, so nothing still needs the ciphertext and the packet is
-    // unwrapped where it already sits.
+    // MAC verified -> decrypt in place (advances c2s_ctx by exactly pkt_len/16 blocks). The MAC covered length ||
+    // ciphertext. Thus nothing needs the ciphertext now, and the step unwraps the packet in its place.
     Aes256CtrV.crypt_args.key = km_recv_aes_key(km, s->is_client);
     Aes256CtrV.crypt_args.counter = km_recv_aes_iv(km, s->is_client);
     Aes256CtrV.crypt_args.in = s->rx_buf + 4;
@@ -2990,8 +3004,8 @@ static int ssh_recv_ctr_etm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg
     size_t consumed = wire_need;
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->rx_buf, .src = s->rx_buf + consumed,
                .bytes = s->rx_len - consumed);
-    // Wipe what the shift left behind: this packet was decrypted in place, so the tail past the new
-    // length still holds its plaintext.
+    // Wipe what the shift left behind. The step decrypted this packet in place. Thus the tail past the new length still
+    // holds its plaintext.
     mmgr_zero_buf(s->rx_buf + (s->rx_len - consumed), consumed);
     s->rx_len -= consumed;
     return 1;
@@ -3005,9 +3019,9 @@ static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_ms
         return 0; // wait for more data
     }
 
-    // --- Peek packet_length WITHOUT advancing the cipher ---
-    // Decrypt only the 4-byte length prefix against the current counter block; the counter is not advanced
-    // and no cipher state touches the stack (all working memory stays in the shared crypto scratch).
+    // --- Peek packet_length, and do NOT move the cipher forward --- Decrypt only the 4-byte length prefix against the
+    // current counter block. The counter stays the same, and no cipher state touches the stack. All work memory stays
+    // in the shared crypto scratch.
     const uint8_t *rk = km_recv_aes_key(km, s->is_client); // recv: client s2c, server c2s
     uint8_t *rctr = km_recv_aes_iv(km, s->is_client);
     Aes256CtrV.get_length_args.key = rk;
@@ -3016,13 +3030,13 @@ static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_ms
     Aes256Ctr.get_length(s->cipher_work);
     uint32_t pkt_len = Aes256CtrV.length;
 
-    // Validate length.  The encrypted portion (4 + pkt_len) must be a
+    // Validate length. The encrypted portion (4 + pkt_len) must be a
     // whole number of AES blocks (RFC 4253 §6 padding guarantees this).
     size_t enc_len = 4 + pkt_len;
     const uint8_t recv_mac_mode = km_recv_mac_mode(km, s->is_client);
     size_t mac_tag = ssh_mac_len(recv_mac_mode);
-    // The whole packet must fit the reassembly region (RFC 4253 sec 6.1: 35000 bytes including the
-    // mac), and the encrypted portion must be a whole number of AES blocks.
+    // The whole packet must fit the reassembly region (RFC 4253 sec 6.1: 35000 bytes with the mac). The encrypted part
+    // must be a whole number of AES blocks.
     if (pkt_len < 1 || enc_len > SSH_RX_ASM_CAP - mac_tag || (enc_len % 16) != 0)
     {
         mmgr_zero_buf(s->rx_buf, s->rx_len);
@@ -3036,9 +3050,9 @@ static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_ms
         return 0; // incomplete packet; cipher state already restored
     }
 
-    // Full packet present.  Decrypt EXACTLY the encrypted portion in place, which advances the recv
-    // counter by exactly enc_len/16 blocks and leaves it aligned on the next packet boundary. The
-    // mac is sent in the clear past enc_len, so decrypting here does not disturb it.
+    // Full packet present. Decrypt EXACTLY the encrypted portion in place, which advances the recv counter by exactly
+    // enc_len/16 blocks and leaves it aligned on the next packet boundary. The mac goes in the clear, past enc_len.
+    // Thus the decrypt here does not change it.
     const uint8_t *rx_mac = s->rx_buf + enc_len;
     Aes256CtrV.crypt_args.key = rk;
     Aes256CtrV.crypt_args.counter = rctr;
@@ -3062,7 +3076,7 @@ static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_ms
     }
     mmgr_zero_buf(expected_mac, sizeof(expected_mac));
 
-    // MAC verified.  Sequence overflow guard.
+    // MAC verified. Sequence overflow guard.
     if (s->seq_no_recv >= SSH_SEQ_CLOSE_THRESHOLD)
     {
         mmgr_zero_buf(s->rx_buf, s->rx_len);
@@ -3148,24 +3162,23 @@ int ssh_pkt_recv(uint8_t i, const uint8_t *data, size_t len, ssh_msg_handler_t h
         return -1;
     }
     SshPacketState *s = &ssh_pkt[i];
-    SshKeyMat *km = &ssh_keys[i][dir->epoch];
 
     if (!ssh_pkt_slot_storage(s))
     {
         return -1;
     }
 
-    // Consume the input incrementally: append as much as fits the (single-packet) receive buffer, extract
-    // every complete packet to drain it, then append more. So one TCP read carrying several pipelined packets
-    // - e.g. a large SFTP write fragmented into back-to-back CHANNEL_DATA messages - is processed instead of
-    // being rejected when the read exceeds the region.
+    // Use the input in steps. Append as much as fits the (single-packet) receive buffer, extract every complete
+    // packet to drain it, then append more. Thus one TCP read with several pipelined packets goes through. The
+    // step does not reject it when the read is larger than the region. An example is a large SFTP write in
+    // back-to-back CHANNEL_DATA messages.
     while (len > 0)
     {
         size_t space = SSH_RX_ASM_CAP - s->rx_len;
         if (space == 0)
         {
-            // The buffer is full yet no complete packet could be extracted -> a single packet larger than the
-            // buffer. Discard and disconnect.
+            // The buffer is full, and the step cannot extract a complete packet. Thus a single packet is larger than
+            // the buffer. Discard and disconnect.
             mmgr_zero_buf(s->rx_buf, s->rx_len);
             s->rx_len = 0;
             return -1;
@@ -3180,6 +3193,9 @@ int ssh_pkt_recv(uint8_t i, const uint8_t *data, size_t len, ssh_msg_handler_t h
         while (s->rx_len >= 4)
         {
             int r = 0;
+            // A NEWKEYS in this read moves the epoch of the direction (RFC 4253 sec 7.3), and the packet after it
+            // takes the new keys. Thus each packet reads the keys of the epoch it arrives in.
+            SshKeyMat *km = &ssh_keys[i][dir->epoch];
             const uint8_t recv_cipher = km_recv_cipher(km, s->is_client);
             if (dir->enc && recv_cipher == SSH_CIPHER_CHACHA20POLY1305)
             {
@@ -3229,10 +3245,13 @@ int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, size_t *ou
     }
 
     // Build SSH_MSG_DISCONNECT payload (RFC 4253 §11.1):
+    //
+    // ```
     //   byte    SSH_MSG_DISCONNECT
     //   uint32  reason code
     //   string  description (empty)
     //   string  language tag (empty)
+    // ```
     uint8_t payload[13];
     payload[0] = SSH_MSG_DISCONNECT;
     payload[1] = (uint8_t)(reason_code >> 24);
@@ -3262,9 +3281,8 @@ int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, size_t *ou
 // RFC 4253 sec 10 - what a service above this layer may read
 // ---------------------------------------------------------------------------
 
-// sec 7.2: "The exchange hash H from the first key exchange is additionally used as the session
-// identifier". Later exchanges recompute H and leave this alone, so the identifier a service bound
-// to stays bound.
+// sec 7.2: the exchange hash H of the first key exchange is also the session identifier. Later exchanges calculate H
+// again, and do not change this. Thus the identifier a service bound to stays bound.
 void ssh_session_id_latch(uint8_t i, const uint8_t *h, size_t h_len)
 {
     if (i >= MAX_SSH_CONNS || h == NULL || h_len == 0 || h_len > SSH_KEXHASH_MAX_LEN)
@@ -3296,7 +3314,7 @@ const uint8_t *ssh_session_id(uint8_t i, size_t *len)
 // ---------------------------------------------------------------------------
 
 // byte SSH_MSG_UNIMPLEMENTED, uint32 packet sequence number of rejected message. ssh_pkt_recv has
-// already counted the rejected packet, so its number is one below the next one expected.
+// already counted the rejected packet. Thus its number is one below the next one expected.
 int ssh_pkt_unimplemented(uint8_t i, uint8_t *out, size_t *out_len, size_t out_cap)
 {
     if (i >= MAX_SSH_CONNS || out == NULL || out_len == NULL || out_cap < SSH_UNIMPLEMENTED_LEN)
@@ -3328,17 +3346,15 @@ int ssh_dh_generate(uint8_t i)
     }
     SshDhState *dh = &ssh_dh[i];
 
-    // Generate a random 2048-bit private scalar y.
-    // RFC 4253 §8 does not specify a minimum bit-length for y beyond requiring
-    // it to be in [1, p-1].  Common practice is a full 2048-bit random value,
-    // which ensures the discrete-log is as hard as the group order.
+    // Generate a random 2048-bit private scalar y. RFC 4253 §8 specifies no minimum bit-length for y. It only requires
+    // y in [1, p-1]. Common practice is a full 2048-bit random value, which ensures the discrete-log is as hard as the
+    // group order.
     RngV.fill_args.out = (uint8_t *)dh->y->d;
     RngV.fill_args.len = sizeof(protocore_bignum);
     Rng.fill(protocore_rng_span());
 
-    // Ensure y < p by clearing the two MSBs (conservative; not strictly
-    // required since rejection sampling would also work, but a single mask
-    // is sufficient because p ≈ 2^2048 and clearing 2 bits keeps y in range).
+    // Make sure that y < p: clear the two MSBs. This is conservative, because a rejection sample also works. A single
+    // mask is sufficient, because p ≈ 2^2048, and a clear of 2 bits keeps y in range.
     dh->y->d[PROTOCORE_BN_LIMBS - 1] &= 0x3FFFFFFFu;
     // Also ensure y > 1 (set bit 1 of the LSB limb to avoid pathological y=0,1).
     dh->y->d[0] |= 0x00000002u;
@@ -3356,12 +3372,10 @@ int ssh_dh_generate(uint8_t i)
 // Session key derivation (RFC 4253 §7.2)
 // ---------------------------------------------------------------------------
 
-// Hash the shared secret K as an SSH mpint into @p ctx (RFC 4251 §5 / RFC 4253
-// §7.2): big-endian, 4-byte length prefix, a leading 0x00 only if the MSB is set,
-// and all UNNECESSARY leading 0x00 bytes stripped (canonical form). The exchange
-// hash encodes K the same way (hash_mpint), so the KDF must too: if K has any
-// high-order zero bytes (~1/256 of handshakes) a spec-compliant peer strips them
-// and would otherwise derive different keys.
+// Hash the shared secret K as an SSH mpint into @p ctx (RFC 4251 §5 / RFC 4253 §7.2). The form is big-endian, with a
+// 4-byte length prefix. A leading 0x00 is there only if the MSB is 1. The canonical form strips all UNNECESSARY leading
+// 0x00 bytes. The exchange hash encodes K the same way (hash_mpint). Thus the KDF must too: if K has any high-order
+// zero bytes (~1/256 of handshakes) a spec-compliant peer strips them and would otherwise derive different keys.
 static void hash_mpint_K(uint8_t *work, const uint8_t K_be[256])
 {
     size_t off = 0;
@@ -3391,9 +3405,9 @@ static void hash_mpint_K(uint8_t *work, const uint8_t K_be[256])
     hash_bytes(work, K_be + off, 256 - off);
 }
 
-// Hybrid KEX: K is a fixed HASH output (32 for mlkem-sha256, 64 for sntrup761-sha512), hashed as a
-// plain SSH string (RFC 4251 §5) - length prefix then the bytes verbatim, NO mpint sign/strip. It
-// lives in the last @p klen octets of the right-aligned K_be buffer. H and this KDF encode K the same.
+// Hybrid KEX: K is a fixed HASH output (32 for mlkem-sha256, 64 for sntrup761-sha512). The hash takes it as a plain SSH
+// string (RFC 4251 §5): the length prefix, then the bytes as they are, with NO mpint sign/strip. It is in the last @p
+// klen octets of the right-aligned K_be buffer. H and this KDF encode K the same.
 static void hash_string_K(uint8_t *work, const uint8_t K_be[256], size_t klen)
 {
     uint8_t len_be[4] = {(uint8_t)(klen >> 24), (uint8_t)(klen >> 16), (uint8_t)(klen >> 8), (uint8_t)klen};
@@ -3413,16 +3427,16 @@ static inline void hash_K(uint8_t *work, const uint8_t K_be[256], embed_bool k_i
     }
 }
 
-// The caller's region, split by offset the way the slot's own borrow is: the exchange hash works out
-// of the front, the K1 || K2 chain accumulates behind it. A caller hands in PROTOCORE_SSH_KDF_BORROW bytes.
+// The region of the caller, split by offset, as the own borrow of the connection is. The exchange hash works out of the
+// front, and the K1 || K2 chain grows behind it. A caller hands in PROTOCORE_SSH_KDF_BORROW bytes.
 #define SSH_KDF_OFF_HASH 0u
 #define SSH_KDF_OFF_ACC (SSH_KDF_OFF_HASH + PROTOCORE_SSH_KEXHASH_BORROW)
 static_assert(SSH_KDF_OFF_ACC + SSH_KDF_MAX <= PROTOCORE_SSH_KDF_BORROW,
               "PROTOCORE_SSH_KDF_BORROW is short of the exchange-hash region and the K1 || K2 chain - "
               "raise it in protocore_config.h, which sums it into the secure arena");
 
-// RFC 4253 §7.2 key derivation extended to any length, over the KEX method's hash (SHA-256 or
-// SHA-512 via SshKexHash / @p is512):
+// RFC 4253 §7.2 key derivation, for any length, over the hash of the KEX method. That is SHA-256 or SHA-512, through
+// SshKexHash / @p is512.
 //   K1 = HASH(K || H || X || session_id)   (X = label byte); Ki+1 = HASH(K || H || K1..Ki)
 //   key = K1 || K2 || ...   For the first KEX session_id == H; on a re-key it is the first KEX's H.
 // @p h_len / @p sid_len are the exchange-hash / session-id lengths. When K is a hybrid string it is
@@ -3450,11 +3464,12 @@ void ssh_kdf_derive(const SshKdfInputs *in, char label, uint8_t *out, size_t out
     SshKexHash.final(work);
     have = blk;
 
-    // have + blk > SSH_KDF_MAX (loop exit via the right operand) is unreachable: blk is only ever 32 or
-    // 64 (the bound hash's length) and SSH_KDF_MAX is 128, an exact multiple of both; out_len is already
-    // clamped to <= SSH_KDF_MAX above, and have only grows in whole increments of blk starting at blk -
-    // so whenever have < out_len (<= SSH_KDF_MAX) it is at most SSH_KDF_MAX - blk, and this half is
-    // always true.
+    // The loop exit through the right operand, have + blk > SSH_KDF_MAX, cannot occur. The value blk is only 32 or 64,
+    // the length of the bound hash, and SSH_KDF_MAX is 128, an exact multiple of both. The step above already clamps
+    // out_len to <= SSH_KDF_MAX.
+    //
+    // have grows only in whole steps of blk, from blk. Thus, when have < out_len (<= SSH_KDF_MAX), have is at most
+    // SSH_KDF_MAX - blk. This half is then always true.
     while (have < out_len && have + blk <= SSH_KDF_MAX)
     {
         SshKexHashV.init_args.is512 = in->is512;
@@ -3470,10 +3485,10 @@ void ssh_kdf_derive(const SshKdfInputs *in, char label, uint8_t *out, size_t out
     mmgr_zero_buf(acc, SSH_KDF_MAX); // the cipher key, the IV and both MAC keys pass through here
 }
 
-// Install one direction's key material into the connection's own keymat. RFC 4253 sec 7.2 fixes the
-// labels by direction - client to server takes 'A' (IV), 'C' (key) and 'E' (MAC), server to client
-// takes 'B', 'D' and 'F' - and that direction's negotiated cipher decides which of them it needs.
-// Every value is derived into the slot that owns it, so none of it is staged anywhere else.
+// Install the key material of one direction into the own keymat of the connection. RFC 4253 sec 7.2 fixes the labels by
+// direction. Client to server takes 'A' (IV), 'C' (key) and 'E' (MAC), and server to client takes 'B', 'D' and 'F'. The
+// negotiated cipher of that direction decides which of them it needs. The step derives each value directly into the
+// field that owns it. Thus no other place holds it.
 static void install_direction(SshKeyMat *km, const SshKdfInputs *in, embed_bool c2s, uint8_t cipher_alg,
                               uint8_t mac_alg)
 {
@@ -3504,13 +3519,13 @@ static void install_direction(SshKeyMat *km, const SshKdfInputs *in, embed_bool 
         return;
     }
 
-    // The IV field takes the leading bytes of the derived stream, which is what the KDF copies.
+    // The IV field takes the leading bytes of the derived stream, and the KDF copies those bytes.
     ssh_kdf_derive(in, iv_label, aes_iv, PROTOCORE_AES256CTR_CTR_LEN);
 
     if (cipher_alg == SSH_CIPHER_AES256GCM)
     {
-        // RFC 5647: this mode keeps only the schedule, so the key lands in aes_key - which GCM does not
-        // otherwise use - becomes the keyed context, and is wiped. The nonce is the low 12 IV bytes.
+        // RFC 5647: this mode keeps only the schedule. Thus the key goes into aes_key, which GCM does not use for
+        // another purpose. It becomes the keyed context, and the step then wipes it. The nonce is the low 12 IV bytes.
         ssh_kdf_derive(in, key_label, aes_key, PROTOCORE_AES256CTR_KEY_LEN);
         AesGcmV.key_args.key = aes_key;
         AesGcm.key_init(gcm_ctx);
@@ -3530,22 +3545,22 @@ void ssh_kex_install_keys(uint8_t i, const SshKdfInputs *in)
     {
         return;
     }
-    // The exchange hash and this KDF work out of the slot's own bytes, the same borrow the wire and
-    // the packet MAC come from.
+    // The exchange hash and this KDF work out of the own bytes of the connection. That is the same borrow as the wire
+    // and the packet MAC.
     if (!ssh_pkt_slot_storage(&ssh_pkt[i]))
     {
         return;
     }
-    // RFC 4253 sec 7.3: install into the epoch neither direction is reading, so the live keys keep
-    // decrypting until each direction's NEWKEYS moves it across.
+    // RFC 4253 sec 7.3: install into the epoch that no direction reads. Thus the live keys continue to decrypt until
+    // the NEWKEYS of each direction moves it across.
     SshKeyMat *km = &ssh_keys[i][1u - ssh_sess[i].out.epoch];
     const SshSession *s = &ssh_sess[i]; // the connection holds what its two directions negotiated
-    // The working bytes come from the slot, not the caller: they exist only once the borrow above has
-    // been taken, so a caller could not name them.
+    // The work bytes come from the connection, and not from the caller. They exist only after the borrow above. Thus a
+    // caller cannot name them.
     SshKdfInputs kin = *in;
     kin.work = ssh_pkt[i].crypto_work;
-    // An abandoned re-key leaves this epoch's contexts standing. Release each before its mode is
-    // overwritten, after which the outgoing mode is no longer knowable.
+    // An abandoned re-key leaves the contexts of this epoch in place. Release each before the step writes over its
+    // mode. After that, no step can know the old mode.
     if (km->active && km->cipher_mode_c2s == SSH_CIPHER_AES256GCM)
     {
         AesGcm.key_wipe(km->gcm_ctx_c2s);
@@ -3573,11 +3588,9 @@ SshDhState ssh_dh[MAX_SSH_CONNS];
 // RFC 4253 sec 6 - the outbound seam every layer above frames through
 // ---------------------------------------------------------------------------
 
-// All SSH server-layer state, owned by one instance (internal linkage): the packet-emit
-// Build and emit SSH_MSG_DISCONNECT("too many authentication failures") - the reason code, the
-// description string, and an empty language tag (RFC 4253 §11.1) - then the caller closes.
-// RFC 4253 sec 11.1: byte SSH_MSG_DISCONNECT, uint32 reason code, string description, string
-// language tag. The language tag is empty, per sec 11.1's note that it SHOULD be sent as such.
+// Build and send SSH_MSG_DISCONNECT("too many authentication failures"), and the caller then closes. RFC 4253 sec 11.1:
+// byte SSH_MSG_DISCONNECT, uint32 reason code, string description, string language tag. The language tag is empty, as
+// the note of sec 11.1 recommends.
 int ssh_pkt_build_disconnect(uint32_t reason_code, const char *desc, size_t desc_len, uint8_t *out, size_t *out_len,
                              size_t cap)
 {
@@ -3588,7 +3601,7 @@ int ssh_pkt_build_disconnect(uint32_t reason_code, const char *desc, size_t desc
     const size_t need = 13u + desc_len; // 1 msg + 4 reason + 4 desc length + desc + 4 language tag
     if (cap < need)
     {
-        return -1; // fail closed: no room for the whole message, so build none of it
+        return -1; // fail closed: no room for the whole message. Thus build none of it
     }
     size_t o = 0;
     out[o++] = SSH_MSG_DISCONNECT;
@@ -3622,9 +3635,9 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
     }
     SshSession *s = &ssh_sess[i];
 
-    // The reply buffer is borrowed for this dispatch, not carried on the worker stack: it is the
-    // single largest frame on the SSH path and the handshake below it is the deepest call chain in
-    // the library. temporary_buf_alloc binds the capacity to the allocation.
+    // The reply buffer is a borrow for this dispatch, and not on the worker stack. It is the single largest frame on
+    // the SSH path. The handshake below it is the deepest call chain in the library. The call temporary_buf_alloc binds
+    // the capacity to the allocation.
     mmgr_span reply = EMBED_CALL(
         spat.from, SpatiumCfg,
         .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(SSH_PKT_BUF_SIZE, protocore_plain_owner()),
@@ -3638,8 +3651,8 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
     switch (msg_type)
     {
     case SSH_MSG_IGNORE:
-    case SSH_MSG_DEBUG:         // RFC 4253 sec 11.3: display or discard; never answered
-    case SSH_MSG_UNIMPLEMENTED: // sec 11.4: answering it with another would loop
+    case SSH_MSG_DEBUG:         // RFC 4253 sec 11.3: display or discard; never answer.
+    case SSH_MSG_UNIMPLEMENTED: // RFC 4253 sec 11.4: an answer to it with another one makes a loop.
     case SSH_MSG_EXT_INFO:      // RFC 8308: a client may send its own EXT_INFO; we ignore it
         protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
         return 0;
@@ -3660,9 +3673,9 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
             protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
             return -1;
         }
-        // RFC 4253 sec 7.1: "a party MUST respond with its own SSH_MSG_KEXINIT message, except when
-        // the received SSH_MSG_KEXINIT already was a reply." Answering a reply would both break that
-        // and rebuild I_S with a fresh cookie after the peer hashed the old one.
+        // RFC 4253 sec 7.1: a party must reply with its own SSH_MSG_KEXINIT, unless the received one is already a
+        // reply. An answer to a reply breaks that rule. It also builds I_S again with a new cookie, after the peer
+        // hashed the old one.
         PhaseMachineV.kexinit_needs_reply_args.i = i;
         PhaseMachine.kexinit_needs_reply(protocore_ssh_transport_span());
         if (!PhaseMachineV.ok)
@@ -3709,8 +3722,8 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
             protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
             return -1;
         }
-        // RFC 4253 sec 7.1: the client sent this ahead of the reply on a guess that lost negotiation,
-        // so it belongs to an algorithm nobody agreed on. Drop it and wait for the real one.
+        // RFC 4253 sec 7.1: the client sent this before the reply, on a guess that the negotiation did not select. Thus
+        // it is for an algorithm that the peers did not agree on. Drop it and wait for the real one.
         if (s->drop_guessed_kex_pkt)
         {
             s->drop_guessed_kex_pkt = EMBED_FALSE;
@@ -3741,14 +3754,14 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
             SshNetwork.emit(protocore_ssh_network_span()); // server NEWKEYS (this one still goes out unencrypted)
             SshTransportV.slot = i;
             protocore_ssh_transport_newkeys_sent(
-                protocore_ssh_transport_span()); // ...but our outbound is encrypted from the next packet on
+                protocore_ssh_transport_span()); // ...but the outbound direction encrypts from the next packet on
         }
         protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
         return 0; // ssh_kexdh_handle advanced phase to NEWKEYS
 
     case SSH_MSG_NEWKEYS:
-        // RFC 4253 sec 7.3: a NEWKEYS that ends no key exchange is a protocol error, so the
-        // connection goes down rather than switching keys.
+        // RFC 4253 sec 7.3: a NEWKEYS that ends no key exchange is a protocol error. Thus the
+        // connection goes down and not switching keys.
         SshTransportV.slot = i;
         protocore_ssh_transport_newkeys_complete(protocore_ssh_transport_span());
         if (SshTransportV.i32 != 0) // activate encryption; → SERVICE or OPEN
@@ -3756,15 +3769,14 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
             protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
             return -1;
         }
-        // RFC 8308: with encryption now active, advertise the signature algorithms
-        // we accept for pubkey userauth (server-sig-algs) so a modern client will
-        // sign an RSA key - it otherwise reports "no mutual signature algorithm".
-        // First encrypted message, before the client's SERVICE_REQUEST.
-        // RFC 8308 sec 2.4 gives a server two places to send it, and the first NEWKEYS is the one used
-        // here. A re-key re-reads ext-info-c from the new KEXINIT, so without this the message would go
-        // out again on every re-key.
-        // Staged and invoked ahead of the condition: hoisting the call into the `&&` would run it
-        // even when the two flags say the message is not due.
+        // RFC 8308: with encryption now active, advertise the signature algorithms that this end accepts for pubkey
+        // userauth (server-sig-algs). Thus a modern client signs with an RSA key. If not, it reports "no mutual
+        // signature algorithm". First encrypted message, before the SERVICE_REQUEST of the client.
+        //
+        // RFC 8308 sec 2.4 gives a server two places to send it, and this end uses the first NEWKEYS. A re-key reads
+        // ext-info-c again from the new KEXINIT. Thus, without this, the message goes out again on every re-key. Staged
+        // and called before the condition. A call inside the `&&` runs it also when the two flags say that the message
+        // is not due.
         embed_bool ext_info_built = EMBED_FALSE;
         if (s->ext_info_enabled && !s->ext_info_sent)
         {
@@ -3783,10 +3795,10 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
         return 0;
 
     case SSH_MSG_SERVICE_REQUEST:
-        // RFC 4253 §10: a service request is only valid once the key exchange completed (NEWKEYS
-        // advances the phase to SSH_PHASE_SERVICE and turns on encryption). Rejecting it in any earlier
-        // phase stops a client from jumping from DH_INIT straight to userauth in cleartext, skipping the
-        // whole key exchange + host-key verification. Found by the pentest's ssh_msgtype_abuse.
+        // RFC 4253 §10: a service request is valid only after the key exchange is complete. NEWKEYS moves the phase to
+        // SSH_PHASE_SERVICE, and turns on encryption. A rejection in each earlier phase stops a client that goes from
+        // DH_INIT directly to userauth in cleartext. Such a client skips the whole key exchange + host-key
+        // verification.
         PhaseMachineV.admits_service_request_args.i = i;
         PhaseMachine.admits_service_request(protocore_ssh_transport_span());
         if (!PhaseMachineV.ok)
@@ -3874,15 +3886,14 @@ int ssh_transport_service_request(const uint8_t *payload, size_t len, uint8_t *o
 // Public key algorithms (RFC 4253 sec 6.6)
 // ---------------------------------------------------------------------------
 
-// True when @p blob holds a public key in one of the formats this build decodes.
-// RFC 4252 sec 7: "Any public key algorithm may be offered for use in authentication. In particular,
-// the list is not constrained by what was negotiated during key exchange. If the server does not
-// support some algorithm, it MUST simply reject the request." These four are what this end verifies,
-// and they are what ssh_extinfo_build advertises as server-sig-algs.
+// True when @p blob holds a public key in one of the formats that this build decodes. RFC 4252 sec 7 lets a client
+// offer each public key algorithm for authentication, also one that the key exchange did not negotiate. A server that
+// does not support the algorithm must reject the request. This end verifies these four, and ssh_extinfo_build
+// advertises them as server-sig-algs.
 //
-// The name also has to agree with the blob it arrived with, since the blob's own type string is what
-// selects the parser: parse_rsa_pubkey reads a string("ssh-rsa") blob under either RSA signature
-// name, parse_ed25519_pubkey a string("ssh-ed25519"), parse_ecdsa_pubkey a string("ecdsa-sha2-nistp256").
+// The name must also agree with its blob, because the own type string of the blob selects the parser. The parser
+// parse_rsa_pubkey reads a string("ssh-rsa") blob under each RSA signature name. The parser parse_ed25519_pubkey reads
+// a string("ssh-ed25519"), and parse_ecdsa_pubkey a string("ecdsa-sha2-nistp256").
 embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const uint8_t *peer_pub, uint32_t peer_pub_len,
                                  uint8_t k_be[256])
 {
@@ -4124,8 +4135,8 @@ embed_bool ssh_pubkey_blob_valid(const uint8_t *blob, uint32_t blob_len)
     return parsed;
 }
 
-// Verify @p sig over @p signed_data against the public key in @p blob, out of slot @p i's crypto_work.
-// The key type comes from the blob; @p pk_algo only steers the RSA signature hash (RFC 8332).
+// Verify @p sig over @p signed_data against the public key in @p blob, in the crypto_work of connection @p i. The key
+// type comes from the blob; @p pk_algo only steers the RSA signature hash (RFC 8332).
 embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob, uint32_t blob_len, const uint8_t *sig,
                              uint32_t sig_len, const uint8_t *signed_data, size_t signed_len)
 {
@@ -4141,8 +4152,8 @@ embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob
                                                            .other = "\x00\x00\x00\x13"
                                                                     "ecdsa-sha2-nistp256",
                                                            .bytes = 4 + 19) == 0;
-    // Borrowed for this dispatch rather than carried on the worker stack. This sits on the deepest
-    // call chain in the library (dispatch -> auth -> ed25519 verify -> ed_add), so the key material
+    // Borrowed for this dispatch and not carried on the worker stack. This sits on the deepest
+    // call chain in the library (dispatch -> auth -> ed25519 verify -> ed_add). Thus the key material
     // and the signature staging buffer are what drive the worker stack requirement.
     mmgr_span n_be = EMBED_CALL(spat.from, SpatiumCfg,
                                 .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_RSA_KEY_BYTES,
@@ -4189,8 +4200,8 @@ embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob
         return EMBED_FALSE;
     }
 
-    // For RSA the signature hash is chosen by the client's algorithm name (RFC 8332), not the key
-    // blob: rsa-sha2-512 -> SHA-512, otherwise SHA-256.
+    // For RSA, the algorithm name of the client selects the signature hash (RFC 8332), and not the key blob. The name
+    // rsa-sha2-512 -> SHA-512, and SHA-256 for each other name.
     protocore_rsa_hash rh = PROTOCORE_RSA_HASH_SHA256;
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = pk_algo, .other = SSH_RSA_SIG_ALG_SHA512,
                    .cap = SSH_AUTH_ALGO_MAX, .ci = EMBED_FALSE))
@@ -4245,9 +4256,9 @@ embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob
 // Key re-exchange (RFC 4253 sec 9)
 // ---------------------------------------------------------------------------
 
-// Once the volume (packet-count proxy) or time budget since the last KEX is spent and the channel is
-// not already re-keying, emit a fresh KEXINIT so a long-lived / high-throughput session re-keys in
-// place instead of being dropped at the sequence-number wrap. The KEXINIT dispatch carries it on.
+// The volume budget (packet count) or the time budget since the last KEX can run out while no re-key is in progress.
+// Then send a new KEXINIT. Thus a session with a long life or high throughput re-keys in place, and does not drop at
+// the sequence-number wrap. The KEXINIT dispatch carries it on.
 void ssh_transport_key_re_exchange(uint8_t i)
 {
     if (i >= MAX_SSH_CONNS)
@@ -4296,9 +4307,9 @@ void ssh_transport_key_re_exchange(uint8_t i)
 // Protocol version exchange (RFC 4253 sec 4.2)
 // ---------------------------------------------------------------------------
 
-// Take the peer identification string off @p buf. Returns 1 once it is whole and the phase has
-// advanced, 0 while more bytes are needed, -1 on a string the section does not admit. @p off is
-// left at the first byte of the binary packet protocol that follows.
+// Take the peer identification string off @p buf. Returns 1 when the string is whole and the phase moves forward.
+// Returns 0 while the step needs more bytes, and -1 on a string that the section does not admit. The step leaves @p off
+// at the first byte of the binary packet protocol after it.
 int ssh_transport_version_exchange_recv(uint8_t i, const uint8_t *buf, size_t n, size_t *off)
 {
     if (i >= MAX_SSH_CONNS)

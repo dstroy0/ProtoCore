@@ -16,10 +16,17 @@
 // over a representative multi-field query (reported as MB/s of query text). Deliberately out of
 // scope: any real transport/socket - this codec only touches the query string and the out buffer.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/graphql -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "services/iot/graphql/graphql.h"
 
@@ -31,43 +38,43 @@
 // `device` object, and argument-driven `sensor`/`greet` leaves. Pure - no I/O of any kind.
 static bool gql_resolver(const char *path, const struct protocore_gql_args *args, protocore_gql_value *out)
 {
-    if (!strcmp(path, "name"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("name"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "esp32";
         return true;
     }
-    if (!strcmp(path, "uptime"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("uptime"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 12345;
         return true;
     }
-    if (!strcmp(path, "temp"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("temp"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_FLOAT;
         out->f = 21.5;
         return true;
     }
-    if (!strcmp(path, "online"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("online"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_BOOL;
         out->b = true;
         return true;
     }
-    if (!strcmp(path, "device.name"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("device.name"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "dev1";
         return true;
     }
-    if (!strcmp(path, "device.uptime"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("device.uptime"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 99;
         return true;
     }
-    if (!strcmp(path, "sensor.value"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("sensor.value"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)))
     {
         GraphQLV.argument.values = args;
         GraphQLV.argument.name = "id";
@@ -76,14 +83,14 @@ static bool gql_resolver(const char *path, const struct protocore_gql_args *args
         out->i = GraphQLV.ok ? GraphQLV.i64 * 10 : -1;
         return true;
     }
-    if (!strcmp(path, "greet"))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("greet"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)))
     {
         GraphQLV.argument.values = args;
         GraphQLV.argument.name = "name";
         GraphQL.arg_str(protocore_graphql_span());
         const char *who = GraphQLV.ok ? GraphQLV.text : "?";
         static char b[64];
-        snprintf(b, sizeof(b), "hi %s", who);
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hi ") - 1u), "hi "}, MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(who))}, .nvals = 1u));
         out->type = PROTOCORE_GQL_STR;
         out->s = b;
         return true;

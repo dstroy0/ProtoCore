@@ -14,7 +14,7 @@ protocore_add_module(network_drivers/presentation/security/dtls/dtls_conn
     crypto/asymmetric/ed25519
     crypto/ct_eq
     mmgr
-    network_drivers/presentation/http/http3/tls13_msg
-    network_drivers/presentation/http/http3/tls13_rpk
+    network_drivers/tls/tls13_msg
+    network_drivers/tls/tls13_rpk
     server/clock
 )

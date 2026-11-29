@@ -3,7 +3,7 @@
 
 /**
  * @file network.c
- * @brief Ring buffer in, framed bytes out; the socket slot and the SSH slot bound together.
+ * @brief Ring buffer in, framed bytes out; the socket and the SSH connection bound together.
  */
 
 #include "protocore_config.h"
@@ -16,34 +16,34 @@
 #include "network_drivers/presentation/ssh/network/network.h"
 #include "network_drivers/presentation/ssh/ssh.h" // ssh_conn_slot() + the memory map
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #if PROTOCORE_ENABLE_SSH_ZLIB
 #include "network_drivers/presentation/ssh/transport/comp/comp.h"
 #endif
-#include "network_drivers/transport/tcp/client/client.h"     // TcpClient: a dialled stream
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: an accepted stream
-#include "server/clock/clock.h"                              // protocore_millis() for the re-key timer
+#include "network_drivers/transport/tcp/client/client.h"     // TcpClient: a dialed stream.
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: an accepted stream.
+#include "server/clock/clock.h"                              // The call protocore_millis() for the re-key timer.
 #include "server/core/proto_handler/proto_handler.h"
 #include "server/core/worker/worker.h" // Workers.wake(): the owner drains the flagged packet
 
-// The network layer's state, owned by one instance (internal linkage): the SSH-slot -> socket-slot
-// mapping (0xFF = free) and the one-time init flag. The bytes a connection uses are ssh.c's, and
-// whether a connection must be torn down is the driving role's, not the stream's.
+// The state of the network layer, owned by one instance (internal linkage): the SSH connection -> socket map (0xFF =
+// free) and the one-time init flag. The bytes of a connection belong to ssh.c. The role that drives the connection
+// decides if it must close, and not the stream.
 struct SshNetworkStorage
 {
     uint8_t conn_for_ssh[MAX_SSH_CONNS];
-    // Which pool conn_for_ssh[] indexes for this slot. An accepted socket and a dialled one are
-    // numbered in separate arrays, so the handle alone does not identify the stream.
+    // The pool that conn_for_ssh[] indexes for this connection. An accepted socket and a dialed one have numbers in
+    // separate arrays. Thus the handle alone does not identify the stream.
     SshStreamKind kind[MAX_SSH_CONNS];
-    // The socket each channel bridges. Every layer above deals in slots and channel ids; the handle
-    // and the accessor it belongs to are this layer's alone.
+    // The socket that each channel bridges. Every layer above uses connection indexes and channel ids. The handle and
+    // its accessor belong only to this layer.
     int chan_cid[MAX_SSH_CONNS][PROTOCORE_SSH_MAX_CHANNELS];
-    // Whether the one-time seeding of the two maps above has run.
+    // True when the one-time fill of the two maps above ran.
     embed_bool init_done;
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_NETWORK_OFF_CTX 0u
 static_assert(SSH_NETWORK_OFF_CTX + sizeof(struct SshNetworkStorage) <= PROTOCORE_SSH_NETWORK_BORROW,
@@ -66,23 +66,29 @@ typedef struct
 } SshNetworkOwnCtx;
 static SshNetworkOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_network_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_NETWORK_BORROW));
+LocusCarcerum(ssh_network_span_site, MMGR_MINIMUM_SECURITY(ssh_network_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ssh_network_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_SSH_NETWORK_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&ssh_network_span_site.ssh_network_span_cells,
+                                                             PROTOCORE_SSH_NETWORK_BORROW);
     }
     return s_own.span;
 }
 
 // ---------------------------------------------------------------------------
-// The stream a slot is bound to
+// The stream of a connection
 // ---------------------------------------------------------------------------
-// Everything outbound goes through these two, so the pool a handle belongs to is decided in one
-// place instead of at each write site.
 
-/** @brief True while slot @p i's stream can still carry bytes. */
+// All outbound data goes through these two. Thus one location decides the pool of a handle, and
+// each write site does not.
+
+/** @brief True while the stream of connection @p i can still carry bytes. */
 static embed_bool stream_live(uint8_t i)
 {
     if (i >= MAX_SSH_CONNS || SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[i] == 0xFF)
@@ -105,7 +111,7 @@ static embed_bool stream_live(uint8_t i)
     return ConnPoolV.ok;
 }
 
-/** @brief Put @p len bytes of framed packet on slot @p i's stream. */
+/** @brief Put @p len bytes of framed packet on the stream of connection @p i. */
 static embed_bool stream_write(uint8_t i, const uint8_t *buf, size_t len)
 {
     if (!stream_live(i))
@@ -128,6 +134,57 @@ static embed_bool stream_write(uint8_t i, const uint8_t *buf, size_t len)
     ConnPoolV.io.len = (embed_u16)len;
     ConnPool.send(protocore_conn_pool_span());
     ConnPool.flush(protocore_conn_pool_span());
+    return EMBED_TRUE;
+}
+
+// ssh_pkt_emit frames a packet into the wire of the connection, and the drain sends it on a later pass. A direct write
+// frames into the same wire. Thus the packet that waits there goes out first. It took the lower sequence number, and
+// the peer reads the packets in the order of their numbers (RFC 4253 sec 6.4). False where the packet cannot go out
+// whole now: the wire then keeps it, and the direct write must not take the wire.
+static embed_bool wire_clear(uint8_t i)
+{
+    SshPacketState *const pkt = &ssh_pkt[i];
+    if (!pkt->tx_ready)
+    {
+        return EMBED_TRUE;
+    }
+    const size_t n = pkt->tx_len - pkt->tx_off;
+    if (n != 0u)
+    {
+        const uint8_t h = SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[i];
+#if PROTOCORE_ENABLE_TCP_CLIENT
+        if (SSH_NETWORK_CTX(protocore_ssh_network_span())->kind[i] == SSH_STREAM_DIALED)
+        {
+            TcpClientV.cid = (int)h;
+            TcpClientV.io.data = pkt->tx_wire + pkt->tx_off;
+            TcpClientV.io.len = n;
+            TcpClient.send(protocore_tcp_client_span());
+            if (!TcpClientV.ok)
+            {
+                return EMBED_FALSE;
+            }
+        }
+        else
+#endif
+        {
+            ConnPoolV.slot = h;
+            ConnPool.sndbuf(protocore_conn_pool_span());
+            if ((size_t)ConnPoolV.u16 < n)
+            {
+                return EMBED_FALSE;
+            }
+            ConnPoolV.io.data = pkt->tx_wire + pkt->tx_off;
+            ConnPoolV.io.len = (embed_u16)n;
+            ConnPool.send(protocore_conn_pool_span());
+            if (!ConnPoolV.ok)
+            {
+                return EMBED_FALSE;
+            }
+            ConnPool.flush(protocore_conn_pool_span());
+        }
+    }
+    pkt->tx_off = pkt->tx_len;
+    pkt->tx_ready = EMBED_FALSE;
     return EMBED_TRUE;
 }
 
@@ -158,19 +215,19 @@ void protocore_ssh_network_emit(const uint8_t *work)
     const uint8_t i = SshNetworkV.ssh_slot;
     const uint8_t *payload = SshNetworkV.msg.payload;
     const size_t len = SshNetworkV.msg.len;
-    // The receive path checks the slot mapping, never liveness, so a stream that died between the
-    // inbound read and this reply arrives here mapped but dead. Drop the reply rather than framing
-    // it: ssh_pkt_emit advances the send sequence, and a counted packet that never reaches the peer
-    // desynchronizes its MAC input for the rest of the connection (RFC 4253 sec 6.4).
+    // The receive path checks the connection map, and never checks if the stream is live. Thus a stream that died
+    // between the inbound read and this reply comes here with a map but no life. Drop the reply, and do not frame it.
+    // ssh_pkt_emit advances the send sequence. A counted packet that never gets to the peer puts its MAC input out of
+    // step for the rest of the connection (RFC 4253 sec 6.4).
     if (!stream_live(i))
     {
         return;
     }
 
-    // Frame it into the secure pool and raise the flag, then wake the worker that owns this slot.
-    // It owns the connection, the session and the pool the packet sits in, so it drains the packet
-    // itself - woken when there is one rather than walking slots that have nothing. A dialled
-    // stream has no accepted-side worker; its owner drains it from its own poll.
+    // Frame it into the secure pool and raise the flag, then wake the worker that owns this connection. It owns the
+    // connection, the session and the pool of the packet. Thus it drains the packet itself. It wakes when there is a
+    // packet, and does not walk connections that have none. A dialed stream has no worker on the accepted side; its
+    // owner drains it from its own poll.
     if (ssh_pkt_emit(i, payload, len, &ssh_sess[i].out) == 0)
     {
 #if PROTOCORE_ENABLE_TCP_CLIENT
@@ -186,8 +243,8 @@ void protocore_ssh_network_emit(const uint8_t *work)
     }
 }
 
-// Put the packet the codec left flagged on the wire: as many bytes as the send window takes now,
-// the rest on a later pass, and the release - which wipes the packet - once the last byte is out.
+// Put the packet that the codec flagged on the wire. Send the bytes that the send window takes now, and the rest on a
+// later pass. When the last byte is out, do the release, which wipes the packet.
 void protocore_ssh_network_tx_drain(const uint8_t *work)
 {
     (void)work;
@@ -224,8 +281,8 @@ void protocore_ssh_network_tx_drain(const uint8_t *work)
     }
 }
 
-// Frame one built SSH message into its own binary packet and put it on the slot's socket
-// (RFC 4253 sec 6: one SSH message per packet). The wire is the slot's own span at SSH_OFF_WIRE.
+// Frame one built SSH message into its own binary packet (RFC 4253 sec 6: one SSH message per packet). Put it on the
+// socket of the connection. The wire is the own span of the connection at SSH_OFF_WIRE.
 void protocore_ssh_network_write_msg(const uint8_t *work)
 {
     (void)work;
@@ -245,6 +302,12 @@ void protocore_ssh_network_write_msg(const uint8_t *work)
         return;
     }
 
+    // The packet that waits in the wire goes out before this one overwrites it.
+    if (!wire_clear(ssh_slot))
+    {
+        SshNetworkV.i32 = -1;
+        return;
+    }
     uint8_t *wire = slot + SSH_OFF_WIRE;
     size_t wlen = 0;
     if (ssh_pkt_send(ssh_slot, msg, len, wire, &wlen, SSH_WIRE_CAP, &ssh_sess[ssh_slot].out) != 0)
@@ -255,8 +318,8 @@ void protocore_ssh_network_write_msg(const uint8_t *work)
     SshNetworkV.i32 = stream_write(ssh_slot, wire, wlen) ? 0 : -1;
 }
 
-// The span a message may be built in so the framer wraps it without moving it. Null when the slot
-// has no stream or no storage; @p cap takes what is left of the wire after the framing header.
+// The span where the caller can build a message, so that the framer wraps it and does not move it. Null when the
+// connection has no stream or no storage. @p cap takes the rest of the wire after the framing header.
 void protocore_ssh_network_payload_region(const uint8_t *work)
 {
     (void)work;
@@ -274,12 +337,19 @@ void protocore_ssh_network_payload_region(const uint8_t *work)
         SshNetworkV.region = NULL;
         return;
     }
+    // The caller builds its message in the wire. Thus the packet that waits there goes out first. Where it cannot, the
+    // caller gets no region, and tries on a later pass.
+    if (!wire_clear(ssh_slot))
+    {
+        SshNetworkV.region = NULL;
+        return;
+    }
     *cap = SSH_WIRE_CAP - SSH_WIRE_PAYLOAD_OFF;
     SshNetworkV.region = slot + SSH_OFF_WIRE + SSH_WIRE_PAYLOAD_OFF;
     return;
 }
 
-// Frame the @p plen bytes already sitting in the region above and write them, no copy.
+// Frame the @p plen bytes that are already in the region above, and write them with no copy.
 void protocore_ssh_network_write_msg_at(const uint8_t *work)
 {
     (void)work;
@@ -315,7 +385,7 @@ void protocore_ssh_network_claim(const uint8_t *work)
     const int handle = SshNetworkV.handle;
     const SshStreamKind kind = SshNetworkV.stream.kind;
     ensure_init();
-    // 0xFF is the free marker, so a handle that would collide with it cannot be bound.
+    // 0xFF is the free marker. Thus a handle that would collide with it cannot be bound.
     if (ssh_slot >= MAX_SSH_CONNS || handle < 0 || handle >= 0xFF ||
         SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[ssh_slot] != 0xFF)
     {
@@ -341,7 +411,7 @@ void protocore_ssh_network_release(const uint8_t *work)
     SSH_NETWORK_CTX(protocore_ssh_network_span())->kind[ssh_slot] = SSH_STREAM_ACCEPTED;
 }
 
-// The lowest SSH slot no socket owns, or 0xFF when every one is taken.
+// The lowest SSH connection index that no socket owns, or 0xFF when no index is free.
 void protocore_ssh_network_slot_free(const uint8_t *work)
 {
     (void)work;
@@ -358,8 +428,8 @@ void protocore_ssh_network_slot_free(const uint8_t *work)
     return;
 }
 
-// True when the pair is still the one claim() recorded: a slot whose socket has been recycled under
-// it is not this connection's, and the caller must leave it alone.
+// True when the pair is still the pair that claim() recorded. If the socket of a connection index went to a new use,
+// the index is not this connection. The caller must then not touch it.
 void protocore_ssh_network_owns(const uint8_t *work)
 {
     (void)work;
@@ -374,9 +444,8 @@ void protocore_ssh_network_owns(const uint8_t *work)
 // Protocol version exchange (RFC 4253 sec 4.2)
 // ---------------------------------------------------------------------------
 
-// Put the server identification string on the wire, raw, before any binary packet. RFC 4253 sec 4.2
-// runs this exchange ahead of the binary packet protocol, so the slot's wire span is idle and stages
-// it.
+// Put the server identification string on the wire, raw, before each binary packet. RFC 4253 sec 4.2 runs this exchange
+// before the binary packet protocol. Thus the wire span of the connection is idle, and holds it.
 void ssh_net_version_exchange_send(uint8_t i, uint8_t conn_slot)
 {
     uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), i);
@@ -408,9 +477,9 @@ void ssh_net_version_exchange_send(uint8_t i, uint8_t conn_slot)
 // Per-channel sockets
 // ---------------------------------------------------------------------------
 
-// The slot the handle for @p channel sits in, or null when the pair is out of range.
-// A channel bridged to a socket of our own is an outbound connection, so this whole family needs the
-// client half of the transport. TcpNs carries Tcp.client under the same condition.
+// The entry of the handle for @p channel, or null when the pair is out of range. A channel bridged to a socket of this
+// end is an outbound connection. Thus this whole family needs the client half of the transport. TcpNs carries
+// Tcp.client under the same condition.
 #if PROTOCORE_ENABLE_TCP_CLIENT
 
 static int *chan_cid_of(uint8_t ssh_slot, uint32_t channel)
@@ -422,37 +491,8 @@ static int *chan_cid_of(uint8_t ssh_slot, uint32_t channel)
     return &SSH_NETWORK_CTX(protocore_ssh_network_span())->chan_cid[ssh_slot][channel];
 }
 
-void protocore_ssh_network_chan_open(uint8_t *work)
-{
-    (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
-    const uint32_t channel = SshNetworkV.stream.channel;
-    const char *host = SshNetworkV.dial.host;
-    const uint16_t port = SshNetworkV.dial.port;
-    const uint32_t timeout_ms = SshNetworkV.dial.timeout_ms;
-    ensure_init();
-    int *slot = chan_cid_of(ssh_slot, channel);
-    if (slot == NULL)
-    {
-        SshNetworkV.i32 = -1;
-        return;
-    }
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = port;
-    TcpClientV.dial.timeout_ms = timeout_ms;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    if (cid < 0)
-    {
-        SshNetworkV.i32 = -1;
-        return;
-    }
-    *slot = cid;
-    SshNetworkV.i32 = cid;
-}
-
-// Record a socket the listener already accepted. The dial half is chan_open; this is its peer for
-// the connections that arrive rather than being asked for.
+// Record a client connection for a channel. The direct-tcpip open of network_drivers/application/ssh_forward dials it,
+// and a forwarded port accepts it.
 void protocore_ssh_network_chan_adopt(uint8_t *work)
 {
     (void)work;
@@ -471,8 +511,8 @@ void protocore_ssh_network_chan_adopt(uint8_t *work)
     return;
 }
 
-// The channel a socket is bridged to. The transport's callbacks arrive keyed by socket, and this is
-// the one place that mapping lives.
+// The channel of a socket. The callbacks of the transport arrive with the socket as key. This is the only location of
+// that map.
 void protocore_ssh_network_chan_by_cid(uint8_t *work)
 {
     (void)work;
@@ -543,7 +583,7 @@ void protocore_ssh_network_chan_read(uint8_t *work)
     return;
 }
 
-// True once the bridged socket closed and every byte it held has been read.
+// True when the bridged socket closed, and the reader has all its bytes.
 void protocore_ssh_network_chan_drained(uint8_t *work)
 {
     (void)work;

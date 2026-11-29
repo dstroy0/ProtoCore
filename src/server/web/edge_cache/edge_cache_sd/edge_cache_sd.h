@@ -11,14 +11,14 @@
  * log-structured on the WAL, the cached set survives a reboot (dbm rebuilds its index by replaying the
  * log on open).
  *
- * The L2 key is the entry's 32-byte SHA-256 digest (== PROTOCORE_DBM_KEY_MAX), so no key is re-derived. The
+ * The L2 key is the entry's 32-byte SHA-256 digest (== PROTOCORE_DBM_KEY_MAX). Thus no key is re-derived. The
  * value is a compact, versioned, little-endian serialization of the entry's response metadata + body.
  *
  * These are pure functions over a caller-owned dbm handle and a caller-owned scratch buffer (no
  * file-scope state). The proxy glue (edge_cache_proxy) owns the dbm and the buffer and installs the
  * write-back / promote wiring.
  *
- * Reboot note: the monotonic insert time is meaningless across a reboot (no wall clock), so a promoted
+ * Reboot note: the monotonic insert time is meaningless across a reboot (no wall clock). Thus a promoted
  * entry is always treated as stale by the caller and revalidated - which is why only entries carrying a
  * validator (ETag / Last-Modified) are spilled: they are exactly the ones a cheap 304 can refresh.
  *
@@ -35,9 +35,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief EdgeEntry, as the caller already knows it. */
 struct EdgeEntry;
@@ -113,7 +112,7 @@ typedef struct
  *   EdgeCacheSd.serialize_args.out = ...;
  *   EdgeCacheSd.serialize_args.cap = ...;
  *   EdgeCacheSd.serialize(work);
- *   // EdgeCacheSd.n is what the call reports
+ *   // Result: EdgeCacheSd.n
  * @endcode
  *
  * @var EdgeCacheSdVars::serialize_args
@@ -151,9 +150,8 @@ typedef struct
  * @var EdgeCacheSdNs::purge_all
  *                                drop every L2 entry. the number purged
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -167,7 +165,7 @@ typedef struct
     embed_bool ok;
     size_t n;
     uint32_t count;
-    // The store operations are the only part that needs a key/value database behind it, so they
+    // The store operations are the only part that needs a key/value database behind it. Thus they
     // are the only part the flag gates. The codec above is pure and is always here.
 #if PROTOCORE_ENABLE_DBM
 #endif
@@ -188,8 +186,8 @@ typedef struct
     void (*const purge_all)(const uint8_t *work);
 } EdgeCacheSdNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in EdgeCacheSdV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in EdgeCacheSdV, or a region of the borrow at a fixed offset.
 void protocore_edge_cache_sd_serialize(const uint8_t *work);
 void protocore_edge_cache_sd_deserialize(const uint8_t *work);
 #if PROTOCORE_ENABLE_DBM
@@ -200,10 +198,10 @@ void protocore_edge_cache_sd_purge_prefix(const uint8_t *work);
 void protocore_edge_cache_sd_purge_all(const uint8_t *work);
 #endif
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `EdgeCacheSd.serialize(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `EdgeCacheSd.serialize(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const EdgeCacheSdNs EdgeCacheSd __attribute__((unused)) = {
     .serialize = protocore_edge_cache_sd_serialize,
     .deserialize = protocore_edge_cache_sd_deserialize,

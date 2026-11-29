@@ -1,9 +1,9 @@
 // Nrf24Gateway - a real nRF24L01+ 2.4 GHz radio bridged to the gateway.
 //
 // A second radio driver plugged into the gateway (see RadioGateway / LoRaGateway).
-// The nRF24L01+ uses an SPI command protocol and a separate CE pin, so the nrf_bus carries
+// The nRF24L01+ uses an SPI command protocol and a separate CE pin. Thus the nrf_bus carries
 // an SPI transfer plus a CE-set callback - the only board-specific code. Its hardware pipes
-// address the frame, so the "source" is the pipe number (no in-payload codec).
+// address the frame. Thus the "source" is the pipe number (no in-payload codec).
 //
 //   nRF24 RX --SPI--> protocore_nrf24_recv() -> pipe + payload -> protocore_gateway_uplink(port, pipe, ...)
 //                                                              |

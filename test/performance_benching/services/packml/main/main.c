@@ -6,7 +6,7 @@
 // service. Everything benched here is a pure, fixed-BSS state transition or a tag snapshot - no heap,
 // no I/O, no transport - so, like performance_benching/device/modbus (a pure protocol codec), every call exercises the
 // real production code path. The engine's only dependency is the header-only monotonic clock
-// (server/clock/clock.h), which defaults to the platform millis() on device, so nothing is stubbed.
+// (server/clock/clock.h), which defaults to the platform millis() on device. Thus nothing is stubbed.
 //
 // Benched (the performance-relevant pure ops the model surfaces):
 //   - protocore_packml_command          : apply a control command, return the resulting state (the core
@@ -18,10 +18,14 @@
 // Deliberately out of scope: OPC UA / any transport carrying these tags - none is part of the pure
 // state model, and this rig has no network attached.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/packml -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/machine_tool/packml/packml.h"
 

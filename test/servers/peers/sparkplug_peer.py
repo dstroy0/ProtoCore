@@ -136,7 +136,7 @@ def run(args) -> bool:
     conf_path = None
     mosq = _find_mosquitto()
     if mosq:
-        # mosquitto 2.x requires a real config file (rejects -c /dev/stdin), so write one to a temp file.
+        # mosquitto 2.x requires a real config file (rejects -c /dev/stdin). Thus write one to a temp file.
         conf = f"listener {args.mqtt_port} 0.0.0.0\nallow_anonymous true\n"
         fd, conf_path = tempfile.mkstemp(suffix=".conf", prefix="spb_mosq_")
         with os.fdopen(fd, "w") as f:

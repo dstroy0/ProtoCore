@@ -157,7 +157,7 @@ size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const
         return 0;
     }
 
-    // Build temp in place at out+16, so the result is NTProofStr(16) || temp contiguously.
+    // Build temp in place at out+16. Thus the result is NTProofStr(16) || temp contiguously.
     uint8_t *temp = out + 16;
     size_t k = 0;
     temp[k++] = 0x01;                                                         // Responserversion
@@ -173,7 +173,7 @@ size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = temp + k, .src = target_info, .bytes = ti_len);
     k += ti_len;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = temp + k, .val = 0,
-               .bytes = 4); // Z(4) trailer; temp_len (line 83) already accounts for it, so k is done
+               .bytes = 4); // Z(4) trailer; temp_len (line 83) already accounts for it. Thus k is done
 
     uint8_t ntproof[16];
     protocore_hmac_md5_2(owf, server_challenge, 8, temp, temp_len, ntproof);

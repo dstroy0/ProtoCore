@@ -2,17 +2,20 @@
 
 **Layer:** L7-Application · **Flags:** `PROTOCORE_ENABLE_OPCUA` + `PROTOCORE_ENABLE_EUROMAP77`
 
-Turns the board into an **EUROMAP 77** injection-molding-machine (IMM) server. **EUROMAP 77** (published
-as **OPC 40077**, with shared types/enums from **EUROMAP 83** / OPC 40083) is the OPC UA companion
-specification for injection molding machines talking to a MES: it standardizes how an IMM reports its
-identity, status, and the active job's live production counters so any OPC UA / MES client reads the
-**same structure across every machine vendor**. This example exposes that model over OPC UA on TCP/4840 -
-the plastics-industry twin of example **Umati** (machine tools) and **Robotics**.
+This makes the board an **EUROMAP 77** server for an injection molding machine (IMM).
+
+**EUROMAP 77** is the OPC UA companion specification for an IMM that talks to a MES. It has the number
+**OPC 40077**, and its shared types come from **EUROMAP 83** / OPC 40083. It is the standard for how an
+IMM reports its identity, its status and the live production counters of the active job. Thus each OPC UA
+/ MES client reads the **same structure from each machine vendor**.
+
+This example gives that model over OPC UA on TCP/4840. It is for the plastics industry what the examples
+**Umati** (machine tools) and **Robotics** are for their industries.
 
 ## What it exposes
 
-An `IMM_MES_Interface` object under the Objects folder, with the standard EUROMAP 77 components (faithful
-BrowseNames):
+An `IMM_MES_Interface` object under the Objects directory, with the standard EUROMAP 77 components (with
+their BrowseNames):
 
 ```
 IMM_MES_Interface
@@ -26,17 +29,18 @@ IMM_MES_Interface
                       JobPartsCounter, JobGoodPartsCounter, JobBadPartsCounter, JobStatus
 ```
 
-You fill an `EmImm` struct and refresh its live fields each `loop()` from your machine I/O; the server
-reads straight out of it. `protocore_em77_install(&imm)` binds the struct and registers the OPC UA Browse +
-Read resolvers - that is the whole wiring. The production counters are faithful **UInt64** (EUROMAP 77
-defines them 64-bit), served through the OPC UA Variant's UInt64 encoding.
+You fill an `EmImm` structure, and update its live fields on each `loop()` from your machine I/O. The
+server reads directly from it. `protocore_em77_install(&imm)` binds the structure, and registers the OPC UA
+Browse and Read resolver functions. That is all that is necessary. The production counters are **UInt64**,
+because EUROMAP 77 defines them as 64-bit values. The server sends them with the UInt64 encoding of the
+OPC UA Variant.
 
 ## What you teach
 
-One companion-spec model, one struct. The values carry the standard EUROMAP 77 BrowseNames, so a generic
-OPC UA / MES client discovers and reads them the same way it would on a real molding machine. It is a
-**read-only monitoring model** (the machine reports, the MES observes), built on the OPC UA Binary server
-from example **OpcUa**.
+One model of the companion specification, and one structure. The values have the standard EUROMAP 77
+BrowseNames. Thus a usual OPC UA / MES client finds and reads them in the same way as on a real IMM. It is
+a **read-only model for monitors** (the machine reports, the MES observes). It uses the OPC UA Binary
+server of the example **OpcUa**.
 
 ## Configure and flash
 
@@ -65,13 +69,14 @@ asyncio.run(main())
 ```
 
 Browse from `Objects` to `IMM_MES_Interface`, then into `Jobs -> ActiveJobValues -> JobCycleCounter` and
-read it a few times - it climbs as the simulated machine runs. UaExpert and open62541 browse the same
+read it a few times. It goes up as the simulated machine runs. UaExpert and open62541 browse the same
 tree; the UInt64 counters decode without narrowing.
 
 ## Scope
 
-One IMM with its active job is exposed (the common single-machine MES feed). The values are faithfully
-named per EUROMAP 77; full companion-spec **TypeDefinitions**, methods, file/dataset transfer, and the
-multi-cardinality arrays (InjectionUnits, Moulds) are a documented follow-on - a generic OPC UA client
-still browses the structure and reads every value by BrowseName today. Like Umati / Robotics, one
-companion model is active per server build (they share the single OPC UA read/browse handler).
+The model has one IMM with its active job (the common MES feed of one machine). The names of the values are
+the names of EUROMAP 77. The model does not have the **TypeDefinitions**, the methods or the file/dataset
+transfer of the companion specification. It also does not have the arrays with more than one element
+(InjectionUnits, `Moulds`). A usual OPC UA client still reads the structure, and reads each value by its
+BrowseName. As for Umati / Robotics, each server build has one active companion model, because they share
+the one OPC UA read and browse handler.

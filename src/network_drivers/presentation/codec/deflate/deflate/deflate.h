@@ -28,22 +28,21 @@ EMBED_BEGIN_DECLS
  * borrowed from the per-dispatch arena, like inflate).
  *
  * Fixed (not dynamic) Huffman keeps the encoder tiny and deterministic; it never
- * builds an optimal tree, so the ratio is modest, but for the small JSON/text
+ * builds an optimal tree. Thus the ratio is modest, but for the small JSON/text
  * frames this serves it still shrinks the wire while costing no dedicated buffer.
  * If the output would not be smaller than the input the caller simply sends the
  * message uncompressed (the per-message RSV1 flag makes that legal).
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_DEFLATE_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /**
  * @brief Working-memory bytes deflate_raw() needs (hash chains + code tables).
@@ -60,7 +59,7 @@ EMBED_ENUM_BYTE(DeflateResult,
                 DEFLATE_ERR_SCRATCH = -3   ///< scratch_len < DEFLATE_SCRATCH_SIZE
 );
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     DeflateResult (*raw)(const uint8_t *, const uint8_t *, size_t, uint8_t *, size_t, size_t *, void *, size_t);
@@ -69,7 +68,7 @@ PROTOCORE_NS_LAYOUT(DeflateNs, raw);
 
 /**
  * @brief Compress src into a raw permessage-deflate payload (RFC 7692): a .
- * @param work PROTOCORE_DEFLATE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DEFLATE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param src Src
  * @param src_len Src len
  * @param dst Dst

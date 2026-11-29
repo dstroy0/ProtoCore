@@ -4,10 +4,10 @@
 
 ## What this example teaches
 
-A **Zigbee** network plugged into the [gateway](../RadioGateway/README.md) through a
-Silicon Labs **EmberZNet** network co-processor (NCP), which speaks **EZSP** over the
-**ASH** data-link protocol on a UART. This resets the NCP and decodes its ASH frames; a
-DATA frame carrying an EZSP callback (an incoming Zigbee message) is bridged northbound.
+A **Zigbee** network connected to the [gateway](../RadioGateway/README.md), through a Silicon Labs
+**EmberZNet** network co-processor (NCP). The NCP uses **EZSP** over the **ASH** data link protocol on a
+UART. This sends a reset to the NCP and reads its ASH frames. It sends a DATA frame with an EZSP callback
+(a received Zigbee message) through the bridge to the network side.
 
 ```
 Zigbee NCP --UART--> protocore_ash_frame_decode() --> EZSP payload -> protocore_gateway_uplink()
@@ -17,8 +17,8 @@ Zigbee NCP --UART--> protocore_ash_frame_decode() --> EZSP payload -> protocore_
                                                   northbound publish (MQTT/HTTP/WS)
 ```
 
-ASH wraps each frame as `[control | payload | CRC16]`, byte-stuffs the reserved control
-bytes, and terminates with a Flag `0x7E`. `services/zigbee` does the framing:
+ASH puts each frame in the form `[control | payload | CRC16]`. It does the stuffing of the reserved control
+bytes, and ends with a Flag `0x7E`. `services/radio/zigbee` does the frame format:
 
 ```cpp
 uint8_t control, payload[128]; uint16_t plen;
@@ -28,12 +28,12 @@ if (n > 0 && (control & 0x80) == 0 /* HislipMsg::DATA frame */)
 ```
 
 `protocore_ash_frame_encode()` builds a frame the same way (this sketch sends an ASH `RST` at boot).
-The CRC is CRC-16/CCITT; the codec is host-tested against the documented RST frame
-(`C0 38 BC 7E`) and the byte-stuffing in `test/test_zigbee`.
+The CRC is CRC-16/CCITT. The host test `test/test_zigbee` checks the codec against the documented RST frame
+(`C0 38 BC 7E`) and the byte stuffing.
 
-Interpreting the EZSP command _inside_ a DATA frame - version negotiation, the ACK/sequence
-numbers, the `incomingMessageHandler` fields - is application work. This sketch bridges the
-raw EZSP payload to show the transport path.
+The decode of the EZSP command _inside_ a DATA frame is work for the application. That is the version
+negotiation, the ACK and sequence numbers, and the `incomingMessageHandler` fields. This sketch sends the
+raw EZSP payload through the bridge, to show the transport path.
 
 ## Wiring (ESP32 <-> Zigbee NCP)
 
@@ -46,9 +46,9 @@ raw EZSP payload to show the transport path.
 
 115200 8N1 (an EFR32 / EM357 NCP; RTS/CTS optional).
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

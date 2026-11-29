@@ -40,12 +40,12 @@ EMBED_BEGIN_DECLS
 /**
  * @brief What went wrong below the status code.
  *
- * RFC 9110 sec 15: every status code is in the range 100..599, so a negative value can never
+ * RFC 9110 sec 15: every status code is in the range 100..599. Thus a negative value can never
  * collide with one and @ref HttpClientVars::status carries both.
  */
 EMBED_ENUM_BYTE(HttpClientError,
                 HTTP_CLIENT_ERR_URL = -1, ///< the target URI does not parse (RFC 9110 sec 4.2.1 / 4.2.2)
-                HTTP_CLIENT_ERR_DNS = -2, ///< the uri-host did not resolve; the transport reports that as a close, so
+                HTTP_CLIENT_ERR_DNS = -2, ///< the uri-host did not resolve; the transport reports that as a close. Thus
                                           ///< an exchange that fails to resolve reports ::HTTP_CLIENT_ERR_CONNECT
                 HTTP_CLIENT_ERR_CONNECT = -3,  ///< the connection did not come up (RFC 9112 sec 9.1)
                 HTTP_CLIENT_ERR_TIMEOUT = -4,  ///< no complete message arrived before the deadline
@@ -68,7 +68,7 @@ typedef struct
     char *path;       ///< where the origin-form request target goes (RFC 9112 sec 3.2.1)
     size_t path_cap;  ///< how much room it has
     uint16_t port;    ///< the authority's port; 80 for http, 443 for https when the URI omits it
-    embed_bool https; ///< the scheme is "https", so the exchange runs over TLS (RFC 9112 sec 9.7)
+    embed_bool https; ///< the scheme is "https". Thus the exchange runs over TLS (RFC 9112 sec 9.7)
 } HttpTargetArgs;
 
 /** @brief RFC 9112 sec 3: the request-line's method, the content it encloses, and where it is built. */
@@ -93,11 +93,11 @@ typedef struct
  * @brief The HTTP user agent (RFC 9110 sec 3.5).
  *
  * A caller sets the members a call takes, invokes it through ::HttpClient, and reads the outcome off
- * the same handle. There is no slot member: the module runs one exchange at a time, so no call names
+ * the same handle. There is no slot member: the module runs one exchange at a time. Thus no call names
  * a row.
  *
  * An exchange sets @c target.host, @c target.path and @c request.out to the module's own buffers
- * before it splits the target URI, so a caller sets only @c target.url and reads the parts back.
+ * before it splits the target URI. Thus a caller sets only @c target.url and reads the parts back.
  *
  * @var HttpClientVars::target
  *                               the target URI a call splits, dials, or names in a request-line
@@ -154,18 +154,18 @@ typedef struct
     void (*const post)(uint8_t *work);
 } HttpClientNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in HttpClientV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in HttpClientV, or a region of the borrow at a fixed offset.
 void protocore_http_client_parse_target_uri(const uint8_t *work);
 void protocore_http_client_build_request(const uint8_t *work);
 void protocore_http_client_parse_response(const uint8_t *work);
 void protocore_http_client_get(uint8_t *work);
 void protocore_http_client_post(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `HttpClient.parse_target_uri(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `HttpClient.parse_target_uri(work)` resolves to a
+// named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const HttpClientNs HttpClient __attribute__((unused)) = {
     .parse_target_uri = protocore_http_client_parse_target_uri,
     .build_request = protocore_http_client_build_request,
@@ -177,15 +177,15 @@ static const HttpClientNs HttpClient __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_HTTP_CLIENT_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */
 // Not under PROTOCORE_HAS_NET_STACK: the borrow is the MODULE's, the same size and offset stack or
 // no stack, and http_client.c defines this above its own capability gate for that reason. Guarding
-// the declaration while the definition is unconditional hid a symbol that exists, so a caller
+// the declaration while the definition is unconditional hid a symbol that exists. Thus a caller
 // asking a stackless build for its borrow saw no declaration. Only the entries take the capability.
 uint8_t *protocore_http_client_span(void);
 

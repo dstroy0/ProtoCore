@@ -15,6 +15,7 @@
 #define PROTOCORE_ENABLE_WEBSOCKET 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -35,7 +36,7 @@ void ws_connect(uint8_t ws_id)
 void ws_message(uint8_t ws_id)
 {
     char out[WS_FRAME_SIZE + 8];
-    snprintf(out, sizeof(out), "echo: %s", (const char *)ws_pool[ws_id].buf);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("echo: ") - 1u), "echo: "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)((const char *)ws_pool[ws_id].buf))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (size_t)(sizeof(out)), .spec = spec, .vals = values, .nvals = 1u); }());
     ws_send_text(ws_id, out);
 }
 

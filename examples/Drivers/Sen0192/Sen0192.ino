@@ -9,7 +9,7 @@
  * asserts while it senses movement (via Doppler shift) within its adjustable range. Unlike a PIR it works
  * through thin non-metal enclosures and is unaffected by ambient light or temperature. It carries no
  * protocol - just a single digital line - so this driver tracks that line as a debounced presence signal:
- * presence asserts on motion and is held for PROTOCORE_SEN0192_HOLD_MS after the last motion, so brief gaps
+ * presence asserts on motion and is held for PROTOCORE_SEN0192_HOLD_MS after the last motion. Thus brief gaps
  * between Doppler returns don't make it flap.
  *
  * This sketch lights the onboard LED while motion is present and prints each detection over Serial.
@@ -43,7 +43,7 @@ void loop()
     bool present = Sen0192.present(protocore_sen0192_span());
     digitalWrite(LED_PIN, present ? HIGH : LOW);
 
-    // Print only when presence changes, so the Serial Monitor stays readable.
+    // Print only when presence changes. Thus the Serial Monitor stays readable.
     static bool last = false;
     if (present != last)
     {

@@ -181,7 +181,7 @@ class SideChannelStreamReceiver:
 
     def _drain_buffer(self, buffer: bytearray):
         """Parse as many complete, CRC-clean packets out of buffer as are available,
-        resyncing on the magic on any corruption rather than tearing down the link."""
+        resyncing on the magic on any corruption and not tearing down the link."""
         while True:
             sync = buffer.find(MAGIC)
             if sync == -1:

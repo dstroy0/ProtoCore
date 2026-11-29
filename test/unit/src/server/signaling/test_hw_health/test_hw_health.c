@@ -3,15 +3,16 @@
 //
 // Host tests for the hardware-health decision cores (server/signaling/hw_health.h).
 //
-// No external standard governs a rail droop logger or an SPI clock backoff, so every threshold
+// No external standard governs a rail droop logger or an SPI clock backoff. Thus every threshold
 // expectation here is category 3: arithmetic derived from the header's own field definitions, with
 // the derivation written beside it. The one exception is the report, and it is the load-bearing
-// case: rail_json emits JSON, so test_rail_json_is_an_rfc8259_object holds it to RFC 8259 sec 4's
+// case: rail_json emits JSON. Thus test_rail_json_is_an_rfc8259_object holds it to RFC 8259 sec 4's
 // object grammar and sec 6's int production ("leading zeros are not allowed"), which is a published
-// grammar rather than whatever this builder happens to produce.
+// grammar and not whatever this builder happens to produce.
 
 #include "server/signaling/hw_health/hw_health.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -86,7 +87,7 @@ static HwCapVerdict cap_leak(uint32_t measured_ms, uint32_t expected_ms, uint8_t
     return HwHealthV.cap_verdict;
 }
 
-// hw_health.h defines warn_mv and crit_mv as "below this", so both comparisons are strict and a
+// hw_health.h defines warn_mv and crit_mv as "below this". Thus both comparisons are strict and a
 // reading exactly at a threshold sits in the band above it: warn is OK, crit is SAG.
 void test_rail_thresholds_are_strictly_below(void)
 {
@@ -101,7 +102,7 @@ void test_rail_thresholds_are_strictly_below(void)
     TEST_ASSERT_EQUAL_INT(HW_RAIL_BROWNOUT, rail_sample(&m, 2899));
 }
 
-// min_mv is seeded at nominal and only ever falls, so it is the minimum of nominal and every
+// min_mv is seeded at nominal and only ever falls. Thus it is the minimum of nominal and every
 // reading: min(3300, 3300, 3050, 2800, 3290) = 2800. The two crossings are counted once each.
 void test_rail_min_is_the_worst_droop_and_events_tally(void)
 {
@@ -124,7 +125,7 @@ void test_rail_min_is_the_worst_droop_and_events_tally(void)
 }
 
 // RFC 8259 sec 4: object = begin-object [ member *( value-separator member ) ] end-object, and
-// member = string name-separator value. Sec 6: int = zero / ( digit1-9 *DIGIT ), so a zero tally is
+// member = string name-separator value. Sec 6: int = zero / ( digit1-9 *DIGIT ). Thus a zero tally is
 // the single character "0" and no count carries a leading zero. The report is one flat object of
 // four number members in the order the builder writes them.
 void test_rail_json_is_an_rfc8259_object(void)
@@ -138,7 +139,7 @@ void test_rail_json_is_an_rfc8259_object(void)
     char buf[96];
     size_t n = rail_json(&m, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_STRING("{\"nominal_mv\":3300,\"min_mv\":2800,\"sag\":2,\"brownout\":1}", buf);
-    TEST_ASSERT_EQUAL_size_t(strlen(buf), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 
     // A monitor that has seen nothing reports zero as "0", not "" and not "00".
     HwRailMonitor fresh;
@@ -147,7 +148,7 @@ void test_rail_json_is_an_rfc8259_object(void)
     TEST_ASSERT_EQUAL_STRING("{\"nominal_mv\":3300,\"min_mv\":3300,\"sag\":0,\"brownout\":0}", buf);
 }
 
-// A buffer too small for the whole object reports 0 rather than emitting a truncated one: half an
+// A buffer too small for the whole object reports 0 and not emitting a truncated one: half an
 // object is not JSON, and a reader would fail to parse it instead of seeing a short report.
 void test_rail_json_fails_closed_on_a_short_buffer(void)
 {
@@ -161,8 +162,8 @@ void test_rail_json_fails_closed_on_a_short_buffer(void)
     TEST_ASSERT_EQUAL_size_t(0u, rail_json(NULL, tiny, sizeof(tiny)));
 }
 
-// fail_trip is the run length that halves the clock, so the first fail_trip-1 failures leave it
-// alone: 8 MHz >> 1 = 4 MHz on the third. A success clears the run, so the count restarts.
+// fail_trip is the run length that halves the clock. Thus the first fail_trip-1 failures leave it
+// alone: 8 MHz >> 1 = 4 MHz on the third. A success clears the run. Thus the count restarts.
 void test_spi_halves_only_on_a_full_fail_streak(void)
 {
     HwSpiBackoff s;
@@ -172,7 +173,7 @@ void test_spi_halves_only_on_a_full_fail_streak(void)
     TEST_ASSERT_EQUAL_UINT32(8000000u, spi_result(&s, EMBED_FALSE));
     TEST_ASSERT_EQUAL_UINT32(4000000u, spi_result(&s, EMBED_FALSE));
 
-    // Two failures then a success: the run is broken, so a third failure does not halve.
+    // Two failures then a success: the run is broken. Thus a third failure does not halve.
     TEST_ASSERT_EQUAL_UINT32(4000000u, spi_result(&s, EMBED_FALSE));
     TEST_ASSERT_EQUAL_UINT32(4000000u, spi_result(&s, EMBED_FALSE));
     TEST_ASSERT_EQUAL_UINT32(4000000u, spi_result(&s, EMBED_TRUE));
@@ -209,10 +210,10 @@ void test_spi_clock_stays_between_floor_and_ceiling(void)
 }
 
 // init clamps the start clock into the band, and a zero trip count means "trip on the first
-// transfer" rather than "never trip".
+// transfer" and not "never trip".
 void test_spi_init_clamps_the_start_clock_and_defaults_a_zero_trip(void)
 {
-    // fail_trip 2, so one failure reports the clock without changing it.
+    // fail_trip 2. Thus one failure reports the clock without changing it.
     HwSpiBackoff below;
     spi_init(&below, 500000u, 1000000u, 8000000u, 2, 2);
     TEST_ASSERT_EQUAL_UINT32(1000000u, spi_result(&below, EMBED_FALSE));
@@ -249,7 +250,7 @@ void test_gpio_readback_mismatch_names_the_rail(void)
 }
 
 // band = expected * tol_pct / 100, and the accepted window is [expected-band, expected+band]
-// inclusive. At expected 100 and tol 10 that is band 10 and the window [90, 110], so 90 and 110 pass
+// inclusive. At expected 100 and tol 10 that is band 10 and the window [90, 110]. Thus 90 and 110 pass
 // while 89 is a leak and 111 is a high-ESR path.
 void test_cap_tolerance_window_is_inclusive(void)
 {
@@ -260,7 +261,7 @@ void test_cap_tolerance_window_is_inclusive(void)
     TEST_ASSERT_EQUAL_INT(HW_CAP_HIGH_ESR, cap_leak(111, 100, 10));
 }
 
-// The band is integer arithmetic, so it truncates: 7 * 10 / 100 = 0 leaves the window [7, 7], and
+// The band is integer arithmetic. Thus it truncates: 7 * 10 / 100 = 0 leaves the window [7, 7], and
 // either neighbor is out. A zero expected time carries no window at all and never judges.
 void test_cap_band_truncates_and_a_zero_expectation_never_judges(void)
 {
@@ -273,7 +274,7 @@ void test_cap_band_truncates_and_a_zero_expectation_never_judges(void)
 }
 
 // A band as wide as the expectation would put the low edge at or below zero. It clamps to 0 rather
-// than wrapping around the unsigned range and rejecting everything: 50 * 100 / 100 = 50, so the
+// than wrapping around the unsigned range and rejecting everything: 50 * 100 / 100 = 50. Thus the
 // window is [0, 100].
 void test_cap_band_wider_than_expected_clamps_the_low_edge(void)
 {
@@ -282,7 +283,7 @@ void test_cap_band_wider_than_expected_clamps_the_low_edge(void)
     TEST_ASSERT_EQUAL_INT(HW_CAP_HIGH_ESR, cap_leak(101, 50, 100));
 }
 
-// A call with no monitor reports the benign verdict and writes nothing, rather than following a
+// A call with no monitor reports the benign verdict and writes nothing, and not following a
 // null pointer.
 void test_a_missing_monitor_is_refused(void)
 {

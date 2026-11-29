@@ -3,7 +3,7 @@
 
 /**
  * @file stack_profile.h
- * @brief The counts of the idemIP stack (PROTOCORE_ENABLE_IDEMIP), which the sources of idemIP and of ProtoCore
+ * @brief The counts of the idemIP stack, which the sources of idemIP and of ProtoCore
  *        both read.
  *
  * The board profile reads this header through classic_defaults.h. The header idemip_capabilities.h reads it

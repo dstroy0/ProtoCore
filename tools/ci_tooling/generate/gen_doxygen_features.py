@@ -4,17 +4,17 @@
 """Writes the feature flags of the documentation build, in docs/Doxyfile.
 
 Doxygen evaluates each #if of a header with the macros it holds. The configuration headers default most
-features to 0, so a module behind such a gate has no declaration that Doxygen can see. This tool writes a
-PREDEFINED += list that sets each PROTOCORE_ENABLE_ flag to 1 with :=, so the site documents every module:
+features to 0, and thus a module behind such a gate has no declaration that Doxygen can see. This tool writes
+a PREDEFINED += list that sets each PROTOCORE_ENABLE_ flag to 1 with :=. Then the site documents each module:
 
     PREDEFINED += PROTOCORE_ENABLE_AES128GCM:=1 \\
                   PROTOCORE_ENABLE_AMQP:=1 \\
                   ...
 
 A flag is one that src/protocore_config.h or a header of src/config/ defaults under #ifndef. A _NEEDS_ flag
-takes its value from the flags it names, so it stays out. A := flag keeps its value through the #define of its
-default, and tools/ci_tooling/build/doxygen_config_filter.py opens the #ifndef guard of that default, so the site
-documents the default too.
+takes its value from the flags it names, and thus it stays out. A := flag keeps its value through the #define
+of its default. The filter tools/ci_tooling/build/doxygen_config_filter.py opens the #ifndef guard of that
+default, and thus the site documents the default too.
 
     python -m tools.ci_tooling.generate.gen_doxygen_features          # rewrite the region
     python -m tools.ci_tooling.generate.gen_doxygen_features --check  # fail when the region is stale

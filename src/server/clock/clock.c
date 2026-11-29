@@ -5,9 +5,9 @@
  * @file clock.c
  * @brief The pluggable time source - state and readers. See clock.h.
  *
- * The override lives here rather than in the header because a caller installing a clock and the
+ * The override lives here and not in the header because a caller installing a clock and the
  * library reading it are different translation units. They have to see the same value. A
- * header-only `static` would give each one its own copy, so a test that installed a clock would
+ * header-only `static` would give each one its own copy. Thus a test that installed a clock would
  * not affect the code under test.
  */
 
@@ -79,7 +79,7 @@ static void clock_cycles(struct ClockInternal *ctx)
     ctx->ns->cyc = protocore_platform_cycles();
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 ServerClockNs Clock = {.set_ms = clock_set_ms,
                        .millis = clock_millis,
                        .set_us = clock_set_us,

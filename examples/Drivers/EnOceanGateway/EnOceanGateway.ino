@@ -18,6 +18,7 @@
 // Build flags (whole build): PROTOCORE_ENABLE_ENOCEAN=1 PROTOCORE_ENABLE_GATEWAY=1
 
 #include "protocore.h" // discovers the library (adds src/ to the include path)
+#include "memoria_operor/memoria_operor.h"
 #include "server/net/gateway/gateway.h"
 #include "services/radio/enocean/enocean.h"
 
@@ -72,7 +73,7 @@ void loop()
         }
         if (n < 0) // junk at the front: drop one byte and resync
         {
-            memmove(g_buf, g_buf + 1, --g_len);
+            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (g_buf), .src = (g_buf + 1), .bytes = (--g_len));
             continue;
         }
         // A RADIO_ERP1 telegram ends with a 4-byte sender id + 1 status byte.
@@ -82,7 +83,7 @@ void loop()
             uint16_t src = (uint16_t)((sender[2] << 8) | sender[3]); // low 16 bits of the id
             Gateway.uplink(protocore_gateway_span(), RADIO_PORT, src, pkt.data, (uint16_t)(pkt.data_len - 5), 0);
         }
-        memmove(g_buf, g_buf + n, g_len - n); // consume the telegram
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (g_buf), .src = (g_buf + n), .bytes = (g_len - n)); // consume the telegram
         g_len = (uint16_t)(g_len - n);
     }
 }

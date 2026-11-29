@@ -5,22 +5,22 @@
 // (network_drivers/physical/physical.h).
 //
 // RFC 1122 sec 3.3.1.2 makes the default route the thing a host sends through when nothing more
-// specific applies, so "which interface carries outbound traffic" is answered from the live route
+// specific applies. Thus "which interface carries outbound traffic" is answered from the live route
 // and never from which link was brought up last. test_classify_maps_the_live_route is the
 // load-bearing case: it is the one call whose answer varies with its input, and every arm returns a
-// different kind, so a swapped binding or a reordered comparison shows up here and nowhere else.
+// different kind. Thus a swapped binding or a reordered comparison shows up here and nowhere else.
 //
 // The remaining cases drive a link that actually comes up and read the layer back: a readout has to
-// answer from the link rather than from a constant, and a null destination has to be refused without
-// writing, so a caller that ignores a return transmits nothing it did not write itself.
+// answer from the link and not from a constant, and a null destination has to be refused without
+// writing. Thus a caller that ignores a return transmits nothing it did not write itself.
 
 #include "network_drivers/physical/physical/physical.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
 // A dotted quad in the network byte order protocore_net_*_ip() returns (RFC 791 app. B), first octet
-// in the low byte. The classifier compares for equality alone, so the encoding does not change its
+// in the low byte. The classifier compares for equality alone. Thus the encoding does not change its
 // answer; the addresses are RFC 5737 TEST-NET-1 so no expectation names a routable host.
 #define IP4(a, b, c, d) (((uint32_t)(d) << 24) | ((uint32_t)(c) << 16) | ((uint32_t)(b) << 8) | (uint32_t)(a))
 
@@ -45,7 +45,7 @@ static protocore_if_kind classify(uint32_t egress_ip, uint32_t sta_ip, uint32_t 
     return PhysicalV.if_kind;
 }
 
-// Each arm answers with a different kind, so no other member could stand in for this one.
+// Each arm answers with a different kind. Thus no other member could stand in for this one.
 void test_classify_maps_the_live_route(void)
 {
     // The route's address is the station's -> the station carries it.
@@ -69,14 +69,14 @@ void test_a_down_interface_never_claims_the_route(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IF_ETH, classify(ETH_IP, STA_IP, IP4(192, 0, 2, 2)));
 }
 
-// The station is compared first, so an address shared by both WiFi interfaces reads as the station.
+// The station is compared first. Thus an address shared by both WiFi interfaces reads as the station.
 void test_station_is_compared_before_the_softap(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IF_WIFI_STA, classify(STA_IP, STA_IP, STA_IP));
 }
 
 // RFC 1122 sec 3.3.1.2: egress names the interface the live default route is on. Nothing is up
-// at first, so it names none; once the station associates it names the station and its address.
+// at first. Thus it names none; once the station associates it names the station and its address.
 void test_egress_follows_the_live_default_route(void)
 {
     Physical.egress(protocore_physical_span());
@@ -96,7 +96,7 @@ void test_egress_follows_the_live_default_route(void)
 }
 
 // A wired link comes up and takes the default route from the station: a stack prefers wired when
-// both are up, so egress reclassifies to Ethernet.
+// both are up. Thus egress reclassifies to Ethernet.
 void test_a_wired_link_takes_the_route(void)
 {
     Physical.eth_init(protocore_physical_span());
@@ -109,7 +109,7 @@ void test_a_wired_link_takes_the_route(void)
 }
 
 // Bring-up associates the station and the readiness poll answers from the link, not from a
-// constant. IPv6 is a separate bring-up, so it is not ready until it is asked for.
+// constant. IPv6 is a separate bring-up. Thus it is not ready until it is asked for.
 void test_wifi_bring_up_associates_the_station(void)
 {
     PhysicalV.wifi.ssid = "protocore-net";
@@ -136,7 +136,7 @@ void test_wifi_bring_up_associates_the_station(void)
 void test_ipv6_autoconfigures_a_global_address(void)
 {
     protocore_ip addr;
-    memset(&addr, 0, sizeof(addr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&addr), .val = (uint8_t)(0), .bytes = (sizeof(addr)));
 
     Physical.ip6_ready(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok); // not brought up yet
@@ -188,7 +188,7 @@ void test_mac_readouts_fill_six_octets(void)
 {
     static const uint8_t BEFORE[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02};
     uint8_t mac[6];
-    memcpy(mac, BEFORE, sizeof(mac));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BEFORE), .bytes = (sizeof(mac)));
 
     PhysicalV.wifi.ssid = "protocore-net";
     PhysicalV.wifi.password = "passphrase";
@@ -197,13 +197,13 @@ void test_mac_readouts_fill_six_octets(void)
     PhysicalV.read.mac = mac;
     Physical.egress_mac(protocore_physical_span());
     TEST_ASSERT_TRUE(PhysicalV.ok);
-    TEST_ASSERT_TRUE(memcmp(BEFORE, mac, 6) != 0); // the readout wrote the six octets
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6))) != 0); // the readout wrote the six octets
 
-    memcpy(mac, BEFORE, sizeof(mac));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BEFORE), .bytes = (sizeof(mac)));
     PhysicalV.read.mac = mac;
     Physical.wifi_mac(protocore_physical_span());
     TEST_ASSERT_TRUE(PhysicalV.ok);
-    TEST_ASSERT_TRUE(memcmp(BEFORE, mac, 6) != 0); // the readout wrote the six octets
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6))) != 0); // the readout wrote the six octets
 
     PhysicalV.read.mac = NULL;
     Physical.egress_mac(protocore_physical_span());
@@ -213,8 +213,8 @@ void test_mac_readouts_fill_six_octets(void)
     TEST_ASSERT_FALSE(PhysicalV.ok);
 }
 
-// Radio control reaches a radio, so an applied mode reads back. These are the L1 seam entry
-// points themselves: RadioNs is incomplete in this translation unit, so the handle that wraps them
+// Radio control reaches a radio. Thus an applied mode reads back. These are the L1 seam entry
+// points themselves: RadioNs is incomplete in this translation unit. Thus the handle that wraps them
 // is not reachable from here.
 void test_radio_control_applies_and_reads_back(void)
 {
@@ -226,7 +226,7 @@ void test_radio_control_applies_and_reads_back(void)
     TEST_ASSERT_TRUE(protocore_phy_tx_power_set(11));
     TEST_ASSERT_TRUE(protocore_phy_tx_power_set(-1));
 
-    // Capture with nowhere to deliver is a caller bug, not a mode.
+    // Capture with no place to deliver is a caller bug, and not a mode.
     TEST_ASSERT_FALSE(protocore_phy_monitor_begin(6, NULL));
 
     protocore_phy_monitor_set_channel(11);
@@ -234,8 +234,8 @@ void test_radio_control_applies_and_reads_back(void)
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PHY_PS_MIN_MODEM, protocore_phy_ps_get());
 }
 
-// The registry the layer owns is reached through the span it publishes, so a pool too short to
-// carve it is a null at the first call rather than a link error.
+// The registry the layer owns is reached through the span it publishes. Thus a pool too short to
+// carve it is a null at the first call and not a link error.
 void test_layer_handle_is_bound(void)
 {
     TEST_ASSERT_NOT_NULL(protocore_physical_span());

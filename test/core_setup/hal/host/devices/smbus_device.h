@@ -3,13 +3,14 @@
 //
 // Host device model: an SMBus slave.
 //
-// Not a part but a protocol, so this models a conformant device rather than a particular chip: it
+// Not a part but a protocol. Thus this models a conformant device and not a particular chip: it
 // answers the transaction shapes, keeps a word per command code and one block, and checks the
 // Packet Error Code the way a slave that implements it must.
 //
 // The governing document is the SMBus specification version 3.1 (19 March 2018), cached at
 // docs/learn/datasheets/smbus31.pdf. Every rule below carries the section it came from:
 //
+// ```
 //   6.4    "The PEC is a CRC-8 error-checking byte, calculated on all the message bytes
 //          (including addresses and read/write bits)."
 //   6.4.1  "A device that acts as a slave and supports the PEC must always be prepared to perform
@@ -20,11 +21,12 @@
 //          PROTOCORE_CRC8_SMBUS is exactly that
 //   6.5.7  Block Write is [addr+Wr][command][count = N][data 1..N], the count NOT including the
 //          PEC; Block Read repeats START and the count comes back from the slave
+// ```
 //
 // The address inclusion is what this model is for. A PEC taken over the payload alone still
 // produces a byte, and a suite that asserts a hand-computed expected value can agree with a driver
 // that computed the same wrong thing. Here the slave recomputes it independently over the whole
-// message, so a checksum that skips the address byte is rejected.
+// message. Thus a checksum that skips the address byte is rejected.
 //
 // test/ style: plain host C, like the rest of the host HAL.
 
@@ -49,7 +51,7 @@ typedef struct
     uint8_t block_cmd; /**< the command code that carries a block; every other one is a byte or a word */
     // 6.5.6 Process Call: the master sends a word and the slave answers with one it computed, which
     // is a different value from the one it was sent. A slave knows which command code does that
-    // from its own datasheet, so the suite states it here.
+    // from its own datasheet. Thus the suite states it here.
     uint8_t process_cmd;
     uint16_t process_reply;
     // Corrupt the PEC this slave supplies, which is the line noise 6.4 exists to catch. A slave
@@ -94,7 +96,7 @@ static inline void protocore_smbus_dev_init(protocore_smbus_dev *d, uint8_t addr
 }
 
 // One transfer. The seam hands over a whole transaction: what the master wrote, and how many bytes
-// it then wants back. 6.4 puts the address bytes inside the checksum, so the write half is folded
+// it then wants back. 6.4 puts the address bytes inside the checksum. Thus the write half is folded
 // in behind the write address and the read half behind the read address.
 static inline uint32_t protocore_smbus_dev_txn(void *ctx, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen)
 {

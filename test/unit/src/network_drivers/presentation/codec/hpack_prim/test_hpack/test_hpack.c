@@ -1,21 +1,22 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the shared HPACK/QPACK field-coding primitives
+// Host tests for the shared primitives that HPACK and QPACK use to code fields
 // (network_drivers/presentation/codec/hpack_prim/hpack_prim.h).
 //
-// test_appendix_b_huffman_table is the load-bearing case: RFC 7541 Appendix B publishes a code and a
-// bit length for all 256 octets, and the two arrays below are transcribed from that printed table.
-// Every symbol is encoded and decoded against the RFC's own bits, so the two directions are checked
-// against the standard and never against each other. RFC 9204 sec 5 hands QPACK the same table, so a
-// single wrong row breaks HTTP/2 and HTTP/3 together.
+// The main case is test_appendix_b_huffman_table. RFC 7541 Appendix B publishes a code and a bit length for all 256
+// octets. The two arrays below are copies of that printed table. The case encodes and decodes every symbol against the
+// RFC's own bits. Thus it checks the two directions against the standard, and never against each other.
 //
-// Around it: Appendix C.1's three worked prefix-integer examples, the Huffman-coded string literals
-// printed in Appendix C.4 and C.6, and the sec 5.1 rule that an integer past the implementation's
-// limit MUST be treated as a decoding error.
+// RFC 9204 sec 5 gives QPACK the same table. Thus a single wrong row breaks HTTP/2 and HTTP/3 together.
+//
+// Around it are the three worked prefix-integer examples of Appendix C.1, and the Huffman-coded string literals in
+// Appendix C.4 and C.6. The last is the sec 5.1 rule: a decoder MUST treat an integer past the implementation's limit
+// as a decoding error.
 
 #include "network_drivers/presentation/codec/hpack_prim/hpack_prim.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -29,14 +30,14 @@ void tearDown(void)
 {
 }
 
-// RFC 7541 Appendix C.1.1: "The value 10 is to be encoded with a 5-bit prefix. 10 is less than 31
-// (2^5 - 1) and is represented using the 5-bit prefix" -> 0 1 0 1 0 in the low five bits, 0x0a.
+// RFC 7541 Appendix C.1.1: encode the value 10 with a 5-bit prefix. The value 10 is less than 31 (2^5 - 1). Thus the
+// 5-bit prefix holds it: 0 1 0 1 0 in the low five bits, 0x0a.
 //
 // C.1.2: 1337 with a 5-bit prefix. The prefix takes its max, 31; I = 1337 - 31 = 1306; 1306 >= 128
 // so 1306 % 128 == 26, 26 + 128 == 154 = 0x9a goes out and I becomes 1306 / 128 == 10; 10 < 128 so
 // 10 = 0x0a ends it. The RFC prints the three octets as 0x1f 0x9a 0x0a.
 //
-// C.1.3: 42 starting at an octet boundary, so an 8-bit prefix, and 42 < 255 -> 0x2a.
+// C.1.3: 42, from an octet boundary. Thus an 8-bit prefix, and 42 < 255 -> 0x2a.
 void test_rfc7541_c1_integer_examples(void)
 {
     uint8_t b[8];
@@ -68,8 +69,8 @@ void test_rfc7541_c1_integer_examples(void)
     TEST_ASSERT_EQUAL_UINT32(42, v);
 }
 
-// sec 5.1: the octet's high bits belong to the representation carrying the integer, so they survive
-// the encode and the decode masks them off rather than adding them in.
+// Sec 5.1: the high bits of the octet belong to the representation that carries the integer. Thus they survive the
+// encode, and the decode masks them off and does not add them in.
 void test_prefix_flags_are_left_alone(void)
 {
     uint8_t b[8];
@@ -93,8 +94,8 @@ void test_prefix_flags_are_left_alone(void)
     TEST_ASSERT_EQUAL_UINT32(2, v);
 }
 
-// Every prefix width sec 5.1 admits, at and either side of 2^N - 1 where the continuation octets
-// start. Encode then decode returns the value and consumes exactly what was written.
+// Every prefix width sec 5.1 admits, at and either side of 2^N - 1 where the continuation octets start. Encode then
+// decode returns the value, and consumes exactly what the encode wrote.
 void test_prefix_int_round_trips_at_every_width(void)
 {
     for (uint8_t bits = 1; bits <= 8; bits++)
@@ -118,15 +119,15 @@ void test_prefix_int_round_trips_at_every_width(void)
     }
 }
 
-// sec 5.1: "Integer encodings that exceed implementation limits - in value or octet length - MUST be
-// treated as decoding errors." The result is a 32-bit integer, so a continuation carrying a bit past
-// bit 31 is refused rather than wrapped.
+// Sec 5.1: a decoder MUST treat an integer encoding that exceeds implementation limits, in value or octet length, as a
+// decoding error. The result is a 32-bit integer. Thus the decode refuses a continuation with a bit past bit 31, and
+// does not wrap it.
 void test_prefix_int_rejects_an_overflowing_encoding(void)
 {
     size_t consumed = 0;
     uint32_t v = 0;
 
-    // Four continuations put the fifth octet's payload at bit 28, so its value may not exceed 0x0f.
+    // Four continuations put the fifth octet's payload at bit 28. Thus its value may not exceed 0x0f.
     static const uint8_t LARGEST[6] = {0x1f, 0x80, 0x80, 0x80, 0x80, 0x0f};
     embed_bool hpack_prim_ok = HpackPrim.decode_int(hpack_prim_work, LARGEST, sizeof(LARGEST), 5, &consumed, &v);
     TEST_ASSERT_TRUE(hpack_prim_ok);
@@ -163,8 +164,8 @@ void test_prefix_int_rejects_an_overflowing_encoding(void)
     TEST_ASSERT_FALSE(hpack_prim_ok7);
 }
 
-// A short output buffer is reported rather than written past: the first octet, and a continuation
-// that does not fit.
+// The encode reports a short output buffer, and does not write past it. The cases are the first octet, and a
+// continuation that does not fit.
 void test_encode_int_refuses_a_short_buffer(void)
 {
     uint8_t b[8];
@@ -198,7 +199,7 @@ void test_appendix_c_huffman_strings(void)
                                      0x95, 0x04, 0x0b, 0x81, 0x66, 0xe0, 0x82, 0xa6, 0x2d, 0x1b, 0xff};
     static const uint8_t V_LOCATION[] = {0x9d, 0x29, 0xad, 0x17, 0x18, 0x63, 0xc7, 0x8f, 0x0b,
                                          0x97, 0xc8, 0xe9, 0xae, 0x82, 0xae, 0x43, 0xd3};
-    // C.6.3: content-encoding gzip.
+    // C.6.3: `content-encoding` gzip.
     static const uint8_t V_GZIP[] = {0x9b, 0xd9, 0xab};
 
     struct
@@ -220,7 +221,7 @@ void test_appendix_c_huffman_strings(void)
 
     for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
-        const size_t len = strlen(CASES[i].text);
+        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].text), .cap = MMGR_CARCER_MAX);
         uint8_t out[64];
         char back[64];
         size_t back_len = 0;
@@ -239,9 +240,8 @@ void test_appendix_c_huffman_strings(void)
     }
 }
 
-// RFC 7541 Appendix B, transcribed: each octet's code as a hexadecimal integer aligned on the least
-// significant bit, and the number of bits in it. EOS (symbol 256) is left out because it never
-// encodes a symbol.
+// RFC 7541 Appendix B, transcribed: each octet's code as a hexadecimal integer aligned on the least significant bit,
+// and the number of bits in it. The table has no EOS (symbol 256), because EOS never encodes a symbol.
 static const uint32_t RFC_HUFF_CODE[256] = {
     0x00001ff8u, 0x007fffd8u, 0x0fffffe2u, 0x0fffffe3u, 0x0fffffe4u, 0x0fffffe5u, 0x0fffffe6u, 0x0fffffe7u, 0x0fffffe8u,
     0x00ffffeau, 0x3ffffffcu, 0x0fffffe9u, 0x0fffffeau, 0x3ffffffdu, 0x0fffffebu, 0x0fffffecu, 0x0fffffedu, 0x0fffffeeu,
@@ -286,9 +286,9 @@ static const uint8_t RFC_HUFF_LEN[256] = {
     22, 22, 25, 25, 24, 24, 26, 23, 26, 27, 26, 26, 27, 27, 27, 27, 27, 28, 27, 27, 27, 27, 27, 26,
 };
 
-// Every octet, both directions, against the RFC's own bits. A one-symbol string is that symbol's
-// code left-aligned in the octets it needs, padded with "the most significant bits of the code
-// corresponding to the EOS symbol" (sec 5.2), which are all ones.
+// Every octet, both directions, against the RFC's own bits. A one-symbol string is the code of that symbol,
+// left-aligned in the octets it needs. The padding is the most significant bits of the EOS code (sec 5.2), which are
+// all ones.
 void test_appendix_b_huffman_table(void)
 {
     for (int sym = 0; sym < 256; sym++)
@@ -321,20 +321,19 @@ void test_appendix_b_huffman_table(void)
     }
 }
 
-// sec 5.2: "A Huffman-encoded string literal containing the EOS symbol MUST be treated as a decoding
-// error", padding "strictly longer than 7 bits MUST be treated as a decoding error", and padding
-// that does not match the EOS prefix likewise.
+// Sec 5.2: a decoder MUST treat a Huffman-encoded string literal that contains the EOS symbol as a decoding error. The
+// same applies to padding strictly longer than 7 bits, and to padding that does not match the EOS prefix.
 void test_huffman_decode_rejects_bad_padding_and_eos(void)
 {
     char out[16];
     size_t out_len = 0;
 
-    // EOS is the 30-bit all-ones code, so four octets of 0xff resolve to it.
+    // EOS is the 30-bit all-ones code. Thus four octets of 0xff resolve to it.
     static const uint8_t EOS[4] = {0xff, 0xff, 0xff, 0xff};
     embed_bool hpack_prim_ok = HpackPrim.huff_decode(hpack_prim_work, EOS, sizeof(EOS), out, sizeof(out), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok);
 
-    // '0' is the 5-bit code 00000, so five of them fill 25 bits and leave 7 of padding: legal when
+    // '0' is the 5-bit code 00000. Thus five of them fill 25 bits and leave 7 of padding: legal when
     // the padding is all ones, a decoding error when it is not.
     static const uint8_t PAD_ONES[4] = {0x00, 0x00, 0x00, 0x7f};
     embed_bool hpack_prim_ok2 =
@@ -354,14 +353,14 @@ void test_huffman_decode_rejects_bad_padding_and_eos(void)
         HpackPrim.huff_decode(hpack_prim_work, PAD_OCTET, sizeof(PAD_OCTET), out, sizeof(out), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok4);
 
-    // A destination too small for the symbols decoded is refused rather than overrun.
+    // The decode refuses a destination too small for the decoded symbols, and does not overrun it.
     static const uint8_t WWW[12] = {0xf1, 0xe3, 0xc2, 0xe5, 0xf2, 0x3a, 0x6b, 0xa0, 0xab, 0x90, 0xf4, 0xff};
     char tiny[4];
     embed_bool hpack_prim_ok5 = HpackPrim.huff_decode(hpack_prim_work, WWW, sizeof(WWW), tiny, sizeof(tiny), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok5);
 }
 
-// A destination too small for the encoded octets reports 0 rather than writing part of a code.
+// A destination too small for the encoded octets reports 0 and not writing part of a code.
 void test_huff_encode_refuses_a_short_buffer(void)
 {
     uint8_t out[16];
@@ -375,8 +374,8 @@ void test_huff_encode_refuses_a_short_buffer(void)
     TEST_ASSERT_EQUAL_size_t(0, hpack_prim_n4); // no room for the last octet
 }
 
-// sec 5.2: a string literal is an H bit at 0x80, a 7-bit prefix length, then that many octets. Both
-// spellings of the same text decode to the same text, and the cursor lands past the literal.
+// Sec 5.2: a string literal is an H bit at 0x80, a 7-bit prefix length, then that many octets. Both forms of the same
+// text decode to the same text, and the cursor lands past the literal.
 void test_decode_str_reads_both_forms(void)
 {
     char out[64];
@@ -425,8 +424,8 @@ void test_decode_str_reads_both_forms(void)
     TEST_ASSERT_EQUAL_size_t(6, pos);
 }
 
-// A literal whose declared length runs past the block, or past the caller's destination, is refused
-// without copying: the length prefix is a claim, not evidence.
+// The decode refuses a literal whose declared length runs past the block, or past the caller's destination. It copies
+// nothing. The length prefix is a claim, and not evidence.
 void test_decode_str_fails_closed(void)
 {
     char out[64];
@@ -457,7 +456,7 @@ void test_decode_str_fails_closed(void)
         HpackPrim.decode_str(hpack_prim_work, BAD_LEN, sizeof(BAD_LEN), &pos, out, sizeof(out), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok4);
 
-    // A Huffman literal whose padding is zeros rather than the EOS prefix.
+    // A Huffman literal whose padding is zeros and not the EOS prefix.
     pos = 0;
     static const uint8_t BAD_PAD[2] = {0x81, 0x00};
     embed_bool hpack_prim_ok5 =
@@ -465,7 +464,7 @@ void test_decode_str_fails_closed(void)
     TEST_ASSERT_FALSE(hpack_prim_ok5);
 }
 
-// sec 5.2 leaves the choice of form to the encoder, and this one takes whichever is shorter, so a
+// sec 5.2 leaves the choice of form to the encoder, and this one takes whichever is shorter. Thus a
 // literal is never longer than the text it carries plus its prefix.
 void test_encode_str_picks_the_shorter_form(void)
 {
@@ -474,8 +473,8 @@ void test_encode_str_picks_the_shorter_form(void)
     size_t back_len = 0;
     size_t pos = 0;
 
-    // "www.example.com" is fifteen octets raw and twelve Huffman-coded, so the H bit is set and the
-    // length is the Huffman length: C.4.1's 0x8c.
+    // "www.example.com" is fifteen octets raw and twelve Huffman-coded. Thus the H bit is 1, and the length is the
+    // Huffman length: C.4.1's 0x8c.
     size_t hpack_prim_n = HpackPrim.encode_str(hpack_prim_work, out, sizeof(out), "www.example.com", 15);
     size_t n = hpack_prim_n;
     TEST_ASSERT_EQUAL_size_t(13, n);
@@ -485,7 +484,7 @@ void test_encode_str_picks_the_shorter_form(void)
     TEST_ASSERT_EQUAL_size_t(15, back_len);
     TEST_ASSERT_EQUAL_MEMORY("www.example.com", back, 15);
 
-    // Two octets whose Appendix B codes are 28 and 30 bits: Huffman makes them longer, so the raw
+    // Two octets whose Appendix B codes are 28 and 30 bits: Huffman makes them longer. Thus the raw
     // form wins and the H bit stays clear.
     static const char WIDE[2] = {(char)0x02, (char)0x0a};
     size_t hpack_prim_n2 = HpackPrim.encode_str(hpack_prim_work, out, sizeof(out), WIDE, sizeof(WIDE));

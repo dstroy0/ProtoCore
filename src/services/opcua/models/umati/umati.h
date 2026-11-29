@@ -36,14 +36,14 @@ EMBED_BEGIN_DECLS
  * Production       ActiveProgram, ProducedPartCount
  * Notification     ActiveMessage, Severity
  *
- * The model is read-only (a monitoring model - the machine reports, the client observes). Scope note:
- * a single Channel/Spindle and three linear axes are exposed (the common embedded machine); the values
- * carry faithful BrowseNames, but the companion-spec TypeDefinitions and the NamespaceArray entry for
- * the MachineTool URI (which needs array-Variant support in the base server) are a documented follow-on
- * - a generic OPC UA client still browses the structure and reads every value by BrowseName today.
+ * The model is read-only: the machine reports, and the client observes. It has one Channel/Spindle and
+ * three linear axes (the common embedded machine). The values have the BrowseNames of OPC 40501-1. The
+ * model does not have the TypeDefinitions of the companion specification. The server does not serve the
+ * MachineTool URI in its NamespaceArray node, because that needs an array Variant in the base server. A
+ * usual OPC UA client still reads the structure, and reads each value by its BrowseName.
  *
- * @c work is PROTOCORE_UMATI_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_UMATI_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
+ * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date     2026
@@ -131,7 +131,7 @@ typedef struct
     uint32_t message_severity;         ///< Notification.Severity (0..1000, OPC UA event severity scale).
 } UmatiMachineTool;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*bind)(uint8_t *, const UmatiMachineTool *);
@@ -141,13 +141,13 @@ PROTOCORE_NS_LAYOUT(UmatiNs, bind, install);
 
 /**
  * @brief Bind the MachineTool the resolvers serve. mt must outlive the .
- * @param work PROTOCORE_UMATI_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_UMATI_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mt Mt
  */
 void protocore_umati_bind(uint8_t *work, const UmatiMachineTool *mt);
 /**
  * @brief Convenience: bind mt and register both resolvers on the OPC UA .
- * @param work PROTOCORE_UMATI_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_UMATI_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mt Mt
  */
 void protocore_umati_install(uint8_t *work, const UmatiMachineTool *mt);
@@ -155,9 +155,9 @@ void protocore_umati_install(uint8_t *work, const UmatiMachineTool *mt);
 /**
  * @brief The PROTOCORE_UMATI_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

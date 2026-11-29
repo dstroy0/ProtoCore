@@ -6,7 +6,7 @@
  * @brief ESP32-C6 die profile - RISC-V HP + LP core, 512 KB SRAM, Wi-Fi 6 + BLE 5 + 802.15.4.
  *
  * Wi-Fi 6 with Thread/Zigbee (802.15.4) and a low-power core - a Matter-class part. 512 KB HP SRAM
- * with a roomy usable-DRAM map, so a small bump over the floor. Crypto HW: AES, SHA, RSA/MPI, ECC,
+ * with a roomy usable-DRAM map. Thus a small bump over the floor. Crypto HW: AES, SHA, RSA/MPI, ECC,
  * HMAC, DS - but NO ECDSA accelerator (unlike C5/H2/P4). No PSRAM. classic_defaults.h is the sizing
  * floor; every macro is `#ifndef`-guarded.
  */
@@ -37,9 +37,8 @@
 #define PROTOCORE_HW_DS 1
 #endif
 
-// --- SHA accelerator register map ---
-// The die is identified here, so the values are stated here and crypto/ reads only these names. Clock
-// and reset share one PCR register and nothing else holds SHA, so the hold-clear mask is empty.
+// --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and crypto/ reads only
+// these names. Clock and reset share one PCR register and nothing else holds SHA. Thus the hold-clear mask is empty.
 #ifndef PROTOCORE_SHA_BASE
 #define PROTOCORE_SHA_BASE 0x60089000u
 #endif

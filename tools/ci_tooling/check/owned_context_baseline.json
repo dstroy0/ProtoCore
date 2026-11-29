@@ -42,6 +42,6 @@
  "src/services/machine_tool/mtconnect/mtconnect.c|s_span#1",
  "src/services/southbound/sb_modbus/sb_modbus.c|modbus_master_work#1",
  "src/services/storage/docstore/docstore.c|json_work#1",
- "src/services/timing_position/time_source/time_source.c|http_date_work#1",
+ "src/server/clock/time_source/time_source.c|http_date_work#1",
  "src/services/transportation/nema_ts2/nema_ts2.c|crc_work#1"
 ]

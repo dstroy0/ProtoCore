@@ -2,16 +2,17 @@
 
 **Layer:** L7-Application · **Flags:** `PROTOCORE_ENABLE_OPCUA` + `PROTOCORE_ENABLE_ROBOTICS`
 
-Turns the board into an **OPC UA for Robotics** server. **OPC 40010-1** ("OPC UA for Robotics - Part 1:
-Vertical Integration", VDMA / OPC Foundation) is the OPC UA companion specification for industrial
-robots: it standardizes how a motion device reports its identity and live motion state so any OPC UA
-client reads the **same structure across every vendor**. This example exposes that model over OPC UA on
-TCP/4840 - the twin of example **Umati** (machine tools).
+This makes the board an **OPC UA for Robotics** server.
+
+**OPC 40010-1** ("OPC UA for Robotics - Part 1: Vertical Integration", VDMA / OPC Foundation) is the OPC
+UA companion specification for industrial robots. It is the standard for how a motion device reports its
+identity and its live motion state. Thus each OPC UA client reads the **same structure from each vendor**.
+This example gives that model over OPC UA on TCP/4840, as the example **Umati** does for machine tools.
 
 ## What it exposes
 
-A `MotionDeviceSystem` object under the Objects folder, with the standard OPC 40010-1 components
-(faithful BrowseNames):
+A `MotionDeviceSystem` object under the Objects directory, with the standard OPC 40010-1 components (with
+their BrowseNames):
 
 ```
 MotionDeviceSystem
@@ -28,17 +29,18 @@ MotionDeviceSystem
       ParameterSet   OperationalMode, EmergencyStop, ProtectiveStop
 ```
 
-You fill a `RoboticsMotionDeviceSystem` struct and refresh its live fields each `loop()` from your robot
-I/O; the server reads straight out of it. `protocore_robotics_install(&mds)` binds the struct and registers
-the OPC UA Browse + Read resolvers - that is the whole wiring. The axis count is parametric
-(`PROTOCORE_ROBOTICS_AXES`, default 6): each bound axis becomes an `Axis_k` object with its four live variables.
+You fill a `RoboticsMotionDeviceSystem` structure, and update its live fields on each `loop()` from your
+robot I/O. The server reads directly from it. `protocore_robotics_install(&mds)` binds the structure, and
+registers the OPC UA Browse and Read resolver functions. That is all that is necessary. A build flag sets
+the number of axes (`PROTOCORE_ROBOTICS_AXES`, default 6). Each bound axis becomes an `Axis_k` object with
+its four live variables.
 
 ## What you teach
 
-One companion-spec model, one struct. The values carry the standard OPC 40010-1 BrowseNames, so a
-generic OPC UA client discovers and reads them the same way it would on a real robot cell. It is a
-**read-only monitoring model** (the robot reports, the client observes), built on the OPC UA Binary
-server from example **OpcUa**.
+One model of the companion specification, and one structure. The values have the standard OPC 40010-1
+BrowseNames. Thus a usual OPC UA client finds and reads them in the same way as on a real robot cell. It is
+a **read-only model for monitors** (the robot reports, the client observes). It uses the OPC UA Binary
+server of the example **OpcUa**.
 
 ## Configure and flash
 
@@ -75,9 +77,8 @@ open62541 browse the same tree.
 
 ## Scope
 
-A single MotionDevice / Controller / SafetyState and `PROTOCORE_ROBOTICS_AXES` parametric axes are exposed (the
-common embedded robot). The values are faithfully named per OPC 40010-1; full companion-spec
-**TypeDefinitions**, **PowerTrains**, and advertising the Robotics namespace in the server's
-`NamespaceArray` (which needs array-Variant support in the base OPC UA server) are a documented
-follow-on - a generic OPC UA client still browses the structure and reads every value by BrowseName
-today.
+The model has one MotionDevice / Controller / SafetyState, and `PROTOCORE_ROBOTICS_AXES` axes (the common
+embedded robot). The names of the values are the names of OPC 40010-1. The model does not have the
+**TypeDefinitions** or the **PowerTrains** of the companion specification. The server does not serve the
+Robotics namespace in its `NamespaceArray` node, because that needs an array Variant in the base OPC UA
+server. A usual OPC UA client still reads the structure, and reads each value by its BrowseName.

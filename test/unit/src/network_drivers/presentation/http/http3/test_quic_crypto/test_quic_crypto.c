@@ -8,7 +8,7 @@
 // secret (A.1), the client Initial packet with its header-protection sample and mask (A.2), the
 // whole server Initial packet in the clear and protected (A.3), and a Retry integrity tag (A.4).
 // test_rfc9001_a3_server_initial is the load-bearing case: it protects the RFC's own unprotected
-// header and frames and requires all 135 octets of the RFC's protected packet, so the AEAD nonce
+// header and frames and requires all 135 octets of the RFC's protected packet. Thus the AEAD nonce
 // construction, the associated data, the header-protection sample offset and the mask application
 // all have to be right at once. The AES and GCM primitives underneath are pinned to FIPS 197
 // Appendix C.1 and to Test Case 4 of the GCM specification.
@@ -18,7 +18,7 @@
 #include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
 #include "server/core/worker/worker.h"
 #include "spatium/spatium.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -93,7 +93,7 @@ static uint8_t *gcm(const uint8_t *key)
     return g_gcm_ws;
 }
 
-// The derived AEAD context is opaque, so it is compared by what it produces against a context built
+// The derived AEAD context is opaque. Thus it is compared by what it produces against a context built
 // from the key the RFC publishes.
 static void same_aead_key(const uint8_t expect_key[16], uint8_t *derived_ctx)
 {
@@ -307,7 +307,7 @@ void test_rfc9001_a3_server_initial(void)
     TEST_ASSERT_EQUAL_UINT(99u, frames_len);
 
     // the header's Length field is 0x4075, a 2-octet varint holding 117 = 2 packet-number octets +
-    // 99 frame octets + the 16-octet tag, so the packet number starts at offset 18
+    // 99 frame octets + the 16-octet tag. Thus the packet number starts at offset 18
     size_t quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, g_pkt, sizeof(g_pkt), 18, 2, 1, frames_len, &s.server, EMBED_TRUE);
     size_t n = quic_crypto_n;
@@ -316,7 +316,7 @@ void test_rfc9001_a3_server_initial(void)
 
     // and back: the protected packet opens to the same frames under packet number 1
     uint64_t pn = 0;
-    memcpy(g_pkt, want, want_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt), .src = (want), .bytes = (want_len));
     quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 18, 0x75, 0, &s.server, EMBED_TRUE, g_plain, &pn);
     size_t pt = quic_crypto_n;
@@ -329,7 +329,7 @@ void test_rfc9001_a3_server_initial(void)
 
 // RFC 9001 A.2, the client Initial. Its payload is the printed CRYPTO frame followed by PADDING
 // frames to 1162 octets, and the RFC states the protected header and the 16-octet sample taken from
-// the start of the protected payload, so both are checked without embedding all 1200 octets.
+// the start of the protected payload. Thus both are checked without embedding all 1200 octets.
 void test_rfc9001_a2_client_initial(void)
 {
     static const char *const HDR = "c300000001088394c8f03e5157080000449e00000002";
@@ -351,9 +351,9 @@ void test_rfc9001_a2_client_initial(void)
     TEST_ASSERT_EQUAL_UINT(22u, hdr_len);
     size_t crypto_len = hx(CRYPTO_FRAME, g_pkt + hdr_len, sizeof(g_pkt) - hdr_len);
     TEST_ASSERT_EQUAL_UINT(245u, crypto_len);
-    memset(g_pkt + hdr_len + crypto_len, 0, 1162 - crypto_len); // PADDING frames are zero octets
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pkt + hdr_len + crypto_len), .val = (uint8_t)(0), .bytes = (1162 - crypto_len)); // PADDING frames are zero octets
 
-    // Length 0x449e = 1182 = 4 packet-number octets + 1162 payload + 16 tag, so pn_offset is 18
+    // Length 0x449e = 1182 = 4 packet-number octets + 1162 payload + 16 tag. Thus pn_offset is 18
     size_t quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, g_pkt, sizeof(g_pkt), 18, 4, 2, 1162, &s.client, EMBED_TRUE);
     size_t n = quic_crypto_n;
@@ -398,13 +398,13 @@ void test_rfc9001_a4_retry_integrity_tag(void)
     QuicCrypto.retry_integrity_tag(quic_crypto_work, odcid, sizeof(odcid), retry, retry_len - 16, tag);
     TEST_ASSERT_EQUAL_MEMORY(retry + retry_len - 16, tag, 16);
 
-    // the ODCID is authenticated, so a Retry rebound to a different original connection fails
+    // the ODCID is authenticated. Thus a Retry rebound to a different original connection fails
     uint8_t other[8];
-    memcpy(other, odcid, sizeof(other));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other), .src = (odcid), .bytes = (sizeof(other)));
     other[0] ^= 0x01;
     uint8_t tag2[16];
     QuicCrypto.retry_integrity_tag(quic_crypto_work, other, sizeof(other), retry, retry_len - 16, tag2);
-    TEST_ASSERT_TRUE(memcmp(tag, tag2, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (tag), .other = (tag2), .bytes = (16))) != 0);
 }
 
 // A tampered packet is rejected, not decrypted: every octet of the protected packet is inside the
@@ -425,21 +425,21 @@ void test_tampered_packet_fails_authentication(void)
     TEST_ASSERT_EQUAL_UINT(135u, want_len);
 
     // a flipped octet in the connection ID, which is associated data
-    memcpy(g_pkt, pkt, want_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt), .src = (pkt), .bytes = (want_len));
     g_pkt[10] ^= 0x01;
     size_t quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 18, 0x75, 0, &s.server, EMBED_TRUE, g_plain, NULL);
     TEST_ASSERT_EQUAL_UINT((size_t)-1, quic_crypto_n);
 
     // a flipped octet in the ciphertext
-    memcpy(g_pkt, pkt, want_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt), .src = (pkt), .bytes = (want_len));
     g_pkt[40] ^= 0x01;
     quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 18, 0x75, 0, &s.server, EMBED_TRUE, g_plain, NULL);
     TEST_ASSERT_EQUAL_UINT((size_t)-1, quic_crypto_n);
 
     // a flipped octet in the authentication tag
-    memcpy(g_pkt, pkt, want_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt), .src = (pkt), .bytes = (want_len));
     g_pkt[want_len - 1] ^= 0x01;
     quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 18, 0x75, 0, &s.server, EMBED_TRUE, g_plain, NULL);
@@ -456,7 +456,7 @@ void test_parameter_bounds(void)
     QuicInitialSecrets s;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, g_work, dcid, sizeof(dcid), &s);
 
-    memset(g_pkt, 0, 64);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pkt), .val = (uint8_t)(0), .bytes = (64));
     size_t quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, g_pkt, sizeof(g_pkt), 18, 0, 1, 8, &s.server, EMBED_TRUE);
     TEST_ASSERT_EQUAL_UINT(0u, quic_crypto_n);
@@ -474,24 +474,24 @@ void test_parameter_bounds(void)
     TEST_ASSERT_EQUAL_UINT((size_t)-1, quic_crypto_n);
 }
 
-// A 1-RTT short header masks five bits of the first octet rather than four (RFC 9001 sec 5.4.1),
+// A 1-RTT short header masks five bits of the first octet and not four (RFC 9001 sec 5.4.1),
 // because the short header's Packet Number Length occupies two bits with the Key Phase above them.
 // Protect and unprotect must therefore agree on the form, and a round trip proves they do.
 void test_short_header_round_trip(void)
 {
     uint8_t dcid[8], payload[16];
     hx("8394c8f03e515708", dcid, sizeof(dcid));
-    memset(payload, 0xA5, sizeof(payload));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0xA5), .bytes = (sizeof(payload)));
     QuicInitialSecrets s;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, g_work, dcid, sizeof(dcid), &s);
 
     // 0x42: short form, Fixed Bit, 3-octet packet number; then a 4-octet connection id
     g_pkt[0] = 0x42;
-    memset(g_pkt + 1, 0x11, 4);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pkt + 1), .val = (uint8_t)(0x11), .bytes = (4));
     g_pkt[5] = 0x00;
     g_pkt[6] = 0xbf;
     g_pkt[7] = 0xf4;
-    memcpy(g_pkt + 8, payload, sizeof(payload));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt + 8), .src = (payload), .bytes = (sizeof(payload)));
 
     size_t quic_crypto_n = QuicCrypto.packet_protect(quic_crypto_work, g_pkt, sizeof(g_pkt), 5, 3, 0x2700bff4ULL,
                                                      sizeof(payload), &s.server, EMBED_FALSE);

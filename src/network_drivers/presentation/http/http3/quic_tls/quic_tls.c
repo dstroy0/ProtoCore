@@ -19,7 +19,7 @@ EMBED_BEGIN_DECLS
 #include "crypto/ct_eq/ct_eq.h" // protocore_ct_eq: the Finished compare
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 
 // TLS alert codes we may raise (RFC 8446 sec 6).
 #define TLS_ALERT_UNEXPECTED_MESSAGE 10
@@ -40,9 +40,9 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_QUIC_TLS_EE_MAX (4 + 2 + 9 + 4 + PROTOCORE_QUIC_TLS_TP_ENC_CAP)
 
 // EncryptedExtensions is the FIRST message written into flight_hs (flight_hs_len is reset to 0
-// immediately before it), so its emit() cannot overflow - which is why that failure path carries a
+// immediately before it). Thus its emit() cannot overflow - which is why that failure path carries a
 // coverage exclusion. That only holds while flight_hs is at least one whole EncryptedExtensions,
-// and PROTOCORE_H3_CRYPTO_BUF is an overridable macro (protocore_config.h), so pin the relationship here:
+// and PROTOCORE_H3_CRYPTO_BUF is an overridable macro (protocore_config.h). Thus pin the relationship here:
 // a build that shrank it would silently make the excluded path reachable.
 static_assert(PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX,
               "PROTOCORE_H3_CRYPTO_BUF (QuicTls.flight_hs) must hold a whole EncryptedExtensions: the fixed "
@@ -55,14 +55,14 @@ static void fail(QuicTls *qt, uint8_t alert)
 }
 
 // Point the key schedule's handle at this connection's schedule and its bytes. Every step below
-// reads them off the handle, so the binding is set before each call.
+// reads them off the handle. Thus the binding is set before each call.
 static void ks_bind(QuicTls *qt)
 {
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &qt->ks;
     Tls13KsV.bind.s = qt->ks_store;
-    // RFC 9001 sec 5.1: this handshake offers TLS_AES_128_GCM_SHA256 only, so the schedule's hash is
-    // SHA-256. It is stated rather than assumed because the schedule binds either.
+    // RFC 9001 sec 5.1: this handshake offers TLS_AES_128_GCM_SHA256 only. Thus the schedule's hash is
+    // SHA-256. It is stated and not assumed because the schedule binds either.
     Tls13KsV.bind.is384 = EMBED_FALSE;
 }
 
@@ -77,8 +77,8 @@ static void ks_finished(uint8_t *work, QuicTls *qt, const uint8_t *base_secret, 
     Tls13Ks.finished_mac(work);
 }
 
-// The Transcript-Hash runs under the suite's hash (RFC 8446 sec 4.4.1), so it goes through the key
-// schedule that bound it rather than naming one here.
+// The Transcript-Hash runs under the suite's hash (RFC 8446 sec 4.4.1). Thus it goes through the key
+// schedule that bound it and not naming one here.
 
 // Start a Transcript-Hash in @p ctx.
 static void transcript_start(QuicTls *qt, uint8_t *ctx)
@@ -97,7 +97,7 @@ static void transcript_add(QuicTls *qt, uint8_t *ctx, const uint8_t *data, size_
 }
 
 // The running Transcript-Hash so far. Finalizing compresses the padded blocks into a copy of the
-// state, so the context comes out untouched and keeps taking messages.
+// state. Thus the context comes out untouched and keeps taking messages.
 static void snapshot_hash(QuicTls *qt, uint8_t *ctx, uint8_t *out)
 {
     Tls13KsV.bind.ks = &qt->ks;
@@ -108,11 +108,11 @@ static void snapshot_hash(QuicTls *qt, uint8_t *ctx, uint8_t *out)
 // Append a handshake message to both the outbound flight buffer and the transcript.
 static embed_bool emit(QuicTls *qt, const uint8_t *flight, size_t cap, size_t *plen, size_t written)
 {
-    // *plen <= cap is the invariant this append maintains, so cap - *plen never underflows; refuse a
-    // write that would run past the flight buffer (each builder already caps to what it was told, so
+    // *plen <= cap is the invariant this append maintains. Thus cap - *plen never underflows; refuse a
+    // write that would run past the flight buffer (each builder already caps to what it was told. Thus
     // this only fires if that contract is ever broken - it keeps flight+*plen in bounds regardless).
     if (!written || written > cap - *plen)
-    { // as its own capacity, so a non-zero return can never exceed it
+    { // as its own capacity. Thus a non-zero return can never exceed it
         fail(qt, TLS_ALERT_INTERNAL_ERROR);
         return EMBED_FALSE;
     }
@@ -123,9 +123,9 @@ static embed_bool emit(QuicTls *qt, const uint8_t *flight, size_t cap, size_t *p
 
 #if PROTOCORE_ENABLE_PQC_KEX
 // Emit a HelloRetryRequest (RFC 8446 §4.1.4) asking the client to retry with an X25519MLKEM768
-// key_share, and restart the transcript per §4.4.1: message_hash(Hash(ClientHello1)) || HRR, so the
+// key_share, and restart the transcript per §4.4.1: message_hash(Hash(ClientHello1)) || HRR. Thus the
 // eventual transcript is message_hash || HRR || ClientHello2 || ServerHello || ... QUIC does its own
-// return-routability (Retry tokens), so the HRR carries no cookie. @p msg is ClientHello1.
+// return-routability (Retry tokens). Thus the HRR carries no cookie. @p msg is ClientHello1.
 static embed_bool send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len,
                                    const Tls13ClientHello *ch)
 {
@@ -192,7 +192,7 @@ static embed_bool process_client_hello(uint8_t *work, QuicTls *qt, const uint8_t
         return EMBED_FALSE;
     }
     // RFC 8446 sec 4.1.3: the ServerHello names a suite the client offered. This stack answers with
-    // one suite, so a ClientHello that did not offer it cannot be answered at all.
+    // one suite. Thus a ClientHello that did not offer it cannot be answered at all.
     if (!ch.offers_aes128gcm_sha256)
     {
         fail(qt, TLS_ALERT_HANDSHAKE_FAILURE);
@@ -203,12 +203,12 @@ static embed_bool process_client_hello(uint8_t *work, QuicTls *qt, const uint8_t
     // Prefer the PQ/T hybrid whenever the client sent a usable X25519MLKEM768 key_share.
     use_hybrid = ch.has_hybrid_share && ch.offers_x25519mlkem768;
     // The client offered X25519MLKEM768 but sent only a classical key_share: ask it (once) to retry with
-    // the hybrid share rather than silently downgrading to X25519 (RFC 8446 §4.1.4).
+    // the hybrid share and not silently downgrading to X25519 (RFC 8446 §4.1.4).
     if (!use_hybrid && ch.offers_x25519mlkem768 && !ch.has_hybrid_share && !qt->hrr_sent)
     {
         return send_hello_retry(work, qt, msg, msg_len, &ch);
     }
-    // A retry that still lacks the hybrid share is fatal - one HRR only, so a client cannot loop us.
+    // A retry that still lacks the hybrid share is fatal - one HRR only. Thus a client cannot loop us.
     if (qt->hrr_sent && !use_hybrid)
     {
         fail(qt, TLS_ALERT_HANDSHAKE_FAILURE);
@@ -262,7 +262,7 @@ static embed_bool process_client_hello(uint8_t *work, QuicTls *qt, const uint8_t
         Curve25519.x25519(qt->sign_work);
         if (!Curve25519V.ok)
         {
-            // RFC 8446 sec 7.4.2: the shared secret came out all-zero, so the client's key share was
+            // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was
             // a point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
             fail(qt, TLS_ALERT_ILLEGAL_PARAMETER);
             return EMBED_FALSE;
@@ -288,7 +288,7 @@ static embed_bool process_client_hello(uint8_t *work, QuicTls *qt, const uint8_t
         Curve25519.x25519(qt->sign_work);
         if (!Curve25519V.ok)
         {
-            // RFC 8446 sec 7.4.2: the shared secret came out all-zero, so the client's key share was
+            // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was
             // a point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
             fail(qt, TLS_ALERT_ILLEGAL_PARAMETER);
             return EMBED_FALSE;
@@ -302,10 +302,10 @@ static embed_bool process_client_hello(uint8_t *work, QuicTls *qt, const uint8_t
     }
 
     // Fold the ClientHello into the transcript. On the happy path it is the first message; after a
-    // HelloRetryRequest the transcript already holds message_hash || HRR, so this is ClientHello2.
+    // HelloRetryRequest the transcript already holds message_hash || HRR. Thus this is ClientHello2.
     transcript_add(qt, qt->transcript, msg, msg_len);
 
-    // ServerHello (Initial-level flight). The Initial CRYPTO is one contiguous byte stream, so after a
+    // ServerHello (Initial-level flight). The Initial CRYPTO is one contiguous byte stream. Thus after a
     // HelloRetryRequest the ServerHello is appended after the HRR already in flight_initial - build at the
     // current offset (0 on the happy path, the HRR's end on a retry) and do not reset the length.
     Tls13MsgV.build_server_hello_args.out = qt->flight_initial + qt->flight_initial_len;
@@ -418,7 +418,7 @@ static embed_bool process_client_hello(uint8_t *work, QuicTls *qt, const uint8_t
 static embed_bool process_client_finished(uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len)
 {
     if (msg[0] != TLS_HS_FINISHED || msg_len != 4 + 32)
-    { // Finished here, so the type arm cannot be taken
+    { // Finished here. Thus the type arm cannot be taken
         fail(qt, TLS_ALERT_DECODE_ERROR);
         return EMBED_FALSE;
     }

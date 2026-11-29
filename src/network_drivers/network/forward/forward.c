@@ -18,7 +18,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/network/forward/forward.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 #include "server/clock/clock.h" // Clock.millis: the one time source the rate cap reads
 
@@ -83,7 +83,7 @@ struct ForwardStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every region is
-// that pointer plus a compile-time offset, so the assert below proves the span covers them before
+// that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define FORWARD_OFF_CTX 0u
 static_assert(FORWARD_OFF_CTX + sizeof(struct ForwardStorage) <= PROTOCORE_FORWARD_BORROW,
@@ -97,7 +97,7 @@ static_assert(FORWARD_OFF_CTX + sizeof(struct ForwardStorage) <= PROTOCORE_FORWA
         default: (struct ForwardStorage *)(void *)((w) + FORWARD_OFF_CTX))
 
 // The one time source (server/clock/clock.h). Clock.ms is where the LAST reading landed, not a
-// live read, so a rate window that only looked at it measured against whichever instant something
+// live read. Thus a rate window that only looked at it measured against whichever instant something
 // else happened to stamp. Take the reading, then report it.
 static uint32_t fwd_now(void)
 {
@@ -282,14 +282,19 @@ typedef struct
 } ForwardOwnCtx;
 static ForwardOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(forward_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FORWARD_BORROW));
+LocusCarcerum(forward_span_site, MMGR_MINIMUM_SECURITY(forward_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_forward_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_FORWARD_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&forward_span_site.forward_span_cells, PROTOCORE_FORWARD_BORROW);
         // An empty access list passes every frame, and the borrow arrives zeroed, which reads
-        // as PROTOCORE_FWD_DENY. The carve happens once, so the default is applied here.
+        // as PROTOCORE_FWD_DENY. The carve happens once. Thus the default is applied here.
         FORWARD_CTX(s_own.span)->acl_default = PROTOCORE_FWD_ALLOW;
     }
     return s_own.span;
@@ -513,7 +518,7 @@ void protocore_forward_set_inspector(uint8_t *work)
 }
 #endif
 
-// Designated, so a member's position in the struct does not decide what it binds to - the table is
+// Designated. Thus a member's position in the struct does not decide what it binds to - the table is
 // split by a feature flag, where a positional list shifts every member below the arm at once.
 /** @brief The operands and the outcome. */
 ForwardVars ForwardV;

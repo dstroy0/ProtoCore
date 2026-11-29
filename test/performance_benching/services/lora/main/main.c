@@ -7,16 +7,21 @@
 //     protocore_lora_frame_parse() splits a received frame back into header + payload - no hardware.
 //   - Driver: the SX1276/77/78/79 register protocol (init / send / recv). The real driver reaches
 //     the chip through a caller-supplied register-access bus (two read/write callbacks over SPI +
-//     chip-select). This rig has no radio wired, so - exactly as the host test test_lora does - the
+//     chip-select). This rig has no radio wired. Thus - exactly as the host test test_lora does - the
 //     bus is a mock SX127x: a register file plus a FIFO with the chip's auto-incrementing address
-//     pointer. That stub satisfies the driver's bus with plain memory accesses, so the benched cycles
+//     pointer. That stub satisfies the driver's bus with plain memory accesses. Thus the benched cycles
 //     are the register-sequence CPU cost only. The actual RF link (SPI transactions, PA, air time) is
 //     deliberately out of scope everywhere here.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/lora -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/radio/lora/lora.h"
 
@@ -28,7 +33,7 @@ static uint8_t lora_work[16]; // the borrow an entry takes; Lora never reads it
 
 // --- Mock SX127x (the driver's register bus, memory-only - copied from test/test_lora) -------------
 // A register file plus a FIFO whose pointer auto-increments on RegFifo (0x00) access, mirroring the
-// chip. No SPI, no radio: every "bus" access is a plain array read/write, so only the driver's own
+// chip. No SPI, no radio: every "bus" access is a plain array read/write. Thus only the driver's own
 // register-sequencing CPU cost is measured.
 typedef struct MockChip
 {
@@ -67,7 +72,7 @@ static void mock_write(uint8_t reg, uint8_t val, void *ctx)
 }
 
 // A recv-side variant of the mock: RegIrqFlags always reports RxDone (no CRC error) and the driver's
-// IRQ-clear writes are ignored, so a frame stays ready and protocore_lora_recv() runs its full FIFO-drain +
+// IRQ-clear writes are ignored. Thus a frame stays ready and protocore_lora_recv() runs its full FIFO-drain +
 // RSSI path on every iteration instead of short-circuiting on the second call. Everything else behaves
 // like the plain mock.
 static uint8_t recv_read(uint8_t reg, void *ctx)
@@ -126,12 +131,12 @@ static const uint8_t g_frame[20] = {0xFF, 0x02, 0x10, 0x00, 0x11, 0x22, 0x33, 0x
 void dbench_run(void)
 {
     // Prime the init/send chip: RegVersion reads back the SX127x id so protocore_lora_init() accepts it.
-    memset(&g_chip, 0, sizeof(g_chip));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (uint8_t)(0), .bytes = (sizeof(g_chip)));
     g_chip.reg[0x42] = 0x12; // RegVersion = SX127x id
 
     // Prime the recv chip with a 20-byte frame permanently ready to be drained.
-    memset(&g_recv_chip, 0, sizeof(g_recv_chip));
-    memcpy(g_recv_chip.fifo, g_frame, sizeof(g_frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_recv_chip), .val = (uint8_t)(0), .bytes = (sizeof(g_recv_chip)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_recv_chip.fifo), .src = (g_frame), .bytes = (sizeof(g_frame)));
     g_recv_chip.reg[0x13] = (uint8_t)sizeof(g_frame); // RegRxNbBytes
     g_recv_chip.reg[0x10] = 0x00;                     // RegFifoRxCurrentAddr
     g_recv_chip.reg[0x1A] = 120;                      // RegPktRssiValue -> -157 + 120 = -37 dBm

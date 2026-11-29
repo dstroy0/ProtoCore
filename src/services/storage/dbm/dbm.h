@@ -13,7 +13,7 @@
  *  - **put / delete** append one record to the WAL and update the index. Writes are batched (unsynced);
  *    call ::protocore_dbm_sync to checkpoint the WAL and make them durable.
  *  - **get** looks up the index and re-reads the value straight from the log (no per-key RAM copy).
- *  - **open** rebuilds the index by scanning the WAL, replaying puts and deletes in order, so the live
+ *  - **open** rebuilds the index by scanning the WAL, replaying puts and deletes in order. Thus the live
  *    key set is exactly what survived the last mount of the underlying store.
  *
  * The index is a fixed BSS array of ::PROTOCORE_DBM_SLOTS slots (no heap); keys are bounded by
@@ -111,7 +111,7 @@ uint64_t protocore_dbm_live_bytes(const struct protocore_dbm *db);
  *
  * @p dst must be a mounted, freshly formatted ::WalStore backed by a DIFFERENT device than @p db's current
  * log. On success @p db reads and writes through @p dst (the old device can then be reused); on failure
- * (@p dst too small, or an I/O error) @p db is left UNCHANGED on its original log, so no data is lost and the
+ * (@p dst too small, or an I/O error) @p db is left UNCHANGED on its original log. Thus no data is lost and the
  * caller can retry or keep using the old store.
  * @return true when every live key was copied, the destination checkpointed, and the index rebuilt.
  */

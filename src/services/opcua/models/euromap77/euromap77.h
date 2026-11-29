@@ -8,7 +8,7 @@
  *
  * EUROMAP 77 (published as OPC 40077, ModelUri `http://opcfoundation.org/UA/PlasticsRubber/IMM2MES/`)
  * standardizes how an injection molding machine (IMM) reports its identity, status, and the active job's
- * live production counters to a MES, so any OPC UA client reads the same structure across machine vendors.
+ * live production counters to a MES. Thus any OPC UA client reads the same structure across machine vendors.
  * It builds on EUROMAP 83 (OPC 40083, ModelUri
  * `http://opcfoundation.org/UA/PlasticsRubber/GeneralTypes/`), the shared plastics/rubber type + enum
  * library (MachineModeEnumeration, JobStatusEnumeration, ...).
@@ -31,15 +31,15 @@
  *       ActiveJobValues   JobCycleCounter, MachineCycleCounter, LastCycleTime, AverageCycleTime,
  *                         JobPartsCounter, JobGoodPartsCounter, JobBadPartsCounter, JobStatus
  *
- * The production counters are faithful UInt64 (EUROMAP 77 defines them 64-bit), served through the OPC UA
- * Variant's UInt64 encoding. The model is read-only (a monitoring model - the machine reports, the MES
- * observes). Scope note: one IMM with its active job is exposed (the common single-machine MES feed); the
- * companion-spec TypeDefinitions, methods, file/dataset transfer, and the multi-cardinality arrays
- * (InjectionUnits, Moulds, MachineConfiguration detail) are a documented follow-on - a generic OPC UA
- * client still browses the structure and reads every value by BrowseName today.
+ * The production counters are UInt64, because EUROMAP 77 defines them as 64-bit values. The server sends
+ * them with the UInt64 encoding of the OPC UA Variant. The model is read-only: the machine reports, and the
+ * MES observes. It has one IMM with its active job (the common MES feed of one machine). It does not have
+ * the TypeDefinitions, the methods or the file/dataset transfer of the companion specification. It also
+ * does not have the arrays with more than one element (InjectionUnits, Moulds, MachineConfiguration
+ * detail). A usual OPC UA client still reads the structure, and reads each value by its BrowseName.
  *
- * Like umati / robotics, this installs the single OPC UA read + browse handler, so one companion model is
- * active per server build (EUROMAP 77, umati, and robotics are mutually exclusive per OPC UA endpoint).
+ * As umati and robotics do, this installs the one OPC UA read and browse handler. Thus each server build
+ * has one active companion model: EUROMAP 77, umati and robotics cannot share one OPC UA endpoint.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date     2026
@@ -54,9 +54,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_EUROMAP77_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_EUROMAP77_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its arena.
+// A caller takes them once, and passes the pointer to every call. This module alone sets their layout, and
+// this file never names it.
 
 /** @brief The IMM2MES namespace URI: the ModelUri Opc.Ua.PlasticsRubber.IMM2MES.NodeSet2.xml publishes. */
 #define EUROMAP77_NS_URI "http://opcfoundation.org/UA/PlasticsRubber/IMM2MES/"
@@ -193,8 +193,8 @@ typedef struct
  * @var Euromap77Ns::install
  *                            bind imm and hand the model's Read and Browse resolvers to the OPC ...
  *
- * @c work is PROTOCORE_EUROMAP77_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_EUROMAP77_BORROW bytes the CALLER took, at an address it knows. It is not held past the call.
+ * Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  */
 typedef struct
 {
@@ -214,15 +214,15 @@ typedef struct
     void (*const install)(uint8_t *work);
 } Euromap77Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Euromap77V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Euromap77V, or a region of the borrow at a fixed offset.
 void protocore_euromap77_bind(uint8_t *work);
 void protocore_euromap77_install(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Euromap77.bind(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Euromap77.bind(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const Euromap77Ns Euromap77 __attribute__((unused)) = {
     .bind = protocore_euromap77_bind,
     .install = protocore_euromap77_install,
@@ -231,9 +231,9 @@ static const Euromap77Ns Euromap77 __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_EUROMAP77_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

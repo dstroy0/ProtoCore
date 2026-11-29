@@ -20,12 +20,12 @@
  *
  * The JSON representation (sec 5, application/senml+json) writes the labels as member names. The
  * CBOR representation (sec 6, application/senml+cbor) writes the Table 4 integer map keys instead;
- * that table is conclusive, so one walk feeds every binary encoding through @ref protocore_codec and
- * the encoding is an argument. A Number that is integral is emitted as an integer, so a Time keeps
+ * that table is conclusive. Thus one walk feeds every binary encoding through @ref protocore_codec and
+ * the encoding is an argument. A Number that is integral is emitted as an integer. Thus a Time keeps
  * full precision; otherwise it is emitted as a floating-point value.
  *
  * Both builders write into a caller buffer and report 0 bytes when it will not hold the whole Pack.
- * The resolver (sec 4.6) folds the Base Name and Base Time into each Record, so each output Record
+ * The resolver (sec 4.6) folds the Base Name and Base Time into each Record. Thus each output Record
  * carries a full Name and an absolute Time and stands alone.
  *
  * The module exports one symbol, @ref Senml. Everything in senml.c has internal linkage.
@@ -126,7 +126,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Senml, and reads the outcome off the
  * same handle.
  *
- * No slot member: a Pack is the whole unit every call names, so no call names a row.
+ * No slot member: a Pack is the whole unit every call names. Thus no call names a row.
  *
  * @var SenmlVars::pack
  *                               the Records a build encodes or a resolve reads (RFC 8428 sec 3)
@@ -171,16 +171,16 @@ typedef struct
     void (*const resolve)(const uint8_t *work);
 } SenmlNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SenmlV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SenmlV, or a region of the borrow at a fixed offset.
 void protocore_senml_json_build(const uint8_t *work);
 void protocore_senml_binary_build(const uint8_t *work);
 void protocore_senml_resolve(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Senml.json_build(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Senml.json_build(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SenmlNs Senml __attribute__((unused)) = {
     .json_build = protocore_senml_json_build,
     .binary_build = protocore_senml_binary_build,

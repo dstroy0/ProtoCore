@@ -6,19 +6,17 @@
 
 A single CoAP message has to fit in one datagram, which is small. Block-wise
 transfer (RFC 7959) pages a large representation across many messages, in both
-directions. Two resources show each direction, building on the plain CoAP server
-in [CoAP](../CoAP):
+directions. Two resources show each direction, on top of the plain CoAP server in [CoAP](../CoAP):
 
-- **GET /big** returns a representation larger than one datagram. A client pages it
-  with the Block2 option, one block at a time; a whole-datagram client still gets
-  it inline.
-- **PUT /upload** accepts a payload uploaded with the Block1 option. Each non-final
-  block is acknowledged `2.31 Continue`; the final block delivers the whole
-  reassembled payload to the handler in one call.
+- **GET /big** returns a representation larger than one datagram. A client gets it in
+  pages with the Block2 option, one block at a time. A client that does not use blocks still gets it in one
+  message.
+- **PUT /upload** accepts a payload uploaded with the Block1 option. Each block before
+  the last gets the acknowledgment `2.31 Continue`. The last block delivers the whole payload, put together
+  again, to the handler in one call.
 
-**The handlers are ordinary - the library does the slicing/reassembly.** `h_big`
-just fills the full representation; the library carves it into blocks per the
-client's Block2 size:
+**Each handler is usual, and the library cuts and puts together the blocks.** `h_big` only fills the full
+representation. The library cuts it into blocks of the Block2 size of the client:
 
 ```cpp
 void h_big(const CoapRequest *req, CoapResponse *resp) {
@@ -31,7 +29,7 @@ void h_big(const CoapRequest *req, CoapResponse *resp) {
 }
 ```
 
-`h_upload` is called **once**, with the complete reassembled payload:
+The library calls `h_upload` **once**, with the complete payload, put together again:
 
 ```cpp
 void h_upload(const CoapRequest *req, CoapResponse *resp) {
@@ -60,12 +58,34 @@ coap-client -m put -b 64 -f firmware.bin coap://<ip>/upload
 
 ## Annotated source
 
-The complete sketch ([CoapBlock.ino](CoapBlock.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`CoapBlock.ino`](CoapBlock.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file CoapBlock.ino
+ * @brief CoAP block-wise transfer (RFC 7959): large responses and uploads.
+ *
+ * Two resources show both directions of block-wise transfer:
+ *
+ *  - GET /big   returns a representation larger than one datagram. A constrained
+ *               client pages it with the Block2 option, one block at a time:
+ *                   coap-client -m get -b 64 coap://<ip>/big   # libcoap, -b = block
+ *                   aiocoap-client coap://<ip>/big             # negotiates blocks
+ *
+ *  - PUT /upload accepts a payload uploaded with the Block1 option. Each non-final
+ *               block is acknowledged 2.31 Continue; the final block delivers the
+ *               whole reassembled payload to the handler:
+ *                   coap-client -m put -b 64 -f firmware.bin coap://<ip>/upload
+ *
+ * NOTE: optional services are gated by a compile flag the *library* sources must
+ * also see; for PlatformIO enable it for the whole build, e.g.:
+ *     build_flags = -DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_COAP_BLOCK=1
+ *                   -DPROTOCORE_COAP_MAX_PAYLOAD=1024
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_COAP 1
 #define PROTOCORE_ENABLE_COAP_BLOCK 1
@@ -85,10 +105,12 @@ void h_big(const CoapRequest *req, CoapResponse *resp)
     (void)req;
     const size_t n = 512;
     for (size_t i = 0; i < n && i < resp->payload_cap; i++)
+    {
         resp->payload[i] = (uint8_t)('0' + (int)(i % 10)); // "0123456789012..."
+    }
     resp->payload_len = (n < resp->payload_cap) ? n : resp->payload_cap;
-    resp->content_format = CoapContentFormat::COAP_CF_TEXT;
-    resp->code = (uint8_t)CoapResponseCode::COAP_RSP_CONTENT;
+    resp->content_format = COAP_CF_TEXT;
+    resp->code = (uint8_t)COAP_RSP_CONTENT;
 }
 
 // PUT /upload: the library reassembles a block-wise upload and calls this once,
@@ -97,10 +119,12 @@ void h_upload(const CoapRequest *req, CoapResponse *resp)
 {
     uint32_t sum = 0;
     for (size_t i = 0; i < req->payload_len; i++)
+    {
         sum += req->payload[i];
+    }
     Serial.printf("upload: %u bytes, checksum=%lu\n", (unsigned)req->payload_len, (unsigned long)sum);
     resp->payload_len = 0;
-    resp->code = (uint8_t)CoapResponseCode::COAP_RSP_CHANGED;
+    resp->code = (uint8_t)COAP_RSP_CHANGED;
 }
 
 void setup()
@@ -117,13 +141,20 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    protocore_coap_server_reset();
-    protocore_coap_server_add_resource("/big", CoapMethodMask::COAP_ALLOW_GET, h_big);
-    protocore_coap_server_add_resource("/upload", CoapMethodMask::COAP_ALLOW_PUT, h_upload);
-    protocore_coap_server_begin(5683);
+        Coap.reset(protocore_coap_span());
+    CoapV.resource.path = "/big";
+    CoapV.resource.methods = COAP_ALLOW_GET;
+    CoapV.resource.handler = h_big;
+    Coap.add_resource(protocore_coap_span());
+    CoapV.resource.path = "/upload";
+    CoapV.resource.methods = COAP_ALLOW_PUT;
+    CoapV.resource.handler = h_upload;
+    Coap.add_resource(protocore_coap_span());
+    CoapV.bind.port = 5683;
+    Coap.begin(protocore_coap_span());
     Serial.println("CoAP server on :5683");
     Serial.println("  GET coap://<ip>/big      (block-wise responses)");
     Serial.println("  PUT coap://<ip>/upload   (block-wise uploads)");

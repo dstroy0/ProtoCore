@@ -5,14 +5,18 @@
 // header-protocol framing around init/detect, variable-length send, TX-done poll, set-rx, packet
 // recv (length byte + payload + RSSI decode), and the RSSI-to-dBm conversion math - all pure CPU-side
 // work. Worked example for performance_benching/device/<service>/ peripheral drivers: this rig has no CC1101 module
-// attached, so protocore_cc1101_bus::spi is a tiny canned-response stub (same shape as test/test_cc1101's
+// attached. Thus protocore_cc1101_bus::spi is a tiny canned-response stub (same shape as test/test_cc1101's
 // mock_spi) that satisfies the linker without ever doing a real bus transaction - only the
 // deterministic framing/parsing code that wraps each SPI call is in scope here.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/cc1101 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/radio/cc1101/cc1101.h"
 
@@ -24,7 +28,7 @@ static uint8_t cc1101_work[16]; // the borrow an entry takes; Cc1101 never reads
 
 // Canned-response SPI stub (same shape as test/test_cc1101's mock_spi): returns just enough fixed
 // data for init to detect the chip and recv to find one waiting packet. Never a real bus transaction
-// - this rig has no CC1101 module attached, so every other address is a plain no-op.
+// - this rig has no CC1101 module attached. Thus every other address is a plain no-op.
 uint8_t g_rxfifo[6] = {3, 0x11, 0x22, 0x33, 0x50, 0x80}; // len=3, payload, RSSI raw, LQI (test data)
 
 void bench_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)

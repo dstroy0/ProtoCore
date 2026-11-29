@@ -45,41 +45,45 @@ jobs:
           }' > .github/cf-matcher.json
           echo "::add-matcher::.github/cf-matcher.json"
 
-          # 2. Gather all matching source files
-          # Bypasses hidden directories like .git automatically.
-          # build_opt.h is excluded: despite the .h suffix it is an Arduino build-options file
-          # (a list of -D compiler flags, not C++), and its name is fixed by the Arduino toolchain.
-          # .c is in the list because src/ is C11: the conversion renamed every implementation file
-          # out from under a glob that only named .cpp, leaving them unchecked.
-          # managed_components/ is what the IDF component manager downloads into an example. It is
-          # vendored third-party source, not ours to style, and it is gitignored - so a checkout
-          # restores it unformatted no matter what a local run did. 2026 files, all excluded.
+          # 2. Gather all matching source files. The find skips hidden directories such as .git.
+          #
+          # The list omits build_opt.h. It has the .h suffix, but it is an Arduino build-options file
+          # (a list of -D compiler flags, and not C++). The Arduino toolchain fixes its name.
+          #
+          # .c is in the list, because src/ is C11 and its implementation files are .c.
+          #
+          # The IDF component manager downloads managed_components/ into an example. It is
+          # third-party source from a vendor, and this project does not style it. Git ignores it.
+          # Thus a checkout restores it unformatted, and a local run cannot change that.
           FILES=$(find . -type f \( -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.ino" \) -not -path "*/.*" -not -path "*/managed_components/*" -not -name "build_opt.h")
 
-          # 3. Handle empty repository safety edge-case
+          # 3. An empty repository has no files to check.
           if [ -z "$FILES" ]; then
             echo "No source files found matching (.c, .cpp, .h, .ino). Skipping check."
             exit 0
           fi
 
-          # 4. Run dry-run compilation style audit end-to-end
-          # --style=file natively climbs to the root directory to find your .clang-format rules
-          # --dry-run handles the formatting calculations safely
-          # --Werror forces an exit code 1 if style rules are breached
+          # 4. Run the dry-run style audit over all files.
+          #
+          # ```
+          #   --style=file  finds the .clang-format rules in the directories above each file
+          #   --dry-run     computes the format and writes nothing
+          #   --Werror      exits 1 when a file breaks a style rule
+          # ```
           echo "$FILES" | xargs clang-format --style=file --dry-run --Werror
 
       - name: Python formatting (Black)
-        # The C sources have been style-gated since the start; the ~120 Python files that generate,
-        # check and measure them were not, so half of them had drifted. Sonar reads this tree too.
-        # Line length comes from [tool.black] in pyproject.toml, so local and CI agree.
+        # The Python files that generate, check and measure the C sources have the same style gate
+        # as the C sources. Sonar also reads this tree. The line length comes from [tool.black] in
+        # pyproject.toml. Thus local runs and CI agree.
         run: |
           python3 -m pip install --quiet black
           git ls-files '*.py' | xargs python3 -m black --check --diff
 
-      # Shell was the last unformatted language in the tree: 28 scripts plus the two git hooks,
-      # which are shell with no extension so no glob finds them. -i 4 -ci is what the scripts
-      # already use; -d prints the diff and exits 1. The version is pinned because a different
-      # shfmt formats differently, and CI has to agree with `tools/harness.py ci fmt` locally.
+      # Shell has the same gate: the scripts, and the two git hooks. The hooks are shell with no
+      # extension, and thus no glob finds them, and the step below names them. The scripts use
+      # -i 4 -ci. The flag -d prints the diff and exits 1. The step pins the version, because a
+      # different shfmt gives a different format, and CI must agree with `tools/harness.py ci fmt`.
       - name: Install shfmt
         run: |
           curl -fsSL -o /tmp/shfmt \
@@ -91,22 +95,24 @@ jobs:
           shfmt -i 4 -ci -d $(git ls-files '*.sh') \
             tools/git-hooks/pre-commit tools/git-hooks/post-commit
 
-      # Every src/ guard, through the one CI entry point. `ci.py check` runs the default set and
-      # prints ok/FAIL per guard, so a failure still names itself; `ci.py list` shows the rest.
+      # Every src/ guard, through the single CI entry point. `ci.py check` runs the default set, and
+      # prints ok/FAIL for each guard. Thus a failure still names itself. `ci.py list` shows the rest.
       #
+      # ```
       #   owned_context      mutable state lives in one owned <Name>Ctx, not ambient globals
-      #   test_coverage      every src/ TU is named by some env's build_src_filter
-      #   src_banned         no construct banned by docs/SRCBANNED.md
-      #   duplicate_symbols  no symbol defined by two src/ files (Arduino compiles all of src/)
-      #   frame_specs        every PROTOCORE_FK_LIT's declared length matches its string
+      #   test_coverage      the build_src_filter of an env names every src/ TU
+      #   src_banned         no construct that docs/SRCBANNED.md bans
+      #   duplicate_symbols  no symbol that two src/ files define (Arduino compiles all of src/)
+      #   frame_specs        the declared length of every PROTOCORE_FK_LIT matches its string
       #   coverage_xml       test/coverage.xml satisfies the SonarQube generic format
-      #   version_sites      every file printing the version is in .bumpversion.cfg
+      #   version_sites      every file that prints the version is in .bumpversion.cfg
+      # ```
       - name: src/ guards (ci.py check)
         run: python3 -m tools.ci_tooling.ci check
 
       - name: Crypto KAT vectors up to date (generated .inc matches vendored JSON)
-        # test/unit/src/crypto/mac/test_crypto_kat/kat_data.inc is generated from the vendored external
-        # vectors in test/vectors/*.json. Regenerate and fail if the committed table drifted from its source.
+        # The file test/unit/src/crypto/mac/test_crypto_kat/kat_data.inc comes from the vendored external
+        # vectors in test/vectors/*.json. Regenerate, and fail if the committed table drifted from its source.
         run: |
           python3 -m tools.crypto.gen_crypto_vectors
           git diff --exit-code test/unit/src/crypto/mac/test_crypto_kat/kat_data.inc

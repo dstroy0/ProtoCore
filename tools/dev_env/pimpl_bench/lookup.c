@@ -9,11 +9,10 @@
 //
 // Reported as the MINIMUM over trials - the run least disturbed by scheduling.
 
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include <stdatomic.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <string.h>
-#include <time.h>
+#include "memoria_operor/memoria_operor.h"
 
 #ifndef SLOTS
 #define SLOTS 8
@@ -33,9 +32,43 @@ static _Atomic uint32_t freemask;
 
 static double now_ns(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec * 1e9 + (double)ts.tv_nsec;
+    return protocore_platform_monotonic_ns();
+}
+
+// One text cell of @p width octets, with its spaces on the right.
+static size_t row_text(char *out, size_t cap, size_t at, const char *text, size_t width)
+{
+    const size_t start = at;
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = text);
+    return protocore_console_pad(out, cap, start, at, width);
+}
+
+// One number cell of 10 octets, with three decimals and its spaces on the right, then a space.
+static size_t row_ns(char *out, size_t cap, size_t at, double ns)
+{
+    const size_t start = at;
+    at = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = out, .cap = cap, .at = at, .real = ns, .decimals = 3u);
+    at = protocore_console_pad(out, cap, start, at, 10u);
+    return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = " ");
+}
+
+// One row of the table: the live slots, the case, the three times, and the faster of the scan and the mask.
+static void row(int live, const char *kind, double scan, double mask, double plain)
+{
+    char line[PROTOCORE_CONSOLE_LINE_MAX];
+    const size_t cap = sizeof(line);
+    size_t at = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = line, .cap = cap, .sval = live);
+    at = protocore_console_pad(line, cap, 0u, at, 6u);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = cap, .at = at, .text = " ");
+    at = row_text(line, cap, at, kind, 5u);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = cap, .at = at, .text = " | ");
+    at = row_ns(line, cap, at, scan);
+    at = row_ns(line, cap, at, mask);
+    at = row_ns(line, cap, at, plain);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = cap, .at = at, .text = "| ");
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = cap, .at = at,
+                    .text = mask < scan ? "mask\n" : "scan\n");
+    protocore_console_write(PROTOCORE_CONSOLE_OUT, line, at);
 }
 
 static inline uint32_t slot_all(unsigned n)
@@ -89,7 +122,7 @@ __attribute__((noinline)) static int mask_lookup_plain(const void *pcb, uint32_t
 static void occupy(int live)
 {
     uint32_t f = slot_all(SLOTS);
-    memset(pool, 0, sizeof(pool));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pool), .val = (uint8_t)(0), .bytes = (sizeof(pool)));
     for (int i = 0; i < live; i++)
     {
         pool[i].pcb = (void *)(uintptr_t)(0x1000 + i);
@@ -143,15 +176,16 @@ static double timeit_plain(const void *target, uint32_t occupied)
 int main(void)
 {
     const int levels[] = {SLOTS, SLOTS / 2, 1};
-    printf("slots=%d\n", SLOTS);
-    printf("%-6s %-5s | %-10s %-10s %-10s | %s\n", "live", "case", "scan ns", "mask ns", "mask-noat", "winner");
+    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("slots=") - 1u), "slots="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(SLOTS))}, 1u);
+    static const char head[] = "live   case  | scan ns    mask ns    mask-noat  | winner\n";
+    protocore_console_write(PROTOCORE_CONSOLE_OUT, head, sizeof(head) - 1u);
     for (unsigned L = 0; L < sizeof(levels) / sizeof(levels[0]); L++)
     {
         int live = levels[L] > 0 ? levels[L] : 1;
         occupy(live);
         uint32_t occupied = ~atomic_load_explicit(&freemask, memory_order_acquire) & slot_all(SLOTS);
 
-        // hit: the LAST live slot, so both do their full work before answering
+        // hit: the LAST live slot. Thus both do their full work before answering
         const void *hit = (const void *)(uintptr_t)(0x1000 + live - 1);
         const void *miss = (const void *)(uintptr_t)0xDEAD;
 
@@ -160,10 +194,8 @@ int main(void)
         double s_mis = timeit(scan_lookup, miss), m_mis = timeit(mask_lookup, miss);
         double p_mis = timeit_plain(miss, occupied);
 
-        printf("%-6d %-5s | %-10.3f %-10.3f %-10.3f | %s\n", live, "hit", s_hit, m_hit, p_hit,
-               m_hit < s_hit ? "mask" : "scan");
-        printf("%-6d %-5s | %-10.3f %-10.3f %-10.3f | %s\n", live, "miss", s_mis, m_mis, p_mis,
-               m_mis < s_mis ? "mask" : "scan");
+        row(live, "hit", s_hit, m_hit, p_hit);
+        row(live, "miss", s_mis, m_mis, p_mis);
     }
     return 0;
 }

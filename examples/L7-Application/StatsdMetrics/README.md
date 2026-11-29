@@ -1,16 +1,16 @@
 # StatsdMetrics - send live numbers from your ESP32 to a metrics dashboard
 
-This example makes your ESP32 **report measurements** - like "free memory is 210 KB" or "I
-just handled a request" - to a metrics collector, so you can watch graphs of your device
-over time. It is written for a beginner; no prior monitoring experience needed.
+This example makes your ESP32 **report measurements**, such as "free memory is 210 KB" or "I answered a
+request", to a metrics collector. Thus you can look at graphs of your device over time. This text is for a
+person who is new to monitors, and it needs no knowledge of them.
 
 ## What is a "metric", and what is StatsD?
 
 A **metric** is just a named number you record over and over: a temperature, a count of
-requests, how long something took. Collect them over time and you can draw a graph and spot
-trends ("memory is slowly leaking", "traffic spikes at noon").
+requests, how long something took. Collect them over time, and you can draw a graph. Then you can
+see a trend: "the free memory goes down slowly", or "the traffic is highest at noon".
 
-**StatsD** is a tiny, wildly popular format for shipping those numbers. Each metric is one
+**StatsD** is a very small and very popular format to send those numbers. Each metric is one
 short line of text sent over the network:
 
 ```
@@ -19,11 +19,11 @@ esp32.loops:1|c               <- a counter: "add 1 to a running total"
 esp32.loop.work_ms:3|ms       <- a timing: "that took 3 milliseconds"
 ```
 
-The `|g`, `|c`, `|ms` on the end says what kind of number it is. That is the whole protocol.
-Loads of tools understand it: **Telegraf**, **Graphite/StatsD**, **Datadog**, and more.
+The `|g`, `|c`, `|ms` on the end says what kind of number it is. That is all of the protocol.
+Many tools know it: **Telegraf**, **Graphite/StatsD**, **Datadog**, and more.
 
-There are two ways to get metrics off a device: the device can wait to be **asked** (that is
-the Prometheus `/metrics` example, #21), or the device can **push** them out itself. StatsD
+There are two ways to get metrics from a device. A collector can **ask** the device for them, as the
+Prometheus `/metrics` example does. Or the device can **push** them itself. StatsD
 is the push way - great when your device is behind a home router and nothing on the internet
 can reach in to ask it.
 
@@ -39,20 +39,20 @@ can reach in to ask it.
 ## Set it up
 
 1. Find your collector computer's IP address and make sure it is on the same network.
-2. Open [StatsdMetrics.ino](StatsdMetrics.ino) and set `SSID`, `PASSWORD`, and
-   `STATSD_HOST` (the collector's IP). Leave `STATSD_PORT` at **8125** (the StatsD standard).
+2. Open [`StatsdMetrics.ino`](StatsdMetrics.ino), and set `SSID`, `PASSWORD` and `STATSD_HOST` (the IP of
+   the collector). Leave `STATSD_PORT` at **8125** (the StatsD standard).
 3. Upload and open the Serial Monitor at **115200**. You will see `pushed metrics` every 10
    seconds.
 4. On the collector, watch them arrive (`nc -u -l 8125` shows lines like
    `esp32.heap.free:210000|g|#device:esp32-demo`).
 
 The `|#device:esp32-demo` on the end is a **tag** - an optional label (here set once in
-`protocore_statsd_begin`) that lets your dashboard group metrics by device. Plain StatsD collectors
-ignore it; Datadog/Telegraf use it.
+`protocore_statsd_begin`) that lets your dashboard group metrics by device. A plain StatsD collector
+ignores it, and Datadog/Telegraf use it.
 
 ## Put your own numbers in
 
-The API is one call per metric - drop these wherever something interesting happens:
+The API is one call for each metric. Put these calls where the event that you want to count occurs:
 
 ```cpp
 protocore_statsd_count("orders.placed", 1);          // a counter (how often)
@@ -65,16 +65,15 @@ protocore_statsd_count_sampled("chatty.event", 1, 0.1f); // only sending 1-in-10
 
 ## Troubleshooting
 
-- **Nothing arrives at the collector.** StatsD is fire-and-forget UDP - the ESP32 never
-  knows if it landed. Double-check `STATSD_HOST` and that the collector is listening on UDP 8125. Also, many home routers **isolate wireless clients** from each other. If the
+- **Nothing arrives at the collector.** StatsD sends UDP with no answer, and thus the ESP32
+  never knows if a datagram arrived. Check `STATSD_HOST` again, and check that the collector listens on UDP 8125. Also, many home routers **isolate wireless clients** from each other. If the
   collector is on WiFi too, put it on a wired port or disable that isolation.
-- **Numbers look wrong in the graph.** A gauge (`|g`) is the value _right now_; a counter
-  (`|c`) is a _running total_ the collector sums per interval - pick the right type for what
-  you mean.
+- **Numbers look wrong in the graph.** A gauge (`|g`) is the value _at this time_. A counter
+  (`|c`) is a _total_ that the collector adds up for each interval. Select the correct type for your data.
 
 ## Build and run (PlatformIO)
 
-The feature lives in the library, so the flag must reach the whole build:
+The feature lives in the library. Thus the flag must reach the whole build:
 
 ```bash
 pio ci examples/L7-Application/StatsdMetrics \
@@ -87,8 +86,7 @@ pio ci examples/L7-Application/StatsdMetrics \
 ## How it works (for the curious)
 
 `protocore_statsd_begin(host, port, tags)` stores the target and optional global tags in fixed BSS.
-Each `protocore_statsd_*` call renders the value by hand (no `printf` float/64-bit formatting, which
-needs extra support on some targets), builds the `name:value|type[|@rate][|#tags]` line with
-the pure `protocore_statsd_format()` builder, and sends it with the transport UDP service
-(`Udp.client->sendto`). Zero heap; the line format is unit-tested on a PC against the StatsD spec
-(see `test/test_statsd`).
+Each `protocore_statsd_*` call writes the value as text itself. It does not use the `printf` float/64-bit
+format, which needs more support on some targets. It builds the `name:value|type[|@rate][|#tags]` line
+with the pure function `protocore_statsd_format()`. It sends the line with the UDP service of the
+transport (`Udp.client->sendto`), and uses no heap.

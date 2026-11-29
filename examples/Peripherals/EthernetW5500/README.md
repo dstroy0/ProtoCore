@@ -4,8 +4,8 @@
 
 ## What this example teaches
 
-The RMII path ([Ethernet](../Ethernet)) needs a chip with an on-chip Ethernet MAC. The
-**ESP32-S3 has no RMII MAC**, so a wired link there uses an **SPI Ethernet controller** - the
+The RMII path ([Ethernet](../Ethernet)) needs a chip with an Ethernet MAC in the chip. The
+**ESP32-S3 has no RMII MAC**. Thus a wired link there uses an **SPI Ethernet controller** - the
 WIZnet **W5500** - over the HSPI bus. With `PROTOCORE_ETH_W5500=1`, `Physical.eth->init()` calls the
 arduino-esp32 3.x ETH SPI API (`ETH.begin(ETH_PHY_W5500, ...)`); once the link has a DHCP IP the
 server accepts on it with no other change:
@@ -13,16 +13,16 @@ server accepts on it with no other change:
 ```cpp
 Physical.eth_init(protocore_physical_span());          // ETH.begin(ETH_PHY_W5500, ...) with the PROTOCORE_ETH_W5500_* pins
 while (!protocore_physical_eth_up()) delay(250);
-// ... server.begin(80) - now serving over W5500 Ethernet
+// ... begin_http(80, NULL) - now serving over W5500 Ethernet
 ```
 
-Nothing else changes: the egress reporting already classifies the wired route as
-`protocore_if_kind::PROTOCORE_IF_ETH`, so `Physical.link->egress()`, per-route STA/AP/ETH interface filters, and every
-protocol work over the link the moment it has an IP.
+Nothing else changes. The egress report already puts the wired route in the class
+`protocore_if_kind::PROTOCORE_IF_ETH`. Thus `Physical.link->egress()`, the STA/AP/ETH interface filter of
+each route, and each protocol work over the link when it has an IP.
 
 ## Wiring (ESP32-S3-DevKitC, HSPI)
 
-The pins come from the `PROTOCORE_ETH_W5500_*` build flags in [build_opt.h](build_opt.h):
+The pins come from the `PROTOCORE_ETH_W5500_*` build flags in [`build_opt.h`](build_opt.h):
 
 | Signal | GPIO | Flag                       |
 | ------ | ---- | -------------------------- |
@@ -33,28 +33,31 @@ The pins come from the `PROTOCORE_ETH_W5500_*` build flags in [build_opt.h](buil
 | `MOSI` | `11` | `PROTOCORE_ETH_W5500_MOSI` |
 | `MISO` | `13` | `PROTOCORE_ETH_W5500_MISO` |
 
-Plus `VCC 3V3` and `GND`. Set the flags for your own wiring; see the
-[hardware hookup guide](../../../docs/HARDWARE_HOOKUP.md) for the full pinout.
+Plus `VCC 3V3` and `GND`. Set the flags for your own wiring. See the
+[hardware connection guide](../../../docs/HARDWARE_HOOKUP.md) for all the pins.
 
 ## SPI clock and throughput
 
-`PROTOCORE_ETH_W5500_SPI_MHZ` sets the SPI clock (default `20`). Throughput is **SPI-bound, not
-PHY-bound**: measured on an ESP32-S3 it is ~7.2 Mbit/s at 20 MHz and ~8.2 Mbit/s at 24 MHz,
-plateauing near the W5500's internal ~8.3 Mbit/s ceiling around 30 MHz. Higher clocks need clean,
-short wiring - on breadboard jumpers, sustained transfers stay reliable to ~24 MHz and the SPI reads
-corrupt above ~33 MHz. Keep the default unless the W5500 is on a short, clean PCB trace. A 200 MB
-download completes byte-exact at the 20 MHz default. For near-100-Mbit speed use an RMII PHY
-(LAN8720, [Ethernet](../Ethernet)) - the W5500 trades speed for needing no built-in MAC. See
-[FEATURE_PERFORMANCE.md](../../../docs/FEATURE_PERFORMANCE.md) for the full clock-vs-throughput sweep.
+`PROTOCORE_ETH_W5500_SPI_MHZ` sets the SPI clock (default `20`). The SPI sets the limit of the throughput, and not the PHY. On an ESP32-S3 it is ~7.2 Mbit/s at 20 MHz and
+~8.2 Mbit/s at 24 MHz. At ~30 MHz it stops near the internal limit of the W5500, ~8.3 Mbit/s. A higher
+clock needs clean, short wires. With breadboard wires, long transfers stay reliable to ~24 MHz, and above
+~33 MHz the SPI reads have errors.
+
+Keep the default unless the W5500 is on a short, clean PCB trace.
+
+A download of 200 MB at the default of 20 MHz completes with each byte correct. For a speed near 100
+Mbit, use an RMII PHY (LAN8720, [Ethernet](../Ethernet)). The W5500 gives less speed, but it needs no MAC in
+the chip. See [`FEATURE_PERFORMANCE.md`](../../../docs/FEATURE_PERFORMANCE.md) for all the clock and
+throughput measurements.
 
 ## Core requirement
 
 W5500 SPI Ethernet is **arduino-esp32 3.x only** - the 2.x ETH library has no W5500 support
-(`ETH_PHY_W5500` is undefined there). Build this with the arduino-cli / IDF-5.x core.
+(`ETH_PHY_W5500` has no definition there). Build this with the `arduino-cli` / IDF-5.x core.
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32-s3-devkitc-1 --project-option="framework=arduino" \

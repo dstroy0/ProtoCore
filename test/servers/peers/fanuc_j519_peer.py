@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """FANUC Stream Motion (option J519) interop reference.
 
-No FANUC software is used or required: this speaks the J519 UDP wire protocol directly, from the
-layout published by the Wireshark dissector fanuc-stream-motion/packet-fanuc-stream-motion-j519.
-It has two uses:
+This peer uses no FANUC software and needs none. It speaks the J519 UDP wire protocol directly, from the layout that the
+Wireshark dissector fanuc-stream-motion/packet-fanuc-stream-motion-j519 publishes. It has two uses:
 
   j519-robot : a mock FANUC robot controller on UDP 60015 that the device (the streaming
                controller) sends to. It accepts Start, answers every Motion Command with a Robot
@@ -16,10 +15,9 @@ It has two uses:
                hex so it can be diffed against the C byte-exact vectors in test/test_fanuc_j519.
                Run: `python fanuc_j519_peer.py selftest`.
 
-This module is the independent oracle for src/services/fanuc_j519. The C codec packs fields by
-hand-written offset arithmetic; here the same packets are expressed as `struct` format strings, so
-the two are genuinely different expressions of one layout and agreement between them is real
-cross-checking (an offset typo on either side shows up immediately).
+This module is the independent oracle for src/services/fanuc_j519. The C codec packs the fields by offset arithmetic
+that a person wrote. Here, `struct` format strings give the same packets. Thus the two are different expressions of one
+layout, and when they agree, the check is real. An offset error on either side shows immediately.
 """
 
 from __future__ import annotations
@@ -34,13 +32,13 @@ UDP_PORT = 60015
 AXES = 9
 THRESHOLDS = 20
 
-# packet type word - the numeric space is reused per direction
+# packet type word: each direction uses the same numbers again
 T_START_OR_STATUS = 0  # PC->robot Start; robot->PC Robot Status
 T_MOTION = 1  # PC->robot Motion Command
 T_STOP = 2  # PC->robot Stop
 T_REQUEST_OR_ACK = 3  # PC->robot Request; robot->PC Ack
 
-# struct layouts - the byte offsets are implied by field order under '<' (no padding)
+# struct layouts: under '<' the field order gives the byte offsets (no padding)
 F_HDR = "<II"  # type, version                                        -> 8
 F_MOTION = "<IIIBBHHBBHHHH9f"  # + seq, last, rIO(t,i,m), style, wIO(t,i,m,v), pad, 9 setpoints -> 64
 F_STATUS = "<IIIBBHHHI9f9f9f"  # + seq, status, rIO(t,i,m,v), stamp, cart/joint/current -> 132

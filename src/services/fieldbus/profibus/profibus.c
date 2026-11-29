@@ -20,7 +20,7 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 void protocore_profibus_fcs(const uint8_t *work);
 
 void protocore_profibus_fcs(const uint8_t *work)
@@ -73,7 +73,7 @@ void protocore_profibus_build_sd2(const uint8_t *work)
     uint8_t *out = ProfibusV.build_sd2_args.out;
     size_t cap = ProfibusV.build_sd2_args.cap;
 
-    // LE counts DA + SA + FC + the PDU and ranges 4 to 249, so the PDU is 1 to 246 octets. A
+    // LE counts DA + SA + FC + the PDU and ranges 4 to 249. Thus the PDU is 1 to 246 octets. A
     // zero-octet data unit would make LE 3; SD1 is the format for a telegram with no data field.
     if (!out || (data_len && !data) || data_len == 0 || data_len > 246)
     {

@@ -24,7 +24,7 @@ EMBED_BEGIN_DECLS
  *
  * One self-contained software P-256 serves both: 256-bit field and scalar arithmetic, the
  * exception-free complete addition formulas, a constant-time fixed-window scalar multiply,
- * and RFC 6979 deterministic signing, so the sign path is byte-exact against the RFC 6979
+ * and RFC 6979 deterministic signing. Thus the sign path is byte-exact against the RFC 6979
  * A.2.5 (P-256/SHA-256) known-answer vectors on every target.
  *
  * Only the field multiply changes arm. A die whose MPI accelerator carries a single-shot
@@ -73,7 +73,7 @@ EMBED_BEGIN_DECLS
 /** @brief Raw ECDSA signature length: r || s (32 + 32, big-endian). */
 #define PROTOCORE_ECDSA_P256_SIG_LEN 64
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*pubkey)(const uint8_t *, const uint8_t *, uint8_t *);
@@ -85,7 +85,7 @@ PROTOCORE_NS_LAYOUT(EcdsaNs, pubkey, sign, verify, ecdh);
 
 /**
  * @brief Derive Q = d*G and write it uncompressed.
- * @param work PROTOCORE_ECDSA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ECDSA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param priv PROTOCORE_ECDSA_P256_PRIV_LEN big-endian scalar d, 1 <= d < n
  * @param pub PROTOCORE_ECDSA_P256_PUB_LEN bytes: 0x04 || X || Y
  * @return EMBED_TRUE on success.
@@ -93,7 +93,7 @@ PROTOCORE_NS_LAYOUT(EcdsaNs, pubkey, sign, verify, ecdh);
 embed_bool protocore_ecdsa_pubkey(const uint8_t *work, const uint8_t *priv, uint8_t *pub);
 /**
  * @brief Hash the message with SHA-256 and write the raw r || s.
- * @param work PROTOCORE_ECDSA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ECDSA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg the message, hashed with SHA-256 here
  * @param mlen its length
  * @param priv PROTOCORE_ECDSA_P256_PRIV_LEN big-endian scalar d
@@ -103,7 +103,7 @@ embed_bool protocore_ecdsa_pubkey(const uint8_t *work, const uint8_t *priv, uint
 embed_bool protocore_ecdsa_sign(uint8_t *work, const uint8_t *msg, size_t mlen, const uint8_t *priv, uint8_t *sig);
 /**
  * @brief Hash the message with SHA-256 and check r || s against the point.
- * @param work PROTOCORE_ECDSA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ECDSA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param pub PROTOCORE_ECDSA_P256_PUB_LEN uncompressed point, rejected if not on-curve
  * @param msg the signed message
  * @param mlen its length
@@ -114,7 +114,7 @@ embed_bool protocore_ecdsa_verify(uint8_t *work, const uint8_t *pub, const uint8
                                   const uint8_t *sig);
 /**
  * @brief Write the X coordinate of d * Q_peer.
- * @param work PROTOCORE_ECDSA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ECDSA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param peer_pub PROTOCORE_ECDSA_P256_PUB_LEN uncompressed peer point 0x04 || X || Y
  * @param priv PROTOCORE_ECDSA_P256_PRIV_LEN big-endian scalar d, 1 <= d < n
  * @param shared_x PROTOCORE_ECDSA_P256_COORD_LEN big-endian X coordinate of d * Q_peer

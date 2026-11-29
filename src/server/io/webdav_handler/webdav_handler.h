@@ -22,9 +22,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_WEBDAV_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_WEBDAV_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its arena. A
+// caller takes them once, and passes the pointer to every call. This module alone sets their layout, and this
+// file never names it.
 
 /** @brief HttpReq, as the caller already knows it. */
 struct HttpReq;
@@ -46,7 +46,7 @@ typedef struct
  *   Dav.try_serve_dav_args.slot_id = ...;
  *   Dav.try_serve_dav_args.req = ...;
  *   Dav.try_serve_dav(work);
- *   // Dav.ok is what the call reports
+ *   // Result: Dav.ok
  * @endcode
  *
  * @var DavVars::try_serve_dav_args
@@ -56,8 +56,8 @@ typedef struct
  * @var DavNs::try_serve_dav
  *                            if req matches a ROUTE_DAV mount, handle it as WebDAV and return ...
  *
- * @c work is PROTOCORE_WEBDAV_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_WEBDAV_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
+ * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  */
 typedef struct
 {
@@ -74,14 +74,14 @@ typedef struct
     void (*const try_serve_dav)(uint8_t *work);
 } DavNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in DavV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in DavV, or a region of the borrow at a fixed offset.
 void protocore_dav_try_serve_dav(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Dav.try_serve_dav(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Dav.try_serve_dav(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const DavNs Dav __attribute__((unused)) = {
     .try_serve_dav = protocore_dav_try_serve_dav,
 };
@@ -89,9 +89,9 @@ static const DavNs Dav __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_WEBDAV_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

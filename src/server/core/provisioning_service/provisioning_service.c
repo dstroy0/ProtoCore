@@ -17,7 +17,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "provisioning_service.h"
 #include "server/clock/clock.h"        // pcdelay
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "shared/hex/hex.h"
 #include "shared/mime/mime.h"
 
@@ -31,7 +31,7 @@
 #include "protocore.h"
 #include "test/core_setup/hal/nvs.h" // the credentials outlive the reboot that applies them
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -43,12 +43,17 @@ typedef struct
 } ProvOwnCtx;
 static ProvOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(provisioning_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PROVISIONING_BORROW));
+LocusCarcerum(provisioning_span_site, MMGR_MAXIMUM_SECURITY(provisioning_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_provisioning_service_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_PROVISIONING_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&provisioning_span_site.provisioning_span_cells,
+                                                              PROTOCORE_PROVISIONING_BORROW);
     }
     return s_own.span;
 }
@@ -139,17 +144,17 @@ typedef struct
     uint8_t ap_ip[4];
 } ProvCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define PROVISIONING_SERVICE_OFF_CTX 0u
 static_assert(PROVISIONING_SERVICE_OFF_CTX + sizeof(ProvCtx) <= PROTOCORE_PROVISIONING_BORROW,
               "PROTOCORE_PROVISIONING_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(PROVISIONING_SERVICE_OFF_CTX % _Alignof(ProvCtx) == 0,
               "PROVISIONING_SERVICE_OFF_CTX is not a multiple of alignof(ProvCtx) - PROVISIONING_SERVICE_CTX() would "
               "return a misaligned "
@@ -162,7 +167,7 @@ static_assert(PROVISIONING_SERVICE_OFF_CTX % _Alignof(ProvCtx) == 0,
         default: (ProvCtx *)(void *)((w) + PROVISIONING_SERVICE_OFF_CTX))
 
 // One octet of the softAP address the catch-all DNS answers with. All-zero is "begin() has not
-// stamped one yet", which reads as the 192.168.4.1 a softAP comes up on - stated here rather than as
+// stamped one yet", which reads as the 192.168.4.1 a softAP comes up on - stated here and not as
 // an initializer so the context carries none and can live in a borrow that arrives zeroed.
 static uint8_t ap_octet(uint8_t *work, uint32_t i)
 {
@@ -178,8 +183,8 @@ static uint8_t ap_octet(uint8_t *work, uint32_t i)
 // Catch-all DNS: answer every query with our softAP IP (captive-portal hijack).
 static void prov_dns_recv(const uint8_t *req, size_t qlen, const struct protocore_udp_peer *peer, void *ctx)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_provisioning_service_span();
 
     (void)ctx;
@@ -280,8 +285,8 @@ static void prov_form_handler(uint8_t slot_id, HttpReq *req)
 
 static void prov_save_handler(uint8_t slot_id, HttpReq *req)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     const uint8_t *work = protocore_provisioning_service_span();
 
     char ssid[33];

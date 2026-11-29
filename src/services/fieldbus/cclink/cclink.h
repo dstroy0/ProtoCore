@@ -26,11 +26,10 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
-// CC-Link command bytes: wire values compared/emitted, so integer constants in a namespacing struct.
+// CC-Link command bytes: wire values compared/emitted. Thus integer constants in a namespacing struct.
 #define CCLINK_CMD_REFRESH 0x01 ///< cyclic refresh (master <-> station process image).
 #define CCLINK_CMD_POLL 0x02    ///< poll a station.
 #define CCLINK_CMD_TEST 0x0F    ///< line test.
@@ -107,7 +106,7 @@ typedef struct
  *   Cclink.sum_args.bytes = ...;
  *   Cclink.sum_args.len = ...;
  *   Cclink.sum(work);
- *   // Cclink.value is what the call reports
+ *   // Result: Cclink.value
  * @endcode
  *
  * @var CclinkVars::sum_args
@@ -141,9 +140,8 @@ typedef struct
  * @var CclinkNs::get_word
  *                          read word index (0-based, little-endian) from a word-device byte ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -173,8 +171,8 @@ typedef struct
     void (*const get_word)(const uint8_t *work);
 } CclinkNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in CclinkV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in CclinkV, or a region of the borrow at a fixed offset.
 void protocore_cclink_sum(const uint8_t *work);
 void protocore_cclink_build(const uint8_t *work);
 void protocore_cclink_parse(const uint8_t *work);
@@ -182,10 +180,10 @@ void protocore_cclink_get_bit(const uint8_t *work);
 void protocore_cclink_set_bit(const uint8_t *work);
 void protocore_cclink_get_word(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Cclink.sum(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Cclink.sum(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const CclinkNs Cclink __attribute__((unused)) = {
     .sum = protocore_cclink_sum,
     .build = protocore_cclink_build,

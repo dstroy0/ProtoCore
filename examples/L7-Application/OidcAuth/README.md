@@ -4,11 +4,10 @@
 
 ## What this example teaches
 
-OpenID Connect lets an external identity provider (Google, Auth0, Azure AD, ...)
-vouch for a user with a signed ID token. A client presents
-`Authorization: Bearer <id_token>` and the device verifies the RS256 signature
-against the issuer's JWKS public key and checks `iss` / `aud` / `exp`, then serves
-the request as the authenticated subject. `GET /whoami` returns the subject on a
+OpenID Connect lets an external identity provider (Google, Auth0, `Azure AD`, ...) state the identity of a
+user with a signed ID token. A client gives `Authorization: Bearer <id_token>`. The device verifies the
+RS256 signature against the JWKS public key of the issuer, and checks `iss` / `aud` / `exp`. Then it
+serves the request as the authenticated subject. `GET /whoami` returns the subject on a
 valid token, `401` otherwise.
 
 **Verify the token, then trust its claims:**
@@ -20,8 +19,8 @@ if (rc != protocore_oidc_result::PROTOCORE_OIDC_OK) { /* 401 */ }
 // claims.sub / claims.email are now trusted
 ```
 
-**The full Authorization header lives in `req->authorization`.** ID tokens exceed
-the normal header-value cap, so they get their own field; the handler steps past the
+**The full Authorization header lives in `req->authorization`.** An ID token is longer
+than the usual cap of a header value, and thus it gets its own field. The handler moves past the
 `Bearer ` scheme itself:
 
 ```cpp
@@ -30,11 +29,11 @@ if (!hdr || strncasecmp(hdr, "Bearer ", 7) != 0) { /* 401, WWW-Authenticate: Bea
 const char *token = hdr + 7;
 ```
 
-**Production notes.** Fetch the JWKS from the issuer's discovery document
-(`<issuer>/.well-known/openid-configuration` -> `jwks_uri`) over HTTPS off the
-request hot path and cache it (re-fetch on an unknown `kid`). The demo embeds it.
-Use a real NTP clock for `now`; the demo hardcodes a time so the bundled test token
-validates.
+**Production notes.** Get the JWKS from the discovery document of the issuer
+(`<issuer>/.well-known/openid-configuration` -> `jwks_uri`) over HTTPS, away from the hot path of the
+request. Hold it in a cache, and get it again on an unknown `kid`. This example puts it in the sketch. Use
+a real NTP clock for `now`. This example uses a fixed time, and thus the test token of the example is
+valid.
 
 ## Build and run
 
@@ -51,18 +50,44 @@ curl -H "Authorization: Bearer $ID_TOKEN" http://<ip>/whoami
 
 ## Annotated source
 
-The complete sketch ([OidcAuth.ino](OidcAuth.ino)), reproduced verbatim with
-added explanatory comments:
+The complete sketch ([`OidcAuth.ino`](OidcAuth.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file OidcAuth.ino
+ * @brief OpenID Connect ID-token auth, RS256 (PROTOCORE_ENABLE_OIDC).
+ *
+ * A client presents `Authorization: Bearer <id_token>`; the device verifies the
+ * RS256 signature against the issuer's JWKS public key and checks iss / aud / exp,
+ * then serves the request as the authenticated subject.
+ *
+ *   curl -H "Authorization: Bearer $ID_TOKEN" http://<ip>/whoami
+ *     -> 200 {"sub":"...","email":"..."}   on a valid token
+ *     -> 401 {"error":<code>}              otherwise
+ *
+ * PRODUCTION NOTES:
+ *  - Fetch the JWKS from the issuer's discovery document
+ *    (`<issuer>/.well-known/openid-configuration` -> `jwks_uri`) over HTTPS with
+ *    the HTTP client, off the request hot path, and cache it (re-fetch on an
+ *    unknown kid). Here the JWKS is embedded for a self-contained demo.
+ *  - Use a real clock (NTP) for `now`; this demo hardcodes a fixed time so the
+ *    bundled test token validates.
+ *
+ * NOTE: enable it for the whole build. In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_OIDC=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_OIDC 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/security/oidc/oidc.h"
+
+static uint8_t oidc_work[16]; // the borrow an entry takes; Oidc never reads it
 
 
 static const char *SSID = "YOUR_SSID";
@@ -74,7 +99,6 @@ static const char *JWKS = "{\"keys\":[{\"kty\":\"RSA\",\"kid\":\"your-kid\",\"al
 static const char *ISSUER = "https://issuer.example";
 static const char *AUDIENCE = "your-client-id";
 
-PC server;
 
 void setup()
 {
@@ -83,45 +107,53 @@ void setup()
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
     while (!protocore_physical_wifi_up())
+    {
         delay(250);
-    Serial.print("IP: ");
+    }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/whoami", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *req) {
+    on_http("/whoami", HTTP_GET, [](uint8_t id, HttpReq *req) {
         // req->authorization holds the FULL Authorization header (ID tokens exceed
         // the normal header value cap). Step past the "Bearer " scheme.
         const char *hdr = req->authorization;
         if (!hdr || strncasecmp(hdr, "Bearer ", 7) != 0)
         {
-            server.add_response_header(id, "WWW-Authenticate", "Bearer");
-            server.send(id, 401, "application/json", "{\"error\":\"missing token\"}");
+            proto_add_response_header(id, "WWW-Authenticate", "Bearer");
+            send_text(id, 401, "application/json", "{\"error\":\"missing token\"}");
             return;
         }
         const char *token = hdr + 7;
         uint32_t now = 1700000100; // production: read from NTP
 
-        protocore_oidc_claims claims;
-        int rc = protocore_oidc_verify(token, strlen(token), JWKS, ISSUER, AUDIENCE, now, &claims);
+        OidcV.token = token;
+        OidcV.token_len = strlen(token);
+        OidcV.key.jwks = JWKS;
+        OidcV.expect.iss = ISSUER;
+        OidcV.expect.aud = AUDIENCE;
+        OidcV.expect.now_unix = now;
+        Oidc.verify(oidc_work);
+        protocore_oidc_result rc = OidcV.result;
+        const protocore_oidc_claims &claims = OidcV.claims;
         if (rc != protocore_oidc_result::PROTOCORE_OIDC_OK)
         {
             char b[40];
-            snprintf(b, sizeof(b), "{\"error\":%d}", rc);
-            server.add_response_header(id, "WWW-Authenticate", "Bearer");
-            server.send(id, 401, "application/json", b);
+            snprintf(b, sizeof(b), "{\"error\":%d}", (int)rc);
+            proto_add_response_header(id, "WWW-Authenticate", "Bearer");
+            send_text(id, 401, "application/json", b);
             return;
         }
         char b[192];
         snprintf(b, sizeof(b), "{\"sub\":\"%s\",\"email\":\"%s\"}", claims.sub, claims.email);
-        server.send(id, 200, "application/json", b);
+        send_text(id, 200, "application/json", b);
     });
 
-    server.begin(80);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

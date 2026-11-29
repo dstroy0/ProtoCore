@@ -6,7 +6,7 @@
 // The load-bearing case is test_crc16_dnp_published_check_value. IEEE 1815 protects every link block
 // with CRC-16/DNP (poly 0x3D65, init 0x0000, reflected in and out, final XOR 0xFFFF), whose
 // catalogued check value - the CRC of the nine ASCII octets "123456789" - is 0xEA82. An outstation
-// answers nothing whose block CRCs it cannot reproduce, so pinning that one number is what makes
+// answers nothing whose block CRCs it cannot reproduce. Thus pinning that one number is what makes
 // every framing assertion here mean anything on a real bus.
 //
 // The field positions are IEEE 1815's own link-frame layout (0x0564, LEN, CTRL, DEST and SRC
@@ -15,7 +15,7 @@
 // application header (Application Control, Function Code, and two IIN octets on a response).
 
 #include "services/energy/dnp3/dnp3.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -31,7 +31,7 @@ void test_crc16_dnp_published_check_value(void)
 {
     static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     TEST_ASSERT_EQUAL_HEX16(0xEA82u, protocore_dnp3_crc(CHECK, sizeof(CHECK)));
-    // init 0x0000 with a final XOR of 0xFFFF, so the empty message is 0xFFFF.
+    // init 0x0000 with a final XOR of 0xFFFF. Thus the empty message is 0xFFFF.
     TEST_ASSERT_EQUAL_HEX16(0xFFFFu, protocore_dnp3_crc(CHECK, 0));
 }
 
@@ -176,12 +176,12 @@ void test_parse_rejects_malformed_framing(void)
     TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(buf, n, &f, out, sizeof(out), &got));
 }
 
-// LEN is one octet and counts five overhead octets, so 250 user octets is the hard ceiling.
+// LEN is one octet and counts five overhead octets. Thus 250 user octets is the hard ceiling.
 void test_build_refuses_oversized_or_unbuffered_frames(void)
 {
     uint8_t data[DNP3_MAX_USER_DATA + 1];
     uint8_t buf[512];
-    memset(data, 0xA5, sizeof(data));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (uint8_t)(0xA5), .bytes = (sizeof(data)));
 
     TEST_ASSERT_TRUE(protocore_dnp3_build_frame(buf, sizeof(buf), 0u, 0u, 0u, data, DNP3_MAX_USER_DATA) > 0);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_frame(buf, sizeof(buf), 0u, 0u, 0u, data, DNP3_MAX_USER_DATA + 1));
@@ -200,7 +200,7 @@ void test_transport_header_bit_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x80u, protocore_dnp3_transport_header(EMBED_FALSE, EMBED_TRUE, 0u));
     TEST_ASSERT_EQUAL_HEX8(0x45u, protocore_dnp3_transport_header(EMBED_TRUE, EMBED_FALSE, 5u));
     TEST_ASSERT_EQUAL_HEX8(0x3Fu, protocore_dnp3_transport_header(EMBED_FALSE, EMBED_FALSE, 63u));
-    // The sequence is 6 bits wide, so a wider value cannot reach the FIR / FIN bits.
+    // The sequence is 6 bits wide. Thus a wider value cannot reach the FIR / FIN bits.
     TEST_ASSERT_EQUAL_HEX8(0x00u, protocore_dnp3_transport_header(EMBED_FALSE, EMBED_FALSE, 64u));
     TEST_ASSERT_EQUAL_HEX8(0x3Fu, protocore_dnp3_transport_header(EMBED_FALSE, EMBED_FALSE, 0xFFu));
 }
@@ -216,7 +216,7 @@ void test_transport_segment_build(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(APP, seg + 1, sizeof(APP));
 
     uint8_t big[DNP3_TR_MAX_APP + 1];
-    memset(big, 0x5A, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x5A), .bytes = (sizeof(big)));
     uint8_t out[DNP3_TR_MAX_APP + 2];
     TEST_ASSERT_EQUAL_UINT(
         1u + DNP3_TR_MAX_APP,
@@ -259,7 +259,7 @@ void test_transport_reassembles_a_multi_segment_fragment(void)
     TEST_ASSERT_EQUAL_UINT(1u, rx.len);
 }
 
-// The 6-bit sequence wraps at 64, so the segment after 63 carries 0 and is still in order.
+// The 6-bit sequence wraps at 64. Thus the segment after 63 carries 0 and is still in order.
 void test_transport_sequence_wraps_at_sixty_four(void)
 {
     Dnp3TransportRx rx;
@@ -276,7 +276,7 @@ void test_transport_sequence_wraps_at_sixty_four(void)
 }
 
 // A continuation with no fragment in progress, and one that skips a sequence number, are discarded
-// rather than spliced into whatever was already accumulated.
+// and not spliced into whatever was already accumulated.
 void test_transport_discards_out_of_sequence_segments(void)
 {
     Dnp3TransportRx rx;
@@ -295,7 +295,7 @@ void test_transport_discards_out_of_sequence_segments(void)
     TEST_ASSERT_FALSE(rx.active);
     TEST_ASSERT_FALSE(rx.done);
 
-    // A fresh FIR restarts the fragment from zero rather than appending to the abandoned one.
+    // A fresh FIR restarts the fragment from zero and not appending to the abandoned one.
     n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_TRUE, 9u, (const uint8_t *)"Z", 1);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_COMPLETE, protocore_dnp3_transport_feed(&rx, seg, n));
     TEST_ASSERT_EQUAL_UINT(1u, rx.len);
@@ -333,7 +333,7 @@ void test_application_control_bit_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x20u, protocore_dnp3_app_control(EMBED_FALSE, EMBED_FALSE, EMBED_TRUE, EMBED_FALSE, 0u));
     TEST_ASSERT_EQUAL_HEX8(0x10u, protocore_dnp3_app_control(EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, EMBED_TRUE, 0u));
     TEST_ASSERT_EQUAL_HEX8(0xC5u, protocore_dnp3_app_control(EMBED_TRUE, EMBED_TRUE, EMBED_FALSE, EMBED_FALSE, 5u));
-    // The sequence is 4 bits, so it cannot bleed into UNS.
+    // The sequence is 4 bits. Thus it cannot bleed into UNS.
     TEST_ASSERT_EQUAL_HEX8(0x0Fu,
                            protocore_dnp3_app_control(EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, 0xFFu));
 }

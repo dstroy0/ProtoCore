@@ -38,7 +38,7 @@ cp "$REPO/test/fixtures/ssh_test_host_key/ssh_test_host_key.h" "$STAGE/P4CryptoB
 cd "$STAGE/P4CryptoBench"
 
 echo ">> compiling for $FQBN"
-# --library: the bench's first library include is crypto/... (not a top-level header like protocore.h), so
+# --library: the bench's first library include is crypto/... (not a top-level header like protocore.h). Thus
 # arduino-cli's dependency finder never attaches the library on its own - force it onto the include path.
 arduino-cli compile --fqbn "$FQBN" --library "$LIB" --build-property "compiler.cpp.extra_flags=-I$REPO/test/performance_benching/common" --build-path "$STAGE/build" .
 

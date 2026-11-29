@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # test_tcp_conn: test_tcp_conn.c.
-# Writes its own main(), so it takes no generated Unity runner.
+# Writes its own main(). Thus it takes no generated Unity runner.
 
 protocore_add_suite(env/transport/test_tcp_conn
   OWN_MAIN

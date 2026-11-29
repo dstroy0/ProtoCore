@@ -8,8 +8,9 @@
 #include "services/net/snmp/snmp_crypto/snmp_crypto.h"
 #include "services/net/snmp/snmp_notify/snmp_notify.h"
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
-#include <stdio.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -18,7 +19,7 @@ static uint8_t snmp_crypto_work[16]; // the borrow an entry takes; SnmpCrypto ne
 static uint8_t snmp_ber_work[16]; // the borrow an entry takes; SnmpBer never reads it
 
 // USM key localization (RFC 3414 sec 2.6), reached through the crypto namespace. The hash borrows
-// the caller's scratch, so the work region is a member like everything else.
+// the caller's scratch. Thus the work region is a member like everything else.
 static embed_bool snmp_localize_key(uint8_t *work, const char *password, const uint8_t *engine_id, size_t engine_id_len,
                                     uint8_t *out)
 {
@@ -100,7 +101,7 @@ static embed_bool snmp_inform_v3(const char *dst_ip, uint16_t port, uint32_t req
 }
 
 // The BER codec, reached through its namespace. The cursor stays the caller's: several encodings
-// are open at once here, so each call names the one it acts on.
+// are open at once here. Thus each call names the one it acts on.
 static void ber_enc_init(BerEnc *e, uint8_t *buf, size_t cap)
 {
     SnmpBerV.enc = e;
@@ -358,11 +359,11 @@ void test_localize_key_empty_password()
     const uint8_t zero[SNMP_USM_KEY_LEN] = {0};
     uint8_t key[SNMP_USM_KEY_LEN];
 
-    memset(key, 0xAA, sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0xAA), .bytes = (sizeof(key)));
     snmp_localize_key(tw, "", engine, sizeof(engine), key);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, key, SNMP_USM_KEY_LEN);
 
-    memset(key, 0xBB, sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0xBB), .bytes = (sizeof(key)));
     snmp_localize_key(tw, NULL, engine, sizeof(engine), key);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, key, SNMP_USM_KEY_LEN);
 }
@@ -387,12 +388,12 @@ void test_aes_cfb_roundtrip_partial_block()
     const uint8_t key[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     const uint8_t iv[16] = {16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1};
     const char *msg = "SNMPv3 scopedPDU spanning more than one AES block plus a tail.";
-    size_t n = strlen(msg);
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX);
     uint8_t ct[128], pt[128];
     snmp_aes_cfb(key, iv, (const uint8_t *)msg, ct, n, EMBED_TRUE);
     snmp_aes_cfb(key, iv, ct, pt, n, EMBED_FALSE);
     TEST_ASSERT_EQUAL_MEMORY(msg, pt, n);
-    TEST_ASSERT_TRUE(memcmp(msg, ct, n) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (msg), .other = (ct), .bytes = (n))) != 0);
 }
 
 static uint8_t g_dec[1024];
@@ -464,7 +465,7 @@ static size_t build_get(uint8_t *out, size_t cap, embed_bool auth, embed_bool pr
         uint8_t iv[16];
         put_be32(iv, (uint32_t)boots);
         put_be32(iv + 4, (uint32_t)time);
-        memcpy(iv + 8, salt, 8);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (iv + 8), .src = (salt), .bytes = (8));
         snmp_aes_cfb(privkey, iv, scoped, cipher, se.len, EMBED_TRUE);
         data = cipher;
     }
@@ -480,7 +481,7 @@ static size_t build_get(uint8_t *out, size_t cap, embed_bool auth, embed_bool pr
     SnmpBerV.enc = &se2;
     SnmpBerV.tlv.ival = time;
     SnmpBer.put_integer(snmp_ber_work);
-    ber_put_octet_string(&se2, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)user, strlen(user));
+    ber_put_octet_string(&se2, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)user, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX));
     size_t auth_off = 0;
     if (auth)
     {
@@ -537,14 +538,14 @@ static size_t build_get(uint8_t *out, size_t cap, embed_bool auth, embed_bool pr
     {
         uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
         HmacSha256.mac(tw, authkey, SNMP_USM_KEY_LEN, out, e.len, mac);
-        memcpy(out + sec_value_pos + auth_off, mac, SNMP_V3_AUTH_PARAM_LEN);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + sec_value_pos + auth_off), .src = (mac), .bytes = (SNMP_V3_AUTH_PARAM_LEN));
     }
     return e.ok ? e.len : 0;
 }
 
 static embed_bool parse_v3(const uint8_t *buf, size_t len, const uint8_t *privkey, V3View *v)
 {
-    memset(v, 0, sizeof(*v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v), .val = (uint8_t)(0), .bytes = (sizeof(*v)));
     BerDec d;
     ber_dec_init(&d, buf, len);
     uint8_t tag;
@@ -596,7 +597,7 @@ static embed_bool parse_v3(const uint8_t *buf, size_t len, const uint8_t *privke
     {
         return EMBED_FALSE;
     }
-    memcpy(v->engine_id, sd.buf + sd.pos, eidl < sizeof(v->engine_id) ? eidl : sizeof(v->engine_id));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (v->engine_id), .src = (sd.buf + sd.pos), .bytes = (eidl < sizeof(v->engine_id) ? eidl : sizeof(v->engine_id)));
     v->engine_id_len = eidl;
     sd.pos += eidl;
     if (!ber_read_integer(&sd, &v->boots) || !ber_read_integer(&sd, &v->time))
@@ -634,7 +635,7 @@ static embed_bool parse_v3(const uint8_t *buf, size_t len, const uint8_t *privke
         uint8_t iv[16];
         put_be32(iv, (uint32_t)v->boots);
         put_be32(iv + 4, (uint32_t)v->time);
-        memcpy(iv + 8, privparm, 8);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (iv + 8), .src = (privparm), .bytes = (8));
         snmp_aes_cfb(privkey, iv, d.buf + d.pos, g_dec, ctl, EMBED_FALSE);
         scoped = g_dec;
         scoped_len = ctl;
@@ -696,7 +697,7 @@ static embed_bool parse_v3(const uint8_t *buf, size_t len, const uint8_t *privke
         if (v->val_tag == (uint8_t)SNMP_TAG_BER_OCTET_STRING)
         {
             size_t c = vl < sizeof(v->str) - 1 ? vl : sizeof(v->str) - 1;
-            memcpy(v->str, cd.buf + cd.pos, c);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (v->str), .src = (cd.buf + cd.pos), .bytes = (c));
             v->str[c] = '\0';
             v->str_len = vl;
         }
@@ -997,7 +998,7 @@ static size_t build_v3_raw_scoped(uint8_t *out, size_t cap, embed_bool auth, con
     SnmpBerV.enc = &se2;
     SnmpBerV.tlv.ival = time;
     SnmpBer.put_integer(snmp_ber_work);
-    ber_put_octet_string(&se2, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)user, strlen(user));
+    ber_put_octet_string(&se2, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)user, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX));
     size_t auth_off = 0;
     if (auth)
     {
@@ -1050,7 +1051,7 @@ static size_t build_v3_raw_scoped(uint8_t *out, size_t cap, embed_bool auth, con
     {
         uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
         HmacSha256.mac(tw, authkey, SNMP_USM_KEY_LEN, out, e.len, mac);
-        memcpy(out + sec_value_pos + auth_off, mac, SNMP_V3_AUTH_PARAM_LEN);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + sec_value_pos + auth_off), .src = (mac), .bytes = (SNMP_V3_AUTH_PARAM_LEN));
     }
     return e.len;
 }
@@ -1115,7 +1116,7 @@ void test_v3_field_tag_corruption(void)
     for (size_t i = 0; i < sizeof(muts) / sizeof(muts[0]); i++)
     {
         uint8_t bad[300];
-        memcpy(bad, req, full);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (req), .bytes = (full));
         bad[muts[i].off] = muts[i].val;
         TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(bad, full, resp, sizeof(resp)));
     }
@@ -1202,7 +1203,7 @@ void test_v3_notify_overflow_guards()
     uint32_t trap_oid[] = {1, 3, 6, 1, 4, 1, 49374, 0, 1};
     uint32_t vb_oid[] = {1, 3, 6, 1, 4, 1, 49374, 5, 0};
     static uint8_t big[1600];
-    memset(big, 0x41, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x41), .bytes = (sizeof(big)));
 
     SnmpVarbind vb;
     vb.oid = vb_oid;
@@ -1236,7 +1237,7 @@ static embed_bool big_getter(SnmpValue *out)
 
 void test_v3_response_scopedpdu_overflow()
 {
-    memset(g_big, 0x42, sizeof(g_big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_big), .val = (uint8_t)(0x42), .bytes = (sizeof(g_big)));
     static const uint32_t big_oid[] = {1, 3, 6, 1, 4, 1, 49374, 7, 0};
     TEST_ASSERT_TRUE(snmp_add_dynamic(big_oid, 9, (uint8_t)SNMP_TAG_BER_OCTET_STRING, big_getter));
 
@@ -1444,7 +1445,7 @@ void test_v3_same_length_wrong_engine_id()
     discover(&v);
     uint8_t wrong[SNMP_V3_ENGINEID_MAX];
     TEST_ASSERT_TRUE(v.engine_id_len <= sizeof(wrong));
-    memcpy(wrong, v.engine_id, v.engine_id_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (wrong), .src = (v.engine_id), .bytes = (v.engine_id_len));
     wrong[v.engine_id_len - 1] ^= 0xFF;
 
     uint8_t req[320], resp[512];
@@ -1499,7 +1500,7 @@ void test_v3_oversized_message_is_wrong_digest()
     snmp_localize_key(tw, "authpass12", v.engine_id, v.engine_id_len, authkey);
 
     static uint8_t scoped[SNMP_MSG_BUF_SIZE + 64];
-    memset(scoped, 0x00, sizeof(scoped));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (scoped), .val = (uint8_t)(0x00), .bytes = (sizeof(scoped)));
     scoped[0] = 0x30;
     static uint8_t req[SNMP_MSG_BUF_SIZE + 256];
     uint8_t resp[512];
@@ -1574,7 +1575,7 @@ void test_v3_init_length_guards_and_null_user()
     TEST_ASSERT_EQUAL_HEX8_ARRAY(before.engine_id, after.engine_id, before.engine_id_len);
 
     uint8_t toolong[SNMP_V3_ENGINEID_MAX + 1];
-    memset(toolong, 0xA5, sizeof(toolong));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (toolong), .val = (uint8_t)(0xA5), .bytes = (sizeof(toolong)));
     snmp_v3_init(toolong, sizeof(toolong));
     discover(&after);
     TEST_ASSERT_EQUAL_UINT(before.engine_id_len, after.engine_id_len);
@@ -1602,11 +1603,12 @@ void test_v3_trap_reports_transport_failure()
     TEST_ASSERT_FALSE(snmp_trap_v3(NULL, 162, trap_oid, 9, NULL, 0));
 
     protocore_net_host_udp_reset();
-    mock_udp_send_fail_after(0);
+    // The link is down, and the stack refuses the send.
+    host_peer_link_set(EMBED_FALSE);
     TEST_ASSERT_FALSE(snmp_trap_v3("192.168.1.1", 162, trap_oid, 9, NULL, 0));
     TEST_ASSERT_EQUAL_size_t(0, protocore_net_host_udp_count());
 
-    mock_udp_send_fail_after(-1);
+    host_peer_link_set(EMBED_TRUE);
     TEST_ASSERT_TRUE(snmp_trap_v3("192.168.1.1", 162, trap_oid, 9, NULL, 0));
     TEST_ASSERT_EQUAL_size_t(1, protocore_net_host_udp_count());
     TEST_ASSERT_EQUAL_UINT16(162, protocore_net_host_udp_at(0)->dst_port);

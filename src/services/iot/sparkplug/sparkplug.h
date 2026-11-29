@@ -211,7 +211,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Sparkplug, and reads the outcome off
  * the same handle.
  *
- * No slot member: the codec holds no rows, so no call names one.
+ * No slot member: the codec holds no rows. Thus no call names one.
  *
  * @var SparkplugVars::topic
  *                                   the topic namespace elements a topic build joins (sec 4.1)
@@ -280,8 +280,8 @@ typedef struct
     void (*const parse_metric)(const uint8_t *work);
 } SparkplugNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SparkplugV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SparkplugV, or a region of the borrow at a fixed offset.
 void protocore_sparkplug_build_topic(const uint8_t *work);
 void protocore_sparkplug_build_metric(const uint8_t *work);
 void protocore_sparkplug_build_payload(uint8_t *work);
@@ -289,10 +289,10 @@ void protocore_sparkplug_parse_payload(const uint8_t *work);
 void protocore_sparkplug_next_metric(const uint8_t *work);
 void protocore_sparkplug_parse_metric(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Sparkplug.build_topic(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Sparkplug.build_topic(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SparkplugNs Sparkplug __attribute__((unused)) = {
     .build_topic = protocore_sparkplug_build_topic,
     .build_metric = protocore_sparkplug_build_metric,
@@ -305,9 +305,9 @@ static const SparkplugNs Sparkplug __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_SPARKPLUG_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

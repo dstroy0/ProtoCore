@@ -17,20 +17,18 @@
  * ```
  *
  * **HttpRoute table**
- * Routes are stored in a fixed-size array of `HttpRoute` structs.  Both exact
- * and wildcard (suffix `*`) routes are supported. Exact routes always take
- * priority because the loop checks them in insertion order and returns on
+ * Routes are in a fixed-size array of `HttpRoute` structs. The table supports
+ * both exact and wildcard (suffix `*`) routes. Exact routes always take
+ * priority, because the loop checks them in insertion order, and returns on
  * the first match.
  *
- * **Connection teardown ownership**
- * All TCP I/O and teardown go through the transport connection API
- * (Tcp.conn->send / Tcp.conn->flush / Tcp.conn->begin_close / Tcp.conn->close /
- * Tcp.conn->abort_slot). This layer addresses a connection by slot index and owns
- * no part of its lifecycle: transport releases the slot before it emits the
- * FIN/RST, so a stack event that fires mid-teardown finds the slot already free
- * and does nothing. L7 chooses only the kind of close: Tcp.conn->close(slot) for a
- * graceful local close, Tcp.conn->abort_slot(slot) for a hard reset, and
- * Tcp.conn->begin_close(slot) for the drain-then-close dwell.
+ * **Connection close ownership** All TCP I/O and close steps go through the transport connection API. That is
+ * Tcp.conn->send / Tcp.conn->flush / Tcp.conn->begin_close / Tcp.conn->close / Tcp.conn->abort_slot. This layer
+ * addresses a connection by its index, and owns no part of its lifecycle. The transport releases the pool entry before
+ * it sends the FIN/RST. Thus a stack event that fires during the close finds the entry already free, and does nothing.
+ *
+ * L7 chooses only the kind of close. `Tcp.conn->close(slot)` is a graceful local close, and
+ * `Tcp.conn->abort_slot(slot)` is a hard reset. `Tcp.conn->begin_close(slot)` is the drain-then-close dwell.
  */
 
 #include "protocore.h"
@@ -41,14 +39,14 @@
 #include "network_drivers/presentation/presentation.h" // http_protocore_set_poll (install the instance-bound HTTP poll)
 #include "network_drivers/session/session.h"           // Protocols: the registry, owned by the session layer
 #include "network_drivers/tls/tls.h"
-#include "network_drivers/transport/tcp/common/common.h"     // TcpConn, conn_pool: the slots this drives
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool.init: the pool this brings up
+#include "network_drivers/transport/tcp/common/common.h"     // TcpConn and conn_pool: the connections of this server.
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool.init starts the pool.
 #include "network_drivers/transport/tcp/tcp.h"
-#include "numeros_scribo/numeros_scribo.h"   // the diag document is a frame spec, not a concatenation
-#include "proximus_operor/proximus_operor.h" // proxim.read: every move here is into our own buffer
-#include "server/clock/clock.h"              // protocore_millis(): the QUIC poll stamp and the request timeout
+#include "numeros_scribo/numeros_scribo.h"   // The diag document is a frame spec, with no concatenation.
+#include "proximus_operor/proximus_operor.h" // Each move here goes into our own buffer (proxim.read).
+#include "server/clock/clock.h"              // The QUIC poll stamp and the request timeout (protocore_millis()).
 #include "server/core/proto_handler/proto_handler.h"
-#include "server/core/worker/worker.h" // the diag document is borrowed, not a stack array
+#include "server/core/worker/worker.h" // The diag document is a borrow, and not a stack array.
 #include "server/core/worker/worker.h"
 #include "shared/hex/hex.h"
 #include "shared/mime/mime.h"
@@ -79,22 +77,22 @@ static uint8_t http_delivery_work[16]; // the borrow an entry takes; HttpDeliver
 #endif
 static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
-// No <string.h> and no <stdio.h>: every scan, compare, copy and search on this layer goes through
-// cellularum_laboro/cellularum_laboro.h, and nothing here formats. strnlen and the strcasecmp pair are POSIX rather
-// than ISO C, so they are absent under -std=c11 on a conforming libc.
+// No <string.h> and no <stdio.h>. Every scan, compare, copy and search on this layer goes through
+// cellularum_laboro/cellularum_laboro.h, and nothing here formats. The functions strnlen and the strcasecmp pair are
+// POSIX, and not ISO C. Thus they are absent under -std=c11 on a libc that conforms.
 
-// Outbound-transfer state is not held here. Each kind of transfer belongs to the TU that runs it:
-// the chunked-send state to server/response.cpp, the file-send state to
-// network_drivers/application/file_serving/file_serving.cpp. The poll below asks each owner whether it holds a slot
-// instead of reading its state.
+// The outbound-transfer state is not here. Each kind of transfer belongs to the TU that runs it. The chunked-send state
+// belongs to server/response.cpp. The file-send state belongs to
+// network_drivers/application/file_serving/file_serving.cpp. The poll below asks each owner if it holds a connection,
+// and does not read its state.
 
-// The server's own state, owned here (internal linkage): who answers a request that matched nothing,
-// where the access log goes, which ports were registered, and the HTTP/3 credentials held until
-// begin() binds them. Nothing outside this file reads any of it.
+// The own state of the server, owned here (internal linkage). It has the handler for a request that matched nothing,
+// and the destination of the access log. It also has the registered ports, and the HTTP/3 credentials until begin()
+// binds them. Nothing outside this file reads it.
 //
-// The three listener arrays are registration intent, not a second copy of listener_pool[]. A port is
-// named by listen() before pool_init() has run, so it cannot be bound where it will live yet; begin()
-// is what turns each entry into a listener_pool[] binding, and from then on transport owns it.
+// The three listener arrays are the registration intent, and not a second copy of listener_pool[]. listen() names a
+// port before pool_init() runs. Thus the code cannot bind it at its final place yet. The call begin() turns each entry
+// into a listener_pool[] binding, and after that the transport owns it.
 typedef struct
 {
     RequestLogCb log_cb; ///< Per-request access-log hook; may be null.
@@ -118,33 +116,31 @@ static ServerCtx s_inst;
 
 void protocore_server_reset(void)
 {
-    // The server's state is spread across the files that own it, which is the point - but "start
-    // over" is one concern. So it is one call rather than a checklist each caller has to keep in
-    // agreement. The blank template lives in rodata, so the reset is a plain copy and never
-    // materializes a sizeof(ServerCtx) temporary on the caller's stack.
+    // The state of the server is in the files that own it, by design. But "start over" is one concern. Thus it is one
+    // call, and not a checklist that each caller must keep in agreement. The blank template is in rodata. Thus the
+    // reset is a plain copy, and never makes a sizeof(ServerCtx) temporary on the stack of the caller.
     static const ServerCtx blank = {0};
     s_inst = blank;
     HttpRoutes.reset(protocore_http_route_span());
     Http.reset(
-        protocore_http_span()); // the not-found handler, which answers instead of the built-in 404 while it is set
+        protocore_http_span()); // the not-found handler; while it is not null, it answers in place of the built-in 404
 #if PROTOCORE_ENABLE_AUTH
-    // A credential id names a row by index and a route holds that id, so the two tables empty
-    // together: routes left behind rows the table has no way to reach, and the table is bounded.
+    // A credential id names a row by index, and a route holds that id. Thus the two tables empty together. Routes that
+    // stay point to rows that the table cannot get to, and the table has a bound.
     Auth.reset(protocore_http_auth_span());
 #endif
     Mnt.reset(mnt_work); // the same, for the mount id a static or DAV route holds
 #if PROTOCORE_ENABLE_WEBSOCKET
-    // And again for the ws / sse handler sets: a route holds the id route_add returned, so the
-    // tables empty with the routes. Left behind, each re-registration appends a set no route can
-    // reach, and both tables are bounded - they fill, route_add starts refusing, and an upgrade
-    // then records no handlers at all.
+    // And the same for the ws / sse handler sets: a route holds the id that route_add returned. Thus the tables empty
+    // with the routes. If they stay, each new registration appends a set that no route can get to. Both tables have a
+    // bound. They fill, route_add starts to refuse, and an upgrade then records no handlers.
     Ws.route_reset(protocore_ws_span());
 #endif
 #if PROTOCORE_ENABLE_SSE
     Sse.route_reset(protocore_sse_span());
 #endif
-    // The tasks the pipeline runs on. While they are up handle() hands the work to them and does
-    // nothing itself, so a reset that leaves them running leaves the server serving.
+    // The tasks that the pipeline runs on. While they run, handle() gives the work to them, and does nothing itself.
+    // Thus a reset that does not stop them leaves the server in service.
     SessionV.workers->stop(protocore_worker_span());
     protocore_resp_reset();
     protocore_middleware_reset();
@@ -161,9 +157,8 @@ void on_request_log(RequestLogCb cb)
 // has not run yet at the call sites).
 void note_response(uint8_t slot_id, int code, int body_len)
 {
-    // Deposited, not tallied here. The loop knows the status at the instant it goes out, and
-    // signaling is where a reader finds it; counting it here as well would be a second tally beside
-    // the one every reader already consults.
+    // Deposited, and not counted here. The loop knows the status at the instant that it goes out, and a reader finds it
+    // in the `signaling` module. A count here is a second count, beside the one that every reader already uses.
     SignalV.put.code = code;
     Signal.put_response(protocore_signaling_span());
     if (s_inst.log_cb)
@@ -183,15 +178,15 @@ int32_t listen(uint16_t port, ProtoConn proto)
     s_inst.listen_protos[s_inst.listener_count] = proto;
     s_inst.listen_tls[s_inst.listener_count] = EMBED_FALSE;
     s_inst.listener_count++;
-    // Return the listener id (its index), not PROTOCORE_OK: begin() binds listener_pool[i] from
-    // s_inst.listen_ports[i] and the accept path stamps that same index onto the slot, so this id is what
-    // protocore_relay_publish() / protocore_ssh_forward_begin() must match against. (Errors are negative.)
+    // Return the listener id (its index), and not PROTOCORE_OK. The call begin() binds listener_pool[i] from
+    // s_inst.listen_ports[i], and the accept path stamps that same index onto the connection. Thus
+    // protocore_relay_publish() / protocore_ssh_forward_begin() must match against this id. Errors are negative.
     return (int32_t)(s_inst.listener_count - 1);
 }
 
 #if PROTOCORE_HAS_SCHEDULER
-// The worker task's per-tick entry (registered with protocore_workers_start below); ESP32-only, so it is
-// compiled only where it is used - on host the pipeline runs inline via handle().
+// The per-tick entry of the worker task (registered with protocore_workers_start below), on ESP32 only. Thus the build
+// compiles it only where it has a caller. On the host, the pipeline runs inline through handle().
 static void protocore_pump_trampoline(int worker_id)
 {
     service_once(worker_id);
@@ -202,10 +197,10 @@ static void protocore_pump_trampoline(int worker_id)
 
 #endif // PROTOCORE_ENABLE_HTTP3
 
-// Installed by begin() as the HTTP ProtoHandler's on_poll, so the worker loop pumps HTTP through
-// the same uniform seam as every other protocol. The ProtoHandler seam takes a plain slot, which is
-// all http_poll_slot() needs: the route table and the slot pools are single global owners, so there
-// is no per-server context to thread through.
+// Installed by begin() as the on_poll of the HTTP ProtoHandler. Thus the worker loop pumps HTTP through the same seam
+// as every other protocol. The ProtoHandler seam takes a plain connection index, and http_poll_slot() needs only that.
+// The route table and the connection pools are single global owners. Thus there is no per-server context to pass
+// through.
 static void protocore_http_on_poll(uint8_t slot)
 {
     HttpV.slot = slot;
@@ -222,14 +217,14 @@ int32_t proto_begin(const WebServerConfig *cfg)
     {
         return (int32_t)PROTOCORE_ERR_NO_LISTENERS;
     }
-    // The connection's idle deadline is its lifetime, which this layer owns. The pool is told the
-    // number rather than handed the config to read it out of.
+    // The idle deadline of the connection is its lifetime, and this layer owns it. The pool gets the number, and not
+    // the config to read it from.
     SessionV.conn_timeout_ms = (cfg != NULL) ? cfg->conn_timeout_ms : CONN_TIMEOUT_MS;
     ConnPoolV.life.conn_timeout_ms = SessionV.conn_timeout_ms;
     ConnPool.init(protocore_conn_pool_span());
 #if PROTOCORE_ENABLE_AUTH
-    // Fresh server keying secret per begin(). The secret it writes lives in the auth module's own
-    // borrow, and the hash that derives it runs out of the region beside it, so one span serves both.
+    // A new server key secret on each begin(). The secret is in the own borrow of the auth module, and the hash that
+    // derives it runs in the region beside it. Thus one span serves both.
     Auth.rekey(protocore_http_auth_span());
 #endif
 #if PROTOCORE_ENABLE_CSRF
@@ -262,6 +257,9 @@ int32_t proto_begin(const WebServerConfig *cfg)
         TcpListenerV.bind.port = s_inst.listen_ports[i];
         TcpListenerV.bind.proto = s_inst.listen_protos[i];
         TcpListenerV.bind.tls = s_inst.listen_tls[i];
+        // An SSH session is quiet while its user reads, and RFC 4254 sets no idle limit. Thus an SSH port takes
+        // PROTOCORE_SSH_IDLE_MS, and each other port takes the idle limit of the pool.
+        TcpListenerV.bind.idle_ms = (s_inst.listen_protos[i] == PROTO_SSH) ? PROTOCORE_SSH_IDLE_MS : 0u;
         TcpListener.add(protocore_tcp_listener_span());
         if (TcpListenerV.i32 < 0)
         {
@@ -289,8 +287,8 @@ int32_t proto_begin(const WebServerConfig *cfg)
     }
 #endif
 #if PROTOCORE_HAS_SCHEDULER
-    // Routes/listeners are now fixed; start the worker task(s) that drive the
-    // pipeline off the user's loop(). On host the pipeline runs inline via handle().
+    // Routes and listeners do not change after this point. Start the worker task(s) that drive the pipeline off the
+    // loop() of the user. On the host, the pipeline runs inline through handle().
     WorkersV.pump = protocore_pump_trampoline;
     SessionV.workers->start(protocore_worker_span());
 #endif
@@ -373,7 +371,7 @@ int32_t restart(const WebServerConfig *cfg)
 void stop(void)
 {
 #if PROTOCORE_HAS_SCHEDULER
-    // Stop the worker task(s) before tearing down the slots they service.
+    // Stop the worker task(s) before the close of the connections that they service.
     SessionV.workers->stop(protocore_worker_span());
 #endif
     TcpListener.stop_all(protocore_tcp_listener_span());
@@ -394,31 +392,30 @@ void stop(void)
 /**
  * @brief Fill the fields every route kind shares, whatever its type.
  *
- * The path is stored null-terminated and truncated to MAX_PATH_LEN. Its shape decides two match
- * modes on the spot, so the dispatcher never re-inspects the string: a trailing `*` is a prefix
- * match, and a `/:` anywhere marks a path-parameter route. Regex and the interface filter are set
- * to their inactive defaults for the caller to override.
+ * The code stores the path null-terminated, and truncates it to MAX_PATH_LEN. Its shape decides two match modes at
+ * once. Thus the dispatcher never reads the string again. A `*` at the end is a prefix match, and a `/:` at each
+ * position marks a path-parameter route. Regex and the interface filter get their inactive defaults, for the caller to
+ * override.
  *
  * @param r    HttpRoute to initialize.
  * @param path URL path to match, e.g. a trailing-star prefix or a `:name` segment.
  */
 void fill_route_base(HttpRoute *r, const char *path)
 {
-    // The copy terminates the destination itself and hands back what it wrote, so the length the
-    // two shape tests need comes out of the move rather than from a second walk over those bytes.
+    // The copy terminates the destination itself and hands back what it wrote. Thus the length the
+    // two shape tests need comes out of the move and not from a second walk over those bytes.
     size_t len = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = r->path, .src = path, .cap = MAX_PATH_LEN);
     r->is_active = EMBED_TRUE;
     r->is_wildcard = (len > 0 && r->path[len - 1] == '*');
-    // Whether, not where: the sieve sweeps the whole field for a fixed cost rather than stopping at
-    // the first `/`, which a route path is full of.
+    // If, and not where. The sieve sweeps the whole field for a fixed cost. It does not stop at the first `/`, because
+    // a route path has many of them.
     r->is_param = EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN,
                              .other = "/:", .other_cap = sizeof("/:"), .ci = EMBED_FALSE);
     r->is_regex = EMBED_FALSE;
     r->iface_filter = PROTOCORE_IF_ANY;
 #if PROTOCORE_ENABLE_AUTH
-    // Stated, not inherited from the zeroed slot: zero is a valid credential id, so a route that
-    // registers no credentials has to say so, or the first set anyone registers would guard every
-    // route in the table.
+    // Stated, and not taken from the zeroed entry, because zero is a valid credential id. Thus a route with no
+    // credentials must state that. If not, the first set that a caller registers guards every route in the table.
     r->auth_id = PROTOCORE_AUTH_NONE;
 #endif
 #if PROTOCORE_ENABLE_WEBSOCKET
@@ -622,11 +619,11 @@ void ws_dispatch_close(const WsConn *ws)
 /**
  * @brief Main application tick - tick the session layer then dispatch completed requests.
  *
- * Call this repeatedly from loop(). Each call runs one service_once() pass: a Session.tick()
- * (timeout sweeps + event-queue drain), then a poll of every slot this worker owns, which is
- * where a completed request is dispatched and a parse failure is answered.
+ * Call this repeatedly from loop(). Each call runs one service_once() pass. That is a Session.tick() (timeout sweeps +
+ * event-queue drain), then a poll of every connection that this worker owns. The poll dispatches a completed request,
+ * and answers a parse failure.
  *
- * On ESP32 the worker task drives that pass on its own core, so this returns immediately and
+ * On ESP32 the worker task drives that pass on its own core. Thus this returns immediately and
  * loop() is free.
  */
 void handle(void)
@@ -643,15 +640,14 @@ void handle(void)
 
 void service_once(int worker_id)
 {
-    // The iteration's stamp. One read of the source per pass, before anything reads the time, so
+    // The iteration's stamp. One read of the source per pass, before anything reads the time. Thus
     // every step of the pass measures against the same instant. A caller that needs the live value
     // - a latency measurement, an elapsed time - calls Clock.millis() again and reads the delta.
     Clock.millis(Clock.internal);
 
-    // Install HTTP's poll so the dispatch loop below pumps it through the uniform
-    // ProtoHandler.on_poll seam (see http_poll_slot). Done here rather than only in begin() so a
-    // caller that drives service_once() directly still gets it. One pointer store; negligible at
-    // poll cadence.
+    // Install the poll of HTTP. Thus the dispatch loop below pumps it through the ProtoHandler.on_poll seam (see
+    // http_poll_slot). This occurs here, and not only in begin(). Thus a caller that drives service_once() directly
+    // still gets it. One pointer store, a negligible cost at the poll rate.
     HttpConnV.poll = protocore_http_on_poll;
     HttpConn.set_poll(protocore_http_conn_span());
 
@@ -660,7 +656,7 @@ void service_once(int worker_id)
 
 #if PROTOCORE_ENABLE_HTTP3
     // Drive the QUIC/HTTP-3 server: ingest queued datagrams, run the engines (which dispatch requests
-    // through the route table), flush replies. One worker owns it, so requests stay single-threaded.
+    // through the route table), flush replies. One worker owns it. Thus requests stay single-threaded.
     if (worker_id == 0)
     {
         QuicServer.now_ms = Clock.ms;
@@ -670,22 +666,21 @@ void service_once(int worker_id)
 
     for (uint8_t i = 0; i < MAX_CONNS; i++)
     {
-        // This worker services only the slots it owns (all of them at N=1).
+        // This worker services only the connections that it owns (all of them at N=1).
         if (conn_pool[i].owner != worker_id)
         {
             continue;
         }
 
-        // Ack-on-consume: reopen the TCP receive window by whatever any consumer
-        // (HTTP/WS/TLS/service) drained from this slot's ring on the previous pass.
-        // Transport owns the window math; we just nudge it once per slot per loop.
+        // Ack-on-consume: open the TCP receive window again. The amount is the bytes that each consumer
+        // (HTTP/WS/TLS/service) drained from the ring of this connection on the previous pass. The transport owns the
+        // window math. We only push it one time per connection per loop.
         ConnPoolV.slot = i;
         ConnPool.ack_consumed(protocore_conn_pool_span());
 
-        // Every protocol - HTTP included - is pumped through the one uniform ProtoHandler.on_poll
-        // seam, so there is no per-protocol branch here. HTTP reaches it via http_protocore_set_poll()
-        // -> http_poll_slot(); the singleton pollers (SSH etc.) gate on CONN_ACTIVE
-        // inside their own on_poll.
+        // Every protocol, also HTTP, goes through the single ProtoHandler.on_poll seam. Thus there is no per-protocol
+        // branch here. HTTP gets to it through http_protocore_set_poll() -> http_poll_slot(). The singleton pollers
+        // (SSH etc.) gate on CONN_ACTIVE inside their own on_poll.
         ProtocolsV.proto = conn_pool[i].proto;
         Protocols.get(protocore_session_span());
         const ProtoHandler *ph = ProtocolsV.handler;
@@ -706,8 +701,8 @@ embed_bool defer(uint8_t slot, protocore_deferred_fn fn, void *arg)
     {
         return EMBED_FALSE;
     }
-    // HttpRoute to the worker that owns the slot so the callback runs single-threaded
-    // alongside that slot's own processing.
+    // HttpRoute to the worker that owns the connection. Thus the callback runs single-threaded, beside the own work of
+    // that connection.
     WorkersV.worker_id = conn_pool[slot].owner;
     WorkersV.defer_args.fn = fn;
     WorkersV.defer_args.arg = arg;
@@ -721,13 +716,13 @@ embed_bool defer(uint8_t slot, protocore_deferred_fn fn, void *arg)
 
 #if PROTOCORE_ENABLE_DIAG
 
-// The build-info document. Every value is a compile-time constant, so nothing is discovered at
-// runtime: each flag selects one of two literals and each sizing constant renders as a decimal.
-// A frame spec like every other here, so the conversions come from the shared engine.
+// The build-info document. Every value is a compile-time constant. Thus the code finds nothing at runtime. Each flag
+// selects one of two literals, and each size constant renders as a decimal. A frame spec, as every other one here. Thus
+// the conversions come from the shared engine.
 
 EMBED_BEGIN_DECLS
 
-// A flag indexes this; !!flag is 0 or 1, so the selection is a load rather than a branch.
+// A flag indexes this, and !!flag is 0 or 1. Thus the selection is a load, with no branch.
 static const char *const PROTOCORE_DIAG_BOOL[2] = {"false", "true"};
 
 static const mmgr_field DIAG_DOC[] = {
@@ -901,7 +896,7 @@ void diag(uint8_t slot_id)
         send_text(slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN, ""); // fail closed: no partial document reaches the wire
         return;
     }
-    send_text(slot_id, 200, PROTOCORE_MIME_JSON, doc); // reads doc, so it runs before the release
+    send_text(slot_id, 200, PROTOCORE_MIME_JSON, doc); // reads doc. Thus it runs before the release
     protocore_plain_guard()->persistent_buf_release(doc, protocore_plain_owner());
 }
 EMBED_END_DECLS

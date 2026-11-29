@@ -7,10 +7,12 @@
 //
 // server/web/spa_router routes for that:
 //
+// ```
 //   /api/...        -> PASSTHROUGH   the handlers, always - including in fallback mode
 //   /app.js         -> SERVE_FILE    a real asset (a missing one is a real 404, not a rewrite)
 //   /dashboard      -> SERVE_SHELL   a client route, when the SPA can actually serve it
 //   /dashboard      -> SERVE_FALLBACK  ... when it cannot
+// ```
 //
 // The fallback page is assembled from fragments with predicates and streamed in fixed-size chunks,
 // so only the panels that currently apply are emitted and the page never has to fit in RAM at once.
@@ -25,6 +27,9 @@
 // Build flags (whole build): PROTOCORE_ENABLE_SPA_ROUTER=1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/web/spa_router/spa_router.h"
 #include "shared/mime/mime.h"
@@ -81,7 +86,7 @@ static void send_fallback(uint8_t slot_id)
     SpaRouterV.ui_stream_begin_args.count = HMI_FRAGMENT_COUNT;
     SpaRouterV.ui_stream_begin_args.ctx = &g_hmi;
     SpaRouter.ui_stream_begin(spa_router_work);
-    // A deliberately small chunk: the cursor resumes mid-fragment, so this produces the same bytes
+    // A deliberately small chunk: the cursor resumes mid-fragment. Thus this produces the same bytes
     // any larger buffer would.
     for (;;)
     {
@@ -104,13 +109,13 @@ static void send_fallback(uint8_t slot_id)
     send_text(slot_id, 200, PROTOCORE_MIME_TEXT_HTML, page);
 }
 
-// Would this client actually run the SPA? There is no reliable header for it, so this is the app's
+// Would this client actually run the SPA? There is no reliable header for it. Thus this is the app's
 // call - here an explicit ?nojs=1 for testing. A real build might also weigh the Accept header.
 static bool client_will_script(HttpReq *req)
 {
     for (uint8_t i = 0; i < req->query_count; i++)
     {
-        if (strcmp(req->query_params[i].key, "nojs") == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (req->query_params[i].key), .cap = MMGR_CARCER_MAX, .other = ("nojs"), .ci = EMBED_FALSE)) == 0)
         {
             return false;
         }
@@ -155,8 +160,7 @@ static void state_handler(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
     char json[128];
-    snprintf(json, sizeof(json), "{\"alarm\":%s,\"degraded\":%s,\"shell\":%s}", g_hmi.alarm ? "true" : "false",
-             g_hmi.degraded ? "true" : "false", g_hmi.shell_present ? "true" : "false");
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"alarm\":") - 1u), "{\"alarm\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"degraded\":") - 1u), ",\"degraded\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"shell\":") - 1u), ",\"shell\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(g_hmi.alarm ? "true" : "false")), MMGR_VSTR((const char *)(g_hmi.degraded ? "true" : "false")), MMGR_VSTR((const char *)(g_hmi.shell_present ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(json), .cap = (size_t)(sizeof(json)), .spec = spec, .vals = values, .nvals = 3u); }());
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, json);
 }
 

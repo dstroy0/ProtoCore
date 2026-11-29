@@ -8,15 +8,19 @@
 //   - protocore_n2k_build_single           : build a single-frame (<=8 octet) message (thin J1939 wrap)
 //   - protocore_n2k_fastpacket_build_frame : build one Fast Packet CAN frame (control octet + data)
 //   - protocore_n2k_fastpacket_feed        : full Fast Packet reassembly of a multi-frame message
-// This is a pure protocol codec (like services/modbus), so every call exercises the real
+// This is a pure protocol codec (like services/modbus). Thus every call exercises the real
 // production path. The physical CAN layer is deliberately out of scope: the ESP32 TWAI/MCP2515
 // transceiver that would carry these CanFrames onto an NMEA 2000 backbone is never touched here
 // (this rig has no transceiver attached), only the deterministic build/reassemble codec is timed.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/services/nmea2000 -p COM7 flash monitor
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/timing_position/nmea2000/nmea2000.h"
 

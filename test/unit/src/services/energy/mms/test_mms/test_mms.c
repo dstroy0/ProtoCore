@@ -3,19 +3,19 @@
 //
 // Host tests for the IEC 61850 MMS PDU codec (services/energy/mms/mms.h).
 //
-// ISO 9506 is not obtainable, so the MMS tag assignments and the Read PDU nesting are taken from the
-// module's own documented structure rather than from the standard, and this header says so. The
+// ISO 9506 is not obtainable. Thus the MMS tag assignments and the Read PDU nesting are taken from the
+// module's own documented structure and not from the standard, and this header says so. The
 // encoding underneath is BER, and every length and every INTEGER asserted below is derived from
 // ITU-T X.690: sec 8.1.3.4 short-form definite length, sec 8.1.3.5 long form for 128 octets and up,
 // sec 8.3.2 minimal two's-complement INTEGER contents.
 //
 // test_read_request_ber_nesting is the load-bearing case. Each of the seven nested lengths is one
-// more than the length inside it plus that element's own tag and length octets, so a single wrong
+// more than the length inside it plus that element's own tag and length octets. Thus a single wrong
 // length octet anywhere makes the server read the wrong number of octets for every enclosing
-// element. It asserts the whole PDU rather than sampling it.
+// element. It asserts the whole PDU and not sampling it.
 
 #include "services/energy/mms/mms.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -27,6 +27,8 @@ void tearDown(void)
 }
 
 // A Read request for the one-character item "A", invokeID 1. Working outward:
+//
+// ```
 //   1A 01 41                         objectName VisibleString "A"          -> 3
 //   A0 03 <3>                        objectName [0]                        -> 5
 //   30 05 <5>                        SEQUENCE, one VariableSpecification   -> 7
@@ -35,6 +37,7 @@ void tearDown(void)
 //   A4 0B <11>                       confirmedServiceRequest read [4]      -> 13
 //   02 01 01                         invokeID INTEGER 1                    -> 3
 //   A0 10 <3 + 13>                   confirmed-RequestPDU [0]              -> 18
+// ```
 void test_read_request_ber_nesting(void)
 {
     static const uint8_t WANT[18] = {
@@ -54,10 +57,13 @@ void test_read_request_ber_nesting(void)
 }
 
 // A Read response carrying one pre-encoded Data value, invokeID 1:
+//
+// ```
 //   A1 03 85 01 01                   listOfAccessResult wrapping the value -> 5
 //   A4 05 <5>                        confirmedServiceResponse read [4]     -> 7
 //   02 01 01                         invokeID                              -> 3
 //   A1 0A <3 + 7>                    confirmed-ResponsePDU [1]             -> 12
+// ```
 void test_read_response_ber_nesting(void)
 {
     static const uint8_t DATA[3] = {0x85, 0x01, 0x01};
@@ -78,7 +84,7 @@ void test_read_response_ber_nesting(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, out[8]);
 }
 
-// X.690 sec 8.3.2: an INTEGER takes the fewest octets that keep its sign, so a value whose top octet
+// X.690 sec 8.3.2: an INTEGER takes the fewest octets that keep its sign. Thus a value whose top octet
 // has bit 8 set gets a leading 0x00 to stay positive.
 void test_invoke_id_integer_is_minimal_and_positive(void)
 {
@@ -122,7 +128,7 @@ void test_long_form_length_boundary(void)
 {
     char name[129];
     uint8_t out[256];
-    memset(name, 'x', 128);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (name), .val = (uint8_t)('x'), .bytes = (128));
     name[128] = '\0';
 
     size_t n = protocore_mms_read_request(1u, name, out, sizeof(out));
@@ -140,9 +146,9 @@ void test_long_form_length_boundary(void)
     TEST_ASSERT_EQUAL_HEX8(MMS_SERVICE_READ, p.service_tag);
     TEST_ASSERT_EQUAL_UINT(143u, p.service_len);
 
-    // One character more than the module's item-name ceiling is refused rather than truncated.
+    // One character more than the module's item-name ceiling is refused and not truncated.
     char over[130];
-    memset(over, 'x', 129);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (over), .val = (uint8_t)('x'), .bytes = (129));
     over[129] = '\0';
     TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, over, out, sizeof(out)));
 }
@@ -173,7 +179,7 @@ void test_parse_reports_the_pdu_header_and_borrows_the_service_body(void)
 }
 
 // A PDU carrying only an invokeID has no confirmedService at all, which reads as tag 0 and an empty
-// body rather than as whatever octets follow the PDU.
+// body and not as whatever octets follow the PDU.
 void test_parse_of_a_pdu_with_no_service_element(void)
 {
     static const uint8_t BARE[5] = {0xA0, 0x03, 0x02, 0x01, 0x2A};
@@ -193,7 +199,7 @@ void test_parse_of_a_pdu_with_no_service_element(void)
 }
 
 // A PDU that is not a confirmed one, whose lengths overrun the buffer, or whose first inner element
-// is not the invokeID, is refused rather than read past.
+// is not the invokeID, is refused and not read past.
 void test_parse_rejects_malformed_pdus(void)
 {
     MmsPdu p;

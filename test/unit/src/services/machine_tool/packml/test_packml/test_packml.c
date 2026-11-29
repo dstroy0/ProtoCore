@@ -3,27 +3,29 @@
 //
 // Host tests for the PackML / OMAC state model (services/machine_tool/packml/packml.h).
 //
-// The state model is ISA-TR88.00.02; the numbers it assigns are published verbatim by OPC 30050
-// (OPC UA for PackML), whose PackMLMachineStateMachineType gives Clearing 1, Stopped 2, Stopping 7
-// and PackMLExecuteStateMachineType gives Starting 3, Idle 4, Suspended 5, Execute 6, Holding 10,
-// Held 11, Unholding 12, Suspending 13, Unsuspending 14, Resetting 15, Completing 16, Complete 17,
-// with the flow Resetting -> Idle -> Starting -> Execute -> Completing -> Complete and the
-// Execute <-> Holding <-> Held / Execute <-> Suspending <-> Suspended branches. The PackTags
-// Command.CntrlCmd numbering (Reset 1, Start 2, Stop 3, Hold 4, Unhold 5, Suspend 6, Unsuspend 7,
-// Abort 8, Clear 9) is the one published in the PackML PLC libraries (Siemens LPMLV30, Beckhoff
-// Tc3_PackML_V2 E_PMLCommand).
+// The state model is ISA-TR88.00.02. OPC 30050 (OPC UA for PackML) publishes its numbers verbatim:
 //
-// test_statecurrent_values_are_the_published_numbers is the load-bearing case: StateCurrent goes on
-// the wire to a line controller, so a state whose number is off by one is not a local naming
-// mistake, it is a machine reporting a different state than the one it is in.
+// - PackMLMachineStateMachineType: `Clearing 1, Stopped 2, Stopping 7`.
+// - PackMLExecuteStateMachineType: `Starting 3, Idle 4, Suspended 5, Execute 6, Holding 10, Held 11`,
+//   `Unholding 12, Suspending 13, Unsuspending 14, Resetting 15, Completing 16, Complete 17`.
+// - The flow: `Resetting -> Idle -> Starting -> Execute -> Completing -> Complete`.
+// - The branches: `Execute <-> Holding <-> Held` and `Execute <-> Suspending <-> Suspended`.
+// - Command.CntrlCmd (PackTags): `Reset 1, Start 2, Stop 3, Hold 4, Unhold 5, Suspend 6`,
+//   `Unsuspend 7, Abort 8, Clear 9`.
+//
+// The PackML PLC libraries (Siemens LPMLV30, Beckhoff Tc3_PackML_V2 E_PMLCommand) publish the
+// Command.CntrlCmd numbers.
+//
+// The main case is test_statecurrent_values_are_the_published_numbers. StateCurrent goes on the wire to a line
+// controller. Thus a state number that is off by one is not a local name mistake. The machine then reports a state that
+// is not its state.
 
 #include "server/clock/clock.h"
 #include "services/machine_tool/packml/packml.h"
-#include <string.h>
 
 #include <unity.h>
 
-// A clock the test moves by hand, so the PackTags timers are arithmetic and not wall time.
+// A clock the test moves by hand. Thus the PackTags timers are arithmetic and not wall time.
 static uint32_t s_now;
 
 static uint32_t test_clock(void)
@@ -32,7 +34,7 @@ static uint32_t test_clock(void)
 }
 
 // Move the clock and poll it. Clock.ms is what the module reads, and it only moves when
-// Clock.millis() takes the source's value, so setting s_now alone changes nothing.
+// Clock.millis() takes the source's value. Thus setting s_now alone changes nothing.
 static void at_ms(uint32_t t)
 {
     s_now = t;
@@ -95,8 +97,8 @@ void test_control_command_numbers(void)
     TEST_ASSERT_EQUAL_INT(3, PACK_ML_MODE_MANUAL);
 }
 
-// The production path: Stopped -Reset-> Resetting -SC-> Idle -Start-> Starting -SC-> Execute,
-// then the run ends Execute -> Completing -SC-> Complete, and Reset starts the cycle again.
+// The production path: Stopped -Reset-> `Resetting` -SC-> Idle -Start-> `Starting` -SC-> Execute. Then the run ends:
+// Execute -> `Completing` -SC-> Complete. Reset starts the cycle again.
 void test_production_path(void)
 {
     PackMlState s = PACK_ML_STATE_STOPPED;
@@ -120,7 +122,7 @@ void test_production_path(void)
     TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_HELD, protocore_packml_execute_complete(PACK_ML_STATE_HELD));
 }
 
-// Execute <-> Holding <-> Held: Hold leaves production, Unhold returns to it.
+// Execute <-> `Holding` <-> `Held`: Hold leaves production, and Unhold returns to it.
 void test_hold_branch_returns_to_execute(void)
 {
     PackMlState s = protocore_packml_command(PACK_ML_STATE_EXECUTE, PACK_ML_COMMAND_HOLD);
@@ -132,7 +134,7 @@ void test_hold_branch_returns_to_execute(void)
     TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_EXECUTE, protocore_packml_state_complete(s));
 }
 
-// Execute <-> Suspending <-> Suspended: the same shape, driven by an external condition.
+// Execute <-> `Suspending` <-> Suspended: the same shape, but an external condition drives it.
 void test_suspend_branch_returns_to_execute(void)
 {
     PackMlState s = protocore_packml_command(PACK_ML_STATE_EXECUTE, PACK_ML_COMMAND_SUSPEND);
@@ -160,7 +162,7 @@ void test_abort_is_legal_everywhere_but_the_abort_branch(void)
             TEST_ASSERT_EQUAL_INT_MESSAGE(PACK_ML_STATE_ABORTING, got, protocore_packml_state_name(s));
         }
     }
-    // Aborting -SC-> Aborted, and only Clear leaves it: Clearing -SC-> Stopped
+    // `Aborting` -SC-> Aborted, and only Clear leaves it: `Clearing` -SC-> Stopped.
     TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_ABORTED, protocore_packml_state_complete(PACK_ML_STATE_ABORTING));
     TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_CLEARING,
                           protocore_packml_command(PACK_ML_STATE_ABORTED, PACK_ML_COMMAND_CLEAR));
@@ -215,7 +217,7 @@ void test_illegal_commands_leave_the_state_unchanged(void)
     // the null command never moves anything
     TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_EXECUTE,
                           protocore_packml_command(PACK_ML_STATE_EXECUTE, PACK_ML_COMMAND_PROTOCORE_NONE));
-    // Start out of Held is not a transition; Unhold is
+    // Start out of `Held` is not a transition; Unhold is.
     TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_HELD, protocore_packml_command(PACK_ML_STATE_HELD, PACK_ML_COMMAND_START));
 }
 
@@ -235,7 +237,7 @@ void test_acting_states_advance_and_wait_states_do_not(void)
             TEST_ASSERT_EQUAL_INT_MESSAGE(s, after, protocore_packml_state_name(s));
         }
     }
-    // the seven wait states, named: Stopped, Idle, Suspended, Execute, Aborted, Held, Complete
+    // the seven wait states, by name: `Stopped`, `Idle`, `Suspended`, `Execute`, `Aborted`, `Held`, `Complete`
     TEST_ASSERT_FALSE(protocore_packml_is_acting(PACK_ML_STATE_STOPPED));
     TEST_ASSERT_FALSE(protocore_packml_is_acting(PACK_ML_STATE_IDLE));
     TEST_ASSERT_FALSE(protocore_packml_is_acting(PACK_ML_STATE_SUSPENDED));
@@ -246,7 +248,7 @@ void test_acting_states_advance_and_wait_states_do_not(void)
     TEST_ASSERT_FALSE(protocore_packml_is_acting(PACK_ML_STATE_UNDEFINED));
 }
 
-// The names are the standard's spellings, and an out-of-range value is named, never null.
+// The names are the names of the standard. An out-of-range value gets a name, and never null.
 void test_names(void)
 {
     TEST_ASSERT_EQUAL_STRING("Stopped", protocore_packml_state_name(PACK_ML_STATE_STOPPED));
@@ -288,7 +290,7 @@ void test_service_follows_the_engine(void)
     TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_EXECUTE, protocore_packml_svc_state_complete());
 }
 
-// Units are only produced while executing, and a defective one counts in both totals.
+// The machine makes units only in Execute, and a defective unit counts in both totals.
 void test_service_counts_only_while_executing(void)
 {
     protocore_packml_svc_init(PACK_ML_MODE_PRODUCING);
@@ -308,7 +310,7 @@ void test_service_counts_only_while_executing(void)
     TEST_ASSERT_EQUAL_UINT32(3u, st.prod_processed);
     TEST_ASSERT_EQUAL_UINT32(1u, st.prod_defective);
 
-    // ending the run leaves Execute, so a further unit is not counted
+    // The end of the run leaves Execute. Thus the count does not include one more unit.
     TEST_ASSERT_TRUE(protocore_packml_svc_complete_run());
     TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_COMPLETING, protocore_packml_svc_state());
     protocore_packml_svc_count(EMBED_FALSE);
@@ -317,20 +319,20 @@ void test_service_counts_only_while_executing(void)
     TEST_ASSERT_FALSE(protocore_packml_svc_complete_run()); // not in Execute any more
 }
 
-// A unit-mode change is only accepted in a stable, non-producing state.
+// The machine accepts a unit-mode change only in a stable state with no production.
 void test_service_mode_change_is_restricted(void)
 {
     protocore_packml_svc_init(PACK_ML_MODE_PRODUCING);
     TEST_ASSERT_TRUE(protocore_packml_svc_set_mode(PACK_ML_MODE_MANUAL)); // Stopped
 
     TEST_ASSERT_TRUE(protocore_packml_svc_command(PACK_ML_COMMAND_RESET));
-    TEST_ASSERT_FALSE(protocore_packml_svc_set_mode(PACK_ML_MODE_PRODUCING)); // Resetting is acting
+    TEST_ASSERT_FALSE(protocore_packml_svc_set_mode(PACK_ML_MODE_PRODUCING)); // `Resetting` is an `Acting` state.
     protocore_packml_svc_state_complete();
     TEST_ASSERT_TRUE(protocore_packml_svc_set_mode(PACK_ML_MODE_PRODUCING)); // Idle
 
     TEST_ASSERT_TRUE(protocore_packml_svc_command(PACK_ML_COMMAND_START));
     protocore_packml_svc_state_complete();
-    TEST_ASSERT_FALSE(protocore_packml_svc_set_mode(PACK_ML_MODE_MANUAL)); // Execute is producing
+    TEST_ASSERT_FALSE(protocore_packml_svc_set_mode(PACK_ML_MODE_MANUAL)); // Execute is a production state.
 
     TEST_ASSERT_TRUE(protocore_packml_svc_command(PACK_ML_COMMAND_ABORT));
     protocore_packml_svc_state_complete();
@@ -342,7 +344,7 @@ void test_service_mode_change_is_restricted(void)
     TEST_ASSERT_EQUAL_INT(PACK_ML_MODE_MAINTENANCE, st.unit_mode_current);
 }
 
-// MachSpeedActual is the commanded speed while producing and zero everywhere else.
+// MachSpeedActual is the commanded speed during production, and zero in each other state.
 void test_service_speed_is_reported_only_while_executing(void)
 {
     protocore_packml_svc_init(PACK_ML_MODE_PRODUCING);
@@ -365,8 +367,8 @@ void test_service_speed_is_reported_only_while_executing(void)
     TEST_ASSERT_EQUAL_FLOAT(0.0f, st.mach_speed_actual);
 }
 
-// StateCurrentTime counts from the last state change; AccTimeSinceReset counts from the last Reset.
-// Both are read off a clock the test steps, so the expected values are subtraction.
+// StateCurrentTime counts from the last state change. AccTimeSinceReset counts from the last Reset. Both come from a
+// clock that the test steps. Thus the expected values are subtraction.
 void test_service_timers_measure_from_their_own_marks(void)
 {
     at_ms(1000);
@@ -386,7 +388,7 @@ void test_service_timers_measure_from_their_own_marks(void)
     TEST_ASSERT_EQUAL_UINT32(300u, st.acc_time_since_reset_ms);
 
     at_ms(2400);
-    protocore_packml_svc_state_complete(); // Resetting -> Idle: only the state mark moves
+    protocore_packml_svc_state_complete(); // `Resetting` -> Idle: only the state mark moves.
     at_ms(2450);
     protocore_packml_svc_status(&st);
     TEST_ASSERT_EQUAL_UINT32(50u, st.state_current_ms);         // 2450 - 2400

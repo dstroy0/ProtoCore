@@ -28,6 +28,7 @@
 #include "protocore.h" // library entry header (also sets the src/ include root)
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "services/instrumentation/hislip/hislip.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -84,11 +85,19 @@ static bool hislip_recv(int cid, HislipHeader *h)
 
 static void run_session(const char *host)
 {
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = PROTOCORE_HISLIP_PORT;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    int sync_cid = TcpClientV.i32;
+    DialV.dial.host = host;
+    DialV.dial.port = PROTOCORE_HISLIP_PORT;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    int sync_cid = DialV.i32;
     if (sync_cid < 0)
     {
         Serial.println("[hislip] sync connect failed");
@@ -114,11 +123,19 @@ static void run_session(const char *host)
                   ir.overlap);
 
     // 2) Bind the async channel with the negotiated SessionID.
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = PROTOCORE_HISLIP_PORT;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    int async_cid = TcpClientV.i32;
+    DialV.dial.host = host;
+    DialV.dial.port = PROTOCORE_HISLIP_PORT;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    int async_cid = DialV.i32;
     if (async_cid >= 0)
     {
         n = protocore_hislip_build_async_initialize(c_buf, sizeof(c_buf), ir.session_id);

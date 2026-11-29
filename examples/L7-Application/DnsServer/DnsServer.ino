@@ -19,7 +19,7 @@
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
-#include "network_drivers/network/dns/dns_server/dns_server.h"
+#include "network_drivers/application/dns/dns_server/dns_server.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";

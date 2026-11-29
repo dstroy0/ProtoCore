@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # test_dispatch: test_dispatch.c.
-# Writes its own main(), so it takes no generated Unity runner.
+# Writes its own main(). Thus it takes no generated Unity runner.
 
 protocore_add_suite(env/fieldbus/test_dispatch
   OWN_MAIN

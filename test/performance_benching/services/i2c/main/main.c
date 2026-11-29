@@ -13,14 +13,19 @@
 // protocore_i2c_begin() would perform an actual I2C bring-up on GPIO 21/22, which is exactly the kind of real
 // hardware I/O this rig (no peripherals attached) must never do. Unlike performance_benching/device/ads1115 - where the
 // I2C transaction is stubbed but a deterministic config-word/conversion codec remains to bench - i2c.h
-// has no such codec to isolate, so the honest result is an empty benchmark. We still #include the header
+// has no such codec to isolate. Thus the honest result is an empty benchmark. We still #include the header
 // and take (never call) the address of protocore_i2c_begin() so the compiler/linker prove the real production
 // symbol is valid in this context.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/i2c -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a capture
-// opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include "device_bench.h"
 #include "server/peripherals/i2c/i2c.h"
 
@@ -41,8 +46,7 @@ void dbench_run(void)
         DBENCH_BANNER("i2c");
         // NOTE-4 service: server/peripherals/i2c.h is 100% a hardware bus bring-up (Wire.begin()) with no pure
         // CPU-side operation to time. Nothing is benched here on purpose - see the file header.
-        printf("DB (no pure op to bench: server/peripherals/i2c.h is hardware bus bring-up only)"
-               "\n");
+        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB (no pure op to bench: server/peripherals/i2c.h is hardware bus bring-up only)\n") - 1u), "DB (no pure op to bench: server/peripherals/i2c.h is hardware bus bring-up only)\n"}, MMGR_END}, NULL, 0u);
         DBENCH_DONE();
     }
 }

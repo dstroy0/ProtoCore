@@ -3,11 +3,11 @@
 
 /**
  * @file server.c
- * @brief Layer 4 UDP receiving side. See server.h.
+ * @brief Layer 4 UDP receive side. See server.h.
  *
- * One body. A port is bound, and a datagram leaves, through the stack surface protocore_platform.h
- * names; a build with no vendor gets that surface from the host driver on its include path, so
- * this file compiles and runs the same way on both.
+ * One body. The bind of a port, and the send of a datagram, go through the stack surface that protocore_platform.h
+ * names. A build with no vendor gets that surface from the host driver on its include path. Thus this file compiles and
+ * runs in the same way on both.
  */
 
 #include "protocore_config.h" // the entry point: the gate below
@@ -17,7 +17,7 @@
 #include "network_drivers/transport/udp/common/common.h" // the wire layout the receive ring carries
 #include "network_drivers/transport/udp/server/server.h"
 #include "proximus_operor/proximus_operor.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "spatium/spatium.h"
 
 #include "config/platform/platform.h"                    // the stack's UDP, under our names
@@ -34,22 +34,22 @@ EMBED_BEGIN_DECLS
  * @brief State for one bound UDP port.
  *
  * One ring, on the receive side: its producer is the stack's trampoline and its consumer is poll().
- * The index pair is single-producer / single-consumer, so both are atomic words of embedded_types, reached
+ * The index pair is single-producer / single-consumer. Thus both are atomic words of embedded_types, reached
  * only through EMBED_CALL of embed_atomic_u32_table. A send carries the caller's buffer to the wire
- * inside one marshaled call, so nothing queues on the way out.
+ * inside one marshaled call. Thus nothing queues on the way out.
  */
 typedef struct
 {
-    uint16_t port;                 ///< Bound port, 0 when the slot is free.
+    uint16_t port;                 ///< Bound port, 0 when the entry is free.
     protocore_udp_handler handler; ///< Called once per received datagram by poll().
     void *ctx;                     ///< Opaque context handed back to the handler.
-    protocore_ip group;            ///< Multicast group this slot joined; meaningful only when mcast is set.
-    embed_bool mcast;              ///< The slot joined a group and must leave it on teardown.
+    protocore_ip group;            ///< Multicast group of this entry; valid only when mcast is true.
+    embed_bool mcast;              ///< The entry joined a group, and must leave it on close.
 
     uint8_t rx[PROTOCORE_UDP_RX_RING];
     mmgr_ring ring; ///< Over rx. Producer: the stack's trampoline. Consumer: poll().
 
-    protocore_udp_pcb *pcb; ///< The stack's control block; NULL when the slot is free.
+    protocore_udp_pcb *pcb; ///< The control block of the stack; NULL when the entry is free.
 } UdpBind;
 
 static_assert(MMGR_RING_POW2(PROTOCORE_UDP_RX_RING),
@@ -58,11 +58,11 @@ static_assert(PROTOCORE_MAX_UDP_LISTENERS <= 32,
               "the bound-slot bitmask (UdpListenerInternal::bound) is a uint32; raise it or fall back to a scan");
 
 /**
- * @brief The receiving side's compile-time storage: the slot pool and every staging buffer.
+ * @brief The compile-time storage of the receive side: the port pool and every stage buffer.
  *
- * One staging buffer per role rather than per slot. The payload stage is held for the length of one
- * delivery, and each header stage belongs to exactly one end of the receive ring, so no two tasks
- * reach the same buffer: the trampoline writes rx_whdr and poll() reads rx_rhdr.
+ * One stage buffer per role, and not per port entry. The payload stage lasts for one delivery. Each header stage
+ * belongs to exactly one end of the receive ring. Thus no two tasks get to the same buffer: the trampoline writes
+ * rx_whdr, and poll() reads rx_rhdr.
  */
 struct UdpListenerStorage
 {
@@ -73,11 +73,11 @@ struct UdpListenerStorage
     char group_text[PROTOCORE_IP_STR_MAX];       ///< Where joined_group() formats the group it reports.
     embed_atomic_u32 bound;                      ///< Bit i set = bind[i] is bound; one ctz instead of a scan.
     embed_bool polling;                          ///< Set for the duration of poll(); a reentrant call returns.
-    UdpBind *slot;                               ///< The slot the private steps below act on.
+    UdpBind *slot;                               ///< The entry of the private steps below.
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define UDP_LISTENER_OFF_CTX 0u
 static_assert(UDP_LISTENER_OFF_CTX + sizeof(struct UdpListenerStorage) <= PROTOCORE_UDP_LISTENER_BORROW,
@@ -90,7 +90,7 @@ static_assert(UDP_LISTENER_OFF_CTX + sizeof(struct UdpListenerStorage) <= PROTOC
         const uint8_t *: (const struct UdpListenerStorage *)(const void *)((w) + UDP_LISTENER_OFF_CTX),                \
         default: (struct UdpListenerStorage *)(void *)((w) + UDP_LISTENER_OFF_CTX))
 
-/** @brief The reply token a handler is given: the sender, and the slot the datagram arrived on. */
+/** @brief The reply token that a handler gets: the sender, and the port entry of the datagram. */
 typedef struct protocore_udp_peer
 {
     protocore_ip addr;
@@ -98,10 +98,13 @@ typedef struct protocore_udp_peer
     UdpBind *bind;
 } protocore_udp_peer;
 
-/** @brief True when @p a is an IPv4 multicast group (224.0.0.0/4), the only kind IGMP joins. */
+/**
+ * @brief True when @p a is a multicast group: an IPv4 one (224.0.0.0/4), which IGMP joins, or an IPv6 one (ff00::/8),
+ *        which MLD joins.
+ */
 static embed_bool addr_is_group(const protocore_ip *a)
 {
-    if (a->family != PROTOCORE_IP_V4)
+    if (a->family != PROTOCORE_IP_V4 && a->family != PROTOCORE_IP_V6)
     {
         return EMBED_FALSE;
     }
@@ -110,19 +113,19 @@ static embed_bool addr_is_group(const protocore_ip *a)
     return IpV.scope == PROTOCORE_IP_SCOPE_MULTICAST;
 }
 
-/** @brief The slot index UDP_LISTENER_CTX(work)->slot sits at. */
+/** @brief The index of the entry that `UDP_LISTENER_CTX(work)->slot` points at. */
 static size_t bind_idx(uint8_t *work)
 {
     return (size_t)(UDP_LISTENER_CTX(work)->slot - UDP_LISTENER_CTX(work)->bind);
 }
 
-/** @brief The bound-mask bit of slot @p idx. */
+/** @brief The bound-mask bit of entry @p idx. */
 static uint32_t bind_bit(size_t idx)
 {
     return (uint32_t)1u << idx;
 }
 
-/** @brief The bound-mask bits of every slot in the pool. */
+/** @brief The bound-mask bits of every entry in the pool. */
 static uint32_t bind_all(void)
 {
     uint32_t all = 0xFFFFFFFFu;
@@ -133,7 +136,7 @@ static uint32_t bind_all(void)
     return all;
 }
 
-/** @brief True when slot @p idx is bound. */
+/** @brief True when entry @p idx has a bound port. */
 static embed_bool bind_used(uint8_t *work, size_t idx)
 {
     return (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &UDP_LISTENER_CTX(work)->bound) &
@@ -150,17 +153,22 @@ typedef struct
 } UdpListenerOwnCtx;
 static UdpListenerOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(udp_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UDP_LISTENER_BORROW));
+LocusCarcerum(udp_listener_span_site, MMGR_MINIMUM_SECURITY(udp_listener_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_udp_listener_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_UDP_LISTENER_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&udp_listener_span_site.udp_listener_span_cells,
+                                                             PROTOCORE_UDP_LISTENER_BORROW);
     }
     return s_own.span;
 }
 
-/** @brief Point UDP_LISTENER_CTX(work)->slot at the bound slot for ns->port, or NULL. */
+/** @brief Point `UDP_LISTENER_CTX(work)->slot` at the bound entry for ns->port, or NULL. */
 static void find_bind(uint8_t *work)
 {
     uint32_t m =
@@ -179,7 +187,7 @@ static void find_bind(uint8_t *work)
     UDP_LISTENER_CTX(work)->slot = NULL;
 }
 
-/** @brief Point UDP_LISTENER_CTX(work)->slot at the first free slot, or NULL when the pool is full. */
+/** @brief Point `UDP_LISTENER_CTX(work)->slot` at the first free entry, or NULL when the pool is full. */
 static void free_bind(uint8_t *work)
 {
     const uint32_t free_slots =
@@ -193,7 +201,7 @@ static void free_bind(uint8_t *work)
     }
 }
 
-/** @brief Reset UDP_LISTENER_CTX(work)->slot's ring and handler state, leaving it free. */
+/** @brief Reset the ring and handler state of the entry at `UDP_LISTENER_CTX(work)->slot`, and leave it free. */
 static void bind_clear(uint8_t *work)
 {
     protocore_ip empty = {PROTOCORE_IP_NONE, {0}};
@@ -207,12 +215,12 @@ static void bind_clear(uint8_t *work)
 }
 
 // ---------------------------------------------------------------------------
-// The stack: binding a port and putting a datagram on the wire
+// The stack: the bind of a port, and the send of a datagram to the wire
 // ---------------------------------------------------------------------------
 
 /** @brief Ops that must run in the stack's thread, reached through protocore_net_call_marshal. */
 EMBED_ENUM_BYTE(protocore_udp_op,
-                UDP_OP_BIND,        ///< new + bind + arm recv on a slot
+                UDP_OP_BIND,        ///< new + bind + arm recv on an entry
                 UDP_OP_BIND_MCAST,  ///< as BIND, plus SO_REUSEADDR + IGMP join
                 UDP_OP_LEAVE_MCAST, ///< IGMP leave + remove
                 UDP_OP_UNBIND       ///< remove
@@ -228,8 +236,8 @@ typedef struct
     embed_bool result;
 } protocore_udp_call;
 
-// Stamp a control block with the configured UDP DSCP, applied per send so a DiffServ.set_udp()
-// change reaches the next datagram.
+// Stamp a control block with the configured UDP DSCP, on each send. Thus a DiffServ.set_udp() change applies to the
+// next datagram.
 static void apply_dscp(const protocore_udp_pcb *pcb)
 {
 #if PROTOCORE_ENABLE_DIFFSERV
@@ -250,7 +258,7 @@ static embed_bool wire_send(protocore_udp_pcb *pcb, const protocore_ip *a, uint1
     protocore_net_ip dst;
     if (!protocore_net_addr_from_ip(a, &dst))
     {
-        return EMBED_FALSE; // a family this stack cannot send to, refused before a pbuf is taken
+        return EMBED_FALSE; // a family that this stack cannot send to, refused before the code takes a pbuf
     }
     protocore_pbuf *p = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, (embed_u16)len, PROTOCORE_NET_PBUF_RAM);
     if (p == NULL)
@@ -264,11 +272,11 @@ static embed_bool wire_send(protocore_udp_pcb *pcb, const protocore_ip *a, uint1
 }
 
 /**
- * @brief Receive trampoline: frame the datagram into the slot's receive ring and return.
+ * @brief Receive trampoline: frame the datagram into the receive ring of the entry, and return.
  *
- * Runs in the stack's thread and is the sole producer of that ring. The handler is not called here;
- * poll() calls it in the task that drains. The payload arrives as a chain, so the header is written
- * first and each segment follows it, all against a local head that is published once.
+ * Runs in the thread of the stack, and is the only producer of that ring. The handler does not run here. poll() calls
+ * it in the task that drains. The payload arrives as a chain. Thus the code writes the header first, and each segment
+ * after it, all against a local head that it publishes one time.
  */
 static void udp_trampoline(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p, const protocore_net_ip *addr,
                            embed_u16 port)
@@ -287,7 +295,7 @@ static void udp_trampoline(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p,
     embed_u16 n = p->tot_len;
     if (n > PROTOCORE_UDP_RX_BUF_SIZE)
     {
-        n = (embed_u16)PROTOCORE_UDP_RX_BUF_SIZE; // a longer datagram is truncated to the staged length
+        n = (embed_u16)PROTOCORE_UDP_RX_BUF_SIZE; // the code truncates a longer datagram to the staged length
     }
     protocore_udp_dgram d = {{PROTOCORE_IP_NONE, {0}}, 0, 0};
     protocore_net_addr_to_ip(addr, &d.addr);
@@ -295,10 +303,10 @@ static void udp_trampoline(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p,
     d.len = n;
     if ((PROTOCORE_UDP_DGRAM_HDR + (size_t)n) > EMBED_CALL(anularis.vacant, AnularisCfg, .ring = &b->ring))
     {
-        protocore_net_pbuf_free(p); // ring full: drop, which is what UDP already means
+        protocore_net_pbuf_free(p); // ring full: drop, as UDP already allows
         return;
     }
-    // The stack fixes this signature, so there is no borrow to take and the module's own span is
+    // The stack fixes this signature. Thus there is no borrow to take and the module's own span is
     // what the producer's header stage lives in.
     uint8_t *work = protocore_udp_listener_span();
     uint8_t *whdr = UDP_LISTENER_CTX(work)->rx_whdr;
@@ -359,13 +367,18 @@ static protocore_net_err udp_do(protocore_net_call *c)
         protocore_udp_pcb *pcb = protocore_net_udp_new();
         if (pcb != NULL)
         {
-            // A well-known multicast port is normally already bound by whoever implements that
-            // protocol, so co-bind. Bind IPv4-only rather than ANY: a dual-stack ANY control block
-            // also matches the IPv4 datagrams the other responder is waiting on, and the stack hands
-            // each datagram to the first match.
+            // The implementation of a protocol on a well-known multicast port usually already binds that port. Thus
+            // co-bind. Bind the version of the group alone, and not ANY. A dual-stack ANY control block also matches
+            // the datagrams of the other responder. The stack gives each datagram to the first match. An IPv4 group
+            // joins through IGMP, and an IPv6 one through MLD (RFC 2710).
             protocore_net_opt_set(pcb, PROTOCORE_NET_OPT_REUSEADDR);
-            if (protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY4, k->port) == PROTOCORE_NET_OK &&
-                protocore_net_igmp_join(PROTOCORE_NET_ADDR_ANY4_P, protocore_net_ip_as_v4(&grp)) == PROTOCORE_NET_OK)
+            const embed_bool v6 = (embed_bool)protocore_net_ip_is_v6(&grp);
+            static const protocore_net_ip any6 = {PROTOCORE_IP_V6, {0}};
+            const protocore_net_ip *const local = v6 ? &any6 : PROTOCORE_NET_ADDR_ANY4;
+            if (protocore_net_udp_bind(pcb, local, k->port) == PROTOCORE_NET_OK &&
+                (v6 ? protocore_net_mld6_join(PROTOCORE_NET_ADDR_ANY, &grp)
+                    : protocore_net_igmp_join(PROTOCORE_NET_ADDR_ANY4_P, protocore_net_ip_as_v4(&grp))) ==
+                    PROTOCORE_NET_OK)
             {
                 k->b->pcb = pcb;
                 k->b->group = k->group;
@@ -387,7 +400,14 @@ static protocore_net_err udp_do(protocore_net_call *c)
         protocore_net_ip grp;
         if (protocore_net_addr_from_ip(&k->b->group, &grp))
         {
-            protocore_net_igmp_leave(PROTOCORE_NET_ADDR_ANY4_P, protocore_net_ip_as_v4(&grp));
+            if (protocore_net_ip_is_v6(&grp))
+            {
+                (void)protocore_net_mld6_leave(PROTOCORE_NET_ADDR_ANY, &grp);
+            }
+            else
+            {
+                protocore_net_igmp_leave(PROTOCORE_NET_ADDR_ANY4_P, protocore_net_ip_as_v4(&grp));
+            }
         }
         if (k->b->pcb != NULL)
         {
@@ -410,7 +430,7 @@ static protocore_net_err udp_do(protocore_net_call *c)
     return PROTOCORE_NET_OK;
 }
 
-// Run one marshaled op on UDP_LISTENER_CTX(work)->slot and report what it set.
+// Run one marshaled op on the entry at `UDP_LISTENER_CTX(work)->slot`, and report what it set.
 static embed_bool marshal_op(uint8_t *work, protocore_udp_op op, uint16_t port, const protocore_ip *group)
 {
     protocore_udp_call k = {{0}, UDP_OP_BIND, NULL, 0, {PROTOCORE_IP_NONE, {0}}, EMBED_FALSE};
@@ -425,7 +445,8 @@ static embed_bool marshal_op(uint8_t *work, protocore_udp_op op, uint16_t port, 
     return k.result;
 }
 
-// Drop the stack's control block for UDP_LISTENER_CTX(work)->slot, leaving its group first when it joined one.
+// Drop the control block of the stack for the entry at `UDP_LISTENER_CTX(work)->slot`. First leave its group, if it
+// joined one.
 static void unbind_port(uint8_t *work)
 {
     if (UDP_LISTENER_CTX(work)->slot->mcast)
@@ -436,8 +457,8 @@ static void unbind_port(uint8_t *work)
     (void)marshal_op(work, UDP_OP_UNBIND, 0, NULL);
 }
 
-// The datagram, carried to the stack's thread by pointer. The caller's buffer is the send buffer,
-// so nothing is copied into this and it holds no storage of its own.
+// The datagram, carried to the thread of the stack by pointer. The buffer of the caller is the send buffer. Thus the
+// code copies nothing into this, and it holds no storage of its own.
 typedef struct
 {
     protocore_net_call base;
@@ -449,8 +470,8 @@ typedef struct
     embed_bool ok;
 } protocore_udp_send_call;
 
-// The send, on the stack's thread, from the slot's bound control block so the peer sees the port it
-// is answering.
+// The send, on the thread of the stack, from the bound control block of the entry. Thus the peer sees the port of the
+// answer.
 static protocore_net_err send_do(protocore_net_call *c)
 {
     protocore_udp_send_call *k = (protocore_udp_send_call *)c;
@@ -463,7 +484,8 @@ static protocore_net_err send_do(protocore_net_call *c)
     return PROTOCORE_NET_OK;
 }
 
-// Send one datagram out of UDP_LISTENER_CTX(work)->slot to @p a, from where the caller's bytes already are.
+// Send one datagram out of the entry at `UDP_LISTENER_CTX(work)->slot` to @p a, from the current place of the bytes of
+// the caller.
 static embed_bool send_now(uint8_t *work, const protocore_ip *a, uint16_t port)
 {
     if (UDP_LISTENER_CTX(work)->slot == NULL || a == NULL || UdpListenerV.send_args.data == NULL ||
@@ -471,7 +493,7 @@ static embed_bool send_now(uint8_t *work, const protocore_ip *a, uint16_t port)
     {
         return EMBED_FALSE;
     }
-    // The marshal is synchronous, so this outlives the call and carries its answer back.
+    // The marshal is synchronous. Thus this outlives the call and carries its answer back.
     protocore_udp_send_call k = {
         {0},        UDP_LISTENER_CTX(work)->slot, a, UdpListenerV.send_args.data, UdpListenerV.send_args.len, port,
         EMBED_FALSE};
@@ -485,8 +507,8 @@ static embed_bool send_now(uint8_t *work, const protocore_ip *a, uint16_t port)
 
 void protocore_udp_listener_listen(uint8_t *work)
 {
-    // A port already bound rebinds its own slot: a second slot on one port is one find_bind() can
-    // never reach, and it spends a slot the pool has two of.
+    // A port that is already bound binds its own entry again. The call find_bind() can never get to a second entry on
+    // one port, and that entry spends one of the two entries of the pool.
     find_bind(work);
     if (UDP_LISTENER_CTX(work)->slot != NULL)
     {
@@ -502,7 +524,7 @@ void protocore_udp_listener_listen(uint8_t *work)
         return;
     }
     bind_clear(work);
-    // The trampoline reads handler and work as soon as recv is armed, so set them first.
+    // The trampoline reads handler and work immediately after the arm of recv. Thus set them first.
     UDP_LISTENER_CTX(work)->slot->handler = UdpListenerV.bind.handler;
     UDP_LISTENER_CTX(work)->slot->ctx = UdpListenerV.bind.handler_ctx;
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &UDP_LISTENER_CTX(work)->slot->ring,
@@ -532,7 +554,7 @@ void protocore_udp_listener_listen_multicast(uint8_t *work)
     }
     if (!addr_is_group(&group))
     {
-        return; // joining a unicast address would silently never deliver
+        return; // a join of a unicast address never delivers, and gives no error
     }
     free_bind(work);
     if (UDP_LISTENER_CTX(work)->slot == NULL)
@@ -642,7 +664,7 @@ void protocore_udp_listener_sendto(uint8_t *work)
     UdpListenerV.ok = send_now(work, UdpListenerV.send_args.dst, UdpListenerV.send_args.dst_port);
 }
 
-// Close ns->port: leave its group when it joined one, drop the control block, free the slot.
+// Close ns->port: leave its group if it joined one, drop the control block, and free the entry.
 void protocore_udp_listener_close(uint8_t *work)
 {
     find_bind(work);
@@ -676,7 +698,7 @@ void protocore_udp_listener_joined_group(uint8_t *work)
     UdpListenerV.text = UDP_LISTENER_CTX(work)->group_text;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 UdpListenerVars UdpListenerV;
 

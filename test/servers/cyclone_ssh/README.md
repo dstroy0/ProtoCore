@@ -1,31 +1,32 @@
 # SSH-2 interop: pc SSH server ⇄ CycloneSSH
 
-Real-peer conformance test for the library's SSH server against a **second, independent** SSH stack:
-[Oryx Embedded **CycloneSSH**](https://github.com/Oryx-Embedded/CycloneSSH). It complements the OpenSSH
-peer ([`test/servers/peers/ssh_peer.py`](../peers/ssh_peer.py)) - two unrelated from-scratch SSH
-implementations both completing a full handshake + auth + channel exchange with our server is far
-stronger evidence than either alone.
+A conformance test with a real peer, for the SSH server of the library, against a **second, independent**
+SSH stack: [`Oryx` Embedded **CycloneSSH**](https://github.com/Oryx-Embedded/CycloneSSH). It adds to the
+OpenSSH peer ([`test/servers/peers/ssh_peer.py`](../peers/ssh_peer.py)). Two SSH implementations, each
+written separately, complete a full handshake, auth and channel exchange with our server. That is much
+stronger proof than one of them alone.
 
-**This peer found a real bug.** CycloneSSH could not complete a handshake with our SSH server - the
-server reset the connection after `KEX_ECDH_INIT`. Root cause: our server negotiated algorithms by
-**its own preference**, but RFC 4253 §7.1 mandates **client preference**; with a client whose order
-differs from ours, the two sides picked different algorithms and the KEX init sizes disagreed. OpenSSH
-advertises the same PQC/curve-first order we do, so its 16/16 matrix never exposed it. Fixed (see
-[docs/BUGS.md](../../../docs/BUGS.md)) and HW-verified below.
+**The rule that this peer tests.** RFC 4253 §7.1 says that the **client preference** selects each
+algorithm, and the server obeys it. CycloneSSH has a different order from the server. OpenSSH has the
+same PQC/curve order as the server, and thus it cannot test this rule. When the two sides select
+different algorithms, the KEX init sizes do not agree, and the server sends a reset on the connection
+after `KEX_ECDH_INIT`. See [`docs/BUGS.md`](../../../docs/BUGS.md).
 
 ## What it is
 
-[`cyclone_ssh_client.c`](cyclone_ssh_client.c) is a CycloneSSH SSH-2 client. Because CycloneSSH binds
-to CycloneTCP's socket type (no callback seam like CycloneSSL), it is driven over a small **POSIX
-socket shim** ([`socket.c`](socket.c) + [`shim/core/net.h`](shim/core/net.h)) that implements the
-CycloneTCP socket surface (`socketOpenEx`/`socketConnect`/`socketSend`/`socketReceive`/
-`socketSetTimeout`/`socketPoll`/`socketClose`) over BSD sockets - so no TCP/IP stack is linked. It
-negotiates curve25519-sha256 + ssh-ed25519 + chacha20-poly1305 (or aes256-gcm), authenticates
-(public key or password), opens a session channel, and round-trips a token over it.
+[`cyclone_ssh_client.c`](cyclone_ssh_client.c) is a CycloneSSH SSH-2 client. CycloneSSH binds to the
+socket type of CycloneTCP, and has no callback interface as CycloneSSL has. Thus a small **POSIX socket
+shim** drives it ([`socket.c`](socket.c) + [`shim/core/net.h`](shim/core/net.h)).
+
+The shim gives the CycloneTCP socket surface (`socketOpenEx`/`socketConnect`/`socketSend`/`socketReceive`/
+`socketSetTimeout`/`socketPoll`/`socketClose`) over BSD sockets. Thus the build links no TCP/IP stack. The
+client does the negotiation of curve25519-sha256 + ssh-ed25519 + chacha20-poly1305 (or aes256-gcm). It does
+the authentication (public key or password), opens a session channel, and sends a token over it and back.
 
 ## Run it
 
-Linux only. The Oryx Cyclone sources (GPLv2) are cloned at run time into `.work/`, never vendored.
+Linux only. The script gets the `Oryx` `Cyclone` sources (GPLv2) at run time into `.work/`. The repository
+never holds a copy of them.
 
 **Self-test (default) - localhost OpenSSH `sshd`, proves the client is functional:**
 
@@ -38,17 +39,17 @@ test/servers/cyclone_ssh/run_interop.sh
 **Against our SSH server on a device rig (the real interop):**
 
 ```sh
-CYCLONE_SSH_RIG_HOST=192.168.1.153 CYCLONE_SSH_RIG_USER=admin CYCLONE_SSH_RIG_PASS=s3cret \
+CYCLONE_SSH_RIG_HOST=<device-ip> CYCLONE_SSH_RIG_USER=admin CYCLONE_SSH_RIG_PASS=s3cret \
   test/servers/cyclone_ssh/run_interop.sh
 ```
 
-Our server echoes channel data (it does not execute commands), so the client uses `--echo` (write a
+Our server echoes channel data (it does not execute commands). Thus the client uses `--echo` (write a
 token, read it back).
 
 ## HW-verified
 
-Verified on an **ESP32-P4** running the library's SSH server (Ethernet, `192.168.1.153:22`,
-ssh-ed25519 host key, password `admin`/`s3cret`, echo channel). The CycloneSSH client completes:
+Verified on an **ESP32-P4** that runs the SSH server of the library (Ethernet, port 22, ssh-ed25519 host
+key, password `admin`/`s3cret`, echo channel). The CycloneSSH client completes:
 
 ```
 Selected kex algo = curve25519-sha256
@@ -62,5 +63,5 @@ SSH_MSG_USERAUTH_SUCCESS message received (1 bytes)...
 [client] interop OK: got expected token over the SSH channel
 ```
 
-i.e. a full KEX + host-key verify + password auth + a **byte-exact encrypted-channel round-trip** on
-real silicon - and OpenSSH is unaffected by the fix.
+That is a full KEX, the verification of the host key and password auth, on real silicon. It is also a
+**round trip on the encrypted channel, with each byte correct**. OpenSSH also completes the same exchange.

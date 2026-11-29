@@ -16,9 +16,9 @@ LIBDIR="$HOME/Arduino/libraries"
 OUTDIR="${PROTOCORE_OUTDIR:-$SKETCH/build}"
 
 mkdir -p "$LIBDIR"
-# Idempotent: $LIBDIR is shared by every arduino-cli build on this machine, so deleting and
+# Idempotent: $LIBDIR is shared by every arduino-cli build on this machine. Thus deleting and
 # recreating the link races any concurrent compile - which fails as an internal compiler error
-# in an unrelated header, not as a missing file. The link always points at the same tree, so
+# in an unrelated header, not as a missing file. The link always points at the same tree. Thus
 # only touch it when it is absent or wrong.
 if [ "$(readlink -f "$LIBDIR/ProtoCore" 2>/dev/null)" != "$(readlink -f "$ROOT")" ]; then
     rm -rf "$LIBDIR/ProtoCore"

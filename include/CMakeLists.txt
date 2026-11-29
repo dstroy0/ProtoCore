@@ -14,7 +14,7 @@ protocore_add_module(include
 
 # MMgr is a separate repository, vendored as a submodule. Its own build description is not entered:
 # it builds MMgr once per width environment for MMgr's suites. It reaches its include root
-# through CMAKE_SOURCE_DIR, which names this tree's top rather than MMgr's once it is a
+# through CMAKE_SOURCE_DIR, which names this tree's top and not MMgr's once it is a
 # subdirectory. ProtoCore builds MMgr's sources as one more target under ProtoCore's own flags, as
 # the Arduino, PlatformIO and ESP-IDF builds do.
 #
@@ -35,6 +35,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/MMgr/src")
   set(_pc_mmgr_src "${CMAKE_CURRENT_SOURCE_DIR}/MMgr/src")
   add_library(pc_mmgr OBJECT
     "${_pc_mmgr_src}/clz/clz.c"
+    "${_pc_mmgr_src}/impensa_ancorae_acus/impensa_ancorae_acus.c"
     "${_pc_mmgr_src}/impensa_ancorae_acus/impensa_ancorae_acus_${_pc_mmgr_forma}.c"
     "${_pc_mmgr_src}/ascii_persona_bitorum/ascii_persona_bitorum.c"
     "${_pc_mmgr_src}/bitorum_introitus_exitus/bitorum_introitus_exitus.c"
@@ -42,13 +43,12 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/MMgr/src")
     "${_pc_mmgr_src}/proximus_operor/proximus_operor.c"
     "${_pc_mmgr_src}/verbum_scrutor/verbum_scrutor.c"
     "${_pc_mmgr_src}/memoria_operor/memoria_operor.c"
-    "${_pc_mmgr_src}/memoria_operor/memoria_linea.c"
     "${_pc_mmgr_src}/cellularum_laboro/cellularum_laboro.c"
-    "${_pc_mmgr_src}/cellularum_laboro/cellularum_linea.c"
     "${_pc_mmgr_src}/spatium/spatium.c"
     "${_pc_mmgr_src}/octetus_introitus_exitus/octetus_introitus_exitus.c"
     "${_pc_mmgr_src}/locus_carcerum/locus_carcerum.c"
     "${_pc_mmgr_src}/memoria_anularis/memoria_anularis.c"
+    "${_pc_mmgr_src}/memoria_vector/memoria_vector.c"
     "${_pc_mmgr_src}/memoria_externa/memoria_externa.c"
     "${_pc_mmgr_src}/transformo/transformo.c"
     "${_pc_mmgr_src}/memoriam_praetereo/memoriam_praetereo.c"

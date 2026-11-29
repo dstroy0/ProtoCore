@@ -22,8 +22,8 @@
  * handles all ports.
  *
  * **Event posting**
- * The queue belongs to the listener, so the connection callbacks in protocol/protocol.c post to it
- * through ::TcpListener's enqueue rather than writing a queue they do not own.
+ * The queue belongs to the listener. Thus the connection callbacks in protocol/protocol.c post to it
+ * through ::TcpListener's enqueue and not writing a queue they do not own.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -56,6 +56,7 @@ typedef struct
     ProtoConn proto; ///< the application protocol its connections take
     embed_bool tls;  ///< connections accepted here begin a handshake
     uint8_t dscp;    ///< the code point a port marks with
+    uint32_t idle_ms; ///< the idle limit of each connection accepted here; 0 takes conn_timeout_ms of the pool
 } TcpBindArgs;
 
 /** @brief The accept-time gates: what a throttle or an allowlist judges. Nothing a bind reads. */
@@ -126,6 +127,8 @@ typedef struct
  *                                          post an event to the owning worker's queue
  * @var TcpListenerNs::set_dscp
  *                                          the mark every connection accepted on a port takes
+ * @var TcpListenerNs::set_idle
+ *                                          the idle limit every connection accepted on a port takes
  * @var TcpListenerNs::worker_queues_init
  *                                          create the per-worker queues
  * @var TcpListenerNs::worker_queue
@@ -157,9 +160,9 @@ typedef struct
     int32_t i32;
     protocore_platform_queue queue;
 #if PROTOCORE_WORKER_COUNT > 1
-    // One worker owns every slot at N=1, so there are no per-worker queues to name.
+    // One worker owns every slot at N=1. Thus there are no per-worker queues to name.
 #else
-    // Above one worker an event routes to its slot owner's queue, so a listener row has none.
+    // Above one worker an event routes to its slot owner's queue. Thus a listener row has none.
 #endif
 } TcpListenerVars;
 
@@ -176,6 +179,7 @@ typedef struct
     void (*const add_dynamic)(uint8_t *work);
     void (*const enqueue)(const uint8_t *work);
     void (*const set_dscp)(const uint8_t *work);
+    void (*const set_idle)(const uint8_t *work);
     void (*const worker_queues_init)(uint8_t *work);
     void (*const worker_queue)(uint8_t *work);
     void (*const listener_queue)(const uint8_t *work);
@@ -189,15 +193,25 @@ typedef struct
     void (*const ip_allowlist_reset)(uint8_t *work);
 } TcpListenerNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in TcpListenerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in TcpListenerV, or a region of the borrow at a fixed offset.
 void protocore_tcp_listener_stop(const uint8_t *work);
 void protocore_tcp_listener_stop_all(const uint8_t *work);
 void protocore_tcp_listener_stop_dynamic(const uint8_t *work);
 void protocore_tcp_listener_add(uint8_t *work);
 void protocore_tcp_listener_add_dynamic(uint8_t *work);
 void protocore_tcp_listener_enqueue(const uint8_t *work);
+
+/**
+ * @brief Post @p evt to the queue that drains its connection, from any task. With one worker that is the queue of
+ *        listener @p listener_idx, and with more it is the queue of the owner of the connection.
+ * @note The stack task posts from its callbacks while the worker writes TcpListenerV. Thus the call takes its operands
+ *       as parameters and touches no member of TcpListenerV.
+ * @return EMBED_TRUE where the queue took the event
+ */
+embed_bool protocore_tcp_listener_post(uint8_t listener_idx, const TcpEvt *evt);
 void protocore_tcp_listener_set_dscp(const uint8_t *work);
+void protocore_tcp_listener_set_idle(const uint8_t *work);
 #if PROTOCORE_WORKER_COUNT > 1
 void protocore_tcp_listener_worker_queues_init(uint8_t *work);
 void protocore_tcp_listener_worker_queue(uint8_t *work);
@@ -213,10 +227,10 @@ void protocore_tcp_listener_ip_allow_add_cidr(uint8_t *work);
 void protocore_tcp_listener_ip_allowed(uint8_t *work);
 void protocore_tcp_listener_ip_allowlist_reset(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `TcpListener.stop(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `TcpListener.stop(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const TcpListenerNs TcpListener __attribute__((unused)) = {
     .stop = protocore_tcp_listener_stop,
     .stop_all = protocore_tcp_listener_stop_all,
@@ -225,6 +239,7 @@ static const TcpListenerNs TcpListener __attribute__((unused)) = {
     .add_dynamic = protocore_tcp_listener_add_dynamic,
     .enqueue = protocore_tcp_listener_enqueue,
     .set_dscp = protocore_tcp_listener_set_dscp,
+    .set_idle = protocore_tcp_listener_set_idle,
 #if PROTOCORE_WORKER_COUNT > 1
     .worker_queues_init = protocore_tcp_listener_worker_queues_init,
     .worker_queue = protocore_tcp_listener_worker_queue,
@@ -247,9 +262,9 @@ static const TcpListenerNs TcpListener __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_TCP_LISTENER_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

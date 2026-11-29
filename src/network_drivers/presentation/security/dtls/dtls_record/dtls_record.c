@@ -245,7 +245,7 @@ size_t protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *keys, 
     Aes128Gcm.seal(keys->gcm);
 
     // Encrypt the sequence number (RFC 9147 §4.2.3): mask = AES-ECB(sn_key, ciphertext[0..15]).
-    // enc_len = inner_len + 16 >= 17, so the 16-byte sample is always available.
+    // enc_len = inner_len + 16 >= 17. Thus the 16-byte sample is always available.
     // The sequence-number context is already keyed and lives in the key material; rebuilding it here
     // costs ~556 cycles per record plus a pool borrow and wipe, independent of record size.
     uint8_t mask[16];
@@ -353,7 +353,7 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
     uint64_t full_seq = seq_decode(next_seq, trunc, (unsigned)(seq_len * 8));
 
     // Reject a record too short to hold a tag BEFORE subtracting. enc_len comes off the wire, and the
-    // detached-tag api no longer range-checks a combined length on the caller's behalf, so this would
+    // detached-tag api no longer range-checks a combined length on the caller's behalf. Thus this would
     // otherwise wrap to a huge size_t. The `> out_cap` test below happens to catch the wrapped value,
     // but that is an accident of a downstream comparison, not a check.
     if (enc_len < PROTOCORE_DTLS_TAG_LEN)

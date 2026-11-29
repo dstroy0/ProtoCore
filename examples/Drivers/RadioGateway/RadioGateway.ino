@@ -13,13 +13,17 @@
 //                                                                        |
 //                                                            northbound publish (MQTT/HTTP/WS)
 //
-// The radio TX and the northbound publish are callbacks, so this runs with no radio; a real
+// The radio TX and the northbound publish are callbacks. Thus this runs with no radio; a real
 // build swaps the simulator feed for the module's SPI RX and the publish for an MQTT client.
 //
 // Build flags (whole build):
+//
+// ```
 //   PROTOCORE_ENABLE_DMA=1 MMGR_ENABLE_DMA=1 PROTOCORE_ENABLE_PREEMPT_QUEUE=1 PROTOCORE_ENABLE_GATEWAY=1 PROTOCORE_DMA_SIMULATE=1
+// ```
 
 #include "protocore.h" // discovers the library (adds src/ to the include path)
+#include "memoria_operor/memoria_operor.h"
 #include "server/net/gateway/gateway.h"
 #include "memoriam_praetereo/memoriam_praetereo.h"
 #include "server/core/preempt_queue/preempt_queue.h"
@@ -85,7 +89,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     it.f.port = RADIO_PORT;
     it.f.len = ev->bytes;
     uint16_t n = (ev->bytes < sizeof(it.f.bytes)) ? ev->bytes : sizeof(it.f.bytes);
-    memcpy(it.f.bytes, ev->data, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (it.f.bytes), .src = (ev->data), .bytes = (n));
     PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
     PreemptQueueV.post_args.item = &it;
     PreemptQueue.post_from_isr(protocore_preempt_queue_span());
@@ -105,7 +109,7 @@ void setup()
     PreemptQueueV.cfg = &fwd;
     PreemptQueue.start(protocore_preempt_queue_span());
 
-    // Looped back on itself, so a frame this sketch submits arrives as the receive a line would bring.
+    // Looped back on itself. Thus a frame this sketch submits arrives as the receive a line would bring.
     static const PraetCallbackCfg dma_complete = {on_dma_complete, nullptr};
     const PraetCfg a = {RADIO_PORT, DMA_PERIPHERAL_SPI, true, &dma_complete};
     praet.open(&a);

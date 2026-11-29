@@ -18,7 +18,7 @@
  *
  * A Field Specifier (RFC 7011 sec 3.2) is an Information Element identifier plus a Field Length.
  * The identifier is the elementId of RFC 7012 sec 2.1, from the IANA "IPFIX Information Elements"
- * registry (RFC 7012 sec 7.1). The E bit stays zero here, so no Enterprise Number follows.
+ * registry (RFC 7012 sec 7.1). The E bit stays zero here. Thus no Enterprise Number follows.
  *
  * NetFlow Version 5 has no IETF specification. It is a vendor-defined fixed export format
  * (Cisco Systems NetFlow Version 5); RFC 3954 specifies Version 9 only and does not describe
@@ -203,8 +203,8 @@ typedef struct
     void (*const message_finish)(uint8_t *work);
 } FlowExportNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in FlowExportV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in FlowExportV, or a region of the borrow at a fixed offset.
 void protocore_flow_export_v5_header(const uint8_t *work);
 void protocore_flow_export_v5_record(const uint8_t *work);
 void protocore_flow_export_ipfix_begin(uint8_t *work);
@@ -215,10 +215,10 @@ void protocore_flow_export_data_record(uint8_t *work);
 void protocore_flow_export_data_set_end(uint8_t *work);
 void protocore_flow_export_message_finish(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `FlowExport.v5_header(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `FlowExport.v5_header(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const FlowExportNs FlowExport __attribute__((unused)) = {
     .v5_header = protocore_flow_export_v5_header,
     .v5_record = protocore_flow_export_v5_record,
@@ -234,9 +234,9 @@ static const FlowExportNs FlowExport __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_FLOW_EXPORT_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

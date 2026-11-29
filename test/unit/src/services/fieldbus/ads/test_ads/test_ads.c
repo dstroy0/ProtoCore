@@ -7,13 +7,15 @@
 // 38-octet preamble octet by octet - AMS/TCP reserved(2) + length(4), then target-before-source
 // AMSNetId + port, command id, state flags, cbData, error, invoke id - and every field is
 // little-endian. That case writes the whole expected frame out as literal octets derived from the
-// published layout, so a swapped target/source pair, a big-endian port, or a length that forgets to
-// exclude the AMS/TCP header cannot pass. The Beckhoff spec text itself is not redistributable, so
+// published layout. Thus a swapped target/source pair, a big-endian port, or a length that forgets to
+// exclude the AMS/TCP header cannot pass. The Beckhoff spec text itself is not redistributable. Thus
 // the numeric anchors quoted below are the published constants: TCP port 48898, command ids 1..9,
 // state flags 0x0004 request / 0x0005 response, and the well-known symbol index groups 0xF003/0xF005.
 
 #include "services/fieldbus/ads/ads.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -33,9 +35,9 @@ static AdsRequest route(void)
     AdsRequest r;
     static const uint8_t TARGET[ADS_NET_ID_LEN] = {5, 18, 3, 4, 1, 1};
     static const uint8_t SOURCE[ADS_NET_ID_LEN] = {192, 168, 1, 10, 1, 1};
-    memcpy(r.target.net_id, TARGET, ADS_NET_ID_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (r.target.net_id), .src = (TARGET), .bytes = (ADS_NET_ID_LEN));
     r.target.port = 851;
-    memcpy(r.source.net_id, SOURCE, ADS_NET_ID_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (r.source.net_id), .src = (SOURCE), .bytes = (ADS_NET_ID_LEN));
     r.source.port = 33000;
     r.invoke_id = 0x12345678u;
     return r;
@@ -68,8 +70,10 @@ void test_published_constants(void)
     TEST_ASSERT_EQUAL_HEX16(ADS_STATE_REQUEST | ADS_STATE_RESPONSE, ADS_STATE_REPLY);
 }
 
-// ReadDeviceInfo carries no payload, so its frame is exactly the preamble and every octet of it is
+// ReadDeviceInfo carries no payload. Thus its frame is exactly the preamble and every octet of it is
 // dictated by the AMS layout:
+//
+// ```
 //   00 00                       AMS/TCP reserved
 //   20 00 00 00                 length = 32 (AMS header) + 0 (cbData), little-endian
 //   05 12 03 04 01 01           target AMSNetId 5.18.3.4.1.1, in order
@@ -81,6 +85,7 @@ void test_published_constants(void)
 //   00 00 00 00                 cbData
 //   00 00 00 00                 error code, zero on a request
 //   78 56 34 12                 invoke id 0x12345678, little-endian
+// ```
 void test_ams_header_octet_layout(void)
 {
     static const uint8_t WANT[ADS_HDR_LEN] = {
@@ -90,7 +95,7 @@ void test_ams_header_octet_layout(void)
     };
     AdsRequest r = route();
     uint8_t buf[64];
-    memset(buf, 0xEE, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
     AdsV.build_read_device_info_args.buf = buf;
     AdsV.build_read_device_info_args.cap = sizeof(buf);
     AdsV.build_read_device_info_args.r = &r;
@@ -101,7 +106,7 @@ void test_ams_header_octet_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0xEEu, buf[ADS_HDR_LEN]); // nothing written past the frame
 }
 
-// The AMS/TCP length field counts the AMS header plus cbData and excludes its own 6 octets, so for
+// The AMS/TCP length field counts the AMS header plus cbData and excludes its own 6 octets. Thus for
 // a Read (payload = IndexGroup + IndexOffset + Length = 12) it reads 32 + 12 = 44 = 0x2C.
 void test_read_request_length_and_payload(void)
 {
@@ -342,7 +347,7 @@ void test_parse_read_response(void)
     TEST_ASSERT_EQUAL_HEX32(0x00000706u, res.result);
     TEST_ASSERT_EQUAL_UINT32(0u, res.len);
 
-    // A Length that runs past the buffer is refused rather than pointing at nothing.
+    // A Length that runs past the buffer is refused and not pointing at nothing.
     static const uint8_t LIES[10] = {0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0xAA, 0xBB};
     AdsV.parse_read_args.data = LIES;
     AdsV.parse_read_args.data_len = sizeof(LIES);
@@ -390,7 +395,7 @@ void test_parse_read_state_response(void)
 }
 
 // ReadDeviceInfo response: Result(4) + Major(1) + Minor(1) + Build(2) + Name(16). The name field is
-// a fixed 16 octets that need not be NUL-terminated, so the parser terminates its own copy.
+// a fixed 16 octets that need not be NUL-terminated. Thus the parser terminates its own copy.
 void test_parse_device_info_terminates_a_full_name(void)
 {
     static const uint8_t RESP[24] = {
@@ -410,7 +415,7 @@ void test_parse_device_info_terminates_a_full_name(void)
     TEST_ASSERT_EQUAL_UINT8(1u, info.version_minor);
     TEST_ASSERT_EQUAL_UINT16(4111u, info.version_build);
     TEST_ASSERT_EQUAL_STRING("TwinCAT3PlcRuntm", info.device_name);
-    TEST_ASSERT_EQUAL_size_t(16u, strlen(info.device_name));
+    TEST_ASSERT_EQUAL_size_t(16u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (info.device_name), .cap = MMGR_CARCER_MAX));
 
     AdsV.parse_read_device_info_args.data = RESP;
     AdsV.parse_read_device_info_args.data_len = 23;
@@ -444,10 +449,13 @@ void test_parse_add_notification_response(void)
 //
 // The timestamp is a Windows FILETIME, 100 ns ticks since 1601-01-01 UTC. The value used here is
 // the FILETIME of the Unix epoch, derived from the calendar alone:
+//
+// ```
 //   1601-01-01 .. 1970-01-01 = 369 years = 369*365 = 134685 days,
-//   plus leap days for 1604..1968 every 4th year = 92, less 1700/1800/1900 = 3, so +89
+//   plus leap days for 1604..1968 every 4th year = 92, less 1700/1800/1900 = 3. Thus +89
 //                            = 134774 days
 //   134774 * 86400 = 11644473600 s, * 10^7 ticks/s = 116444736000000000 = 0x019DB1DED53E8000
+// ```
 static uint32_t g_calls;
 static uint32_t g_handles[4];
 static uint64_t g_stamp;
@@ -529,7 +537,7 @@ void test_malformed_framing_is_refused(void)
     AdsAmsHeader h;
 
     uint8_t bad[64];
-    memcpy(bad, buf, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
     bad[0] = 0x01; // reserved must be zero
     AdsV.parse_ams_header_args.buf = bad;
     AdsV.parse_ams_header_args.len = n;
@@ -537,7 +545,7 @@ void test_malformed_framing_is_refused(void)
     Ads.parse_ams_header(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
 
-    memcpy(bad, buf, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
     bad[2] = 0x1F; // length 31 < the 32-octet AMS header
     AdsV.parse_ams_header_args.buf = bad;
     AdsV.parse_ams_header_args.len = n;
@@ -545,7 +553,7 @@ void test_malformed_framing_is_refused(void)
     Ads.parse_ams_header(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
 
-    memcpy(bad, buf, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
     bad[2] = 0xFF; // length promises far more than arrived
     bad[3] = 0x00;
     AdsV.parse_ams_header_args.buf = bad;
@@ -554,7 +562,7 @@ void test_malformed_framing_is_refused(void)
     Ads.parse_ams_header(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
 
-    memcpy(bad, buf, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
     bad[26] = 0x40; // cbData 64 with a frame that carries none
     AdsV.parse_ams_header_args.buf = bad;
     AdsV.parse_ams_header_args.len = n;
@@ -579,7 +587,7 @@ void test_malformed_framing_is_refused(void)
     TEST_ASSERT_FALSE(AdsV.ok);
 }
 
-// A buffer that cannot hold the whole frame yields 0 rather than a truncated one.
+// A buffer that cannot hold the whole frame yields 0 and not a truncated one.
 void test_builders_refuse_a_short_buffer(void)
 {
     AdsRequest r = route();

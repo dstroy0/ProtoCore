@@ -8,12 +8,11 @@
 // byte below is read off that table and the per-family diagrams beside it, never off this encoder.
 //
 // test_spec_first_byte_table is the load-bearing case: it walks each family across the exact value
-// where the spec's range ends, so a boundary written one off - 0x7f/0x80 for fixint, 31/32 for
+// where the spec's range ends. Thus a boundary written one off - 0x7f/0x80 for fixint, 31/32 for
 // fixstr, 15/16 for fixarray - changes the first byte and the case fails.
 
 #include "network_drivers/presentation/codec/msgpack/msgpack.h"
 #include "spatium/spatium.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -49,7 +48,7 @@ static uint8_t g_buf[128];
 //   fixmap 0x80-0x8f                 map 16 0xde          nil 0xc0   false 0xc2   true 0xc3
 void test_spec_first_byte_table(void)
 {
-    // positive fixint stores a 7-bit unsigned integer, so 0x7f is its last value
+    // positive fixint stores a 7-bit unsigned integer. Thus 0x7f is its last value
     ENC(MsgPack.put_uint(&w_, 0), "\x00");
     ENC(MsgPack.put_uint(&w_, 127), "\x7f");
     ENC(MsgPack.put_uint(&w_, 128), "\xcc\x80");
@@ -61,7 +60,7 @@ void test_spec_first_byte_table(void)
     ENC(MsgPack.put_uint(&w_, 4294967295ULL), "\xce\xff\xff\xff\xff");
     ENC(MsgPack.put_uint(&w_, 4294967296ULL), "\xcf\x00\x00\x00\x01\x00\x00\x00\x00");
 
-    // negative fixint 111YYYYY is an 8-bit signed integer, so 0xe0 is -32 and 0xff is -1
+    // negative fixint 111YYYYY is an 8-bit signed integer. Thus 0xe0 is -32 and 0xff is -1
     ENC(MsgPack.put_int(&w_, -1), "\xff");
     ENC(MsgPack.put_int(&w_, -32), "\xe0");
     ENC(MsgPack.put_int(&w_, -33), "\xd0\xdf");  // -33 as an int 8 is 0x100 - 33 = 0xdf
@@ -74,7 +73,7 @@ void test_spec_first_byte_table(void)
     // a non-negative int takes the uint family, which is shorter for the same value
     ENC(MsgPack.put_int(&w_, 1), "\x01");
 
-    // fixstr 101XXXXX carries a 5-bit length, so 31 is its last
+    // fixstr 101XXXXX carries a 5-bit length. Thus 31 is its last
     ENC(MsgPack.put_str(&w_, ""), "\xa0");
     ENC(MsgPack.put_str(&w_, "a"), "\xa1\x61");
     ENC(MsgPack.put_str_n(&w_, "0123456789012345678901234567890", 31), "\xbf"
@@ -86,7 +85,7 @@ void test_spec_first_byte_table(void)
     ENC(MsgPack.put_bytes(&w_, (const uint8_t *)"", 0), "\xc4\x00");
     ENC(MsgPack.put_bytes(&w_, (const uint8_t *)"\x01\x02", 2), "\xc4\x02\x01\x02");
 
-    // fixarray 1001XXXX and fixmap 1000XXXX carry a 4-bit count, so 15 is the last
+    // fixarray 1001XXXX and fixmap 1000XXXX carry a 4-bit count. Thus 15 is the last
     ENC(MsgPack.put_array(&w_, 0), "\x90");
     ENC(MsgPack.put_array(&w_, 15), "\x9f");
     ENC(MsgPack.put_array(&w_, 16), "\xdc\x00\x10");
@@ -114,7 +113,7 @@ void test_spec_float32(void)
 }
 
 // put_label is the encoding's choice of spelling for a map key. The binary packs carry the numeric
-// form, so it lands as an int and the name is not written.
+// form. Thus it lands as an int and the name is not written.
 void test_label_is_the_numeric_spelling(void)
 {
     ENC(MsgPack.put_label(&w_, "bn", -2), "\xfe"); // -2 as a negative fixint is 0x100 - 2
@@ -149,7 +148,7 @@ void test_peek_maps_first_byte_to_type(void)
 }
 
 // 0xc1 is listed "(never used)" and 0xc7-0xc9 / 0xd4-0xd8 are the ext family this codec does not
-// carry. All of them report INVALID rather than being read as something else.
+// carry. All of them report INVALID and not being read as something else.
 void test_never_used_and_ext_are_invalid(void)
 {
     static const uint8_t BAD[] = {0xc1, 0xc7, 0xc8, 0xc9, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8};
@@ -369,8 +368,8 @@ void test_error_is_sticky(void)
     TEST_ASSERT_TRUE(MsgPack.peek(&r) == PROTOCORE_CODEC_INVALID);
 }
 
-// A write that does not fit latches overflow and keeps counting, so spat.len reports the capacity the
-// buffer should have had rather than only that it failed.
+// A write that does not fit latches overflow and keeps counting. Thus spat.len reports the capacity the
+// buffer should have had and not only that it failed.
 void test_overflow_reports_the_size_needed(void)
 {
     uint8_t small[4];
@@ -384,7 +383,7 @@ void test_overflow_reports_the_size_needed(void)
     TEST_ASSERT_FALSE(EMBED_CALL(spat.cok, SpatiumCfg, .cspan = r));
 }
 
-// A null source string encodes as the empty string rather than reading through the pointer.
+// A null source string encodes as the empty string and not reading through the pointer.
 void test_null_string_is_empty(void)
 {
     ENC(MsgPack.put_str(&w_, NULL), "\xa0");

@@ -5,16 +5,20 @@
 // DeviceId.from_mac() builds an RFC 4122 version-5 UUID from a 6-byte MAC (namespace = the RFC
 // 4122 DNS namespace, name = lowercase MAC hex) via a single-block SHA-1 - pure (no heap, no
 // hardware). Worked example for performance_benching/device/<service>/: like services/fieldbus/modbus, this is a pure
-// protocol/format codec, so every call here exercises the real production code path. Out of
+// protocol/format codec. Thus every call here exercises the real production code path. Out of
 // scope: DeviceId.uuid(), the vendor-gated call that reads this chip's factory MAC via
 // esp_read_mac() - that's a one-time cold read of a provisioned eFuse value, not a repeatable
 // codec operation, and it is exactly the part test_matrix.json carves out as untestable on the
 // host (only DeviceId.from_mac() is checked there against Python's uuid.uuid5 reference values).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/device_id -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/signaling/device_id/device_id.h"
 

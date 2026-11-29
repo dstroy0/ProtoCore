@@ -4,16 +4,16 @@
 
 ## What this example teaches
 
-This is the [CBOR example](../Cbor) in a different wire format, in both
-directions: `GET /telemetry.msgpack` encodes the same `{heap, uptime, rssi}` map
-with the zero-heap MessagePack writer and streams it as `application/msgpack`, and
-`POST /decode` parses a posted MessagePack map with the zero-heap cursor decoder.
-MessagePack is widely supported across languages, so pick it over CBOR when your
-consuming stack already speaks it - the API and the zero-heap pattern are
-identical.
+This is the [CBOR example](../Cbor) in a different wire format, in the two directions.
+`GET /telemetry.msgpack` writes the same `{heap, uptime, rssi}` map with the MessagePack writer, and streams
+it as `application/msgpack`. `POST /decode` reads a MessagePack map from the request with the cursor
+decoder. The writer and the decoder use no heap.
 
-**Encoding with `mmgr_span`.** Initialize over a stack buffer, declare the map
-size, emit pairs, check `w.overflow`, write `w.pos` bytes:
+Many languages support MessagePack. Thus select it, and not CBOR, when the stack that receives the data
+already uses it. The API and the pattern with no heap are the same.
+
+**Encode with `mmgr_span`.** Start over a stack buffer, give the map size, write the pairs, check
+`w.overflow`, and write `w.pos` bytes:
 
 ```cpp
 uint8_t buf[64];
@@ -27,15 +27,14 @@ MsgPack.put_str(&w, "rssi"); MsgPack.put_int(&w, Physical.wifi->rssi());
 ctx.len = w.overflow ? 0 : w.pos;   // page these bytes out below
 ```
 
-As with CBOR, the payload is binary so it is delivered through the binary-safe
-`send_chunked()`, which pulls the encoded bytes from a `ChunkSource` generator
-(slice by slice, returning 0 to finish) rather than the C-string `send()`. The
-generator's `ctx` must outlive the call, so it is `static`.
+As with CBOR, the payload is binary. Thus the sketch sends it through `send_chunked()`, which is safe for
+binary data, and not through `send()`, which takes a C string. `send_chunked()` gets the encoded bytes
+from a `ChunkSource` generator, one part at a time, and the generator returns 0 to finish. The `ctx` of the
+generator must stay valid after the call, and thus it is `static`.
 
-**Decoding with `mmgr_cspan`.** The cursor decoder is the mirror image: bind a
-reader to the bytes, read the map header, then each key/value, and check
-`r.err` once at the end (it is sticky, so a single check covers the
-whole parse). Strings point straight into the source buffer, no copy:
+**Decode with `mmgr_cspan`.** The cursor decoder is the reverse of the writer. Bind a reader to the bytes,
+read the map header, then each key/value. Check `r.err` once at the end. After an error it stays set, and
+thus one check covers the whole parse. Strings point directly into the source buffer, with no copy:
 
 ```cpp
 mmgr_cspan r;
@@ -51,9 +50,9 @@ for (size_t i = 0; i < count && !r.err; i++) {
 if (r.err) { /* malformed / truncated */ }
 ```
 
-Every read is bounds-checked, so malformed or truncated input fails closed rather
-than over-reading. `MsgPack.peek()` reports the next object's type if you need to
-branch on it.
+Each read has a bounds check. Thus input with an error, or input that is too short, fails closed, and the
+decoder does not read past the end. `MsgPack.peek()` reports the type of the next object, if you must
+select a path on it.
 
 ## Build and run
 
@@ -71,12 +70,33 @@ printf '\x81\xa3led\x01' | curl -s --data-binary @- http://<ip>/decode
 
 ## Annotated source
 
-The complete sketch ([MsgPack.ino](MsgPack.ino)), reproduced verbatim with
-added explanatory comments:
+The complete sketch ([`MsgPack.ino`](MsgPack.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file MsgPack.ino
+ * @brief Encode and decode compact binary MessagePack (PROTOCORE_ENABLE_MSGPACK).
+ *
+ * GET /telemetry.msgpack encodes a small {heap, uptime, rssi} map with the
+ * zero-heap MessagePack writer into a stack buffer and streams the bytes as
+ * application/msgpack (via the binary-safe chunked writer). POST /decode runs the
+ * other direction: it parses a posted MessagePack map with the cursor decoder
+ * (MsgPack.peek / MsgPack.get_*, no heap, pointing into the request buffer) and
+ * echoes the parsed integer fields as text. MessagePack is a widely supported
+ * compact binary format - the same idea as the CBOR example, in the format your
+ * stack may prefer.
+ *
+ * NOTE: enable it for the whole build (a .ino #define does not reach the
+ * separately compiled library). In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_MSGPACK=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ *
+ * Try: curl -s http://<ip>/telemetry.msgpack | xxd
+ *      printf '\x81\xa3led\x01' | curl -s --data-binary @- http://<ip>/decode
+ */
 
 #define PROTOCORE_ENABLE_MSGPACK 1
 
@@ -87,10 +107,10 @@ added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 // One MessagePack map {"heap","uptime","rssi"}, encoded into a ctx buffer and
-// paged out by the chunk source (the same pattern scales to an arbitrarily large body).
+// paged out by the chunk source (the same pattern scales to an arbitrarily large
+// body: produce the next slice each call, return 0 when drained).
 struct MpCtx
 {
     uint8_t buf[64];
@@ -100,25 +120,31 @@ static size_t protocore_msgpack_source(uint8_t *out, size_t cap, void *vctx)
 {
     MpCtx *c = (MpCtx *)vctx;
     if (c->off >= c->len)
-        return 0; // done
+    {
+        return 0;
+    }
     size_t n = c->len - c->off;
     if (n > cap)
+    {
         n = cap;
+    }
     memcpy(out, c->buf + c->off, n);
     c->off += n;
     return n;
 }
 
-// Decodes a posted MessagePack map of {string: integer} and echoes "key=value".
+// Decodes a posted MessagePack map of {string: integer} and echoes each parsed
+// field as "key=value" text. Shows the cursor decoder: read the map header, then
+// each key (str) and value (int), checking r.err at the end.
 static void on_decode(uint8_t id, HttpReq *req)
 {
     mmgr_cspan r;
-    const SpatiumCfg r_args = {.cbuf =  req->body, .cap = req->body_len};
-    r = spat.cfrom(&r_args); // cursor over the request body
+    const SpatiumCfg r_args = {.cbuf = req->body, .cap = req->body_len};
+    r = spat.cfrom(&r_args);
     size_t count;
-    if (!MsgPack.get_map(&r, &count)) // header must be a map
+    if (!MsgPack.get_map(&r, &count))
     {
-        server.send(id, 400, "text/plain", "expected a MessagePack map");
+        send_text(id, 400, "text/plain", "expected a MessagePack map");
         return;
     }
     char out[160];
@@ -128,16 +154,18 @@ static void on_decode(uint8_t id, HttpReq *req)
         const char *key;
         size_t klen;
         int64_t val;
-        if (!MsgPack.get_str(&r, &key, &klen) || !MsgPack.get_int(&r, &val)) // key then value
+        if (!MsgPack.get_str(&r, &key, &klen) || !MsgPack.get_int(&r, &val))
+        {
             break;
+        }
         o += snprintf(out + o, sizeof(out) - o, "%.*s=%lld\n", (int)klen, key, (long long)val);
     }
-    if (r.err) // one sticky check covers the whole parse
+    if (r.err)
     {
-        server.send(id, 400, "text/plain", "malformed MessagePack");
+        send_text(id, 400, "text/plain", "malformed MessagePack");
         return;
     }
-    server.send(id, 200, "text/plain", out);
+    send_text(id, 200, "text/plain", out);
 }
 
 void setup()
@@ -153,13 +181,13 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/telemetry.msgpack", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/telemetry.msgpack", HTTP_GET, [](uint8_t id, HttpReq *) {
         static MpCtx ctx; // static: must outlive send_chunked
         mmgr_span w;
-        const SpatiumCfg w_args = {.buf =  ctx.buf, .cap = sizeof(ctx.buf)};
+        const SpatiumCfg w_args = {.buf = ctx.buf, .cap = sizeof(ctx.buf)};
         w = spat.from(&w_args);
         MsgPack.put_map(&w, 3);
         MsgPack.put_str(&w, "heap");
@@ -167,17 +195,17 @@ void setup()
         MsgPack.put_str(&w, "uptime");
         MsgPack.put_uint(&w, millis() / 1000);
         MsgPack.put_str(&w, "rssi");
-        MsgPack.put_int(&w, Physical.wifi->rssi());
+        MsgPack.put_int(&w, protocore_physical_rssi());
         ctx.len = w.overflow ? 0 : w.pos;
         ctx.off = 0;
-        server.send_chunked(id, 200, "application/msgpack", protocore_msgpack_source, &ctx);
+        send_chunked(id, 200, "application/msgpack", protocore_msgpack_source, &ctx);
     });
-    server.on("/decode", HttpMethod::HTTP_POST, on_decode); // decode side
-    server.begin(80);
+    on_http("/decode", HTTP_POST, on_decode);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

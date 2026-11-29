@@ -11,7 +11,8 @@
 // characters outside its alphabet.
 
 #include "network_drivers/presentation/codec/base64/base64.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -29,7 +30,7 @@ static void expect_encode(const char *in, const char *want)
 {
     char out[128];
     Base64V.encode_args.src = (const uint8_t *)in;
-    Base64V.encode_args.src_len = strlen(in);
+    Base64V.encode_args.src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (in), .cap = MMGR_CARCER_MAX);
     Base64V.encode_args.dst = out;
     Base64.encode(base64_work);
     TEST_ASSERT_EQUAL_STRING(want, out);
@@ -43,15 +44,18 @@ static void expect_decode(const char *in, const char *want)
     Base64V.decode_args.dst_cap = sizeof(out);
     Base64.decode(base64_work);
     size_t n = Base64V.n;
-    TEST_ASSERT_EQUAL_size_t(strlen(want), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)want, out, n);
 }
 
 // RFC 4648 sec 10, printed verbatim:
+//
+// ```
 //   BASE64("") = ""            BASE64("foob")   = "Zm9vYg=="
 //   BASE64("f") = "Zg=="       BASE64("fooba")  = "Zm9vYmE="
 //   BASE64("fo") = "Zm8="      BASE64("foobar") = "Zm9vYmFy"
 //   BASE64("foo") = "Zm9v"
+// ```
 void test_rfc4648_section_10_vectors(void)
 {
     expect_encode("", "");
@@ -73,7 +77,7 @@ void test_rfc4648_section_10_vectors(void)
 // The two alphabets differ only at values 62 and 63: sec 4 Table 1 spells them '+' and '/',
 // sec 5 Table 2 spells them '-' and '_'.
 //
-// FF EF FF is 111111 111110 111111 111111, so its four six-bit values are 63, 62, 63, 63 and the two
+// FF EF FF is 111111 111110 111111 111111. Thus its four six-bit values are 63, 62, 63, 63 and the two
 // spellings are "/+//" and "_-__" respectively.
 void test_rfc4648_alphabets_are_the_two_tables(void)
 {
@@ -106,7 +110,7 @@ void test_rfc4648_alphabets_are_the_two_tables(void)
 }
 
 // sec 3.3: characters outside the alphabet in use MUST be rejected. Each alphabet's 62/63 characters
-// are outside the other's, so a JWS segment (RFC 7515) decodes as base64url alone and never as a mix.
+// are outside the other's. Thus a JWS segment (RFC 7515) decodes as base64url alone and never as a mix.
 void test_each_alphabet_rejects_the_others_characters(void)
 {
     uint8_t out[8];
@@ -123,7 +127,7 @@ void test_each_alphabet_rejects_the_others_characters(void)
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n);
 }
 
-// sec 3.3 again, plus sec 3.2: padding brings the encoded form to a multiple of four characters, so
+// sec 3.3 again, plus sec 3.2: padding brings the encoded form to a multiple of four characters. Thus
 // a short quad and a pad anywhere but the tail of the final quad are not encoded data.
 void test_decode_rejects_malformed(void)
 {
@@ -160,7 +164,7 @@ void test_decode_rejects_malformed(void)
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n); // nor is '@'
 }
 
-// Every quad yields three octets, so a destination that cannot hold them is refused rather than
+// Every quad yields three octets. Thus a destination that cannot hold them is refused and not
 // overrun: "Zm9vYmFy" is 6 octets and a 2-octet destination cannot take it.
 void test_decode_refuses_a_short_destination(void)
 {
@@ -206,7 +210,7 @@ void test_decode_guards_every_octet_of_a_quad(void)
     TEST_ASSERT_EQUAL_size_t(3, Base64V.n);
 }
 
-// sec 5: base64url carries no padding, so its encoded length is the character count alone and the
+// sec 5: base64url carries no padding. Thus its encoded length is the character count alone and the
 // final group may be 2 or 3 characters. "Zm9v" is the sec 10 encoding of "foo" in an alphabet that
 // happens to spell it identically, and a caller that hands in a padded string stops at the pad.
 void test_url_decode_stops_at_padding(void)
@@ -237,7 +241,7 @@ void test_url_decode_stops_at_padding(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)"fo", out, 2);
 }
 
-// url_encode drops the padding sec 5 does not carry, so its output is the sec 10 encoding minus
+// url_encode drops the padding sec 5 does not carry. Thus its output is the sec 10 encoding minus
 // every '=' and its reported length is that character count.
 void test_url_encode_carries_no_padding(void)
 {
@@ -289,7 +293,7 @@ void test_url_decode_refuses_a_short_destination(void)
 
 // Round-trip identity over every tail length (0, 1, 2 mod 3), in both alphabets. Encode and decode
 // are separate code paths - a table lookup against a branchless classifier - so agreement across a
-// deterministic corpus checks one against the other rather than against itself.
+// deterministic corpus checks one against the other and not against itself.
 void test_round_trip_is_the_identity(void)
 {
     uint32_t s = 0x12345678u; // fixed LCG seed: the same corpus on every run and every platform
@@ -307,7 +311,7 @@ void test_round_trip_is_the_identity(void)
         Base64V.encode_args.src_len = len;
         Base64V.encode_args.dst = enc;
         Base64.encode(base64_work);
-        TEST_ASSERT_EQUAL_size_t(((len + 2u) / 3u) * 4u, strlen(enc));
+        TEST_ASSERT_EQUAL_size_t(((len + 2u) / 3u) * 4u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (enc), .cap = MMGR_CARCER_MAX));
 
         uint8_t dec[96];
         Base64V.decode_args.src = enc;

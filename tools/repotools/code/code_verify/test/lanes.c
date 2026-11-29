@@ -15,7 +15,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
 /**
  * @brief Counts matching 32 bit words, written so a vector target has something to widen.

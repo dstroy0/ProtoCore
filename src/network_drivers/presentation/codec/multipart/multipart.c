@@ -18,7 +18,7 @@
 #define MULTIPART_KEY_MAX 32
 
 // Length-bounded, binary-safe forward search for needle[0..nlen) within hay[0..hlen).
-// Unlike strstr, it does not stop at a NUL, so a body containing NUL bytes scans correctly.
+// Unlike strstr, it does not stop at a NUL. Thus a body containing NUL bytes scans correctly.
 static char *mem_find(char *hay, size_t hlen, const char *needle, size_t nlen)
 {
     if (nlen == 0 || nlen > hlen)
@@ -187,7 +187,7 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
                     v++;
                 }
                 // Extract filename before name: filename= appears after name= in the
-                // header, so extracting it first avoids corrupting name='s search
+                // header. Thus extracting it first avoids corrupting name='s search
                 // when extract_quoted_param null-terminates the value in-place.
                 part->filename = extract_quoted_param(v, "filename=");
                 part->name = extract_quoted_param(v, "name=");

@@ -11,7 +11,7 @@
 
 #if PROTOCORE_ENABLE_IFACE_BRIDGE
 
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "server/net/iface_bridge/iface_bridge/iface_bridge.h"
 #include "server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.h"
 #include "shared/ip/ip.h"
@@ -50,17 +50,17 @@ typedef struct
     uint8_t stream[PROTOCORE_BRIDGE_STREAM_CHUNK]; ///< the chunk a STREAM target moves per pump
 } BridgeGlueCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define IFACE_BRIDGE_HW_OFF_CTX 0u
 static_assert(IFACE_BRIDGE_HW_OFF_CTX + sizeof(BridgeGlueCtx) <= PROTOCORE_IFACE_BRIDGE_HW_BORROW,
               "PROTOCORE_IFACE_BRIDGE_HW_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(IFACE_BRIDGE_HW_OFF_CTX % _Alignof(BridgeGlueCtx) == 0,
               "IFACE_BRIDGE_HW_OFF_CTX is not a multiple of alignof(BridgeGlueCtx) - IFACE_BRIDGE_HW_CTX() would "
               "return a misaligned "
@@ -137,7 +137,7 @@ static embed_bool bus_txn(const BridgeTarget *t, const uint8_t *wbuf, uint16_t w
         return rlen ? protocore_i2c_read((uint8_t)t->addr_cs, rbuf, rlen) : EMBED_TRUE;
 
     case BRIDGE_BUS_SPI: {
-        // The target names its own clock, bit order and mode, so the transfer carries them rather
+        // The target names its own clock, bit order and mode. Thus the transfer carries them rather
         // than taking the bus owner's configured defaults. CS is held across both halves.
         uint8_t order = t->bit_order ? PROTOCORE_SPI_LSBFIRST : PROTOCORE_SPI_MSBFIRST;
         uint32_t hz = t->rate ? t->rate : PROTOCORE_SPI_HZ;
@@ -193,7 +193,7 @@ static void stream_sock_to_uart(uint8_t *work, uint8_t slot, const BridgeTarget 
 // STREAM: pipe UART RX -> socket (called from on_poll).
 static void stream_uart_to_sock(uint8_t *work, uint8_t slot, const BridgeTarget *t)
 {
-    // The driver ISR refills the UART ring independently of this loop, so the chunk count is what ends
+    // The driver ISR refills the UART ring independently of this loop. Thus the chunk count is what ends
     // the poll slice: at sustained line rate the available count never falls to zero on its own.
     for (uint8_t i = 0; i < PROTOCORE_BRIDGE_MAX_DRAIN && protocore_uart_available(t->unit) > 0; i++)
     {
@@ -220,7 +220,7 @@ static void stream_uart_to_sock(uint8_t *work, uint8_t slot, const BridgeTarget 
 // These four mirror the bus arm's signatures exactly, or the file does not parse. Three of them had
 // lost the TYPE of their first parameter - `bus_begin(work, const BridgeTarget *t)` - which is not a
 // K&R declaration the compiler can make sense of but a rewrite that reached into an arm nothing
-// compiles. Every host env states PROTOCORE_PLATFORM_HAS_BUS 1, so this half has never been built
+// compiles. Every host env states PROTOCORE_PLATFORM_HAS_BUS 1. Thus this half has never been built
 // and the damage sat here unreported.
 
 static void bus_begin(uint8_t *work, const BridgeTarget *t)
@@ -334,8 +334,8 @@ static void service_txn(uint8_t slot, const BridgeTarget *t)
 
 static void bridge_on_accept(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_iface_bridge_hw_span();
 
     if (!rule_for_slot(work, slot))
@@ -347,8 +347,8 @@ static void bridge_on_accept(uint8_t slot)
 
 static void bridge_on_data(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_iface_bridge_hw_span();
 
     const BridgeRule *r = rule_for_slot(work, slot);
@@ -370,8 +370,8 @@ static void bridge_on_data(uint8_t slot)
 
 static void bridge_on_poll(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_iface_bridge_hw_span();
 
     ConnPoolV.slot = slot;
@@ -391,11 +391,11 @@ static void bridge_on_poll(uint8_t slot)
 static void bridge_on_close(uint8_t slot)
 {
     (void)slot;
-    // Per-connection is stateless (the rule is re-derived from the listener id each callback), so there is
+    // Per-connection is stateless (the rule is re-derived from the listener id each callback). Thus there is
     // nothing to free; the transport owns the closing slot.
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to. on_abort is
+// Designated. Thus a member's position in the struct does not decide what it binds to. on_abort is
 // unset: a null one falls back to on_close.
 static const ProtoHandler s_bridge_handler = {
     .on_accept = bridge_on_accept, .on_data = bridge_on_data, .on_close = bridge_on_close, .on_poll = bridge_on_poll};
@@ -410,12 +410,17 @@ typedef struct
 } IfaceBridgeHwOwnCtx;
 static IfaceBridgeHwOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(iface_bridge_hw_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_IFACE_BRIDGE_HW_BORROW));
+LocusCarcerum(iface_bridge_hw_span_site, MMGR_MAXIMUM_SECURITY(iface_bridge_hw_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_iface_bridge_hw_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_IFACE_BRIDGE_HW_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&iface_bridge_hw_span_site.iface_bridge_hw_span_cells,
+                                                              PROTOCORE_IFACE_BRIDGE_HW_BORROW);
     }
     return s_own.span;
 }

@@ -4,9 +4,9 @@
 
 ## What this example teaches
 
-This is the redirect-callback half of an OAuth/OIDC login. After the user authorizes
-at the provider, the browser is redirected back to the device with `?code=...`; this
-handler exchanges that code at the provider's token endpoint for tokens. Where
+This is the half of an OAuth/OIDC login that the redirect calls. After the user gives authorization at the
+provider, the provider sends the browser back to the device with `?code=...`. This handler sends that code
+to the token endpoint of the provider, and gets the tokens. Where
 [OidcAuth](../OidcAuth) _verified_ a token someone else obtained, this one
 _obtains_ the tokens.
 
@@ -21,9 +21,9 @@ if (st != 200) { /* 502 */ }
 ```
 
 `protocore_oauth2_exchange_code()` POSTs the code to the token endpoint through the
-outbound HTTP client ([HttpClient](../HttpClient)) and fills a tokens struct.
-The `nullptr` argument is the PKCE `code_verifier` - pass it (and `nullptr` for the
-client secret) for a public client using PKCE instead of a client secret.
+outbound HTTP client ([HttpClient](../HttpClient)), and fills a token structure. The `nullptr` argument is
+the PKCE `code_verifier`. For a public client that uses PKCE in place of a client secret, give it, and give
+`nullptr` for the client secret.
 
 **Next steps.** Pair this with [OidcAuth](../OidcAuth) to verify the returned
 `id_token`, and call `protocore_oauth2_refresh()` later with the `refresh_token` for
@@ -45,12 +45,31 @@ curl "http://<ip>/callback?code=<auth_code>"   # {"token_type":"Bearer","expires
 
 ## Annotated source
 
-The complete sketch ([OAuth2.ino](OAuth2.ino)), reproduced verbatim with added
-explanatory comments:
+The complete sketch ([`OAuth2.ino`](OAuth2.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file OAuth2.ino
+ * @brief OAuth2 authorization-code exchange (PROTOCORE_ENABLE_OAUTH2).
+ *
+ * The redirect-callback half of an OAuth/OIDC login: after the user authorizes at
+ * the provider, the browser is redirected back with `?code=...`; this handler
+ * exchanges that code at the provider's token endpoint for tokens.
+ *
+ *   GET /callback?code=<auth_code>
+ *     -> exchanges the code, returns {"expires_in":3600,...}
+ *
+ * Pair it with services/security/oidc to verify the returned id_token, and call
+ * protocore_oauth2_refresh() later with the refresh_token to get fresh access tokens.
+ * Needs the HTTP(S) client (PROTOCORE_ENABLE_HTTP_CLIENT); use https:// token URLs in
+ * production and set a CA / pin on the client.
+ *
+ * NOTE: enable it (and the HTTP client) for the whole build. In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_OAUTH2=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1
+ */
 
 #define PROTOCORE_ENABLE_OAUTH2 1
 #define PROTOCORE_ENABLE_HTTP_CLIENT 1
@@ -68,7 +87,6 @@ static const char *CLIENT_ID = "your-client-id";
 static const char *CLIENT_SECRET = "your-client-secret"; // or nullptr + PKCE code_verifier
 static const char *REDIRECT_URI = "http://device.local/callback";
 
-PC server;
 
 void setup()
 {
@@ -77,39 +95,48 @@ void setup()
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
     while (!protocore_physical_wifi_up())
+    {
         delay(250);
-    Serial.print("IP: ");
+    }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/callback", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *req) {
-        const char *code = http_get_query(req, "code");
+    on_http("/callback", HTTP_GET, [](uint8_t id, HttpReq *req) {
+        const char *code = HttpParser.get_query(protocore_http_parser_span(), req, "code");
         if (!code)
         {
-            server.send(id, 400, "application/json", "{\"error\":\"missing code\"}");
+            send_text(id, 400, "application/json", "{\"error\":\"missing code\"}");
             return;
         }
-        protocore_o_auth2_tokens t;
-        int st = protocore_oauth2_exchange_code(TOKEN_URL, code, REDIRECT_URI, CLIENT_ID, CLIENT_SECRET, nullptr, &t);
+        Oauth2Tokens t;
+        Oauth2V.request.token_endpoint = TOKEN_URL;
+        Oauth2V.code_grant.code = code;
+        Oauth2V.code_grant.redirect_uri = REDIRECT_URI;
+        Oauth2V.code_grant.code_verifier = nullptr;
+        Oauth2V.client.client_id = CLIENT_ID;
+        Oauth2V.client.client_secret = CLIENT_SECRET;
+        Oauth2V.response.tokens = &t;
+        Oauth2.exchange_code(protocore_oauth2_span());
+        int st = (int)Oauth2V.i32;
         if (st != 200)
         {
             char b[48];
             snprintf(b, sizeof(b), "{\"error\":\"exchange failed\",\"status\":%d}", st);
-            server.send(id, 502, "application/json", b);
+            send_text(id, 502, "application/json", b);
             return;
         }
         // t.access_token / t.id_token / t.refresh_token are now populated.
         char b[96];
         snprintf(b, sizeof(b), "{\"token_type\":\"%s\",\"expires_in\":%ld}", t.token_type, t.expires_in);
-        server.send(id, 200, "application/json", b);
+        send_text(id, 200, "application/json", b);
     });
 
-    server.begin(80);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

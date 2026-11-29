@@ -7,16 +7,16 @@
  *
  * X.690 sec 10 makes DER a canonical subset of BER: every length is definite, and the shortest form
  * that fits. That is the whole of what this reads - an indefinite length, a redundant long form, or
- * a length that runs past the caller's buffer is refused rather than guessed at, because a parser
+ * a length that runs past the caller's buffer is refused and not guessed at, because a parser
  * that accepts more than the encoding allows accepts two encodings of the same certificate and
  * signature verification covers only one of them.
  *
  * Nothing is copied and nothing is allocated. A read reports a tag, a pointer into the caller's own
- * bytes, a length, and where the next value begins, so walking a structure is a sequence of reads
+ * bytes, a length, and where the next value begins. Thus walking a structure is a sequence of reads
  * against one buffer that outlives them all.
  *
- * The caller holds the position. A chain walk has two certificates open at once, so the cursor is a
- * value on the call rather than state in this module.
+ * The caller holds the position. A chain walk has two certificates open at once. Thus the cursor is a
+ * value on the call and not state in this module.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -134,8 +134,8 @@ typedef struct
     void (*const time)(const uint8_t *work);
 } DerNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in DerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in DerV, or a region of the borrow at a fixed offset.
 void protocore_der_read(const uint8_t *work);
 void protocore_der_enter(const uint8_t *work);
 void protocore_der_uint(const uint8_t *work);
@@ -143,10 +143,10 @@ void protocore_der_bitstring(const uint8_t *work);
 void protocore_der_oid_eq(const uint8_t *work);
 void protocore_der_time(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Der.read(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Der.read(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const DerNs Der __attribute__((unused)) = {
     .read = protocore_der_read,
     .enter = protocore_der_enter,

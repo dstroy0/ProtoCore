@@ -1,24 +1,36 @@
 # Standards conformance audit
 
-A per-standard conformance review of every entry in [STANDARDS.md](STANDARDS.md): the key MUST / SHOULD
-requirements checked against the implementation, and the evidence backing the verdict. It is the tracking
-artifact the roadmap's "audit the library against its standards" item asks for.
+This document is a conformance review of each standard in [STANDARDS.md](STANDARDS.md). For each
+standard, it gives the key MUST / SHOULD requirements, the check against the implementation and the
+evidence for the result. The `ROADMAP.md` item "audit the library against its standards" asks for this
+record.
 
-**Methodology.** For each standard: (1) read the authoritative text's conformance requirements, (2) check
-the implementation against them, (3) prefer a **real-peer conformance check** where one exists - the
-interop harness ([`test/servers/interop.py`](../test/servers/interop.py)) drives the device against the
-_reference_ implementation, not just our own round-trip, which is the strongest evidence a wire format is
-right. Where a real peer is not wired, the evidence is a host test with pinned spec vectors. Any genuine
-gap (breaks a compliant peer or violates a MUST) becomes a bug in [BUGS.md](BUGS.md) + a regression test;
-this pass found none open beyond the scope boundaries already tracked in [ROADMAP.md](ROADMAP.md).
+**Method.** For each standard, do these steps. Read the conformance requirements in the authoritative
+text. Check the implementation against them. Where a real peer exists, use a **conformance check
+against that peer**.
 
-**Verdict legend.** ✅ conformant (MUSTs met, evidence cited) - 🔷 conformant within a documented scope
-boundary (implemented part meets its MUSTs; the unimplemented part is roadmap, not a violation) -
-🔗 delegated to mbedTLS (the platform crypto/TLS stack owns conformance) - 📎 reference-only (notation /
-obsoleted, nothing to conform to).
+The interoperability harness ([`test/servers/interop.py`](../test/servers/interop.py)) runs the device
+against the _reference_ implementation, not only against our own code. That is the strongest evidence
+that a wire format is correct. Where no real peer is in the harness, the evidence is a host test with
+fixed vectors from the specification.
 
-**Evidence sources.** `native_*` = a host Unity test env - `interop:<peer>` = a real reference peer in the
-harness - `vec:<spec>` = pinned spec test vectors - `HW` = verified on ESP32 hardware.
+A genuine gap breaks a compliant peer or violates a MUST. Each one becomes a bug in [BUGS.md](BUGS.md)
+and a regression test. No gap is open, apart from the scope boundaries in [ROADMAP.md](ROADMAP.md).
+
+**Result marks:**
+
+- ✅ conformant: the implementation meets the MUSTs, and the evidence is in the table.
+- 🔷 conformant in a documented scope boundary: the part that exists meets its MUSTs. The part that
+  does not exist is in `ROADMAP.md`, and it is not a violation.
+- 🔗 mbedTLS has the conformance: the platform crypto/TLS stack owns it.
+- 📎 reference only: notation, or a standard that a later one replaces, with nothing to conform to.
+
+**Evidence sources:**
+
+- `native_*`: a host Unity test environment.
+- `interop:<peer>`: a real reference peer in the harness.
+- `vec:<spec>`: fixed test vectors from the specification.
+- `HW`: a check on ESP32 hardware.
 
 ---
 
@@ -150,27 +162,27 @@ harness - `vec:<spec>` = pinned spec test vectors - `HW` = verified on ESP32 har
 
 ## TLS (over TCP)
 
-| Standard         | Verdict | Key MUSTs checked                                                             | Evidence                     |
-| ---------------- | ------- | ----------------------------------------------------------------------------- | ---------------------------- |
-| RFC 8446 TLS 1.3 | 🔗      | Record/handshake owned by mbedTLS; version + cipher **policy** layered on top | `native_tls_policy`, mbedTLS |
-| RFC 5246 TLS 1.2 | 🔗      | mbedTLS; floored at 1.2, negotiated version observable                        | `native_tls_policy`, mbedTLS |
-| RFC 5077 tickets | ✅      | Session resumption via mbedTLS with explicit server ticket key rotation       | `native_tls_policy`, HW      |
+| Standard         | Verdict | Key MUSTs checked                                                                                                                       | Evidence                                                   |
+| ---------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| RFC 8446 TLS 1.3 | 🔷      | Server and client handshake + record layer of the library engine (TLS_AES_128_GCM_SHA256 / TLS_AES_256_GCM_SHA384, X25519, Ed25519 RPK) | `native_tls_record`, `native_tls_conn`, `native_tls13_kdf` |
+| RFC 5246 TLS 1.2 | 📎      | Not implemented: the engine is TLS 1.3 only; the version **policy** layer reports the version                                           | `native_tls_policy`                                        |
+| RFC 8446 tickets | 🔷      | NewSessionTicket (sec 4.6.1), `pre_shared_key` + binder (sec 4.2.11), `psk_dhe_ke` only (sec 4.2.9); no 0-RTT early data                | `native_tls_resumption` (RFC 8448 sec 4)                   |
 
 ---
 
 ## Findings
 
-No open conformance defects were found in this pass. The library's wire formats for the major protocols
-(HTTP, WebSocket, CoAP, MQTT, Modbus, SNMP, OPC UA, SSH) are each verified against a **real reference
-implementation** in the interop harness - the definitive conformance check - and the cryptographic
-primitives are pinned to their FIPS/RFC test vectors. The two most recent findings that came out of this
-kind of review (HTTP request-smuggling framing, and the CoAP-Observe monotonic-clock bug) are fixed and
-regression-tested.
+No conformance defect is open. Each major protocol (HTTP, WebSocket, CoAP, MQTT, Modbus, SNMP, OPC UA,
+SSH) has a check against a **real reference implementation** in the interoperability
+harness. That is the definitive conformance check. The cryptographic primitives have
+checks against their FIPS/RFC test vectors. Two defects from this type of review have a fix and a
+regression test. They are HTTP request smuggling in the message frame, and the CoAP-Observe bug of the
+monotonic clock.
 
-Items marked 🔷 are documented **scope boundaries**, not violations: the implemented subset meets its
-MUSTs, and the unimplemented remainder (QUIC loss recovery / congestion control, the HTTP/3 UDP server
-wiring, the bounded GraphQL subset) is tracked in [ROADMAP.md](ROADMAP.md). Items marked 🔗 delegate
-conformance to mbedTLS, the audited platform TLS/crypto stack.
+An item with 🔷 is a documented **scope boundary**, not a violation. The subset that exists meets its
+MUSTs. [ROADMAP.md](ROADMAP.md) has the rest: QUIC loss recovery and congestion control, the HTTP/3
+UDP server connection and the bounded GraphQL subset. An item with 🔗 gives the conformance to mbedTLS,
+the audited platform TLS/crypto stack.
 
-_This audit is re-run when a subsystem changes; keep the verdict + evidence column current as protocols
-are added or a spec is revised._
+_Run this audit again when a subsystem changes. Keep the result and evidence columns current when a
+protocol comes in or a specification changes._

@@ -3,14 +3,14 @@
 //
 // On-device CCOUNT microbenchmark for the IEC 60870-5-101/-104 telecontrol codec
 // (services/energy/iec60870). Like performance_benching/device/modbus, this is a pure protocol codec with no hardware
-// involved, so every call here exercises the real production code path - there is no I2C/SPI/UART/
+// involved. Thus every call here exercises the real production code path - there is no I2C/SPI/UART/
 // socket to stub. What is benched, all deterministic and heap-free:
 //   - protocore_iec104_build_i / protocore_iec104_parse - the -104 APCI (start + length + 4 control octets)
 //     in its I-format, encode and decode.
 //   - protocore_iec_asdu_build_header - the shared 6-octet ASDU header (type id, VSQ, COT, common addr).
 //   - protocore_iec101_build_variable / protocore_iec101_parse - the -101 FT1.2 variable-length link frame
 //     (68 L L 68 C A <asdu> CS 16). These two walk the frame body to compute/verify the 8-bit sum
-//     checksum, so they are timed as DBENCH_BULK to report ns/byte + MB/s over the whole frame.
+//     checksum. Thus they are timed as DBENCH_BULK to report ns/byte + MB/s over the whole frame.
 //   - protocore_iec_get_ioa - reading the 3-octet little-endian Information Object Address.
 // Out of scope: the per-type-id information elements (single/double point, measured values,
 // commands) are the application's, not this framing layer. And no real -104 TCP socket or -101
@@ -18,10 +18,14 @@
 //
 // Sample frames are the known-good, spec-conformant byte vectors from test/test_iec60870.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/iec60870 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/energy/iec60870/iec60870.h"
 
@@ -34,7 +38,7 @@ void dbench_run(void)
     // A tiny spec-conformant ASDU (header only), straight out of test_iec60870.cpp.
     static const uint8_t asdu[6] = {0x09, 0x01, 0x03, 0x00, 0x0A, 0x00};
 
-    // Pre-build the two frames we will parse in the loop, so parse timing is not polluted by build.
+    // Pre-build the two frames we will parse in the loop. Thus parse timing is not polluted by build.
     static uint8_t i_frame[32];
     size_t i_len = protocore_iec104_build_i(i_frame, sizeof(i_frame), 100, 50, asdu, sizeof(asdu));
 

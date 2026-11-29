@@ -6,12 +6,14 @@
 // The load-bearing case is test_predefined_entities: XML 1.0 sec 4.6 publishes exactly five
 // predefined entities and their expansions, and RFC 6120 sec 11.1 makes those five the only entity
 // references an XMPP stream may carry. An unescaped '<' inside a body ends the stanza early on the
-// peer, so reproducing all five is what makes this codec safe to feed user text to. The stream
+// peer. Thus reproducing all five is what makes this codec safe to feed user text to. The stream
 // header case pins the three fixed values RFC 6120 requires on it. The stanza cases pin the element
 // names of sec 8.2 and the common attribute names of sec 8.1.
 
 #include "services/iot/xmpp/xmpp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -26,7 +28,7 @@ void tearDown(void)
 
 static char g_buf[512];
 
-// Clear every member a build reads, so each case only carries what it sets.
+// Clear every member a build reads. Thus each case only carries what it sets.
 static void reset(void)
 {
     XmppV.out.buf = g_buf;
@@ -48,13 +50,13 @@ static void read_stanza(const char *xml, const char *attr)
     XmppV.out.buf = g_buf;
     XmppV.out.cap = sizeof(g_buf);
     XmppV.stanza.xml = xml;
-    XmppV.stanza.len = xml ? strlen(xml) : 0;
+    XmppV.stanza.len = xml ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (xml), .cap = MMGR_CARCER_MAX) : 0;
     XmppV.stanza.attr = attr;
 }
 
 // XML 1.0 (Fifth Edition) sec 4.6 defines five predefined entities: amp, lt, gt, apos and quot,
 // standing for '&', '<', '>', '\'' and '"'. RFC 6120 sec 11.1 bars every other entity reference
-// from an XMPP stream, so these five are the whole escape.
+// from an XMPP stream. Thus these five are the whole escape.
 void test_predefined_entities(void)
 {
     static const char IN[] = "a<b>c&d'e\"f";
@@ -65,7 +67,7 @@ void test_predefined_entities(void)
 
     TEST_ASSERT_TRUE(XmppV.ok);
     TEST_ASSERT_EQUAL_STRING("a&lt;b&gt;c&amp;d&apos;e&quot;f", g_buf);
-    TEST_ASSERT_EQUAL_UINT(strlen(g_buf), XmppV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX), XmppV.n);
 }
 
 // Text carrying none of the five passes through unchanged, octet for octet.
@@ -114,8 +116,8 @@ void test_stream_header(void)
     XmppV.stream.to = "im.example.com";
     Xmpp.stream_open(xmpp_work);
     TEST_ASSERT_TRUE(XmppV.ok);
-    TEST_ASSERT_NULL(strstr(g_buf, "from="));
-    TEST_ASSERT_NOT_NULL(strstr(g_buf, " to=\"im.example.com\""));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX, .other = ("from="), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX, .other = (" to=\"im.example.com\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6120 sec 8.2.1 `<message/>` with the sec 8.1 common attributes, carrying the `<body/>` of
@@ -144,7 +146,7 @@ void test_message_stanza(void)
     TEST_ASSERT_EQUAL_STRING("<message to=\"romeo@example.net\"></message>", g_buf);
 }
 
-// The body is character data, so the five entities apply to it: a '<' in a body must not be able to
+// The body is character data. Thus the five entities apply to it: a '<' in a body must not be able to
 // close the stanza on the peer.
 void test_message_body_is_escaped(void)
 {
@@ -159,7 +161,7 @@ void test_message_body_is_escaped(void)
                              g_buf);
 }
 
-// An attribute value is escaped the same way (XML 1.0 production [10] AttValue), so a quote in a
+// An attribute value is escaped the same way (XML 1.0 production [10] AttValue). Thus a quote in a
 // value cannot close the attribute early.
 void test_attribute_values_are_escaped(void)
 {
@@ -229,7 +231,7 @@ void test_stanza_name(void)
 }
 
 // '<?' opens a processing instruction (XML 1.0 sec 2.6), '<!' a comment (sec 2.5), '</' an end-tag
-// (sec 3.1). None of them is a start-tag, so the read walks past them to the first one that is.
+// (sec 3.1). None of them is a start-tag. Thus the read walks past them to the first one that is.
 void test_stanza_name_skips_non_start_tags(void)
 {
     read_stanza("<?xml version='1.0'?><stream:stream xmlns='jabber:client'>", NULL);
@@ -269,7 +271,7 @@ void test_attribute_read(void)
     TEST_ASSERT_EQUAL_UINT(0u, XmppV.n);
 }
 
-// Production [40] puts S in front of every attribute specification, so a name that is only the tail
+// Production [40] puts S in front of every attribute specification. Thus a name that is only the tail
 // of a longer one is not that attribute.
 void test_attribute_name_must_start_an_attribute(void)
 {
@@ -300,7 +302,7 @@ void test_attribute_read_stops_at_the_start_tag(void)
 }
 
 // A name that is not in the start-tag, a value with no delimiter, and a missing argument are each
-// reported rather than guessed at.
+// reported and not guessed at.
 void test_attribute_read_refusals(void)
 {
     read_stanza("<message to='a'>", "type");
@@ -363,7 +365,7 @@ void test_build_then_read_round_trip(void)
     TEST_ASSERT_TRUE(XmppV.ok);
 
     static char stanza[256];
-    memcpy(stanza, g_buf, XmppV.n + 1);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stanza), .src = (g_buf), .bytes = (XmppV.n + 1));
 
     read_stanza(stanza, NULL);
     Xmpp.stanza_name(xmpp_work);

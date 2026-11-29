@@ -7,12 +7,12 @@
 // RFC 9001 Appendix A prints the unprotected headers of a real client Initial (A.2), server Initial
 // (A.3), Retry (A.4) and short-header (A.5) packet as hex strings.
 // test_rfc9001_published_headers is the load-bearing case: those four byte strings are parsed and
-// two of them rebuilt, so every field offset in RFC 9000 sec 17.2 / 17.3 is checked against packets
-// the specification itself wrote out rather than against this module's own idea of the layout. The
+// two of them rebuilt. Thus every field offset in RFC 9000 sec 17.2 / 17.3 is checked against packets
+// the specification itself wrote out and not against this module's own idea of the layout. The
 // packet-number cases use the three worked examples of RFC 9000 Appendix A.2 and A.3.
 
 #include "network_drivers/presentation/http/http3/quic_packet/quic_packet.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -27,11 +27,14 @@ void tearDown(void)
 
 static uint8_t g_out[64];
 
-// A stand-in for an absent connection ID, so a zero length is passed with a real pointer.
+// A stand-in for an absent connection ID. Thus a zero length is passed with a real pointer.
 static const uint8_t NONE[1] = {0};
 
 // RFC 9001 A.2: "The header includes the connection ID and a packet number of 2:
+//
+// ```
 //   c300000001088394c8f03e5157080000449e00000002"
+// ```
 static const uint8_t A2_CLIENT_INITIAL[22] = {0xc3, 0x00, 0x00, 0x00, 0x01, 0x08, 0x83, 0x94, 0xc8, 0xf0, 0x3e,
                                               0x51, 0x57, 0x08, 0x00, 0x00, 0x44, 0x9e, 0x00, 0x00, 0x00, 0x02};
 
@@ -53,7 +56,7 @@ void test_rfc9001_published_headers(void)
     QuicLongHeader h;
 
     // A.2 client Initial: 0xc3 = long form, Fixed Bit, type 0x00, and 0b11 in the packet-number
-    // length bits, which sec 17.2 defines as length - 1, so 4 octets - the RFC says as much.
+    // length bits, which sec 17.2 defines as length - 1. Thus 4 octets - the RFC says as much.
     embed_bool quic_packet_ok = QuicPacket.is_long_header(quic_packet_work, A2_CLIENT_INITIAL[0]);
     TEST_ASSERT_TRUE(quic_packet_ok);
     quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, A2_CLIENT_INITIAL, sizeof(A2_CLIENT_INITIAL), &h);
@@ -137,7 +140,7 @@ void test_rfc9000_fixed_bit_is_required(void)
 {
     QuicLongHeader h;
     uint8_t buf[sizeof(A2_CLIENT_INITIAL)];
-    memcpy(buf, A2_CLIENT_INITIAL, sizeof(buf));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (A2_CLIENT_INITIAL), .bytes = (sizeof(buf)));
     buf[0] &= (uint8_t)~0x40;
     embed_bool quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, buf, sizeof(buf), &h);
     TEST_ASSERT_FALSE(quic_packet_ok);
@@ -149,14 +152,14 @@ void test_rfc9000_fixed_bit_is_required(void)
     sh[0] = 0x02; // Fixed Bit clear
     quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, sh, sizeof(sh), 0, &s);
     TEST_ASSERT_FALSE(quic_packet_ok);
-    sh[0] = 0xC2; // long form, so not a short header at all
+    sh[0] = 0xC2; // long form. Thus not a short header at all
     quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, sh, sizeof(sh), 0, &s);
     TEST_ASSERT_FALSE(quic_packet_ok);
 }
 
 // RFC 9001 A.5: "unprotected header = 4200bff4" for a short-header packet with an empty Destination
 // Connection ID and a 3-octet packet number. RFC 9000 sec 17.3.1 Figure 19 puts Header Form (0),
-// Fixed Bit (1), Spin Bit, two reserved bits, Key Phase and the Packet Number Length in byte 0, so
+// Fixed Bit (1), Spin Bit, two reserved bits, Key Phase and the Packet Number Length in byte 0. Thus
 // 0x42 = 0100 0010 is spin 0, key phase 0 and 0b10 = 3 octets of packet number.
 void test_rfc9001_short_header(void)
 {
@@ -201,7 +204,7 @@ void test_rfc9000_version_negotiation(void)
     TEST_ASSERT_EQUAL_UINT(19u, n);
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 19);
 
-    // Version 0 is what marks it, and it is the one long header exempt from the Fixed Bit rule
+    // Version 0 marks it, and it is the only long header exempt from the Fixed Bit rule
     QuicLongHeader h;
     embed_bool quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, g_out, n, &h);
     TEST_ASSERT_TRUE(quic_packet_ok);
@@ -259,8 +262,8 @@ void test_rfc9000_a3_packet_number_decode(void)
     uint64_t quic_packet_u64 = QuicPacket.pn_decode(quic_packet_work, 0xa82f30eaULL, 0x9b32ULL, 16);
     TEST_ASSERT_EQUAL_HEX64(0xa82f9b32ULL, quic_packet_u64);
 
-    // RFC 9001 A.5 states a packet number of 654360564 (0x2700bff4) encoded on 3 octets as 0x00bff4,
-    // so decoding that field against the packet before it recovers the same full number
+    // RFC 9001 A.5 states a packet number of 654360564 (0x2700bff4) encoded on 3 octets as 0x00bff4. Thus a decode of
+    // that field against the packet before it recovers the same full number
     quic_packet_u64 = QuicPacket.pn_decode(quic_packet_work, 0x2700bff3ULL, 0x00bff4ULL, 24);
     TEST_ASSERT_EQUAL_HEX64(0x2700bff4ULL, quic_packet_u64);
 
@@ -269,19 +272,19 @@ void test_rfc9000_a3_packet_number_decode(void)
     // the nearer candidate 0x200 sits on the excluded edge and gets one window added.
     quic_packet_u64 = QuicPacket.pn_decode(quic_packet_work, 0x27fULL, 0x00ULL, 8);
     TEST_ASSERT_EQUAL_HEX64(0x300ULL, quic_packet_u64);
-    // and the other direction, with a largest of 0x300: expected 0x301, window (0x281, 0x381], so a
-    // truncated 0xff names the late 0x2ff rather than the candidate 0x3ff above the window
+    // and the other direction, with a largest of 0x300: expected 0x301, window (0x281, 0x381]. Thus a
+    // truncated 0xff names the late 0x2ff and not the candidate 0x3ff above the window
     quic_packet_u64 = QuicPacket.pn_decode(quic_packet_work, 0x300ULL, 0xffULL, 8);
     TEST_ASSERT_EQUAL_HEX64(0x2ffULL, quic_packet_u64);
 }
 
-// RFC 9000 sec 17.2: a connection ID is at most 20 octets in this version, so a longer one has no
+// RFC 9000 sec 17.2: a connection ID is at most 20 octets in this version. Thus a longer one has no
 // valid encoding and a declared length past the end of the datagram is truncation.
 void test_connection_id_bounds(void)
 {
     QuicLongHeader h;
     uint8_t big[32];
-    memset(big, 0xAA, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0xAA), .bytes = (sizeof(big)));
     TEST_ASSERT_EQUAL_UINT(20u, (unsigned)QUIC_MAX_CID_LEN);
     size_t quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
                                                         QUIC_VERSION_1, big, 21, NONE, 0, 1);
@@ -312,7 +315,7 @@ void test_connection_id_bounds(void)
     TEST_ASSERT_EQUAL_UINT(0u, quic_packet_n);
 }
 
-// A header cut short of a field it declares is refused rather than read past the datagram.
+// A header cut short of a field it declares is refused and not read past the datagram.
 void test_truncated_headers_are_refused(void)
 {
     QuicLongHeader h;

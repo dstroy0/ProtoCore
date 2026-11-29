@@ -12,7 +12,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "numeros_scribo/numeros_scribo.h" // the one frame engine
-#include "server/core/worker/worker.h"     // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h"     // The persistent end that holds the state of this module.
 #include "upload_service.h"
 
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
@@ -36,17 +36,17 @@ typedef struct
     size_t written;    ///< Bytes written so far / in the last upload.
 } UploadCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define UPLOAD_SERVICE_OFF_CTX 0u
 static_assert(UPLOAD_SERVICE_OFF_CTX + sizeof(UploadCtx) <= PROTOCORE_UPLOAD_SERVICE_BORROW,
               "PROTOCORE_UPLOAD_SERVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     UPLOAD_SERVICE_OFF_CTX % _Alignof(UploadCtx) == 0,
     "UPLOAD_SERVICE_OFF_CTX is not a multiple of alignof(UploadCtx) - UPLOAD_SERVICE_CTX() would return a misaligned "
@@ -68,12 +68,17 @@ typedef struct
 } UploadServiceOwnCtx;
 static UploadServiceOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(upload_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UPLOAD_SERVICE_BORROW));
+LocusCarcerum(upload_service_span_site, MMGR_MINIMUM_SECURITY(upload_service_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_upload_service_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_UPLOAD_SERVICE_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&upload_service_span_site.upload_service_span_cells,
+                                                             PROTOCORE_UPLOAD_SERVICE_BORROW);
     }
     return s_own.span;
 }
@@ -81,8 +86,8 @@ uint8_t *protocore_upload_service_span(void)
 /// @brief Stream-begin hook: accept POST @p UPLOAD_SERVICE_CTX(work)->path and open the destination file.
 static embed_bool upload_stream_begin(HttpReq *req) // NOSONAR(c:S995): the stream hook type fixes it
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_upload_service_span();
 
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "POST", .cap = sizeof("POST"),
@@ -108,8 +113,8 @@ static embed_bool upload_stream_begin(HttpReq *req) // NOSONAR(c:S995): the stre
     UPLOAD_SERVICE_CTX(work)->error = EMBED_FALSE;
     UPLOAD_SERVICE_CTX(work)->written = 0;
     UPLOAD_SERVICE_CTX(work)->handle = -1;
-    // The seam fails closed when nothing is mounted, so a cold mount answers "upload failed"
-    // rather than faulting.
+    // The seam fails closed when nothing is mounted. Thus a cold mount answers "upload failed"
+    // and not faulting.
     Mnt.active(protocore_upload_service_span());
     const protocore_mnt_backend *mnt = MntV.backend;
     if (mnt && UPLOAD_SERVICE_CTX(work)->dest)
@@ -135,8 +140,8 @@ static embed_bool upload_stream_begin(HttpReq *req) // NOSONAR(c:S995): the stre
 /// @brief Stream-data hook: write one body chunk to the destination file.
 static void upload_stream_data(HttpReq *req, const uint8_t *data, size_t len) // NOSONAR(c:S995): hook type
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_upload_service_span();
 
     (void)req; // a single upload streams at a time
@@ -158,8 +163,8 @@ static void upload_stream_data(HttpReq *req, const uint8_t *data, size_t len) //
 /// @brief HttpRoute handler (runs at PARSE_COMPLETE): close the file and reply.
 static void upload_handle(uint8_t slot_id, HttpReq *req)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_upload_service_span();
 
     if (!req->body_streaming)

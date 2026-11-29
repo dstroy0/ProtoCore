@@ -1,21 +1,15 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for src/network_drivers/transport/net_addr/net_addr.h - the stack's address as the
-// library's protocore_ip.
+// Host tests for src/network_drivers/transport/net_addr/net_addr.h - the address of the stack as the library's
+// protocore_ip.
 //
-// Two surfaces, and both are driven here: the flat pair every caller in the tree uses, and the
-// NetAddr entries, which until now no call site in src/ or test/ ever reached.
-//
-// The cases assert on the BYTES rather than on a word, because that is the bug the module exists
-// to avoid: the stack hands the four v4 octets back inside a uint32_t whose memory is the address
-// in network order, so reading its arithmetic value byte reverses it on a little-endian host and
-// the round trip still passes if both directions make the same mistake. Each direction is checked
-// against a literal, so a shared byte swap fails.
+// The address of the stack is a protocore_ip, the form of idemIP. Thus each call copies it and checks the family.
+// The cases assert on the bytes, against a literal in each direction.
 
 #include "network_drivers/transport/net_addr/net_addr.h"
 #include "shared/ip/ip.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -24,8 +18,8 @@ static protocore_ip g_lib;
 
 void setUp(void)
 {
-    memset(&g_stack, 0, sizeof(g_stack));
-    memset(&g_lib, 0, sizeof(g_lib));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (uint8_t)(0), .bytes = (sizeof(g_stack)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_lib), .val = (uint8_t)(0), .bytes = (sizeof(g_lib)));
     NetAddr.ok = EMBED_FALSE;
 }
 
@@ -37,7 +31,7 @@ static const uint8_t V6_DOC[16] = {0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x0
                                    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
 
 // ---------------------------------------------------------------------------
-// Inbound: the stack's address, read into the library's
+// Inbound: the address of the stack, read into the library's
 // ---------------------------------------------------------------------------
 
 // The four octets land in the first four bytes, in the order they are written in.
@@ -57,8 +51,8 @@ void test_v4_reads_into_the_library_address_in_network_order(void)
 // The sixteen bytes cross unchanged.
 void test_v6_reads_into_the_library_address_unchanged(void)
 {
-    g_stack.type = PROTOCORE_NET_TYPE_V6;
-    memcpy(g_stack.bytes, V6_DOC, sizeof(V6_DOC));
+    protocore_net_ip6_mark(&g_stack);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (protocore_net_ip6_wbytes(&g_stack)), .src = (V6_DOC), .bytes = (16));
 
     protocore_net_addr_to_ip(&g_stack, &g_lib);
 
@@ -66,20 +60,20 @@ void test_v6_reads_into_the_library_address_unchanged(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(V6_DOC, g_lib.bytes, 16);
 }
 
-// A family the stack tagged neither v4 nor v6 converts to nothing, not to a wrong v4.
-void test_an_untagged_family_reads_as_none(void)
+// A family that names neither version reads as nothing, and not as a wrong v4.
+void test_an_unknown_family_reads_as_none(void)
 {
-    g_stack.type = PROTOCORE_NET_TYPE_ANY;
-    g_stack.bytes[0] = 0xFF;
-
     g_lib = protocore_ip_from_v4_octets(10, 0, 0, 1); // something to overwrite
+    g_stack.family = PROTOCORE_IP_NONE;
+    g_stack.bytes[0] = 192;
+
     protocore_net_addr_to_ip(&g_stack, &g_lib);
 
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_IP_NONE, g_lib.family);
     TEST_ASSERT_EQUAL_UINT8(0, g_lib.bytes[0]);
 }
 
-// A null source empties the destination rather than leaving what was there.
+// A null source empties the destination, and does not leave what was there.
 void test_a_null_source_empties_the_destination(void)
 {
     g_lib = protocore_ip_from_v4_octets(10, 0, 0, 1);
@@ -94,62 +88,55 @@ void test_a_null_source_empties_the_destination(void)
 void test_a_null_destination_reads_nothing(void)
 {
     protocore_net_ip4_set(&g_stack, 192, 0, 2, 13);
+
     protocore_net_addr_to_ip(&g_stack, NULL);
 }
 
 // ---------------------------------------------------------------------------
-// Outbound: the library's address, written into the stack's
+// Outbound: the library's address, written into the address of the stack
 // ---------------------------------------------------------------------------
 
-// The four octets land in the stack's own v4 form, tagged v4.
+// The four octets go first, the twelve after them are zero, and the family is v4.
 void test_v4_writes_into_the_stack_address(void)
 {
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (uint8_t)(0xEE), .bytes = (sizeof(g_stack))); // something to overwrite
     g_lib = protocore_ip_from_v4_octets(198, 51, 100, 7);
 
     TEST_ASSERT_TRUE(protocore_net_addr_from_ip(&g_lib, &g_stack));
 
+    static const uint8_t want[16] = {198, 51, 100, 7};
     TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&g_stack));
-    uint32_t word = protocore_net_ip4_u32(protocore_net_ip_as_v4(&g_stack));
-    uint8_t octets[4];
-    memcpy(octets, &word, 4);
-    TEST_ASSERT_EQUAL_UINT8(198, octets[0]);
-    TEST_ASSERT_EQUAL_UINT8(51, octets[1]);
-    TEST_ASSERT_EQUAL_UINT8(100, octets[2]);
-    TEST_ASSERT_EQUAL_UINT8(7, octets[3]);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(want, g_stack.bytes, 16);
 }
 
-// The sixteen bytes cross unchanged, and the address is tagged v6.
+// The sixteen bytes cross unchanged, and the family is v6.
 void test_v6_writes_into_the_stack_address(void)
 {
     g_lib = protocore_ip_from_v6_bytes(V6_DOC);
 
-    embed_bool ok = protocore_net_addr_from_ip(&g_lib, &g_stack);
+    TEST_ASSERT_TRUE(protocore_net_addr_from_ip(&g_lib, &g_stack));
 
-#if PROTOCORE_NET_HAS_IPV6
-    TEST_ASSERT_TRUE(ok);
     TEST_ASSERT_TRUE(protocore_net_ip_is_v6(&g_stack));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(V6_DOC, protocore_net_ip6_bytes(&g_stack), 16);
-#else
-    // A stack built without v6 has nowhere to put the address, and says so.
-    TEST_ASSERT_FALSE(ok);
-#endif
 }
 
-// An empty address names no family this stack can send to.
+// An empty address names no family, and the write reports so.
 void test_an_empty_address_cannot_be_written(void)
 {
     g_lib.family = PROTOCORE_IP_NONE;
 
     TEST_ASSERT_FALSE(protocore_net_addr_from_ip(&g_lib, &g_stack));
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_IP_NONE, g_stack.family);
 }
 
-// A null source leaves the destination at the zeroed v4 the write starts from.
+// A null source leaves the destination empty.
 void test_a_null_source_cannot_be_written(void)
 {
     TEST_ASSERT_FALSE(protocore_net_addr_from_ip(NULL, &g_stack));
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_IP_NONE, g_stack.family);
 }
 
-// A null destination is nowhere to write, and reports false rather than writing.
+// A null destination is nowhere to write, and reports false.
 void test_a_null_destination_cannot_be_written(void)
 {
     g_lib = protocore_ip_from_v4_octets(198, 51, 100, 7);
@@ -190,7 +177,7 @@ void test_the_entry_reports_the_outcome_on_the_handle(void)
     TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&g_stack));
 }
 
-// The false the flat call reports reaches the handle too, rather than being dropped on the way.
+// The false the flat call reports reaches the handle too, and is not dropped on the way.
 void test_the_entry_reports_a_refusal_on_the_handle(void)
 {
     g_lib.family = PROTOCORE_IP_NONE;
@@ -208,7 +195,7 @@ void test_the_entry_reports_a_refusal_on_the_handle(void)
 // compiles. Each entry is called for behavior only that entry produces.
 void test_each_entry_reaches_the_call_its_name_promises(void)
 {
-    protocore_net_ip4_set(&g_stack, 203, 0, 113, 42);
+    protocore_net_ip4_set(&g_stack, 192, 0, 2, 13);
     NetAddr.in.addr = &g_stack;
     NetAddr.in.out_ip = &g_lib;
     NetAddr.ok = EMBED_TRUE;
@@ -219,7 +206,6 @@ void test_each_entry_reaches_the_call_its_name_promises(void)
     TEST_ASSERT_TRUE(NetAddr.ok);
 
     protocore_net_ip other;
-    memset(&other, 0, sizeof(other));
     NetAddr.out.ip = &g_lib;
     NetAddr.out.out_addr = &other;
 
@@ -233,31 +219,25 @@ void test_each_entry_reaches_the_call_its_name_promises(void)
 void test_a_v4_round_trip_is_the_address_it_started_as(void)
 {
     protocore_net_ip4_set(&g_stack, 192, 0, 2, 13);
+    protocore_net_ip back;
 
     protocore_net_addr_to_ip(&g_stack, &g_lib);
-
-    protocore_net_ip back;
-    memset(&back, 0, sizeof(back));
     TEST_ASSERT_TRUE(protocore_net_addr_from_ip(&g_lib, &back));
 
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(g_stack.bytes, back.bytes, 4);
-    TEST_ASSERT_EQUAL_UINT8(g_stack.type, back.type);
+    TEST_ASSERT_EQUAL_UINT8(g_stack.family, back.family);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(g_stack.bytes, back.bytes, 16);
 }
 
-#if PROTOCORE_NET_HAS_IPV6
 // The same, for the sixteen-byte address.
 void test_a_v6_round_trip_is_the_address_it_started_as(void)
 {
-    g_stack.type = PROTOCORE_NET_TYPE_V6;
-    memcpy(g_stack.bytes, V6_DOC, sizeof(V6_DOC));
+    protocore_net_ip6_mark(&g_stack);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (protocore_net_ip6_wbytes(&g_stack)), .src = (V6_DOC), .bytes = (16));
+    protocore_net_ip back;
 
     protocore_net_addr_to_ip(&g_stack, &g_lib);
-
-    protocore_net_ip back;
-    memset(&back, 0, sizeof(back));
     TEST_ASSERT_TRUE(protocore_net_addr_from_ip(&g_lib, &back));
 
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(V6_DOC, protocore_net_ip6_bytes(&back), 16);
-    TEST_ASSERT_TRUE(protocore_net_ip_is_v6(&back));
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_IP_V6, back.family);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(V6_DOC, back.bytes, 16);
 }
-#endif

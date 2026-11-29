@@ -4,7 +4,7 @@
 """A ratchet for rules the tree does not satisfy yet.
 
 A checker written for an existing codebase has two bad options: stay out of CI until
-the cleanup lands, so nothing stops the count growing, or fail the build immediately,
+the cleanup lands. Thus nothing stops the count growing, or fail the build immediately,
 so someone disables it. Both end with the rule unenforced.
 
 The third option is a recorded floor. `save()` writes today's violations; `filter_new()`
@@ -58,7 +58,7 @@ def filter_new(findings, key_of, path):
     """(new, known_remaining, fixed_since_baseline).
 
     `fixed` is reported so a sweep can show progress and so a baseline that drifted
-    far below the tree is visible rather than quietly generous.
+    far below the tree is visible and not quietly generous.
     """
     known = load(path)
     keys = [key_of(f) for f in findings]

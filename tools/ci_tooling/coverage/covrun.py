@@ -3,7 +3,7 @@
 
 The whole-suite loop (test/harness.py run --coverage) is far too slow to iterate against while
 writing tests. This runs only the envs that compile the sources you are working on, gcovr's each,
-and unions those into a scratch report to measure against. It writes nothing shared, so several
+and unions those into a scratch report to measure against. It writes nothing shared. Thus several
 can run at once; test/coverage.xml is written only by covbase.py, over the whole matrix.
 
   covrun.py --src src/services/system/control/control.c   # envs inferred
@@ -34,7 +34,7 @@ REPORTS = os.path.join(ROOT, "coverage_reports")
 # Windows Application Control intermittently refuses to launch a freshly-linked test binary
 # ("[WinError 4551] An Application Control policy has blocked this file"). It is not a build or
 # test failure and it clears on a rebuild, but left alone it shows up as a failed env and would
-# block the merge - so retry once rather than lose the run.
+# block the merge - so retry once and not lose the run.
 _TRANSIENT = ("WinError 4551", "Application Control policy")
 
 
@@ -71,8 +71,8 @@ def gcovr_python() -> str:
     """Interpreter that can `-m gcovr`.
 
     Not necessarily the one running this script: PlatformIO puts its own venv first on PATH, and
-    that venv has no gcovr, so `sys.executable` silently produces no report. Resolve it once, and
-    fail loudly rather than leaving an empty report dir to be read as "no coverage".
+    that venv has no gcovr. Thus `sys.executable` silently produces no report. Resolve it once, and
+    fail loudly and not leaving an empty report dir to be read as "no coverage".
     """
     global _GCOVR_PY
     if _GCOVR_PY:
@@ -166,15 +166,15 @@ def main() -> int:
             raise SystemExit(str(err)) from err
 
     if failed:
-        # A failing env produces truncated .gcda (the run aborted partway), so merging it would
+        # A failing env produces truncated .gcda (the run aborted partway). Thus merging it would
         # write a bogus low-coverage record over a good baseline. Bail out instead.
         print(f"\nFAILED ENVS: {' '.join(failed)} - baseline NOT updated")
         shutil.rmtree(REPORTS, ignore_errors=True)
         return 1
 
-    # This ran a subset of the envs, so it measures a subset of src/. It reports the gaps in what
+    # This ran a subset of the envs. Thus it measures a subset of src/. It reports the gaps in what
     # it ran and writes nothing shared; test/coverage.xml is only ever written by a whole-matrix
-    # run (covbase.py), so the committed report always covers all of src/.
+    # run (covbase.py). Thus the committed report always covers all of src/.
     scratch = os.path.join(REPORTS, "_union.xml")
     subprocess.run(
         [

@@ -3,41 +3,40 @@
 //
 // Host tests for src/network_drivers/transport/tcp/client/client.h - the outbound client pool.
 //
-// This translation unit had no test anywhere in the tree before this file, so everything here is
-// first coverage: the slot claim, the non-blocking resolve/connect pump, the bound on the whole
-// open, the wire ring, and the window reopening the ring drives.
+// The tests cover the connection claim, and the connect pump, which does not block. They also cover the bound on the
+// connect, the wire ring, and the window updates that the ring drives.
 //
-// The RFC anchor is the same one the server side answers to - RFC 9293 sec 3.8.6, the receiver's
-// algorithm (3.8.6.2.2) sets RCV.WND to RCV.BUFF-RCV.USER, and SHLD-14 says a receiver "SHOULD NOT
-// shrink the window". The client reopens on consume for exactly that reason, so the amount it
-// hands back is the assertable part.
+// The RFC anchor is the same as for the server side: RFC 9293 sec 3.8.6. The algorithm of the receiver (3.8.6.2.2) sets
+// RCV.WND to RCV.BUFF-RCV.USER. SHLD-14 says that a receiver SHOULD NOT shrink the window. For exactly that reason, the
+// client opens the window again on consume. Thus the test can assert the amount that it gives back.
 //
-// The client's stack callbacks are static, unlike the server's. A test reaches them the way the
-// stack does: through the control block they were wired onto.
+// The client dials the peer of the host link, and the peer answers each SYN as a server does. The stack callbacks of the
+// client are static. A case that needs a segment the wire does not carry calls them through the block of the stack.
 
 #include "network_drivers/transport/tcp/client/client.h"
 #include "network_drivers/transport/tcp/tcp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
 static uint8_t g_payload[512];
 
-void setUp(void)
+static void close_all(void)
 {
-    set_millis(0);
-    mock_recved_reset();
-    mock_abort_call_reset();
-    // Hand every control block back, so a slot claimed by a previous case cannot be found here.
-    for (int i = 0; i < PROTOCORE_NET_HOST_PCBS; i++)
-    {
-        memset(&protocore_net_host_pcbs[i], 0, sizeof(protocore_pcb));
-    }
     for (int i = 0; i < PROTOCORE_CLIENT_CONNS; i++)
     {
         TcpClientV.cid = i;
         TcpClient.close(protocore_tcp_client_span());
     }
+}
+
+void setUp(void)
+{
+    set_millis(0);
+    // Give every connection back, then start a stack that holds no connection, and a peer that holds none.
+    close_all();
+    host_peer_begin();
+    mock_abort_call_reset();
     for (size_t i = 0; i < sizeof(g_payload); i++)
     {
         g_payload[i] = (uint8_t)(i & 0xFF);
@@ -46,32 +45,38 @@ void setUp(void)
 
 void tearDown(void)
 {
-    for (int i = 0; i < PROTOCORE_CLIENT_CONNS; i++)
-    {
-        TcpClientV.cid = i;
-        TcpClient.close(protocore_tcp_client_span());
-    }
+    close_all();
+    host_peer_syn_answer(80u, HOST_PEER_SYN_ACCEPT);
 }
 
-// The control block the client wired its callbacks onto: the one the pool handed out that now
-// carries a recv callback. This is the seam the stack itself would call through.
-static protocore_pcb *wired_pcb(void)
+// One open of the client to @p ipv4 : @p port. Returns the connection id, or the refusal of the open.
+static int open_to(uint32_t ipv4, uint16_t port, uint32_t timeout_ms)
 {
-    for (int i = 0; i < PROTOCORE_NET_HOST_PCBS; i++)
-    {
-        if (protocore_net_host_pcbs[i].in_use && protocore_net_host_pcbs[i].on_recv != NULL)
-        {
-            return &protocore_net_host_pcbs[i];
-        }
-    }
-    return NULL;
+    TcpClientV.dial.ipv4 = ipv4;
+    TcpClientV.dial.port = port;
+    TcpClientV.dial.timeout_ms = timeout_ms;
+    TcpClient.open(protocore_tcp_client_span());
+    return TcpClientV.i32;
 }
 
-// Deliver a segment the way the stack does, through the wired callback.
+// The connection of the peer that the client opened to @p port. The pump lets the handshake finish first.
+static int peer_end(uint16_t port)
+{
+    host_peer_pump();
+    return host_peer_conn_to(port);
+}
+
+// The block of the stack that the client wired its callbacks onto, for the connection to @p port of the peer.
+static protocore_pcb *wired_pcb(uint16_t port)
+{
+    return host_peer_stack_pcb(peer_end(port));
+}
+
+// One segment given to the receive callback of the client directly, for a segment that the wire does not carry.
 static protocore_net_err deliver(protocore_pcb *pcb, size_t off, uint16_t len)
 {
     protocore_pbuf p;
-    memset(&p, 0, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
     p.payload = &g_payload[off];
     p.len = len;
     p.tot_len = len;
@@ -82,16 +87,12 @@ static protocore_net_err deliver(protocore_pcb *pcb, size_t off, uint16_t len)
 // Opening
 // ---------------------------------------------------------------------------
 
-// A dotted quad answers itself: the resolver's literal fast path returns an address with no query,
-// so the connect goes out inside open() and the handshake is settled on the first poll.
-void test_open_to_a_literal_address_connects_without_a_query(void)
+// The transport dials an address. Thus the connect goes out inside open(), and the handshake settles on the first poll.
+void test_open_to_an_address_connects_in_the_opening_call(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 8080;
-    TcpClientV.dial.timeout_ms = 5000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    int cid = open_to(0x0A000005u, 8080, 5000);
     TEST_ASSERT_TRUE(cid >= 0);
+    host_peer_pump();
     TcpClientV.cid = cid;
     TcpClient.connected(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
@@ -99,100 +100,80 @@ void test_open_to_a_literal_address_connects_without_a_query(void)
     TcpClient.is_closed(protocore_tcp_client_span());
     TEST_ASSERT_FALSE(TcpClientV.ok);
 
-    protocore_pcb *pcb = wired_pcb();
+    protocore_pcb *pcb = wired_pcb(8080);
     TEST_ASSERT_NOT_NULL(pcb);
     TEST_ASSERT_EQUAL_UINT16(8080, pcb->remote_port);
 }
 
-void test_open_rejects_a_null_host(void)
+// Zero is no address. Thus the open takes no connection entry.
+void test_open_rejects_a_zero_address(void)
 {
-    TcpClientV.dial.host = NULL;
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    TEST_ASSERT_EQUAL_INT(-2, TcpClientV.i32);
+    TEST_ASSERT_EQUAL_INT(-2, open_to(0u, 80, 1000));
 }
 
-// The pool is fixed and static. Once every slot is taken the next open reports it rather than
-// growing anything.
+// The pool has a fixed size, and is static. After all connections are in use, the next open reports it, and does not
+// grow the pool.
 void test_open_reports_a_full_pool(void)
 {
     for (int i = 0; i < PROTOCORE_CLIENT_CONNS; i++)
     {
-        TcpClientV.dial.host = "10.0.0.5";
-        TcpClientV.dial.port = 80;
-        TcpClientV.dial.timeout_ms = 1000;
-        TcpClient.open(protocore_tcp_client_span());
-        TEST_ASSERT_TRUE(TcpClientV.i32 >= 0);
+        TEST_ASSERT_TRUE(open_to(0x0A000005u, 80, 1000) >= 0);
     }
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    TEST_ASSERT_EQUAL_INT(-1, TcpClientV.i32);
+    TEST_ASSERT_EQUAL_INT(-1, open_to(0x0A000005u, 80, 1000));
 }
 
-// Each open takes a distinct slot, and closing one returns it to the pool.
+// Each open takes a distinct connection, and a close gives it back to the pool.
 void test_slots_are_distinct_and_returned_on_close(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int a = TcpClientV.i32;
-    TcpClientV.dial.host = "10.0.0.6";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int b = TcpClientV.i32;
+    int a = open_to(0x0A000005u, 80, 1000);
+    int b = open_to(0x0A000006u, 80, 1000);
     TEST_ASSERT_TRUE(a >= 0);
     TEST_ASSERT_TRUE(b >= 0);
     TEST_ASSERT_NOT_EQUAL(a, b);
 
-    TcpClientV.dial.host = "10.0.0.7";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    TEST_ASSERT_EQUAL_INT(-1, TcpClientV.i32); // full at two
+    TEST_ASSERT_EQUAL_INT(-1, open_to(0x0A000007u, 80, 1000)); // full at two
     TcpClientV.cid = a;
     TcpClient.close(protocore_tcp_client_span());
-    TcpClientV.dial.host = "10.0.0.7";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int c = TcpClientV.i32;
-    TEST_ASSERT_EQUAL_INT(a, c); // the freed slot is the one handed back
+    int c = open_to(0x0A000007u, 80, 1000);
+    TEST_ASSERT_EQUAL_INT(a, c); // the next open gets the freed connection
 }
 
-// A stack that cannot hand out a control block fails the open; the slot is left reporting closed
-// rather than sitting half-open forever.
+// A stack that cannot give out a control block fails the open. The connection then reports closed, and does not stay
+// half-open forever.
 void test_open_closes_the_slot_when_no_control_block_is_available(void)
 {
-    mock_new_pcb_fail_once();
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    TEST_ASSERT_TRUE(cid >= 0); // a slot was claimed...
+    // Each new block holds a TCB of its own, and so the open finds none left.
+    protocore_pcb *held[IDEMIP_TCP_PCBS];
+    size_t taken = 0u;
+    for (; taken < IDEMIP_TCP_PCBS; taken++)
+    {
+        held[taken] = protocore_net_new(PROTOCORE_NET_TYPE_V4);
+        if (held[taken] == NULL)
+        {
+            break;
+        }
+    }
+    int cid = open_to(0x0A000005u, 80, 1000);
+    TEST_ASSERT_TRUE(cid >= 0); // the open claimed a connection...
     TcpClientV.cid = cid;
     TcpClient.is_closed(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
     TcpClientV.cid = cid;
     TcpClient.connected(protocore_tcp_client_span());
     TEST_ASSERT_FALSE(TcpClientV.ok);
+    for (size_t i = 0u; i < taken; i++)
+    {
+        (void)protocore_net_close(held[i]);
+    }
 }
 
-// A refused connect (the peer resets the SYN) settles the slot as closed, not connected.
+// A refused connect (the peer resets the SYN) settles the connection as closed, and not as connected.
 void test_a_refused_connect_closes_the_slot(void)
 {
-    mock_connect_fail_once();
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    host_peer_syn_answer(80u, HOST_PEER_SYN_REFUSE);
+    int cid = open_to(0x0A000005u, 80, 1000);
     TEST_ASSERT_TRUE(cid >= 0);
+    host_peer_pump();
     TcpClientV.cid = cid;
     TcpClient.is_closed(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
@@ -201,27 +182,21 @@ void test_a_refused_connect_closes_the_slot(void)
     TEST_ASSERT_FALSE(TcpClientV.ok);
 }
 
-// A name that needs a query does not settle inside open(): the lookup is out, the slot is neither
-// connected nor closed, and the caller steps it from its own loop. The whole open - the name
-// lookup included - is bounded by the timeout the caller passed, so a query that never answers
-// cannot hold a slot from the fixed pool forever.
-//
-// The client's own budget is set well under the resolver's PROTOCORE_DNS_TIMEOUT_MS (5000 ms), so
-// what fires here is the bound this module owns rather than the resolver giving up first.
-void test_the_open_timeout_bounds_the_name_lookup(void)
+// A peer that does not answer the SYN leaves the connection open and not connected. The caller steps it from its own
+// loop, and the timeout of the caller bounds the connect. Thus a silent peer cannot hold a connection of the fixed pool
+// forever.
+void test_the_open_timeout_bounds_a_connect_with_no_answer(void)
 {
-    TcpClientV.dial.host = "example.invalid";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 2000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    host_peer_syn_answer(80u, HOST_PEER_SYN_DROP);
+    int cid = open_to(0x0A000005u, 80, 2000);
     TEST_ASSERT_TRUE(cid >= 0);
+    host_peer_pump();
     TcpClientV.cid = cid;
     TcpClient.connected(protocore_tcp_client_span());
     TEST_ASSERT_FALSE(TcpClientV.ok);
     TcpClientV.cid = cid;
     TcpClient.is_closed(protocore_tcp_client_span());
-    TEST_ASSERT_FALSE(TcpClientV.ok); // still resolving
+    TEST_ASSERT_FALSE(TcpClientV.ok); // the SYN is out, with no answer yet
 
     set_millis(1999);
     TcpClientV.cid = cid;
@@ -240,9 +215,9 @@ void test_the_open_timeout_bounds_the_name_lookup(void)
 // Bounds
 // ---------------------------------------------------------------------------
 
-// An unknown connection id is closed, carries nothing, and accepts nothing. is_closed answering
-// true for an id that was never opened is the safe direction: a caller polling it gives up rather
-// than waiting on a slot that does not exist.
+// An unknown connection id reports closed, carries nothing, and accepts nothing. If is_closed answers true for an id
+// that never opened, that is the safe direction. A caller that polls it then stops, and does not wait on a connection
+// that does not exist.
 void test_an_unknown_connection_id_is_inert(void)
 {
     const int bad[] = {-1, -99, PROTOCORE_CLIENT_CONNS, PROTOCORE_CLIENT_CONNS + 5};
@@ -273,7 +248,7 @@ void test_an_unknown_connection_id_is_inert(void)
     }
 }
 
-// A slot that was never opened reports nothing rather than reporting a stale connection.
+// A connection that never opened reports nothing, and does not report a stale connection.
 void test_an_unopened_slot_reports_no_connection(void)
 {
     TcpClientV.cid = 0;
@@ -287,39 +262,31 @@ void test_an_unopened_slot_reports_no_connection(void)
 }
 
 // ---------------------------------------------------------------------------
-// Sending
+// Send path
 // ---------------------------------------------------------------------------
 
 void test_send_reaches_the_wire(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    size_t before = protocore_net_host_tx_len;
+    int cid = open_to(0x0A000005u, 80, 1000);
+    host_peer_pump();
+    size_t before = tcp_captured_len();
     TcpClientV.cid = cid;
     TcpClientV.io.data = "PING";
     TcpClientV.io.len = 4;
     TcpClient.send(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
-    TEST_ASSERT_EQUAL_UINT(before + 4, protocore_net_host_tx_len);
+    TEST_ASSERT_EQUAL_UINT(before + 4, tcp_captured_len());
     TEST_ASSERT_EQUAL_UINT8_ARRAY("PING", protocore_net_host_tx + before, 4);
 }
 
-// A send on a slot whose control block is gone is refused rather than written through a dangling
-// pointer.
+// The client refuses a send on a connection that has no control block. It does not write through a stale pointer.
 void test_send_is_refused_once_the_connection_is_gone(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
-    TEST_ASSERT_NOT_NULL(pcb);
+    int cid = open_to(0x0A000005u, 80, 1000);
+    const int conn = peer_end(80);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, conn);
 
-    pcb->on_err(pcb->arg, PROTOCORE_NET_ERR_RST); // the stack freed it under us
+    host_peer_reset(conn); // the stack frees the block under the client
     TcpClientV.cid = cid;
     TcpClient.is_closed(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
@@ -330,38 +297,31 @@ void test_send_is_refused_once_the_connection_is_gone(void)
     TEST_ASSERT_FALSE(TcpClientV.ok);
 }
 
-// A write the stack cannot queue is reported as a failure, not swallowed.
+// The client reports a write that the stack cannot queue as a failure. It does not hide the failure.
 void test_send_reports_a_full_send_buffer(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    mock_send_fail_after(0);
+    int cid = open_to(0x0A000005u, 80, 1000);
+    protocore_pcb *pcb = wired_pcb(80);
+    TEST_ASSERT_NOT_NULL(pcb);
+    // The peer holds its ACKs back, and the send storage of the stack has no room left.
+    TEST_ASSERT_TRUE(host_peer_room(pcb, 0u));
     TcpClientV.cid = cid;
     TcpClientV.io.data = "x";
     TcpClientV.io.len = 1;
     TcpClient.send(protocore_tcp_client_span());
     TEST_ASSERT_FALSE(TcpClientV.ok);
-    mock_send_fail_after(-1);
+    host_peer_hold(host_peer_conn_of(pcb), EMBED_FALSE);
 }
 
 // ---------------------------------------------------------------------------
-// Receiving - RFC 9293 sec 3.8.6
+// Receive path - RFC 9293 sec 3.8.6
 // ---------------------------------------------------------------------------
 
 void test_delivered_bytes_are_readable_in_order(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
-    TEST_ASSERT_NOT_NULL(pcb);
-
-    TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, deliver(pcb, 0, 128));
+    int cid = open_to(0x0A000005u, 80, 1000);
+    const int conn = peer_end(80);
+    TEST_ASSERT_EQUAL_UINT(128, host_peer_send(conn, g_payload, 128));
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(128, TcpClientV.n);
@@ -378,19 +338,15 @@ void test_delivered_bytes_are_readable_in_order(void)
     TEST_ASSERT_EQUAL_UINT(0, TcpClientV.n);
 }
 
-// The window is not reopened as the segment is copied - the bytes are still occupying the ring.
+// The window does not open again as the segment copies, because the bytes are still in the ring.
 void test_arrival_alone_reopens_no_window(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
-    mock_recved_reset();
+    int cid = open_to(0x0A000005u, 80, 1000);
+    const int conn = peer_end(80);
+    const uint32_t open_wnd = host_peer_window(conn);
 
-    deliver(pcb, 0, 64);
-    TEST_ASSERT_EQUAL_INT(0, mock_recved_call_count());
+    TEST_ASSERT_EQUAL_UINT(64, host_peer_send(conn, g_payload, 64));
+    TEST_ASSERT_EQUAL_UINT32(open_wnd - 64u, host_peer_window(conn));
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(64, TcpClientV.n);
@@ -399,14 +355,10 @@ void test_arrival_alone_reopens_no_window(void)
 // It reopens on the read, by exactly what the read took.
 void test_the_window_reopens_by_exactly_what_was_read(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
-    deliver(pcb, 0, 200);
-    mock_recved_reset();
+    int cid = open_to(0x0A000005u, 80, 1000);
+    const int conn = peer_end(80);
+    const uint32_t open_wnd = host_peer_window(conn);
+    TEST_ASSERT_EQUAL_UINT(200, host_peer_send(conn, g_payload, 200));
 
     uint8_t got[70];
     TcpClientV.cid = cid;
@@ -414,8 +366,7 @@ void test_the_window_reopens_by_exactly_what_was_read(void)
     TcpClientV.io.cap = sizeof(got);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(70, TcpClientV.n);
-    TEST_ASSERT_EQUAL_INT(1, mock_recved_call_count());
-    TEST_ASSERT_EQUAL_UINT16(70, mock_recved_last());
+    TEST_ASSERT_EQUAL_UINT32(open_wnd - 200u + 70u, host_peer_window(conn));
 
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());
@@ -435,37 +386,37 @@ void test_the_window_reopens_by_exactly_what_was_read(void)
         drained += TcpClientV.n;
     }
     TEST_ASSERT_EQUAL_UINT(200, drained);
-    TEST_ASSERT_EQUAL_UINT32(200, mock_recved_total()); // reopened == consumed, exactly
+    TEST_ASSERT_EQUAL_UINT32(open_wnd, host_peer_window(conn)); // reopened == consumed, exactly
 }
 
 // A read that finds nothing opens no window.
 void test_an_empty_read_reopens_no_window(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    mock_recved_reset();
-    uint8_t got[16];
+    int cid = open_to(0x0A000005u, 80, 1000);
+    const int conn = peer_end(80);
+    TEST_ASSERT_EQUAL_UINT(32, host_peer_send(conn, g_payload, 32));
+    uint8_t got[32];
+    TcpClientV.cid = cid;
+    TcpClientV.io.buf = got;
+    TcpClientV.io.cap = sizeof(got);
+    TcpClient.read(protocore_tcp_client_span());
+    const uint32_t drained_wnd = host_peer_window(conn);
     TcpClientV.cid = cid;
     TcpClientV.io.buf = got;
     TcpClientV.io.cap = sizeof(got);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(0, TcpClientV.n);
-    TEST_ASSERT_EQUAL_INT(0, mock_recved_call_count());
+    TEST_ASSERT_EQUAL_UINT32(drained_wnd, host_peer_window(conn));
 }
 
-// A segment that will not fit the ring is refused whole, so the stack keeps it and redelivers -
-// the same lossless backpressure the server side uses. Nothing is truncated.
+// The client refuses a whole segment that does not fit the ring. Thus the stack keeps it, and delivers it again. That
+// is the same lossless backpressure as on the server side. No data drops. The window of the stack is smaller than the
+// ring, so the wire never fills the ring, and the segments go to the callback directly.
 void test_a_segment_that_will_not_fit_is_refused_whole(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
+    int cid = open_to(0x0A000005u, 80, 1000);
+    protocore_pcb *pcb = wired_pcb(80);
+    TEST_ASSERT_NOT_NULL(pcb);
 
     // Fill the ring to one byte short of its usable capacity.
     size_t filled = 0;
@@ -481,19 +432,17 @@ void test_a_segment_that_will_not_fit_is_refused_whole(void)
     TEST_ASSERT_EQUAL_UINT(filled, TcpClientV.n); // untouched
 }
 
-// A chained segment lands as one contiguous run.
+// A chained segment lands as one contiguous run. The receive path of the stack gives one buffer, so the chain goes to
+// the callback directly.
 void test_a_multi_buffer_segment_is_reassembled_in_order(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
+    int cid = open_to(0x0A000005u, 80, 1000);
+    protocore_pcb *pcb = wired_pcb(80);
+    TEST_ASSERT_NOT_NULL(pcb);
 
     protocore_pbuf head, tail;
-    memset(&head, 0, sizeof(head));
-    memset(&tail, 0, sizeof(tail));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&head), .val = (uint8_t)(0), .bytes = (sizeof(head)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tail), .val = (uint8_t)(0), .bytes = (sizeof(tail)));
     head.payload = &g_payload[0];
     head.len = 30;
     head.tot_len = 90;
@@ -513,16 +462,12 @@ void test_a_multi_buffer_segment_is_reassembled_in_order(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, got, 90);
 }
 
-// A read is bounded by the caller's buffer, and the remainder stays queued.
+// The buffer of the caller bounds a read, and the rest stays in the queue.
 void test_a_short_read_leaves_the_remainder_queued(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
-    deliver(pcb, 0, 100);
+    int cid = open_to(0x0A000005u, 80, 1000);
+    const int conn = peer_end(80);
+    TEST_ASSERT_EQUAL_UINT(100, host_peer_send(conn, g_payload, 100));
 
     uint8_t got[40];
     TcpClientV.cid = cid;
@@ -547,20 +492,16 @@ void test_a_short_read_leaves_the_remainder_queued(void)
 // Closing
 // ---------------------------------------------------------------------------
 
-// A peer FIN arrives as a null segment and marks the slot closed.
+// A peer FIN arrives as a null segment, and marks the connection closed.
 void test_a_peer_fin_closes_the_slot(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
+    int cid = open_to(0x0A000005u, 80, 1000);
+    const int conn = peer_end(80);
     TcpClientV.cid = cid;
     TcpClient.is_closed(protocore_tcp_client_span());
     TEST_ASSERT_FALSE(TcpClientV.ok);
 
-    TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, pcb->on_recv(pcb->arg, pcb, NULL, PROTOCORE_NET_OK));
+    host_peer_close(conn);
     TcpClientV.cid = cid;
     TcpClient.is_closed(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
@@ -569,19 +510,15 @@ void test_a_peer_fin_closes_the_slot(void)
     TEST_ASSERT_FALSE(TcpClientV.ok); // connected is false once closed
 }
 
-// The error callback fires after the stack freed the control block, so the slot drops its
-// reference and must not close or abort it again.
+// The error callback fires after the stack freed the control block. Thus the connection drops its reference, and must
+// not close or abort it again.
 void test_the_error_callback_drops_the_control_block_without_reusing_it(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
+    int cid = open_to(0x0A000005u, 80, 1000);
+    const int conn = peer_end(80);
     int aborts_before = mock_abort_call_count();
 
-    pcb->on_err(pcb->arg, PROTOCORE_NET_ERR_RST);
+    host_peer_reset(conn);
     TcpClientV.cid = cid;
     TcpClient.is_closed(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
@@ -592,16 +529,13 @@ void test_the_error_callback_drops_the_control_block_without_reusing_it(void)
     TcpClient.close(protocore_tcp_client_span());
 }
 
-// Closing unwires the callbacks, so a late delivery for that control block cannot reach a slot
-// that has been handed back to the pool.
+// A close disconnects the callbacks. Thus a late delivery for that control block cannot get to a connection that is
+// back in the pool.
 void test_close_unwires_the_stack_callbacks(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
+    int cid = open_to(0x0A000005u, 80, 1000);
+    protocore_pcb *pcb = wired_pcb(80);
+    TEST_ASSERT_NOT_NULL(pcb);
     TEST_ASSERT_NOT_NULL(pcb->on_recv);
 
     TcpClientV.cid = cid;
@@ -611,29 +545,25 @@ void test_close_unwires_the_stack_callbacks(void)
     TEST_ASSERT_NULL(pcb->arg);
 }
 
-// A close that the stack cannot queue falls back to a reset rather than leaking the block.
+// A close that the stack cannot queue uses a reset, and does not leak the block.
 void test_close_falls_back_to_a_reset(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    int cid = open_to(0x0A000005u, 80, 1000);
+    protocore_pcb *pcb = wired_pcb(80);
+    TEST_ASSERT_NOT_NULL(pcb);
+    // The connection takes each send segment of the stack, and the peer acknowledges none. The FIN of the close then
+    // finds none.
+    TEST_ASSERT_TRUE(host_peer_segments(pcb, 0u));
     int aborts_before = mock_abort_call_count();
-    mock_close_fail_once();
     TcpClientV.cid = cid;
     TcpClient.close(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count());
 }
 
-// Closing twice is safe: the second call finds the slot already returned.
+// Two closes are safe, because the second call finds the connection already back in the pool.
 void test_close_is_idempotent(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    int cid = open_to(0x0A000005u, 80, 1000);
     TcpClientV.cid = cid;
     TcpClient.close(protocore_tcp_client_span());
     int aborts_before = mock_abort_call_count();
@@ -642,28 +572,20 @@ void test_close_is_idempotent(void)
     TEST_ASSERT_EQUAL_INT(aborts_before, mock_abort_call_count());
 }
 
-// A reopened slot does not inherit the previous connection's buffered bytes or its closed flag.
+// A connection opened again does not keep the buffered bytes or the closed flag of the previous one.
 void test_a_reopened_slot_starts_clean(void)
 {
-    TcpClientV.dial.host = "10.0.0.5";
-    TcpClientV.dial.port = 80;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
-    protocore_pcb *pcb = wired_pcb();
-    deliver(pcb, 0, 64);
-    pcb->on_recv(pcb->arg, pcb, NULL, PROTOCORE_NET_OK); // peer FIN
+    int cid = open_to(0x0A000005u, 80, 1000);
+    const int conn = peer_end(80);
+    TEST_ASSERT_EQUAL_UINT(64, host_peer_send(conn, g_payload, 64));
+    host_peer_close(conn); // peer FIN
     TcpClientV.cid = cid;
     TcpClient.is_closed(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
     TcpClientV.cid = cid;
     TcpClient.close(protocore_tcp_client_span());
 
-    TcpClientV.dial.host = "10.0.0.6";
-    TcpClientV.dial.port = 81;
-    TcpClientV.dial.timeout_ms = 1000;
-    TcpClient.open(protocore_tcp_client_span());
-    int again = TcpClientV.i32;
+    int again = open_to(0x0A000006u, 81, 1000);
     TEST_ASSERT_EQUAL_INT(cid, again);
     TcpClientV.cid = again;
     TcpClient.available(protocore_tcp_client_span());
@@ -673,6 +595,5 @@ void test_a_reopened_slot_starts_clean(void)
     TEST_ASSERT_FALSE(TcpClientV.ok); // no carry-over close
 }
 
-// The runner is generated: Unity's auto/generate_test_runner.rb scans this file for
-// void test_*(void) and emits main() with every case registered, stamped with the line each test
-// is defined on. See test/gen_test_runners.py.
+// A generator makes the runner. auto/generate_test_runner.rb of Unity scans this file for void test_*(void), and writes
+// main() with every case registered. It stamps each case with the line of its definition. See test/gen_test_runners.py.

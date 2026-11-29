@@ -6,7 +6,7 @@
  * @brief Schema-driven config export / restore over the config store.
  *
  * Delegates value storage to server/storage/config_store (which has a host in-memory
- * backend), so the whole serialize / parse round-trip is host-tested.
+ * backend). Thus the whole serialize / parse round-trip is host-tested.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -103,7 +103,7 @@ void protocore_config_io_export(const uint8_t *work)
             ConfigStoreV.get_u32_args.key = fields[i].key;
             ConfigStoreV.get_u32_args.def = 0;
             ConfigStore.get_u32(protocore_config_store_span());
-            // Fails closed to an empty string on its own, so there is no failure arm to write here.
+            // Fails closed to an empty string on its own. Thus there is no failure arm to write here.
             EMBED_CALL(numer.build, NumerosCfg, .out = val, .cap = sizeof(val), .spec = CFG_U32,
                        .vals = (const mmgr_fval[]){MMGR_VU32((uint32_t)ConfigStoreV.ms)}, .nvals = 1);
         }

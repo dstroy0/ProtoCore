@@ -9,7 +9,7 @@
  * (MLME-POWERMGT.request) are the normative source; no IETF RFC governs these calls.
  *
  * Every function here has internal linkage. The module reaches callers through @ref Radio, which is
- * the only symbol it exports, so nothing in this file can collide with a name anywhere else.
+ * the only symbol it exports. Thus nothing in this file can collide with a name anywhere else.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -18,7 +18,7 @@
 
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/physical/radio_power/radio_power.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 EMBED_BEGIN_DECLS
 
@@ -33,7 +33,7 @@ struct RadioStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define RADIO_POWER_OFF_CTX 0u
 static_assert(RADIO_POWER_OFF_CTX + sizeof(struct RadioStorage) <= PROTOCORE_RADIO_POWER_BORROW,
@@ -58,12 +58,17 @@ typedef struct
 } RadioOwnCtx;
 static RadioOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(radio_power_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RADIO_POWER_BORROW));
+LocusCarcerum(radio_power_span_site, MMGR_MINIMUM_SECURITY(radio_power_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_radio_power_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_RADIO_POWER_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&radio_power_span_site.radio_power_span_cells,
+                                                             PROTOCORE_RADIO_POWER_BORROW);
     }
     return s_own.span;
 }
@@ -136,7 +141,7 @@ static void radio_tx_power_set(const uint8_t *work)
     Radio.ok = protocore_phy_tx_power_set(Radio.tx.dbm);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 RadioNs Radio = {.power = radio_power,
                  .ps_name = radio_ps_name,
                  .busy_hold = radio_busy_hold,

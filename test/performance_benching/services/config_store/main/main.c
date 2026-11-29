@@ -5,10 +5,10 @@
 // string/u32/blob getters' bounds-checked default-fallback path, and the string setter's guarded
 // length scan. On ESP32 (ARDUINO) config_store's get/set functions are thin wrappers directly over
 // Arduino `Preferences` (real NVS flash) - unlike performance_benching/device/ads1115 there is no separable pure
-// codec step to call instead, so actually opening NVS here would make every op below a real flash
+// codec step to call instead. Thus actually opening NVS here would make every op below a real flash
 // transaction (slow, and repeated writes wear flash - unacceptable for a block that loops forever).
 // This rig's NVS partition is therefore never opened: protocore_config_begin() is deliberately never
-// called, so `Preferences`'s own internal "not started" guard makes every call below return its
+// called. Thus `Preferences`'s own internal "not started" guard makes every call below return its
 // safe default/no-op immediately - real production code, zero flash access - mirroring how
 // performance_benching/device/ads1115 simply never calls the I2C-touching protocore_ads1115_begin/read_raw/read_uv. The
 // CPU cost this rig CAN measure is what get/set do before (or instead of) touching flash: the
@@ -16,10 +16,14 @@
 // protocore_config_set_str. Sample keys/values are copied from test/test_config_store/test_config_store.cpp
 // (already known-good).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/config_store -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/storage/config_store/config_store.h"
 

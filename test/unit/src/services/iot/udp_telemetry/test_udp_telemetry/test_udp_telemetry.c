@@ -5,13 +5,14 @@
 //
 // The load-bearing case is test_published_point: InfluxData's line protocol tutorial prints the
 // point "weather,location=us-midwest temperature=82 1465839830100400200" and labels each element
-// of it, so reproducing that line octet for octet is what makes this builder trustworthy. The
+// of it. Thus reproducing that line octet for octet is what makes this builder trustworthy. The
 // escaping, integer-suffix and unsigned-suffix cases below likewise rebuild lines the InfluxDB v2
 // line protocol reference prints verbatim. The transport is UDP (RFC 768); a host build declares
-// no network stack, so the send half is only asserted to refuse.
+// no network stack. Thus the send half is only asserted to refuse.
 
 #include "services/iot/udp_telemetry/udp_telemetry.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -70,9 +71,11 @@ static void stamp(int64_t unix_ns)
 // InfluxData, "InfluxDB line protocol tutorial", prints this point and labels its four elements as
 // measurement, tag set, field set and timestamp:
 //
+// ```
 //     weather,location=us-midwest temperature=82 1465839830100400200
+// ```
 //
-// A float field value carries no type suffix, so 82 renders with zero decimals.
+// A float field value carries no type suffix. Thus 82 renders with zero decimals.
 void test_published_point(void)
 {
     static const char WANT[] = "weather,location=us-midwest temperature=82 1465839830100400200";
@@ -84,7 +87,7 @@ void test_published_point(void)
     TEST_ASSERT_TRUE(UdpTelemetryV.ok);
     TEST_ASSERT_FALSE(UdpTelemetryV.overflow);
     TEST_ASSERT_EQUAL_STRING(WANT, g_line);
-    TEST_ASSERT_EQUAL_UINT(strlen(WANT), UdpTelemetryV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (WANT), .cap = MMGR_CARCER_MAX), UdpTelemetryV.n);
 }
 
 // The v2 reference's "Special characters" example, rebuilt: a tag key and a tag value each carrying
@@ -216,7 +219,7 @@ void test_a_point_needs_a_field(void)
     TEST_ASSERT_TRUE(UdpTelemetryV.ok);
 }
 
-// The tag set sits between the measurement and the space that opens the field set, so a tag
+// The tag set sits between the measurement and the space that opens the field set. Thus a tag
 // appended after a field would read as part of the field set. The line is failed instead.
 void test_tag_after_a_field_is_refused(void)
 {
@@ -230,7 +233,7 @@ void test_tag_after_a_field_is_refused(void)
     TEST_ASSERT_EQUAL_STRING("m a=1i", g_line); // nothing was appended
 }
 
-// The timestamp trails the field set, so a line with no field has no point to stamp.
+// The timestamp trails the field set. Thus a line with no field has no point to stamp.
 void test_timestamp_before_any_field_is_refused(void)
 {
     open_line("m", sizeof(g_line));
@@ -241,7 +244,7 @@ void test_timestamp_before_any_field_is_refused(void)
     TEST_ASSERT_EQUAL_STRING("m,t=v", g_line);
 }
 
-// An append that does not fit latches overflow, and every later append is a no-op, so a line can
+// An append that does not fit latches overflow, and every later append is a no-op. Thus a line can
 // never be half a point followed by a later element.
 void test_overflow_latches(void)
 {
@@ -259,7 +262,7 @@ void test_overflow_latches(void)
 }
 
 // A fresh measurement rebinds the buffer and clears the position, the field flag and the overflow
-// latch, so a failed line does not poison the next one.
+// latch. Thus a failed line does not poison the next one.
 void test_measurement_reopens_the_line(void)
 {
     open_line("abc", 8);
@@ -282,7 +285,7 @@ void test_length_excludes_the_terminator(void)
     TEST_ASSERT_EQUAL_CHAR('\0', g_line[UdpTelemetryV.n]);
 }
 
-// A null buffer has nowhere to build, so the line opens already overflowed.
+// A null buffer has nowhere to build. Thus the line opens already overflowed.
 void test_null_buffer_is_refused(void)
 {
     UdpTelemetryV.line.buf = NULL;
@@ -296,7 +299,7 @@ void test_null_buffer_is_refused(void)
     TEST_ASSERT_FALSE(UdpTelemetryV.ok);
 }
 
-// A NULL measurement opens the line with nothing, so the point starts at its field set.
+// A NULL measurement opens the line with nothing. Thus the point starts at its field set.
 void test_null_measurement_opens_an_empty_line(void)
 {
     open_line(NULL, sizeof(g_line));
@@ -305,8 +308,8 @@ void test_null_measurement_opens_an_empty_line(void)
     TEST_ASSERT_EQUAL_STRING(" a=1i", g_line);
 }
 
-// A host build declares no network stack (PROTOCORE_HAS_NET_STACK 0), so the collector never parses
-// and every datagram is refused. RFC 768 acknowledges nothing, so ok reports only that the stack
+// A host build declares no network stack (PROTOCORE_HAS_NET_STACK 0). Thus the collector never parses
+// and every datagram is refused. RFC 768 acknowledges nothing. Thus ok reports only that the stack
 // took the octets - and here there is no stack to take them.
 void test_send_refuses_without_a_network_stack(void)
 {

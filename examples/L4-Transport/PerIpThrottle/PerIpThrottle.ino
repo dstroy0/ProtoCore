@@ -8,7 +8,7 @@
  * When enabled, the accept callback rejects a new connection once one source IPv4
  * address has opened more than PROTOCORE_PER_IP_THROTTLE_MAX connections within
  * PROTOCORE_PER_IP_THROTTLE_WINDOW_MS. A fixed BSS table of PROTOCORE_PER_IP_THROTTLE_SLOTS
- * buckets tracks the busiest recent addresses, so one noisy client is throttled
+ * buckets tracks the busiest recent addresses. Thus one noisy client is throttled
  * without affecting others - the gap the global accept throttle cannot close (it
  * cannot tell one noisy client from many). There is no runtime API: it is a
  * build-time defense, and this sketch just shows enabling it. Pairs well with the
@@ -21,7 +21,7 @@
  *                   -DPROTOCORE_PER_IP_THROTTLE_MAX=10
  *                   -DPROTOCORE_PER_IP_THROTTLE_WINDOW_MS=10000
  *                   -DPROTOCORE_PER_IP_THROTTLE_SLOTS=16
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_PER_IP_THROTTLE 1

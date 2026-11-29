@@ -13,7 +13,7 @@
  *
  * The module decodes those two, then fuses the serving BSS's signal strength, the BSS Transition
  * Candidate List, and the BTM Request into one verdict: transition or stay, to which BSSID, on which
- * Channel Number, and under which reason. It reads no radio and keeps nothing between calls, so it runs
+ * Channel Number, and under which reason. It reads no radio and keeps nothing between calls. Thus it runs
  * on a host against synthetic input. The caller measures the link and performs the transition.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -46,7 +46,7 @@ typedef struct
     uint8_t preferred_bssid[6];   ///< the highest-preference candidate's BSSID
 } protocore_roam_btm;
 
-/** @brief The thresholds a decision applies, carried by the caller rather than a global. */
+/** @brief The thresholds a decision applies, carried by the caller and not a global. */
 typedef struct
 {
     int8_t roam_rssi_threshold_dbm; ///< a signal-driven transition needs the serving BSS at/below this
@@ -158,21 +158,21 @@ typedef struct
  * null @c rules.policy takes the built-in default thresholds, and a null @c link.bssid stays.
  *
  * @var RoamNs::parse_neighbor_report
- * Decode @c nr.elems into up to @c nr.max entries at @c nr.out and report the count in @ref RoamVars::n. Each
+ * Decode @c nr.elems into up to @c nr.max entries at @c nr.out. Report the count in @ref RoamVars::n. Each
  * Neighbor Report element (Element ID 52) supplies BSSID and Channel Number; every other Element ID is
- * skipped, and a truncated element ends the walk. The report carries no signal reading, so each
+ * skipped, and a truncated element ends the walk. The report carries no signal reading. Thus each
  * candidate's @c rssi_dbm comes back as @ref PROTOCORE_ROAM_RSSI_UNKNOWN for the caller to fill before
  * @ref RoamNs::decide reads the list.
  *
  * @var RoamNs::parse_btm_request
- * Decode @c btm.frame into @ref RoamVars::hint and set @ref RoamVars::ok. @c btm.frame starts at the Category octet
- * (WNM category 10, BTM Request action 7), followed by Dialog Token, Request Mode, Disassociation Timer and Validity
- * Interval. Request Mode bit 2 sets @c disassoc_imminent; with bit 0 set, the first Neighbor Report element of the
- * Preferred Candidate List supplies @c preferred_bssid, read past the optional BSS Termination Duration and Session
- * Information URL.
+ * Decode @c btm.frame into @ref RoamVars::hint and set @ref RoamVars::ok. The frame @c btm.frame starts at the
+ * Category octet (WNM category 10, BTM Request action 7). Then come Dialog Token, Request Mode, Disassociation Timer
+ * and Validity Interval. Request Mode bit 2 sets @c disassoc_imminent; with bit 0 set, the first Neighbor Report
+ * element of the Preferred Candidate List supplies @c preferred_bssid, read past the optional BSS Termination
+ * Duration and Session Information URL.
  *
  *
- * No storage member: every call reads its inputs off this handle and writes its result back, so the
+ * No storage member: every call reads its inputs off this handle and writes its result back. Thus the
  * module holds nothing between calls.
  */
 typedef struct
@@ -199,16 +199,16 @@ typedef struct
     void (*const parse_btm_request)(const uint8_t *work);
 } RoamNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in RoamV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in RoamV, or a region of the borrow at a fixed offset.
 void protocore_roam_decide(const uint8_t *work);
 void protocore_roam_parse_neighbor_report(const uint8_t *work);
 void protocore_roam_parse_btm_request(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Roam.decide(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Roam.decide(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const RoamNs Roam __attribute__((unused)) = {
     .decide = protocore_roam_decide,
     .parse_neighbor_report = protocore_roam_parse_neighbor_report,

@@ -5,13 +5,18 @@
 // copies an NTCIP 1202/1203 object root (the arcs under 1.3.6.1.4.1.1206.4.2) and appends an instance/row index to
 // produce a full object OID for the shipped SNMP agent. This is pure OID data - zero heap, no SNMP transport, no
 // sockets - so every call here exercises the real production code path, like the performance_benching/device/modbus
-// worked example (a pure protocol codec). The const OID arc arrays themselves are just static data, so there is nothing
-// else to bench: only the OID builder does work at runtime, and there is no hardware or transport dependency to stub.
+// worked example (a pure protocol codec). The const OID arc arrays themselves are just static data. Thus there is
+// nothing else to bench: only the OID builder does work at runtime, and there is no hardware or transport dependency to
+// stub.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ntcip -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/transportation/ntcip/ntcip.h"
 

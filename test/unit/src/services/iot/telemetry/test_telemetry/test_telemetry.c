@@ -8,8 +8,8 @@
 // Every expected value below is therefore PROPERTIES plus arithmetic derived here from the
 // definitions of mean, population variance, first difference and the trapezoidal rule, with the
 // derivation written above the case. The load-bearing case is test_window_mean_variance_stddev:
-// its eight samples make the mean, the variance and the standard deviation come out whole, so a
-// sample-variance denominator or a dropped term changes the digits rather than the last bit.
+// its eight samples make the mean, the variance and the standard deviation come out whole. Thus a
+// sample-variance denominator or a dropped term changes the digits and not the last bit.
 
 #include "services/iot/telemetry/telemetry.h"
 
@@ -101,8 +101,12 @@ void test_window_mean_variance_stddev(void)
 }
 
 // A window of capacity 4 fed five samples holds the last four, 2 3 4 5:
+//
+// ```
 //   count stays 4, mean = (2+3+4+5)/4 = 14/4 = 3.5, min = 2, max = 5.
-// The evicted 1 is folded back out of both running sums, so the mean cannot drift toward it.
+// ```
+//
+// The evicted 1 is folded back out of both running sums. Thus the mean cannot drift toward it.
 void test_window_evicts_the_oldest_sample(void)
 {
     window_init(4);
@@ -178,7 +182,7 @@ void test_window_of_one_sample(void)
     TEST_ASSERT_EQUAL_FLOAT(-3.5f, TelemetryV.f32);
 }
 
-// An empty window has no mean to report, so every statistic refuses rather than dividing by zero.
+// An empty window has no mean to report. Thus every statistic refuses and not dividing by zero.
 void test_window_statistics_need_a_sample(void)
 {
     window_init(8);
@@ -200,7 +204,7 @@ void test_window_statistics_need_a_sample(void)
     TEST_ASSERT_FALSE(TelemetryV.ok);
 }
 
-// An init re-empties a window that already held samples, so the previous run's sums cannot leak
+// An init re-empties a window that already held samples. Thus the previous run's sums cannot leak
 // into the next one.
 void test_window_init_empties_the_window(void)
 {
@@ -236,10 +240,13 @@ void test_window_push_needs_bound_storage(void)
 }
 
 // The first difference over the elapsed seconds:
-//   10 at t = 1000 ms is the first sample, so there is nothing to difference against: 0.
+//
+// ```
+//   10 at t = 1000 ms is the first sample. Thus there is nothing to difference against: 0.
 //   20 at t = 2000 ms: (20 - 10) / ((2000 - 1000)/1000) = 10 / 1 = 10 units per second.
 //   20 at t = 2500 ms: (20 - 20) / 0.5                  =  0.
-//   15 at t = 3500 ms: (15 - 20) / 1                    = -5, so a falling value reads negative.
+//   15 at t = 3500 ms: (15 - 20) / 1                    = -5. Thus a falling value reads negative.
+// ```
 void test_rate_is_the_first_difference_per_second(void)
 {
     TelemetryV.rate.r = &g_r;
@@ -261,8 +268,8 @@ void test_rate_scales_a_sub_second_interval(void)
     TEST_ASSERT_EQUAL_FLOAT(20.0f, rate(5.0f, 250u));
 }
 
-// Two samples at the same millisecond have no elapsed time to divide by, so the rate is reported
-// as zero rather than an infinity.
+// Two samples at the same millisecond have no elapsed time to divide by. Thus the rate is reported
+// as zero and not an infinity.
 void test_rate_of_a_zero_interval_is_zero(void)
 {
     TelemetryV.rate.r = &g_r;
@@ -271,10 +278,14 @@ void test_rate_of_a_zero_interval_is_zero(void)
     TEST_ASSERT_EQUAL_FLOAT(0.0f, rate(9.0f, 5000u));
 }
 
-// The millisecond count is unsigned, so its difference is taken modulo 2^32 and a counter rollover
+// The millisecond count is unsigned. Thus its difference is taken modulo 2^32 and a counter rollover
 // subtracts correctly:
+//
+// ```
 //   last = 2^32 - 500 = 4294966796, now = 500
 //   (uint32)(500 - 4294966796) = 500 - 4294966796 + 4294967296 = 1000 ms
+// ```
+//
 // so a rise of 10 over that interval is 10 per second, exactly as if the counter had not wrapped.
 void test_rate_across_a_counter_rollover(void)
 {
@@ -284,7 +295,7 @@ void test_rate_across_a_counter_rollover(void)
     TEST_ASSERT_EQUAL_FLOAT(10.0f, rate(110.0f, 500u));
 }
 
-// An init drops the prior sample, so the next update primes rather than differencing against a
+// An init drops the prior sample. Thus the next update primes and not differencing against a
 // value from the last run.
 void test_rate_init_drops_the_prior_sample(void)
 {
@@ -301,8 +312,12 @@ void test_rate_init_drops_the_prior_sample(void)
 
 // The trapezoidal rule integrates a rate over time: each step adds the mean of its two endpoints
 // multiplied by the elapsed seconds. Rates 0, 10, 10 one second apart:
+//
+// ```
 //   step 1 (0 -> 10 over 1 s): (0 + 10)/2 * 1  =  5, total  5
 //   step 2 (10 -> 10 over 1 s): (10 + 10)/2 * 1 = 10, total 15
+// ```
+//
 // A rectangle rule taking the new endpoint alone would report 10 then 20.
 // The total is SenML's Sum: the integrated sum of the values over time (RFC 8428 sec 4.2).
 void test_totalizer_is_the_trapezoidal_integral(void)
@@ -311,7 +326,7 @@ void test_totalizer_is_the_trapezoidal_integral(void)
     Telemetry.totalizer_init(telemetry_work);
     TEST_ASSERT_TRUE(TelemetryV.ok);
 
-    // The first sample only seeds an endpoint, so nothing is integrated yet.
+    // The first sample only seeds an endpoint. Thus nothing is integrated yet.
     TEST_ASSERT_EQUAL_FLOAT(0.0f, (float)integrate(0.0f, 0u));
     TEST_ASSERT_EQUAL_FLOAT(5.0f, (float)integrate(10.0f, 1000u));
     TEST_ASSERT_EQUAL_FLOAT(15.0f, (float)integrate(10.0f, 2000u));
@@ -352,7 +367,7 @@ void test_totalizer_integrates_a_negative_rate(void)
     TEST_ASSERT_EQUAL_FLOAT(0.0f, (float)integrate(0.0f, 3000u));
 }
 
-// A reset zeroes the running total and drops the prior rate sample, so the next add seeds an
+// A reset zeroes the running total and drops the prior rate sample. Thus the next add seeds an
 // endpoint instead of integrating across the gap.
 void test_totalizer_reset(void)
 {
@@ -373,9 +388,12 @@ void test_totalizer_reset(void)
     TEST_ASSERT_EQUAL_FLOAT(10.0f, (float)integrate(10.0f, 10000u));
 }
 
-// The totalizer takes the same unsigned difference the rate does, so a counter rollover integrates
+// The totalizer takes the same unsigned difference the rate does. Thus a counter rollover integrates
 // one second, not 2^32 milliseconds:
+//
+// ```
 //   last = 4294966796, now = 500 -> 1000 ms, at a constant 10 per second, adds 10.
+// ```
 void test_totalizer_across_a_counter_rollover(void)
 {
     TelemetryV.totalizer.t = &g_t;

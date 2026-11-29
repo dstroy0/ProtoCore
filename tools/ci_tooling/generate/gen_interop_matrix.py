@@ -72,10 +72,11 @@ def main() -> int:
         f"| Adversarial fuzz     | {fuzz:>5} | `native_pentest` (`{os.path.dirname(FUZZ_SUITE)}/`)          |",
         f"| Service modules      | {len(modules):>5} | `src/services/<group>/<module>/`                 |",
         "",
-        f"Interop peers cover **{len(peers)} of {len(modules)}** service modules. Not every module needs a"
-        " third-party",
-        "peer - many are pure codecs with pinned spec vectors, and some need hardware the project does not have -",
-        "but the ratio is the honest measure of how much is judged by something other than ourselves.",
+        f"Interop peers cover **{len(peers)} of {len(modules)}** service modules. Not each module needs a peer"
+        " from a",
+        "third party. Many are pure codec modules with spec vectors that do not change, and some need hardware",
+        "that the project does not have. But the ratio is the honest measure of how much of the code something",
+        "other than this code checks.",
         "",
         "**Peers:** " + ", ".join(f"`{n}`" for n in peer_names),
     ]

@@ -10,14 +10,14 @@
 // Espressif publishes the v1 ESP-NOW payload limit as 250 octets (ESP_NOW_MAX_DATA_LEN), because an
 // IEEE 802.11 vendor-specific element's Length field is one octet, and
 // test_payload_cap_is_the_radio_limit_less_the_header checks the module's cap is that limit less
-// the header rather than a number of its own.
+// the header and not a number of its own.
 //
 // test_decode_requires_the_declared_length_exactly is the load-bearing property: the envelope
 // exists so a receiver can reject a truncated frame, and a decoder that accepted a short or padded
 // one would hand the application a payload whose length it never verified.
 
 #include "services/radio/espnow/espnow.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -59,7 +59,7 @@ void test_envelope_field_layout(void)
 }
 
 // Encode then decode returns the type, the length and the payload octets unchanged, and the
-// payload points into the caller's own buffer rather than a copy.
+// payload points into the caller's own buffer and not a copy.
 void test_encode_decode_round_trip(void)
 {
     static const uint8_t PAYLOAD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -134,7 +134,7 @@ void test_decode_requires_the_declared_length_exactly(void)
     Espnow.decode(protocore_espnow_span());
     TEST_ASSERT_FALSE(EspnowV.ok); // one octet extra
 
-    // The declared length itself is what is checked, not the octet count alone.
+    // The decode checks the declared length itself, and not only the octet count.
     wire[2] = 3;
     EspnowV.decode_args.buf = wire;
     EspnowV.decode_args.len = n;
@@ -153,7 +153,7 @@ void test_decode_requires_the_declared_length_exactly(void)
     TEST_ASSERT_FALSE(EspnowV.ok);
 }
 
-// A frame that does not start with the magic octet is not this envelope, so it is refused rather
+// A frame that does not start with the magic octet is not this envelope. Thus it is refused rather
 // than reinterpreted.
 void test_decode_requires_the_magic_octet(void)
 {
@@ -224,7 +224,7 @@ void test_decode_fails_closed(void)
     TEST_ASSERT_TRUE(EspnowV.ok);
 }
 
-// Espressif publishes the v1 ESP-NOW data limit as 250 octets, so the application payload this
+// Espressif publishes the v1 ESP-NOW data limit as 250 octets. Thus the application payload this
 // envelope can carry is 250 - 3 = 247, and one octet more has no encoding.
 static uint8_t g_max[PROTOCORE_ESPNOW_MAX_PAYLOAD + 1];
 static uint8_t g_frame[PROTOCORE_ESPNOW_MAX_PAYLOAD + PROTOCORE_ESPNOW_HDR + 1];
@@ -233,7 +233,7 @@ void test_payload_cap_is_the_radio_limit_less_the_header(void)
     TEST_ASSERT_EQUAL_INT(3, PROTOCORE_ESPNOW_HDR);
     TEST_ASSERT_EQUAL_INT(250 - PROTOCORE_ESPNOW_HDR, PROTOCORE_ESPNOW_MAX_PAYLOAD);
 
-    memset(g_max, 0x5A, sizeof(g_max));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_max), .val = (uint8_t)(0x5A), .bytes = (sizeof(g_max)));
     EspnowV.encode_args.type = 0x01;
     EspnowV.encode_args.payload = g_max;
     EspnowV.encode_args.len = PROTOCORE_ESPNOW_MAX_PAYLOAD;
@@ -255,7 +255,7 @@ void test_payload_cap_is_the_radio_limit_less_the_header(void)
 }
 
 // A frame is written whole or not at all: a region that cannot hold header plus payload yields
-// nothing rather than a truncated envelope whose declared length would then be a lie.
+// nothing and not a truncated envelope whose declared length would then be a lie.
 void test_encode_fails_closed(void)
 {
     static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
@@ -386,7 +386,7 @@ void test_broadcast_address_is_all_ones(void)
     }
 }
 
-// This build has no radio, so nothing is ever transmitted: the two send calls answer no rather
+// This build has no radio. Thus nothing is ever transmitted: the two send calls answer no rather
 // than pretending a frame went out, and bring-up answers no as well. Adding a peer still reaches
 // the registry, which is the half that has no radio under it.
 void test_radio_binding_reports_no_radio(void)

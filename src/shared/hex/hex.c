@@ -5,7 +5,7 @@
  * @file hex.c
  * @brief Hex digits, and the conversions both directions. See hex.h.
  *
- * The two digit tables are the module's compile-time storage: one definition rather than a copy per
+ * The two digit tables are the module's compile-time storage: one definition and not a copy per
  * translation unit. Nothing else is held - every conversion works in the caller's buffer.
  */
 
@@ -107,6 +107,6 @@ void protocore_hex_decode(const uint8_t *work)
     HexV.i32 = (int32_t)(hexlen / 2);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 HexVars HexV;

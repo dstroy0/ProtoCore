@@ -1,45 +1,53 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Three reading passes over a ProtoCore module. Writes nothing.
+"""Three read passes over a ProtoCore module. Writes nothing.
 
+```
   code <module.h> ...     comments stripped: the structure, with nothing to take on trust
-  blind <module.h> ...    comments stripped AND every name this project chose replaced, so the code
-                          is read for what it DOES rather than for what it is called
-  claims <module.h> ...   every comment paired with the code it sits above, so the prose can be
-                          checked against what the code does instead of read as if it were true
+  blind <module.h> ...    comments stripped AND every name this project chose replaced
+  claims <module.h> ...   every comment paired with the code below it
+```
 
-WHY BLIND. A name is a claim, and it is the one claim that never gets checked: a function called
-`verify` is read as verifying, an `ok` member is read as an outcome, a `_reset` entry is assumed to
-clear something. With those names replaced, only what the statements actually do is left. Anything
-that then looks wrong IS wrong, rather than being a mismatch the reader was primed not to see.
+`blind` lets a reader see what the code DOES, and not the claims of its names. `claims` lets a reader
+check the prose against what the code does, and not accept it as true.
+
+WHY BLIND. A name is a claim, and nobody checks that claim. A reader takes a function with the name
+`verify` as a verify step, an `ok` member as an outcome, and a `_reset` entry as a clear. With those
+names replaced, only the real effect of the statements stays. Each part that then looks wrong IS
+wrong. It is not a mismatch that the names taught the reader to miss.
 
 WHAT BLIND KEEPS, AND WHY IT IS NOT A GENERIC RENAMER. This tree has one shape, and the shape is
-grammar rather than vocabulary: an entry takes `uint8_t *restrict work` and nothing else, operands
-are members of `<X>V`, state is carved out of `PROTOCORE_<X>_BORROW` at `<X>_OFF_*` offsets under a
-static_assert. Blinding that away would leave text no one can check conformity against. So the
-suffixes and the fixed vocabulary survive and only the IDENTITY moves:
+grammar and not vocabulary. An entry takes only `uint8_t *restrict work`, and operands are members
+of `<X>V`. The code cuts state out of `PROTOCORE_<X>_BORROW` at `<X>_OFF_*` offsets, under a
+static_assert. If the pass blinds that, nobody can check the text for conformity. Thus the suffixes
+and the fixed vocabulary stay, and only the IDENTITY moves:
 
+```
     Sha256Ns Sha256Vars Sha256V Sha256Ctx  ->  X1Ns X1Vars X1V X1Ctx
     PROTOCORE_SHA256_BORROW SHA256_OFF_W   ->  PROTOCORE_X1_BORROW X1_OFF_A
     protocore_sha256_update                ->  protocore_x1_fn3
     work, proto_bool, PROTOCORE_BEGIN_DECLS, uint8_t, static_assert   ->  unchanged
+```
 
-What is left reads as "an entry, taking the borrow, casting a region at an asserted offset" with no
-opinion about whether that region is a hash state or a parser. That is the question worth asking.
+The result reads as an entry that takes the borrow, and casts a region at an asserted offset. It
+has no opinion about the region: a hash state or a parser. That is the right question.
 
-Run `blind` FIRST, form a judgement, then `code` or `claims` to put the names back. The legend is
-written to a file and never printed, because reading it in the same breath undoes the pass.
+Run `blind` FIRST, and form a judgement. Then run `code` or `claims` to put the names back. The
+legend goes to a file, and is never printed. A read of it at the same time undoes the pass.
 
-Comment removal uses strip_comments.rewrite - the literal-aware one already in the tree - not a
-regex: `//.*$` truncates "http://x", and a non-greedy /*...*/ eats a "/*" inside a string literal.
+Comment removal uses strip_comments.rewrite, the literal-aware one already in the tree, and not a
+regex. `//.*$` truncates "http://x", and a non-greedy /*...*/ eats a "/*" inside a string literal.
 
 Usage:
+
+```
     python tools/dev_env/readclean.py code   PATH [PATH ...]
     python tools/dev_env/readclean.py blind  PATH [PATH ...] [--legend FILE] [--keep NAME,...]
     python tools/dev_env/readclean.py claims PATH [PATH ...]
+```
 
-A PATH is a module header (its .c is read with it), a single file, or a directory.
+A PATH is a module header (the pass reads its .c with it), a single file, or a directory.
 """
 
 import io, os, re, sys
@@ -49,7 +57,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "dev_env"))
 from strip_comments import rewrite
 from codemask import code_mask
 
-# C grammar. Blinding a keyword turns the code into noise instead of into structure.
+# C grammar. A blind keyword turns the code into noise, and not into structure.
 KEYWORDS = {
     "auto",
     "break",
@@ -180,10 +188,10 @@ STDLIB = {
     "CHAR_BIT",
     "EOF",
 }
-# ProtoCore's own grammar: the fixed words the shape is written in. `work` is the borrow every entry
-# takes, `ok` is where every entry states its outcome, and the DECLS macros bracket every header.
-# These say nothing about which module is being read, so blinding them costs the reader the shape
-# and buys no independence.
+# The own grammar of ProtoCore: the fixed words of the shape. `work` is the borrow of every entry,
+# `ok` holds the outcome of every entry, and the DECLS macros bracket every header. These say
+# nothing about the module that the reader reads. Thus a blind form of them costs the reader the
+# shape, and gives no independence.
 SHAPE = {
     "work",
     "ok",
@@ -202,7 +210,7 @@ SHAPE = {
     "protocore_config",
 }
 # An __attribute__ argument is grammar too. `__attribute__((unused))` came out as
-# `__attribute__((v7))`, which reads as a call on a variable rather than as the attribute that lets
+# `__attribute__((v7))`, which reads as a call on a variable and not as the attribute that lets
 # an unreferenced table drop.
 ATTRS = {
     "unused",
@@ -232,9 +240,9 @@ ATTRS = {
 SAFE = KEYWORDS | STDLIB | SHAPE | ATTRS
 
 IDENT = re.compile(r"\b[A-Za-z_]\w*\b")
-# The shape suffixes, longest first so `Vars` is tested before the bare object name.
+# The shape suffixes, longest first. Thus the test for `Vars` comes before the bare object name.
 ROLE_SUFFIX = ("Vars", "Args", "Ctx", "Ns", "V")
-# The one member whose type IS the shape: an entry takes the borrow and nothing else.
+# The single member whose type IS the shape: an entry takes only the borrow.
 ENTRY_MEMBER = re.compile(r"\(\s*\*\s*const\s+(\w+)\s*\)\s*\(\s*uint8_t\s*\*\s*restrict\s+work\s*\)")
 # A function-like macro and its body: the cast that reads a region off the borrow.
 REGION_MACRO = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\([^)]*\)[ \t]*(.*)$", re.M)
@@ -256,21 +264,21 @@ def banner(p):
 
 
 def stripped(p):
-    """The file with every comment gone, the licence and @file block included.
+    """The file with every comment gone, also the license and @file block.
 
-    Not a formality: a doc block states what the code is MEANT to do, and reading it first is how a
-    conformity pass ends up confirming the prose instead of the code.
+    Not a formality. A doc block states the INTENT of the code. A conformity pass that reads it first
+    then confirms the prose, and not the code.
     """
     text = io.open(p, encoding="utf-8", errors="replace").read()
     return "\n".join(ln.rstrip() for ln in rewrite(text, False).splitlines() if ln.strip())
 
 
 class Blinder(object):
-    """One naming table for a whole run, so a name crossing from the .h into the .c stays itself.
+    """One naming table for a whole run. Thus a name crossing from the .h into the .c stays itself.
 
-    The categories are the shape's own, not a compiler's. Nothing here parses C: the pass has to be
-    CONSISTENT, not correct, because its job is to remove meaning rather than to recover it. A name
-    filed under the wrong category still reads as a name with nothing to assume about it.
+    The categories belong to the shape, and not to a compiler. Nothing here parses C. The pass must
+    be CONSISTENT, and not correct, because its job is to remove sense, and not to recover it. A name
+    in the wrong category still reads as a name with nothing to assume about it.
     """
 
     def __init__(self, keep):
@@ -285,8 +293,8 @@ class Blinder(object):
     def _object(self, stem):
         """The generic identity for a module's object stem, shared by all of its role types.
 
-        Sha256Ns, Sha256Vars, Sha256V and Sha256Ctx are four spellings of ONE module, and giving
-        them four unrelated generic names would hide the very relationship the shape is built on.
+        Sha256Ns, Sha256Vars, Sha256V and Sha256Ctx are four forms of ONE module. Four unrelated
+        generic names hide the relation that the shape rests on.
         """
         key = ("obj", stem)
         if key not in self.table:
@@ -319,17 +327,17 @@ class Blinder(object):
             if m:
                 out = "PROTOCORE_%s_H" % self._object(m.group(1))
         if out is None:
-            # A carved region: `SHA256_OFF_W` and `SHA256_CTX(w)` are the offset and the cast that
-            # reads it. The module stem is blinded. Which region it is becomes a letter, because
-            # "the second region" is the only thing about it a reader should be trusting.
+            # A cut region: `SHA256_OFF_W` and `SHA256_CTX(w)` are the offset and the cast that
+            # reads it. The pass blinds the module stem. The region becomes a letter, because a
+            # reader must trust only its position: "the second region".
             m = re.match(r"^([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*?)_OFF_([A-Z0-9_]+)$", name)
             if m:
                 out = "%s_OFF_%s" % (self._object(m.group(1)), self._region(m.group(1), m.group(2)))
         if out is None and name.isupper() and "_" in name:
             # The cast that reads a region, beside the offset that locates it. `SHA256_CTX(w)` and
-            # `SHA256_OFF_CTX` name the same region, so they take the same letter - `X1_A(w)` at
-            # `X1_OFF_A`. Falling through to the generic macro bucket gave them unrelated numbers
-            # and hid the one thing worth checking: that each cast reads the offset it belongs to.
+            # `SHA256_OFF_CTX` name the same region. Thus they take the same letter: `X1_A(w)` at
+            # `X1_OFF_A`. The generic macro bucket gives them unrelated numbers. That hides the
+            # check that counts most: each cast reads its own offset.
             for cut in range(len(name) - 1, 0, -1):
                 if name[cut] != "_":
                     continue
@@ -342,9 +350,9 @@ class Blinder(object):
             if m:
                 out = "protocore_" + self._next("fn")
         if out is None and ("obj", name) in self.table:
-            # The bare object: `Sha256` beside `Sha256Ns` and `Sha256V`. It carries no suffix, so it
-            # reached the generic bucket and came out as T1 while its own role types were X5 - the
-            # published table looked unrelated to the namespace it is an instance of.
+            # The bare object: `Sha256` beside `Sha256Ns` and `Sha256V`. It carries no suffix. In the
+            # generic bucket it becomes T1, while its own role types are X5. The published table
+            # then looks unrelated to the namespace of which it is an instance.
             out = self.table[("obj", name)]
         if out is None:
             if name.isupper():
@@ -365,17 +373,17 @@ class Blinder(object):
         return seen[region]
 
     def whole(self, text):
-        """`text` blinded in one pass, so a literal and a directive can be told from a name.
+        """`text` blinded in one pass. Thus the pass can tell a literal and a directive from a name.
 
-        Not line by line. Three things in a C file look like identifiers and are not:
+        Not line by line. Three things in a C file look like identifiers, and are not:
 
-          - the bytes inside a STRING LITERAL. Every static_assert message came out as
-            `"PROTOCORE_X1_BORROW v10 short v11 v12"` - the diagnostic a build would print,
-            rewritten into nonsense. code_mask already marks a literal as non-code, so it is asked.
-          - a DIRECTIVE keyword. `#ifndef PROTOCORE_SHA256_H` became `#v1 PROTOCORE_X1_H`, losing
-            the guard, the gate and every conditional arm.
-          - an #include PATH. It is a location, not a claim about behaviour, and blinding it leaves
-            a file nothing can place in the tree.
+          - the bytes inside a STRING LITERAL. A blind pass over them turns each static_assert
+            message into `"PROTOCORE_X1_BORROW v10 short v11 v12"`, and the diagnostic of a build
+            becomes nonsense. code_mask already marks a literal as non-code. Thus the pass asks it.
+          - a DIRECTIVE keyword. A blind pass turns `#ifndef PROTOCORE_SHA256_H` into
+            `#v1 PROTOCORE_X1_H`, and the guard, the gate and every conditional arm go away.
+          - an #include PATH. It is a location, and not a claim about behavior. A blind form of it
+            gives a file that nothing can place in the tree.
         """
         mask = code_mask(text)
         skip = []
@@ -387,17 +395,17 @@ class Blinder(object):
         def protected(i):
             return any(a <= i < b for a, b in skip)
 
-        # An ENTRY is not a variable: it is the one member whose type IS the shape's signature. It
-        # is registered ahead of the general pass, or it falls through and reads as another local.
+        # An ENTRY is not a variable. It is the single member whose type IS the signature of the
+        # shape. The pass registers it before the general pass. If not, it reads as another local.
         for e in ENTRY_MEMBER.finditer(text):
             nm = e.group(1)
             if mask[e.start()] and nm not in self.table and nm not in SAFE and nm not in self.keep:
                 self.table[nm] = self._next("e")
 
-        # A REGION MACRO is named for its region by its BODY, not by its own spelling: sha256.c
-        # writes `SHA256_FS(w)` over `SHA256_OFF_STATE`. Reading the letter off the macro's suffix
-        # filed FS as a region of its own, so the cast and the offset it reads came out as X1_C and
-        # X1_OFF_B - and whether each cast reads the offset it belongs to is the whole question.
+        # The BODY of a REGION MACRO names its region, and the macro name does not. sha256.c writes
+        # `SHA256_FS(w)` over `SHA256_OFF_STATE`. A letter from the suffix of the macro files FS as a
+        # region of its own. The cast and its offset then become X1_C and X1_OFF_B. The full question
+        # is if each cast reads its own offset.
         for d in REGION_MACRO.finditer(text):
             nm, body = d.group(1), d.group(2)
             if not mask[d.start()] or nm in self.table or nm in SAFE or nm in self.keep:
@@ -432,7 +440,7 @@ def show_blind(p, state):
 
 
 def show_claims(p, _state):
-    """Every comment, with the code line it introduces, so a claim can be met with its subject."""
+    """Every comment, with the code line after it. Thus a reader can put a claim beside its subject."""
     text = io.open(p, encoding="utf-8", errors="replace").read()
     m = code_mask(text)
     lines = text.splitlines()
@@ -496,9 +504,8 @@ def main():
 
     if mode == "blind":
         pairs = state["blinder"].legend()
-        # Written to a FILE and never printed. Reading it in the same breath as the blinded code
-        # puts every name back before a judgement has been formed, which is the one thing this pass
-        # exists to prevent.
+        # Written to a FILE, and never printed. A read of it at the same time as the blinded code
+        # puts every name back before the judgement. This pass exists to prevent exactly that.
         if legend:
             with io.open(legend, "w", encoding="utf-8", newline="") as f:
                 for generic, real in pairs:

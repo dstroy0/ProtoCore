@@ -70,14 +70,14 @@ typedef struct
     void (*const rfwd_proto_handler)(const uint8_t *work);
 } SshServerNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SshServerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SshServerV, or a region of the borrow at a fixed offset.
 /**
  * @brief Start listening on @p bind_port for a sec 7.1 remote forward.
  *
  * "The 'address to bind' and 'port number to bind' specify the IP address... and port on which
  * connections for forwarding are to be accepted." Which bindings exist is the connection protocol's
- * decision; the socket that accepts on one is this role's, so the pool it comes from is here.
+ * decision; the socket that accepts on one is this role's. Thus the pool it comes from is here.
  *
  * @post SshServerV.i32: An opaque handle for ssh_rfwd_listener_close() and protocore_ssh_forward_binding(),
  *         or -1 when there is no listener capacity or the port could not be bound.
@@ -88,10 +88,10 @@ void protocore_ssh_server_rfwd_listener_close(const uint8_t *work);
 void protocore_ssh_server_proto_handler(const uint8_t *work);
 void protocore_ssh_server_rfwd_proto_handler(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SshServer.rfwd_listener_open(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SshServer.rfwd_listener_open(work)` resolves to a
+// named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const SshServerNs SshServer __attribute__((unused)) = {
     .rfwd_listener_open = protocore_ssh_server_rfwd_listener_open,
     .rfwd_listener_close = protocore_ssh_server_rfwd_listener_close,
@@ -102,9 +102,9 @@ static const SshServerNs SshServer __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_SSH_SERVER_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

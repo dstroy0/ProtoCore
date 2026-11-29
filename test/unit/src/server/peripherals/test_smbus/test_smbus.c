@@ -3,20 +3,19 @@
 //
 // Host tests for the SMBus 3.1 Packet Error Code (server/peripherals/smbus.h).
 //
-// SMBus 3.1 sec 6.4.1.3 defines the PEC as a CRC-8 over EVERY octet of the transaction, the slave
-// address octets and their R/W bits included, with the generator x^8 + x^2 + x + 1 and a zero
-// initial register. The load-bearing case is test_pec_is_crc8_of_the_address_octet: its expected
-// octet is the eight shift-and-XOR steps of that polynomial worked out by hand in the comment above
-// it, so a wrong polynomial, a nonzero seed, or an address octet assembled the wrong way cannot
-// reproduce it. Everything after that pins how the transaction is LAID OUT (which octets, in which
-// order) by checksumming the same sequence through the shared CRC engine, whose CRC-8/SMBUS preset
-// carries the catalogue check value 0xF4 asserted in test_crc.
+// SMBus 3.1 sec 6.4.1.3 defines the PEC as a CRC-8 over EVERY octet of the transaction, with the slave address octets
+// and their R/W bits. The generator is x^8 + x^2 + x + 1, and the initial register is zero.
+//
+// The main case is test_pec_is_crc8_of_the_address_octet. Its expected octet comes from the eight shift-and-XOR steps
+// of that polynomial, worked out by hand in the comment above it. Thus a wrong polynomial, a nonzero seed, or a wrong
+// address octet cannot give the same octet. The other cases pin the LAYOUT of the transaction: which octets, in which
+// order. They checksum the same sequence through the shared CRC engine. Its CRC-8/SMBUS preset carries the catalog
+// check value 0xF4, which test_crc asserts.
 
-// The bus cases at the bottom drive a conformant SMBus slave (test/core_setup/hal/host/devices/
-// smbus_device.h) that recomputes the PEC independently over the whole message. A checksum taken
-// over the payload alone still produces an octet, and a hand-computed expectation can agree with a
-// driver that computed the same wrong thing; the slave cannot, because it folds in the address
-// octets itself and refuses the message when they do not match.
+// The bus cases at the bottom drive a conformant SMBus slave (test/core_setup/hal/host/devices/ smbus_device.h). It
+// computes the PEC again, on its own, over the whole message. A checksum over only the payload still gives an octet. An
+// expectation computed by hand can agree with a driver that computed the same wrong value. The slave cannot, because it
+// folds in the address octets itself. It refuses the message when they do not match.
 
 #include "server/peripherals/smbus/smbus.h"
 #include "shared/crc/crc.h"
@@ -28,7 +27,7 @@
 static uint8_t crc_work[16]; // the borrow an entry takes; Crc never reads it
 
 // The command codes this slave answers, as a real one's datasheet would fix them. The wire-shape
-// cases above use 0x40 for a byte and 0x50 for a process call, so the block sits clear of both.
+// cases above use 0x40 for a byte and 0x50 for a process call. Thus the block sits clear of both.
 #define TEST_SMBUS_ADDR 0x2Au
 #define TEST_SMBUS_BLOCK_CMD 0x60u
 #define TEST_SMBUS_PROCESS_CMD 0x50u
@@ -50,8 +49,8 @@ void tearDown(void)
     Smbus.set_pec(protocore_smbus_span(), EMBED_FALSE);
 }
 
-// Turn the PEC on for both ends at once: 6.4.1 has the slave prepared either way, and a suite that
-// moved only one of them would be testing a mismatch rather than the checksum.
+// Turn the PEC on for both ends at the same time. In 6.4.1, the slave is ready in both cases. A suite that changes only
+// one of them tests a mismatch, and not the checksum.
 static void use_pec(embed_bool on)
 {
     Smbus.set_pec(protocore_smbus_span(), on);
@@ -80,7 +79,7 @@ void test_addr_octet_carries_the_direction_bit(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, smbus_value);
     smbus_value = Smbus.addr_byte(protocore_smbus_span(), 0x7F, PROTOCORE_SMBUS_READ);
     TEST_ASSERT_EQUAL_HEX8(0xFF, smbus_value);
-    // The address is 7 bits, so bit 7 of the argument is dropped rather than shifted into bit 8.
+    // The address is 7 bits. Thus the driver drops bit 7 of the argument, and does not shift it into bit 8.
     smbus_value = Smbus.addr_byte(protocore_smbus_span(), 0xA8, PROTOCORE_SMBUS_WRITE);
     TEST_ASSERT_EQUAL_HEX8(0x50, smbus_value);
 }
@@ -89,9 +88,10 @@ void test_addr_octet_carries_the_direction_bit(void)
 // no input or output reflection, no final XOR.
 //
 // A write to slave 0x2A with no data octets checksums exactly one octet, the write address octet
-// 0x2A << 1 = 0x54. Seeding the register with it and running the eight shift steps by hand - shift
-// left, and XOR 0x07 whenever the octet shifted out was 1:
+// 0x2A << 1 = 0x54. Seed the register with it, and run the eight shift steps by hand. Shift left,
+// and XOR 0x07 each time the bit shifted out is 1:
 //
+// ```
 //   0x54 -> 0xA8            (msb 0)
 //   0xA8 -> 0x50 ^ 07 = 57  (msb 1)
 //   0x57 -> 0xAE            (msb 0)
@@ -100,8 +100,9 @@ void test_addr_octet_carries_the_direction_bit(void)
 //   0xB6 -> 0x6C ^ 07 = 6B  (msb 1)
 //   0x6B -> 0xD6            (msb 0)
 //   0xD6 -> 0xAC ^ 07 = AB  (msb 1)
+// ```
 //
-// so the PEC is 0xAB.
+// Thus the PEC is 0xAB.
 void test_pec_is_crc8_of_the_address_octet(void)
 {
     uint8_t smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, NULL, 0);
@@ -118,9 +119,9 @@ void test_pec_write_covers_address_then_payload(void)
     TEST_ASSERT_EQUAL_HEX8(crc8_smbus(seq, sizeof(seq)), smbus_value);
 }
 
-// SMBus 3.1 sec 6.4.1.3: a read's PEC spans both halves of the transaction - the write address
-// octet and the command that selected the register, then the repeated-start read address octet and
-// the octets the slave returned.
+// SMBus 3.1 sec 6.4.1.3: the PEC of a read covers both halves of the transaction. First the write address octet, and
+// the command that selected the register. Then the repeated-start read address octet, and the octets that the slave
+// returned.
 void test_pec_read_spans_both_halves_and_the_repeated_start(void)
 {
     static const uint8_t sent[1] = {0x08};
@@ -130,7 +131,7 @@ void test_pec_read_spans_both_halves_and_the_repeated_start(void)
     TEST_ASSERT_EQUAL_HEX8(crc8_smbus(seq, sizeof(seq)), smbus_value);
 }
 
-// Receive Byte (sec 6.5.3) sends no command, so the covered octets are the write address octet, the
+// Receive Byte (sec 6.5.3) sends no command. Thus the covered octets are the write address octet, the
 // read address octet, and the one octet returned.
 void test_pec_read_without_a_command(void)
 {
@@ -140,24 +141,24 @@ void test_pec_read_without_a_command(void)
     TEST_ASSERT_EQUAL_HEX8(crc8_smbus(seq, sizeof(seq)), smbus_value);
 }
 
-// The address octets are inside the checksum, so the same payload addressed to a different slave
+// The address octets are inside the checksum. Thus the same payload addressed to a different slave
 // gets a different PEC. A driver that checksums the payload alone passes every other case here.
 void test_pec_binds_to_the_address(void)
 {
     static const uint8_t payload[2] = {0x01, 0x02};
-    // The first address is captured before the second runs: both report through the one namespace,
-    // so comparing them in a single expression would compare the second with itself.
+    // The case captures the first address before the second runs, because both report through the same namespace. Thus
+    // a comparison of them in a single expression compares the second with itself.
     uint8_t smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, payload, sizeof(payload));
     const uint8_t at_2a = smbus_value;
     smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2B, payload, sizeof(payload));
     TEST_ASSERT_NOT_EQUAL(at_2a, smbus_value);
 }
 
-// The direction bit is inside the checksum too, so the same octet read and written differ.
+// The direction bit is inside the checksum too. Thus the same octet read and written differ.
 void test_pec_binds_to_the_direction(void)
 {
     static const uint8_t one[1] = {0x77};
-    // The write direction is captured before the read runs: both report through the one namespace.
+    // The case captures the write direction before the read runs, because both report through the same namespace.
     uint8_t smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, one, 1);
     const uint8_t written = smbus_value;
     smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, NULL, 0, one, 1);
@@ -175,7 +176,7 @@ void test_pec_empty_payload_still_covers_the_address(void)
     TEST_ASSERT_EQUAL_HEX8(0xAB, smbus_value);
 }
 
-// Every transaction is checksummed from the seed, never from the register the previous one left.
+// The checksum of every transaction starts from the seed, and never from the register that the previous one left.
 void test_pec_holds_nothing_between_transactions(void)
 {
     static const uint8_t payload[2] = {0xDE, 0xAD};
@@ -201,8 +202,8 @@ void test_pec_flag_round_trips(void)
     TEST_ASSERT_FALSE(smbus_ok);
 }
 
-// SMBus 3.1 sec 6.5.4/6.5.5/6.5.7: Send Byte puts one octet on the wire, Write Byte a command and
-// one, Write Word a command and two with the low octet first.
+// SMBus 3.1 sec 6.5.4/6.5.5/6.5.7: Send Byte puts one octet on the wire. Write Byte puts a command and one octet. Write
+// Word puts a command and two, with the low octet first.
 void test_write_shapes_put_their_own_octets_on_the_wire(void)
 {
     Smbus.set_pec(protocore_smbus_span(), EMBED_FALSE);
@@ -233,8 +234,8 @@ void test_write_shapes_put_their_own_octets_on_the_wire(void)
     TEST_ASSERT_EQUAL_HEX8(0xBE, tx[2]);
 }
 
-// With PEC on, the checksum octet is appended to what the shape already composed, and it is the
-// CRC-8 over the address octet plus those octets.
+// With PEC on, the driver appends the checksum octet to the composed shape. It is the CRC-8 over the address octet plus
+// those octets.
 void test_pec_octet_is_appended_to_a_write(void)
 {
     Smbus.set_pec(protocore_smbus_span(), EMBED_TRUE);
@@ -267,7 +268,7 @@ void test_block_write_counts_the_payload(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, &tx[2], sizeof(payload));
 }
 
-// sec 6.5.9 caps a block at 32 octets, so a longer one is refused before anything reaches the bus.
+// Sec 6.5.9 caps a block at 32 octets. Thus the driver refuses a longer one before data gets to the bus.
 void test_block_write_refuses_over_the_protocol_cap(void)
 {
     TEST_ASSERT_EQUAL_UINT(32u, (unsigned)PROTOCORE_SMBUS_BLOCK_MAX);
@@ -280,7 +281,7 @@ void test_block_write_refuses_over_the_protocol_cap(void)
     (void)protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(0u, n);
 
-    // A zero-length block and a null payload are refused the same way.
+    // The driver refuses a zero-length block and a null payload the same way.
     smbus_ok = Smbus.write_block(protocore_smbus_span(), 0x2A, 0x30, big, 0);
     TEST_ASSERT_FALSE(smbus_ok);
     smbus_ok = Smbus.write_block(protocore_smbus_span(), 0x2A, 0x30, NULL, 4);
@@ -307,7 +308,7 @@ void test_read_shapes_take_their_octets_back(void)
     TEST_ASSERT_EQUAL_HEX16(0xBEEF, w); // low octet arrived first
 }
 
-// A null destination is refused rather than written through.
+// The driver refuses a null destination, and does not write through it.
 void test_reads_refuse_a_null_destination(void)
 {
     embed_bool smbus_ok = Smbus.receive_byte(protocore_smbus_span(), 0x2A, NULL);
@@ -327,7 +328,7 @@ void test_reads_refuse_a_null_destination(void)
     TEST_ASSERT_FALSE(smbus_ok);
 }
 
-// A count the slave reports over the caller's capacity yields no payload, rather than a copy past
+// A count the slave reports over the caller's capacity yields no payload, and not a copy past
 // the end of the buffer.
 void test_block_read_refuses_a_count_over_the_capacity(void)
 {
@@ -362,7 +363,7 @@ void test_block_read_refuses_a_zero_count(void)
 void test_process_call_exchanges_a_word(void)
 {
     Smbus.set_pec(protocore_smbus_span(), EMBED_FALSE);
-    // 6.5.6: the slave answers with a word it computed, not the one it was sent.
+    // 6.5.6: the slave answers with a word that it computes, and not the word that it gets.
     s_part.process_reply = 0x1234;
     protocore_bus_host_reset();
 
@@ -370,7 +371,7 @@ void test_process_call_exchanges_a_word(void)
     embed_bool smbus_ok = Smbus.process_call(protocore_smbus_span(), 0x2A, TEST_SMBUS_PROCESS_CMD, 0xBEEF, &out);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX16(0x1234, out);
-    TEST_ASSERT_EQUAL_HEX16(0xBEEF, s_part.reg[TEST_SMBUS_PROCESS_CMD]); // and it got what was sent
+    TEST_ASSERT_EQUAL_HEX16(0xBEEF, s_part.reg[TEST_SMBUS_PROCESS_CMD]); // It got the data that the driver sent.
 
     uint32_t n = 0;
     const uint8_t *tx = protocore_bus_host_written(&n);
@@ -380,7 +381,7 @@ void test_process_call_exchanges_a_word(void)
     TEST_ASSERT_EQUAL_HEX8(0xBE, tx[2]);
 }
 
-// A slave that does not acknowledge fails the shape rather than reporting a value it never sent.
+// A slave that does not acknowledge fails the shape and not reporting a value it never sent.
 void test_a_slave_that_does_not_acknowledge_fails_the_shape(void)
 {
     Smbus.set_pec(protocore_smbus_span(), EMBED_FALSE);
@@ -397,14 +398,14 @@ void test_a_slave_that_does_not_acknowledge_fails_the_shape(void)
     TEST_ASSERT_EQUAL_HEX8(0xEE, b); // untouched
 }
 
-// With PEC on, a reply whose checksum octet does not match the recomputed one is rejected: the
-// whole point of the octet is that a corrupted reply is refused, not delivered.
+// With PEC on, the driver rejects a reply whose checksum octet does not match the computed one. The octet exists to
+// cause the refusal of a corrupted reply, and not its delivery.
 void test_a_wrong_pec_on_a_read_is_rejected(void)
 {
     Smbus.set_pec(protocore_smbus_span(), EMBED_TRUE);
     protocore_bus_host_reset();
 
-    // The slave supplies a corrupted checksum, which is the line noise 6.4 exists to catch.
+    // The slave supplies a corrupted checksum, as line noise does, and 6.4 exists to catch it.
     s_part.pec = 1u;
     s_part.reg[0x40] = 0x7E;
     s_part.corrupt_pec = 1u;
@@ -412,7 +413,7 @@ void test_a_wrong_pec_on_a_read_is_rejected(void)
     embed_bool smbus_ok = Smbus.read_byte(protocore_smbus_span(), 0x2A, 0x40, &b);
     TEST_ASSERT_FALSE(smbus_ok);
 
-    // The same reply with the correct checksum octet is accepted.
+    // The driver accepts the same reply with the correct checksum octet.
     s_part.corrupt_pec = 0u;
     smbus_ok = Smbus.read_byte(protocore_smbus_span(), 0x2A, 0x40, &b);
     TEST_ASSERT_TRUE(smbus_ok);
@@ -437,8 +438,8 @@ void test_a_byte_round_trips_through_a_command_code(void)
     TEST_ASSERT_EQUAL_HEX8(0xA5u, got);
 }
 
-// 6.5.5: a word goes out low octet first, so a round trip that swapped them would come back with
-// the halves exchanged rather than equal.
+// 6.5.5: a word goes out low octet first. Thus a round trip that swapped them would come back with
+// the halves exchanged and not equal.
 void test_a_word_round_trips_low_octet_first(void)
 {
     embed_bool smbus_ok = Smbus.write_word(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x11u, 0x1234u);
@@ -469,10 +470,9 @@ void test_a_block_round_trips_with_its_count(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, got, sizeof(payload));
 }
 
-// 6.4: "The PEC is a CRC-8 error-checking byte, calculated on all the message bytes (including
-// addresses and read/write bits)." The slave folds the address octets in itself, so a driver that
-// checksummed only the payload is refused - and 6.4.1 says a message with a wrong PEC is not
-// processed at all, which is what the rejection count records.
+// 6.4: the PEC is a CRC-8 error check byte over all the message bytes, with the addresses and read/write bits. The
+// slave folds the address octets in itself. Thus the slave refuses a driver that checksummed only the payload. Section
+// 6.4.1 says that the slave does not process a message with a wrong PEC. The rejection count records that.
 void test_smbus31_the_pec_spans_the_address_octets(void)
 {
     use_pec(EMBED_TRUE);
@@ -483,7 +483,7 @@ void test_smbus31_the_pec_spans_the_address_octets(void)
 }
 
 // And the same in the other direction: the slave supplies a PEC over the whole message and the
-// driver verifies it, so a reading only comes back when both computed the same span.
+// driver verifies it. Thus a reading only comes back when both computed the same span.
 void test_smbus31_a_read_verifies_the_pec_the_slave_supplied(void)
 {
     use_pec(EMBED_TRUE);
@@ -494,19 +494,18 @@ void test_smbus31_a_read_verifies_the_pec_the_slave_supplied(void)
     TEST_ASSERT_EQUAL_HEX8(0x77u, got);
 }
 
-// 6.4.1: "verify the correctness of the PEC if present, and only process the message if the PEC is
-// correct." With the checksum on at one end only, the octet counts still line up but the value does
-// not, so nothing is stored.
+// 6.4.1: if a PEC is present, verify it, and process the message only if the PEC is correct. With the checksum on at
+// only one end, the octet counts still agree, but the value does not. Thus the slave stores nothing.
 void test_smbus31_a_wrong_pec_is_not_processed(void)
 {
     s_part.pec = 1u;                                    // the slave expects a PEC
     Smbus.set_pec(protocore_smbus_span(), EMBED_FALSE); // the driver does not send one
     Smbus.write_word(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x22u, 0xBEEFu);
     TEST_ASSERT_EQUAL_UINT8(1u, s_part.rejected);
-    TEST_ASSERT_EQUAL_HEX16(0x0000u, s_part.reg[0x22u]); // refused, so nothing landed
+    TEST_ASSERT_EQUAL_HEX16(0x0000u, s_part.reg[0x22u]); // refused. Thus nothing landed
 }
 
-// A word and a block both round trip with the checksum on, so the PEC spans hold for a transaction
+// A word and a block both round trip with the checksum on. Thus the PEC spans hold for a transaction
 // longer than one octet as well.
 void test_smbus31_a_word_and_a_block_round_trip_with_the_pec_on(void)
 {
@@ -532,7 +531,7 @@ void test_smbus31_a_word_and_a_block_round_trip_with_the_pec_on(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, got, sizeof(payload));
 }
 
-// 6.4: the checksum covers the address, so the same command and value sent to a different address
+// 6.4: the checksum covers the address. Thus the same command and value sent to a different address
 // is a different message. Two slaves on one bus keep their own command codes.
 void test_smbus31_two_slaves_keep_their_own_command_codes(void)
 {
@@ -551,7 +550,7 @@ void test_smbus31_two_slaves_keep_their_own_command_codes(void)
     TEST_ASSERT_EQUAL_HEX8(0x22u, got);
 }
 
-// A refused transfer is reported rather than passed off as a completed transaction.
+// The driver reports a refused transfer, and does not show it as a completed transaction.
 void test_a_refused_transfer_fails_the_write(void)
 {
     protocore_bus_host_fail = 1u;

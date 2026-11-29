@@ -3,12 +3,13 @@
 """HTTP/3 interop: complete a real QUIC handshake (ALPN h3) with the device and drive HTTP/3 requests
 through an independent, spec-compliant stack (aioquic).
 
-Role: the *device is the server*. It runs a static-pool QUIC/HTTP-3 server on UDP:443 (the engine's
-pool lives in PSRAM; PROTOCORE_ENABLE_HTTP3 + PROTOCORE_QUIC_SERVER_IN_PSRAM) with an Ed25519 leaf. This peer
-uses aioquic - a mature QUIC/HTTP-3 implementation - to prove the whole stack end to end: the QUIC
-TLS-1.3 handshake (X25519 + Ed25519 + AES-128-GCM) completes, an HTTP/3 request (QPACK-encoded
-HEADERS + the request stream) returns 200, and a second request multiplexes over the same connection.
-The device cert is self-signed, so verification is disabled; the check is the QUIC + h3 wire behaviour.
+Role: the *device is the server*. It runs a static-pool QUIC/HTTP-3 server on UDP:443 with an Ed25519 leaf. The pool of
+the engine is in PSRAM (PROTOCORE_ENABLE_HTTP3 + PROTOCORE_QUIC_SERVER_IN_PSRAM). This peer uses aioquic, a mature
+QUIC/HTTP-3 implementation, to prove the whole stack end to end. The QUIC TLS 1.3 handshake (X25519 + Ed25519 +
+AES-128-GCM) completes. An HTTP/3 request (QPACK HEADERS and the request stream) returns 200, and a second request
+shares the same connection.
+
+The device signs its own cert. Thus the peer does not verify it, and the check is the QUIC and h3 wire behavior.
 """
 
 from __future__ import annotations

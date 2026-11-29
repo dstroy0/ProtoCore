@@ -2,81 +2,91 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-harness.py - the one entry point for the native test matrix.
+harness.py - the single entry point for the native test matrix.
 
-`run` IS CMAKE AND CTEST. 0.06 s per test, and the build is incremental:
+`run` IS CMAKE AND CTEST. Each test takes 0.06 s, and the build is incremental:
 
+```
     harness.py run                  the whole matrix
     harness.py run native_telnet    one env, and every suite it runs
+```
 
-which is `tools/harness.py build cmake`, `cmake --build build/native -j -- -k 0`, then `ctest`.
-Those three are the same thing spelled out, and are what to reach for when reading a build error:
+That is `tools/harness.py build cmake`, `cmake --build build/native -j -- -k 0`, then `ctest`. Those three
+commands are the same steps, one at a time. Use them to read a build error:
 
-    cmake --build build/native -j -- -k 0    keep-going is load bearing: without it the build stops
-                                             at the first failing target and the other 30 stay
-                                             hidden. THE SPELLING IS THE GENERATOR'S: ninja wants
-                                             `-k 0` and make wants a bare `-k`, and giving ninja
-                                             the bare one makes it print its usage and build
-                                             nothing - a build that did not happen, reported as a
-                                             build that found nothing wrong. `run` reads the
-                                             generator out of CMakeCache.txt and picks.
+```
+    cmake --build build/native -j -- -k 0
+```
 
-BUILD WHAT YOU CHANGED, NOT THE MATRIX. A whole-matrix build is 9556 objects and about twelve
-minutes; a handful of targets is seconds. While a change is still being iterated on, name them:
+The `-k 0` flag makes the build continue after a failure. Without it, the build stops at the first target
+that fails, and the other targets stay hidden. THE FORM OF THE FLAG IS THE GENERATOR'S: ninja wants `-k 0`,
+and make wants a bare `-k`. With the bare flag, ninja prints its usage, builds nothing, and reports no error.
+`run` reads the generator from CMakeCache.txt, and picks the correct form.
 
+BUILD WHAT YOU CHANGED, AND NOT THE MATRIX. A whole-matrix build takes minutes, and a small set of targets
+takes seconds. While you iterate on a change, name the targets:
+
+```
     cmake --build build/native -j --target native_sha384_kat native_x509_verify -- -k 0
     ctest --test-dir build/native -R "^(native_sha384_kat|native_x509_verify)$"
+```
 
-The full sweep is the ACCEPTANCE GATE at the end of a change, run once - not the edit loop. Reach
-for it when a shared header moved (protocore_config.h, buffer_sizing.h, feature_en_error.h) or when
-the change is finished and needs proving.
+The full sweep is the ACCEPTANCE GATE at the end of a change. Run it one time, and not in the edit loop. Run
+it when a shared header moves (protocore_config.h, buffer_sizing.h, feature_en_error.h), or when the change
+is complete and needs proof.
 
-READ THE MODULE BEFORE WRITING THE TEST, AND READ IT BLIND FIRST:
+READ THE MODULE BEFORE YOU WRITE THE TEST, AND READ IT BLIND FIRST:
 
+```
     python tools/harness.py view read blind  src/crypto/hash/sha256/sha256.h
     python tools/harness.py view read code   src/crypto/hash/sha256/sha256.h
     python tools/harness.py view read claims src/crypto/hash/sha256/sha256.h
+```
 
-In that order, and not the other one. `blind` strips every comment AND replaces every name this
-project chose, so the code is read for what it DOES rather than for what it is called - a suite
-written after reading a doc block asserts the doc block, and passes against code that does
-something else. Assume nothing: a name is a claim, and it is the one claim nothing ever checks.
-`claims` is LAST, and it pairs each comment with the line it sits above precisely so the prose is
-met with its subject instead of being taken on trust.
+Use that order. `blind` removes each comment AND replaces each name that this project chose. Thus you read
+the code for what it DOES, and not for its names. A suite that you write after you read a doc block asserts
+the doc block. It then passes against code that does a different thing. Assume nothing: a name is a claim,
+and nothing checks that claim.
 
-A TEST THAT ASSERTS A REMOVED CONTRACT IS THE STALE HALF OF THE CHANGE. When a suite fails because
-src/ no longer does something, read git log for the commit that stopped doing it before "fixing"
-src/ back. The borrow null-checks are the worked example: 350 `if (!work)` branches were deleted in
-one commit, and the cases still asserting a null borrow is refused segfaulted because of it. The
-answer was to delete those cases, not to restore 350 dead branches.
+`claims` is LAST. It pairs each comment with the line below it. Thus you compare the prose with its subject,
+and you do not take it on trust.
 
-`run --direct` is the old path - it compiles each env by itself and never reads the CMake, so one
-env through it costs more than building and running the whole matrix. --debug, --coverage and
---report-out imply it because each reads one env's own build or its own Unity output.
+A TEST THAT ASSERTS A REMOVED CONTRACT IS THE STALE HALF OF THE CHANGE. When a suite fails because src/ no
+longer does a thing, find the change that removed it in git log. Do this before you change src/ back. For
+example, a borrow is never null, and src/ has no `if (!work)` branch. A case that asserts the refusal of a
+null borrow is then stale. Delete that case, and do not restore the dead branches.
 
-A HWCAP IS NEVER REMOVED FROM AN ENV. An unresolved symbol that a test/core_setup/hal/<vendor>/
-arm defines is the CAP BEING OFF: turn it on and build that arm. Never swap in the hal/portable
-half, never drop the hal source, never drop the flag - the env goes green and the arm the hardware
-runs stops being tested, and nothing reports it. A hw arm in src/ MOVES to core_setup and is
-guarded there; it is not deleted.
+`run --direct` compiles each env alone, and does not read the CMake. Thus one env through it costs more than
+a build and a run of the whole matrix. The --debug, --coverage and --report-out flags imply it, because each
+reads the build or the Unity output of one env.
 
-THE HOST DRIVES EVERYTHING - BOTH ARMS. The halves are mutually exclusive, so one env cannot hold
-both. Give each its own env, the same suite in both `tests` lists:
+A HWCAP NEVER GOES OUT OF AN ENV. An unresolved symbol that a test/core_setup/hal/<vendor>/ arm defines means
+that the CAP IS OFF. Turn it on, and build that arm. Do not swap in the hal/portable half, and do not drop
+the hal source or the flag. If you do, the env passes, the tests of the hardware arm stop, and nothing reports
+it. A hw arm in src/ MOVES to core_setup, under a guard, and stays in the tree.
 
+THE HOST DRIVES EVERYTHING, AND BOTH ARMS. The halves are mutually exclusive. Thus one env cannot hold both.
+Give each half its own env, with the same suite in both `tests` lists:
+
+```
     harness.py env add native_x_sw --after native_x --clone native_x
     harness.py env update native_x_sw --drop-src <host arm> --src <portable arm> \
         --drop-flags=-DPROTOCORE_HAS_HW_X=1 --flags=-DPROTOCORE_HAS_HW_X=0
+```
 
-Audit before finishing. Every hit must be a path rename, not a removal:
+Audit the change before you finish. Each hit must be a path rename, and not a removal:
 
+```
     git diff test/test_matrix.json | grep "^-" | grep -iE "hal/|_hw|HW_"
+```
 
-Everything the harness can do is a subcommand here, so `harness.py -h` is the whole surface:
+Each operation of the harness is a subcommand here. Thus `harness.py -h` is the whole surface:
 
+```
   env add       splice a new env into test/test_matrix.json
-  env update    change an existing env's flags / src / tests / extra_scripts (adds; --drop-* removes)
+  env update    change the flags / src / tests / extra_scripts of an env (adds; --drop-* removes)
   env addsrc    add the same deps to EVERY env that builds a given .c
-  env addflag   add the same flags to EVERY env that builds a given .c (how a gate is wired up)
+  env addflag   add the same flags to EVERY env that builds a given .c (how to wire a gate)
   env gen       regenerate the generated block of platformio.ini from the matrix
   env select    map changed files to the envs they affect
   env list      print the envs the matrix defines
@@ -90,67 +100,74 @@ Everything the harness can do is a subcommand here, so `harness.py -h` is the wh
   readme gen    refresh the generated sections of test/README.md
   report merge  overlay a partial TEST_REPORT.md onto the committed one
   report stable print TEST_REPORT.md with per-run timing blanked out
+```
 
-WRITING A TEST is four steps, all of them here:
+TO WRITE A TEST, do these four steps, all of them here:
 
+```
   1. write test/<mirror>/test_<name>/test_<name>.c - file-scope `void test_<case>(void)`
-     functions plus setUp/tearDown. The mirror path is the module's: src/a/b/c.c is tested
-     from test/unit/src/a/b/test_c/, and `env add` refuses a suite that sits anywhere else.
+     functions plus setUp/tearDown. The mirror path is that of the module: src/a/b/c.c has its
+     test in test/unit/src/a/b/test_c/, and `env add` refuses a suite in another place.
   2. harness.py runners gen <suite dir>   -> Unity's generator writes unity_runner.c beside it
   3. harness.py env add <env> --after <anchor> --src <the .c files it needs>
   4. harness.py run <env>
+```
 
-Step 2 is the one with teeth: Unity's generator registers `void test_*` and NOTHING else, and a
-function it walks past is not an error - the suite just passes without ever running it. `runners
-gen` names any such function rather than letting the silence stand. Step 3 also wires the
-pre-build hook (extra_scripts: pre:test/gen_test_runners.py), so step 2 re-runs on every build.
+Step 2 is the important step. Unity's generator registers only `void test_*` functions. A function that it
+does not register is not an error to it, and the suite passes without that case. `runners gen` names each
+such function. Thus the silence does not hide it.
 
-A DRIVER FOR A PART ON A BUS is not tested by priming bytes. test/core_setup/hal/host/devices/ holds a
-device model per part, written from its datasheet with the section beside every constant, and the
-host bus consults it by address:
+Step 3 also wires the pre-build hook (extra_scripts: pre:test/gen_test_runners.py). Thus step 2 runs again on
+each build.
 
+A DRIVER FOR A PART ON A BUS needs a device model, and not primed bytes. The directory
+test/core_setup/hal/host/devices/ holds a device model for each part. Each model comes from the datasheet of
+its part, with the section beside each constant. The host bus reads the model by its address:
+
+```
     #include "devices/ads1115_device.h"
     static protocore_ads1115_dev s_part;
     protocore_ads1115_dev_place(&s_part, PROTOCORE_ADS1115_I2C_ADDR); // resets it, puts it on the bus
     s_part.ain_uv[0] = 1000000;                                      // 1.000 V on AIN0
+```
 
-The driver then composes its own transfers and the model answers them with its own arithmetic, so
-a read is the part's response to what was written rather than a queue filled in transfer order.
-protocore_bus_host_preload still works for a part that has no model yet; a model, once attached,
-takes precedence for that address. protocore_bus_host_detach_all() empties the table.
+The driver then makes its own transfers, and the model answers them with its own arithmetic. Thus a read is
+the response of the part to the writes, and not a queue in transfer order. The call
+protocore_bus_host_preload still works for a part with no model. A model that you attach takes precedence for
+that address. The call protocore_bus_host_detach_all() empties the table.
 
-Every test activity starts here. `bare` and `bench` are separate matrices in their own files
-(test/bare.py, test/performance_benching/bench.py) because they answer different questions, but
-neither is invoked directly: this is the one entry point, so what a session learns about driving
-the tests does not have to be re-derived. `harness.py bare help` and `harness.py bench help` are
-their full surfaces.
+Each test activity starts here. `bare` and `bench` are separate matrices in their own files (test/bare.py,
+test/performance_benching/bench.py), because they answer different questions. But you do not run them
+directly, and this file is the single entry point. Thus you learn only one way to drive the tests. `harness.py
+bare help` and `harness.py bench help` give their full surfaces.
 
-NEVER WRITE test/test_matrix.json WITH json.dump. Not from a script, not once, not "just this
-one field". A whole-file re-render is valid JSON and reformats all 400 envs, so the diff stops
-naming what changed and a reviewer cannot see the one env that did. There is no case where that is
-the answer, and no flag to json.dump that avoids it.
+NEVER WRITE test/test_matrix.json WITH json.dump. Not from a script, not one time, and not for "only this one
+field". A whole-file render is valid JSON, but it reformats all the envs. Thus the diff no longer shows what
+changed, and a reviewer cannot see the env that did. No case needs that, and no flag to json.dump prevents it.
 
-Mutate it through a subcommand. `env update` ADDS to flags / src / tests (its --drop-* twins
-remove), `env addsrc` fans one set of deps out across every env that builds a file, `env add` and
-`env remove` splice a whole env in or out. If the change you need has no subcommand, ADD ONE here
-next to these - that is cheaper than the script, and the next session gets it too.
+Change it through a subcommand. `env update` ADDS to flags / src / tests, and its --drop-* twins remove. `env
+addsrc` adds one set of deps to each env that builds a file. `env add` and `env remove` splice a whole env in
+or out. If no subcommand does the change that you need, ADD ONE here next to these. That costs less than a
+script, and the next user gets it too.
 
-A script that must touch the table imports this module and calls splice_replace / splice_after /
-splice_remove, then write_verified, which re-parses and refuses a write that moved any env it was
-not asked to move. Those five are the whole supported surface.
+A script that must change the table imports this module. It calls splice_replace / splice_after /
+splice_remove, and then write_verified. The write_verified call parses the table again, and refuses a write
+that moves an env that the script did not name. Those five functions are the whole supported surface.
 
-The matrix is the single source of truth. Every mutation takes the table's lock, splices text so
-the file is not reformatted, and re-parses to prove no other env moved.
+The matrix is the single source of truth. Each change takes the lock of the table, and splices text. Thus the
+file keeps its format. The change then parses the table again, to prove that no other env moved.
 
-THE BUILD IS GENERATED CMAKE. src/ carries one CMakeLists.txt per module directory and test/ carries
-one target plus one ctest per env, both written by tools/harness.py (build modules / build cmake).
-They say "GENERATED ... Do not edit" and mean it - change the generator.
+THE BUILD IS CMAKE FROM A GENERATOR. The tree src/ has one CMakeLists.txt for each module directory. The test/
+tree has one target and one ctest for each env. The tools/harness.py script writes both (build modules / build
+cmake). They say "GENERATED ... Do not edit", and they mean it: change the generator.
 
+```
     cmake -S test -B build/native && cmake --build build/native -j && ctest --test-dir build/native
+```
 
-`run` regenerates that CMake first, so adding an env is `env add` and then `run` - nothing else.
-`run --direct` is the old compile-it-here path: it reads test_matrix.json and invokes gcc itself,
-so it never goes through the CMake and never proves it builds.
+`run` regenerates that CMake first. Thus to add an env, run `env add` and then `run`. No other step is necessary. `run
+--direct` compiles here: it reads test_matrix.json and calls gcc itself. Thus it does not use the CMake, and it
+does not prove that the CMake builds.
 """
 
 import argparse
@@ -219,13 +236,13 @@ def lock_release(lock):
 
 
 # ---------------------------------------------------------------------------
-# text splicing: the table is edited as text so a write is a minimal diff
+# text splices: the step edits the table as text. Thus a write is a minimal diff
 # ---------------------------------------------------------------------------
 
 
 def env_span(text, name):
-    """(pad, key_start, close) for an env: the indent it sits at, the index of its opening quote,
-    and the index of its object's matching close brace.
+    """(pad, key_start, close) for an env: its indent, the index of its opening quote, and the index of the close brace
+    of its object.
 
     The brace scan steps over string literals. A desc is free text and several carry a lone brace
     ("'[' vs '{'"), which a counter that reads every character would take for structure.
@@ -259,10 +276,9 @@ def reindent(block, pad):
 def unescape_flag(f):
     """Drop the `=` a caller prefixes so argparse does not read `-DNAME=1` as an option.
 
-    The metavar says `=-DNAME=VALUE`, and the prefix is for argparse alone - stored, it becomes part
-    of the flag and the compiler is handed `=-DNAME=1`, which it takes as a file name and the define
-    never happens. Two envs were written that way before this stripped it, and both compiled and
-    passed while silently building the wrong arm.
+    The metavar says `=-DNAME=VALUE`, and the prefix is only for argparse. If the table keeps it, the prefix becomes a
+    part of the flag. The compiler then gets `=-DNAME=1`, and reads it as a file name. The define then does not occur.
+    The env compiles and passes, but it builds the wrong arm, and nothing reports it.
     """
     return f[1:] if f.startswith("=-") else f
 
@@ -277,8 +293,8 @@ def splice_after(text, anchor, name, entry):
 def splice_replace(text, name, entry):
     """Replace an env's whole `"name": {...}` in place, rendered at the indent it already sits at.
 
-    The same render as splice_after, so an updated env and a new one are indented identically. The
-    leading pad is dropped because the text kept ahead of key_start already carries it.
+    The same render as splice_after. Thus an updated env and a new env have the same indent. The step drops the leading
+    pad, because the text before key_start already has it.
     """
     pad, key_start, close = env_span(text, name)
     block = json.dumps({name: entry}, indent=2)[1:-1].rstrip()
@@ -286,10 +302,10 @@ def splice_replace(text, name, entry):
 
 
 def splice_remove(text, name):
-    """Cut an env's whole `"name": {...}` out, taking the one comma that joined it to its neighbours.
+    """Cut the whole `"name": {...}` of an env out, with the one comma that joins it to its neighbors.
 
-    The comma sits after the close brace for every env but the last, where it sits before the key.
-    Removing the wrong one, or neither, leaves the table unparseable.
+    The comma is after the close brace for every env but the last, where it is before the key. If the step removes the
+    wrong comma, or no comma, the table does not parse.
     """
     _, key_start, close = env_span(text, name)
     end = close + 1
@@ -316,7 +332,7 @@ def read_table(path):
 
 
 def write_verified(path, text, before, changed, expect):
-    """Write only if the reparsed table matches `expect` for `changed` and is untouched elsewhere."""
+    """Write only if the reparsed table matches `expect` for `changed`, and has no other change."""
     after = json.loads(text)
     for name, want in expect.items():
         if after["envs"].get(name) != want:
@@ -339,7 +355,7 @@ def write_verified(path, text, before, changed, expect):
 
 
 def module_path(src_path):
-    """Where a src entry actually is. A first segment naming a directory beside src/ rather than
+    """Where a src entry actually is. A first segment naming a directory beside src/ and not
     inside it (test/core_setup/, include/) is already repo-relative; anything else is src-relative."""
     p = src_path.replace("\\", "/")
     head = p.split("/", 1)[0]
@@ -372,26 +388,28 @@ def resolve_tests(tests, src):
     return tests, None
 
 
-HWCAP_REFUSAL = """refusing to update %s: this drops a capability arm and puts nothing in its place.
+HWCAP_REFUSAL = """update of %s refused: this drops a capability arm and puts nothing in its place.
 
   %s
 
-A capability is two mutually exclusive arms - test/core_setup/hal/<vendor>/ under
+A capability is two mutually exclusive arms: test/core_setup/hal/<vendor>/ under
 PROTOCORE_HAS_HW_<X>, and test/core_setup/hal/portable/ under !PROTOCORE_HAS_HW_<X>. Both ship, and
-the host drives BOTH. An env left with neither still links, still goes green, and stopped
-testing the arm the hardware runs - which nothing reports.
+the host drives BOTH. An env with neither arm still links and passes. But the arm that the hardware
+runs then has no test, and nothing reports it.
 
-An unresolved symbol a hal arm defines is the CAP BEING OFF. Turn it on and build that arm; do not
-swap in the other half.
+An unresolved symbol that a hal arm defines means that the CAP IS OFF. Turn it on and build that
+arm. Do not swap in the other half.
 
-To cover the other arm, give it its OWN env and keep this one as it is:
+To cover the other arm, give it its OWN env, and keep this env as it is:
 
+```
   harness.py env add <name>_sw --after <name> --clone <name>
   harness.py env update <name>_sw --drop-src <hal arm> --src <other arm> \\
       --drop-flags=-DPROTOCORE_HAS_HW_<X>=1 --flags=-DPROTOCORE_HAS_HW_<X>=0
+```
 
-Dropping one arm and adding the other IN THE SAME CALL is what this allows. It is a swap, not a
-removal, and it is how the twin env above is pointed at its arm."""
+That second call drops one arm and adds the other IN THE SAME CALL. That is a swap, and not a
+removal. The twin env above gets its arm in this way."""
 
 
 def hal_arm(path):
@@ -401,16 +419,15 @@ def hal_arm(path):
 
 
 def hwcap_orphaned(before, after, inherited=()):
-    """Lines naming every hal file the edit removes while adding no arm in its place.
+    """Lines that name each hal file that the edit removes with no arm in its place.
 
-    A swap - one arm out, another in - is the legitimate edit and reports nothing. A bare removal
-    leaves the env with no arm at all, which is the one that goes green having stopped testing.
+    A swap, with one arm out and another in, is the correct edit, and reports nothing. A bare removal leaves the env
+    with no arm. That env then passes, and its arm has no test.
 
-    `inherited` is what the env's base already carries. An env that EXTENDS another gets the base's
-    sources through the ini, so dropping its own copy of an arm the base supplies loses nothing -
-    and keeping the copy is what check_test_matrix reports as redundant, because a source named in
-    both places means changing the base no longer changes the child. Without this the two guards
-    contradict each other: one refuses the edit the other requires.
+    `inherited` is what the base of the env already has. An env that EXTENDS another gets the sources of the base
+    through the ini. Thus a drop of its own copy of an arm from the base loses nothing. check_test_matrix reports a kept
+    copy as redundant. With a source in both places, a change to the base no longer changes the child. Without this, the
+    two guards contradict each other: one refuses the edit that the other requires.
     """
     was = {s for s in before.get("src", []) if hal_arm(s)}
     now = {s for s in after.get("src", []) if hal_arm(s)}
@@ -426,7 +443,7 @@ def hwcap_orphaned(before, after, inherited=()):
 
 
 def inherited_src(envs, entry):
-    """Every source the env's base chain supplies, in the matrix's own `+<path>` spelling."""
+    """Every source that the base chain of the env supplies, in the `+<path>` form of the matrix."""
     out, seen = set(), set()
     base = (entry or {}).get("base") or ""
     while base:
@@ -440,7 +457,7 @@ def inherited_src(envs, entry):
 
 
 def src_filter(p):
-    """A path in the matrix's own src spelling, whichever form it arrived in.
+    """A path in the src form of the matrix, from each form that it can arrive in.
 
     The matrix writes a source as `+<path>`, and a caller reading the matrix passes it back already
     written that way. Wrapping that a second time gives `+<+<path>>`, which matches no file and is
@@ -478,9 +495,9 @@ def cmd_env_add(a):
         flags = list(envs[a.clone].get("flags", [])) if a.clone else []
         src += [p for p in (src_filter(x) for x in a.src) if p not in src]
         flags += [f for f in (unescape_flag(x) for x in a.flags) if f not in flags]
-        # A --base env EXTENDS a stack: it inherits that stack's flags and build_src_filter through
-        # platformio, so it states only what it adds. Copying the stack's src instead (--clone)
-        # loses the ini-level inheritance the stack's own children rely on.
+        # A --base env EXTENDS a stack. It gets the flags and the build_src_filter of the stack through platformio. Thus
+        # it states only what it adds. A copy of the src of the stack (--clone) loses the ini-level inheritance that the
+        # children of the stack need.
         entry = {"desc": a.desc}
         if a.base:
             entry["base"] = a.base if a.base.startswith("env:") else "env:" + a.base
@@ -501,7 +518,7 @@ def cmd_env_add(a):
 
 
 def cmd_env_update(a):
-    """Change an existing env. Every list option adds unless its --drop- twin removes."""
+    """Change an env that is already in the matrix. Every list option adds, unless its --drop- twin removes."""
     lock = lock_acquire(TABLE)
     if not lock:
         print("could not take the table lock within %.0fs" % LOCK_TIMEOUT_S)
@@ -562,9 +579,9 @@ def cmd_env_update(a):
 def cmd_env_addsrc(a):
     """Add the same deps to every env that already builds a given .c.
 
-    A module that starts taking a borrow calls into the pool, and the pool calls into the arena and
-    the platform, so every env that built it before needs those three added at once. Doing that by
-    hand is what makes a session reach for a script and rewrite the whole table.
+    A module that starts to take a borrow calls into the pool, and the pool calls into the arena and the platform. Thus
+    every env that builds it needs those three, all at one time. This subcommand adds them. A change by hand across many
+    envs leads to a script that rewrites the whole table.
     """
     lock = lock_acquire(TABLE)
     if not lock:
@@ -601,10 +618,9 @@ def cmd_env_addsrc(a):
 def cmd_env_addflag(a):
     """Add the same flags to every env that already builds a given .c.
 
-    Giving a module its enable gate is this operation: the header wraps in
-    PROTOCORE_ENABLE_<X>, which defaults off, so every env that was compiling the module without
-    ever naming it has to start naming it. Doing that by hand across 40 envs is what makes a
-    session reach for a script and rewrite the whole table.
+    This operation gives a module its enable gate. The header wraps in PROTOCORE_ENABLE_<X>, which is off by default.
+    Thus every env that compiles the module, and does not name the flag, must start to name it. A change by hand across
+    many envs leads to a script that rewrites the whole table.
     """
     lock = lock_acquire(TABLE)
     if not lock:
@@ -639,8 +655,8 @@ def cmd_env_addflag(a):
 
 
 def cmd_env_remove(a):
-    """Cut an env out of the matrix. Its tests are not deleted: they run wherever else they are named,
-    so an env whose tests no env still names takes its coverage with it and is refused unless --force."""
+    """Cut an env out of the matrix. Its tests stay, and they run in each other env that names them. If no other env
+    names its tests, the env takes its coverage with it. The step then refuses, unless --force."""
     lock = lock_acquire(TABLE)
     if not lock:
         print("could not take the table lock within %.0fs" % LOCK_TIMEOUT_S)
@@ -670,8 +686,8 @@ def cmd_env_remove(a):
                 print("   ", o)
             return 1
         if a.verbose:
-            # Where each suite still runs once these envs are gone. A removal is only safe because
-            # something else names the same suite, so that is what is printed rather than a count.
+            # Where each suite still runs after these envs go. A removal is safe only because another env names the same
+            # suite. Thus the step prints those envs, and not a count.
             covers = {}
             for n, e in kept.items():
                 for t in e.get("tests") or []:
@@ -700,126 +716,16 @@ def cmd_env_remove(a):
 # env gen: platformio.ini from the matrix
 # ---------------------------------------------------------------------------
 
-NATIVE_BASE = """; Shared flags for all native environments
-[native_base]
-platform = native
-build_flags =
-    ; src/ is C11 (docs/SRC_LAW.md section 0).
-    -std=c11
-    ; strnlen is POSIX 2008, not ISO C11, and -std=c11 asks glibc for ISO C alone - so <string.h>
-    ; declares strlen and not strnlen. Ban #1 (docs/SRCBANNED.md) requires strnlen everywhere, so
-    ; without this the whole tree compiles it as an implicit declaration returning int, and every
-    ; `size_t n = strnlen(...)` truncates through 32 bits with nothing but a warning. Naming the
-    ; POSIX level is what makes the bounded string functions visible; the language stays C11.
-    -D_POSIX_C_SOURCE=200809L
-    ; src/ contains no throw / try / catch (no-heap, no-stdlib, deterministic - and the ESP32
-    ; target builds without exceptions anyway), so this only strips what the host toolchain would
-    ; add on its own. It matters for coverage: with exceptions on, g++ emits an unwind edge at
-    ; every call to a function that is not noexcept, and gcov counts each one as a BRANCH. Those
-    ; edges are unreachable by construction in a codebase that never throws, so they are pure
-    ; noise in the branch numbers and they make 100% branch coverage unattainable - wamp.cpp alone
-    ; carried 114 of them (280 branches -> 166, and 57 of its 84 "uncovered" branches vanished).
-    ; Keep this here rather than only in the coverage run so the tested build and the measured
-    ; build are the same build.
-    -fno-exceptions
-    ; Link-time optimization, required rather than preferred. The transport's slot state lives
-    ; behind an incomplete type, so its accessors are defined in one translation unit and called
-    ; from others. Measured on gcc 13.2, gcc 16.1 and clang 22 (tools/dev_env/pimpl_bench): without
-    ; -flto those calls are NEVER inlined at any level - -O0 through -Os and -Oz all emit the call.
-    ; With -flto they inline from -O1 (gcc) / -O2 (clang), and the hot loop comes out the same size
-    ; or smaller than the fully-public struct it replaced.
-    -flto
-    ; The host branch of the platform: the stand-ins protocore_platform.h reaches for by bare name
-    ; (protocore_net_host.h, Arduino.h, freertos/, lwip/) when no vendor macro matched. It sits on
-    ; the include path as a root of its own, so those names resolve the way a vendor SDK's do.
-    ; The host has no bounded DRAM, so the arenas are sized far past any suite's worst case. A
-    ; span that fails to allocate is then a real defect rather than a budget the env forgot to
-    ; raise: the route table, the persist end and the scratch end all come out of this one pool.
-    -DPROTOCORE_SECURE_ARENA_SIZE=262144
-    -I test/core_setup/hal/host
-    -I test/support
-    -I src
-    ; test/core_setup/ sits beside src/, not inside it, so the board profile an include names as
-    ; vendor/board_profiles/... resolves from the repo root rather than from src/.
-    -I .
-    ; PROTOCORE_HOST is NOT defined here. board_profiles/protocore_platform.h derives it from the vendor
-    ; axis: nothing on a native build matches a vendor, so its else-arm defines it. Passing it on
-    ; the command line as well made a second source of truth that the vendor axis could not
-    ; libm is a separate library to the C driver. g++ pulled it in behind libstdc++, so nothing here
-    ; ever named it; gcc does not, and every env whose sources call sin / cos / sqrt / atan2 / fabs
-    ; fails at the link with an undefined reference instead. It sits in the shared block because
-    ; which envs reach a math call is a property of their sources, not of their configuration.
-    -lm
-; The filesystem the device actually runs, so a host test asserts against real directory
-; semantics rather than a hand-rolled tree that agrees with itself. Only the envs whose sources
-; include lfs.h build it - the dependency finder does not compile what nothing reaches for.
-lib_deps =
-    anurag3301/littlefs@^2.11.6
-; Link library objects directly instead of collecting them into a .a first. Unity is meant to be
-; compiled from source with the project's own flags (UnityConfigurationGuide.md), and an archive
-; built without LTO IR cannot satisfy an LTO link: the plugin drops UnityAssertEqualNumber and
-; UnityFail and every suite fails to link.
-lib_archive = no
-test_build_src = yes"""
-
-
-def render_env(name, e, bases=frozenset()):
-    # A stack base carries flags and a build_src_filter for the envs that extend it and owns no
-    # suite. It is emitted as a plain section rather than [env:...] so pio never treats it as a
-    # target: an env with no test_filter runs every suite in test/, and test_ignore on it would be
-    # inherited by every child, suppressing theirs. A section is neither.
-    base = e.get("base", "native_base")
-    if base.startswith("env:") and base[len("env:") :] in bases:
-        base = base[len("env:") :]
-    lines = []
-    desc = e.get("desc", "").strip()
-    if desc:
-        for dl in desc.split("\n"):
-            lines.append(f"; {dl}".rstrip())
-    lines.append(f"[{name}]" if name in bases else f"[env:{name}]")
-    lines.append(f"extends = {base}")
-    flags = e.get("flags", [])
-    if flags:
-        lines.append("build_flags =")
-        lines.append(f"    ${{{base}.build_flags}}")
-        for fl in flags:
-            lines.append(f"    {fl}")
-    src = e.get("src", [])
-    if src:
-        lines.append("build_src_filter =")
-        for s in src:
-            for b in bases:
-                s = s.replace(f"${{env:{b}.", f"${{{b}.")
-            # build_src_filter resolves against src/, and test/core_setup/ sits beside it, so a table
-            # entry naming the repo-relative path matches nothing and the file is silently left
-            # out of the link. The table states the path from the repo root, the same way an
-            # #include does; the step up is what the filter needs to reach it.
-            s = s.replace("<test/core_setup/", "<../test/core_setup/")
-            lines.append(f"    {s}")
-    tests = e.get("tests", [])
-    if tests:
-        lines.append("test_filter =")
-        for t in tests:
-            lines.append(f"    {t}")
-    if e.get("test_build_src"):
-        lines.append(f"test_build_src = {e['test_build_src']}")
-    if e.get("extra_scripts"):
-        lines.append("extra_scripts =")
-        for s in e["extra_scripts"]:
-            lines.append(f"    {s}")
-    return "\n".join(lines)
-
 
 def render_block(table):
     """The generated region of platformio.ini - now empty of native envs.
 
-    Every native env in test_matrix.json is built and run by test/CMakeLists.txt, rendered from the
-    same table. Rendering them here as well produced a second build system for the same tests: 412
-    env sections, 5,594 lines of `+<...>` source filters spelling out dependencies the module
-    declarations now state, and a `build_src_filter` per env that had to be kept in step by hand.
+    test/CMakeLists.txt builds and runs every native env in test_matrix.json, and that file comes from the same table. A
+    section here for each env gives a second build system for the same tests. Its `+<...>` source filters then repeat
+    the dependencies that the module declarations state, and a person must keep them in step.
 
-    PlatformIO is still what builds the board target and what `pio ci` compiles the examples with,
-    so the region stays - it just carries nothing that CMake already covers.
+    PlatformIO still builds the board target, and `pio ci` compiles the examples with it. Thus the region stays, but it
+    has nothing that CMake already covers.
     """
     envs = table["envs"]
     bases = frozenset(n for n, e in envs.items() if not e.get("tests"))
@@ -953,12 +859,13 @@ IGNORE_EXACT = {
 def matrix_envs(table_path):
     """Return {env: {"src": [globs], "tests": [dirs], "flags": [str]}} for every env in the matrix.
 
-    The matrix is the only place a native env is defined: CMake builds from it and platformio.ini no
-    longer carries a section per env. Each env's base chain is folded in, base first, so a stack base
-    carries its sources and flags to the envs that extend it. Without that a direct compile builds
-    the suite against nothing and every namespace the suite drives comes back undefined at the link.
-    A `${env:NAME.build_src_filter}` entry is expanded to that env's filter, the way gen_cmake.py
-    does it. Stack bases are returned too, with no tests.
+    The matrix is the only place that defines a native env. CMake builds from it, and platformio.ini has no section for
+    each env. The step folds in the base chain of each env, base first. Thus a stack base gives its sources and flags to
+    the envs that extend it. Without that, a direct compile builds the suite against nothing, and the link does not find
+    the namespaces of the suite.
+
+    The step expands a `${env:NAME.build_src_filter}` entry to the filter of that env, as gen_cmake.py does. The result
+    also has the stack bases, with no tests.
     """
     with open(table_path, encoding="utf-8") as fh:
         table = json.load(fh)["envs"]
@@ -1022,8 +929,8 @@ def _src_hits(f, src_globs):
 
 def _classify_additive(f, base, head, known_envs):
     """Content-aware verdict for an ADDITIVE_SAFE file: a set of affected envs, or "FULL"."""
-    # Shared with tools/ci_tooling/generate/example_footprints.py. So it stays a library rather
-    # than being copied in here.
+    # tools/ci_tooling/generate/example_footprints.py uses it too. Thus it stays a library, and this file does not copy
+    # it.
     sys.path.insert(0, os.path.join(ROOT, "tools", "ci_tooling", "lib"))
     import affected_common as ac
 
@@ -1069,8 +976,8 @@ def classify(changed, envs, graph, total_testable, base=None, head=None):
         if f in IGNORE_EXACT or f.startswith(IGNORE_PREFIX):
             continue
         if f.startswith(("src/", "include/")):
-            # The compiler dep graph maps a source OR header to exactly the envs whose include
-            # closure contains it - so a feature header hits only its feature's envs, not FULL.
+            # The compiler dep graph maps a source OR header to exactly the envs whose include closure has it. Thus a
+            # feature header selects only the envs of its feature, and not FULL.
             if f in graph:
                 affected |= set(graph[f]) - NEVER_SELECT
                 continue
@@ -1128,8 +1035,8 @@ def cmd_env_select(a):
 def cmd_env_deps(a):
     """Map every src/ header and source to the envs whose translation units include it.
 
-    Runs the compiler's own dependency scan (-MM) per env with that env's flags, so the answer is
-    the include closure the env really compiles rather than a guess from the src filter.
+    Runs the compiler's own dependency scan (-MM) per env with that env's flags. Thus the answer is
+    the include closure the env really compiles and not a guess from the src filter.
     """
     envs = matrix_envs(TABLE)
     names = a.envs or sorted(n for n in envs if envs[n]["tests"] and n not in NEVER_SELECT)
@@ -1138,8 +1045,8 @@ def cmd_env_deps(a):
     if not cc:
         print("no gcc on PATH", file=sys.stderr)
         return 1
-    # One -MM per (env, TU). They share nothing and only the join writes graph, so the whole cross
-    # product runs at once and the scan is bound by cores rather than by the number of envs.
+    # One -MM per (env, TU). They share nothing and only the join writes graph. Thus the whole cross
+    # product runs at once and the scan is bound by cores and not by the number of envs.
     jobs = []
     for name in names:
         e = envs.get(name)
@@ -1219,7 +1126,7 @@ CMAKE_GLOBAL_DEFINES = cmake_global_defines()
 
 
 def _flag_split(flags):
-    """Split an env's build_flags into include args and define args, dropping ini interpolation."""
+    """Split the build_flags of an env into include args and define args, and drop ini interpolation."""
     incs, defs = [], []
     it = iter(flags)
     for f in it:
@@ -1232,9 +1139,9 @@ def _flag_split(flags):
     # The CMake build gives every target these. A define that the env sets itself keeps the env's value.
     named = {define[2:].split("=", 1)[0] for define in defs}
     defs.extend(define for define in CMAKE_GLOBAL_DEFINES if define[2:].split("=", 1)[0] not in named)
-    # -Iinclude is PlatformIO's implicit include_dir, where protocore.h lives. Nothing here is pio,
-    # so every path that compiles or scans a TU names it. The last three are MMgr's roots, the same
-    # set as tools/ci_tooling/build/gen_cmake.py BASE_INCLUDES.
+    # -Iinclude is the implicit include_dir of PlatformIO, where protocore.h is. Nothing here is pio. Thus every path
+    # that compiles or scans a TU names it. The last three are MMgr's roots, the same set as
+    # tools/ci_tooling/build/gen_cmake.py BASE_INCLUDES.
     for base in (
         "-Itest/core_setup/hal/host",
         "-Itest/support",
@@ -1251,7 +1158,7 @@ def _flag_split(flags):
     return incs, defs
 
 
-# The sources include/CMakeLists.txt builds as pc_mmgr. Every env links them, so no env names them.
+# The sources include/CMakeLists.txt builds as pc_mmgr. Every env links them. Thus no env names them.
 MMGR_SOURCES = [
     "include/MMgr/src/clz/clz.c",
     "include/MMgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
@@ -1287,8 +1194,6 @@ MMGR_HOST_LIBS = ["-lm", "-lsynchronization"] if os.name == "nt" else ["-lm"]
 # On a MinGW target, a reference to a weak name keeps the offset of the weak default in its section.
 # One section for each function and object puts every weak default at offset 0, as the CMake build does.
 WEAK_SECTION_FLAGS = ["-ffunction-sections", "-fdata-sections"] if os.name == "nt" else []
-# An env with this define builds the idemIP stack, under include/idemIP.
-IDEMIP_GATE = "-DPROTOCORE_ENABLE_IDEMIP=1"
 
 
 def idemip_sources():
@@ -1304,13 +1209,13 @@ def idemip_sources():
 def _resolve_src(globs):
     """Expand an env's build_src_filter '+<glob>' entries into repo-relative .c paths.
 
-    An entry is read under src/ first, then from the repo root: test/core_setup/ is a root directory, so
-    the backends an env names there ("test/core_setup/hal/portable/portable_bignum.c") resolve from the
-    root and nowhere else. An entry matching neither is reported rather than dropped.
+    The step reads an entry under src/ first, and then from the repo root, because test/core_setup/ is a root directory.
+    Thus the backends that an env names there ("test/core_setup/hal/portable/portable_bignum.c") resolve only from the
+    root. The step reports an entry that matches neither, and does not drop it.
 
-    A path is returned once however many entries reach it. An env that extends a stack base inherits
-    that base's filter and then names files of its own, and the two overlap. One .c compiled twice is
-    every symbol in it defined twice, which the linker refuses.
+    The result has each path one time, for any count of entries that reach it. An env that extends a stack base gets the
+    filter of that base, and then names files of its own, and the two overlap. One .c compiled twice is every symbol in
+    it defined twice, which the linker refuses.
     """
     import glob as _glob
 
@@ -1360,7 +1265,7 @@ RUBY_GLOBS = (
 
 
 def find_ruby():
-    """Ruby runs the generator. A missing one is an error, never a silent skip."""
+    """Ruby runs the generator. If Ruby is not there, that is an error, and never a silent skip."""
     found = shutil.which("ruby")
     if found:
         return found
@@ -1374,7 +1279,7 @@ def find_ruby():
 
 
 def find_unity_generator(libdeps=None, envname=None):
-    """Unity is a lib_dep, so the generator lives under an env's libdeps."""
+    """Unity is a lib_dep. Thus the generator lives under an env's libdeps."""
     libdeps = libdeps or os.path.join(ROOT, ".pio", "libdeps")
     candidates = []
     if envname:
@@ -1388,9 +1293,9 @@ def find_unity_generator(libdeps=None, envname=None):
     return None
 
 
-# What Unity's generate_test_runner.rb collects, and the shape a case has to have to be collected.
-# A function that does not match is not an error to the generator - it is simply never registered,
-# so the suite passes while the case never ran. That silence is what the reports below break.
+# What generate_test_runner.rb of Unity collects, and the shape that a case must have for it. A function that does not
+# match is not an error to the generator. The generator does not register it, and the suite passes without that case.
+# The reports below break that silence.
 UNITY_CASE = re.compile(r"^[ \t]*void[ \t]+(test_\w+)[ \t]*\([ \t]*(?:void)?[ \t]*\)", re.M)
 NEAR_MISS = re.compile(r"^[ \t]*void[ \t]+(\w+)[ \t]*\([ \t]*(?:void)?[ \t]*\)[ \t]*\r?\n[ \t]*\{", re.M)
 NOT_A_CASE = ("setUp", "tearDown", "main", "suiteSetUp", "suiteTearDown")
@@ -1419,15 +1324,15 @@ def suite_source(suite_dir):
 def generate_runner(suite_dir, libdeps=None, envname=None):
     """Emit suite_dir/unity_runner.c from the one source that holds the cases.
 
-    This is the bridge to Unity's generate_test_runner.rb. It is what turns a suite source into a
-    runnable test, so writing a test means writing the cases and then coming through here.
+    This is the bridge to generate_test_runner.rb of Unity. It turns a suite source into a runnable test. Thus, to write
+    a test, write the cases and then run this step.
     """
     if not os.path.isdir(suite_dir):
         return None
     candidates = [f for f in sorted(os.listdir(suite_dir)) if f.endswith(".c") and f != GENERATED_RUNNER]
-    # A suite that writes its own main() registers its own cases, so a generated runner beside it is
-    # a second main() in the same link. The build compiles every .c in the suite directory, so the
-    # file existing at all is what breaks it - not anything the caller asked for.
+    # A suite that writes its own main() registers its own cases. Thus a generated runner beside it is a second main()
+    # in the same link. The build compiles every .c in the suite directory. Thus the file alone breaks the build, and
+    # not a request of the caller.
     for f in candidates:
         with open(os.path.join(suite_dir, f), encoding="utf-8", errors="replace") as fh:
             if "int main(" in fh.read():
@@ -1451,9 +1356,9 @@ def generate_runner(suite_dir, libdeps=None, envname=None):
                     % (os.path.relpath(os.path.join(suite_dir, f), ROOT), ", ".join(missed))
                 )
         return None
-    # The generator takes one input file and emits one main(), so a suite whose cases are spread
-    # across several sources cannot be registered from any single one of them. Refused here rather
-    # than generating from the first and dropping the rest.
+    # The generator takes one input file and writes one main(). Thus, for a suite with its cases in several sources, no
+    # single source can register them all. The step refuses here. It does not generate from the first source and drop
+    # the rest.
     if len(sources) > 1:
         raise SystemExit(
             "runners: %s holds test cases in %d sources (%s).\n"
@@ -1473,10 +1378,10 @@ def generate_runner(suite_dir, libdeps=None, envname=None):
     src = os.path.join(suite_dir, sources[0])
     out = os.path.join(suite_dir, GENERATED_RUNNER)
     subprocess.run([ruby, generator, src, out], check=True)
-    # The generator's own pattern does not read the parameter list, so a file-scope helper named
-    # test_* is registered as a case and called with no arguments. Whatever it registers that is
-    # not a `void test_<name>(void)` in the source is that. It is refused here: the runner is
-    # removed so the next build cannot link it.
+    # The pattern of the generator does not read the parameter list. Thus the generator registers a file-scope helper
+    # with the name test_* as a case, and calls it with no arguments. Each registration that is not a `void
+    # test_<name>(void)` in the source is such a helper. The step refuses it here, and removes the runner. Thus the next
+    # build cannot link it.
     registered = set(RUNNER_CASE.findall(open(out, encoding="utf-8").read()))
     over = sorted(registered - set(runner_cases(src)[0]))
     if over:
@@ -1533,7 +1438,7 @@ def cmd_keys_ensure(a):
 # report merge / stable
 # ---------------------------------------------------------------------------
 
-# The names were once code-spanned; the writer no longer does it, so a row matches either way.
+# The names were once code-spanned; the writer no longer does it. Thus a row matches either way.
 ROW_RE = re.compile(r"^\|\s*`?(test_[^`|\s]+)`?\s*\|\s*`?(native[^`|\s]*)`?\s*\|")
 SEC_RE = re.compile(r"^##\s+(test_\S+)\s+-\s+(native\S*)\s+-\s")
 CNT_RE = re.compile(r"(\d+)\s+passed(?:,\s+(\d+)\s+failed)?")
@@ -1679,30 +1584,16 @@ def build_env_table():
         tests = ", ".join(f"`{t}`" for t in e.get("tests", [])) or "-"
         rows.append(f"| `{name}` | {flag_txt} | {tests} | {_first_sentence(e.get('desc', ''))} |")
     out = [
-        f"The native test matrix has **{len(envs)} environments**, one per feature, generated from "
-        "[test_matrix.json](test_matrix.json) into [platformio.ini](../platformio.ini) by "
-        "[harness.py](harness.py). Each compiles a strict per-feature slice of `src/` with its "
-        "own flags and runs that feature's suite in isolation, so \"this feature builds and tests on its "
-        'own" stays guaranteed.\n',
+        f"The native test matrix has **{len(envs)} environments**, one for each feature. "
+        "[`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into "
+        "[`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with "
+        "its own flags, and runs the test suite of that feature alone. Thus each feature always builds and "
+        "passes its tests alone.\n",
         "| Environment | Feature flag(s) | Test suite(s) | Purpose |",
         "| :--- | :--- | :--- | :--- |",
     ]
     out.extend(rows)
     return "\n".join(out)
-
-
-def clean_name(name):
-    prefix = ""
-    if name.startswith("stress_"):
-        prefix, name = "Stress - ", name[7:]
-    elif name.startswith("race_"):
-        prefix, name = "Race - ", name[5:]
-    elif name.startswith("test_"):
-        name = name[5:]
-    words = name.split("_")
-    if words:
-        words[0] = words[0].capitalize()
-    return prefix + " ".join(words)
 
 
 def extract_assertions(lines):
@@ -1744,15 +1635,26 @@ def parse_test_file(filepath):
                 braces -= ln.count("}")
                 if braces <= 0:
                     break
+        # The first sentence of the first // comment in the body. The comment can wrap onto more // lines, and
+        # thus the lines join before the cut of the sentence.
         comment = ""
-        for ln in body:
+        for k, ln in enumerate(body):
             t = ln.strip()
-            if t.startswith("//"):
-                c = re.sub(r"^//\s*", "", t)
-                if not any(x in c.lower() for x in ("copyright", "spdx", "license")):
-                    comment = c
+            if not t.startswith("//"):
+                continue
+            run = []
+            for more in body[k:]:
+                m = more.strip()
+                if not m.startswith("//"):
                     break
-        cases.append({"fn_name": fn, "description": comment or clean_name(fn), "assertions": extract_assertions(body)})
+                run.append(re.sub(r"^//\s*", "", m))
+            joined = " ".join(run)
+            if not any(x in joined.lower() for x in ("copyright", "spdx", "license")):
+                comment = _first_sentence(joined)
+                break
+        # The description is the first comment of the body, or empty. The name of a test is not prose, and the directory
+        # does not turn it into prose.
+        cases.append({"fn_name": fn, "description": comment, "assertions": extract_assertions(body)})
     return cases
 
 
@@ -1769,21 +1671,26 @@ def build_test_directory():
             suites[os.path.basename(os.path.dirname(fp))] = cases
     total = sum(len(v) for v in suites.values())
     md = [
-        f"A thorough directory of all **{total} test cases** across **{len(suites)} suites**. Expand a suite "
-        "to see its test cases, and a test case to see its objective and assertions.\n"
+        f"A full directory of all **{total} test cases**, in **{len(suites)}** test suite directories. Open a "
+        "suite to see its test cases, and open a test case to see its objective and assertions.\n"
     ]
     for suite, tests in sorted(suites.items()):
         md.append("<details>")
         md.append(f"<summary><b>{suite} ({len(tests)} tests)</b></summary>\n")
         for t in tests:
             md.append('  <details style="margin-left: 20px;">')
-            md.append(f"    <summary><b>{t['fn_name']}</b> &mdash; <i>{_cell(t['description'])}</i></summary>\n")
-            md.append(f"    * **Objective**: {_cell(t['description'])}")
+            if t["description"]:
+                md.append(f"    <summary><b>{t['fn_name']}</b> &mdash; <i>{_cell(t['description'])}</i></summary>\n")
+                md.append(f"    * **Objective**: {_cell(t['description'])}")
+            else:
+                md.append(f"    <summary><b>{t['fn_name']}</b></summary>\n")
             if t["assertions"]:
                 md.append("    * **Assertions**:")
                 for a in t["assertions"]:
-                    safe = a.replace("\\", "\\\\").replace("<", "&lt;").replace(">", "&gt;")
-                    md.append(f"      * <code>{safe}</code>")
+                    # A Markdown code span, with a fence longer than each run of back quotes inside it.
+                    fence = "`" * (max((len(r) for r in re.findall(r"`+", a)), default=0) + 1)
+                    pad = " " if a.startswith("`") or a.endswith("`") else ""
+                    md.append(f"      * {fence}{pad}{a}{pad}{fence}")
             md.append("  </details>\n")
         md.append("</details>\n")
     return "\n".join(md)
@@ -1817,7 +1724,7 @@ def cmd_readme_gen(a):
 
 
 # The host build's third-party libraries. platformio.ini declared them per native env. The envs are
-# CMake's now, so the list lives here and one install under .pio/libdeps/host serves every env.
+# CMake's now. Thus the list lives here and one install under .pio/libdeps/host serves every env.
 HOST_LIBS = ("throwtheswitch/Unity", "anurag3301/littlefs@^2.11.6")
 HOST_LIBDEPS = os.path.join(ROOT, ".pio", "libdeps", "host")
 
@@ -1850,11 +1757,10 @@ def suite_dirs(env_entry):
 def inherited(envs, name, key, seen=None):
     """An env's @p key with its base chain in front of it.
 
-    A stack base carries the flags and the sources for the envs that extend it and owns no suite of
-    its own, so an env that names `base: env:native_stack_l46` and no src of its own gets everything
-    from there. `gen` walks that chain to write `extends =`; a direct compile has to walk it too, or
-    it builds the suite against nothing and every namespace the suite drives comes back undefined.
-    The base goes first so the env's own entries are the later word.
+    A stack base carries the flags and the sources for the envs that extend it and owns no suite of its own. Thus an env
+    that names `base: env:native_stack_l46` and no src of its own gets everything from there. `gen` walks that chain to
+    write `extends =`. A direct compile must walk it too. If not, it builds the suite against nothing, and the link
+    cannot find the namespaces of the suite. The base goes first so the env's own entries are the later word.
     """
     seen = seen or set()
     if name in seen or name not in envs:
@@ -1871,14 +1777,13 @@ def inherited(envs, name, key, seen=None):
 def lib_packages(envname):
     """A lib_dep's include dir and sources, which `pio` passes and a direct compile does not.
 
-    Unity is handled on its own because every env links it. Anything else under an env's libdeps is
-    a package the env asked for: littlefs is the one in the tree, reached through the host mount
-    mock. The include dir costs nothing to add, so it always is; the sources are only compiled when
-    the suite actually reaches the package, because pio installs a package per env whether that
-    env's suite uses it or not.
+    The step treats Unity on its own, because every env links it. All else under the libdeps of an env is a package that
+    the env asks for. The tree has only littlefs, and the host mount mock reaches it. The include dir costs nothing to
+    add, and thus the step always adds it. The sources compile only when the suite reaches the package. The reason is
+    that pio installs a package for each env, and the suite of that env can ignore it.
 
-    .pio/libdeps/host (`harness.py libs`) is read first. A per-env directory is what a checkout from
-    before the move to CMake still carries. It is read only where the shared one is missing.
+    The step reads .pio/libdeps/host (`harness.py libs`) first. An older checkout can have a directory for each env. The
+    step reads it only where the shared directory is not there.
     """
     base = HOST_LIBDEPS if os.path.isdir(HOST_LIBDEPS) else os.path.join(ROOT, ".pio", "libdeps", envname)
     if not os.path.isdir(base):
@@ -1901,8 +1806,8 @@ def lib_packages(envname):
 def _reached_headers(sdir):
     """Header names a suite includes, one level on from the host mocks it names.
 
-    A suite reaches littlefs through test/core_setup/hal/host/lfs_mock.h rather than by naming lfs.h, so
-    the includes of the headers it does name are read too.
+    A suite reaches littlefs through test/core_setup/hal/host/lfs_mock.h, and does not name lfs.h. Thus the step also
+    reads the includes of the headers that the suite names.
     """
     names = set()
     text = []
@@ -1931,7 +1836,7 @@ def _reached_headers(sdir):
 COV_BUILD = ".pio_cov"  # per-env .gcno/.gcda from the instrumented build
 # Objects an env compiles uninstrumented, because gcov aborts reading their counters from that env
 # (`*** buffer overflow detected ***`) though the suite passes, under AddressSanitizer and UBSan
-# too. The other envs that build the file still measure it, so the merge still covers it.
+# too. The other envs that build the file still measure it. Thus the merge still covers it.
 COV_SKIP = {}
 COV_REPORTS = "coverage_reports"  # per-env gcovr tracefiles, unioned once every env has run
 
@@ -1939,7 +1844,7 @@ COV_REPORTS = "coverage_reports"  # per-env gcovr tracefiles, unioned once every
 def gcovr_cmd():
     """A runnable gcovr: the interpreter that can `-m gcovr`, else the console script.
 
-    The interpreter running this harness is often PlatformIO's venv, which has no gcovr, so
+    The interpreter running this harness is often PlatformIO's venv, which has no gcovr. Thus
     sys.executable alone silently produces no report.
     """
     for cand in (sys.executable, shutil.which("python3"), shutil.which("python")):
@@ -1965,10 +1870,10 @@ _OWED = None
 def owed_includes(srcs):
     """`-include` args for what a yanked header no longer carries (test/yanked_includes.json).
 
-    tools/dev_env/yank_includes.py takes an include out of a header and records, per source file,
-    what that file now owes. CMake forces it onto exactly that file; this path compiles an env in one
-    command, so the union over the env's sources is forced instead. An include guard makes the wider
-    reach a no-op, and a file that already had it is not listed.
+    tools/dev_env/yank_includes.py takes an include out of a header, and records what each source file now owes. CMake
+    forces the include onto exactly that file, and this path compiles an env in one command. Thus this path forces the
+    union over the sources of the env. An include guard makes the wider reach a no-op. The list has no file that already
+    has the include.
     """
     global _OWED
     if _OWED is None:
@@ -1995,11 +1900,10 @@ def owed_includes(srcs):
 def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
     """Compile an env's sources + its suite into one binary and run it. Returns (rc, output).
 
-    Under coverage each translation unit is compiled to its own object under .pio_cov/<env>/ so the
-    .gcno files land somewhere gcovr can find, and the .gcda the run writes land beside them. The
-    plain path stays one compile-and-link command.
+    Under coverage, each translation unit compiles to its own object under .pio_cov/<env>/. Thus gcovr can find the
+    .gcno files, and the .gcda files of the run go beside them. The plain path stays one compile-and-link command.
     """
-    # The ccache masquerade dir first: it keys on the preprocessed source and flags, so the library
+    # The ccache masquerade dir first: it keys on the preprocessed source and flags. Thus the library
     # and Unity compiles repeated across envs hit the cache instead of running the compiler again.
     cc = None
     for c in ("/usr/lib/ccache/gcc", "/usr/lib/ccache/cc"):
@@ -2019,8 +1923,7 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
         incs.append("-I" + os.path.relpath(d, ROOT).replace("\\", "/"))
     tus = _resolve_src(e["src"])
     tus += [source for source in MMGR_SOURCES if source not in tus]
-    if IDEMIP_GATE in defs:
-        tus += [source for source in idemip_sources() if source not in tus]
+    tus += [source for source in idemip_sources() if source not in tus]
     tus.append(MMGR_HOST_HOOKS)
     incs.append(MMGR_HOST_HOOKS_INCLUDE)
     tus.append(os.path.relpath(os.path.join(usrc, "unity.c"), ROOT).replace("\\", "/"))
@@ -2033,13 +1936,12 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
             continue
         cases = [f for f in sorted(os.listdir(sd)) if f.endswith(".c") and f != GENERATED_RUNNER]
         srcs = list(tus) + [os.path.relpath(os.path.join(sd, f), ROOT).replace("\\", "/") for f in cases]
-        # A lib_dep the suite reaches has to be compiled in: pio links it, a direct build does not.
+        # A lib_dep that the suite reaches must compile in, because pio links it and a direct build does not.
         reached = _reached_headers(sd)
         for heads, lib_srcs in lib_pkgs:
             if reached & set(heads):
                 srcs += [os.path.relpath(s, ROOT).replace("\\", "/") for s in lib_srcs]
-        # A suite with no main() of its own is registered by Unity's generator, the same way the
-        # PlatformIO hook does it.
+        # The generator of Unity registers a suite with no main() of its own, as the PlatformIO hook does.
         has_main = any("int main(" in open(os.path.join(sd, f), encoding="utf-8").read() for f in cases)
         if not has_main:
             gen = generate_runner(sd)
@@ -2048,14 +1950,14 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
         exe = os.path.join(ROOT, ".pio", "native", name + ".exe")
         os.makedirs(os.path.dirname(exe), exist_ok=True)
         opt = ["-g", "-O0"] if debug else ["-O1"]
-        # Coverage counters are what is being measured, so the optimizer stays out of the way.
-        # The worker tests run threads, and a plain counter update from two threads loses counts. gcovr then
-        # reads negative hits and ignores the lines. An atomic update keeps every count.
+        # The coverage counters are the measurement. Thus the optimizer stays out of the way. The worker tests run
+        # threads, and a plain counter update from two threads loses counts. gcovr then reads negative hits and ignores
+        # the lines. An atomic update keeps every count.
         if coverage:
             opt = ["-g", "-O0", "--coverage", "-fprofile-update=atomic"]
-        # -O0 emits every header's unused static dispatch table, and a table names its module's
-        # entries whether or not the env gates that module in. Section GC drops the unreferenced
-        # tables at link, the way -O1 drops them at compile, so their relocations are never resolved.
+        # -O0 writes the unused static dispatch table of each header. A table names the entries of its module, whether
+        # the env gates that module in or not. Section GC drops the unreferenced tables at link, the way -O1 drops them
+        # at compile. Thus their relocations are never resolved.
         gc = []
         if "-O0" in opt:
             opt = opt + ["-ffunction-sections", "-fdata-sections"]
@@ -2102,9 +2004,9 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
         r = subprocess.run([exe], capture_output=True, text=True, cwd=ROOT)
         out_lines.append(r.stdout.strip())
         if r.returncode != 0:
-            # A suite that dies mid-run prints no Unity line to read and says nothing on stdout, so
-            # without the exit status and stderr the env fails with an empty record and the only way
-            # to find out which suite it was is to run them again one at a time.
+            # A suite that stops in the middle of its run prints no Unity line, and says nothing on stdout. Thus,
+            # without the exit status and stderr, the env fails with an empty record. Then you must run the suites
+            # again, one at a time, to find it.
             note = "RUN FAILED %s (%s) exit=%d" % (name, os.path.relpath(sd, ROOT).replace("\\", "/"), r.returncode)
             if r.stderr.strip():
                 note += "\n" + r.stderr.strip()
@@ -2149,7 +2051,7 @@ def describe_suite(suite):
 def write_report(path, results, envs_run, passed, failed, secs, unbuilt=()):
     """The run's TEST_REPORT.md: a header, then one collapsible section per suite.
 
-    An env in @p unbuilt ran no test, so it has no Unity line to count and no suite section. The
+    An env in @p unbuilt ran no test. Thus it has no Unity line to count and no suite section. The
     header states it, because a total read from Unity lines alone reads green over a matrix that
     did not compile.
     """
@@ -2194,7 +2096,7 @@ def write_report(path, results, envs_run, passed, failed, secs, unbuilt=()):
         ]
         for i, (test, st) in enumerate(cases, 1):
             icon = {"PASS": "✅", "FAIL": "❌", "IGNORE": "⚠️"}[st]
-            md.append("| %3d | `%s` | %s | %s |" % (i, test, icon, _cell(desc.get(test, clean_name(test)))))
+            md.append("| %3d | `%s` | %s | %s |" % (i, test, icon, _cell(desc.get(test, ""))))
         md += ["", "</details>", ""]
     full = os.path.join(ROOT, *path.split("/")) if not os.path.isabs(path) else path
     with open(full, "w", encoding="utf-8", newline="\n") as fh:
@@ -2204,9 +2106,9 @@ def write_report(path, results, envs_run, passed, failed, secs, unbuilt=()):
 def cov_one(gc, name):
     """gcovr one env's instrumented build into a tracefile. True when it produced one.
 
-    JSON, not the SonarQube format: that format keeps only a per-line (branchesToCover,
-    coveredBranches) aggregate, so two envs covering different branches of one condition cannot be
-    unioned. gcovr's JSON keeps the per-branch counts --add-tracefile needs.
+    JSON, and not the SonarQube format, because that format keeps only a per-line (branchesToCover, coveredBranches)
+    aggregate. Thus the step cannot union two envs that cover different branches of one condition. The JSON of gcovr
+    keeps the per-branch counts that --add-tracefile needs.
     """
     os.makedirs(os.path.join(ROOT, COV_REPORTS), exist_ok=True)
     js = "%s/%s.json" % (COV_REPORTS, name)
@@ -2246,11 +2148,11 @@ def cov_one(gc, name):
 def cov_merge(gc, out_rel):
     """Union every per-env tracefile into one SonarQube report, then fold duplicate lines.
 
-    merge-mode-functions=separate, not the default strict: a build knob can put two definitions of
-    one function in one file, and envs compiling different arms report it at different lines, which
-    strict calls a conflict. separate keeps one entry per definition. It also emits a header's
-    inline lines once per including TU, and the generic format requires each line once per file, so
-    the dedupe pass folds those.
+    merge-mode-functions=separate, and not the default strict. A build knob can put two definitions of one function in
+    one file. Envs that compile different arms then report it at different lines, and strict calls that a conflict. The
+    separate mode keeps one entry for each definition. It also writes the inline lines of a header one time for each TU
+    that includes it. The generic format requires each line one time for each file, and thus the dedupe pass folds
+    those.
     """
     out = os.path.join(ROOT, *out_rel.split("/"))
     p = subprocess.run(
@@ -2321,10 +2223,9 @@ def run_pio(a):
 def cmd_bare(a):
     """Run test/bare.py with whatever followed `bare` on the command line.
 
-    The bare-metal build is its own tool because it answers a different question than the native
-    suite: not "do the tests pass" but "what does an image owe that no library provides", and then
-    whether it runs on the part. It is reached from here so the harness stays the one launcher, and
-    its arch table, its runtime list and its help live in one file rather than two.
+    The bare-metal build is its own tool, because it answers a different question from the native suite. Its question is
+    "what does an image owe that no library provides", and then if it runs on the part. This file calls it, and thus the
+    harness stays the single launcher. Its arch table, its runtime list and its help are in one file, and not two.
     """
     import bare  # here, not at import time: bare.py imports this module
 
@@ -2334,9 +2235,8 @@ def cmd_bare(a):
 def cmd_bench(a):
     """Run test/performance_benching/bench.py with whatever followed `bench`.
 
-    Same reason as `bare`: the microbenchmarks are their own matrix and their own tool, but nothing
-    should have to know that to run them. One entry point is what keeps a session's knowledge of how
-    to drive the tests from being re-derived every time.
+    Same reason as `bare`: the microbenchmarks are their own matrix and their own tool, but a user does not need to know
+    that to run them. With one entry point, a user learns only one way to drive the tests.
     """
     sys.path.insert(0, os.path.join(ROOT, "test", "performance_benching"))
     import bench  # here, not at import time: bench.py imports this module
@@ -2345,15 +2245,15 @@ def cmd_bench(a):
 
 
 def keep_going(build):
-    """The keep-going flag for this build directory's generator, and how that generator names a
-    target it could not build.
+    """The flag that makes the generator of this build directory continue after a failure, and how that generator names
+    a target that it cannot build.
 
-    `-- -k` is make's. Ninja's -k takes a count, so bare `-k` makes it print its usage and build
-    NOTHING - and `cmake --build` then returns non-zero having compiled not one file. The failure
-    scrape was make-shaped too, so it found no target name, printed "0 target(s) did not build",
-    and ctest ran against whatever the directory already held: every stale binary passed, and the
-    two targets a matrix edit had just removed reported Not Run. A build that does not happen has
-    to look different from one that succeeds.
+    `-- -k` is the form of make. The -k of ninja takes a count. Thus a bare `-k` makes ninja print its usage and build
+    NOTHING. `cmake --build` then returns non-zero, and no file compiles.
+
+    The failure scrape reads the output of both generators. If it does not, it finds no target name, and prints "0
+    target(s) did not build". The ctest step then runs against the old binaries in the directory, and each stale binary
+    passes. A build that does not occur must look different from a build that succeeds.
     """
     gen = ""
     cache = os.path.join(build, "CMakeCache.txt")
@@ -2371,10 +2271,10 @@ def keep_going(build):
 def run_cmake(a):
     """Build the matrix with CMake and run it with ctest.
 
-    Regenerates test/CMakeLists.txt from the matrix through tools/harness.py, configures
-    build/native if it is not there, builds keep-going so every failing target is named in one
-    pass, then runs ctest. A ctest name is a target name: <env>, or <env>__<suite> where an env
-    runs several. Named envs select by that prefix.
+    Regenerates test/CMakeLists.txt from the matrix through tools/harness.py, and configures build/native if it is not
+    there. It builds with the flag that continues after a failure, and thus one pass names every target that fails. It
+    then runs ctest. A ctest name is a target name: <env>, or <env>__<suite> where an env runs several suites. Named
+    envs select by that prefix.
     """
     tools = os.path.join(ROOT, "tools", "harness.py")
     build = os.path.join(ROOT, "build", "native")
@@ -2387,11 +2287,9 @@ def run_cmake(a):
     print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "test/CMakeLists.txt regenerated")
 
     if not os.path.exists(os.path.join(build, "CMakeCache.txt")):
-        # Name the generator when ninja is here. Left to CMake, Windows picks NMake Makefiles on a
-        # machine with no Visual Studio and no nmake, and the configure fails with
-        # "CMAKE_C_COMPILER not set" - so a fresh clone could not configure through this command at
-        # all, and the build directory that did work had been made by hand with -G Ninja. Where
-        # ninja is absent the default is still CMake's.
+        # Name the generator when ninja is here. Without a name, CMake on Windows picks NMake Makefiles, also on a
+        # machine with no Visual Studio and no nmake. The configure then fails with "CMAKE_C_COMPILER not set". Thus a
+        # fresh clone cannot configure through this command. Where ninja is not there, the default of CMake stays.
         gen = ["-G", "Ninja"] if shutil.which("ninja") else []
         r = subprocess.run(["cmake", "-S", os.path.join(ROOT, "test"), "-B", build] + gen, cwd=ROOT)
         if r.returncode != 0:
@@ -2408,9 +2306,9 @@ def run_cmake(a):
         if broke:
             print("%d target(s) did not build: %s" % (len(broke), " ".join(broke)))
         else:
-            # The build failed and named no target. Saying "0 target(s) did not build" here reads as
-            # success, and then ctest runs against whatever binaries the directory already held - so
-            # a stale image passes and a removed one reports Not Run. Show what it actually said.
+            # The build failed and named no target. A message "0 target(s) did not build" here reads as success. The
+            # ctest step then runs against the old binaries in the directory, and a stale image passes. Show the real
+            # output of the build.
             print("the build FAILED and named no target - its last lines:")
             for line in out.strip().splitlines()[-8:]:
                 print("    " + line)
@@ -2421,10 +2319,10 @@ def run_cmake(a):
         cmd += ["-R", "^(%s)(__|$)" % "|".join(re.escape(n) for n in a.envs)]
     rc = subprocess.run(cmd, cwd=ROOT).returncode
 
-    # ctest still runs after a failed build - which suite still passes is worth knowing, and
-    # keep-going means most of them were built. But its verdict is not the run's: a target that did
-    # not build leaves the binary the LAST build wrote, and ctest passes it. Returning ctest's code
-    # alone reported "100% tests passed" for a tree that does not compile.
+    # ctest still runs after a failed build, because the list of suites that pass is useful. The build continues after a
+    # failure, and thus most of them build. But the verdict of ctest is not the verdict of the run. A target that does
+    # not build leaves the binary from the LAST build, and ctest passes it. The code of ctest alone can say "100% tests
+    # passed" for a tree that does not compile.
     if not built and rc == 0:
         print("\nthe suites that were built passed, but the build itself failed - see above.")
         return 1
@@ -2481,8 +2379,8 @@ def cmd_run(a):
                 n_fail += st == "FAIL"
             for suite, cases in by_suite.items():
                 results.append((name, suite, cases))
-        # An env that did not build measured nothing, which is the same missing tracefile as gcovr
-        # producing none, whatever gcovr says when it is asked to read an empty build.
+        # An env that did not build measured nothing. That is the same as no tracefile from gcovr, for each message that
+        # gcovr gives for an empty build.
         if a.coverage and (not built or not cov_one(gc, name)):
             print("  ERROR: gcovr produced no coverage report for %s" % name, file=sys.stderr)
             cov_failed.append(name)
@@ -2493,9 +2391,9 @@ def cmd_run(a):
         write_report(a.report_out, results, total, n_pass, n_fail, int(time.time() - t0), unbuilt)
         print("Report written: %s" % a.report_out)
     if a.coverage:
-        # A silently-missing per-env tracefile is the worst failure here: the merge only unions, so
-        # an env that stops contributing freezes its files at whatever the baseline last said
-        # instead of lowering the number. Refuse the merge rather than publish that.
+        # A per-env tracefile that is not there, with no message, is the worst failure here, because the merge only
+        # unions. Thus an env that stops its part keeps its files at the last value of the baseline, and does not lower
+        # the number. Refuse the merge, and do not publish that.
         if cov_failed:
             print(
                 "ERROR: no coverage report from %d env(s): %s" % (len(cov_failed), " ".join(cov_failed)),
@@ -2550,11 +2448,10 @@ def _brief_of(path):
 def print_core_setup_tree(width=96):
     """The core_setup tree and what each file supplies.
 
-    src/ reaches this layer only through protocore_config.h, so nothing under src/ names a path here
-    and the arms a build actually links are not visible from a call site. This is where they are
-    listed: the platform and board profiles that identify the die, the register drivers that own each
-    accelerator, and the host arms that answer the same contracts in software so an accelerated arm is
-    runnable and testable off target.
+    The tree src/ reaches this layer only through protocore_config.h. Thus nothing under src/ names a path here, and a
+    call site does not show the arms that a build links. This list shows them. It has the platform and board profiles
+    that identify the die, and the register drivers that own each accelerator. It also has the host arms that answer the
+    same contracts in software. Thus an accelerated arm can run, and has tests, off target.
     """
     print("test/core_setup/ - the platform layer, reached from src/ only through protocore_config.h")
     for dirpath, dirnames, filenames in os.walk(CORE_SETUP):
@@ -2578,9 +2475,9 @@ def print_core_setup_tree(width=96):
 def cmd_help(a):
     """Every command's own help in one call, or one command's.
 
-    `-h` prints usage one level at a time, so reading the whole surface means invoking it once per
-    subcommand, and the nested groups make that three levels deep. This prints all of it, and the
-    core_setup tree after it, because that layer is invisible from any call site under src/.
+    `-h` prints usage one level at a time. Thus, to read the whole surface, you call it one time for each subcommand,
+    through three levels of nested groups. This prints all of it, and the core_setup tree after it, because that layer
+    is invisible from any call site under src/.
     """
     subs = _subcommands(build_parser())
     if a.command:
@@ -2651,7 +2548,7 @@ def build_parser():
     p.add_argument("name")
     p.add_argument("--src", action="extend", nargs="*", default=[], help="repo-relative .c paths to add")
     p.add_argument("--drop-src", action="extend", nargs="*", default=[], dest="drop_src")
-    # A flag value starts with '-', which argparse reads as an option, so these take one value at a
+    # A flag value starts with '-', which argparse reads as an option. Thus these take one value at a
     # time in the attached form: --flags=-DPROTOCORE_ENABLE_MNT=1, repeated per flag.
     p.add_argument("--flags", action="append", default=[], metavar="=-DNAME=VALUE")
     p.add_argument("--drop-flags", action="append", default=[], dest="drop_flags", metavar="=-DNAME=VALUE")

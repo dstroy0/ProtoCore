@@ -110,7 +110,7 @@ void protocore_http_delivery_sw_manifest(const uint8_t *work)
 }
 
 // The route installer lives in http_delivery_routes.c, the arm that has an HTTP surface to install
-// on; it is bound here so the whole surface is one initializer rather than a runtime install. Weak,
+// on; it is bound here so the whole surface is one initializer and not a runtime install. Weak,
 // so the three pure cores link on their own - the freshness verdict, the Cache-Control builder and
 // the manifest serializer are host-tested without the server - and http_delivery_routes.c overrides
 // this the moment it is in the build. Nothing is registered without it, which is what ok reports.

@@ -11,7 +11,7 @@
 #if PROTOCORE_ENABLE_POWER_MGMT
 
 #include "server/core/power_mgmt/power_mgmt.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
 // ---------------------------------------------------------------------------
@@ -31,7 +31,7 @@ struct PowerMgmtStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define POWER_MGMT_OFF_CTX 0u
 static_assert(POWER_MGMT_OFF_CTX + sizeof(struct PowerMgmtStorage) <= PROTOCORE_POWER_MGMT_BORROW,
@@ -54,12 +54,17 @@ typedef struct
 } PowerOwnCtx;
 static PowerOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(power_mgmt_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_POWER_MGMT_BORROW));
+LocusCarcerum(power_mgmt_span_site, MMGR_MINIMUM_SECURITY(power_mgmt_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_power_mgmt_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_POWER_MGMT_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&power_mgmt_span_site.power_mgmt_span_cells,
+                                                             PROTOCORE_POWER_MGMT_BORROW);
     }
     return s_own.span;
 }
@@ -110,10 +115,10 @@ void protocore_power_decide(const uint8_t *work)
     }
     else
     {
-        p.throttled = was_throttled; // no reading crosses no threshold, so the held state stands
+        p.throttled = was_throttled; // no reading crosses no threshold. Thus the held state stands
     }
 
-    // A supply that just failed under load gets a gentle restart rather than an immediate return to
+    // A supply that just failed under load gets a gentle restart and not an immediate return to
     // the clock that browned it out.
     p.recovering = brownout_boot && since_boot_ms < cfg->recover_ms;
 
@@ -144,7 +149,7 @@ void protocore_power_json(const uint8_t *work)
     {
         return;
     }
-    // The two forms differ by one field, so one builder emits both rather than two copies that can
+    // The two forms differ by one field. Thus one builder emits both and not two copies that can
     // drift apart.
     size_t sb = 0;
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb, .text = "{\"cpu_mhz\":");
@@ -157,7 +162,7 @@ void protocore_power_json(const uint8_t *work)
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb,
                     .text = plan->recovering ? "true" : "false");
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb, .text = ",\"temp_c\":");
-    if (temp_c == INT16_MIN) // no sensor: report null rather than a sentinel that reads as a reading
+    if (temp_c == INT16_MIN) // no sensor: report null and not a sentinel that reads as a reading
     {
         sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb, .text = "null");
     }
@@ -169,7 +174,7 @@ void protocore_power_json(const uint8_t *work)
     size_t n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb);
     if (n == 0)
     {
-        // Fail closed: the builder writes the pieces that fit before it latches, so without this
+        // Fail closed: the builder writes the pieces that fit before it latches. Thus without this
         // the caller would be handed a partial object like `{"cpu_mhz":` and no way to know.
         out[0] = '\0';
         return;
@@ -185,7 +190,7 @@ void protocore_power_json(const uint8_t *work)
 
 void protocore_power_brownout(uint8_t *work)
 {
-    // Read once and latch: the reset reason describes this boot, so it must not change under a
+    // Read once and latch: the reset reason describes this boot. Thus it must not change under a
     // caller polling it every tick through the recovery window.
     if (!POWER_MGMT_CTX(work)->boot_checked)
     {
@@ -232,7 +237,7 @@ void protocore_power_gate_bt(uint8_t *work)
     PowerV.ok = EMBED_FALSE;
     if (POWER_MGMT_CTX(work)->bt_released)
     {
-        return; // already handed back, so this call released nothing
+        return; // already handed back. Thus this call released nothing
     }
     embed_bool ok = protocore_platform_bt_release() ? EMBED_TRUE : EMBED_FALSE;
     POWER_MGMT_CTX(work)->bt_released = ok;
@@ -240,7 +245,7 @@ void protocore_power_gate_bt(uint8_t *work)
 }
 #endif // PROTOCORE_HAS_VENDOR_BT
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 PowerVars PowerV;
 

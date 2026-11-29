@@ -5,15 +5,19 @@
 // serializing this device's field-I/O map as `{"inputs":[...],"outputs":[...]}` JSON for an ATC
 // engine over HTTP, plus the output setter and value getter it exposes alongside the snapshot -
 // all pure (no heap, no stdlib, no sockets). Worked example for performance_benching/device/<service>/: a pure
-// protocol codec with no hardware involved, so every call here exercises the real production code
+// protocol codec with no hardware involved. Thus every call here exercises the real production code
 // path (contrast with performance_benching/device/ads1115, a peripheral driver where the bus transaction itself is
 // stubbed). There is nothing to stub here: the ATC service reads/writes an in-memory AtcFieldIo
 // table the caller owns - no transport or bus dependency exists to fake out.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/atc -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/machine_tool/atc/atc.h"
 

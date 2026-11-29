@@ -1,48 +1,48 @@
 # Learn: how networking (and this library) actually works
 
-Welcome! This folder is a from-scratch on-ramp. **It assumes you know nothing about
-networking** and builds up from the very beginning. If you have never heard of the
-"OSI model", a "packet", or a "port", you are in exactly the right place.
+Welcome! This directory is a start from zero. **It does not think that you know anything about networks.** It
+starts at the very start. If you never heard of the "OSI model", a "packet" or a "port", you are in exactly
+the correct place.
 
-Why a web-server library ships a tutorial: this library is built as a stack of
-**layers** that mirror the textbook model of how computers talk to each other. So as
-you learn the theory, you can open the matching folder of real, working code and see
-the idea in action. The concept and the code line up one-to-one.
+Why does a web server library ship a guide for learners? This library is a stack of **layers**, and these layers
+mirror the textbook model of how computers talk to each other. Thus as you learn the theory, you can open
+the matching directory of real, working code, and see the idea in action. Each concept matches one part of
+the code.
 
 ## Who this is for
 
-- **Students** meeting networking for the first time.
-- **Educators** who want a concrete, readable codebase to teach with.
-- **Makers / hobbyists** who can blink an LED and now want their gadget on the web.
-- **Working engineers** who want the mental model to click.
+- **Students** who learn about networks for the first time.
+- **Teachers** who want a clear code base that they can teach with.
+- **Makers and people who build things for fun**, who can make an LED blink and now want their device on
+  the web.
+- **Working engineers** who want a clear mental model.
 
-No age or background assumed. Where we use a new word, we define it the first time.
+You need no special age or background. When we use a new word, we define it the first time.
 
 ## The big idea in one sentence
 
-When two computers talk, the message is handled by a **stack of layers** - each layer
-does one small job and hands the result to the layer below it (on the way out) or
-above it (on the way in), like passing a letter down through a mailroom, the postal
-system, and the delivery truck, then back up at the other end.
+When two computers talk, a **stack of layers** moves the message. Each layer does one small task. On the way out, it gives
+the result to the layer below it. On the way in, it gives the result to the layer above it. A letter does
+the same: it goes down through a mail room, the postal system and the delivery truck. At the other end,
+it goes back up.
 
 ## Suggested reading order
 
-1. **[The OSI model](osi-model.md)** - the 7-layer map of how a message travels from
-   one program to another. The foundation for everything else.
-2. **[TCP/IP: the model the internet actually uses](tcp-ip.md)** - the practical
-   4-layer version of the same idea, plus IP addresses, ports, TCP vs UDP, and what
-   "a connection" really is.
-3. **[A primer on every language in this project](languages.md)** - what C++, HTML,
-   CSS, SVG, Python, Markdown (and the config formats) each are, a little history of
-   each, and why this project uses the ones it does (and skips Java / JavaScript).
+1. **[The OSI model](osi-model.md)**: the map with 7 layers, of how a message goes from one program to
+   another. It is the base for everything else.
+2. **[TCP/IP: the model the internet actually uses](tcp-ip.md)**: the practical version of the same idea,
+   with 4 layers. It also covers IP addresses, ports, TCP and UDP, and what "a connection" really is.
+3. **[An introduction to each language in this project](languages.md)**. It tells what C, HTML, CSS, SVG,
+   Python, Markdown and the configuration formats are. It gives a little history of each. It also tells
+   why this project uses them, and not Java / JavaScript.
 
-More primers will be added here over time (HTTP, sockets, TLS/encryption, ...). Each
-one ties back to the code so you can see the theory running on real hardware.
+Each new introduction will come here later (HTTP, sockets, TLS/encryption, ...). Each one connects back to the
+code. Thus you can see the theory run on real hardware.
 
 ## How the theory maps to this codebase
 
-The library's network code lives in [`src/network_drivers/`](../../src/network_drivers/),
-split into one folder per layer - the same layers you will read about:
+The network code of the library is in [`src/network_drivers/`](../../src/network_drivers/). It has one
+directory for each layer, and these are the same layers that you will read about:
 
 ```
 src/network_drivers/
@@ -56,9 +56,9 @@ src/network_drivers/
   application/   Layer 7 - your routes and handlers (the web server itself)
 ```
 
-Read a primer, then open the matching folder. That back-and-forth between "the idea"
-and "the running code" is the fastest way to truly understand networking.
+Read an introduction, then open the matching directory. To go between "the idea" and "the running code" is
+the fastest way to really understand networks.
 
-> A note on style: these `learn/` documents are deliberately wordy and explain
-> everything. The **code** itself is the opposite - terse and dense, the way
-> production embedded C++ is written. Learning to read both is part of the journey.
+**A note on style.** These `learn/` documents use many words, on purpose, and explain everything. The
+**code** itself is the opposite. It is short and dense, as production embedded C is. To learn to read both
+is part of the task.

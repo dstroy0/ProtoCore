@@ -18,8 +18,8 @@ static IdemIpPhyCtx s_phy;
 
 embed_bool idemip_phy_bind(const IdemIpPhyDriver *drv)
 {
-    // Every member is called without a null test on the hot path, so an incomplete driver is
-    // refused here rather than faulting at the first frame.
+    // Every member is called without a null test on the hot path. Thus an incomplete driver is
+    // refused here and not faulting at the first frame.
     if (drv == NULL || drv->link == NULL || drv->send == NULL || drv->recv == NULL || drv->mac == NULL ||
         drv->mdio_read == NULL || drv->mdio_write == NULL)
     {

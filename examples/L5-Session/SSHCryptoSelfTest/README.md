@@ -1,27 +1,28 @@
 # SSHCryptoSelfTest - verify the crypto primitives on-device
 
-**Layer:** L5 Session · **Build flags:** none (uses the always-compiled SSH crypto primitives)
+**Layer:** L5 Session · **Build flags:** none (it uses the SSH crypto primitives, which each build has)
 
 ## What this example teaches
 
-This is not a server - it is a power-on self-test. It runs the SSH stack's
-streaming SHA-256, HMAC-SHA-256, and AES-256-CTR primitives against published
-known-answer vectors and prints PASS/FAIL over Serial. On the ESP32 those
-primitives route through mbedTLS and the hardware accelerator, so this confirms
-the device's hardware crypto path actually matches the specifications. It runs
-on the host too (native tests use the same vectors), which is why
-[verifying expected vectors against real tools](../../../docs/SSH.md) matters.
+This is not a server. It is a self-test at power on. It runs the streaming SHA-256, HMAC-SHA-256 and
+AES-256-CTR primitives of the SSH stack against published known answer vectors. It writes PASS/FAIL over
+Serial.
 
-**Known-answer testing (KAT).** Each block sets up an input with a known output
-from an authoritative source, runs the primitive, and compares bytes:
+On a part with `PROTOCORE_HAS_HW_SHA` and `PROTOCORE_HAS_HW_AES`, those primitives use the SHA and AES
+accelerators. Thus this shows that the hardware crypto path of the device matches the specifications.
+The native tests use the same vectors on the host. Thus it is important to
+[verify the expected vectors against real tools](../../../docs/SSH.md).
+
+**Known answer tests (KAT).** Each block sets up an input with a known output from an authoritative
+source, runs the primitive, and compares the bytes:
 
 - `SHA-256("abc")` - FIPS 180-4
 - HMAC-SHA-256 - RFC 4231 test case 1 (`"Hi There"`, key = `0x0b * 20`)
 - AES-256-CTR - NIST SP 800-38A F.5.5 (first block)
 
-**Streaming is exercised on purpose.** The SHA test feeds the message in two
-chunks (`"a"` then `"bc"`) so the incremental `init`/`update`/`final` path is
-covered, not just a one-shot hash:
+**The test uses the stream path, and that is the design.** The SHA test gives the message in two parts
+(`"a"` then `"bc"`). Thus it covers the incremental `init`/`update`/`final` path, and not only a hash in
+one call:
 
 ```cpp
 protocore_sha256_init(&c);
@@ -31,13 +32,12 @@ protocore_sha256_final(&c, out);
 report("sha256 streaming", eq(out, want, 32), all_ok);
 ```
 
-**Keys are wiped.** The stateless AES-256-CTR primitive rebuilds its key
-schedule in the shared crypto scratch (`crypto_work`) and wipes it after each
-call - the same hygiene the SSH server uses for session keys, with no key
-material left on the stack or in BSS.
+**The release sets the keys to zero.** The AES-256-CTR primitive has no state. It makes its key schedule again
+in a borrow from the secure pool, on each call. The release of that borrow sets it to zero. The SSH server
+uses the same rule for its session keys. No key material stays on the stack or in BSS.
 
-This is the test to run after enabling or changing the hardware crypto paths: if
-it prints `ALL TESTS PASSED`, the primitives are byte-correct on your silicon.
+Run this test after you turn on or change the hardware crypto paths. When it writes `ALL TESTS PASSED`,
+the primitives give the correct bytes on your silicon.
 
 ## Build and run
 
@@ -52,32 +52,49 @@ Flash, open Serial at 115200, and expect `ALL TESTS PASSED`.
 
 ## Annotated source
 
-The complete sketch ([SSHCryptoSelfTest.ino](SSHCryptoSelfTest.ino)),
-reproduced verbatim with added explanatory comments:
+The complete sketch ([`SSHCryptoSelfTest.ino`](SSHCryptoSelfTest.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+/**
+ * @file SSHCryptoSelfTest.ino
+ * @brief A check on the device that the SSH crypto on the ESP32 hardware is correct.
+ *
+ * Runs the streaming SHA-256, HMAC-SHA-256 and AES-256-CTR primitives against
+ * published known answer vectors, and writes PASS/FAIL over Serial. On a part with
+ * PROTOCORE_HAS_HW_SHA and PROTOCORE_HAS_HW_AES, the primitives use the SHA and
+ * AES accelerators. Run it after a change to the hardware paths, to confirm that
+ * the device matches the specifications.
+ *
+ * Vectors:
+ *   SHA-256("abc")                      FIPS 180-4
+ *   HMAC-SHA-256 RFC 4231 test case 1   ("Hi There", key = 0x0b x20)
+ *   AES-256-CTR NIST SP 800-38A F.5.5   (first block)
+ *
+ * Flash to the board, open Serial at 115200, expect "ALL TESTS PASSED".
+ */
+
 #include "protocore.h" // discovers the library (adds src/ to the include path) - MUST come first
 
 #include "crypto/cipher/aes256ctr/aes256ctr.h"
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "crypto/hash/sha256/sha256.h"
+#include "crypto/mac/hmac_sha256/hmac_sha256.h"
 
 
-// Byte-equality helper used by every check below.
 static bool eq(const uint8_t *a, const uint8_t *b, size_t n)
 {
     return memcmp(a, b, n) == 0;
 }
 
-// Print "name PASS/FAIL" and AND the result into all_ok.
 static void report(const char *name, bool ok, bool &all_ok)
 {
     Serial.printf("  %-22s %s\n", name, ok ? "PASS" : "FAIL");
     if (!ok)
+    {
         all_ok = false;
+    }
 }
 
 void setup()
@@ -88,17 +105,22 @@ void setup()
 
     bool all_ok = true;
 
-    // --- SHA-256("abc") streaming (FIPS 180-4 known answer) ---
+    // Each primitive runs out of a key-material borrow, taken from the secure cellblock and handed back
+    // (wiped) when the checks are done.
+    const MaxSecurityGuard *guard = protocore_secure_guard();
+    const size_t mark = guard->temporary_buf_mark();
+
+    // --- SHA-256("abc") streaming ---
     {
         static const uint8_t want[32] = {0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40,
                                          0xde, 0x5d, 0xae, 0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17,
                                          0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad};
-        protocore_sha256_ctx c;
+        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_SHA256_BORROW, protocore_secure_owner());
         uint8_t out[32];
-        protocore_sha256_init(&c);
-        protocore_sha256_update(&c, (const uint8_t *)"a", 1);
-        protocore_sha256_update(&c, (const uint8_t *)"bc", 2); // two chunks -> streaming path
-        protocore_sha256_final(&c, out);
+        Sha256.init(work);
+        Sha256.update(work, (const uint8_t *)"a", 1);
+        Sha256.update(work, (const uint8_t *)"bc", 2); // chunked → exercises streaming
+        Sha256.final(work, out);
         report("sha256 streaming", eq(out, want, 32), all_ok);
     }
 
@@ -110,7 +132,8 @@ void setup()
                                          0xce, 0xaf, 0x0b, 0xf1, 0x2b, 0x88, 0x1d, 0xc2, 0x00, 0xc9, 0x83,
                                          0x3d, 0xa7, 0x26, 0xe9, 0x37, 0x6c, 0x2e, 0x32, 0xcf, 0xf7};
         uint8_t mac[32];
-        protocore_hmac_sha256(key, sizeof(key), (const uint8_t *)"Hi There", 8, mac);
+        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_HMAC_SHA256_BORROW, protocore_secure_owner());
+        HmacSha256.mac(work, key, sizeof(key), (const uint8_t *)"Hi There", 8, mac);
         report("hmac-sha256 rfc4231", eq(mac, want, 32), all_ok);
     }
 
@@ -125,14 +148,21 @@ void setup()
                                        0xe9, 0x3d, 0x7e, 0x11, 0x73, 0x93, 0x17, 0x2a};
         static const uint8_t want[16] = {0x60, 0x1e, 0xc3, 0x13, 0x77, 0x57, 0x89, 0xa5,
                                          0xb7, 0xa7, 0xf5, 0x04, 0xbb, 0xf3, 0xd2, 0x28};
-        uint8_t counter[16]; // stateless API advances the counter in place, so copy the IV out of const storage
+        uint8_t counter[16]; // stateless API advances the counter in place. Thus copy the IV out of const storage
         memcpy(counter, iv, sizeof(counter));
         uint8_t out[16];
         // Key schedule and keystream ride the wiped crypto scratch; no cipher state persists on the stack.
-        protocore_aes256ctr_crypt(key, counter, pt, out, 16);
+        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_AES256CTR_BORROW, protocore_secure_owner());
+        Aes256CtrV.crypt_args.key = key;
+        Aes256CtrV.crypt_args.counter = counter;
+        Aes256CtrV.crypt_args.in = pt;
+        Aes256CtrV.crypt_args.out = out;
+        Aes256CtrV.crypt_args.len = 16;
+        Aes256Ctr.crypt(work);
         report("aes256-ctr nist", eq(out, want, 16), all_ok);
     }
 
+    guard->temporary_buf_release(mark);
     Serial.println(all_ok ? "ALL TESTS PASSED" : "SOME TESTS FAILED");
 }
 

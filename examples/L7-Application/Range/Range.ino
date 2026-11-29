@@ -10,8 +10,8 @@
  * `206 Partial Content` with a `Content-Range` header and streams only the
  * requested bytes (seeking the file), advertises `Accept-Ranges: bytes` on full
  * responses, and answers an unsatisfiable range with `416 Range Not Satisfiable`.
- * This is what makes resumable downloads and audio/video seeking work - the
- * browser asks for byte ranges as the user scrubs.
+ * With it, a download can continue after a stop, and a player can move in audio
+ * and video. The browser asks for byte ranges as the user moves the position.
  *
  * This sketch creates a known file on LittleFS at boot, then serves it. Flash,
  * open Serial @ 115200 for the IP, then:
@@ -24,8 +24,8 @@
  * also see. The `#define` below documents intent, but for PlatformIO enable it
  * for the whole build, e.g. in platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_RANGE=1 -DPROTOCORE_ENABLE_FILE_SERVING=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.) A define in the
- * sketch alone does not reach the separately-compiled library .cpp.
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.) A define in the
+ * sketch alone does not reach the separately compiled library .cpp.
  */
 
 #define PROTOCORE_ENABLE_RANGE 1

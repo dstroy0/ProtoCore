@@ -6,19 +6,19 @@
  * @brief AES-256-CTR stream cipher (aes256-ctr, RFC 4344 §4).
  *
  * The mandatory cipher for this SSH implementation. CTR mode turns AES into a stream cipher: each
- * 16-byte counter block is AES-ECB encrypted into a keystream block and the data is XOR'd with it, so
+ * 16-byte counter block is AES-ECB encrypted into a keystream block and the data is XOR'd with it. Thus
  * encrypt and decrypt are the identical operation. The entries below are one surface over both arms:
  * a part with an AES peripheral runs the block on it, a part without runs the FIPS 197 rounds.
  *
  * The two things that persist across packets are the caller's: the 32-byte key and the 16-byte
- * counter, passed in on every call. The counter advances in place by ceil(len / 16) blocks, so
+ * counter, passed in on every call. The counter advances in place by ceil(len / 16) blocks. Thus
  * successive calls continue the same stream.
  *
  * COUNTER FORMAT (RFC 4344 §4)
  * The 16-byte counter increments as a big-endian 128-bit integer after each 16-byte keystream block.
  * The initial counter is the IV from the key exchange (RFC 4253 §7.2, labels 'A'/'B').
  *
- * @note The SSH binary packet is always a whole number of cipher blocks, so every call is block-aligned
+ * @note The SSH binary packet is always a whole number of cipher blocks. Thus every call is block-aligned
  *       and the counter alone is sufficient state. A non-block-aligned length is permitted only as the
  *       final call of a stream (any leftover keystream in the last block is discarded, not carried).
  *
@@ -65,8 +65,8 @@ typedef struct
  * @brief AES-256-CTR (RFC 4344 §4).
  *
  * A caller sets the members a call takes, invokes it through ::Aes256Ctr with the bytes it runs out
- * of, and reads the outcome off the same handle. How those bytes are carved is this module's and is
- * never named here.
+ * of, and reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never
+ * names it.
  *
  * @code{.c}
  *   Aes256Ctr.crypt_args.key = key;
@@ -93,14 +93,14 @@ typedef struct
  * @ref Aes256CtrNs::crypt encrypts and decrypts with the same body, and @c crypt_args.in and
  * @c crypt_args.out may alias, which is the in-place form the SSH packet layer uses.
  *
- * @ref Aes256CtrNs::get_length leaves @c get_length_args.counter where it was, so a receiver learns a
+ * @ref Aes256CtrNs::get_length leaves @c get_length_args.counter where it was. Thus a receiver learns a
  * packet's length - and thus how many bytes to wait for - before the whole packet arrived, without
  * consuming counter state.
  *
  * @c work is PROTOCORE_AES256CTR_BORROW secure bytes the CALLER took, at an address it knows. It
- * is not held past the call, so nothing here aliases it. The caller releases
+ * is not held past the call. Thus nothing here aliases it. The caller releases
  * it, and the pool wipes on release; this module neither takes it, holds it, releases it, nor wipes
- * it. The expanded key schedule lives in those bytes and nowhere else, so it never reaches BSS or the
+ * it. The expanded key schedule lives in those bytes and nowhere else. Thus it never reaches BSS or the
  * stack. Two ciphers running at once are two borrows and never collide.
  *
  * No storage member and no context: a caller sets operands and reads @ref Aes256CtrVars::ok, and that is
@@ -124,15 +124,15 @@ typedef struct
     void (*const get_length)(uint8_t *work);
 } Aes256CtrNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Aes256CtrV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Aes256CtrV, or a region of the borrow at a fixed offset.
 void protocore_aes256_ctr_crypt(uint8_t *work);
 void protocore_aes256_ctr_get_length(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Aes256Ctr.crypt(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Aes256Ctr.crypt(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const Aes256CtrNs Aes256Ctr __attribute__((unused)) = {
     .crypt = protocore_aes256_ctr_crypt,
     .get_length = protocore_aes256_ctr_get_length,

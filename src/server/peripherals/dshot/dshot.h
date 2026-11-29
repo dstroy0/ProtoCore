@@ -30,9 +30,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define DSHOT_CMD_MOTOR_STOP 0 ///< disarm / zero throttle.
 
@@ -110,7 +109,7 @@ typedef struct
  *   Dshot.encode_args.telemetry = ...;
  *   Dshot.encode_args.bidirectional = ...;
  *   Dshot.encode(work);
- *   // Dshot.frame is what the call reports
+ *   // Result: Dshot.frame
  * @endcode
  *
  * @var DshotVars::encode_args
@@ -136,9 +135,8 @@ typedef struct
  * @var DshotNs::esc_pwm_ns
  *                           pulse width (ns) for an analog-PWM ESC protocol at a given throttle
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -163,17 +161,17 @@ typedef struct
     void (*const esc_pwm_ns)(const uint8_t *work);
 } DshotNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in DshotV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in DshotV, or a region of the borrow at a fixed offset.
 void protocore_dshot_encode(const uint8_t *work);
 void protocore_dshot_decode(const uint8_t *work);
 void protocore_dshot_bit_ns(const uint8_t *work);
 void protocore_dshot_esc_pwm_ns(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Dshot.encode(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Dshot.encode(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const DshotNs Dshot __attribute__((unused)) = {
     .encode = protocore_dshot_encode,
     .decode = protocore_dshot_decode,

@@ -23,11 +23,11 @@
  * @endcode
  *
  * The backing file is preallocated to a fixed size so every store offset lands inside it and seek+write
- * overwrites in place, rather than depending on past-EOF behavior that differs between FAT and littlefs.
+ * overwrites in place, and not depending on past-EOF behavior that differs between FAT and littlefs.
  * The ::protocore_wal_fs_ctx must outlive any ::WalDev bound to it.
  *
  * A backend with no `sync` is refused at open. The WAL's checkpoint is an ordering guarantee built on that
- * barrier, so a store that cannot promise it cannot carry a power-loss-safe log, and saying so at mount is
+ * barrier. Thus a store that cannot promise it cannot carry a power-loss-safe log, and saying so at mount is
  * the only honest answer: a barrier that returns true having done nothing makes an unsafe store look safe.
  */
 

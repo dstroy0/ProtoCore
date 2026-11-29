@@ -6,16 +6,20 @@
 // static-width send (W_TX_PAYLOAD, zero-padded to PROTOCORE_NRF24_PAYLOAD), TX-done poll (STATUS +
 // write-1-to-clear), set-rx (PRX + CE), and payload recv (R_RX_PAYLOAD + STATUS pipe decode) - all
 // pure CPU-side work. Worked example for performance_benching/device/<service>/ peripheral drivers: this rig has no
-// nRF24 module attached, so the nrf_bus spi/ce callbacks are a tiny canned-response stub (same shape
+// nRF24 module attached. Thus the nrf_bus spi/ce callbacks are a tiny canned-response stub (same shape
 // as test/test_nrf24's mock_spi: STATUS shifts out on the command byte, R_REGISTER returns the
 // configured channel so init detects the "chip", R_RX_PAYLOAD returns a fixed payload) that satisfies
 // the linker without ever doing a real SPI/CE transaction - only the deterministic framing/parsing
 // code that wraps each bus call is in scope here. The RF link itself is out of scope everywhere.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/nrf24 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/radio/nrf24/nrf24.h"
 

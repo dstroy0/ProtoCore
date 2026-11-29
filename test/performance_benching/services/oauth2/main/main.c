@@ -5,18 +5,22 @@
 // building the application/x-www-form-urlencoded request bodies for the authorization_code and
 // refresh_token grants (with proper percent-encoding), and parsing the JSON token response into
 // pc_o_auth2_tokens (reusing the library's zero-heap JSON reader). All three are pure - no heap, no
-// stdlib, no sockets. A pure protocol codec like performance_benching/device/modbus, so every call here exercises
+// stdlib, no sockets. A pure protocol codec like performance_benching/device/modbus. Thus every call here exercises
 // the real production code path.
 //
 // Deliberately out of scope: the ESP32 HTTP(S) exchange convenience layer
 // (pc_oauth2_exchange_code / pc_oauth2_refresh) is guarded by PROTOCORE_ENABLE_HTTP_CLIENT, which is NOT
-// enabled here - it POSTs over a real HTTP client (network I/O), which this rig cannot do, so only
+// enabled here - it POSTs over a real HTTP client (network I/O), which this rig cannot do. Thus only
 // the deterministic CPU-side codec is benched (no transport is compiled in, hence nothing to stub).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/oauth2 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/security/oauth2/oauth2.h"
 

@@ -11,10 +11,12 @@
 // test_published_pub_examples and test_published_hpub_examples are load-bearing: the reference's
 // `PUB FOO 11` / `HPUB FOO 22 33` examples pin the #bytes and the #header bytes / #total bytes
 // arithmetic, and those counts are what frames one message off a byte stream. A count off by one
-// desynchronizes the connection rather than corrupting a single message.
+// desynchronizes the connection and not corrupting a single message.
 
 #include "services/iot/nats/nats.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -31,7 +33,7 @@ static char g_out[256];
 
 static void bind_out(void)
 {
-    memset(g_out, 0, sizeof(g_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (sizeof(g_out)));
     NatsV.out.buf = g_out;
     NatsV.out.cap = sizeof(g_out);
 }
@@ -40,8 +42,8 @@ static void bind_out(void)
 static void expect(const char *want)
 {
     TEST_ASSERT_TRUE_MESSAGE(NatsV.ok, want);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(strlen(want), NatsV.n, want);
-    TEST_ASSERT_EQUAL_MEMORY_MESSAGE(want, g_out, strlen(want), want);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), NatsV.n, want);
+    TEST_ASSERT_EQUAL_MEMORY_MESSAGE(want, g_out, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), want);
 }
 
 static embed_bool parse(const char *wire, size_t len)
@@ -281,7 +283,7 @@ void test_control_line_only_operations(void)
 }
 
 // Protocol conventions, Field Delimiter: "a space or a tab" delimits fields and "repeated whitespace"
-// counts as one delimiter, so these spellings name the same message.
+// counts as one delimiter. Thus these spellings name the same message.
 void test_repeated_whitespace_is_one_delimiter(void)
 {
     static const char TABS[] = "MSG\tFOO.BAR \t 9   11\r\nHello World\r\n";
@@ -324,7 +326,7 @@ void test_parse_waits_for_the_whole_operation(void)
     TEST_ASSERT_FALSE(parse(NULL, 8));
 }
 
-// A control line whose fields do not fit the grammar is refused rather than half decoded.
+// A control line whose fields do not fit the grammar is refused and not half decoded.
 void test_malformed_control_lines_are_refused(void)
 {
     static const char *const BAD[] = {
@@ -338,12 +340,12 @@ void test_malformed_control_lines_are_refused(void)
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], strlen(BAD[i])), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX)), BAD[i]);
         TEST_ASSERT_EQUAL_UINT(0u, NatsV.consumed);
     }
 }
 
-// A builder that cannot fit the whole operation reports 0 octets rather than half an operation, and
+// A builder that cannot fit the whole operation reports 0 octets and not half an operation, and
 // an absent argument it needs is refused.
 void test_builders_fail_closed(void)
 {
@@ -402,7 +404,7 @@ void test_builders_fail_closed(void)
     TEST_ASSERT_FALSE(NatsV.ok);
 }
 
-// #bytes is written as decimal digits with no padding, so a payload past nine octets is a multi-digit
+// #bytes is written as decimal digits with no padding. Thus a payload past nine octets is a multi-digit
 // field the parser reads back as the same count.
 void test_byte_counts_render_and_read_as_decimal(void)
 {
@@ -429,9 +431,9 @@ void test_byte_counts_render_and_read_as_decimal(void)
 
     // The same count read back off a MSG carrying it.
     static char msg[2048];
-    memcpy(msg, "MSG FOO 9 1234\r\n", 16);
-    memcpy(msg + 16, payload, sizeof(payload));
-    memcpy(msg + 16 + sizeof(payload), "\r\n", 2);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg), .src = ("MSG FOO 9 1234\r\n"), .bytes = (16));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + 16), .src = (payload), .bytes = (sizeof(payload)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + 16 + sizeof(payload)), .src = ("\r\n"), .bytes = (2));
     TEST_ASSERT_TRUE(parse(msg, 16 + sizeof(payload) + 2));
     TEST_ASSERT_EQUAL_UINT(1234u, NatsV.msg.payload_len);
     TEST_ASSERT_EQUAL_MEMORY(payload, NatsV.msg.payload, sizeof(payload));

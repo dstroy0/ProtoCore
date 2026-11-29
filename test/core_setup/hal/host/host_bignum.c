@@ -33,7 +33,7 @@
 EMBED_BEGIN_DECLS
 
 // The Montgomery constants the accelerator's MODMULT takes, for the one modulus this backend runs
-// against. They are functions of group14_p alone, so one owned instance holds them for the process.
+// against. They are functions of group14_p alone. Thus one owned instance holds them for the process.
 typedef struct
 {
     protocore_bignum rr; ///< R^2 mod p, R = 2^2048
@@ -43,7 +43,7 @@ typedef struct
 static HostBignumCtx s_bn = {0};
 
 // The working set one modexp borrows. The base and the accumulator both carry the DH shared secret,
-// so they live in the pool the caller releases and wipes rather than on the stack.
+// so they live in the pool the caller releases and wipes and not on the stack.
 typedef struct
 {
     protocore_bignum b;   ///< the base, canonical
@@ -68,7 +68,7 @@ static void sub_p(uint32_t *a)
 }
 
 // m' = -p^-1 mod 2^32 by Newton, and R^2 mod p by 2048 conditional doublings from R mod p. p's top
-// bit is set, so R mod p is 2^2048 - p, which the wrap of a borrow subtraction from zero leaves.
+// bit is set. Thus R mod p is 2^2048 - p, which the wrap of a borrow subtraction from zero leaves.
 static void bn_init(void)
 {
     if (s_bn.ready)
@@ -123,7 +123,7 @@ void bn_expmod_group14(protocore_bignum *out, const protocore_bignum *base, cons
     }
     BnExpmodHost *w = (BnExpmodHost *)(ws.buf);
 
-    // The MODMULT takes canonical operands. p is above 2^2047 and the base is a 2048-bit value, so
+    // The MODMULT takes canonical operands. p is above 2^2047 and the base is a 2048-bit value. Thus
     // one conditional subtract canonicalizes any input this can be handed.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = w->b.d, .src = base->d, .bytes = sizeof(w->b.d));
     if (bn_cmp_raw(w->b.d, group14_p.d, PROTOCORE_BN_LIMBS) >= 0)

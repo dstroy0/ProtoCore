@@ -14,7 +14,8 @@
 // nibble order is swapped.
 
 #include "services/radio/sigfox/sigfox.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -38,7 +39,7 @@ void test_sigfox_published_uplink_example(void)
     TEST_ASSERT_EQUAL_STRING("AT$SF=496F54456173746572456767\r\n", out);
     // "AT$SF=" is 6, the hex is 2 per octet, and the command ends CR LF; the NUL is past the count.
     TEST_ASSERT_EQUAL_UINT16(6 + 24 + 2, n);
-    TEST_ASSERT_EQUAL_UINT16((uint16_t)strlen(out), n);
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_CHAR('\0', out[n]);
 }
 
@@ -66,7 +67,7 @@ void test_hex_is_uppercase_and_msb_nibble_first(void)
     TEST_ASSERT_EQUAL_STRING("AT$SF=00FF\r\n", out);
 }
 
-// Sigfox caps an uplink message at 12 octets, so 12 builds and 13 has no command at all.
+// Sigfox caps an uplink message at 12 octets. Thus 12 builds and 13 has no command at all.
 void test_payload_cap_is_twelve_octets(void)
 {
     static const uint8_t PAYLOAD[13] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13};
@@ -103,7 +104,7 @@ void test_build_fails_closed(void)
 }
 
 // The modem answers "OK" when it took the command and "ERROR" when it did not. Anything else is
-// not yet an answer, so the caller keeps reading.
+// not yet an answer. Thus the caller keeps reading.
 void test_response_classification(void)
 {
     protocore_sigfox_result sigfox_status = Sigfox.parse_response(sigfox_work, "OK\r\n", 4);
@@ -115,7 +116,7 @@ void test_response_classification(void)
     sigfox_status = Sigfox.parse_response(sigfox_work, "\r\nERROR: 5\r\n", 12);
     TEST_ASSERT_EQUAL_INT(SIGFOX_ERROR, sigfox_status);
 
-    // The command echo the modem sends back first is not an answer.
+    // The command echo that the modem sends back first does not count as an answer.
     sigfox_status = Sigfox.parse_response(sigfox_work, "AT$SF=DEADBEEF\r\n", 16);
     TEST_ASSERT_EQUAL_INT(SIGFOX_PENDING, sigfox_status);
     sigfox_status = Sigfox.parse_response(sigfox_work, "O", 1);

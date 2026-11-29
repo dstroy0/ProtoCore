@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """WebDAV interop: drive the device's WebDAV share (RFC 4918) with a real client (stdlib).
 
-Role: the *device is the server*; this peer is the WebDAV client. Uses only the Python standard
-library (http.client speaks arbitrary methods; xml.etree parses the 207 body), so the authoritative
-third party is CPython's own HTTP client + XML parser exercising the RFC 4918 method set:
+Role: the *device is the server*, and this peer is the WebDAV client. The peer uses only the Python standard library:
+http.client speaks each method, and xml.etree parses the 207 body. Thus the third party is the HTTP client and the XML
+parser of CPython, and they run the RFC 4918 method set:
 
   OPTIONS  -> 200 + `DAV:` compliance class + Allow lists the DAV methods
   PROPFIND -> 207 Multi-Status, well-formed XML, seeded resources present
@@ -14,8 +14,8 @@ third party is CPython's own HTTP client + XML parser exercising the RFC 4918 me
   MOVE     -> 201/204, source gone (404) and destination readable
   DELETE   -> 204/200 and the resource is gone (404)
 
-Everything it creates lives under a unique `/dav/_interop_<pid>/` prefix and is deleted at the end,
-so the share is left as it was found.
+Each item that it makes is under a unique `/dav/_interop_<pid>/` prefix, and the peer deletes it at the end. Thus the
+share is the same after the run as before it.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def run(args) -> bool:
     except Exception as exc:  # noqa: BLE001
         pr.check("OPTIONS completed", False, str(exc))
 
-    # PROPFIND Depth 1 on the seeded root: a 207 whose body is well-formed multistatus XML.
+    # PROPFIND Depth 1 on the seeded root: a 207 whose body is multistatus XML of the correct form.
     try:
         st, _h, body = dav("PROPFIND", base + "/", headers={"Depth": "1"})
         pr.check("PROPFIND -> 207 Multi-Status", st == 207, f"{st}")

@@ -165,7 +165,7 @@ static void ike_payload_iter_init(IkePayloadIter *it, IkePayloadType first_type,
     it->next_type = first_type;
 }
 
-// Payload Length counts the generic header, so a value under 4 or past the area is malformed.
+// Payload Length counts the generic header. Thus a value under 4 or past the area is malformed.
 static embed_bool ike_payload_next(IkePayloadIter *it, IkePayload *out)
 {
     out->type = IKE_PL_NONE;
@@ -896,7 +896,7 @@ void protocore_ike_cookie_compute(const uint8_t *work)
                                 IkeV.notify.spii, IkeV.out.buf, IkeV.out.cap);
 }
 
-// The VersionIDofSecret octet names which secret to recompute with, so it comes off the cookie itself.
+// The VersionIDofSecret octet names which secret to recompute with. Thus it comes off the cookie itself.
 void protocore_ike_cookie_verify(const uint8_t *work)
 {
     (void)work;
@@ -1174,7 +1174,7 @@ void protocore_ike_ts_count(const uint8_t *work)
     IkeV.u8 = (!body || IkeV.wire.len < 4) ? 0 : body[0];
 }
 
-// Selector Length bounds each selector; its address halves are equal, so the remainder after the
+// Selector Length bounds each selector; its address halves are equal. Thus the remainder after the
 // 8-octet head is even (sec 3.13.1).
 void protocore_ike_ts_get(const uint8_t *work)
 {
@@ -1195,7 +1195,7 @@ void protocore_ike_ts_get(const uint8_t *work)
         return;
     }
     size_t off = 4;
-    // Iteration `index` either rejects a malformed selector or returns the match, so the loop never
+    // Iteration `index` either rejects a malformed selector or returns the match. Thus the loop never
     // runs to completion.
     for (uint8_t i = 0; i < num; i++)
     {
@@ -1297,14 +1297,14 @@ static embed_bool ike_prf_plus(uint8_t *work, const uint8_t *key, size_t key_len
     {
         return EMBED_FALSE;
     }
-    // The counter is a single octet, so prf+ is not defined beyond 255 blocks (sec 2.13).
+    // The counter is a single octet. Thus prf+ is not defined beyond 255 blocks (sec 2.13).
     if (out_len > (size_t)255 * PROTOCORE_HMAC_SHA256_LEN)
     {
         return EMBED_FALSE;
     }
 
     uint8_t t[PROTOCORE_HMAC_SHA256_LEN];
-    size_t t_len = 0; // T0 is empty, so the first block omits it
+    size_t t_len = 0; // T0 is empty. Thus the first block omits it
     size_t produced = 0;
     uint8_t counter = 0;
     while (produced < out_len)
@@ -1403,7 +1403,7 @@ static embed_bool ike_derive_keys(uint8_t *work, const uint8_t *dh_secret, size_
     {
         return EMBED_FALSE;
     }
-    // The Ni | Nr prefix of S is also the SKEYSEED key, so one buffer serves both.
+    // The Ni | Nr prefix of S is also the SKEYSEED key. Thus one buffer serves both.
     uint8_t s[2 * PROTOCORE_IKE_NONCE_MAX + 2 * PROTOCORE_IKE_SPI_LEN];
     size_t s_len = build_ni_nr_spi(s, ni, ni_len, nr, nr_len, spi_i, spi_r);
     if (s_len == 0)
@@ -1643,7 +1643,7 @@ void protocore_ike_sk_aead_open(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // One scalar multiplication, out of a borrow taken and released per call. The entries below take
-// only their operands, so the bytes the curve runs in are this file's.
+// only their operands. Thus the bytes the curve runs in are this file's.
 static embed_bool ike_x25519(embed_bool base, const uint8_t *scalar, const uint8_t *point, uint8_t *out)
 {
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
@@ -1751,7 +1751,7 @@ static embed_bool ike_auth_psk(uint8_t *work, const uint8_t *psk, size_t psk_len
     static const char pad[] = PROTOCORE_IKE_PSK_PAD; // 17 characters, the NUL is not sent
     HmacSha256.mac(work, psk, psk_len, (const uint8_t *)pad, sizeof(pad) - 1, keypad);
 
-    // Streamed, so RealMessage is never copied again.
+    // Streamed. Thus RealMessage is never copied again.
     HmacSha256.init(work, keypad, sizeof(keypad));
     HmacSha256.update(work, real_msg, real_len);
     HmacSha256.update(work, peer_nonce, nonce_len);
@@ -1991,7 +1991,7 @@ void protocore_ike_sa_init_parse(const uint8_t *work)
 // SK-protected message assembly (RFC 7296 sec 3.14, RFC 5282)
 // ---------------------------------------------------------------------------
 
-// HDR | SK{ IV | AEAD(inner | Pad Length) | ICV }. The plaintext pads to nothing, so the trailer is
+// HDR | SK{ IV | AEAD(inner | Pad Length) | ICV }. The plaintext pads to nothing. Thus the trailer is
 // the single Pad Length octet 0x00 (sec 3.14). The associated data is the header through the
 // Encrypted payload's own header (RFC 5282 sec 5.1).
 static size_t ike_sk_message_build(uint8_t *buf, size_t cap, const uint8_t *init_spi, const uint8_t *resp_spi,
@@ -2042,7 +2042,7 @@ static size_t ike_sk_message_build(uint8_t *buf, size_t cap, const uint8_t *init
     return total;
 }
 
-// In IKE_AUTH the initiator sends the request and the responder the response, so the flag is exactly
+// In IKE_AUTH the initiator sends the request and the responder the response. Thus the flag is exactly
 // I for a request and R for a response.
 static size_t ike_auth_msg_build(uint8_t *buf, size_t cap, const uint8_t *init_spi, const uint8_t *resp_spi,
                                  uint32_t msg_id, embed_bool is_response, IkePayloadType first_inner_type,
@@ -2124,7 +2124,7 @@ void protocore_ike_auth_msg_open(const uint8_t *work)
 // The IKE SA's key material (RFC 7296 sec 2.14)
 // ---------------------------------------------------------------------------
 
-// Both peers feed the schedule the same SPIs and nonces, so both derive the same SK_* keys.
+// Both peers feed the schedule the same SPIs and nonces. Thus both derive the same SK_* keys.
 static embed_bool ike_sa_keys_from_init(IkeSa *sa, const uint8_t *our_dh_priv, size_t our_dh_priv_len,
                                         const uint8_t *peer_ke, size_t peer_ke_len, const uint8_t *ni, size_t ni_len,
                                         const uint8_t *nr, size_t nr_len)
@@ -2384,7 +2384,7 @@ void protocore_ike_initiator_on_auth_psk(const uint8_t *work)
         return;
     }
 
-    // An open decrypts in place, so the received message is copied first. SK_er carries
+    // An open decrypts in place. Thus the received message is copied first. SK_er carries
     // responder to initiator traffic (sec 2.14).
     uint8_t buf[PROTOCORE_IKE_MSG_MAX];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = resp, .bytes = resp_len);
@@ -2628,7 +2628,7 @@ void protocore_ike_informational_open(const uint8_t *work)
     IkeV.ok = ike_auth_msg_open(IkeV.sk.msg, IkeV.sk.msg_len, key, key + PROTOCORE_IKE_AEAD_KEY_LEN, &IkeV.opened);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 IkeVars IkeV;
 

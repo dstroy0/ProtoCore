@@ -1,7 +1,7 @@
 // EthernetW5500 - run the server over a W5500 SPI Ethernet module (ESP32-S3).
 //
 // The RMII path (example Ethernet) needs an ESP32 with an on-chip Ethernet MAC. The S3 has
-// no RMII MAC, so a wired link there uses an SPI Ethernet controller - the WIZnet W5500 - over
+// no RMII MAC. Thus a wired link there uses an SPI Ethernet controller - the WIZnet W5500 - over
 // the HSPI bus. With PROTOCORE_ETH_W5500=1, Physical.eth->init() calls the arduino-esp32 3.x ETH SPI
 // API (ETH.begin(ETH_PHY_W5500, ...)); once the link has a DHCP IP the server accepts on it with
 // no other change (the egress reporting classifies the wired route as protocore_if_kind::PROTOCORE_IF_ETH).
@@ -10,9 +10,13 @@
 // with the arduino-cli / IDF-5.x core.
 //
 // Wiring (ESP32-S3-DevKitC, HSPI) - the PROTOCORE_ETH_W5500_* build flags in build_opt.h:
+//
+// ```
 //   CS = GPIO7  RST = GPIO6  INT = GPIO5  SCLK = GPIO12  MOSI = GPIO11  MISO = GPIO13  (VCC 3V3, GND)
+// ```
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 
@@ -28,8 +32,7 @@ void handle_status(uint8_t slot_id, HttpReq *)
 {
     request_count++;
     char body[128];
-    snprintf(body, sizeof(body), "{\"link\":\"w5500\",\"count\":%lu,\"uptime_ms\":%lu,\"free_heap\":%u}", request_count,
-             millis(), ESP.getFreeHeap());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"link\":\"w5500\",\"count\":") - 1u), "{\"link\":\"w5500\",\"count\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"uptime_ms\":") - 1u), ",\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(request_count)), MMGR_VU64((uint64_t)(millis())), MMGR_VU64((uint64_t)(ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 

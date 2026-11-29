@@ -1,6 +1,6 @@
 # Banned in `src/`
 
-Numbers are stable and cited from source comments; #16 is folded into #12 and keeps its number.
+The numbers do not change, and source comments cite them. Rule #12 includes #16, and #16 holds its number.
 
 | #   | Banned                                                                                                                                                                             |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

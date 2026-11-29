@@ -4,7 +4,7 @@
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h"
 #include "crypto/hash/sha256/sha256.h"
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
 #include "network_drivers/presentation/security/dtls/dtls_record/dtls_record.h"
@@ -14,7 +14,9 @@
 #include "services/iot/coap/coap/coap.h"
 #include "services/iot/coap/coaps_server/coaps_server.h"
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -40,7 +42,7 @@ static void h_temp(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
     resp->code = (uint8_t)COAP_RSP_CONTENT;
-    memcpy(resp->payload, "hi", 2);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = ("hi"), .bytes = (2));
     resp->payload_len = 2;
     resp->content_format = COAP_CF_TEXT;
 }
@@ -67,12 +69,12 @@ typedef struct
     char ip[16];
     uint16_t port;
 } OutDg;
-// Three seams, one per arm, so every case below reads the same either way: reset the outbound
+// Three seams, one per arm. Thus every case below reads the same either way: reset the outbound
 // capture, take what the server sent to a peer, put one datagram in, and turn the loop once.
 
 #if PROTOCORE_HAS_NET_STACK
 
-// The server binds a UdpListener, so a datagram goes in through the host UDP driver - which calls
+// The server binds a UdpListener. Thus a datagram goes in through the host UDP driver - which calls
 // the recv callback the core armed - and a reply is read out of that driver's send capture. Both
 // halves are the path the target runs.
 static void out_reset()
@@ -83,17 +85,19 @@ static void out_reset()
 // The datagram the server sent to ip:port, oldest first, taken out of the capture.
 static embed_bool take_out_for(const char *ip, uint16_t port, OutDg *dst)
 {
+    // The count runs the stack and the peer, and the peer takes each datagram that the server sent.
+    (void)protocore_net_host_udp_count();
     protocore_net_ip want;
-    memset(&want, 0, sizeof want);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&want), .val = (uint8_t)(0), .bytes = (sizeof want));
     protocore_net_ip_parse(ip, &want);
     for (size_t i = 0; i < protocore_net_host_dgram_n; i++)
     {
         const protocore_net_host_dgram *d = &protocore_net_host_dgrams[i];
-        if (d->dst_port != port || memcmp(d->addr, want.bytes, sizeof d->addr) != 0)
+        if (d->dst_port != port || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d->addr), .other = (want.bytes), .bytes = (sizeof d->addr))) != 0)
         {
             continue;
         }
-        memcpy(dst->buf, d->data, d->len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (dst->buf), .src = (d->data), .bytes = (d->len));
         dst->len = d->len;
         dst->port = port;
         size_t k = 0;
@@ -133,7 +137,7 @@ static void pump(void)
 
 #else
 
-// There is no receive path, so a datagram goes in through ingest and a reply comes back through the
+// There is no receive path. Thus a datagram goes in through ingest and a reply comes back through the
 // sink this suite installs. The sink is where ingest's own refusals become observable.
 static OutDg g_out[16];
 static int g_out_n = 0;
@@ -148,7 +152,7 @@ static void out_sink(void *, const uint8_t *dg, size_t len, const char *ip, uint
         return;
     }
     OutDg *o = &g_out[g_out_n++];
-    memcpy(o->buf, dg, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (o->buf), .src = (dg), .bytes = (len));
     o->len = len;
     size_t k = 0;
     while (ip[k] && k < sizeof o->ip - 1)
@@ -164,7 +168,7 @@ static embed_bool take_out_for(const char *ip, uint16_t port, OutDg *dst)
 {
     for (int i = 0; i < g_out_n; i++)
     {
-        if (g_out[i].port == port && strcmp(g_out[i].ip, ip) == 0)
+        if (g_out[i].port == port && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_out[i].ip), .other = (ip), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             *dst = g_out[i];
             for (int j = i; j + 1 < g_out_n; j++)
@@ -213,11 +217,11 @@ void setUp()
     out_reset();
 
     Ed25519.pubkey(tw, SERVER_ED_SEED, g_server_cert);
-    memset(&CoapsServerV.identity, 0, sizeof CoapsServerV.identity);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 32;
-    memcpy(CoapsServerV.identity.ed25519_seed, SERVER_ED_SEED, 32);
-    memcpy(CoapsServerV.identity.cookie_key, SERVER_COOKIE_KEY, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (SERVER_ED_SEED), .bytes = (32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.cookie_key), .src = (SERVER_COOKIE_KEY), .bytes = (32));
     CoapsServerV.identity.rng = test_rng;
     CoapsServerV.bind.port = PROTOCORE_COAPS_PORT;
     CoapsServer.begin(protocore_coaps_server_span());
@@ -252,7 +256,7 @@ static void b16(Buf *b, uint16_t v)
 }
 static void bmem(Buf *b, const uint8_t *m, size_t k)
 {
-    memcpy(b->p + b->n, m, k);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b->p + b->n), .src = (m), .bytes = (k));
     b->n += k;
 }
 
@@ -335,7 +339,7 @@ static embed_bool sh_keyshare(const uint8_t *sh, size_t len, uint8_t pub[32])
         o += 4;
         if (et == 0x0033 && el >= 4 + 32)
         {
-            memcpy(pub, sh + o + 4, 32);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (pub), .src = (sh + o + 4), .bytes = (32));
             return EMBED_TRUE;
         }
         o += el;
@@ -355,7 +359,7 @@ static size_t frag_to_tls(const uint8_t *payload, size_t plen, uint8_t *tls_out)
     tls_out[1] = (uint8_t)(hh.length >> 16);
     tls_out[2] = (uint8_t)(hh.length >> 8);
     tls_out[3] = (uint8_t)hh.length;
-    memcpy(tls_out + 4, hh.fragment, hh.length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (tls_out + 4), .src = (hh.fragment), .bytes = (hh.length));
     return 4 + hh.length;
 }
 
@@ -397,7 +401,7 @@ static size_t sh_conn_id(const uint8_t *sh, size_t len, uint8_t *cid_out)
             {
                 return 0;
             }
-            memcpy(cid_out, sh + o + 1, cl);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cid_out), .src = (sh + o + 1), .bytes = (cl));
             return cl;
         }
         o += el;
@@ -456,7 +460,7 @@ static void client_handshake(const char *ip, uint16_t port, DtlsRecordKeys *cli_
     }
     if (scid_out && scid_len_out)
     {
-        memcpy(scid_out, scid, scid_len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (scid_out), .src = (scid), .bytes = (scid_len));
         *scid_len_out = scid_len;
     }
 
@@ -720,37 +724,37 @@ static void test_begin_rejects_invalid_cfg(void)
 {
     CoapsServerV.bind.port = PROTOCORE_COAPS_PORT;
 
-    memset(&CoapsServerV.identity, 0, sizeof CoapsServerV.identity);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
-    memset(&CoapsServerV.identity, 0, sizeof CoapsServerV.identity);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 32;
     CoapsServerV.identity.rng = NULL;
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
-    memset(&CoapsServerV.identity, 0, sizeof CoapsServerV.identity);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.rng = test_rng;
     CoapsServerV.identity.cert_der = NULL;
     CoapsServerV.identity.cert_len = 32;
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
-    memset(&CoapsServerV.identity, 0, sizeof CoapsServerV.identity);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.rng = test_rng;
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 0;
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
-    memset(&CoapsServerV.identity, 0, sizeof CoapsServerV.identity);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 32;
     CoapsServerV.identity.rng = test_rng;
-    memcpy(CoapsServerV.identity.ed25519_seed, SERVER_ED_SEED, 32);
-    memcpy(CoapsServerV.identity.cookie_key, SERVER_COOKIE_KEY, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (SERVER_ED_SEED), .bytes = (32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.cookie_key), .src = (SERVER_COOKIE_KEY), .bytes = (32));
     CoapsServerV.bind.port = 0;
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_TRUE(CoapsServerV.ok);
@@ -772,7 +776,7 @@ static void test_poll_when_stopped(void)
 //
 // Only the zero-length half. The over-long half cannot arise on this arm: the stack stages a
 // datagram into PROTOCORE_UDP_RX_BUF_SIZE (1472) bytes, which is already under the server's own
-// PROTOCORE_COAPS_MAX_DATAGRAM (1500), so nothing over-long ever reaches ring_push. That refusal is
+// PROTOCORE_COAPS_MAX_DATAGRAM (1500). Thus nothing over-long ever reaches ring_push. That refusal is
 // covered on the arm where the caller states the length, in native_coaps_server_nostack.
 static void test_a_zero_length_datagram_is_dropped(void)
 {
@@ -795,7 +799,7 @@ static void test_ingest_rejects_bad_len(void)
     uint8_t d[8] = {0};
     TEST_ASSERT_FALSE(ingest_dgram(d, 0, "10.0.0.5", 1));
     static uint8_t big[2000];
-    memset(big, 0, sizeof big);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0), .bytes = (sizeof big));
     TEST_ASSERT_FALSE(ingest_dgram(big, sizeof big, "10.0.0.5", 1));
 }
 
@@ -814,8 +818,8 @@ static void test_ingest_ring_full(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_COAPS_INGEST_RING - 1, pushed);
 }
 
-// The two ends of the address ring_push copies: no address at all is refused rather than copied,
-// and one longer than the entry holds is taken truncated rather than refused.
+// The two ends of the address ring_push copies: no address at all is refused and not copied,
+// and one longer than the entry holds is taken truncated and not refused.
 static void test_ingest_addr_copy_edges(void)
 {
     uint8_t d[8] = {0x16, 0, 0, 0, 0, 0, 0, 0};
@@ -907,7 +911,7 @@ static void test_unknown_cid_dropped(void)
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 
     uint8_t unknown[PROTOCORE_DTLS_CID_MAX];
-    memcpy(unknown, scid, scid_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (unknown), .src = (scid), .bytes = (scid_len));
     unknown[0] = (uint8_t)(unknown[0] ^ 0xFF);
     uint8_t rec[128];
     size_t n = client_get_temp(&w, 0, rec, sizeof(rec), unknown, scid_len);
@@ -927,13 +931,15 @@ static void test_unknown_cid_dropped(void)
 // sees nothing, which is what a lost datagram looks like to it.
 static void test_a_refused_send_keeps_the_slot(void)
 {
-    mock_udp_send_fail_after(0);
+    // The link is down, and the stack refuses the send.
+    host_peer_link_set(EMBED_FALSE);
     ingest_real_client_hello("10.0.0.5", 40001);
     pump();
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
     OutDg dg;
     TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
+    host_peer_link_set(EMBED_TRUE);
 }
 #endif
 

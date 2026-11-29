@@ -96,8 +96,8 @@ embed_bool protocore_dnp3_parse_frame(const uint8_t *buf, size_t len, Dnp3Frame 
     }
     size_t user_len = (size_t)length - DNP3_LEN_OVERHEAD;
     if (user_len > DNP3_MAX_USER_DATA)
-    // forced length into [DNP3_LEN_OVERHEAD, 255] (length is a uint8_t, so
-    // 255 is a hard ceiling, not just an untested one), so this unsigned
+    // forced length into [DNP3_LEN_OVERHEAD, 255] (length is a uint8_t. Thus
+    // 255 is a hard ceiling, not just an untested one). Thus this unsigned
     // subtraction cannot underflow and user_len = length-DNP3_LEN_OVERHEAD is
     // confined to [0, 250] = [0, DNP3_MAX_USER_DATA]; the true arm has no
     // reachable value of length to take it with
@@ -324,7 +324,7 @@ size_t protocore_dnp3_build_object_header_range(uint8_t *buf, size_t cap, uint8_
     }
     uint8_t range_code = 0;
     size_t range_len = 0;
-    if (stop <= 0xFFu) // stop is the larger index, so it decides the width
+    if (stop <= 0xFFu) // stop is the larger index. Thus it decides the width
     {
         range_code = DNP3_RANGE_START_STOP_1;
         range_len = 2;

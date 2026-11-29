@@ -8,9 +8,9 @@
  * Two (or more) edge nodes form a sibling cache: on a cold local miss a node asks its configured peers
  * over a plaintext ProtoConn::PROTO_MESH link before hitting the origin, and pulls a fresh copy from
  * whichever peer already has it - so the origin is fetched once per fleet, not once per node. The pull
- * carries the object's freshness/age, so a sibling-fresh object is served for its remaining lifetime with
+ * carries the object's freshness/age. Thus a sibling-fresh object is served for its remaining lifetime with
  * zero origin contact. A serving node answers only from its LOCAL cache (one hop - it never re-queries its
- * own origin or peers, so the fleet cannot loop). Pull only: no push, no invalidation.
+ * own origin or peers. Thus the fleet cannot loop). Pull only: no push, no invalidation.
  *
  * This is the edge-cache example (79) plus three calls: listen(MESH_PORT, PROTO_MESH) opens the
  * sibling port, EdgeProxy.mesh_serve answers peers from the local cache, and EdgeProxy.add_peer
@@ -18,7 +18,7 @@
  * PEER_IP. Warm node A (request GET /cdn/<path> from A), then request the same URL from node B: B reports
  * X-Cache: MESH and the origin never sees B.
  *
- * NOTE (PlatformIO): the cache is compiled into the *library*, so the flags must reach the whole build:
+ * NOTE (PlatformIO): the cache is compiled into the *library*. Thus the flags must reach the whole build:
  * build_flags = -DPROTOCORE_ENABLE_EDGE_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1
  * -DPROTOCORE_ENABLE_EDGE_MESH=1. In the Arduino IDE they are set for you in build_opt.h.
  *
@@ -33,6 +33,7 @@
 #define PROTOCORE_ENABLE_EDGE_MESH 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h"
 
@@ -55,11 +56,7 @@ static void handle_stats(uint8_t slot, HttpReq *req)
     EdgeCacheStats st;
     EdgeProxy.stats(protocore_edge_cache_proxy_span(), &st);
     char body[320];
-    snprintf(body, sizeof(body),
-             "{\"hits\":%u,\"misses\":%u,\"mesh_hits\":%u,\"mesh_misses\":%u,\"revalidations\":%u,\"stores\":%u,"
-             "\"evictions\":%u,\"purges\":%u}",
-             (unsigned)st.hits, (unsigned)st.misses, (unsigned)st.mesh_hits, (unsigned)st.mesh_misses,
-             (unsigned)st.revalidations_304, (unsigned)st.stores, (unsigned)st.evictions, (unsigned)st.purges);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"hits\":") - 1u), "{\"hits\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"misses\":") - 1u), ",\"misses\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"mesh_hits\":") - 1u), ",\"mesh_hits\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"mesh_misses\":") - 1u), ",\"mesh_misses\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"revalidations\":") - 1u), ",\"revalidations\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stores\":") - 1u), ",\"stores\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"evictions\":") - 1u), ",\"evictions\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"purges\":") - 1u), ",\"purges\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)st.hits)), MMGR_VU64((uint64_t)((unsigned)st.misses)), MMGR_VU64((uint64_t)((unsigned)st.mesh_hits)), MMGR_VU64((uint64_t)((unsigned)st.mesh_misses)), MMGR_VU64((uint64_t)((unsigned)st.revalidations_304)), MMGR_VU64((uint64_t)((unsigned)st.stores)), MMGR_VU64((uint64_t)((unsigned)st.evictions)), MMGR_VU64((uint64_t)((unsigned)st.purges))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 8u); }());
     send_text(slot, 200, "application/json", body);
 }
 
@@ -69,7 +66,7 @@ static void handle_purge(uint8_t slot, HttpReq *req)
     (void)req;
     uint32_t n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/cdn/");
     char body[48];
-    snprintf(body, sizeof(body), "{\"purged\":%u}", (unsigned)n);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"purged\":") - 1u), "{\"purged\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot, 200, "application/json", body);
 }
 

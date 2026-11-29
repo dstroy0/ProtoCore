@@ -3,10 +3,10 @@
 //
 // Host tests for schema-driven config export / restore (server/storage/config_io/config_io.h).
 //
-// The blob format is this module's own, not a standard's, so every expectation here is category 3:
+// The blob format is this module's own, not a standard's. Thus every expectation here is category 3:
 // a property the pair must hold whatever the implementation. The load-bearing one is
 // test_export_import_round_trip - the whole point of the blob is to carry a device's settings to
-// another device and back, so export followed by import into a wiped store must reproduce every
+// another device and back. Thus export followed by import into a wiped store must reproduce every
 // field's value exactly. A formatter and a parser that disagree lose settings silently on restore.
 //
 // The key and value length limits come from the store this writes into: config_store.h states
@@ -14,7 +14,9 @@
 
 #include "server/storage/config_io/config_io.h"
 #include "server/storage/config_store/config_store.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -49,7 +51,7 @@ static const char *get_str(const char *key)
 }
 
 // One field per line, "key=value" with a trailing newline on every line including the last, in
-// schema order. The return is the character count, so it agrees with the text's own length.
+// schema order. The return is the character count. Thus it agrees with the text's own length.
 void test_export_writes_one_key_value_line_per_field(void)
 {
     ConfigStoreV.set_str_args.key = "ssid";
@@ -71,11 +73,11 @@ void test_export_writes_one_key_value_line_per_field(void)
     ConfigIo.export_lines(config_io_work);
     int n = ConfigIoV.n;
     TEST_ASSERT_EQUAL_STRING("ssid=myssid\nport=8080\nname=node1\n", buf);
-    TEST_ASSERT_EQUAL_INT((int)strlen(buf), n);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 }
 
 // A field the store has never been given is exported at its type's zero: the empty string, and the
-// decimal 0. The line is still emitted, so the blob always carries the whole schema.
+// decimal 0. The line is still emitted. Thus the blob always carries the whole schema.
 void test_export_carries_every_field_even_when_unset(void)
 {
     char buf[256];
@@ -87,11 +89,11 @@ void test_export_carries_every_field_even_when_unset(void)
     ConfigIo.export_lines(config_io_work);
     int n = ConfigIoV.n;
     TEST_ASSERT_EQUAL_STRING("ssid=\nport=0\nname=\n", buf);
-    TEST_ASSERT_EQUAL_INT((int)strlen(buf), n);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 }
 
 // Export then wipe then import must restore every field to the value it had. This is what the blob
-// exists for, so it is asserted on both types and on values that are awkward to parse: the
+// exists for. Thus it is asserted on both types and on values that are awkward to parse: the
 // 32-bit maximum, and a string holding the '=' the format splits on.
 void test_export_import_round_trip(void)
 {
@@ -126,7 +128,7 @@ void test_export_import_round_trip(void)
     ConfigIoV.import_args.fields = SCHEMA;
     ConfigIoV.import_args.n = N;
     ConfigIoV.import_args.text = blob;
-    ConfigIoV.import_args.len = strlen(blob);
+    ConfigIoV.import_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (blob), .cap = MMGR_CARCER_MAX);
     ConfigIo.import_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(3, ConfigIoV.n);
     TEST_ASSERT_EQUAL_STRING("abc", get_str("ssid"));
@@ -137,7 +139,7 @@ void test_export_import_round_trip(void)
     TEST_ASSERT_EQUAL_STRING("a=b", get_str("name"));
 }
 
-// Importing a blob the store already holds changes nothing, so a restore is safe to repeat and the
+// Importing a blob the store already holds changes nothing. Thus a restore is safe to repeat and the
 // second export is byte-identical to the first.
 void test_import_is_idempotent(void)
 {
@@ -164,14 +166,14 @@ void test_import_is_idempotent(void)
     ConfigIoV.import_args.fields = SCHEMA;
     ConfigIoV.import_args.n = N;
     ConfigIoV.import_args.text = first;
-    ConfigIoV.import_args.len = strlen(first);
+    ConfigIoV.import_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (first), .cap = MMGR_CARCER_MAX);
     ConfigIo.import_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(3, ConfigIoV.n);
     ConfigIoV.import_args.ns = "t";
     ConfigIoV.import_args.fields = SCHEMA;
     ConfigIoV.import_args.n = N;
     ConfigIoV.import_args.text = first;
-    ConfigIoV.import_args.len = strlen(first);
+    ConfigIoV.import_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (first), .cap = MMGR_CARCER_MAX);
     ConfigIo.import_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(3, ConfigIoV.n);
 
@@ -186,7 +188,7 @@ void test_import_is_idempotent(void)
     TEST_ASSERT_EQUAL_STRING(first, second);
 }
 
-// The schema is the whitelist: a line whose key is not in it is skipped rather than written, so a
+// The schema is the whitelist: a line whose key is not in it is skipped and not written. Thus a
 // blob from another device cannot introduce keys this build does not declare. The count reports
 // only the fields actually written.
 void test_import_writes_only_keys_the_schema_declares(void)
@@ -196,7 +198,7 @@ void test_import_writes_only_keys_the_schema_declares(void)
     ConfigIoV.import_args.fields = SCHEMA;
     ConfigIoV.import_args.n = N;
     ConfigIoV.import_args.text = text;
-    ConfigIoV.import_args.len = strlen(text);
+    ConfigIoV.import_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     ConfigIo.import_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(2, ConfigIoV.n);
     ConfigStoreV.get_u32_args.key = "port";
@@ -210,7 +212,7 @@ void test_import_writes_only_keys_the_schema_declares(void)
     TEST_ASSERT_EQUAL_UINT32(7u, ConfigStoreV.ms);
 }
 
-// A schema entry with no key is skipped rather than dereferenced, so the entries after it are still
+// A schema entry with no key is skipped and not dereferenced. Thus the entries after it are still
 // reachable.
 void test_import_steps_over_a_keyless_schema_entry(void)
 {
@@ -223,7 +225,7 @@ void test_import_steps_over_a_keyless_schema_entry(void)
     ConfigIoV.import_args.fields = gapped;
     ConfigIoV.import_args.n = 2;
     ConfigIoV.import_args.text = text;
-    ConfigIoV.import_args.len = strlen(text);
+    ConfigIoV.import_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     ConfigIo.import_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(1, ConfigIoV.n);
     ConfigStoreV.get_u32_args.key = "zz";
@@ -232,7 +234,7 @@ void test_import_steps_over_a_keyless_schema_entry(void)
     TEST_ASSERT_EQUAL_UINT32(7u, ConfigStoreV.ms);
 }
 
-// A field typed as neither a string nor a u32 has no setter to reach, so it is rejected rather than
+// A field typed as neither a string nor a u32 has no setter to reach. Thus it is rejected and not
 // guessed at.
 void test_import_rejects_a_field_of_an_unknown_type(void)
 {
@@ -244,12 +246,12 @@ void test_import_rejects_a_field_of_an_unknown_type(void)
     ConfigIoV.import_args.fields = bad;
     ConfigIoV.import_args.n = 1;
     ConfigIoV.import_args.text = text;
-    ConfigIoV.import_args.len = strlen(text);
+    ConfigIoV.import_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     ConfigIo.import_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(0, ConfigIoV.n);
 }
 
-// A line with no '=' carries no value, so it is skipped and the lines around it are still read. The
+// A line with no '=' carries no value. Thus it is skipped and the lines around it are still read. The
 // last line needs no trailing newline: the end of the text ends it.
 void test_import_skips_a_line_with_no_separator(void)
 {
@@ -258,7 +260,7 @@ void test_import_skips_a_line_with_no_separator(void)
     ConfigIoV.import_args.fields = SCHEMA;
     ConfigIoV.import_args.n = N;
     ConfigIoV.import_args.text = text;
-    ConfigIoV.import_args.len = strlen(text);
+    ConfigIoV.import_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     ConfigIo.import_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(1, ConfigIoV.n);
     ConfigStoreV.get_u32_args.key = "port";
@@ -267,7 +269,7 @@ void test_import_skips_a_line_with_no_separator(void)
     TEST_ASSERT_EQUAL_UINT32(42u, ConfigStoreV.ms);
 }
 
-// The line splits on the FIRST '=', so everything after it is the value, separators and all.
+// The line splits on the FIRST '='. Thus everything after it is the value, separators and all.
 void test_import_splits_on_the_first_separator(void)
 {
     const char *text = "name=a=b=c\n";
@@ -275,29 +277,29 @@ void test_import_splits_on_the_first_separator(void)
     ConfigIoV.import_args.fields = SCHEMA;
     ConfigIoV.import_args.n = N;
     ConfigIoV.import_args.text = text;
-    ConfigIoV.import_args.len = strlen(text);
+    ConfigIoV.import_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     ConfigIo.import_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(1, ConfigIoV.n);
     TEST_ASSERT_EQUAL_STRING("a=b=c", get_str("name"));
 }
 
-// The store's key limit is 15 characters plus the null, so a 16-character key cannot be stored and
-// the line is dropped rather than truncated into a different key. An empty key is no key at all,
-// and an over-long value is dropped rather than clipped.
+// The store's key limit is 15 characters plus the null. Thus a 16-character key cannot be stored and
+// the line is dropped and not truncated into a different key. An empty key is no key at all,
+// and an over-long value is dropped and not clipped.
 void test_import_drops_a_line_past_the_store_limits(void)
 {
     char text[512];
     size_t pos = 0;
 
     const char *empty_key = "=novalue\n";
-    memcpy(text + pos, empty_key, strlen(empty_key));
-    pos += strlen(empty_key);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text + pos), .src = (empty_key), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (empty_key), .cap = MMGR_CARCER_MAX)));
+    pos += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (empty_key), .cap = MMGR_CARCER_MAX);
 
     const char *long_key = "0123456789abcdef=5\n"; // 16 characters before the '='
-    memcpy(text + pos, long_key, strlen(long_key));
-    pos += strlen(long_key);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text + pos), .src = (long_key), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (long_key), .cap = MMGR_CARCER_MAX)));
+    pos += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (long_key), .cap = MMGR_CARCER_MAX);
 
-    memcpy(text + pos, "ssid=", 5);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text + pos), .src = ("ssid="), .bytes = (5));
     pos += 5;
     for (size_t i = 0; i < 128; i++) // 128 characters, one past the 127 a value may carry
     {
@@ -316,7 +318,7 @@ void test_import_drops_a_line_past_the_store_limits(void)
     TEST_ASSERT_EQUAL_STRING("", get_str("ssid"));
 }
 
-// A buffer too small for the whole schema reports 0 and leaves an empty string rather than a blob
+// A buffer too small for the whole schema reports 0 and leaves an empty string and not a blob
 // carrying some fields: a partial export restored elsewhere would silently drop the rest.
 void test_export_fails_closed_on_a_short_buffer(void)
 {
@@ -334,7 +336,7 @@ void test_export_fails_closed_on_a_short_buffer(void)
     TEST_ASSERT_EQUAL_INT(0, ConfigIoV.n);
     TEST_ASSERT_EQUAL_STRING("", buf);
 
-    // One byte short of the whole blob is still a refusal, not a truncation.
+    // One byte short of the whole blob is still a refusal, and the export writes no partial blob.
     char whole[64];
     ConfigIoV.export_args.ns = "t";
     ConfigIoV.export_args.fields = SCHEMA;

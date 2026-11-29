@@ -15,7 +15,7 @@
  *
  *   NOTE: curl on *Windows* routes Digest through SSPI/SChannel, which rejects
  *   this SHA-256 / qop="auth" challenge with SEC_E_QOP_NOT_SUPPORTED and never
- *   sends credentials - a Windows-curl limitation, not a server issue. The
+ *   sends credentials. That is a limit of curl on Windows, and the server has no fault. The
  *   challenge is standard RFC 7616 and works with a browser, wget, or
  *   Linux/macOS curl.
  */

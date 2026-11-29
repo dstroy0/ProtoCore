@@ -22,14 +22,13 @@ EMBED_BEGIN_DECLS
  * Pure, zero heap, no stdlib, host-testable. The BLE stack (NimBLE / Bluedroid) owns the radio; this owns
  * the ATT bytes and the northbound JSON.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
 // PROTOCORE_BLE_GATT_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief ATT opcodes (subset). */
 #define ATT_OP_ERROR_RSP 0x01        ///< [op][req-op][handle:2][error]
@@ -65,7 +64,7 @@ typedef struct
     uint8_t props; ///< GATT_PROP_* bits.
 } GattChar;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*att_read_req)(const uint8_t *, uint16_t, uint8_t *, size_t);
@@ -81,7 +80,7 @@ PROTOCORE_NS_LAYOUT(BleGattNs, att_read_req, att_read_rsp, att_write_req, att_no
 
 /**
  * @brief Build a Read Request: [0x0A][handle:2 LE]. 3, or 0 on overflow.
- * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param handle Handle
  * @param out Out
  * @param cap Cap
@@ -90,7 +89,7 @@ PROTOCORE_NS_LAYOUT(BleGattNs, att_read_req, att_read_rsp, att_write_req, att_no
 size_t protocore_ble_gatt_att_read_req(const uint8_t *work, uint16_t handle, uint8_t *out, size_t cap);
 /**
  * @brief Build a Read Response: [0x0B][value...]. 1+vlen, or 0 on overflow.
- * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param val Val
  * @param vlen Vlen
  * @param out Out
@@ -100,7 +99,7 @@ size_t protocore_ble_gatt_att_read_req(const uint8_t *work, uint16_t handle, uin
 size_t protocore_ble_gatt_att_read_rsp(const uint8_t *work, const uint8_t *val, size_t vlen, uint8_t *out, size_t cap);
 /**
  * @brief Build a Write Request: [0x12][handle:2 LE][value...]. 3+vlen, or 0 .
- * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param handle Handle
  * @param val Val
  * @param vlen Vlen
@@ -112,7 +111,7 @@ size_t protocore_ble_gatt_att_write_req(const uint8_t *work, uint16_t handle, co
                                         uint8_t *out, size_t cap);
 /**
  * @brief Build a Handle Value Notification: [0x1B][handle:2 LE][value...]. .
- * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param handle Handle
  * @param val Val
  * @param vlen Vlen
@@ -124,7 +123,7 @@ size_t protocore_ble_gatt_att_notify(const uint8_t *work, uint16_t handle, const
                                      uint8_t *out, size_t cap);
 /**
  * @brief Build an Error Response: [0x01][req-op][handle:2 LE][error]. 5, or .
- * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req_op Req op
  * @param handle Handle
  * @param error Error
@@ -136,7 +135,7 @@ size_t protocore_ble_gatt_att_error_rsp(const uint8_t *work, uint8_t req_op, uin
                                         uint8_t *out, size_t cap);
 /**
  * @brief Parse an ATT PDU into out. true if len >= 1 and the fixed fields fit.
- * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param pdu Pdu
  * @param len Len
  * @param out Out
@@ -145,7 +144,7 @@ size_t protocore_ble_gatt_att_error_rsp(const uint8_t *work, uint8_t req_op, uin
 embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu, size_t len, AttPdu *out);
 /**
  * @brief Serialize a characteristic table as .
- * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param chars Chars
  * @param n N
  * @param out Out

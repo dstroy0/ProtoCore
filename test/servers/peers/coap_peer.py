@@ -2,10 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """CoAP interop: drive the device CoAP server with aiocoap (the reference client).
 
-Role: the *device is the server*; this peer is a real RFC 7252 client. aiocoap
-builds the UDP message (version/type/token/options/payload) and matches the
-response, so a pass proves the device's option encoding and response codes
-interop with an independent stack.
+Role: the *device is the server*, and this peer is a real RFC 7252 client. The aiocoap library builds the UDP message
+(version/type/token/options/payload) and matches the response. Thus a pass proves that the option encoding and the
+response codes of the device work with an independent stack.
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@
 // On-device CCOUNT microbenchmark for services/web_terminal. NOTE: web_terminal is a thin *server
 // binding* - it serves a terminal page and pumps I/O to connected clients over WebSocket + SSE, both
 // of which have their own device benches (performance_benching/device/websocket, performance_benching/device/sse). It
-// has no standalone pure codec of its own, so the only side-effect-free op to time is the line builder
+// has no standalone pure codec of its own. Thus the only side-effect-free op to time is the line builder
 // the line build (protocore_frame_build over a static spec, what an application does before handing the
 // text over) and the client-count getter. Kept for suite completeness; not a throughput number.
 //

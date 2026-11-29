@@ -5,10 +5,10 @@
 ## What this example teaches
 
 The mirror of the server-side WebSocket: here the device is the **client**. It
-connects to a remote WebSocket endpoint, sends a text message once a second, and
-prints whatever the server sends back (the demo points at a public echo service,
-so it receives its own messages). Client frames are masked per RFC 6455; ping/pong
-and close are handled by `ws_client_loop()`.
+connects to a remote WebSocket endpoint, and sends a text message once each second. It writes to the
+serial port each message that the server sends back. This example points at a public echo service, and
+thus it receives its own messages. Each client frame has a mask, as RFC 6455 says. `ws_client_loop()`
+manages ping/pong and close.
 
 **Register the receive callback, then connect:**
 
@@ -29,7 +29,7 @@ void loop() {
 }
 ```
 
-This demo talks to a plain `ws://` echo endpoint on port 80.
+This example talks to a plain `ws://` echo endpoint on port 80.
 
 ## Build and run
 
@@ -39,20 +39,39 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/L7-Application/WebSocketClient/WebSocketClient.ino
 ```
 
-`PROTOCORE_WS_CLIENT_BUF_SIZE=768` trims the four outbound-WS buffers from the 1 KB default; 768 B
-is ample for this demo's small text messages. Boards with more DRAM can keep the default.
+`PROTOCORE_WS_CLIENT_BUF_SIZE=768` makes each outbound WS buffer (there are four) smaller than the default
+of 1 KB. 768 B is sufficient for the small text messages of this example. A board with more DRAM can use the
+default.
 
 Flash and watch Serial @ 115200: the echo server returns each message the device
 sends.
 
 ## Annotated source
 
-The complete sketch ([WebSocketClient.ino](WebSocketClient.ino)), reproduced
-verbatim with added explanatory comments:
+The complete sketch ([`WebSocketClient.ino`](WebSocketClient.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file WebSocketClient.ino
+ * @brief Outbound WebSocket client: the device connects to a WS server.
+ *
+ * Connects to a remote WebSocket endpoint, sends a text message once a second,
+ * and prints whatever the server sends back (this demo points at a public echo
+ * service. Thus it receives its own messages). Point HOST/PORT/PATH at your own
+ * dashboard / control plane.
+ *
+ * Flash, open Serial @ 115200. Client frames are masked per RFC 6455;
+ * ping/pong and close are handled by ws_client_loop().
+ *
+ * The client speaks ws://. Optional services are gated by a compile flag the *library*
+ * sources must also see; for PlatformIO enable it for the whole build:
+ *     build_flags = -DPROTOCORE_ENABLE_WS_CLIENT=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds
+ * as-is.)
+ */
 
 #define PROTOCORE_ENABLE_WS_CLIENT 1
 
@@ -67,7 +86,6 @@ static const char *HOST = "ws.postman-echo.com"; // public WebSocket echo
 static const uint16_t PORT = 80;
 static const char *PATH = "/raw";
 
-// Delivered for every inbound frame (opcode 1 = text, 2 = binary).
 void on_message(uint8_t opcode, const uint8_t *payload, size_t len)
 {
     Serial.printf("RX (op %u): %.*s\n", opcode, (int)len, (const char *)payload);
@@ -87,29 +105,40 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    ws_client_on_message(on_message);
+    WsClientV.msg.on_message = on_message;
+    WsClient.on_message(protocore_ws_client_span());
 
-    if (ws_client_connect(HOST, PORT, PATH))
+    WsClientV.handshake.host = HOST;
+    WsClientV.handshake.port = PORT;
+    WsClientV.handshake.resource_name = PATH;
+    WsClient.connect(protocore_ws_client_span());
+    if (WsClientV.ok)
+    {
         Serial.println("WebSocket connected");
+    }
     else
+    {
         Serial.println("WebSocket connect failed");
+    }
 }
 
 void loop()
 {
-    ws_client_loop(); // service ping/pong, close, inbound frames
+    WsClient.loop(protocore_ws_client_span());
 
     static uint32_t last = 0;
     static uint32_t n = 0;
-    if (ws_client_connected() && millis() - last >= 1000)
+    WsClient.connected(protocore_ws_client_span());
+    if (WsClientV.ok && millis() - last >= 1000)
     {
         last = millis();
         char msg[48];
         snprintf(msg, sizeof(msg), "hello from esp32 #%lu", (unsigned long)n++);
-        ws_client_send_text(msg);
+        WsClientV.msg.text = msg;
+        WsClient.send_text(protocore_ws_client_span());
     }
 }
 ```

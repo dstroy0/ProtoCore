@@ -5,7 +5,7 @@
  * @file pca9685.c
  * @brief NXP PCA9685 PWM / servo driver codec - implementation. See pca9685.h.
  *
- * Prescale changes require the oscillator to be asleep, so begin() sleeps, writes PRESCALE,
+ * Prescale changes require the oscillator to be asleep. Thus begin() sleeps, writes PRESCALE,
  * wakes with auto-increment, then restarts and selects totem-pole outputs.
  */
 
@@ -20,7 +20,7 @@
 #endif
 
 #include "server/clock/clock.h"        // protocore_delay_us: the oscillator settle in begin()
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/i2c/i2c.h"
 #include "server/peripherals/pca9685/pca9685.h"
 
@@ -30,7 +30,7 @@ static const uint32_t PCA9685_OSC_HZ = 25000000u;
 static const uint8_t PCA9685_PRESCALE_MIN = 3;
 static const uint8_t PCA9685_PRESCALE_MAX = 255;
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -42,12 +42,17 @@ typedef struct
 } Pca9685OwnCtx;
 static Pca9685OwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(pca9685_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
+LocusCarcerum(pca9685_span_site, MMGR_MINIMUM_SECURITY(pca9685_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_pca9685_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_I2C_DEVICE_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&pca9685_span_site.pca9685_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
@@ -121,7 +126,7 @@ void protocore_pca9685_set_pwm_bytes(const uint8_t *work)
     Pca9685V.channel_reg_args.channel = channel;
     protocore_pca9685_channel_reg(work);
     buf[0] = Pca9685V.value;
-    // Bit 4 of each _H register is the full-ON / full-OFF flag (count bit 12), so keep bits 4:0.
+    // Bit 4 of each _H register is the full-ON / full-OFF flag (count bit 12). Thus keep bits 4:0.
     buf[1] = (uint8_t)(on & 0xFF);
     buf[2] = (uint8_t)((on >> 8) & 0x1F);
     buf[3] = (uint8_t)(off & 0xFF);
@@ -135,7 +140,7 @@ void protocore_pca9685_set_pwm_bytes(const uint8_t *work)
 
 // All PCA9685 I2C-binding state, owned by one instance (internal linkage): the device address,
 // the configured PWM frequency, and the bus frame, grouped so it is one named owner, unreachable
-// cross-TU. The frame is a member rather than a local because a transfer is composed in place:
+// cross-TU. The frame is a member and not a local because a transfer is composed in place:
 // five bytes is the widest this part takes, a register byte plus a channel's on and off counts.
 typedef struct
 {
@@ -144,17 +149,17 @@ typedef struct
     uint8_t frame[5];
 } Pca9685Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define PCA9685_OFF_CTX 0u
 static_assert(PCA9685_OFF_CTX + sizeof(Pca9685Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
               "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(PCA9685_OFF_CTX % _Alignof(Pca9685Ctx) == 0,
               "PCA9685_OFF_CTX is not a multiple of alignof(Pca9685Ctx) - PCA9685_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -165,7 +170,7 @@ static_assert(PCA9685_OFF_CTX % _Alignof(Pca9685Ctx) == 0,
         const uint8_t *: (const Pca9685Ctx *)(const void *)((w) + PCA9685_OFF_CTX),                                    \
         default: (Pca9685Ctx *)(void *)((w) + PCA9685_OFF_CTX))
 
-// Zero is "not set yet", which is the configured default - stated here rather than on the
+// Zero is "not set yet", which is the configured default - stated here and not on the
 // declaration so the context carries no initializer and can live in a borrow that arrives zeroed.
 // begin() applies the same defaults to what it is handed.
 static uint8_t dev_addr(uint8_t *work)
@@ -232,7 +237,7 @@ void protocore_pca9685_set_servo_us(uint8_t *work)
     uint8_t channel = Pca9685V.set_servo_us_args.channel;
     uint32_t microseconds = Pca9685V.set_servo_us_args.microseconds;
 
-    // The count is captured before the write runs: both report through the one namespace, so
+    // The count is captured before the write runs: both report through the one namespace. Thus
     // nesting the two calls would hand set_pwm whatever the second one had already overwritten.
     Pca9685V.us_to_count_args.microseconds = microseconds;
     Pca9685V.us_to_count_args.freq_hz = dev_freq(work);

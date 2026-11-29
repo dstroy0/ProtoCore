@@ -7,7 +7,7 @@
  *
  * The ATC standard moves traffic cabinets to a standard Linux engine with an ITS-Cabinet / ATC field-I/O
  * API (the FIO): the controller reads detector/input points and drives signal/output points through a
- * fixed I/O map. ATC is a host-platform spec more than a wire protocol, so the useful slice for this
+ * fixed I/O map. ATC is a host-platform spec more than a wire protocol. Thus the useful slice for this
  * library is *interop*: exposing this device's field-I/O (which it already gathers via the shipped NTCIP
  * / NEMA-TS2 / gpio services) to an ATC engine over the existing HTTP surface, as a compact JSON snapshot.
  *

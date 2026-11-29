@@ -9,12 +9,12 @@
 // in bits 3..2, e (expedited) in bit 1, s (size indicated) in bit 0, with the object index
 // little-endian in data[1..2] and the sub-index in data[3]. Reading object 0x1018 sub 1 - the
 // Identity Object's Vendor-ID, an object every compliant node carries - exercises every one of
-// those fields at once, and each expected octet below is assembled from the bit layout rather than
+// those fields at once, and each expected octet below is assembled from the bit layout and not
 // read out of the encoder.
 
 #include "services/fieldbus/canopen/canopen.h"
 #include "shared/can/can.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -79,7 +79,7 @@ void test_expedited_sdo_upload_of_the_identity_vendor_id(void)
     resp.rtr = EMBED_FALSE;
     resp.dlc = 8;
     static const uint8_t RESP[8] = {0x43, 0x18, 0x10, 0x01, 0x9A, 0x02, 0x00, 0x00}; // vendor id 0x0000029A
-    memcpy(resp.data, RESP, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp.data), .src = (RESP), .bytes = (8));
 
     CanopenSdoResponse out;
     CanopenV.parse_sdo_response_args.f = &resp;
@@ -95,7 +95,7 @@ void test_expedited_sdo_upload_of_the_identity_vendor_id(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(RESP + 4, out.data, 4);
 }
 
-// The n field counts the UNUSED octets of data[4..7], so a shorter payload raises n and the reader
+// The n field counts the UNUSED octets of data[4..7]. Thus a shorter payload raises n and the reader
 // must subtract it from 4. Command = (1 << 5) | ((4 - len) << 2) | 0x03 on a download request.
 void test_sdo_expedited_download_encodes_the_unused_octet_count(void)
 {
@@ -137,7 +137,7 @@ void test_sdo_expedited_download_encodes_the_unused_octet_count(void)
         f.extended = EMBED_FALSE;
         f.rtr = EMBED_FALSE;
         f.dlc = 8;
-        memset(f.data, 0, 8);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (f.data), .val = (uint8_t)(0), .bytes = (8));
         f.data[0] = (uint8_t)(0x40u | (((uint8_t)(4u - len)) << 2) | 0x03u);
         f.data[4] = 0xAA;
         CanopenSdoResponse out;
@@ -239,7 +239,7 @@ void test_sdo_download_acknowledgement(void)
     f.rtr = EMBED_FALSE;
     f.dlc = 8;
     static const uint8_t ACK[8] = {0x60, 0x40, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00};
-    memcpy(f.data, ACK, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f.data), .src = (ACK), .bytes = (8));
 
     CanopenSdoResponse out;
     CanopenV.parse_sdo_response_args.f = &f;
@@ -328,7 +328,7 @@ void test_nmt_node_control(void)
 }
 
 // SYNC is the 0x080 function code with node 0 and no data; EMCY is the same function code with a
-// nonzero node, so classification turns on the node bits alone.
+// nonzero node. Thus classification turns on the node bits alone.
 void test_sync_and_emcy_share_a_function_code(void)
 {
     CanFrame sync;
@@ -387,7 +387,7 @@ void test_sync_and_emcy_share_a_function_code(void)
 
     // A SYNC frame is never an EMCY, whatever its length.
     sync.dlc = 8;
-    memset(sync.data, 0, 8);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sync.data), .val = (uint8_t)(0), .bytes = (8));
     CanopenV.parse_emcy_args.f = &sync;
     CanopenV.parse_emcy_args.node_id = &node;
     CanopenV.parse_emcy_args.error_code = &code;
@@ -405,7 +405,7 @@ void test_sync_and_emcy_share_a_function_code(void)
 }
 
 // The heartbeat is 0x700 + node with one octet of NMT state. Bit 7 is the boot toggle and is masked
-// off, so a toggled Operational still reads as Operational.
+// off. Thus a toggled Operational still reads as Operational.
 void test_heartbeat_state_and_toggle_bit(void)
 {
     CanFrame f;
@@ -483,7 +483,11 @@ void test_heartbeat_state_and_toggle_bit(void)
 // both little-endian. The reserved top 4 bits of the millisecond word are masked off on both sides.
 //
 // 2000-01-01 is 16 years after the CANopen epoch, of which 1984, 1988, 1992 and 1996 are leap:
+//
+// ```
 //   16 * 365 + 4 = 5844 days.
+// ```
+//
 // The largest legal instant is 86400000 - 1 = 86399999 ms = 0x05265BFF, which fits the 28 bits.
 void test_time_of_day(void)
 {
@@ -640,7 +644,7 @@ void test_pdo_bases_and_classification(void)
 }
 
 // The default profile is 11-bit standard frames only, and an unassigned function code stays
-// unclassified rather than being forced into the nearest one.
+// unclassified and not being forced into the nearest one.
 void test_classifier_rejects_extended_and_unknown(void)
 {
     CanFrame f;
@@ -710,8 +714,11 @@ void test_segmented_download_initiate(void)
 }
 
 // A segment octet is  t (bit 4) | n (bits 3..1) | c (bit 0), where n counts the UNUSED octets of
-// data[1..7], so a full 7-octet segment has n = 0 and a 3-octet final segment has n = 4:
+// data[1..7]. Thus a full 7-octet segment has n = 0 and a 3-octet final segment has n = 4:
+//
+// ```
 //   (4 << 1) | 1 = 0x09.
+// ```
 void test_segment_command_octet_layout(void)
 {
     static const uint8_t SEVEN[7] = {1, 2, 3, 4, 5, 6, 7};
@@ -762,7 +769,7 @@ void test_segment_command_octet_layout(void)
     TEST_ASSERT_EQUAL_UINT8(3u, len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SEVEN, data, 3);
 
-    // An upload segment request is command specifier 3, so it is not a segment frame.
+    // An upload segment request is command specifier 3. Thus it is not a segment frame.
     CanopenV.build_sdo_upload_segment_req_args.out = &f;
     CanopenV.build_sdo_upload_segment_req_args.node_id = 2;
     CanopenV.build_sdo_upload_segment_req_args.toggle = EMBED_TRUE;
@@ -885,7 +892,7 @@ void test_segmented_upload_reassembly(void)
     TEST_ASSERT_EQUAL_size_t(7u, r.len); // the refused segment did not land
     TEST_ASSERT_EQUAL_HEX32(0x05030000u, CANOPEN_ABORT_TOGGLE);
 
-    // A segment that will not fit is refused rather than truncated into the buffer.
+    // A segment that will not fit is refused and not truncated into the buffer.
     uint8_t tiny[8];
     CanopenV.sdo_reasm_init_args.r = &r;
     CanopenV.sdo_reasm_init_args.buf = tiny;

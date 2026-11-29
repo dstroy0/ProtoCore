@@ -8,9 +8,9 @@
 // status codes are within the range of 100 to 599, inclusive. The first digit of the status code
 // defines the class of response", with 1xx Informational, 2xx Successful, 3xx Redirection, 4xx
 // Client Error and 5xx Server Error. test_rfc9110_first_digit_selects_the_class walks each class
-// boundary from that sentence, so an off-by-one range cannot pass.
+// boundary from that sentence. Thus an off-by-one range cannot pass.
 //
-// ConnPool is defined here rather than linked from the transport: kill is a forward, and a local
+// ConnPool is defined here and not linked from the transport: kill is a forward, and a local
 // definition is what makes the forward observable without pulling the stack into a host test.
 
 #include "network_drivers/transport/tcp/protocol/protocol.h"
@@ -21,7 +21,7 @@
 static int g_close_calls;
 static uint8_t g_close_slot;
 
-// The double this env links in place of protocol.c. It builds the signaling half only, so the pool
+// The double this env links in place of protocol.c. It builds the signaling half only. Thus the pool
 // is the one symbol it has to supply. Every entry takes the borrow, and this one never reads it.
 void protocore_conn_pool_close(const uint8_t *work)
 {
@@ -31,10 +31,10 @@ void protocore_conn_pool_close(const uint8_t *work)
 }
 
 // The double supplies the ENTRY SYMBOL and the operands, not a table: the header owns the table
-// as static const, so a substitution is a symbol the linker resolves.
+// as static const. Thus a substitution is a symbol the linker resolves.
 ConnPoolVars ConnPoolV;
 
-// The pool owns state now, so it publishes the bytes that state lives in and signaling.c passes
+// The pool owns state now. Thus it publishes the bytes that state lives in and signaling.c passes
 // them to every call. The double holds none, and the entry above never reads what it is handed.
 static uint8_t g_conn_pool_work[16];
 uint8_t *protocore_conn_pool_span(void)
@@ -101,9 +101,9 @@ void test_rfc9110_first_digit_selects_the_class(void)
     TEST_ASSERT_EQUAL_UINT32(2u, s.responses_5xx);
 }
 
-// Each class is a hundred wide, so the code one below its first and the code one above its last
+// Each class is a hundred wide. Thus the code one below its first and the code one above its last
 // belong to the neighbours. sec 15 also fixes the outer edges: below 100 and above 599 is not a
-// status code at all, so neither carries a class.
+// status code at all. Thus neither carries a class.
 void test_class_ranges_are_a_hundred_wide(void)
 {
     put_response(199);
@@ -132,7 +132,7 @@ void test_class_ranges_are_a_hundred_wide(void)
     TEST_ASSERT_EQUAL_UINT32(0u, s.responses_5xx);
 }
 
-// The tick fields are absolute stores rather than tallies, so a second deposit replaces the first
+// The tick fields are absolute stores and not tallies. Thus a second deposit replaces the first
 // instead of adding to it.
 void test_put_tick_replaces_rather_than_accumulates(void)
 {
@@ -169,14 +169,14 @@ void test_masks_carry_identity_as_well_as_count(void)
     TEST_ASSERT_FALSE((s.listeners_up & (1u << 1)) != 0u);
     TEST_ASSERT_TRUE((s.listeners_up & (1u << 2)) != 0u);
 
-    // Every slot and every listener at once, which is what the header's static_asserts bound.
+    // Every connection position and every listener at once, at the bound of the static_asserts of the header.
     put_tick(0u, 0xFFFFFFFFu, 0xFFFFFFFFu);
     s = know();
     TEST_ASSERT_EQUAL_INT(32, __builtin_popcount(s.conns_active));
     TEST_ASSERT_EQUAL_INT(32, __builtin_popcount(s.listeners_up));
 }
 
-// know copies. A snapshot taken before a deposit still reads what was there when it was taken, so
+// know copies. A snapshot taken before a deposit still reads what was there when it was taken. Thus
 // one report cannot mix two server states.
 void test_know_hands_back_a_copy_not_a_window(void)
 {
@@ -223,7 +223,7 @@ void test_a_read_with_no_destination_is_refused(void)
 }
 
 // kill is a plain forward: transport gets the slot it was handed, once, unchanged. It carries no
-// liveness test, so a slot number transport will reject still reaches transport to be rejected.
+// liveness test. Thus a slot number transport will reject still reaches transport to be rejected.
 void test_kill_forwards_the_slot_unfiltered(void)
 {
     kill_slot(3);

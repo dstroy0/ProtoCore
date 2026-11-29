@@ -3,21 +3,22 @@
 //
 // Host tests for the oauth2 token exchange over a transport that answers.
 //
-// The env builds the TCP client, the resolver and http_client with a net stack, so
+// The env builds the TCP client, the resolver and http_client with a net stack. Thus
 // Oauth2.exchange_code opens a connection, sends an RFC 9112 request message and reads the reply.
-// The peer is the host pcb model: the request is captured on the wire and the armed response is
-// handed to the connection's recv callback while the exchange waits, then a FIN, which is the
-// close-delimited body of RFC 9112 sec 6.3 item 8.
+// The peer of the host link is the origin server: it captures the request on the wire, and answers it with
+// the armed response while the exchange waits, then a FIN, which is the close-delimited body of RFC 9112
+// sec 6.3 item 8.
 //
 // The endpoint is a dotted quad so the resolver's literal path answers inside open() and no DNS
 // query is needed. RFC 6749 sec 4.1.3 and sec 5.1 supply the request body and the response.
 
+#include "numeros_scribo/numeros_scribo.h"
 #include "services/security/oauth2/oauth2.c"
 
 #include "network_drivers/transport/tcp/client/client.h"
 
-#include <stdio.h>
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -26,9 +27,7 @@ static char g_reply[1024];
 
 static void arm_reply(int status, const char *reason, const char *json)
 {
-    const int n = snprintf(g_reply, sizeof(g_reply),
-                           "HTTP/1.1 %d %s\r\nContent-Type: application/json\r\nContent-Length: %u\r\n\r\n%s", status,
-                           reason, (unsigned)strlen(json), json);
+    const int n = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(g_reply), .cap = (size_t)(sizeof(g_reply)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Type: application/json\r\nContent-Length: ") - 1u), "\r\nContent-Type: application/json\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(status)), MMGR_VSTR((const char *)(reason)), MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX))), MMGR_VSTR((const char *)(json))}, .nvals = 4u));
     TEST_ASSERT_TRUE(n > 0 && (size_t)n < sizeof(g_reply));
     protocore_net_host_arm_reply(g_reply, (size_t)n);
 }
@@ -37,16 +36,13 @@ void setUp(void)
 {
     set_millis(0);
     protocore_net_host_reply_reset();
-    protocore_net_host_tx_len = 0;
-    for (int i = 0; i < PROTOCORE_NET_HOST_PCBS; i++)
-    {
-        memset(&protocore_net_host_pcbs[i], 0, sizeof(protocore_pcb));
-    }
     for (int i = 0; i < PROTOCORE_CLIENT_CONNS; i++)
     {
         TcpClientV.cid = i;
         TcpClient.close(protocore_tcp_client_span());
     }
+    // A stack that holds no connection, and a peer that holds none and has captured nothing.
+    host_peer_begin();
     Oauth2V.client.client_id = NULL;
     Oauth2V.client.client_secret = NULL;
     Oauth2V.code_grant.code = NULL;
@@ -103,10 +99,10 @@ void test_the_exchange_posts_the_sec413_body_to_the_endpoint(void)
     arm_reply(200, "OK", "{\"access_token\":\"x\",\"token_type\":\"Bearer\"}");
     Oauth2.exchange_code(protocore_oauth2_span());
 
-    TEST_ASSERT_NOT_NULL(strstr(sent(), "POST /token HTTP/1.1\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(sent(), "Host: 10.0.0.5:8080\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(sent(), "Content-Type: application/x-www-form-urlencoded\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(sent(), WANT));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("POST /token HTTP/1.1\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("Host: 10.0.0.5:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("Content-Type: application/x-www-form-urlencoded\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = (WANT), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6749 sec 6 presents the refresh token to the same endpoint.
@@ -120,8 +116,8 @@ void test_the_refresh_posts_the_sec6_body(void)
     arm_reply(200, "OK", "{\"access_token\":\"x\",\"token_type\":\"Bearer\"}");
     Oauth2.refresh(protocore_oauth2_span());
 
-    TEST_ASSERT_NOT_NULL(strstr(sent(), "grant_type=refresh_token&refresh_token=tGzv3JOkF0XG5Qx2TlKWIA"
-                                        "&client_id=s6BhdRkqt3"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("grant_type=refresh_token&refresh_token=tGzv3JOkF0XG5Qx2TlKWIA"
+                                        "&client_id=s6BhdRkqt3"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // ---------------------------------------------------------------------------
@@ -129,7 +125,7 @@ void test_the_refresh_posts_the_sec6_body(void)
 // ---------------------------------------------------------------------------
 
 // RFC 6749 sec 5.1 prints this response body. Its parameters land in the caller's tokens, and the
-// text they were read out of is the module's own reply buffer rather than the transport's.
+// text they were read out of is the module's own reply buffer and not the transport's.
 void test_a_sec51_response_fills_the_tokens(void)
 {
     static const char JSON[] = "{\"access_token\":\"2YotnFZFEjr1zCsicMWpAA\",\"token_type\":\"Bearer\","
@@ -151,7 +147,7 @@ void test_a_sec51_response_fills_the_tokens(void)
     TEST_ASSERT_EQUAL_INT32(3600, (int32_t)t.expires_in);
 }
 
-// RFC 6749 sec 5.2: the error object arrives with a 4xx the caller needs, so i32 carries the status
+// RFC 6749 sec 5.2: the error object arrives with a 4xx the caller needs. Thus i32 carries the status
 // and not an Oauth2Result.
 void test_a_sec52_error_object_keeps_its_status(void)
 {
@@ -181,7 +177,7 @@ void test_a_2xx_without_an_access_token_reports_err_response(void)
     TEST_ASSERT_EQUAL_INT32((int32_t)PROTOCORE_OAUTH2_ERR_RESPONSE, Oauth2V.i32);
 }
 
-// Nothing answers, so the read runs to its deadline and the exchange has no response at all.
+// Nothing answers. Thus the read runs to its deadline and the exchange has no response at all.
 void test_an_endpoint_that_never_answers_reports_err_transport(void)
 {
     Oauth2Tokens t;

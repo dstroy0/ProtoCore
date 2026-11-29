@@ -6,9 +6,9 @@
  * @brief The dashboard's route callbacks: the page, the layout JSON, the value stream, and the
  *        inbound control socket. See dashboard.h.
  *
- * Only the callbacks live here. They have fixed signatures set by whoever dispatches them, so they
+ * Only the callbacks live here. They have fixed signatures set by whoever dispatches them. Thus they
  * hold no state and reach the module through its namespace. The entries that register them are in
- * dashboard.c with the rest of the surface, so the whole namespace is one initializer.
+ * dashboard.c with the rest of the surface. Thus the whole namespace is one initializer.
  */
 
 #include "server/web/dashboard/dashboard.h"

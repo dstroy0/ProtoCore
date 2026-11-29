@@ -23,7 +23,7 @@ EMBED_BEGIN_DECLS
 // interesting one that actually broke the connection.
 static void trip(SclConn *c, SclFault why)
 {
-    // Both callers (protocore_scl_on_frame, protocore_scl_poll) already early-return when state == FAILSAFE, so
+    // Both callers (protocore_scl_on_frame, protocore_scl_poll) already early-return when state == FAILSAFE. Thus
     // trip() is never entered in that state; the guard latches the first fault as belt-and-suspenders.
     if (c->state != SCL_STATE_FAILSAFE)
     {
@@ -66,7 +66,7 @@ embed_bool protocore_scl_on_frame(SclConn *c, embed_bool signature_ok, uint32_t 
     }
 
     // Corruption is checked first: a frame whose signature failed cannot be trusted to carry a
-    // meaningful counter either, so reporting SIGNATURE is the honest diagnosis.
+    // meaningful counter either. Thus reporting SIGNATURE is the honest diagnosis.
     if (!signature_ok)
     {
         c->rejected++;
@@ -118,7 +118,7 @@ void protocore_scl_reset(SclConn *c, uint32_t first_counter, uint32_t now)
     c->expected = wrap(first_counter, c->counter_mod);
     c->last_ok_ms = now;
     // accepted / rejected deliberately preserved: they tally the whole session, not one connection
-    // attempt, so a flapping link is visible rather than reset away.
+    // attempt. Thus a flapping link is visible and not reset away.
 }
 
 embed_bool protocore_scl_ok(const SclConn *c)

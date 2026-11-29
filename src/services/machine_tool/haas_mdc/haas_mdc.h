@@ -50,8 +50,8 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_HAAS_MDC_MAX_FIELDS 8
 
 /** @brief The documented numbered Q queries (pass to @ref protocore_haas_mdc_build_q). Unscoped so a value
- *  converts to the `uint16_t` command number without a cast; `?Q600` takes an argument, so it has its
- *  own builder (@ref protocore_haas_mdc_build_var) rather than a member here. */
+ *  converts to the `uint16_t` command number without a cast; `?Q600` takes an argument. Thus it has its
+ *  own builder (@ref protocore_haas_mdc_build_var) and not a member here. */
 enum HaasQ : uint16_t // NOSONAR(cpp:S3642): unscoped is the documented contract - the builder accepts any Haas
                       // command number, and this header has no second enum whose values could be confused
 {

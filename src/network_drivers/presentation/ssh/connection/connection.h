@@ -3,7 +3,7 @@
 
 /**
  * @file connection.h
- * @brief RFC 4254 connection protocol: channel multiplexing, windows, and port forwarding.
+ * @brief RFC 4254 connection protocol: the channel multiplex, windows, and the port forward.
  */
 
 #ifndef PROTOCORE_CONNECTION_CONNECTION_H
@@ -27,16 +27,15 @@ typedef struct
 } SshFlow;
 
 // ---------------------------------------------------------------------------
-// Channel signaling (RFC 4254 sec 5)
+// Channel signals (RFC 4254 sec 5)
 //
-// Every channel-related message is a transition on the window state above: OPEN / OPEN_CONFIRMATION
-// establish it (they carry the initial window and maximum packet size), WINDOW_ADJUST increments it,
-// DATA consumes it, EOF / CLOSE terminate it. Because the transitions and the state are the same
-// concern, they live together - the RFC's rule that no data may be sent until the window allows it is
-// only enforceable where the window is.
+// Every channel message is a transition on the window state above. OPEN / OPEN_CONFIRMATION make it, and carry the
+// initial window and maximum packet size. WINDOW_ADJUST increases it, DATA uses it, and EOF / CLOSE end it. The
+// transitions and the state are the same concern, and thus they are together. The RFC forbids data before the window
+// allows it, and only the place of the window can enforce that rule.
 //
-// These take the flow plus the ids the wire carries, never a channel struct: resolving a recipient
-// channel number to a channel is multiplexing, and that stays in ssh_channel.
+// These take the flow and the ids of the wire, and never a channel struct. The step from a recipient channel number to
+// a channel is the multiplex, and that stays in ssh_channel.
 // ---------------------------------------------------------------------------
 
 // The connection protocol's message numbers (RFC 4250 §4.1.1: 80 to 89 generic, 90 to 127 channel
@@ -46,20 +45,20 @@ typedef struct
 int32_t protocore_ssh_sig_build_open_failure(uint8_t *out, size_t cap, uint32_t peer_id, uint32_t reason,
                                              size_t *out_len);
 
-/** @brief CHANNEL_OPEN_CONFIRMATION, advertising our current window and maximum packet size. */
+/** @brief CHANNEL_OPEN_CONFIRMATION, with the current window and maximum packet size of this end. */
 int32_t protocore_ssh_sig_build_open_confirm(const SshFlow *f, uint32_t peer_id, uint32_t local_id, uint8_t *out,
                                              size_t cap, size_t *out_len);
 
 /**
- * @brief CHANNEL_DATA carrying @p len bytes, and account them against the peer's window.
+ * @brief CHANNEL_DATA with @p len bytes, and count them against the window of the peer.
  *
- * Refuses when the send would exceed the peer's window or its maximum packet size, so the RFC 4254
- * sec 5.2 limit cannot be violated by any caller - the check and the debit are one step here.
+ * Refuses when the send goes past the window or the maximum packet size of the peer. Thus no caller can break the RFC
+ * 4254 sec 5.2 limit, because the check and the debit are one step here.
  */
 int32_t protocore_ssh_sig_build_data(SshFlow *f, uint32_t peer_id, const uint8_t *data, size_t len, uint8_t *out,
                                      size_t cap, size_t *out_len);
 
-/** @brief CHANNEL_WINDOW_ADJUST granting @p add more bytes. Credit the window only once this is sent. */
+/** @brief CHANNEL_WINDOW_ADJUST that gives @p add more bytes. Credit the window only after the send. */
 int32_t protocore_ssh_sig_build_window_adjust(uint32_t peer_id, uint32_t add, uint8_t *out, size_t cap,
                                               size_t *out_len);
 
@@ -70,7 +69,7 @@ int32_t protocore_ssh_sig_build_eof(uint32_t peer_id, uint8_t *out, size_t cap, 
 int32_t protocore_ssh_sig_build_close(uint32_t peer_id, uint8_t *out, size_t cap, size_t *out_len);
 
 // ---------------------------------------------------------------------------
-// RFC 4254 sec 5 - channel multiplexing
+// RFC 4254 sec 5 - channel multiplex
 // ---------------------------------------------------------------------------
 
 /** @brief Channel type (RFC 4254). */
@@ -83,9 +82,9 @@ EMBED_ENUM_BYTE(SshChanType,
 /**
  * @brief What a session channel's sec 6 request bound to it, if anything.
  *
- * These are not channel types: sec 5.1 names the type on the wire, and a file-transfer service is
- * a sec 6.5 "subsystem" or `exec` request arriving later on a channel already open as "session".
- * The type says how the channel was opened; this says what its data means.
+ * These are not channel types. sec 5.1 names the type on the wire. A file-transfer service is a sec 6.5 "subsystem" or
+ * `exec` request that arrives later, on a channel that is already open as "session". The type tells how the channel
+ * opened, and this tells what its data means.
  */
 EMBED_ENUM_BYTE(SshChanService,
                 SSH_CHAN_SERVICE_NONE = 0, ///< shell / exec output, handed to the channel-data callback
@@ -96,23 +95,23 @@ EMBED_ENUM_BYTE(SshChanService,
 /** @brief Per-connection channel state. */
 typedef struct
 {
-    embed_bool open;        ///< True once the channel is confirmed open both ways.
-    embed_bool pending;     ///< True for a server-initiated channel we opened, awaiting the client's confirmation.
+    embed_bool open;        ///< True after both ways confirm that the channel is open.
+    embed_bool pending;     ///< True for a server-initiated channel of this end, until the client confirms it.
     SshChanType type;       ///< session, direct-tcpip, or forwarded-tcpip.
     SshChanService service; ///< What a sec 6 request bound over a session channel, if anything.
-    uint32_t local_id;      ///< Our channel id (== slot index).
+    uint32_t local_id;      ///< The channel id of this end (== entry index).
     uint32_t peer_id;       ///< Client's channel id.
     SshFlow flow;           ///< RFC 4254 sec 5.2 window pair (owner: ssh_flow_control.*).
     embed_bool eof_sent;    ///< We sent CHANNEL_EOF (RFC 4254 sec 5.3).
     embed_bool relay_eof;   ///< The peer sent CHANNEL_EOF.
-    // sec 5.3: "The channel is considered closed for a party when it has both sent and received
-    // SSH_MSG_CHANNEL_CLOSE, and the party may then reuse the channel number." One latch each, so
-    // the number is not handed out again while the peer's CLOSE is still in flight.
+    // sec 5.3: after a party sent and received SSH_MSG_CHANNEL_CLOSE, its channel is not open, and it can
+    // use the channel number again. One latch for each. Thus the codec does not give the number out
+    // again while the CLOSE of the peer is still in flight.
     embed_bool close_sent;     ///< We sent CHANNEL_CLOSE.
     embed_bool close_received; ///< The peer sent CHANNEL_CLOSE.
     // sec 6.2: a terminal allocated for this session, and the dimensions sec 6.7 updates. The
-    // dimensions are "only informational", so they are carried, not acted on, by this layer.
-    embed_bool pty;       ///< A "pty-req" was accepted on this channel.
+    // dimensions are "only informational". Thus this layer carries them, and does not act on them.
+    embed_bool pty;       ///< The codec accepted a "pty-req" on this channel.
     uint32_t width_chars; ///< terminal width, characters
     uint32_t height_rows; ///< terminal height, rows
     uint32_t width_px;    ///< terminal width, pixels
@@ -120,8 +119,8 @@ typedef struct
 } SshChannel;
 
 /** @brief Channel pool: PROTOCORE_SSH_MAX_CHANNELS channels per SSH connection (BSS).
- *  Owned by this layer; src/ code routes through the functions below, never the
- *  array (tests inspect it white-box). Index: [connection slot][channel slot]. */
+ *  This layer owns it. Code in src/ goes through the functions below, and never through
+ *  the array. Tests inspect it white-box. Index: [connection index][channel index]. */
 extern SshChannel ssh_chan[MAX_SSH_CONNS][PROTOCORE_SSH_MAX_CHANNELS];
 
 /** @brief Application callback for inbound channel data (raw bytes), tagged with
@@ -129,15 +128,14 @@ extern SshChannel ssh_chan[MAX_SSH_CONNS][PROTOCORE_SSH_MAX_CHANNELS];
 typedef void (*SshChannelDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
 
 /**
- * @brief "direct-tcpip" forward request: a client asked the server to open a TCP
- *        connection to @p host : @p port (ssh -L). The forwarding owner (which
- *        does the actual TCP I/O - this codec does not) decides whether to allow
- *        it; @p host is not NUL-terminated (@p host_len bytes).
- * @return 0 to accept (the channel is opened and confirmed), < 0 to refuse
- *         (CHANNEL_OPEN_FAILURE, administratively prohibited / connect failed).
+ * @brief "direct-tcpip" forward request: a client asks the server to open a TCP connection to @p host : @p port (ssh
+ *        -L). The forward owner decides if it allows it. That owner does the real TCP I/O, and this codec does not. @p
+ *        host has no NUL at its end (@p host_len bytes).
+ * @return 0 to accept, and the channel opens with a confirmation. < 0 to refuse (CHANNEL_OPEN_FAILURE, administratively
+ *         prohibited / connect failed).
  *
- * If no callback is installed, all forward requests are refused - so forwarding is
- * opt-in (no open relay by default).
+ * With no installed callback, the codec refuses all forward requests. Thus the forward is opt-in, and by default the
+ * device is not an open forward.
  */
 typedef int (*SshForwardOpenCb)(uint8_t slot, uint32_t channel, const char *host, size_t host_len, uint16_t port);
 /** @brief Inbound data on a direct-tcpip channel (the owner writes it to the
@@ -145,50 +143,58 @@ typedef int (*SshForwardOpenCb)(uint8_t slot, uint32_t channel, const char *host
 typedef void (*SshForwardDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
 
 /**
- * @brief "tcpip-forward" remote-forward request (ssh -R): the client asks the server
- *        to listen on @p bind_addr : @p bind_port and open a channel back for each
- *        accepted connection (RFC 4254 §7.1). @p bind_addr is @p addr_len bytes (not
- *        NUL-terminated). The forwarding owner (which allocates the real listener -
- *        this codec does no I/O) decides.
- * @return the bound port on success (echo @p bind_port, or the port the owner picked
- *         when @p bind_port == 0), or < 0 to refuse. If no callback is installed every
- *         request is refused, so remote forwarding is opt-in (no listener is opened).
+ * @brief "tcpip-forward" remote-forward request (ssh -R). The client asks the server to listen on @p bind_addr : @p
+ *        bind_port (RFC 4254 §7.1). The server then opens a channel back for each accepted connection. @p bind_addr is
+ *        @p addr_len bytes, with no NUL at its end. The forward owner decides, and it allocates the real listener,
+ *        because this codec does no I/O.
+ * @return the bound port on success: an echo of @p bind_port, or the port that the owner picked when @p bind_port == 0.
+ *         Or < 0 to refuse. With no installed callback, the codec refuses every request. Thus the remote forward is
+ *         opt-in, and no listener opens.
  */
 typedef int (*SshRemoteForwardOpenCb)(uint8_t slot, const char *bind_addr, size_t addr_len, uint16_t bind_port);
 /** @brief "cancel-tcpip-forward" request (RFC 4254 §7.1): drop a remote forward.
- *  @return 0 if a matching forward was cancelled, < 0 if none / unsupported. */
+ * @return 0 if a matching forward stopped, < 0 if none / unsupported. */
 typedef int (*SshRemoteForwardCancelCb)(uint8_t slot, const char *bind_addr, size_t addr_len, uint16_t bind_port);
 
 /**
- * @brief Result of the client's reply to a server-initiated forwarded-tcpip channel:
- *        @p ok = true on CHANNEL_OPEN_CONFIRMATION (the bridge may start), false on
- *        CHANNEL_OPEN_FAILURE (the owner tears the bridge down). @p channel is the
- *        local id returned by protocore_ssh_channel_open_forwarded().
+ * @brief Result of the reply of the client to a server-initiated forwarded-tcpip channel.
+ *
+ *        @p ok = true on CHANNEL_OPEN_CONFIRMATION, and the bridge can start. It is false on CHANNEL_OPEN_FAILURE, and
+ * the owner then removes the bridge. @p channel is the local id from protocore_ssh_channel_open_forwarded().
  */
 typedef void (*SshForwardConfirmCb)(uint8_t slot, uint32_t channel, embed_bool ok);
 
-/** @brief A `subsystem "sftp"` request was accepted on @p channel; the binding starts an SFTP session. */
+/** @brief The codec accepted a `subsystem "sftp"` request on @p channel, and the binding starts an SFTP session. */
 typedef void (*SshSftpOpenCb)(uint8_t slot, uint32_t channel);
 /** @brief Inbound bytes on an SFTP channel (the raw SSH_FXP_* stream) - kept out of the session data cb. */
 typedef void (*SshSftpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
+/** @brief The SSH connection at @p slot closes. The SFTP session closes each file that it holds open. */
+typedef void (*SshSftpCloseCb)(uint8_t slot);
 
 #if PROTOCORE_ENABLE_SSH_SFTP
 /** @brief The registered sftp-open callback, or null; fired when sec 6.5 names the subsystem. */
 SshSftpOpenCb protocore_ssh_channel_sftp_open_cb(void);
+/** @brief The registered sftp-close callback, or null. The close of an SSH connection calls it. */
+SshSftpCloseCb protocore_ssh_channel_sftp_close_cb(void);
 #endif
 
-/** @brief An `exec "scp …"` request was accepted on @p channel (@p cmd is @p cmd_len bytes, not NUL-terminated). */
+/** @brief The codec accepted an `exec "scp …"` request on @p channel. @p cmd is @p cmd_len bytes, with no NUL at its
+ *        end. */
 typedef void (*SshScpOpenCb)(uint8_t slot, uint32_t channel, const char *cmd, size_t cmd_len);
 /** @brief Inbound bytes on an SCP channel (the RCP protocol stream). */
 typedef void (*SshScpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
+/** @brief The SSH connection at @p slot closes. The SCP transfer closes the file that it writes. */
+typedef void (*SshScpCloseCb)(uint8_t slot);
 
 #if PROTOCORE_ENABLE_SSH_SCP
 /** @brief The registered scp-open callback, or null; fired when sec 6.5 names an scp command. */
 SshScpOpenCb protocore_ssh_channel_scp_open_cb(void);
+/** @brief The registered scp-close callback, or null. The close of an SSH connection calls it. */
+SshScpCloseCb protocore_ssh_channel_scp_close_cb(void);
 #endif
 
 // RFC 4250 sec 4.9.3 lists pty-req, env, shell, exec and subsystem under "Connection Protocol
-// Channel Request Names", so what each carries after want_reply is this layer's to check. Both
+// Channel Request Names". Thus what each carries after want_reply is this layer's to check. Both
 // answer one question: are the fields the section names present and whole.
 
 // ---------------------------------------------------------------------------
@@ -198,8 +204,8 @@ SshScpOpenCb protocore_ssh_channel_scp_open_cb(void);
 /**
  * @brief The terminal a "pty-req" asked for, as sec 6.2 orders its fields.
  *
- * "Zero dimension parameters MUST be ignored. The character/row dimensions override the pixel
- * dimensions (when nonzero)." Both pairs are kept as they arrived; a consumer applies that rule.
+ * RFC 4254 sec 6.2: a receiver must ignore zero dimensions, and nonzero character/row dimensions override the pixel
+ * dimensions. This keeps both pairs as they arrived, and a consumer applies that rule.
  */
 typedef struct
 {
@@ -208,7 +214,7 @@ typedef struct
     uint32_t height_rows;                  ///< terminal height, rows
     uint32_t width_px;                     ///< terminal width, pixels
     uint32_t height_px;                    ///< terminal height, pixels
-    const uint8_t *modes;                  ///< encoded terminal modes, pointing into the request
+    const uint8_t *modes;                  ///< encoded terminal modes, which point into the request
     uint32_t modes_len;                    ///< length of modes
 } SshPtyRequest;
 
@@ -220,28 +226,27 @@ typedef void (*SshWindowChangeCb)(uint8_t i, uint32_t channel, uint32_t width_ch
                                   uint32_t width_px, uint32_t height_px);
 
 // ---------------------------------------------------------------------------
-// RFC 4254 sec 6.10 - returning exit status
+// RFC 4254 sec 6.10 - return the exit status
 // ---------------------------------------------------------------------------
 
 /**
  * @brief Send "exit-status" for a command that terminated (RFC 4254 sec 6.10).
  *
- * "When the command running at the other end terminates, the following message can be sent to
- * return the exit status of the command. Returning the status is RECOMMENDED. No acknowledgement is
- * sent for this message. The channel needs to be closed with SSH_MSG_CHANNEL_CLOSE after this
- * message." want_reply is FALSE, as the section fixes it.
+ * RFC 4254 sec 6.10: when the command at the other end ends, this message returns its exit status. The RFC recommends
+ * it. No acknowledgement comes back for it. A SSH_MSG_CHANNEL_CLOSE must close the channel after it. want_reply is
+ * FALSE, as the section fixes it.
  *
- * @return 0 on success, -1 when the channel is closed or the stream is gone.
+ * @return 0 on success, -1 when the channel is not open, or the stream is not there.
  */
 
 #if PROTOCORE_ENABLE_SSH_SFTP || PROTOCORE_ENABLE_SSH_SCP
 /**
  * @brief Tag @p c and fire the open callback when a sec 6.5 request names a file-transfer service.
  *
- * Declared here and implemented above, in the layer that owns those services. RFC 4251 sec 1 puts
- * the connection protocol beneath them, so this layer reaches up through a hook it declares rather
- * than including a header from the layer above. @p off points at the request-specific argument and
- * may be advanced; *@p accept is raised for a subsystem the base set does not already admit.
+ * The declaration is here, and the implementation is above, in the layer that owns those services. RFC 4251 sec 1 puts
+ * the connection protocol under them. Thus this layer reaches up through a hook that it declares. It does not include a
+ * header from the layer above. @p off points at the request-specific argument, and the hook can move it forward. The
+ * hook raises *@p accept for a subsystem that the base set does not already admit.
  */
 #endif
 
@@ -258,13 +263,14 @@ typedef void (*SshWindowChangeCb)(uint8_t i, uint32_t channel, uint32_t width_ch
 /**
  * @brief Allow/deny policy for a forward target. Return true to permit the connect.
  *
- * @p host is NUL-terminated. If no policy is installed every post-authentication
- * forward is permitted (an open proxy for authenticated users) - install one to
- * the reachable host:port set.
+ * @p host has a NUL at its end. With no installed policy, the codec permits every post-authentication forward, and the
+ * device is then an open proxy for authenticated users. Install one to limit the reachable host:port set.
  */
 typedef embed_bool (*SshForwardPolicyCb)(const char *host, uint16_t port);
 
 #if PROTOCORE_SSH_PORT_FORWARD
+/** @brief The installed forward-target policy, or null; the direct-tcpip open asks it before it dials. */
+SshForwardPolicyCb protocore_ssh_channel_forward_policy_cb(void);
 
 /** @brief Install the forward-target policy (optional; default permits all). */
 
@@ -286,15 +292,15 @@ typedef struct
 /** @brief RFC 4254 sec 5 channels: what a channel call acts on. */
 typedef struct
 {
-    uint8_t slot;            ///< the SSH slot
+    uint8_t slot;            ///< the SSH connection
     uint32_t channel;        ///< the channel number on it
     uint32_t id;             ///< the channel a lookup names
     SshChanService service;  ///< the service a bind attaches
     const uint8_t *payload;  ///< the message body
     size_t len;              ///< how many bytes it has
     const uint8_t *data;     ///< payload bytes a send carries
-    uint8_t *out;            ///< where a reply is written
-    size_t out_len;          ///< what was written
+    uint8_t *out;            ///< where the codec writes a reply
+    size_t out_len;          ///< what the codec wrote
     size_t cap;              ///< how much room it has
     uint32_t exit_status;    ///< sec 6.10 exit-status
     const char *signal_name; ///< sec 6.10 exit-signal
@@ -324,13 +330,13 @@ typedef struct
 /** @brief RFC 4254 sec 7 TCP/IP forwarding: what a forwarding call names. */
 typedef struct
 {
-    uint8_t slot;          ///< the SSH slot a forward belongs to
+    uint8_t slot;          ///< the SSH connection a forward belongs to
     const char *conn_addr; ///< the address connected to
     uint16_t conn_port;    ///< its port
     const char *orig_addr; ///< where the connection came from
     uint16_t orig_port;    ///< its port
     uint8_t listener_idx;  ///< the listener row a binding lookup names
-    uint8_t out_slot;      ///< the slot that binding belongs to
+    uint8_t out_slot;      ///< the connection of that binding
     uint16_t bind_port;    ///< the port it bound
     const char *bind_addr; ///< the address it bound
 } SshFwdArgs;
@@ -372,12 +378,8 @@ typedef struct
     int i32;
     uint32_t u32;
     SshChannel *found;
-    // sec 5.2 window
-    // sec 5 channels
-    // sec 6.2 / 6.7 terminal
-    // sec 7 forwarding
-    // the application handlers this layer calls back into
-    // the handler a setter installs, read by the setter it belongs to
+    // The application handlers that this layer calls back into, by RFC 4254 section. These are sec 5.2 window,
+    // sec 5 channels, sec 6.2 / 6.7 terminal, and sec 7 forward. Each setter installs its handler, and reads it back.
     SshChannelDataCb data_cb;
     SshPtyReqCb pty_req_cb;
     SshWindowChangeCb window_change_cb;
@@ -389,8 +391,10 @@ typedef struct
     SshRemoteForwardCancelCb rforward_cancel_cb;
     SshSftpOpenCb sftp_open_cb;
     SshSftpDataCb sftp_data_cb;
+    SshSftpCloseCb sftp_close_cb;
     SshScpOpenCb scp_open_cb;
     SshScpDataCb scp_data_cb;
+    SshScpCloseCb scp_close_cb;
 } SshConnectionVars;
 
 /** @brief The operands and the outcome. */
@@ -453,51 +457,52 @@ typedef struct
     void (*const set_rforward_cancel_cb)(const uint8_t *work);
     void (*const set_sftp_open_cb)(const uint8_t *work);
     void (*const set_sftp_data_cb)(const uint8_t *work);
+    void (*const set_sftp_close_cb)(const uint8_t *work);
     void (*const set_scp_open_cb)(const uint8_t *work);
     void (*const set_scp_data_cb)(const uint8_t *work);
+    void (*const set_scp_close_cb)(const uint8_t *work);
 } SshConnectionNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SshConnectionV or a region of the borrow at a fixed offset.
+// What the table binds. The .c defines each one time, and each takes one parameter. All else that an entry needs is an
+// operand in SshConnectionV, or a region of the borrow at a fixed offset.
 /**
  * @brief Start a channel's windows: ours at @p local_window, the peer's at what it advertised.
  *
- * The local window is a parameter rather than a baked-in constant because the server and the
- * client advertise different sizes, and the value we replenish to must be the value we told the
- * peer about. Passing it here keeps the two from drifting apart.
+ * The local window is a parameter, and not a fixed constant, because the server and the client advertise different
+ * sizes. The value of the refill must be the value that this end told the peer. A pass of it here keeps the two the
+ * same.
  */
 void protocore_ssh_connection_flow_init(const uint8_t *work);
 /**
  * @brief Account @p n inbound bytes against our window.
  *
- * @post SshConnectionV.ok: false if @p n exceeds what we advertised - the peer overran the window (RFC 4254 sec 5.2)
- *         and the caller must fail the channel. The window is left untouched on failure.
+ * @post SshConnectionV.ok: false if @p n is more than this end advertised. The peer then overran the window
+ *       (RFC 4254 sec 5.2), and the caller must fail the channel. On failure, the window does not change.
  */
 void protocore_ssh_connection_flow_recv_take(const uint8_t *work);
 /**
  * @brief Decide whether a WINDOW_ADJUST is due, and for how much. Does not mutate.
  *
- * Replenishes once the window has drained past half, which keeps a bulk transfer from stalling
- * without emitting an adjust per packet.
+ * Refills when the window drains past half. Thus a bulk transfer does not stall, and the codec does not send an adjust
+ * for each packet.
  *
- * Pair it with protocore_ssh_flow_local_credit() only after the adjust has actually gone out. Deciding and
- * crediting are separate because on some paths the send can fail, and crediting first would leave us
- * believing we advertised bytes the peer never heard about - the peer then stops at its smaller
- * window while we wait for data, and the transfer deadlocks.
+ * Pair it with protocore_ssh_flow_local_credit() only after the adjust goes out. The decision and the credit are
+ * separate, because on some paths the send can fail. A credit first then counts bytes that the peer never got. The peer
+ * then stops at its smaller window while this end waits for data, and the transfer deadlocks.
  *
  * @post SshConnectionV.ok: true if a WINDOW_ADJUST is due; @p *add receives the delta to advertise.
  */
 void protocore_ssh_connection_flow_replenish_due(const uint8_t *work);
-/** @brief Credit our window by @p add, once that WINDOW_ADJUST has actually been sent. */
+/** @brief Credit the window of this end by @p add, after the send of that WINDOW_ADJUST. */
 void protocore_ssh_connection_flow_local_credit(const uint8_t *work);
-/** @brief True if @p len bytes fit both the peer's remaining window and its maximum packet size. */
+/** @brief True if @p len bytes fit both the rest of the window of the peer, and its maximum packet size. */
 void protocore_ssh_connection_flow_send_allows(const uint8_t *work);
 /**
  * @brief Clamp a would-be send to what the peer currently permits.
  *
- * A producer that pulls from a local source sizes its read to this, so it never reads bytes it
- * cannot legally forward. Returns 0 when the window is closed, which the caller treats as
- * "stop pumping until a WINDOW_ADJUST arrives".
+ * A producer that pulls from a local source sizes its read to this. Thus it never reads bytes that it cannot legally
+ * forward. Returns 0 when the window has no space. The caller treats that as "stop the pump until a WINDOW_ADJUST
+ * arrives".
  *
  * @post SshConnectionV.u32: min(@p want, peer window, peer maximum packet size).
  */
@@ -507,35 +512,34 @@ void protocore_ssh_connection_flow_send_take(const uint8_t *work);
 /**
  * @brief Credit the peer's window from an inbound WINDOW_ADJUST.
  *
- * Saturates at UINT32_MAX rather than wrapping: a peer advertising a total past 2^32 is out of spec,
- * and wrapping would hand us a tiny window and stall the transfer.
+ * Saturates at UINT32_MAX, and does not wrap. A peer that advertises a total past 2^32 is out of spec. A wrap gives a
+ * tiny window, and stalls the transfer.
  */
 void protocore_ssh_connection_flow_peer_add(const uint8_t *work);
-/** @brief Reset channel state for slot @p i. */
+/** @brief Reset the channel state of connection @p i. */
 void protocore_ssh_connection_channel_init(const uint8_t *work);
 /**
- * @brief First free channel slot on connection @p i, or -1 if the pool is full. A pending
- *        (opened-but-unconfirmed) channel is in use just like an open one.
+ * @brief First free channel entry on connection @p i, or -1 if the pool is full. A pending channel, open but with no
+ *        confirmation, is in use, as an open one is.
  */
 void protocore_ssh_connection_chan_alloc(const uint8_t *work);
-/** @brief The open channel @p id on connection @p i, or null. Local id == slot index. */
+/** @brief The open channel @p id on connection @p i, or null. Local id == entry index. */
 void protocore_ssh_connection_chan_by_id(const uint8_t *work);
 /**
  * @brief Bind a sec 6.5 file-transfer service to an open channel.
  *
- * The channel was opened as "session" (sec 5.1); the request that names the service arrives later,
- * and this records which one so inbound CHANNEL_DATA routes to its binding rather than to the
- * channel-data callback. This layer owns the channel record, so the request handler above it asks
- * rather than writes.
+ * The channel opened as "session" (sec 5.1), and the request that names the service arrives later. This records that
+ * service. Thus inbound CHANNEL_DATA goes to its binding, and not to the channel-data callback. This layer owns the
+ * channel record. Thus the request handler above it asks, and does not write.
  *
- * @post SshConnectionV.i32: 0 on success, -1 when the channel is closed or unknown.
+ * @post SshConnectionV.i32: 0 on success, -1 when the channel is not open, or the codec does not know it.
  */
 void protocore_ssh_connection_channel_bind_service(const uint8_t *work);
 /**
  * @brief Handle SSH_MSG_CHANNEL_OPEN and emit CHANNEL_OPEN_CONFIRMATION.
  *
  * Accepts a "session" channel; any other type yields CHANNEL_OPEN_FAILURE.
- * @post SshConnectionV.i32: 0 if a response was produced, -1 if malformed.
+ * @post SshConnectionV.i32: 0 if there is a response, -1 if malformed.
  */
 void protocore_ssh_connection_channel_handle_open(const uint8_t *work);
 /**
@@ -556,27 +560,27 @@ void protocore_ssh_connection_channel_handle_open_failure(const uint8_t *work);
 /**
  * @brief Handle SSH_MSG_CHANNEL_REQUEST.
  *
- * "shell", "exec", "pty-req", and "env" are accepted; anything else is refused - except that when
- * PROTOCORE_ENABLE_SSH_SFTP is set a `subsystem "sftp"` is accepted (the channel binds SSH_CHAN_SERVICE_SFTP and the
- * sftp-open callback fires), and when PROTOCORE_ENABLE_SSH_SCP is set an `exec "scp …"` is additionally tagged
- * SSH_CHAN_SERVICE_SCP (the scp-open callback fires with the command). When want_reply is set, CHANNEL_SUCCESS /
- * CHANNEL_FAILURE is written to @p out and *@p out_len > 0; otherwise *@p out_len is 0.
+ * The codec accepts "shell", "exec", "pty-req", and "env", and refuses all else. With PROTOCORE_ENABLE_SSH_SFTP on, it
+ * also accepts a `subsystem "sftp"`. The channel then binds SSH_CHAN_SERVICE_SFTP, and the sftp-open callback fires.
+ * With PROTOCORE_ENABLE_SSH_SCP on, it also tags an `exec "scp …"` as SSH_CHAN_SERVICE_SCP, and the scp-open callback
+ * fires with the command.
+ *
+ * When want_reply is true, the codec writes CHANNEL_SUCCESS / CHANNEL_FAILURE to @p out, and *@p out_len > 0. If not,
+ * *@p out_len is 0.
  * @post SshConnectionV.i32: 0 on success, -1 if malformed.
  */
 void protocore_ssh_connection_channel_handle_request(const uint8_t *work);
 /**
- * @brief Handle SSH_MSG_CHANNEL_DATA: bounds-check, update the window, and
- *        invoke the data callback. If the local window is exhausted a
- *        CHANNEL_WINDOW_ADJUST is written to @p out (*@p out_len > 0).
+ * @brief Handle SSH_MSG_CHANNEL_DATA: bounds-check, update the window, and call the data callback. If the local window
+ *        has no space left, the codec writes a CHANNEL_WINDOW_ADJUST to @p out (*@p out_len > 0).
  * @post SshConnectionV.i32: 0 on success, -1 if malformed or channel not open.
  */
 void protocore_ssh_connection_channel_handle_data(const uint8_t *work);
 /**
- * @brief Handle SSH_MSG_CHANNEL_EXTENDED_DATA (RFC 4254 §5.2): bounds-check, update
- *        the window, and discard the payload. The data_type_code selects a stream
- *        this end does not surface, so the bytes are accounted for and dropped. If
- *        the local window is exhausted a CHANNEL_WINDOW_ADJUST is written to @p out
- *        (*@p out_len > 0).
+ * @brief Handle SSH_MSG_CHANNEL_EXTENDED_DATA (RFC 4254 §5.2): bounds-check, update the window, and discard the
+ *        payload. The data_type_code selects a stream that this end does not show. Thus the codec counts the bytes, and
+ *        drops them. If the local window has no space left, the codec writes a CHANNEL_WINDOW_ADJUST to @p out (*@p
+ *        out_len > 0).
  * @post SshConnectionV.i32: 0 on success, -1 if malformed or channel not open.
  */
 void protocore_ssh_connection_channel_handle_extended_data(const uint8_t *work);
@@ -586,48 +590,49 @@ void protocore_ssh_connection_channel_handle_extended_data(const uint8_t *work);
  */
 void protocore_ssh_connection_channel_handle_window_adjust(const uint8_t *work);
 /**
- * @brief Handle an inbound SSH_MSG_CHANNEL_EOF: mark the peer done sending on the
- *        recipient channel. Sends nothing and leaves the channel open, so the other
- *        direction keeps carrying data (RFC 4254 sec 5.3).
+ * @brief Handle an inbound SSH_MSG_CHANNEL_EOF: mark that the peer sends no more on the recipient channel. Sends
+ *        nothing, and leaves the channel open. Thus the other direction continues to carry data (RFC 4254 sec 5.3).
  * @post SshConnectionV.i32: 0 on success, -1 if malformed or the channel is unknown.
  */
 void protocore_ssh_connection_channel_handle_eof(const uint8_t *work);
 /**
  * @brief Handle an inbound SSH_MSG_CHANNEL_CLOSE: route to the recipient channel,
  *        reply with EOF + CLOSE, and mark it closed.
- * @post SshConnectionV.i32: 0 if a response was produced, -1 if malformed or the channel is unknown.
+ * @post SshConnectionV.i32: 0 if there is a response, -1 if malformed, or the codec does not know the channel.
  */
 void protocore_ssh_connection_channel_handle_close(const uint8_t *work);
 /**
- * @brief Build an SSH_MSG_CHANNEL_DATA message carrying @p data to the client on
- *        channel @p channel (a local channel id from a prior open).
- * @post SshConnectionV.i32: 0 on success, -1 if the channel is closed/unknown, the peer window is
- *         too small, or @p out is too small.
+ * @brief Build an SSH_MSG_CHANNEL_DATA message with @p data, to the client on channel @p channel (a local channel id
+ *        from an earlier open).
+ * @post SshConnectionV.i32: 0 on success. -1 if the channel is not open or not known, or if the peer
+ *         window or @p out is too small.
  */
 void protocore_ssh_connection_channel_build_data(const uint8_t *work);
 /**
  * @brief Build SSH_MSG_CHANNEL_EOF for channel @p channel and latch that we sent it.
  *        The channel stays open (RFC 4254 sec 5.3).
- * @post SshConnectionV.i32: 0 on success, -1 if the channel is closed/unknown or @p out is too small.
+ * @post SshConnectionV.i32: 0 on success, -1 if the channel is not open or not known to the codec, or @p out is too
+ *       small.
  */
 void protocore_ssh_connection_channel_build_eof(const uint8_t *work);
 /**
  * @brief Build SSH_MSG_CHANNEL_CLOSE for channel @p channel and mark it closed.
- * @post SshConnectionV.i32: 0 on success, -1 if the channel is closed/unknown or @p out is too small.
+ * @post SshConnectionV.i32: 0 on success, -1 if the channel is not open or not known to the codec, or @p out is too
+ *       small.
  */
 void protocore_ssh_connection_channel_build_close(const uint8_t *work);
 /**
- * @brief Build SSH_MSG_CHANNEL_DATA for @p channel and put it on the slot's stream (sec 5.2).
- * @post SshConnectionV.i32: the bytes accepted from @p data, -1 when the stream is gone or the build failed.
+ * @brief Build SSH_MSG_CHANNEL_DATA for @p channel, and put it on the stream of the connection (sec 5.2).
+ * @post SshConnectionV.i32: the bytes accepted from @p data, -1 when the stream is not there or the build failed.
  */
 void protocore_ssh_connection_channel_send_data(const uint8_t *work);
 /**
- * @brief Build SSH_MSG_CHANNEL_EOF for @p channel and put it on the slot's stream (sec 5.3).
+ * @brief Build SSH_MSG_CHANNEL_EOF for @p channel, and put it on the stream of the connection (sec 5.3).
  * @post SshConnectionV.i32: 0 on success, -1 otherwise.
  */
 void protocore_ssh_connection_channel_send_eof(const uint8_t *work);
 /**
- * @brief Build SSH_MSG_CHANNEL_CLOSE for @p channel and put it on the slot's stream (sec 5.3).
+ * @brief Build SSH_MSG_CHANNEL_CLOSE for @p channel, and put it on the stream of the connection (sec 5.3).
  * @post SshConnectionV.i32: 0 on success, -1 otherwise.
  */
 void protocore_ssh_connection_channel_send_close(const uint8_t *work);
@@ -635,16 +640,16 @@ void protocore_ssh_connection_channel_send_exit_status(const uint8_t *work);
 /**
  * @brief Send "exit-signal" for a command killed by a signal (RFC 4254 sec 6.10).
  *
- * @post SshConnectionV.i32: 0 on success, -1 when the channel is closed, the stream is gone, or the names do not fit.
+ * @post SshConnectionV.i32: 0 on success, -1 when the channel is not open, the stream is not there, or the names do not
+ *       fit.
  */
 void protocore_ssh_connection_channel_send_exit_signal(const uint8_t *work);
 /**
  * @brief Open a server-initiated "forwarded-tcpip" channel (RFC 4254 §7.2, ssh -R).
  *
- * Allocates a local channel on connection @p i (state = pending, awaiting the
- * client's confirmation) and builds the SSH_MSG_CHANNEL_OPEN in @p out.
- * @p conn_addr / @p conn_port are the forward's bound address/port (the "address
- * that was connected"); @p orig_addr / @p orig_port are the peer that connected.
+ * Allocates a local channel on connection @p i, with state = pending, until the confirmation of the client. It builds
+ * the SSH_MSG_CHANNEL_OPEN in @p out. The pair @p conn_addr / @p conn_port is the bound address/port of the forward. @p
+ * orig_addr / @p orig_port are the peer that connected.
  *
  * @post SshConnectionV.i32: the local channel id (>= 0) on success, or -1 (pool full, or @p out too
  *         small). On success the caller emits @p out and, on the eventual confirm,
@@ -652,8 +657,8 @@ void protocore_ssh_connection_channel_send_exit_signal(const uint8_t *work);
  */
 void protocore_ssh_connection_channel_open_forwarded(const uint8_t *work);
 /**
- * @brief Open a "forwarded-tcpip" channel to the peer and put it on the slot's stream (sec 7.2).
- * @post SshConnectionV.i32: the local channel number on success, -1 when the pool is full or the stream is gone.
+ * @brief Open a "forwarded-tcpip" channel to the peer, and put it on the stream of the connection (sec 7.2).
+ * @post SshConnectionV.i32: the local channel number on success, -1 when the pool is full, or the stream is not there.
  */
 void protocore_ssh_connection_channel_send_open_forwarded(const uint8_t *work);
 /** @brief The terminal dimensions channel @p channel carries, or false when it has no pty. */
@@ -665,14 +670,14 @@ void protocore_ssh_connection_pty_req_fields_present(const uint8_t *work);
 /**
  * @brief Walk an encoded terminal-mode stream (RFC 4254 sec 8) and report whether it is well formed.
  *
- * "Opcodes 1 to 159 have a single uint32 argument. Opcodes 160 to 255 are not yet defined, and cause
- * parsing to stop... The stream is terminated by opcode TTY_OP_END (0x00)." Only a truncated
- * argument makes a stream malformed. A stream that runs out before its terminator is accepted for
- * what it did carry, and an empty one is well formed: it sets no modes.
+ * RFC 4254 sec 8: opcodes 1 to 159 have a single uint32 argument. Opcodes 160 to 255 have no definition yet, and they
+ * stop the parse. Opcode TTY_OP_END (0x00) ends the stream. Only a truncated argument makes a stream malformed. The
+ * codec accepts a stream that stops before its terminator, for the modes that it did carry. An empty stream is well
+ * formed, and sets no modes.
  */
 void protocore_ssh_connection_pty_modes_valid(const uint8_t *work);
 /**
- * @brief Parse a "pty-req" body (sec 6.2) starting at @p off.
+ * @brief Parse a "pty-req" body (sec 6.2), from @p off.
  * @post SshConnectionV.ok: true when every field is present and whole and the mode stream parses.
  */
 void protocore_ssh_connection_pty_req_parse(const uint8_t *work);
@@ -684,22 +689,20 @@ void protocore_ssh_connection_window_change_parse(const uint8_t *work);
 /**
  * @brief Enable direct-tcpip forwarding: install the channel forward callbacks.
  *
- * Call once after protocore_ssh_conn_setup(). Until then (or if PROTOCORE_SSH_PORT_FORWARD is 0)
- * the channel codec refuses every direct-tcpip open, so there is no open relay.
+ * Call one time after protocore_ssh_conn_setup(). Until then, or if PROTOCORE_SSH_PORT_FORWARD is 0, the channel codec
+ * refuses every direct-tcpip open. Thus the device is not an open forward.
  */
 void protocore_ssh_connection_forward_begin(const uint8_t *work);
 /**
- * @brief Pump every forward on SSH connection @p ssh_slot: move buffered target
- *        bytes to the client (bounded by the channel's peer window) and propagate
- *        a close from either side. Called from the SSH connection poll each loop.
+ * @brief Pump every forward on SSH connection @p ssh_slot. Move buffered target bytes to the client, within the peer
+ *        window of the channel. Propagate a close from each side. The SSH connection poll calls it on each loop.
  */
 void protocore_ssh_connection_forward_pump(const uint8_t *work);
 /**
  * @brief RFC 4254 sec 7.2: the sec 7.1 binding that owns @p listener_idx.
  *
- * A connection accepted on a forwarded listener is answered with a "forwarded-tcpip" CHANNEL_OPEN
- * carrying "the address that was connected" and "port that was connected", which are the ones the
- * binding requested. False when no active binding owns the listener.
+ * For a connection on a forwarded listener, the codec sends a "forwarded-tcpip" CHANNEL_OPEN. It carries the connected
+ * address and port, which are the ones that the binding requested. False when no active binding owns the listener.
  */
 void protocore_ssh_connection_forward_binding(const uint8_t *work);
 /** @brief Tear down all forwards on @p ssh_slot (its SSH connection is closing). */
@@ -707,23 +710,23 @@ void protocore_ssh_connection_forward_reset(const uint8_t *work);
 /**
  * @brief Handle SSH_MSG_GLOBAL_REQUEST (RFC 4254 §4).
  *
- * Parses the request name and want_reply flag. "tcpip-forward" /
- * "cancel-tcpip-forward" are routed to the remote-forward seam above (accepted only
- * when a callback is installed); a "tcpip-forward" that bound port 0 gets its
- * allocated port echoed in the reply (RFC 4254 §7.1). Any other request name is
- * unrecognized: per §4 it is answered with SSH_MSG_REQUEST_FAILURE when want_reply is
- * set, and silently ignored otherwise (never SSH_MSG_UNIMPLEMENTED - GLOBAL_REQUEST is
- * a known message type; only the request name is unknown).
+ * Parses the request name and the want_reply flag. "tcpip-forward" / "cancel-tcpip-forward" go to the remote-forward
+ * seam above, which accepts them only with an installed callback. For a "tcpip-forward" that bound port 0, the reply
+ * echoes its allocated port (RFC 4254 §7.1).
  *
- * @post SshConnectionV.i32: 0 on success (a reply is in @p out with *@p out_len bytes, or *@p out_len is
- *         0 when no reply is due), -1 if the message is malformed.
+ * The codec does not know each other request name. Per §4, it answers it with SSH_MSG_REQUEST_FAILURE when want_reply
+ * is true, and ignores it with no message if not. It never sends SSH_MSG_UNIMPLEMENTED, because the codec knows the
+ * GLOBAL_REQUEST message type, and only the request name is new to it.
+ *
+ * @post SshConnectionV.i32: 0 on success, -1 if the message is malformed. On success, a reply is in @p out
+ *         with *@p out_len bytes, or *@p out_len is 0 when no reply is due.
  */
 void protocore_ssh_connection_global_request_handle(const uint8_t *work);
 /** @brief Dispatch messages 80 to 127 (RFC 4254). */
 void protocore_ssh_connection_dispatch(uint8_t *work);
 /** @brief Install the inbound-data callback (session channels). */
 void protocore_ssh_connection_set_data_cb(const uint8_t *work);
-/** @brief Install the sec 6.2 handler. Without one a "pty-req" is refused: no terminal exists. */
+/** @brief Install the sec 6.2 handler. Without one, the codec refuses a "pty-req", because no terminal exists. */
 void protocore_ssh_connection_set_pty_req_cb(const uint8_t *work);
 /** @brief Install the sec 6.7 handler. */
 void protocore_ssh_connection_set_window_change_cb(const uint8_t *work);
@@ -740,13 +743,15 @@ void protocore_ssh_connection_set_rforward_open_cb(const uint8_t *work);
 void protocore_ssh_connection_set_rforward_cancel_cb(const uint8_t *work);
 void protocore_ssh_connection_set_sftp_open_cb(const uint8_t *work);
 void protocore_ssh_connection_set_sftp_data_cb(const uint8_t *work);
+void protocore_ssh_connection_set_sftp_close_cb(const uint8_t *work);
 void protocore_ssh_connection_set_scp_open_cb(const uint8_t *work);
 void protocore_ssh_connection_set_scp_data_cb(const uint8_t *work);
+void protocore_ssh_connection_set_scp_close_cb(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SshConnection.flow_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SshConnection.flow_init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SshConnectionNs SshConnection __attribute__((unused)) = {
     .flow_init = protocore_ssh_connection_flow_init,
     .flow_recv_take = protocore_ssh_connection_flow_recv_take,
@@ -802,16 +807,18 @@ static const SshConnectionNs SshConnection __attribute__((unused)) = {
     .set_rforward_cancel_cb = protocore_ssh_connection_set_rforward_cancel_cb,
     .set_sftp_open_cb = protocore_ssh_connection_set_sftp_open_cb,
     .set_sftp_data_cb = protocore_ssh_connection_set_sftp_data_cb,
+    .set_sftp_close_cb = protocore_ssh_connection_set_sftp_close_cb,
     .set_scp_open_cb = protocore_ssh_connection_set_scp_open_cb,
     .set_scp_data_cb = protocore_ssh_connection_set_scp_data_cb,
+    .set_scp_close_cb = protocore_ssh_connection_set_scp_close_cb,
 };
 
 /**
  * @brief The PROTOCORE_SSH_CONNECTION_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

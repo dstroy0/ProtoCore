@@ -6,7 +6,7 @@
  * @brief Streaming file upload: POST a body straight into a LittleFS file.
  *
  * The request body is streamed into a file in FILE_CHUNK_SIZE pieces via the
- * parser's streaming-body hook (the same mechanism OTA uses), so an upload never
+ * parser's streaming-body hook (the same mechanism OTA uses). Thus an upload never
  * has to fit in RAM. A GET route serves the stored file back so you can verify.
  *
  * Flash, open Serial @ 115200 for the IP, then:
@@ -16,7 +16,7 @@
  * NOTE: optional services are gated by a compile flag the *library* sources must
  * also see; for PlatformIO enable it for the whole build, e.g.:
  *     build_flags = -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_UPLOAD=1
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.) The upload
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.) The upload
  * sink shares the parser streaming hook with OTA - enable one or the other, not both.
  *
  * Enabling upload raises RX_BUF_SIZE to the streaming floor of 8192 (a full TCP

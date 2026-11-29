@@ -5,19 +5,17 @@
  * @file esp_bus.c
  * @brief SPI and I2C backends for the platform bus seam (protocore_platform.h), on the IDF drivers.
  *
- * UART is a set of direct aliases in the header because its IDF calls take no handle. SPI and I2C
- * do: a bus is installed once and transfers run against it, so the state lives here rather than in
- * a header every translation unit would get its own copy of.
+ * UART is a set of direct aliases in the header, because its IDF calls take no handle. SPI and I2C do take one: the
+ * code installs a bus once, and transfers run against it. Thus the state lives here, and not in a header that gives
+ * each translation unit its own copy.
  *
- * The pins arrive from the caller. Which pins a bus runs on is a board fact, so the library does
- * not carry a default for it - a bridge target names its own, and a wrong guess here would be a
- * silent short rather than a compile error.
+ * The pins arrive from the caller. Which pins a bus runs on is a board fact. Thus the library does not carry a default
+ * for it, and a bridge target names its own. A wrong guess here would be a silent short, and not a compile error.
  *
- * I2C runs on the legacy driver/i2c.h master API rather than driver/i2c_master.h. That is the one
- * arduino-esp32's Wire is built over, and IDF refuses a build that installs both on one port, so
- * this shares the bus with a sketch instead of colliding with it. Every transfer is assembled as a
- * command link rather than through the one-call helpers, because the helpers take a 7-bit address
- * and the link is what can put a 10-bit one on the wire.
+ * I2C runs on the legacy driver/i2c.h master API, and not driver/i2c_master.h. The Wire library of arduino-esp32 uses
+ * that API, and IDF refuses a build that installs both on one port. Thus this code shares the bus with a sketch, and
+ * does not collide with it. Each transfer is a command link, and not a call to the one-call helpers. The helpers take a
+ * 7-bit address, and only the link can put a 10-bit address on the wire.
  */
 
 #include "protocore_config.h"
@@ -29,7 +27,7 @@
 #include "esp_rom_sys.h" // esp_rom_delay_us: the bit-banged recovery clock
 
 #ifndef PROTOCORE_SPI_MAX_TXN
-#define PROTOCORE_SPI_MAX_TXN 4096 // bytes per transfer the DMA descriptor is sized for
+#define PROTOCORE_SPI_MAX_TXN 4096 // the bytes per transfer that the DMA descriptor holds
 #endif
 
 /** @brief SPI controllers this seam carries. */
@@ -38,12 +36,12 @@
 /** @brief I2C controllers this seam carries. */
 #define PROTOCORE_I2C_BUSES 2
 
-// Commands one link holds: start, address (two bytes at 10 bits), a write span, a repeated start,
-// the second address, a read span, a final NACKed byte, stop. Twelve covers the longest shape.
+// The commands that one link holds. They are start, address (two bytes at 10 bits), a write span, a repeated start, and
+// the second address. Then come a read span, a final NACKed byte, and stop. Twelve covers the longest shape.
 #define PROTOCORE_I2C_LINK_CMDS 12
 
-// The SPI bus + device handles, owned by one instance (internal linkage): whether the host is up,
-// the pins it was brought up on, and the device the transactions run against. One named owner.
+// The SPI bus + device handles, which one instance owns (internal linkage). They record whether the host is up, its
+// pins, and the device that the transactions run against. One named owner.
 typedef struct
 {
     embed_bool up;
@@ -51,14 +49,14 @@ typedef struct
     int miso;
     int sclk;
     spi_device_handle_t dev;
-    uint32_t hz; ///< clock the attached device was configured at; re-attach when it changes
+    uint32_t hz; ///< clock of the attached device; re-attach when it changes
     uint8_t mode;
     uint8_t bit_order;
     embed_bool half_duplex; ///< dual and quad lane widths need the device in half duplex
 } EspSpiHost;
 
-// Whether each port is installed, the pins it came up on, the clock it is running, and the buffer
-// its command links are built in. One named owner, internal linkage.
+// Whether each port is up, the pins it came up on, its clock, and the buffer that holds its command links. One named
+// owner, internal linkage.
 typedef struct
 {
     embed_bool up;
@@ -80,7 +78,7 @@ static EspBusCtx s_bus;
 // ---------------------------------------------------------------------------
 
 // host index -> the IDF controller id. SPI3_HOST is absent on the C-series parts, which have one
-// general-purpose host, so index 1 folds onto index 0 there.
+// general-purpose host. Thus index 1 folds onto index 0 there.
 static spi_host_device_t spi_host_id(uint8_t host)
 {
 #ifdef SPI3_HOST
@@ -101,7 +99,7 @@ int protocore_platform_spi_begin(uint8_t host, int mosi, int miso, int sclk, int
     if (h->up)
     {
         // Already up on different pins: the caller describes a second bus, which one host does
-        // not carry. Fail rather than silently drive the first one.
+        // not carry. Fail and not silently drive the first one.
         return (h->mosi == mosi && h->miso == miso && h->sclk == sclk) ? 1 : 0;
     }
     spi_bus_config_t b = {0};
@@ -122,8 +120,8 @@ int protocore_platform_spi_begin(uint8_t host, int mosi, int miso, int sclk, int
     return 1;
 }
 
-// Attach (or re-attach) the shared device at the requested clock, mode, bit order and duplex. CS is
-// driven by the caller through the GPIO seam, so the device is registered with no CS pin of its own.
+// Attach (or re-attach) the shared device at the requested clock, mode, bit order and duplex. The caller drives CS
+// through the GPIO seam. Thus the device registers with no CS pin of its own.
 static embed_bool spi_device_for(EspSpiHost *h, uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode,
                                  embed_bool half_duplex)
 {
@@ -186,9 +184,8 @@ int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order,
         return 0;
     }
     EspSpiHost *h = &s_bus.spi[host];
-    // Two and four lanes share one set of pins between the directions, so the device runs half
-    // duplex. A dummy phase also has no meaning to a full-duplex device, which clocks both ways at
-    // once, so it selects half duplex as well.
+    // Two and four lanes share one set of pins between the directions. Thus the device runs half duplex. A dummy phase
+    // also means nothing to a full-duplex device, which clocks both ways at once. Thus it selects half duplex as well.
     embed_bool half = (lanes > PROTOCORE_SPI_LANES_1 || dummy_bits > 0) ? EMBED_TRUE : EMBED_FALSE;
     if (!h->up || !spi_device_for(h, host, hz, bit_order, mode, half))
     {
@@ -209,7 +206,7 @@ int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order,
     t.base.tx_buffer = tx;
     t.base.rx_buffer = rx;
     // Half duplex splits the data phase in two: length is what goes out, rxlength what comes back.
-    // Full duplex clocks one span both ways, so rxlength stays 0 and follows length.
+    // Full duplex clocks one span both ways. Thus rxlength stays 0 and follows length.
     if (half)
     {
         t.base.length = (tx != NULL) ? (size_t)len * 8u : 0u;
@@ -229,14 +226,14 @@ int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order,
 // I2C
 // ---------------------------------------------------------------------------
 
-// bus index -> the IDF port. Port 0 is the one Wire uses, so a sketch and the core share it.
+// The bus index -> the IDF port. Wire uses port 0. Thus a sketch and the core share it.
 static i2c_port_t i2c_port_id(uint8_t bus)
 {
     return bus ? I2C_NUM_1 : I2C_NUM_0;
 }
 
-// Put the address on the bus in the write direction: one byte for a 7-bit address, or the 11110xx
-// prefix byte holding bits 9:8 followed by the low eight for a 10-bit one.
+// Put the address on the bus in the write direction. A 7-bit address is one byte. A 10-bit address is the 11110xx
+// prefix byte with bits 9:8, then the low eight bits.
 static esp_err_t i2c_addr_w(i2c_cmd_handle_t cmd, uint16_t addr)
 {
     if ((addr & PROTOCORE_I2C_ADDR_10BIT) != 0)
@@ -252,8 +249,8 @@ static esp_err_t i2c_addr_w(i2c_cmd_handle_t cmd, uint16_t addr)
     return i2c_master_write_byte(cmd, (uint8_t)(((addr & 0x7Fu) << 1) | 0u), EMBED_TRUE);
 }
 
-// Put the address on the bus in the read direction. A 10-bit read repeats only the prefix byte,
-// the low eight having been sent in the write phase that precedes it.
+// Put the address on the bus in the read direction. A 10-bit read repeats only the prefix byte. The write phase before
+// it already sent the low eight bits.
 static esp_err_t i2c_addr_r(i2c_cmd_handle_t cmd, uint16_t addr)
 {
     if ((addr & PROTOCORE_I2C_ADDR_10BIT) != 0)
@@ -273,8 +270,8 @@ int protocore_platform_i2c_begin(uint8_t bus, int sda, int scl, uint32_t hz)
     EspI2cBus *b = &s_bus.i2c[bus];
     if (b->up)
     {
-        // Already up on different pins: a second bus, which one port does not carry. Fail rather
-        // than silently drive the first one.
+        // Already up on different pins: a second bus, which one port does not carry. Fail, and do not silently drive
+        // the first one.
         return (b->sda == sda && b->scl == scl) ? 1 : 0;
     }
     i2c_config_t c = {0};
@@ -288,8 +285,8 @@ int protocore_platform_i2c_begin(uint8_t bus, int sda, int scl, uint32_t hz)
     {
         return 0;
     }
-    // A sketch that already called Wire.begin() installed this port. Treat that as ours rather
-    // than failing, since both drive the same controller through the same driver.
+    // A sketch that already called Wire.begin() installed this port. Treat that as ours, and do not fail. Both drive
+    // the same controller through the same driver.
     esp_err_t e = i2c_driver_install(i2c_port_id(bus), I2C_MODE_MASTER, 0, 0, 0);
     if (e != ESP_OK && e != ESP_ERR_INVALID_STATE)
     {
@@ -386,8 +383,8 @@ int protocore_platform_i2c_read(uint8_t bus, uint16_t addr, uint8_t *buf, uint32
         return 0;
     }
     esp_err_t e = i2c_master_start(cmd);
-    // A 10-bit read names the full address in the write direction first, then turns the bus around
-    // and repeats the prefix byte with the read bit set.
+    // A 10-bit read names the full address in the write direction first. Then it turns the bus around, and repeats the
+    // prefix byte with the read bit set.
     if (e == ESP_OK && (addr & PROTOCORE_I2C_ADDR_10BIT) != 0)
     {
         e = i2c_addr_w(cmd, addr);
@@ -428,8 +425,8 @@ int protocore_platform_i2c_write_read(uint8_t bus, uint16_t addr, const uint8_t 
     {
         return 0;
     }
-    // One transaction with a repeated start between the write and the read, which is what a
-    // register read is: address the register, then turn the bus around without releasing it.
+    // One transaction with a repeated start between the write and the read. A register read has this shape: address the
+    // register, then turn the bus around and keep it.
     i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, sizeof(b->link));
     if (cmd == NULL)
     {
@@ -501,11 +498,11 @@ int protocore_platform_i2c_probe(uint8_t bus, uint16_t addr, uint32_t ms)
     return e == ESP_OK ? 1 : 0;
 }
 
-// Half a bit period at 100 kHz, the rate the recovery sequence is clocked at.
+// Half a bit period at 100 kHz, the clock rate of the recovery sequence.
 #define PROTOCORE_I2C_RECOVER_HALF_US 5u
 
-// Clocks the bus can be pulsed before the device is declared stuck: a device mid-byte releases
-// SDA within one byte plus its ACK.
+// The clock pulses on the bus before the code declares the device stuck. A device mid-byte releases SDA within one byte
+// plus its ACK.
 #define PROTOCORE_I2C_RECOVER_CLOCKS 9u
 
 int protocore_platform_i2c_recover(uint8_t bus, int sda, int scl)
@@ -521,8 +518,8 @@ int protocore_platform_i2c_recover(uint8_t bus, int sda, int scl)
         i2c_driver_delete(i2c_port_id(bus));
         b->up = EMBED_FALSE;
     }
-    // Drive SCL and let SDA float: a device holding the line low is the only thing pulling it down,
-    // so it reads high the moment that device lets go.
+    // Drive SCL and let SDA float. Only a device that holds the line low pulls it down. Thus it reads high when that
+    // device lets go.
     protocore_platform_gpio_mode((uint8_t)scl, PROTOCORE_GPIO_OUT);
     protocore_platform_gpio_mode((uint8_t)sda, PROTOCORE_GPIO_IN_PULLUP);
     protocore_platform_gpio_write((uint8_t)scl, PROTOCORE_GPIO_HIGH);
@@ -534,7 +531,7 @@ int protocore_platform_i2c_recover(uint8_t bus, int sda, int scl)
         protocore_platform_gpio_write((uint8_t)scl, PROTOCORE_GPIO_HIGH);
         esp_rom_delay_us(PROTOCORE_I2C_RECOVER_HALF_US);
     }
-    // A stop is SDA rising while SCL is high, which returns every device to its idle state.
+    // A stop is a rise of SDA while SCL is high, which returns every device to its idle state.
     protocore_platform_gpio_mode((uint8_t)sda, PROTOCORE_GPIO_OUT);
     protocore_platform_gpio_write((uint8_t)sda, PROTOCORE_GPIO_LOW);
     esp_rom_delay_us(PROTOCORE_I2C_RECOVER_HALF_US);

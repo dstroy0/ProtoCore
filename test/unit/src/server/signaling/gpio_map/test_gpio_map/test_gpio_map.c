@@ -1,35 +1,37 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the GPIO pin-mapper core (server/signaling/gpio_map.h).
+// Host tests for the GPIO pin-mapper core (`server/signaling/gpio_map.h`).
 //
-// The only document that governs the emitted report is RFC 8259. Sections 2 through 7 fix the
-// grammar (structural characters, object, array, number, string) and sec 7 fixes what a string may
-// carry unescaped. Nothing publishes this module's member names, member order, element order, or
-// the four direction spellings, so no case here asserts them: the load-bearing case runs the
-// document through a checker written from the sec 2-7 ABNF, and the content cases assert that the
-// pins handed in come back out - one element per pin, in table order, each carrying its own number,
-// its level and its label. A checker that accepted everything would prove nothing, so
-// test_the_grammar_checker_rejects_malformed_texts drives it with texts the RFC's own rules reject.
+// The only document that governs the report is RFC 8259. Sections 2 through 7 set the grammar (structural characters,
+// object, array, number, string). Sec 7 sets what a string can carry with no escape. No document publishes the member
+// names, member order, element order, or the four direction names of this module. Thus no case here asserts them.
 //
-// The control POST is a form data set, which RFC 1866 sec 8.2.1 item 2 does publish: "the name
-// separated from the value by `=' and the pairs separated from each other by `&'". That copy is not
-// in docs/learn/rfc/text; it was fetched from www.rfc-editor.org for this file.
+// The main case runs the document through a checker written from the sec 2-7 ABNF. The content cases assert that the
+// pins that go in come back out. That is one element per pin, in table order, each with its own number, its level and
+// its label. A checker that accepts all texts proves nothing. Thus test_the_grammar_checker_rejects_malformed_texts
+// drives it with texts that the rules of the RFC reject.
 //
-// Two cases are expected to FAIL against the current source:
-//   test_a_report_that_does_not_fit_is_reported_as_such - gpio_map.h line 102 documents
-//     GpioMapNs::n as "bytes a report wrote, or < 0 when it did not fit"; gpio_map.c:99, :113 and
-//     :116 report 0, which is the same value the caller sees for an empty table.
-//   test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin - gpio_map.c:139 accumulates
-//     the decimal with no bound and gpio_map.c:166 narrows it to uint8_t, so "pin=258" is delivered
-//     as pin 2, which TABLE declares an output, and a POST naming a pin that does not exist drives
-//     one that does.
+// The control POST is a form data set, and RFC 1866 sec 8.2.1 item 2 does publish it. An `=` separates the name from
+// the value, and an `&` separates the pairs. That copy is not in docs/learn/rfc/text. Its source is www.rfc-editor.org.
 //
-// The direction and level cases are properties, not spellings: four declared directions must be
-// told apart from one another, and a level is a flag on both the parse and the write paths.
+// Two cases FAIL against the current source:
+//
+// - test_a_report_that_does_not_fit_is_reported_as_such. The header gpio_map.h line 102 documents
+//   GpioMapNs::n as "bytes a report wrote, or < 0 when it did not fit". But gpio_map.c:99, :113 and
+//   :116 report 0. The caller sees the same value for an empty table.
+// - test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin. The code at gpio_map.c:139
+//   adds up the decimal with no bound, and gpio_map.c:166 narrows it to uint8_t. Thus "pin=258"
+//   arrives as pin 2, which TABLE declares an output. A POST that names a pin that does not exist
+//   then drives one that does.
+//
+// The direction and level cases are properties, and not names. A reader must tell the four declared directions apart. A
+// level is a flag on both the parse and the write paths.
 
 #include "server/signaling/gpio_map/gpio_map.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -75,10 +77,10 @@ static int jv_hex(char c)
     return -1;
 }
 
-// sec 7: string = quotation-mark *char quotation-mark, where char is an unescaped octet, one of the
-// eight two-character escapes, or \u followed by four hex digits. A quotation mark, a reverse
-// solidus and every octet below 0x20 MUST be escaped, so meeting one raw ends the walk. The
-// terminating NUL is one of those octets, so an unterminated string is refused too.
+// sec 7: `string = quotation-mark *char quotation-mark`. A char is an octet with no escape, one of the eight
+// two-character escapes, or \u and four hex digits. A quotation mark, a reverse solidus and every octet below 0x20 MUST
+// have an escape. Thus a raw one ends the walk. The NUL at the end is one of those octets. Thus the checker also
+// refuses a string with no end.
 static const char *jv_string(const char *p)
 {
     if (*p != '"')
@@ -180,8 +182,8 @@ static const char *jv_number(const char *p)
 // sec 3: the three literal names, lowercase.
 static const char *jv_lit(const char *p, const char *want)
 {
-    const size_t n = strlen(want);
-    return strncmp(p, want, n) == 0 ? p + n : NULL;
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX);
+    return (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = (want), .cap = (n), .ci = EMBED_FALSE) < (size_t)(n)) == 0 ? p + n : NULL;
 }
 
 // sec 5: array = begin-array [ value *( value-separator value ) ] end-array
@@ -450,7 +452,7 @@ static int jv_has_string(const char *beg, const char *fin, const char *want)
             }
             char buf[64];
             jv_unescape(p, e, buf, sizeof(buf));
-            if (strcmp(buf, want) == 0)
+            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (buf), .other = (want), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
             {
                 return 1;
             }
@@ -470,7 +472,7 @@ static char g_out[512];
 
 static const char *render(const protocore_gpio_pin *pins, uint8_t count, uint32_t cap)
 {
-    memset(g_out, '#', sizeof(g_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)('#'), .bytes = (sizeof(g_out)));
     GpioMapV.args.pins = pins;
     GpioMapV.args.count = count;
     GpioMapV.out_args.out = g_out;
@@ -511,10 +513,17 @@ static const protocore_gpio_pin TABLE[3] = {
     {5, "sense", PROTOCORE_GPIO_DIR_IN, 1},
 };
 
-// A checker that accepts everything certifies nothing, so drive it with texts the sec 2-7 rules
-// name: sec 4 requires a quoted name and a colon, sec 5 separates elements with a single comma,
-// sec 6 forbids a leading zero and a bare point, sec 3 makes the literal names lowercase, sec 7
-// forbids a raw control octet and an escape that is not one of the eight.
+// A checker that accepts all texts certifies nothing. Thus drive it with the texts that the sec 2-7 rules name.
+//
+// - Sec 4 requires a quoted name and a colon.
+//
+// - Sec 5 separates elements with a single comma.
+//
+// - Sec 6 forbids a zero at the start, and a bare point.
+//
+// - Sec 3 makes the literal names lower case.
+//
+// - Sec 7 forbids a raw control octet, and an escape that is not one of the eight.
 void test_the_grammar_checker_rejects_malformed_texts(void)
 {
     static const char *const GOOD[] = {
@@ -527,22 +536,24 @@ void test_the_grammar_checker_rejects_malformed_texts(void)
         "-0.5E10",
     };
     static const char *const BAD[] = {
-        "{\"a\":1,}",  // sec 4: a comma must be followed by a member
-        "[1,]",        // sec 5: a comma must be followed by a value
-        "{a:1}",       // sec 4: a name is a string
-        "{\"a\" 1}",   // sec 4: name-separator missing
-        "{\"a\":}",    // sec 4: member value missing
-        "01",          // sec 6: int = zero / digit1-9 *DIGIT
-        "+1",          // sec 6: only minus may lead
-        ".5",          // sec 6: frac needs an int
-        "1.",          // sec 6: frac = decimal-point 1*DIGIT
-        "1e",          // sec 6: exp = e [sign] 1*DIGIT
-        "tRue",        // sec 3: the literal names MUST be lowercase
-        "\"a",         // sec 7: unterminated
-        "\"a\tb\"",    // sec 7: U+0009 MUST be escaped
-        "\"a\\qb\"",   // sec 7: not one of the eight escapes
-        "\"\\u00g0\"", // sec 7: four hex digits
-        "{} {}",       // sec 2: JSON-text is one value
+        "{\"a\":1,}", // RFC 8259 sec 4: a member must follow a comma.
+        "[1,]",       // RFC 8259 sec 5: a value must follow a comma.
+        "{a:1}",      // RFC 8259 sec 4: a name is a string.
+        "{\"a\" 1}",  // RFC 8259 sec 4: no name-separator.
+        "{\"a\":}",   // RFC 8259 sec 4: no member value.
+
+        "01", // RFC 8259 sec 6: `int = zero / digit1-9 *DIGIT`.
+        "+1", // RFC 8259 sec 6: only minus can come first.
+        ".5", // RFC 8259 sec 6: frac needs an int.
+        "1.", // RFC 8259 sec 6: `frac = decimal-point 1*DIGIT`.
+        "1e", // RFC 8259 sec 6: `exp = e [sign] 1*DIGIT`.
+
+        "tRue",        // RFC 8259 sec 3: the literal names MUST be lower case.
+        "\"a",         // RFC 8259 sec 7: the string has no end.
+        "\"a\tb\"",    // RFC 8259 sec 7: U+0009 MUST have an escape.
+        "\"a\\qb\"",   // RFC 8259 sec 7: not one of the eight escapes.
+        "\"\\u00g0\"", // RFC 8259 sec 7: four hex digits.
+        "{} {}",       // RFC 8259 sec 2: JSON-text is one value.
         "",            //
     };
     for (size_t i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
@@ -555,8 +566,8 @@ void test_the_grammar_checker_rejects_malformed_texts(void)
     }
 }
 
-// The report a browser panel fetches has to parse. Every table size the serializer can be handed
-// walks the sec 2-7 grammar, including the empty one.
+// The report that a browser panel fetches must parse. Every table size that the serializer can get walks the sec 2-7
+// grammar, also the empty one.
 void test_the_report_is_a_json_text(void)
 {
     for (uint8_t n = 0; n <= 3u; n++)
@@ -565,8 +576,8 @@ void test_the_report_is_a_json_text(void)
     }
 }
 
-// One element per pin, in the order the table holds them, each carrying its own pin number, its
-// level and its label. A dropped pin, a duplicated one or a reordered table fails here.
+// One element per pin, in the order of the table, each with its own pin number, its level and its label. A dropped pin,
+// a duplicated one, or a table in a different order fails here.
 void test_every_pin_is_one_element_in_table_order(void)
 {
     const char *s = render(TABLE, 3, (uint32_t)sizeof(g_out));
@@ -581,7 +592,7 @@ void test_every_pin_is_one_element_in_table_order(void)
     }
 }
 
-// No pins is an empty array, not a missing one: the panel gets a document either way.
+// No pins is an empty array, and not an absent one. The panel gets a document in both cases.
 void test_an_empty_table_is_an_empty_array(void)
 {
     const char *s = render(TABLE, 0, (uint32_t)sizeof(g_out));
@@ -589,11 +600,11 @@ void test_an_empty_table_is_an_empty_array(void)
     const char *fin[1];
     TEST_ASSERT_TRUE(jv_text(s));
     TEST_ASSERT_EQUAL_INT(0, jv_elements(s, beg, fin, 1));
-    TEST_ASSERT_EQUAL_INT((int32_t)strlen(s), GpioMapV.n);
+    TEST_ASSERT_EQUAL_INT((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX), GpioMapV.n);
 }
 
-// A prefix of the table is the same document with fewer elements, so the separator is placed
-// between elements and never before the first or after the last.
+// A prefix of the table is the same document with fewer elements. Thus the separator goes between elements, and never
+// before the first or after the last.
 void test_a_shorter_table_is_the_same_document_with_fewer_elements(void)
 {
     for (uint8_t n = 0; n <= 3u; n++)
@@ -606,10 +617,9 @@ void test_a_shorter_table_is_the_same_document_with_fewer_elements(void)
     }
 }
 
-// RFC 8259 sec 7: a quotation mark, a reverse solidus and U+0000 through U+001F MUST be escaped.
-// A label is caller-owned text, so a label that closed its own string would let whoever names the
-// pins write the rest of the document. The identity check is what proves the escape is an escape
-// and not a deletion.
+// RFC 8259 sec 7: a quotation mark, a reverse solidus and U+0000 through U+001F MUST have an escape. The caller owns
+// the label text. Thus a label that closes its own string lets the caller that names the pins write the rest of the
+// document. The identity check proves that the escape keeps the character, and does not delete it.
 void test_a_label_cannot_escape_its_string(void)
 {
     static const char *const LABEL[] = {
@@ -636,7 +646,7 @@ void test_a_label_cannot_escape_its_string(void)
     }
 }
 
-// gpio_map.h line 53 declares the level a 0/1 flag, so every truthy sample is the same document.
+// gpio_map.h line 53 declares the level a 0/1 flag. Thus every truthy sample is the same document.
 void test_the_reported_level_is_a_flag(void)
 {
     protocore_gpio_pin pins[1] = {{7, "x", PROTOCORE_GPIO_DIR_OUT, 0}};
@@ -659,9 +669,9 @@ void test_the_reported_level_is_a_flag(void)
     TEST_ASSERT_FALSE(jv_has_number(beg[0], fin[0], 200u));
 }
 
-// Four declared directions, four names a panel can tell apart: a pull-up input that renders as a
-// plain input renders a pin the panel will not offer to drive as one it will. The spellings
-// themselves are the module's own and are not asserted.
+// Four declared directions, and four names that a panel can tell apart. A pull-up input that renders as a plain input
+// shows a pin that the panel does not drive as one that it drives. The names belong to the module, and the test does
+// not assert them.
 void test_the_four_directions_are_told_apart(void)
 {
     static const protocore_gpio_dir DIR[4] = {PROTOCORE_GPIO_DIR_IN, PROTOCORE_GPIO_DIR_IN_PULLUP,
@@ -677,41 +687,41 @@ void test_the_four_directions_are_told_apart(void)
     {
         for (int j = i + 1; j < 4; j++)
         {
-            TEST_ASSERT_TRUE_MESSAGE(strcmp(name[i], name[j]) != 0, "two directions share one name");
+            TEST_ASSERT_TRUE_MESSAGE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name[i]), .other = (name[j]), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0, "two directions share one name");
         }
     }
 }
 
-// A value outside the enumeration still names something, and it must not name the one direction
-// the panel is allowed to drive.
+// A value outside the enumeration still names a direction. It must not name the only direction that the panel can
+// drive.
 void test_an_undeclared_direction_is_not_named_as_an_output(void)
 {
     const char *out_name = dir_name(PROTOCORE_GPIO_DIR_OUT);
     const char *unknown = dir_name((protocore_gpio_dir)99);
     TEST_ASSERT_NOT_NULL(unknown);
     TEST_ASSERT_TRUE(unknown[0] != '\0');
-    TEST_ASSERT_TRUE(strcmp(unknown, out_name) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (unknown), .other = (out_name), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
 }
 
-// The document plus its terminator is what a caller must budget: cap = strlen + 1 is the smallest
-// buffer that yields it, and n counts the octets without the terminator.
+// A caller must budget for the document plus its terminator. The value `cap = strlen + 1` is the smallest buffer that
+// gives it. The value n counts the octets without the terminator.
 void test_the_smallest_buffer_that_holds_the_report(void)
 {
-    const int32_t need = (int32_t)strlen(render(TABLE, 3, (uint32_t)sizeof(g_out)));
+    const int32_t need = (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (uint32_t)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(need > 0);
 
     const char *s = render(TABLE, 3, (uint32_t)need + 1u);
     TEST_ASSERT_EQUAL_INT(need, GpioMapV.n);
-    TEST_ASSERT_EQUAL_INT(need, (int32_t)strlen(s));
+    TEST_ASSERT_EQUAL_INT(need, (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_TRUE(jv_text(s));
 }
 
 // gpio_map.h line 102: n is "bytes a report wrote, or < 0 when it did not fit". Zero is what an
-// empty report is worth, so a caller cannot tell a truncated document from a written one unless
+// empty report is worth. Thus a caller cannot tell a truncated document from a written one unless
 // the short buffer reports negative.
 void test_a_report_that_does_not_fit_is_reported_as_such(void)
 {
-    const int32_t need = (int32_t)strlen(render(TABLE, 3, (uint32_t)sizeof(g_out)));
+    const int32_t need = (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (uint32_t)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(need > 0);
 
     for (uint32_t cap = 1; cap <= (uint32_t)need; cap++)
@@ -721,7 +731,7 @@ void test_a_report_that_does_not_fit_is_reported_as_such(void)
     }
 }
 
-// No destination, no room and no table each produce no document rather than a partial one.
+// An absent destination, an absent room, or an absent table each give no document, and not a partial one.
 void test_the_serializer_refuses_missing_arguments(void)
 {
     GpioMapV.args.pins = TABLE;
@@ -745,8 +755,8 @@ void test_the_serializer_refuses_missing_arguments(void)
     TEST_ASSERT_EQUAL_STRING("", g_out);
 }
 
-// The guard the control POST is checked against: only a pin the table declares an output may be
-// driven, and a pin outside the walked prefix is not in the table at all.
+// The guard for the control POST. The POST can drive only a pin that the table declares an output. A pin outside the
+// walked prefix is not in the table.
 void test_only_a_declared_output_may_be_driven(void)
 {
     TEST_ASSERT_TRUE(is_output(TABLE, 3, 2));
@@ -761,10 +771,9 @@ void test_only_a_declared_output_may_be_driven(void)
     TEST_ASSERT_FALSE(is_output(NULL, 3, 2));
 }
 
-// RFC 1866 sec 8.2.1 item 2 gives the form encoding a browser POSTs: "the name separated from the
-// value by `=' and the pairs separated from each other by `&'". A pair carries its meaning in its
-// name, so the order they arrive in cannot change what is parsed, and a name the reader does not
-// know is skipped.
+// RFC 1866 sec 8.2.1 item 2 gives the form encoding of a browser POST. An `=` separates the name from the value, and an
+// `&` separates the pairs. A pair carries its sense in its name. Thus the arrival order cannot change the parse, and
+// the reader skips a name that it does not know.
 void test_a_set_request_parses_both_fields(void)
 {
     uint8_t pin = 0xFF;
@@ -798,9 +807,9 @@ void test_a_field_name_must_start_at_a_pair_boundary(void)
     TEST_ASSERT_EQUAL_UINT8(0xAAu, level);
 }
 
-// gpio_map.h line 66 holds the pin in a uint8_t and gpio_map.c drives whatever lands there. 258,
-// 514 and 2^32+2 all reduce to 2 when the field is narrowed, and TABLE declares pin 2 an output,
-// so a body naming a pin that cannot exist must not arrive as one that can.
+// The header gpio_map.h line 66 holds the pin in a uint8_t, and gpio_map.c drives the value there. 258, 514 and 2^32+2
+// all become 2 in the narrow field, and TABLE declares pin 2 an output. Thus a body that names a pin that cannot exist
+// must not arrive as one that can.
 void test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin(void)
 {
     static const char *const BODY[] = {
@@ -812,13 +821,13 @@ void test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin(void)
     {
         uint8_t pin = 0xAA;
         uint8_t level = 0xAA;
-        const embed_bool ok = parse_set(BODY[i], strlen(BODY[i]), &pin, &level);
+        const embed_bool ok = parse_set(BODY[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BODY[i]), .cap = MMGR_CARCER_MAX), &pin, &level);
         TEST_ASSERT_TRUE_MESSAGE(!ok || pin != 2u, BODY[i]);
     }
 }
 
-// gpio_map.h line 67 calls level "the level a write drives" and gpio_map.c:248 indexes a two-entry
-// table with it, so every truthy spelling has to arrive as the same value.
+// The header gpio_map.h line 67 calls level "the level a write drives", and gpio_map.c:248 indexes a two-entry table
+// with it. Thus every form of a true value must arrive as the same value.
 void test_the_parsed_level_is_a_flag(void)
 {
     uint8_t pin = 0;
@@ -835,8 +844,8 @@ void test_the_parsed_level_is_a_flag(void)
     TEST_ASSERT_EQUAL_UINT8(0u, level);
 }
 
-// Half a request is not a request: a missing field, an empty value and a non-numeric value each
-// leave the caller's pin and level untouched, so a refused POST cannot drive anything.
+// Half a request is not a request. An absent field, an empty value, or a value that is not a number leaves the pin and
+// level of the caller as they are. Thus a refused POST cannot drive a pin.
 void test_an_incomplete_set_request_is_refused(void)
 {
     uint8_t pin = 0xAA;
@@ -847,7 +856,7 @@ void test_an_incomplete_set_request_is_refused(void)
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(parse_set(BAD[i], strlen(BAD[i]), &pin, &level), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(parse_set(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &pin, &level), BAD[i]);
     }
     TEST_ASSERT_EQUAL_UINT8(0xAAu, pin);
     TEST_ASSERT_EQUAL_UINT8(0xAAu, level);
@@ -857,8 +866,8 @@ void test_an_incomplete_set_request_is_refused(void)
     TEST_ASSERT_FALSE(parse_set("pin=2&level=1", 13, &pin, NULL));
 }
 
-// The body is a length and a pointer, not a C string: the parse stops where the caller says the
-// body stops, whatever the octets after it happen to be.
+// The body is a length and a pointer, and not a C string. The parse stops where the caller says that the body stops,
+// for all octets after it.
 void test_the_body_length_bounds_the_parse(void)
 {
     uint8_t pin = 0;
@@ -868,9 +877,9 @@ void test_the_body_length_bounds_the_parse(void)
     TEST_ASSERT_TRUE(parse_set("pin=2&level=1", 13, &pin, &level));
 }
 
-// Arming the table drives each pin to the mode its own entry declares. The enum and the board
-// profile's pin-mode numbers are different encodings (gpio_map.h lines 31-37), so this reads the
-// seam the profile defines rather than the enum the table holds.
+// When the table arms, it drives each pin to the mode that its own entry declares. The enum and the pin-mode numbers of
+// the board profile are different encodings (gpio_map.h lines 31-37). Thus this reads the seam that the profile
+// defines, and not the enum of the table.
 void test_each_pin_is_armed_in_its_declared_direction(void)
 {
     static const protocore_gpio_pin PINS[4] = {
@@ -889,8 +898,8 @@ void test_each_pin_is_armed_in_its_declared_direction(void)
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_GPIO_IN, protocore_gpio_host_mode(23));
 }
 
-// A sample reports the pin, not the table: whatever the seam holds is what lands in the entry, and
-// a write puts it there. The level a write drives is a flag, the same as the parsed one.
+// A sample reports the pin, and not the table. The value of the seam goes into the entry, and a write puts it there.
+// The level that a write drives is a flag, the same as the parsed one.
 void test_a_sample_reads_the_seam_back_into_the_table(void)
 {
     protocore_gpio_pin pins[2] = {
@@ -926,7 +935,7 @@ void test_a_sample_reads_the_seam_back_into_the_table(void)
     TEST_ASSERT_EQUAL_UINT8(1u, protocore_gpio_host_level(24));
 }
 
-// A table that is not there is walked zero times rather than dereferenced.
+// The code walks an absent table zero times, and does not dereference it.
 void test_a_missing_table_is_walked_zero_times(void)
 {
     GpioMapV.args.pins = NULL;

@@ -5,8 +5,8 @@
 ## What this example teaches
 
 An **NFC/RFID** reader plugged into the [gateway](../RadioGateway/README.md) - the
-ubiquitous NXP **PN532** over I2C. Scanning a tag becomes a northbound event: the tag UID
-is enveloped and published.
+very common NXP **PN532**, over I2C. A tag scan becomes an event to the network side: the code puts the tag
+UID in an envelope, and publishes it.
 
 ```
 tag scan --PN532/I2C--> protocore_pn532_parse_frame() -> UID -> protocore_gateway_uplink()
@@ -16,7 +16,7 @@ tag scan --PN532/I2C--> protocore_pn532_parse_frame() -> UID -> protocore_gatewa
                                            northbound publish (MQTT/HTTP/WS)
 ```
 
-The only hardware-specific code is the I2C carry of the frame bytes. The PN532 protocol -
+The only code for this hardware is the I2C carry of the frame bytes. The PN532 protocol -
 build a command, verify the 6-byte ACK, parse the response - is `services/pn532`:
 
 ```cpp
@@ -28,10 +28,10 @@ uint8_t tfi; const uint8_t *pd; uint8_t pdlen;
 if (protocore_pn532_parse_frame(resp, r, &tfi, &pd, &pdlen) > 0) { /* pd = response PData */ }
 ```
 
-Each frame is `00 00 FF | LEN | LCS | TFI | PData | DCS | 00` with a length checksum and a
-data checksum, both verified by the codec. This sketch runs GetFirmwareVersion at boot to
-confirm the chip, then polls `InListPassiveTarget` and bridges each detected tag's UID. The
-codec is host-tested against the documented command / response frames in `test/test_pn532`.
+Each frame is `00 00 FF | LEN | LCS | TFI | PData | DCS | 00`, with a length checksum and a data
+checksum, and the codec verifies both. This sketch runs GetFirmwareVersion at boot, to confirm the chip.
+Then it does a poll of `InListPassiveTarget`, and sends the UID of each detected tag through the bridge. A
+host test checks the codec against the documented command and response frames in `test/test_pn532`.
 
 ## Wiring (ESP32 <-> PN532, I2C mode)
 
@@ -44,9 +44,9 @@ codec is host-tested against the documented command / response frames in `test/t
 
 Set the PN532's DIP switches to I2C. Its I2C address is `0x24`.
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

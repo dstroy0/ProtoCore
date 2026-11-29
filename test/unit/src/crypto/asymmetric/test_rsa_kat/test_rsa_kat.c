@@ -20,7 +20,9 @@
 // the vectors are the same either way because the arms answer the same contract.
 
 #include "crypto/asymmetric/rsa/rsa.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -74,14 +76,14 @@ static size_t unhex(const char *h, uint8_t *out)
     return n;
 }
 
-// Wycheproof prints the modulus as a DER INTEGER, so a 2048-bit one arrives with the sign byte in
-// front. The primitive takes exactly PROTOCORE_RSA_KEY_BYTES, so the leading zeroes come off.
+// Wycheproof prints the modulus as a DER INTEGER. Thus a 2048-bit one arrives with the sign byte in
+// front. The primitive takes exactly PROTOCORE_RSA_KEY_BYTES. Thus the leading zeroes come off.
 static void unhex_modulus(const char *h, uint8_t out[PROTOCORE_RSA_KEY_BYTES])
 {
     uint8_t raw[PROTOCORE_RSA_KEY_BYTES + 8];
     size_t n = unhex(h, raw);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(PROTOCORE_RSA_KEY_BYTES, (unsigned)n);
-    memcpy(out, raw + (n - PROTOCORE_RSA_KEY_BYTES), PROTOCORE_RSA_KEY_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (raw + (n - PROTOCORE_RSA_KEY_BYTES)), .bytes = (PROTOCORE_RSA_KEY_BYTES));
 }
 
 // The public exponent is four big-endian octets here and one to three hex octets in the tables.
@@ -90,8 +92,8 @@ static void unhex_exponent(const char *h, uint8_t out[4])
     uint8_t raw[8];
     size_t n = unhex(h, raw);
     TEST_ASSERT_LESS_OR_EQUAL_UINT(4u, (unsigned)n);
-    memset(out, 0, 4);
-    memcpy(out + (4u - n), raw, n);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + (4u - n)), .src = (raw), .bytes = (n));
 }
 
 static embed_bool verify_row(const KatRsaVerify *v, protocore_rsa_hash alg, const uint8_t *msg, size_t msg_len)
@@ -146,7 +148,7 @@ void test_rsa_verify_sha512_wycheproof(void)
     run_verify(KAT_RSA_SHA512, ROWS(KAT_RSA_SHA512), PROTOCORE_RSA_HASH_SHA512);
 }
 
-// RSASSA-PSS (RFC 8017 sec 8.1.2): openssl signed these, and PSS draws a random salt, so nothing
+// RSASSA-PSS (RFC 8017 sec 8.1.2): openssl signed these, and PSS draws a random salt. Thus nothing
 // here could have been produced by recomputing the encoding - only a verifier can check them.
 void test_rsa_verify_pss_sha256_openssl(void)
 {
@@ -183,7 +185,7 @@ void test_the_two_padding_modes_do_not_accept_each_other(void)
     }
 }
 
-// A SHA-256 row presented as SHA-512 recovers the same block against a different expected one, so
+// A SHA-256 row presented as SHA-512 recovers the same block against a different expected one. Thus
 // every valid vector must stop verifying when the digest is swapped.
 void test_rsa_verify_rejects_the_wrong_digest(void)
 {
@@ -225,7 +227,7 @@ void test_rsa_verify_rejects_a_tampered_message(void)
 }
 
 // RFC 8017 sec 5.2.2: a signature representative out of range is an error, not a value to reduce.
-// s + n is congruent to s mod n, so a lax implementation recovers the same block and accepts it.
+// s + n is congruent to s mod n. Thus a lax implementation recovers the same block and accepts it.
 void test_rsa_verify_rejects_a_signature_at_or_above_the_modulus(void)
 {
     size_t checked = 0;
@@ -246,7 +248,7 @@ void test_rsa_verify_rejects_a_signature_at_or_above_the_modulus(void)
         size_t msg_len = unhex(v->msg, msg);
 
         // sig += n, big-endian. A sum that carries out of the buffer is no longer congruent to sig
-        // mod n, so those rows carry no claim and are skipped.
+        // mod n. Thus those rows carry no claim and are skipped.
         unsigned carry = 0;
         for (int k = PROTOCORE_RSA_KEY_BYTES - 1; k >= 0; k--)
         {
@@ -318,7 +320,7 @@ void test_rsa_verify_refuses_a_short_signature_and_null_operands(void)
 }
 
 // ---- sign (openssl) --------------------------------------------------------
-// PKCS#1 v1.5 signing is deterministic in the key, the message and the digest, so the signature must
+// PKCS#1 v1.5 signing is deterministic in the key, the message and the digest. Thus the signature must
 // be the one openssl produced, octet for octet.
 void test_rsa_sign_matches_openssl(void)
 {
@@ -339,7 +341,7 @@ void test_rsa_sign_matches_openssl(void)
         RsaV.sign_args.d = d;
         RsaV.sign_args.msg = msg;
         RsaV.sign_args.msg_len = msg_len;
-        RsaV.sign_args.hash = (strcmp(v->hash, "SHA-512") == 0) ? PROTOCORE_RSA_HASH_SHA512 : PROTOCORE_RSA_HASH_SHA256;
+        RsaV.sign_args.hash = ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (v->hash), .other = ("SHA-512"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0) ? PROTOCORE_RSA_HASH_SHA512 : PROTOCORE_RSA_HASH_SHA256;
         RsaV.sign_args.sig = got;
         Rsa.sign(g_work);
         TEST_ASSERT_TRUE_MESSAGE(RsaV.ok, v->hash);
@@ -363,7 +365,7 @@ void test_rsa_sign_then_verify_round_trips(void)
         unhex_exponent(v->e, e);
         size_t msg_len = unhex(v->msg, msg);
         const protocore_rsa_hash alg =
-            (strcmp(v->hash, "SHA-512") == 0) ? PROTOCORE_RSA_HASH_SHA512 : PROTOCORE_RSA_HASH_SHA256;
+            ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (v->hash), .other = ("SHA-512"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0) ? PROTOCORE_RSA_HASH_SHA512 : PROTOCORE_RSA_HASH_SHA256;
 
         RsaV.sign_args.n = n;
         RsaV.sign_args.d = d;
@@ -423,14 +425,14 @@ void test_rsa_sign_refuses_null_operands(void)
 }
 
 // The tables are the point of this suite: an empty one would make every case above pass while
-// asserting nothing, so the row counts are checked before anything else runs on them.
+// asserting nothing. Thus the row counts are checked before anything else runs on them.
 void test_vector_tables_are_populated(void)
 {
     TEST_ASSERT_GREATER_THAN_UINT(0u, (unsigned)ROWS(KAT_RSA_SHA256));
     TEST_ASSERT_GREATER_THAN_UINT(0u, (unsigned)ROWS(KAT_RSA_SHA512));
     TEST_ASSERT_GREATER_THAN_UINT(0u, (unsigned)ROWS(KAT_RSA_SIGN));
 
-    // and both outcomes are represented, so neither branch of run_verify is dead
+    // and both outcomes are represented. Thus neither branch of run_verify is dead
     size_t valid = 0;
     size_t invalid = 0;
     for (size_t i = 0; i < ROWS(KAT_RSA_SHA256); i++)

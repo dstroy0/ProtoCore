@@ -5,7 +5,7 @@
  * @file h2_defaults.h
  * @brief ESP32-H2 die profile - single RISC-V, 320 KB SRAM, BLE 5.0 + 802.15.4, NO Wi-Fi.
  *
- * A Thread/Zigbee/Matter radio part: 802.15.4 + BLE 5.0, no Wi-Fi. 320 KB SRAM, single core, so it
+ * A Thread/Zigbee/Matter radio part: 802.15.4 + BLE 5.0, no Wi-Fi. 320 KB SRAM, single core. Thus it
  * stays at the conservative floor. Full crypto HW: AES, SHA, RSA/MPI, ECC, ECDSA, HMAC, DS. No
  * PSRAM. classic_defaults.h is the sizing floor; every macro is `#ifndef`-guarded.
  */
@@ -36,9 +36,8 @@
 #define PROTOCORE_HW_DS 1
 #endif
 
-// --- SHA accelerator register map ---
-// The die is identified here, so the values are stated here and crypto/ reads only these names. Clock
-// and reset share one PCR register and nothing else holds SHA, so the hold-clear mask is empty.
+// --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and crypto/ reads only
+// these names. Clock and reset share one PCR register and nothing else holds SHA. Thus the hold-clear mask is empty.
 #ifndef PROTOCORE_SHA_BASE
 #define PROTOCORE_SHA_BASE 0x60089000u
 #endif

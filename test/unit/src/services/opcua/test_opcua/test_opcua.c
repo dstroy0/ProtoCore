@@ -3,15 +3,18 @@
 //
 // Host tests for the OPC UA Binary server core (services/opcua/opcua.h).
 //
-// The load-bearing case is test_part6_builtin_type_encodings: OPC UA Part 6 section 5.2.2 publishes
-// the byte sequences for the built-in types this whole stack is written on top of - 1000000000 as
-// 00 CA 9A 3B, -6.5 as 00 00 D0 C0, a null String as FF FF FF FF. Every NodeId, ResponseHeader and
-// Variant above them is those primitives in order, so a byte order that drifts there is a wire
-// format nobody can talk to. The numeric NodeIds and StatusCodes asserted below are the OPC
-// Foundation's own registry assignments (NodeIds.csv, StatusCode.csv).
+// The main case is test_part6_builtin_type_encodings. OPC UA Part 6 section 5.2.2 publishes the byte sequences for the
+// built-in types under this whole stack. They are 1000000000 as 00 CA 9A 3B, -6.5 as 00 00 D0 C0, and a null String as
+// FF FF FF FF. Every NodeId, ResponseHeader and Variant above them is those primitives in order. Thus a byte order that
+// drifts there is a wire format that nobody can talk to.
+//
+// The numeric NodeIds and StatusCodes below are the OPC Foundation's own registry assignments (NodeIds.csv,
+// StatusCode.csv).
 
 #include "services/opcua/opcua.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -22,13 +25,13 @@ void tearDown(void)
 {
 }
 
-// Unity's double assertions are compiled out in this build, so doubles are compared by their bits.
+// This build has no Unity double assertions. Thus the cases compare doubles by their bits.
 static embed_bool same_double(double a, double b)
 {
-    return memcmp(&a, &b, sizeof(a)) == 0;
+    return ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&a), .other = (&b), .bytes = (sizeof(a)))) == 0;
 }
 
-// --- a little-endian composer, independent of the module, for assembling request messages ---
+// --- a little-endian composer, independent of the module, for request messages ---
 
 static uint8_t g_msg[512];
 static size_t g_n;
@@ -64,7 +67,7 @@ static void put_str(const char *s)
         put_u32(0xFFFFFFFFu);
         return;
     }
-    size_t l = strlen(s);
+    size_t l = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
     put_u32((uint32_t)l);
     for (size_t i = 0; i < l; i++)
     {
@@ -92,7 +95,7 @@ static void put_request_header(uint32_t handle)
     put_u8(0x00);
     put_u8(0x00); // ... + ExtensionObject encoding byte "no body"
 }
-// Start a UACP message; the MessageSize is patched by finish().
+// Start a UACP message; finish() patches the MessageSize.
 static void start(const char *type)
 {
     g_n = 0;
@@ -116,8 +119,8 @@ void test_part6_builtin_type_encodings(void)
 {
     uint8_t buf[32];
 
-    // sec 5.2.2.2: "All integer types shall be encoded as little-endian values where the least
-    // significant byte appears first". The worked example is 1000000000 (3B9ACA00h) -> 00 CA 9A 3B.
+    // Sec 5.2.2.2: the encoding of all integer types is little-endian, with the least significant byte first. The
+    // worked example is 1000000000 (3B9ACA00h) -> 00 CA 9A 3B.
     UaWriter w = {buf, sizeof(buf), 0, EMBED_TRUE};
     protocore_ua_w_u32(&w, 1000000000u);
     static const uint8_t INT_EXAMPLE[4] = {0x00, 0xCA, 0x9A, 0x3B};
@@ -134,7 +137,7 @@ void test_part6_builtin_type_encodings(void)
 
     // sec 5.2.2.4: a String is UTF-8 preceded by its length in bytes as an Int32. The spec's
     // example string is a CJK character followed by "Boy". The CJK character is three UTF-8 octets
-    // E6 B0 B4, so the length is 6 and the encoding is 06 00 00 00 E6 B0 B4 42 6F 79.
+    // E6 B0 B4. Thus the length is 6 and the encoding is 06 00 00 00 E6 B0 B4 42 6F 79.
     static const char CJK_BOY[7] = {(char)0xE6, (char)0xB0, (char)0xB4, 'B', 'o', 'y', '\0'};
     w.n = 0;
     w.ok = EMBED_TRUE;
@@ -143,7 +146,7 @@ void test_part6_builtin_type_encodings(void)
     TEST_ASSERT_EQUAL_UINT(10u, w.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(STR_EXAMPLE, buf, 10);
 
-    // sec 5.2.2.4: "A value of -1 is used to indicate a null string", so it is the length alone.
+    // Sec 5.2.2.4: a value of -1 indicates a null string. Thus it is the length alone.
     w.n = 0;
     w.ok = EMBED_TRUE;
     protocore_ua_w_string(&w, NULL, -1);
@@ -160,7 +163,7 @@ void test_part6_builtin_type_encodings(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[1]);
 }
 
-// Every writer has a reader that must return what was written, for the extremes of each width.
+// Every writer has a reader that must return what the writer wrote, for the extremes of each width.
 void test_reader_inverts_the_writer(void)
 {
     uint8_t buf[64];
@@ -189,7 +192,7 @@ void test_reader_inverts_the_writer(void)
 }
 
 // The writer refuses to run past its capacity and latches, and the reader latches on underrun
-// rather than reading past its buffer.
+// and not reading past its buffer.
 void test_bounds_latch(void)
 {
     uint8_t small[3];
@@ -198,7 +201,7 @@ void test_bounds_latch(void)
     TEST_ASSERT_TRUE(w.ok);
     protocore_ua_w_u32(&w, 1); // one octet of room left, four wanted
     TEST_ASSERT_FALSE(w.ok);
-    TEST_ASSERT_EQUAL_UINT(2u, w.n); // nothing partial was written
+    TEST_ASSERT_EQUAL_UINT(2u, w.n); // the call wrote nothing partial
     protocore_ua_w_u8(&w, 1);        // a latched writer stays latched
     TEST_ASSERT_FALSE(w.ok);
 
@@ -211,8 +214,8 @@ void test_bounds_latch(void)
     TEST_ASSERT_EQUAL_UINT(2u, r.off);
 }
 
-// Part 6 sec 5.2.2.4: a String decodes to its bytes, a -1 length is a null String, and a value too
-// large for the destination is refused rather than truncated into it.
+// Part 6 sec 5.2.2.4: a String decodes to its bytes, and a -1 length is a null String. The decoder refuses a value too
+// large for the destination, and does not truncate it into it.
 void test_string_decoding(void)
 {
     uint8_t buf[32];
@@ -236,10 +239,9 @@ void test_string_decoding(void)
     TEST_ASSERT_TRUE(r2.err);
 }
 
-// Part 6 sec 5.2.2.9 Table 6: the NodeId encoding byte selects the form, and each form has a fixed
-// field layout. The encoder picks the smallest form the value fits: Two Byte (0x00) for namespace 0
-// with an identifier under 256, Four Byte (0x01) for a namespace under 256 with a UInt16
-// identifier, Numeric (0x02) otherwise.
+// Part 6 sec 5.2.2.9 Table 6: the NodeId encoding byte selects the form, and each form has a fixed field layout. The
+// encoder picks the smallest form that the value fits. Two Byte (0x00) is for namespace 0 with an identifier under 256.
+// Four Byte (0x01) is for a namespace under 256 with a UInt16 identifier. Numeric (0x02) is for all others.
 void test_nodeid_encoding_forms(void)
 {
     uint8_t buf[16];
@@ -294,9 +296,9 @@ void test_nodeid_round_trip(void)
     }
 }
 
-// Part 6 sec 5.2.2.9: the String (0x03), Guid (0x04) and ByteString (0x05) forms carry a namespace
-// and a variable identifier, and Table 6 assigns 0x80 to the NamespaceUri flag and 0x40 to the
-// ServerIndex flag. The decoder must step over all of them and report the id is not numeric.
+// Part 6 sec 5.2.2.9: the String (0x03), Guid (0x04) and ByteString (0x05) forms carry a namespace and a variable
+// identifier. Table 6 assigns 0x80 to the NamespaceUri flag and 0x40 to the ServerIndex flag. The decoder must step
+// over all of them, and report that the id is not numeric.
 void test_nodeid_non_numeric_forms_are_skipped(void)
 {
     // String form: 03, ns, Int32 length, bytes
@@ -329,16 +331,20 @@ void test_nodeid_non_numeric_forms_are_skipped(void)
     TEST_ASSERT_FALSE(protocore_ua_r_nodeid(&r4, &n));
 }
 
-// Part 6 sec 5.2.2.5: "a DateTime value shall be encoded as a 64-bit signed integer which
-// represents the number of 100 nanosecond intervals since January 1, 1601 (UTC)".
+// Part 6 sec 5.2.2.5: a DateTime value is a 64-bit signed integer. It is the number of 100 nanosecond intervals since
+// January 1, 1601 (UTC).
 //
 // The 1601 -> 1970 offset, from the Gregorian calendar alone:
+//
+// ```
 //   1601-01-01 .. 1970-01-01 = 369 years = 369 * 365            = 134685 days
 //   leap days: years divisible by 4 in 1604..1968               = 92
 //              less 1700, 1800, 1900 (centuries not /400)       = -3
 //                                                                 --------
 //                                                                 134774 days
 //   134774 * 86400                                              = 11644473600 seconds
+// ```
+//
 // so 1970-01-01T00:00:01Z is (11644473600 + 1) * 10^7 ticks.
 void test_datetime_epoch(void)
 {
@@ -348,13 +354,13 @@ void test_datetime_epoch(void)
     // one second later is exactly 10^7 ticks later
     TEST_ASSERT_TRUE(10000000LL == protocore_opcua_filetime_from_unix(2) - protocore_opcua_filetime_from_unix(1));
 
-    // a caller with no wall clock yields 0 rather than a false 1601 timestamp
+    // a caller with no wall clock yields 0 and not a false 1601 timestamp
     TEST_ASSERT_TRUE(0 == protocore_opcua_filetime_from_unix(0));
     TEST_ASSERT_TRUE(0 == protocore_opcua_filetime_from_unix(-1));
 }
 
-// Part 6 sec 7.1.2.2: the header is a 3-octet MessageType, a reserved octet ('F' for a final
-// chunk), and a MessageSize UInt32 that "includes the 8 bytes for the Message header".
+// Part 6 sec 7.1.2.2: the header is a 3-octet MessageType, and a reserved octet ('F' for a final chunk). Then comes a
+// MessageSize UInt32 that includes the 8 bytes of the Message header.
 void test_uacp_header(void)
 {
     static const uint8_t HDR[8] = {'H', 'E', 'L', 'F', 0x38, 0x00, 0x00, 0x00};
@@ -416,7 +422,7 @@ void test_hello_parse(void)
     TEST_ASSERT_FALSE(protocore_opcua_parse_hello(g_msg, n, &hello));
 }
 
-// Part 6 sec 7.1.2.4: the Acknowledge carries the same five UInt32 fields and no EndpointUrl, so it
+// Part 6 sec 7.1.2.4: the Acknowledge carries the same five UInt32 fields and no EndpointUrl. Thus it
 // is exactly 8 + 20 = 28 octets. The server's ReceiveBufferSize answers the client's SendBufferSize
 // and vice versa, each capped at what the server can actually hold.
 void test_ack_negotiation(void)
@@ -442,7 +448,7 @@ void test_ack_negotiation(void)
     TEST_ASSERT_EQUAL_UINT32(1u, protocore_ua_r_u32(&r));                  // MaxChunkCount
     TEST_ASSERT_FALSE(r.err);
 
-    // a client asking for less than the server can hold gets what it asked for
+    // a client that asks for less than the server can hold gets what it asked for
     OpcUaHello small = {0, 4096, 2048, 4096, 1};
     TEST_ASSERT_EQUAL_UINT(28u, protocore_opcua_build_ack(&small, out, sizeof(out)));
     UaReader r2 = {out + 8, 20, 0, EMBED_FALSE};
@@ -483,7 +489,7 @@ void test_error_message(void)
     TEST_ASSERT_TRUE(protocore_ua_r_string(&r, reason, sizeof(reason), &rl));
     TEST_ASSERT_EQUAL_STRING("too big", reason);
 
-    // a null reason is the null String form, so the message is the header plus two UInt32
+    // a null reason is the null String form. Thus the message is the header plus two UInt32
     n = protocore_opcua_build_error(PROTOCORE_OPCUA_BAD_TCP_INTERNAL_ERROR, NULL, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(16u, n);
     TEST_ASSERT_EQUAL_HEX8(0xFF, out[12]);
@@ -546,8 +552,8 @@ static size_t build_open_request(uint32_t channel_id, uint32_t seq, uint32_t req
     return finish();
 }
 
-// Part 4 sec 5.5.2: the OpenSecureChannel request fields the server needs to answer, and the
-// response echoing the RequestId and RequestHandle with the token it issued.
+// Part 4 sec 5.5.2: the OpenSecureChannel request fields that the server needs to answer. The response echoes the
+// RequestId and RequestHandle, with the token that the server issued.
 void test_open_secure_channel(void)
 {
     size_t n = build_open_request(0, 51, 1, 0xABCD, 0, 1, 3600000);
@@ -570,7 +576,7 @@ void test_open_secure_channel(void)
     TEST_ASSERT_EQUAL_HEX8('N', out[2]);
     UaMsgHeader h;
     TEST_ASSERT_TRUE(protocore_opcua_parse_header(out, rn, &h));
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)rn, h.size); // the size field is patched to the real length
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)rn, h.size); // the patch puts the real length in the size field
 
     UaReader r = {out + 8, rn - 8, 0, EMBED_FALSE};
     TEST_ASSERT_EQUAL_UINT32(0x1234u, protocore_ua_r_u32(&r)); // SecureChannelId
@@ -595,8 +601,8 @@ void test_open_secure_channel(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_opcua_build_open_response(NULL, 1, 1, 1, 0, 1, out, sizeof(out)));
 }
 
-// An OPN whose body TypeId is not OpenSecureChannelRequest (i=446), or whose MessageType is not
-// OPN, or whose MessageSize disagrees with the octets, is refused.
+// The server refuses an OPN whose body TypeId is not OpenSecureChannelRequest (i=446). It also refuses an OPN whose
+// MessageType is not OPN, or whose MessageSize disagrees with the octets.
 void test_open_secure_channel_rejects_wrong_frames(void)
 {
     size_t n = build_open_request(0, 1, 1, 1, 0, 1, 60000);
@@ -663,9 +669,9 @@ void test_msg_envelope(void)
     TEST_ASSERT_FALSE(protocore_opcua_parse_msg(g_msg, n, &m));
 }
 
-// Every MSG response carries the same envelope back: the SecureChannelId, TokenId and RequestId of
-// the request, its own SequenceNumber, then the response TypeId and a ResponseHeader whose
-// RequestHandle is the request's.
+// Every MSG response carries the same envelope back. That is the SecureChannelId, TokenId and RequestId of the request,
+// and its own SequenceNumber. Then come the response TypeId, and a ResponseHeader with the RequestHandle of the
+// request.
 static void check_msg_response(const uint8_t *out, size_t n, const OpcUaMsg *req, uint32_t seq, uint32_t want_type,
                                uint32_t want_result)
 {
@@ -719,7 +725,7 @@ void test_session_responses(void)
     rn = protocore_opcua_build_get_endpoints_response(&req, &info, 4, 0, out, sizeof(out));
     check_msg_response(out, rn, &req, 4, OPCUA_ID_GET_ENDPOINTS_RESP, OPCUA_STATUS_GOOD);
 
-    // an unknown service draws a ServiceFault carrying BadServiceUnsupported
+    // an unknown service draws a ServiceFault with BadServiceUnsupported
     n = build_msg(1, 2, 7, 8, 999, 59);
     TEST_ASSERT_TRUE(protocore_opcua_parse_msg(g_msg, n, &req));
     rn = protocore_opcua_build_service_fault(&req, OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED, 5, 0, out, sizeof(out));
@@ -739,7 +745,7 @@ void test_variant_round_trip(void)
     OpcUaVariant v;
     OpcUaVariant got;
 
-    memset(&v, 0, sizeof(v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
     v.type = OPCUA_VAR_BOOL;
     v.b = EMBED_TRUE;
     UaWriter w = {buf, sizeof(buf), 0, EMBED_TRUE};
@@ -750,7 +756,7 @@ void test_variant_round_trip(void)
     TEST_ASSERT_EQUAL_INT(OPCUA_VAR_BOOL, got.type);
     TEST_ASSERT_TRUE(got.b);
 
-    memset(&v, 0, sizeof(v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
     v.type = OPCUA_VAR_INT32;
     v.i32 = -12345;
     w.n = 0;
@@ -761,7 +767,7 @@ void test_variant_round_trip(void)
     TEST_ASSERT_TRUE(protocore_ua_r_variant(&r2, &got));
     TEST_ASSERT_EQUAL_INT32(-12345, got.i32);
 
-    memset(&v, 0, sizeof(v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
     v.type = OPCUA_VAR_DOUBLE;
     v.f64 = 3.14159265358979;
     w.n = 0;
@@ -772,7 +778,7 @@ void test_variant_round_trip(void)
     TEST_ASSERT_TRUE(protocore_ua_r_variant(&r3, &got));
     TEST_ASSERT_TRUE(same_double(3.14159265358979, got.f64));
 
-    memset(&v, 0, sizeof(v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
     v.type = OPCUA_VAR_STRING;
     v.str = "hello";
     v.str_len = 5;
@@ -783,7 +789,7 @@ void test_variant_round_trip(void)
     UaReader r4 = {buf, w.n, 0, EMBED_FALSE};
     TEST_ASSERT_TRUE(protocore_ua_r_variant(&r4, &got));
     TEST_ASSERT_EQUAL_INT32(5, got.str_len);
-    TEST_ASSERT_EQUAL_INT(0, memcmp(got.str, "hello", 5));
+    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (got.str), .other = ("hello"), .bytes = (5))));
 
     // a null Variant is the encoding byte 0 alone
     w.n = 0;
@@ -798,14 +804,14 @@ void test_variant_round_trip(void)
     TEST_ASSERT_FALSE(protocore_ua_r_variant(&r5, &got));
 }
 
-// Part 6 sec 5.2.2.17: a DataValue opens with a bit mask naming the fields present - bit 0 Value,
-// bit 1 StatusCode, bit 2 SourceTimestamp, bit 3 ServerTimestamp, bit 4 SourcePicoseconds, bit 5
-// ServerPicoseconds. A Good status is omitted, so only the value bit is set.
+// Part 6 sec 5.2.2.17: a DataValue opens with a bit mask that names the fields present. They are bit 0 Value, bit 1
+// StatusCode, bit 2 SourceTimestamp, and bit 3 ServerTimestamp. Then come bit 4 SourcePicoseconds and bit 5
+// ServerPicoseconds. The encoder omits a Good status. Thus only the value bit is 1.
 void test_datavalue_mask(void)
 {
     uint8_t buf[64];
     OpcUaVariant v;
-    memset(&v, 0, sizeof(v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
     v.type = OPCUA_VAR_UINT32;
     v.u32 = 0xDEADBEEFu;
 
@@ -838,7 +844,7 @@ void test_datavalue_mask(void)
     TEST_ASSERT_EQUAL_HEX8(0x02, buf[0]);
     TEST_ASSERT_EQUAL_UINT(5u, w.n);
 
-    // the timestamp fields are consumed when their bits are set, so the reader lands past them
+    // the reader consumes the timestamp fields when their bits are 1. Thus it lands past them
     static const uint8_t WITH_STAMPS[] = {
         0x0F,                                  // Value + StatusCode + Source + ServerTimestamp
         0x06, 0x2A, 0x00, 0x00, 0x00,          // Int32 42
@@ -895,7 +901,7 @@ void test_read_request_and_response(void)
     TEST_ASSERT_EQUAL_UINT32(101u, req.items[1].id);
 
     OpcUaVariant values[2];
-    memset(values, 0, sizeof(values));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (values), .val = (uint8_t)(0), .bytes = (sizeof(values)));
     values[0].type = OPCUA_VAR_INT32;
     values[0].i32 = 7;
     values[1].type = OPCUA_VAR_NULL;
@@ -935,8 +941,8 @@ void test_read_request_and_response(void)
     TEST_ASSERT_FALSE(r.err);
 }
 
-// A request naming more nodes than the server's fixed table holds keeps the total it was asked for
-// while capturing only what fits, so nothing is written past the array.
+// A request that names more nodes than the server's fixed table holds keeps the requested total. It captures only what
+// fits. Thus the server writes nothing past the array.
 void test_read_request_is_clamped(void)
 {
     size_t n = build_read_request(PROTOCORE_OPCUA_READ_MAX + 3);
@@ -1071,7 +1077,7 @@ void test_write_request_and_response(void)
     check_msg_response(out, rn, &req.msg, 14, OPCUA_ID_WRITE_RESP, OPCUA_STATUS_GOOD);
 }
 
-// The resolver setters accept a handler and a null, so an application can install and remove one.
+// The resolver setters accept a handler and a null. Thus an application can install and remove one.
 void test_resolver_registration(void)
 {
     protocore_opcua_set_browse_handler(browse_handler);

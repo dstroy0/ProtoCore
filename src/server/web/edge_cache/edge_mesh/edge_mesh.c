@@ -78,8 +78,8 @@ static embed_bool magic_bad(const uint8_t *buf, size_t len)
 
 // --- frame codec ---------------------------------------------------------------------------------
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -104,7 +104,7 @@ void protocore_edge_mesh_build_request(const uint8_t *work)
     size_t kl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = canon, .cap = PROTOCORE_EDGE_KEY_MAX);
     size_t hl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hdrs, .cap = PROTOCORE_MESH_HDRS_MAX);
     // Both lengths are strnlen-capped to PROTOCORE_EDGE_KEY_MAX (128) and PROTOCORE_MESH_HDRS_MAX, neither of
-    // which is within three orders of magnitude of the 16-bit wire limit, so neither arm can be
+    // which is within three orders of magnitude of the 16-bit wire limit. Thus neither arm can be
     // taken in any build this library is sized for. The guard is what keeps the u16 length prefixes
     // below honest if either cap is ever raised.
     if (kl > 0xFFFFu || hl > 0xFFFFu)

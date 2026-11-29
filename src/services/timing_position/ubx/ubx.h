@@ -97,7 +97,7 @@ enum protocore_ubx_fix_type
 
 /** @brief Decoded UBX-NAV-PVT payload (the fields an application usually needs; native integer scales). */
 typedef struct // NOSONAR(cpp:S1820): UBX-NAV-PVT is one fixed protocol message. Its ~30 fields mirror the
-               // wire layout, so splitting the struct would be artificial, not clearer
+               // wire layout. Thus splitting the struct would be artificial, not clearer
 {
     uint32_t itow_ms;      ///< GPS time of week of the solution (ms)
     uint16_t year;         ///< UTC year

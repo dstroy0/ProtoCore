@@ -34,7 +34,7 @@ except ImportError:
 
 
 # --------------------------------------------------------------------------------------
-# PID - a faithful re-implementation of src/services/system/control/control.c (same law, so
+# PID - a faithful re-implementation of src/services/system/control/control.c (same law. Thus
 # the simulation matches what the device will actually do).
 # --------------------------------------------------------------------------------------
 class Pid:

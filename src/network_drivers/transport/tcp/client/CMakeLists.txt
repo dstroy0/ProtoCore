@@ -7,8 +7,8 @@ protocore_add_module(network_drivers/transport/tcp/client
   PRIVATE_DEPS
     server/core/worker
     mmgr
-    network_drivers/network/dns/dns_resolver
     network_drivers/transport/diffserv
     network_drivers/transport/tcp/lower
     server/clock
+    vendor/idemip
 )

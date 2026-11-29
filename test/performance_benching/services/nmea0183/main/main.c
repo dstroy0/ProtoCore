@@ -7,14 +7,20 @@
 // protocore_nmea0183_parse() (leading-`$` guard, `*HH` XOR validation, comma field split, talker/type
 // derivation), and the pc_strtof / pc_strtol field-value helpers. Like performance_benching/device/modbus this is
 // a pure codec with no hardware involved: on a real rig the receiver is a plain HardwareSerial UART,
-// which is the application's - no UART / socket / radio I/O is ever performed here, so every call
+// which is the application's - no UART / socket / radio I/O is ever performed here. Thus every call
 // exercises the real production code path over the canonical GGA known-answer vector (checksum 0x47)
 // copied verbatim from test/test_nmea0183/test_nmea0183.cpp.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/nmea0183 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "services/timing_position/nmea0183/nmea0183.h"
 
@@ -28,8 +34,8 @@ static const char GGA_BODY[] = "GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545
 
 void dbench_run(void)
 {
-    const size_t body_len = strlen(GGA_BODY);
-    const size_t gga_len = strlen(GGA);
+    const size_t body_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GGA_BODY), .cap = MMGR_CARCER_MAX);
+    const size_t gga_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GGA), .cap = MMGR_CARCER_MAX);
     static char build_buf[96];
 
     // Parse once up front so the field-value helpers have a real, spec-conformant message to walk.
@@ -45,7 +51,7 @@ void dbench_run(void)
         volatile float sinkf = 0.0f;
         volatile long sinkl = 0;
 
-        // XOR checksum over the 60-byte sentence body: bulk op, so ns/byte and MB/s are reported.
+        // XOR checksum over the 60-byte sentence body: bulk op. Thus ns/byte and MB/s are reported.
         DBENCH_BULK("protocore_nmea0183_checksum", 200000, body_len,
                     sink8 += protocore_nmea0183_checksum(GGA_BODY, body_len));
         // Build `$<body>*HH\r\n` (checksum + framing) from the GGA body.

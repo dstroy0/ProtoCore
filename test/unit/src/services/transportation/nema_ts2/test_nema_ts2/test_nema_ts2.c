@@ -7,7 +7,7 @@
 // The load-bearing case is test_x25_check_value_frames_the_fcs. The FCS is the HDLC/X.25 CRC-16,
 // whose published catalogue check value - the CRC of the ASCII octets "123456789" - is 0x906E. A
 // frame whose address, control, frame type and data spell exactly those nine octets must therefore
-// carry 6E 90 as its FCS, so one assertion pins both the CRC parameters and the low-octet-first
+// carry 6E 90 as its FCS. Thus one assertion pins both the CRC parameters and the low-octet-first
 // transmission order.
 //
 // test_hdlc_good_fcs_residue is the same check from the receiver's side: RFC 1662 sec C.2 states
@@ -15,13 +15,13 @@
 // of 0x0F47", and 0x0F47 is what this engine reports because its final stage already applies the
 // 0xFFFF output XOR.
 //
-// The NEMA TS 2 standard itself is not obtainable here, so the frame-type numbering is asserted only
+// The NEMA TS 2 standard itself is not obtainable here. Thus the frame-type numbering is asserted only
 // as the relation the module documents (a status frame is its command frame plus 128), not against a
 // published table.
 
 #include "services/transportation/nema_ts2/nema_ts2.h"
 #include "shared/crc/crc.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -69,9 +69,9 @@ void test_hdlc_good_fcs_residue(void)
     TEST_ASSERT_EQUAL_UINT(9u, n);
     TEST_ASSERT_EQUAL_HEX16(0x0F47u, (uint16_t)x25_of(out, n));
 
-    // swapping the two FCS octets destroys the residue, which is what makes the order load bearing
+    // a swap of the two FCS octets destroys the residue. Thus the order of the octets matters
     uint8_t swapped[16];
-    memcpy(swapped, out, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (swapped), .src = (out), .bytes = (n));
     uint8_t t = swapped[n - 2];
     swapped[n - 2] = swapped[n - 1];
     swapped[n - 1] = t;
@@ -116,7 +116,7 @@ void test_parse_refuses_any_single_bit_error(void)
     {
         for (int bit = 0; bit < 8; bit++)
         {
-            memcpy(bad, good, n);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
             bad[i] ^= (uint8_t)(1u << bit);
             TEST_ASSERT_FALSE(protocore_nema_ts2_parse(bad, n, &f));
         }
@@ -169,7 +169,7 @@ void test_build_bounds(void)
     TEST_ASSERT_EQUAL_UINT(5u, protocore_nema_ts2_build(0, 0, 0, NULL, 0, out, sizeof(out)));
 }
 
-// An empty span folds nothing into the register, so the FCS is the init through the output stage:
+// An empty span folds nothing into the register. Thus the FCS is the init through the output stage:
 // 0xFFFF reflected is 0xFFFF, XORed with 0xFFFF gives 0.
 void test_crc_of_an_empty_span(void)
 {

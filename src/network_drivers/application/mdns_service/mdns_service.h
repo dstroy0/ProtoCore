@@ -12,7 +12,7 @@
  * that one, because it also probes and resolves name conflicts. Where it does not, the portable
  * responder answers RFC 6762 / RFC 6763 queries on 224.0.0.251:5353 over the UDP listener: A for the
  * host, PTR for the enumeration name and each service type, and SRV + TXT per instance. It advertises
- * rather than defends - no probing, no conflict resolution - so two devices given the same hostname
+ * and not defends - no probing, no conflict resolution - so two devices given the same hostname
  * on one link both answer to it.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -28,9 +28,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_MDNS_SERVICE_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_MDNS_SERVICE_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its
+// arena. A caller takes them once, and passes the pointer to every call. This module alone sets their layout,
+// and this file never names it.
 
 /** @brief What begin takes: hostname, http_port. */
 typedef struct
@@ -64,7 +64,7 @@ typedef struct
  *   MdnsService.begin_args.hostname = ...;
  *   MdnsService.begin_args.http_port = ...;
  *   MdnsService.begin(work);
- *   // MdnsService.ok is what the call reports
+ *   // Result: MdnsService.ok
  * @endcode
  *
  * @var MdnsServiceVars::begin_args
@@ -82,8 +82,9 @@ typedef struct
  * @var MdnsServiceNs::add_service
  *                                  advertise an additional service, e.g. `("_https", "_tcp", 443)`
  *
- * @c work is PROTOCORE_MDNS_SERVICE_BORROW bytes the CALLER took, at an address it knows. It is not held past the call,
- * so nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_MDNS_SERVICE_BORROW bytes the CALLER took, at an address it knows. The module does not keep it
+ * after the call. Thus nothing here points into it. This module decides how to divide those bytes, and this header does
+ * not name the division.
  */
 typedef struct
 {
@@ -104,16 +105,16 @@ typedef struct
     void (*const add_service)(uint8_t *work);
 } MdnsServiceNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in MdnsServiceV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in MdnsServiceV, or a region of the borrow at a fixed offset.
 void protocore_mdns_service_begin(uint8_t *work);
 void protocore_mdns_service_txt(uint8_t *work);
 void protocore_mdns_service_add_service(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `MdnsService.begin(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `MdnsService.begin(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const MdnsServiceNs MdnsService __attribute__((unused)) = {
     .begin = protocore_mdns_service_begin,
     .txt = protocore_mdns_service_txt,
@@ -123,9 +124,9 @@ static const MdnsServiceNs MdnsService __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_MDNS_SERVICE_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

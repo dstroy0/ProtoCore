@@ -18,8 +18,8 @@
 
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h" // protocore_ed25519_pubkey for the RFC 7250 RawPublicKey
-#include "network_drivers/presentation/http/http3/tls13_msg/tls13_msg.h"
-#include "network_drivers/presentation/http/http3/tls13_rpk/tls13_rpk.h" // the RFC 7250 RawPublicKey Certificate
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "network_drivers/tls/tls13_rpk/tls13_rpk.h" // the RFC 7250 RawPublicKey Certificate
 #include "server/clock/clock.h" // protocore_millis() stamps / checks the HelloRetryRequest cookie freshness
 
 EMBED_BEGIN_DECLS
@@ -34,8 +34,8 @@ static const uint8_t ALERT_DECRYPT_ERROR = 51;
 static const uint8_t ALERT_PROTOCOL_VERSION = 70;
 static const uint8_t ALERT_INTERNAL_ERROR = 80;
 
-// HelloRetryRequest cookie freshness window: the client must echo the cookie within this many
-// milliseconds of it being minted (RFC 9147 §5.1). protocore_millis() supplies both timestamps.
+// HelloRetryRequest cookie freshness window: the client must echo the cookie in this many milliseconds after its
+// creation (RFC 9147 §5.1). protocore_millis() supplies both timestamps.
 static const uint64_t DTLS_HRR_COOKIE_MAX_AGE_MS = 60000;
 
 // The record-layer demux (RFC 9147 §4): a first byte 0b001xxxxx is a DTLSCiphertext unified header.
@@ -44,9 +44,9 @@ static embed_bool is_ciphertext(uint8_t b0)
     return (b0 & 0xE0) == 0x20;
 }
 
-// On-wire length of a DTLSCiphertext record from its (plaintext) header, so a datagram carrying more
-// than one record can be walked. Mirrors the header flags DtlsRecord.protect writes. @p cid_len is
-// our negotiated connection id length (the CID is not length-prefixed on the wire, RFC 9146), 0 if none.
+// On-wire length of a DTLSCiphertext record from its (plaintext) header. Thus the code can walk a datagram with more
+// than one record. Mirrors the header flags that DtlsRecord.protect writes. @p cid_len is the length of our negotiated
+// connection id, or 0 if none. On the wire, the CID has no length prefix (RFC 9146).
 static size_t ciphertext_record_len(const uint8_t *rec, size_t avail, size_t cid_len)
 {
     if (avail < 1)
@@ -84,9 +84,8 @@ static int fail(DtlsConn *c, uint8_t alert)
     return -1;
 }
 
-// The Transcript-Hash runs under the suite's hash (RFC 8446 sec 4.4.1), so it goes through the key
-// schedule that bound it rather than naming one here. The schedule a call acts on is named first,
-// which is what tells the entry which hash it is.
+// The Transcript-Hash runs under the hash of the suite (RFC 8446 sec 4.4.1). Thus it goes through the key schedule that
+// bound it, and does not name one here. The call names its schedule first, and that tells the entry which hash it is.
 
 // Start a Transcript-Hash in @p ctx.
 static void transcript_start(DtlsConn *c, uint8_t *ctx)
@@ -104,9 +103,8 @@ static void transcript_add(DtlsConn *c, uint8_t *ctx, const uint8_t *data, size_
     Tls13Ks.transcript_update(ctx);
 }
 
-// The running transcript's hash so far (RFC 8446 intermediate hashes). Finalizing compresses the
-// padded blocks into a copy of the state, so the context comes out untouched and keeps taking
-// messages.
+// The hash of the current transcript so far (RFC 8446 intermediate hashes). The final step compresses the padded blocks
+// into a copy of the state. Thus the context does not change, and continues to take messages.
 static void snapshot(DtlsConn *c, uint8_t *ctx, uint8_t *out)
 {
     Tls13KsV.bind.ks = &c->ks;
@@ -114,24 +112,24 @@ static void snapshot(DtlsConn *c, uint8_t *ctx, uint8_t *out)
     Tls13Ks.transcript_peek(ctx);
 }
 
-// Begin a new outbound flight (RFC 9147 §5.8): drop whatever was buffered for the previous one.
+// Begin a new outbound flight (RFC 9147 §5.8): drop the buffered bytes of the previous one.
 static void flight_reset(DtlsConn *c)
 {
     c->flight_count = 0;
     c->flight_len = 0;
 }
 
-// Append one TLS handshake message (@p tls_msg, 4-byte TLS header + body) to the current flight: wrap
-// it in a DTLS handshake header (message_seq from the running counter, so an optional HelloRetryRequest
-// shifts every later message up by one) and buffer the fragment for (re)transmission. @p epoch is 0
-// (DTLSPlaintext) or 2 (DTLSCiphertext). Records are not built here - that happens in flight_transmit,
-// so a retransmission can use fresh record sequence numbers.
+// Append one TLS handshake message (@p tls_msg, 4-byte TLS header + body) to the current flight. Wrap it in a DTLS
+// handshake header, and buffer the fragment for (re)transmission. The message_seq comes from the counter. Thus an
+// optional HelloRetryRequest shifts every later message up by one. @p epoch is 0 (DTLSPlaintext) or 2 (DTLSCiphertext).
+//
+// flight_transmit builds the records, and this code does not. Thus a retransmission can use new record sequence
+// numbers.
 static embed_bool flight_add(const uint8_t *work, DtlsConn *c, uint16_t epoch, const uint8_t *tls_msg, size_t tls_len)
 {
-    // tls_len < 4 is defensive and unreachable from any input the server accepts - every caller
-    // passes a builder's output, and a TLS handshake message is never shorter than its own 4-byte
-    // header - which is why it and every `if (!flight_add(...))` at the call sites carry coverage
-    // exclusions.
+    // tls_len < 4 is defensive. No input that the server accepts gets to it. Every caller passes the output of a
+    // builder, and a TLS handshake message is never shorter than its own 4-byte header. Thus it, and every `if
+    // (!flight_add(...))` at the call sites, carry coverage exclusions.
     if (tls_len < 4)
     {
         return EMBED_FALSE;
@@ -148,8 +146,8 @@ static embed_bool flight_add(const uint8_t *work, DtlsConn *c, uint16_t epoch, c
     const uint32_t body_len = (uint32_t)(tls_len - 4);
     const uint16_t msg_seq = c->tx_msg_seq++;
 
-    // A message longer than per_frag becomes several fragments, each its own entry and its own
-    // record. An empty body still emits one, which is why the offset is tested after the append.
+    // A message longer than per_frag becomes several fragments, each with its own entry and its own record. An empty
+    // body still makes one. Thus the code tests the offset after the append.
     uint32_t off = 0;
     do
     {
@@ -180,10 +178,10 @@ static embed_bool flight_add(const uint8_t *work, DtlsConn *c, uint16_t epoch, c
     return EMBED_TRUE;
 }
 
-// Protect the buffered flight into @p out with FRESH record sequence numbers (RFC 9147 §5.8: a
-// retransmission MUST use new sequence numbers - reusing one would repeat an AEAD nonce and be dropped
-// by the peer's replay window). Records the record number of each message's transmission for ACK
-// matching. Used for both the initial send and every retransmission.
+// Protect the buffered flight into @p out with NEW record sequence numbers. RFC 9147 §5.8: a retransmission MUST use
+// new sequence numbers. A number used again repeats an AEAD nonce, and the replay window of the peer drops it. Records
+// the record number of the transmission of each message, for the ACK match. Used for both the initial send and every
+// retransmission.
 static embed_bool flight_transmit(const uint8_t *work, DtlsConn *c, uint8_t *out, size_t out_cap, size_t *out_len)
 {
     for (uint8_t i = 0; i < c->flight_count; i++)
@@ -219,7 +217,7 @@ static embed_bool flight_transmit(const uint8_t *work, DtlsConn *c, uint8_t *out
     return EMBED_TRUE;
 }
 
-// Arm the retransmission timer after (re)sending a flight that expects a peer reply (RFC 9147 §5.8).
+// Arm the retransmission timer after the (re)send of a flight that expects a peer reply (RFC 9147 §5.8).
 static void flight_arm(DtlsConn *c)
 {
     c->awaiting_reply = EMBED_TRUE;
@@ -228,16 +226,16 @@ static void flight_arm(DtlsConn *c)
     c->flight_sent_ms = Clock.ms;
 }
 
-// Stop the retransmission timer: the expected reply arrived, or the flight was acknowledged.
+// Stop the retransmission timer: the expected reply arrived, or the peer acknowledged the flight.
 static void flight_disarm(DtlsConn *c)
 {
     c->awaiting_reply = EMBED_FALSE;
 }
 
-// Emit a HelloRetryRequest (RFC 9147 §5.1, RFC 8446 §4.1.4) asking the client to retry with an
-// X25519 key_share, binding a stateless return-routability cookie to the peer address. Per RFC 8446
-// §4.4.1 the transcript is restarted as the synthetic message_hash(ClientHello1) before the HRR is
-// folded in, so the eventual transcript is message_hash || HRR || ClientHello2 || ServerHello || ...
+// Send a HelloRetryRequest (RFC 9147 §5.1, RFC 8446 §4.1.4). It asks the client to try again with an X25519 key_share,
+// and binds a stateless return-routability cookie to the peer address. Per RFC 8446 §4.4.1, the transcript starts
+// again as the synthetic message_hash(ClientHello1), before the HRR goes into it. Thus the final transcript is
+// message_hash || HRR || ClientHello2 || ServerHello || ...
 static int send_hello_retry(const uint8_t *work, DtlsConn *c, const Tls13ClientHello *ch, const uint8_t *ch1,
                             size_t ch1_len, uint8_t *out, size_t out_cap, size_t *out_len)
 {
@@ -262,7 +260,7 @@ static int send_hello_retry(const uint8_t *work, DtlsConn *c, const Tls13ClientH
     transcript_add(c, c->transcript, c->msgbuf, n); // transcript only; message_hash is never sent
 
     // Stateless cookie with an empty payload: this connection keeps its own transcript across the
-    // retry, so the cookie only has to prove return-routability and bind the client address.
+    // retry. Thus the cookie only has to prove return-routability and bind the client address.
     uint8_t cookie[PROTOCORE_DTLS_COOKIE_MAX];
     size_t dtls_handshake_n = DtlsHandshake.cookie_make(work, c->mac_work, c->cfg.cookie_key, Clock.ms, NULL, 0,
                                                         c->peer_addr, c->peer_addr_len, cookie, sizeof(cookie));
@@ -298,8 +296,8 @@ static int send_hello_retry(const uint8_t *work, DtlsConn *c, const Tls13ClientH
     return 0;
 }
 
-// After a HelloRetryRequest, the retry ClientHello must echo a valid cookie (proving the client's
-// address) before we spend the handshake's asymmetric crypto (RFC 9147 §5.1). No HRR -> nothing to check.
+// After a HelloRetryRequest, the second ClientHello must echo a valid cookie, which proves the address of the client.
+// It must do that before we spend the asymmetric crypto of the handshake (RFC 9147 §5.1). No HRR -> nothing to check.
 static embed_bool protocore_dtls_hrr_cookie_ok(const uint8_t *work, DtlsConn *c, const Tls13ClientHello *ch)
 {
     if (!c->hrr_sent)
@@ -318,9 +316,9 @@ static embed_bool protocore_dtls_hrr_cookie_ok(const uint8_t *work, DtlsConn *c,
     return dtls_handshake_ok;
 }
 
-// Connection-id negotiation (RFC 9146 / RFC 9147 §9): if the client offered a CID we can hold, store it
-// (placed in records we send it) and choose our own CID from the fresh ServerHello random (unique per
-// connection) for the records the client sends us.
+// Connection-id negotiation (RFC 9146 / RFC 9147 §9). If the client offered a CID that we can hold, store it, and put
+// it in the records that we send. Choose our own CID from the new ServerHello random (unique per connection), for the
+// records that the client sends us.
 static void protocore_dtls_negotiate_conn_id(DtlsConn *c, const Tls13ClientHello *ch)
 {
     if (!ch->has_conn_id || ch->conn_id_len > PROTOCORE_DTLS_CID_MAX)
@@ -338,10 +336,10 @@ static void protocore_dtls_negotiate_conn_id(DtlsConn *c, const Tls13ClientHello
                .bytes = PROTOCORE_DTLS_CONN_LOCAL_CID_LEN);
 }
 
-// Consume a ClientHello and emit the whole server flight (ServerHello + the epoch-2 encrypted
-// messages), installing handshake and application keys. Mirrors protocore_quic_tls process_client_hello. If the
-// client did not offer an X25519 key_share, this instead sends a HelloRetryRequest and returns to wait
-// for the client's second ClientHello (RFC 9147 §5.1).
+// Consume a ClientHello, and send the whole server flight (ServerHello + the epoch-2 encrypted messages). Install the
+// handshake and application keys. Mirrors protocore_quic_tls process_client_hello. If the client did not offer an
+// X25519 key_share, this sends a HelloRetryRequest. It then returns, and waits for the second ClientHello of the client
+// (RFC 9147 §5.1).
 static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, size_t msg_len, uint8_t *out,
                                size_t out_cap, size_t *out_len)
 {
@@ -369,7 +367,7 @@ static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, s
 
     // Group negotiation (RFC 8446 §4.1.4): the client offered X25519 but sent no X25519 key_share.
     // Answer with a HelloRetryRequest and await the retry - but only once (a retry that still lacks
-    // the share is fatal, so a malicious client cannot loop us).
+    // the share is fatal. Thus a malicious client cannot loop us).
     if (!ch.has_key_share)
     {
         if (c->hrr_sent)
@@ -386,13 +384,13 @@ static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, s
         return 0;
     }
 
-    // A key_share is present. If it followed our HelloRetryRequest, the client must echo the cookie,
-    // authenticating its address before we spend the handshake's asymmetric crypto (§5.1).
+    // A key_share is present. If it followed our HelloRetryRequest, the client must echo the cookie. That authenticates
+    // its address before we spend the asymmetric crypto of the handshake (§5.1).
     if (!protocore_dtls_hrr_cookie_ok(work, c, &ch))
     {
-        // RFC 9147 sec 5.1: "If a server receives a ClientHello with an invalid cookie, it MUST
-        // terminate the handshake with an illegal_parameter alert", which tells the client to
-        // restart without one rather than that the parameters could not be agreed.
+        // RFC 9147 sec 5.1: a server that gets a ClientHello with an invalid cookie MUST terminate the handshake with
+        // an illegal_parameter alert. That alert tells the client to start again with no cookie. It does not tell the
+        // client that the parameters had no agreement.
         return fail(c, ALERT_ILLEGAL_PARAMETER);
     }
 
@@ -407,7 +405,7 @@ static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, s
     Curve25519.x25519(c->sign_work);
     if (!Curve25519V.ok)
     {
-        // RFC 8446 sec 7.4.2: the shared secret came out all-zero, so the peer's key share was a
+        // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the peer's key share was a
         // point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
         return fail(c, ALERT_ILLEGAL_PARAMETER);
     }
@@ -450,8 +448,8 @@ static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, s
     Tls13KsV.bind.kdf = &DTLS13_KDF;
     Tls13KsV.bind.ks = &c->ks;
     Tls13KsV.bind.s = c->ks_store;
-    // This handshake offers TLS_AES_128_GCM_SHA256 only, so the schedule's hash is SHA-256. It is
-    // stated rather than assumed because the schedule binds either.
+    // This handshake offers only TLS_AES_128_GCM_SHA256. Thus the hash of the schedule is SHA-256. The code states it,
+    // and does not assume it, because the schedule binds either.
     Tls13KsV.bind.is384 = EMBED_FALSE;
     Tls13Ks.early(work);
     Tls13KsV.bind.ks = &c->ks;
@@ -464,16 +462,16 @@ static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, s
     DtlsRecord.keys_derive(work, &c->ep2_cli, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_CLIENT_HS);
     c->ep2_ready = EMBED_TRUE;
 
-    // Raw Public Key negotiation (RFC 7250): if the client offered server_certificate_type = RawPublicKey,
-    // answer with that type in EncryptedExtensions and send our Ed25519 SubjectPublicKeyInfo as the
-    // Certificate instead of the X.509 chain. Additive - a client that does not ask still gets X.509.
+    // Raw Public Key negotiation (RFC 7250). If the client offered server_certificate_type = RawPublicKey, answer with
+    // that type in EncryptedExtensions. Then send our Ed25519 SubjectPublicKeyInfo as the Certificate, in place of the
+    // X.509 chain. Additive: a client that does not ask still gets X.509.
     embed_bool rpk = EMBED_FALSE;
 #if PROTOCORE_ENABLE_TLS_RPK
     rpk = ch.offers_rpk_server_cert;
 #endif
-    // RFC 7250 sec 4.2 outcome 2: a client that sent the extension named the only types it will
-    // take. X.509 is what we answer with when it is among them; RawPublicKey only when this build
-    // has it. Neither in common terminates the handshake rather than sending a type it refuses.
+    // RFC 7250 sec 4.2 outcome 2: a client that sent the extension named the only types that it accepts. We answer with
+    // X.509 when it is in that list, and with RawPublicKey only when this build has it. With neither in common, the
+    // handshake terminates, and we do not send a type that the client refuses.
     if (ch.has_server_cert_type && !ch.offers_x509_server_cert && !rpk)
     {
         return fail(c, ALERT_UNSUPPORTED_CERTIFICATE);
@@ -587,7 +585,7 @@ static int handle_client_finished(uint8_t *work, DtlsConn *c, const uint8_t *msg
 {
     if (msg[0] != TLS_HS_FINISHED || msg_len != 4 + c->ks.len)
     {
-        return fail(c, ALERT_DECODE_ERROR); // only routes a Finished here, so the type arm cannot be taken
+        return fail(c, ALERT_DECODE_ERROR); // only routes a Finished here. Thus the type arm cannot run
     }
     Tls13KsV.bind.ks = &c->ks;
     Tls13KsV.finished_args.base_secret = c->ks.s + TLS13_KS_CLIENT_HS;
@@ -600,9 +598,9 @@ static int handle_client_finished(uint8_t *work, DtlsConn *c, const uint8_t *msg
     }
     transcript_add(c, c->transcript, msg, msg_len);
     c->state = DTLS_CONN_STATE_DONE;
-    flight_disarm(c); // the reply arrived; stop retransmitting the server flight
-    // Re-arm the reassembler for the same message_seq so a retransmitted Finished (its ACK was lost)
-    // completes again and we re-acknowledge it, instead of being rejected as unexpected (RFC 9147 §5.8.3).
+    flight_disarm(c); // The reply arrived. Stop the retransmissions of the server flight.
+    // Arm the reassembler again for the same message_seq. Thus a retransmitted Finished (its ACK did not arrive)
+    // completes again, and we acknowledge it again. The code does not reject it as unexpected (RFC 9147 §5.8.3).
     DtlsHandshake.reasm_init(work, &c->reasm, c->next_recv_msg_seq, c->reasm_buf + 4, PROTOCORE_DTLS_CONN_REASM_CAP);
     return 0;
 }
@@ -620,7 +618,7 @@ static int dispatch_message(uint8_t *work, DtlsConn *c, const uint8_t *tls_msg, 
     }
     if (c->state == DTLS_CONN_STATE_DONE && tls_msg[0] == TLS_HS_FINISHED)
     {
-        c->hs_ack_sent = EMBED_FALSE; // a retransmitted client Finished (our ACK was lost): re-acknowledge it
+        c->hs_ack_sent = EMBED_FALSE; // a retransmitted client Finished (our ACK did not arrive): acknowledge it again
         DtlsHandshake.reasm_init(work, &c->reasm, c->next_recv_msg_seq, c->reasm_buf + 4,
                                  PROTOCORE_DTLS_CONN_REASM_CAP); // accept the next one too
         return 0;
@@ -628,8 +626,8 @@ static int dispatch_message(uint8_t *work, DtlsConn *c, const uint8_t *tls_msg, 
     return fail(c, ALERT_UNEXPECTED_MESSAGE);
 }
 
-// Parse and reassemble the DTLS handshake fragments carried in one record's payload, dispatching each
-// complete TLS message.
+// Parse and reassemble the DTLS handshake fragments in the payload of one record, and dispatch each complete TLS
+// message.
 static int drive_handshake(uint8_t *work, DtlsConn *c, const uint8_t *payload, size_t plen, uint8_t *out,
                            size_t out_cap, size_t *out_len)
 {
@@ -665,9 +663,9 @@ static int drive_handshake(uint8_t *work, DtlsConn *c, const uint8_t *payload, s
     return 0;
 }
 
-// A client ACK (RFC 9147 §7) for the outstanding flight: if it acknowledges every message of the last
-// transmission, the peer has the whole flight, so stop retransmitting (§5.8.3). A partial ACK is
-// ignored here - the timer simply retransmits the whole flight, which is always correct.
+// A client ACK (RFC 9147 §7) for the flight in progress. If it acknowledges every message of the last transmission, the
+// peer has the whole flight. Thus stop the retransmissions (§5.8.3). The code ignores a partial ACK here. The timer
+// retransmits the whole flight, and that is always correct.
 static void process_ack(const uint8_t *work, DtlsConn *c, const uint8_t *body, size_t len)
 {
     if (!c->awaiting_reply)
@@ -702,24 +700,23 @@ static void process_ack(const uint8_t *work, DtlsConn *c, const uint8_t *body, s
 
 // One-record outcome for the protocore_dtls_conn_process datagram walk.
 EMBED_ENUM_BYTE(DtlsRecStep,
-                DTLS_REC_STEP_NEXT,  // record consumed; keep walking the datagram
-                DTLS_REC_STEP_STOP,  // malformed/short record; stop walking (leave the rest)
-                DTLS_REC_STEP_FATAL, // fatal error already recorded via fail(); caller returns -1
+                DTLS_REC_STEP_NEXT,  // Record consumed. Continue the walk of the datagram.
+                DTLS_REC_STEP_STOP,  // Malformed or short record. Stop the walk, and leave the rest.
+                DTLS_REC_STEP_FATAL, // A fatal error, already recorded through fail(). The caller returns -1.
 );
 
-// Process one ciphertext (epoch-2) record at dgram[*off], advancing *off past a well-formed record.
+// Process one ciphertext (epoch-2) record at dgram[*off], and move *off past a correct record.
 static DtlsRecStep process_ciphertext_record(uint8_t *work, DtlsConn *c, const uint8_t *dgram, size_t len, size_t *off,
                                              uint8_t *out, size_t out_cap, size_t *out_len)
 {
     size_t rlen = ciphertext_record_len(dgram + *off, len - *off, c->cid_negotiated ? c->local_cid_len : 0);
     if (!rlen)
     {
-        return DTLS_REC_STEP_STOP; // malformed header; stop walking the datagram
+        return DTLS_REC_STEP_STOP; // malformed header; stop the walk of the datagram
     }
-    // sec 4.5.2: "invalid records SHOULD be silently discarded, thus preserving the association";
-    // an implementation that answers with a fatal alert instead is "extremely susceptible to DoS
-    // attacks because UDP forgery is so easy". A record for an epoch whose keys do not exist yet is
-    // one such record: it is skipped, not answered.
+    // sec 4.5.2: a receiver SHOULD discard invalid records with no error, and keep the association. An implementation
+    // that answers with a fatal alert is open to DoS attacks, because UDP forgery is easy. A record for an epoch whose
+    // keys do not exist yet is one such record. The code skips it, and does not answer it.
     if (!c->ep2_ready)
     {
         *off += rlen;
@@ -733,8 +730,8 @@ static DtlsRecStep process_ciphertext_record(uint8_t *work, DtlsConn *c, const u
                              c->cid_negotiated ? c->local_cid : NULL, c->cid_negotiated ? c->local_cid_len : 0);
     if (!dtls_record_ok)
     {
-        // The same sec 4.5.2 rule: a record that fails its AEAD is discarded and the association
-        // survives. One forged datagram must not end a live connection.
+        // The same sec 4.5.2 rule: the code discards a record that fails its AEAD, and the association continues. One
+        // forged datagram must not end a live connection.
         *off += rlen;
         return DTLS_REC_STEP_NEXT;
     }
@@ -742,7 +739,7 @@ static DtlsRecStep process_ciphertext_record(uint8_t *work, DtlsConn *c, const u
     dtls_record_ok = DtlsRecord.replay_check(work, &c->replay_ep2, info.seq);
     if (!dtls_record_ok)
     {
-        return DTLS_REC_STEP_NEXT; // replay: drop, but keep processing the datagram
+        return DTLS_REC_STEP_NEXT; // replay: drop, but continue with the datagram
     }
     DtlsRecord.replay_mark(work, &c->replay_ep2, info.seq);
     embed_bool is_hs = (info.content_type == PROTOCORE_DTLS_CT_HANDSHAKE);
@@ -761,7 +758,7 @@ static DtlsRecStep process_ciphertext_record(uint8_t *work, DtlsConn *c, const u
     return DTLS_REC_STEP_NEXT;
 }
 
-// Process one plaintext (epoch-0) record at dgram[*off], advancing *off past a well-formed record.
+// Process one plaintext (epoch-0) record at dgram[*off], and move *off past a correct record.
 static DtlsRecStep process_plaintext_record(uint8_t *work, DtlsConn *c, const uint8_t *dgram, size_t len, size_t *off,
                                             uint8_t *out, size_t out_cap, size_t *out_len)
 {
@@ -784,9 +781,9 @@ static DtlsRecStep process_plaintext_record(uint8_t *work, DtlsConn *c, const ui
 // Called above its definition; the ACK helper below reads the handshake state through it.
 void protocore_dtls_server_established(const uint8_t *work);
 
-// Once the client Finished completes the handshake, acknowledge it so the client stops retransmitting
-// its final flight (RFC 9147 §5.8.3). The ACK is a content-type-26 record in the highest available epoch
-// (3, application), covering the epoch-2 Finished record (§7). Sent at most once.
+// When the client Finished completes the handshake, acknowledge it. Thus the client stops the retransmissions of its
+// final flight (RFC 9147 §5.8.3). The ACK is a content-type-26 record in the highest available epoch (3, application).
+// It covers the epoch-2 Finished record (§7). Sent at most one time.
 static void maybe_send_completion_ack(const uint8_t *work, DtlsConn *c, uint8_t *out, size_t out_cap, size_t *out_len)
 {
     DtlsServerV.established_args.c = c;
@@ -895,7 +892,7 @@ void protocore_dtls_server_timeout_ms(const uint8_t *work)
         DtlsServerV.n = -1;
         return;
     }
-    // Wrap-safe remaining time: (deadline - now) as a signed delta, clamped at 0 (already due).
+    // Wrap-safe time left: (deadline - now) as a signed delta, clamped at 0 (already due).
     int32_t remaining = (int32_t)(c->flight_sent_ms + c->pto_ms - Clock.ms);
     DtlsServerV.n = remaining > 0 ? remaining : 0;
 }
@@ -919,7 +916,7 @@ void protocore_dtls_server_on_timeout(const uint8_t *work)
     }
     if (c->retransmits >= PROTOCORE_DTLS_MAX_RETRANSMITS)
     {
-        // Peer is gone; abandon the handshake. No alert - there is nobody to receive it.
+        // The peer left; abandon the handshake. No alert, because there is nobody to receive it.
         c->state = DTLS_CONN_STATE_FAILED;
         c->awaiting_reply = EMBED_FALSE;
         DtlsServerV.n = -1;
@@ -1042,7 +1039,7 @@ void protocore_dtls_server_seal_app(const uint8_t *work)
         DtlsServerV.n = 0;
         return;
     }
-    // tx_seq_ep3 is shared with the completion ACK, so app records never reuse its sequence number.
+    // The completion ACK also uses tx_seq_ep3. Thus app records never use its sequence number again.
     size_t dtls_record_n =
         DtlsRecord.protect(work, &c->ep3_srv, c->tx_seq_ep3++, PROTOCORE_DTLS_CT_APPLICATION_DATA, data, len, out,
                            out_cap, c->cid_negotiated ? c->peer_cid : NULL, c->cid_negotiated ? c->peer_cid_len : 0);

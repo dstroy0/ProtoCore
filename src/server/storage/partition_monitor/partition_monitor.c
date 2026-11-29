@@ -22,12 +22,11 @@
 
 EMBED_BEGIN_DECLS
 
-// The type/subtype codes the classifier reads are the partition table's own, mirrored here as
-// plain numbers so this file stays pure and host-testable. No vendor header: the table walk is a
-// platform seam (protocore_platform_partition_walk), and the vendor's headers live beside it in
-// test/core_setup/hal/.
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The type/subtype codes the classifier reads are the partition table's own, mirrored here as plain numbers so this
+// file stays pure and host-testable. No vendor header: the table walk is a platform seam
+// (protocore_platform_partition_walk), and the vendor's headers live beside it in test/core_setup/hal/. The entries
+// that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -92,7 +91,7 @@ void protocore_partition_monitor_kind(const uint8_t *work)
     }
 }
 
-// The item index selects it; !!i is 0 or 1, so the separator is a load rather than a branch.
+// The item index selects it; !!i is 0 or 1. Thus the separator is a load and not a branch.
 static const char *const PROTOCORE_JSON_SEP[2] = {"", ","};
 
 static const mmgr_field PART_OPEN[] = {{MMGR_FK_LIT, 0, 15, "{\"partitions\":["}, MMGR_END};
@@ -172,7 +171,7 @@ void protocore_partition_monitor_json(const uint8_t *work)
     PartitionMonitorV.n = (int32_t)n;
 }
 
-// The table walk is the vendor's. So it is reached through the platform seam rather than through a
+// The table walk is the vendor's. So it is reached through the platform seam and not through a
 // vendor header: the vendor's headers live beside its implementation in test/core_setup/hal/.
 
 #if PROTOCORE_HAS_VENDOR_OTA
@@ -208,7 +207,7 @@ void protocore_partition_monitor_collect(const uint8_t *work)
 #endif
 
 #if !PROTOCORE_HAS_VENDOR_OTA
-// A part with no partition table reports none, rather than inventing entries a caller would then
+// A part with no partition table reports none, and not inventing entries a caller would then
 // serve as though they described real storage.
 void protocore_partition_monitor_collect(const uint8_t *work)
 {

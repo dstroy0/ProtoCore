@@ -32,9 +32,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_LD2410_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_LD2410_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its arena. A
+// caller takes them once, and passes the pointer to every call. This module alone sets their layout, and this
+// file never names it.
 
 #define LD2410_MAX_GATES 9
 
@@ -218,7 +218,7 @@ typedef struct
  *   Ld2410.parse_report_args.len = ...;
  *   Ld2410.parse_report_args.out = ...;
  *   Ld2410.parse_report(work);
- *   // Ld2410.ok is what the call reports
+ *   // Result: Ld2410.ok
  * @endcode
  *
  * @var Ld2410Ns::parse_report_args
@@ -304,8 +304,8 @@ typedef struct
  * @var Ld2410Ns::restart
  *                         restart the module (brackets the command with enable/end)
  *
- * @c work is PROTOCORE_LD2410_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_LD2410_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
+ * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  */
 typedef struct
 {
@@ -360,9 +360,9 @@ extern Ld2410Ns Ld2410;
 /**
  * @brief The PROTOCORE_LD2410_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

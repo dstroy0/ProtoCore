@@ -13,7 +13,7 @@
  * document's headings.
  *
  * "Sending commands to a Redis server": a client sends the server "an array consisting of only bulk
- * strings", the first bulk string being the command's name and the rest its arguments, so
+ * strings", the first bulk string being the command's name and the rest its arguments. Thus
  * `LLEN mylist` goes out as `*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n`. An encode builds that array.
  *
  * "RESP protocol description" gives the first byte of every type. RESP2 (Redis 2.0): Simple strings
@@ -29,7 +29,7 @@
  * remaining octets: a map of N entries reports 2*N children, one per key and one per value. Nothing
  * recurses and nothing is allocated.
  *
- * A decoded string points into the buffer that was parsed and is never copied, so a caller walking
+ * A decoded string points into the buffer that was parsed and is never copied. Thus a caller walking
  * an aggregate takes what it needs from @ref RespVars::reply before the next parse overwrites it.
  *
  * The module exports one symbol, @ref Resp. Everything in redis_resp.c has internal linkage.
@@ -104,7 +104,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Resp, and reads the outcome off the
  * same handle.
  *
- * No slot member: the codec holds no rows, so no call names one.
+ * No slot member: the codec holds no rows. Thus no call names one.
  *
  * @var RespVars::command
  *                         the array of bulk strings an encode builds ("Sending commands to a Redis server")
@@ -143,15 +143,15 @@ typedef struct
     void (*const parse_reply)(uint8_t *work);
 } RespNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in RespV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in RespV, or a region of the borrow at a fixed offset.
 void protocore_resp_encode_command(const uint8_t *work);
 void protocore_resp_parse_reply(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Resp.encode_command(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Resp.encode_command(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const RespNs Resp __attribute__((unused)) = {
     .encode_command = protocore_resp_encode_command,
     .parse_reply = protocore_resp_parse_reply,

@@ -15,8 +15,8 @@
 EMBED_BEGIN_DECLS
 
 // The largest CoAP message carried in one DTLS application record. RFC 7252 sec 4.6 puts a good
-// upper bound at 1152 octets for the message where nothing is known about the headers, so a larger
-// record is dropped rather than fragmented here.
+// upper bound at 1152 octets for the message where nothing is known about the headers. Thus a larger
+// record is dropped and not fragmented here.
 #define PROTOCORE_COAPS_MSG_CAP 1152
 
 // RFC 9147 sec 4 Figure 3, the DTLSCiphertext unified header's first byte.
@@ -101,7 +101,7 @@ void protocore_coaps_process(uint8_t *work)
     CoapsV.i32 = DtlsServerV.n;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 CoapsVars CoapsV;
 

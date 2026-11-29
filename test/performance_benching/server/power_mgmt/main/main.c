@@ -4,7 +4,7 @@
 // On-device CCOUNT microbenchmark for the SoC power governor (server/power_mgmt): the pure clock
 // decision Power.decide - load-based scaling, the thermal hysteresis that keeps a part parked at
 // the limit from oscillating, and post-brownout recovery - plus Power.json which serializes a
-// plan. All of these take every input explicitly and touch no hardware, so each call here exercises
+// plan. All of these take every input explicitly and touch no hardware. Thus each call here exercises
 // the real production decision path (like performance_benching/device/modbus, a pure codec).
 //
 // Deliberately out of scope: the device binding (Power.brownout / Power.die_temp /
@@ -13,10 +13,14 @@
 // a deterministic bit of math - so they are never benched. They still compile into the library (their
 // esp_* / Arduino symbols are provided by the framework) but this sketch never calls them.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/power_mgmt -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/core/power_mgmt/power_mgmt.h"
 
@@ -52,7 +56,7 @@ static size_t power_json(const PowerPlan *plan, int16_t temp_c, char *out, size_
 void dbench_run(void)
 {
     // Governor limits pinned to the same values test/test_power_mgmt reasons about (which also match
-    // the shipped PROTOCORE_POWER_* defaults), so these numbers describe the real decision.
+    // the shipped PROTOCORE_POWER_* defaults). Thus these numbers describe the real decision.
     PowerCfg cfg;
     PowerV.cfg_out = &cfg;
     Power.defaults(protocore_power_mgmt_span());
@@ -89,7 +93,7 @@ void dbench_run(void)
         DBENCH_OP("Power.decide brownout->recover", 100000,
                   sink_flags += power_decide(&cfg, 100, 25, EMBED_TRUE, 0, EMBED_FALSE).recovering);
 
-        // Serialize a plan to the {"cpu_mhz":...} JSON object (snprintf-backed, so a touch heavier).
+        // Serialize a plan to the {"cpu_mhz":...} JSON object (snprintf-backed. Thus a touch heavier).
         PowerPlan p = power_decide(&cfg, 90, 41, EMBED_FALSE, 60000, EMBED_FALSE);
         DBENCH_OP("Power.json serialize", 20000, sink_len += power_json(&p, 41, json, sizeof(json)));
 

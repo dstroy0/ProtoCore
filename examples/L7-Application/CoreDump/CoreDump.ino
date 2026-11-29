@@ -11,20 +11,24 @@
 //   4. clear the partition             Exc.erase    so the next crash has room
 //
 // Step 3 shows both offload transports. They share one seam: Exc.read pulls the
-// image in chunks, so the FTP uploader streams straight out of flash and neither owner knows about
+// image in chunks. Thus the FTP uploader streams straight out of flash and neither owner knows about
 // the other. A dump that only ever reaches the device's own SD card is still lost with the device;
 // FTP is what gets it to a machine you can run esp-coredump on.
 //
 // The saved file is the RAW core-dump image (ESP-IDF flash format: a 24-byte header, then an
 // ET_CORE ELF at offset 24, then a checksum) - so pass it to the host tool as raw, not elf:
+//
+// ```
 //     esp-coredump info_corefile -c crash.bin -t raw build/firmware.elf
+// ```
+//
 // (`dd bs=1 skip=24` would carve out a plain ELF if you want one.)
 //
 // On Xtensa (ESP32/S2/S3) the summary carries a real backtrace. On RISC-V (C3/C6/H2/P4) it carries a
 // stack dump instead - unwinding needs DWARF off-device, which is exactly why step 3 matters there.
 //
 // GET /exception  -> the decoded crash as JSON (or {} when there is nothing stored)
-// GET /crash      -> triggers a null dereference, so you can watch the whole cycle
+// GET /crash      -> triggers a null dereference. Thus you can watch the whole cycle
 //
 // Requires a `coredump` partition (the default Arduino partition tables have one).
 // Build flags (whole build): PROTOCORE_ENABLE_EXC_DECODER=1 PROTOCORE_ENABLE_FTP=1
@@ -57,7 +61,7 @@ static bool g_uploaded = false;
 
 // Send the library's own log lines to the console. Build with -DPROTOCORE_LOG_LEVEL=PROTOCORE_LOG_LEVEL_DEBUG
 // to watch the FTP conversation step by step; at the default level these lines are not in the
-// binary at all, so leaving the sink registered costs nothing.
+// binary at all. Thus leaving the sink registered costs nothing.
 static void serial_log_sink(uint8_t level, const char *line)
 {
     static const char letters[] = "DIWE";
@@ -103,7 +107,7 @@ void setup()
     Serial.printf("SD: %s\n", sd ? "mounted" : "FAILED");
 
     // Recover anything the previous boot left behind, before doing anything else. Decoding and the
-    // SD copy need no network, so they happen first - a dump survives even if the radio never joins.
+    // SD copy need no network. Thus they happen first - a dump survives even if the radio never joins.
     ExcCoreDump img;
     ExcV.dump.img = &img;
     Exc.present(exc_work);

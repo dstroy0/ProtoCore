@@ -7,7 +7,7 @@
  *
  * OpenADR 3.0 is the demand-response protocol as a REST/JSON API (over HTTP + OAuth2, both already
  * shipped): a VTN (server) posts `event` objects to VENs, and VENs post `report` objects back. This
- * builds the two core JSON objects into a caller buffer, so a device is an OpenADR 3.0 VEN over the
+ * builds the two core JSON objects into a caller buffer. Thus a device is an OpenADR 3.0 VEN over the
  * existing HTTP client/server:
  *
  *  - **event**: `programID`, `eventName`, and an `intervals` array each carrying a `SIMPLE`/`price`/

@@ -14,7 +14,7 @@
 
 // Move the virtual clock and take the pass stamp. service_once() reads the source once per pass,
 // before anything reads the time, and every module measures against that stamp; a case that drives
-// a module directly is standing in for the pass, so it takes the stamp the pass would have.
+// a module directly is standing in for the pass. Thus it takes the stamp the pass would have.
 static void set_now_ms(uint32_t ms)
 {
     set_millis(ms);
@@ -317,7 +317,7 @@ void test_protocore_get_out_of_range_returns_null()
 
 // The very first lookup also bootstraps the built-in handlers, and that bootstrap runs back through
 // THIS namespace - protocore_builtins.c sets Protocols.proto once per entry. A lookup that read
-// Protocols.proto after it would answer for whichever protocol registered last, so the first
+// Protocols.proto after it would answer for whichever protocol registered last. Thus the first
 // request a server ever dispatched went to the wrong handler and produced nothing. Only the first
 // lookup was affected: every one after it skips the bootstrap.
 // The first lookup of a server's life also bootstraps the built-in handlers, and that bootstrap
@@ -335,7 +335,7 @@ void test_the_bootstrapping_lookup_still_answers_for_the_protocol_asked_for()
     ProtocolsV.h = &mine;
     Protocols.add(protocore_session_span());
 
-    // PROTO_HTTP's entry is the sentinel the bootstrap keys on, so clearing it puts the registry
+    // PROTO_HTTP's entry is the sentinel the bootstrap keys on. Thus clearing it puts the registry
     // back where it is before that first lookup.
     ProtocolsV.proto = PROTO_HTTP;
     ProtocolsV.h = NULL;

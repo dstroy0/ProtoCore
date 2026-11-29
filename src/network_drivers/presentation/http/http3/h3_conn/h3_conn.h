@@ -14,7 +14,7 @@
  * @ref H3ConnNs::respond serializes a response (HEADERS + DATA) back onto the request stream and
  * finishes it.
  *
- * QPACK is static-table only (we advertise QPACK_MAX_TABLE_CAPACITY = 0), so no dynamic-table state
+ * QPACK is static-table only (we advertise QPACK_MAX_TABLE_CAPACITY = 0). Thus no dynamic-table state
  * is needed and the encoder / decoder streams carry only their stream-type byte. Fixed storage, no
  * heap; host-testable by feeding it decoded stream bytes through the ::QuicConn callback seam.
  *
@@ -33,7 +33,7 @@ EMBED_BEGIN_DECLS
 
 // PROTOCORE_H3_CONN_BORROW - the bytes one connection runs out of - is stated in
 // protocore_config.h, which sums it into the plaintext arena. The connection carries no key
-// material, so its context leads that one span rather than taking a secure one of its own. A caller
+// material. Thus its context leads that one span and not taking a secure one of its own. A caller
 // takes the span once and binds it; how it is carved is this module's and is never named here.
 
 /**
@@ -75,10 +75,12 @@ typedef struct
  * and reads the outcome off the same handle.
  *
  * @code{.c}
+ *   // Bind the QUIC connection, then start.
  *   H3Conn.bind.qc = quic_ctx_span;
  *   H3Conn.app_args.on_request = on_request;
  *   H3Conn.app_args.app = app;
  *   H3Conn.init(byte_span);
+ *   // Send a response.
  *   H3Conn.respond_args.stream_id = id;
  *   H3Conn.respond_args.status = 200;
  *   H3Conn.respond(byte_span);
@@ -97,12 +99,12 @@ typedef struct
  * @var H3ConnNs::respond
  *                              serialize HEADERS + DATA onto a request stream and finish it
  *
- * @ref H3ConnNs::init overwrites the bound QUIC connection's callbacks with this engine's hooks, so
- * the application callback goes in @ref H3ConnVars::app_args rather than on the transport.
+ * @ref H3ConnNs::init overwrites the bound QUIC connection's callbacks with this engine's hooks. Thus
+ * the application callback goes in @ref H3ConnVars::app_args and not on the transport.
  *
  * The bound span is the CALLER's, at an address it knows. The caller releases it, and the pool wipes
  * on release; this module neither takes it, holds it past the connection, nor releases it. The span
- * IS the connection, so two connections are two spans and never collide.
+ * IS the connection. Thus two connections are two spans and never collide.
  *
  * No storage member: a caller binds, sets operands and reads @ref H3ConnVars::ok, and that is all the
  * surface there is.
@@ -125,15 +127,15 @@ typedef struct
     void (*const respond)(uint8_t *work);
 } H3ConnNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in H3ConnV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in H3ConnV, or a region of the borrow at a fixed offset.
 void protocore_h3_conn_init(uint8_t *work);
 void protocore_h3_conn_respond(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `H3Conn.init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `H3Conn.init(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const H3ConnNs H3Conn __attribute__((unused)) = {
     .init = protocore_h3_conn_init,
     .respond = protocore_h3_conn_respond,

@@ -14,14 +14,15 @@
  *
  * NOTE: enable it for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_DNS_RESOLVER 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
-#include "network_drivers/network/dns/dns_resolver/dns_resolver.h"
+#include "network_drivers/application/dns/dns_resolver/dns_resolver.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -66,9 +67,7 @@ void setup()
         Resolver.verify(protocore_dns_resolver_span());
         const bool verified = ResolverV.ok;
         char b[80];
-        snprintf(b, sizeof(b), "{\"ip\":\"%u.%u.%u.%u\",\"verified\":%s}", (unsigned)((ip >> 24) & 0xFF),
-                 (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 8) & 0xFF), (unsigned)(ip & 0xFF),
-                 verified ? "true" : "false");
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"ip\":\"") - 1u), "{\"ip\":\""}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"verified\":") - 1u), "\",\"verified\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)((ip >> 24) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 16) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 8) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)(ip & 0xFF))), MMGR_VSTR((const char *)(verified ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 5u); }());
         send_text(id, 200, "application/json", b);
     });
     begin_http(80, NULL);

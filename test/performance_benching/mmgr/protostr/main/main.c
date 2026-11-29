@@ -10,7 +10,7 @@
 // against a hit in the first word and against a miss that scans the whole run, because those are
 // the two ends of what a shape costs.
 //
-// The haystack is 32 KB of repeated request headers, long enough that the word loops rather than the
+// The haystack is 32 KB of repeated request headers, long enough that the word loops and not the
 // call dominate, with a marker planted at a known head and tail offset.
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
@@ -51,7 +51,7 @@ void dbench_run(void)
         DBENCH_BANNER("protostr");
         volatile uintptr_t sink = 0;
 
-        // One byte: the match mask and the terminator mask are the same shape, so whichever names
+        // One byte: the match mask and the terminator mask are the same shape. Thus whichever names
         // the lower lane settles it. ':' recurs every few bytes, '~' never occurs.
         DBENCH_OP("find 1B hit head", 2000,
                   sink += (uintptr_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN, .other = ":",
@@ -61,7 +61,7 @@ void dbench_run(void)
                                                 .other_cap = sizeof("~"), .ci = EMBED_FALSE));
 
         // Two and three bytes: one chain of shifted masks decides every start in the word, at a cost
-        // per word that does not depend on what the haystack holds. "zqx" never occurs, so the miss
+        // per word that does not depend on what the haystack holds. "zqx" never occurs. Thus the miss
         // times that chain with no candidate ever reaching a verify.
         DBENCH_OP("find 2B hit head", 2000,
                   sink += (uintptr_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN,

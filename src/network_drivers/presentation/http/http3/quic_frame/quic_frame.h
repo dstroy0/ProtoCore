@@ -21,17 +21,16 @@ EMBED_BEGIN_DECLS
  * Data-bearing frames (CRYPTO / STREAM / CONNECTION_CLOSE reason) point into the caller's packet
  * buffer; nothing is copied. Pure, zero heap, host-tested.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_QUIC_FRAME_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 #define QUIC_FT_PADDING 0x00
 #define QUIC_FT_PING 0x01
@@ -135,7 +134,7 @@ typedef struct
     };
 } QuicFrameHeader;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*parse)(const uint8_t *, const uint8_t *, size_t, QuicFrameHeader *);
@@ -154,7 +153,7 @@ PROTOCORE_NS_LAYOUT(QuicFrameNs, parse, build_padding, build_ping, build_handsha
 
 /**
  * @brief Parse one frame at buf. bytes consumed, or 0 on malformed / .
- * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
  * @param out Out
@@ -163,7 +162,7 @@ PROTOCORE_NS_LAYOUT(QuicFrameNs, parse, build_padding, build_ping, build_handsha
 size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_t len, QuicFrameHeader *out);
 /**
  * @brief N PADDING frames (n zero bytes). n, or 0 if it does not fit.
- * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param n N
@@ -172,7 +171,7 @@ size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_
 size_t protocore_quic_frame_build_padding(const uint8_t *work, uint8_t *out, size_t cap, size_t n);
 /**
  * @brief A PING frame.
- * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @return The size_t.
@@ -180,7 +179,7 @@ size_t protocore_quic_frame_build_padding(const uint8_t *work, uint8_t *out, siz
 size_t protocore_quic_frame_build_ping(const uint8_t *work, uint8_t *out, size_t cap);
 /**
  * @brief A HANDSHAKE_DONE frame.
- * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @return The size_t.
@@ -188,7 +187,7 @@ size_t protocore_quic_frame_build_ping(const uint8_t *work, uint8_t *out, size_t
 size_t protocore_quic_frame_build_handshake_done(const uint8_t *work, uint8_t *out, size_t cap);
 /**
  * @brief A single-range ACK frame (ACK Range Count 0): Largest, ACK Delay, .
- * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param largest Largest
@@ -200,7 +199,7 @@ size_t protocore_quic_frame_build_ack(uint8_t *work, uint8_t *out, size_t cap, u
                                       uint64_t first_range);
 /**
  * @brief A CRYPTO frame carrying len bytes at stream offset.
- * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param offset Offset
@@ -212,7 +211,7 @@ size_t protocore_quic_frame_build_crypto(uint8_t *work, uint8_t *out, size_t cap
                                          size_t len);
 /**
  * @brief A STREAM frame (LEN always set; OFF set when offset > 0; FIN per .
- * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param id Id
@@ -226,7 +225,7 @@ size_t protocore_quic_frame_build_stream(uint8_t *work, uint8_t *out, size_t cap
                                          const uint8_t *data, size_t len, embed_bool fin);
 /**
  * @brief A MAX_DATA frame.
- * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param max Max
@@ -235,7 +234,7 @@ size_t protocore_quic_frame_build_stream(uint8_t *work, uint8_t *out, size_t cap
 size_t protocore_quic_frame_build_max_data(uint8_t *work, uint8_t *out, size_t cap, uint64_t max);
 /**
  * @brief A CONNECTION_CLOSE with a reason phrase. app selects the .
- * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param app App

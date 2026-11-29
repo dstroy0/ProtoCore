@@ -17,7 +17,7 @@
  * is set for the whole build (a .ino #define does not reach the separately
  * compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_TELNET=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  *
  * Flash, open Serial @ 115200 for the IP, then: telnet <ip> 23  (type "help").
  */
@@ -25,6 +25,8 @@
 #define PROTOCORE_ENABLE_TELNET 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/telnet/telnet.h"
@@ -33,8 +35,8 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
-// Each reply's shape is a table, declared once. The library builds it by walking the table, so
-// nothing parses a format string at runtime and no line can come out half-written.
+// A table, declared once, gives the shape of each reply. The library walks the table to build it.
+// Thus nothing parses a format string at run time, and no line can come out half written.
 // The fields are {kind, width, literal length, literal}; a valued field takes one argument below.
 static const mmgr_field REPLY_HEAP[] = {
     {MMGR_FK_LIT, 0, 11, "free heap: "}, MMGR_U32, {MMGR_FK_LIT, 0, 8, " bytes\r\n"}, MMGR_END};
@@ -44,12 +46,12 @@ static const mmgr_field REPLY_ECHO[] = {{MMGR_FK_LIT, 0, 6, "echo: "}, MMGR_STR,
 void on_command(const char *line, uint8_t conn_id)
 {
     (void)conn_id;
-    if (strcmp(line, "help") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("help"), .ci = EMBED_FALSE)) == 0)
     {
         TelnetV.out.text = "commands: help, heap, uptime, <echo>";
         Telnet.println(protocore_telnet_span());
     }
-    else if (strcmp(line, "heap") == 0)
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)) == 0)
     {
         const mmgr_fval heap[] = {MMGR_VU32((uint32_t)ESP.getFreeHeap())};
         TelnetV.out.spec = REPLY_HEAP;
@@ -57,7 +59,7 @@ void on_command(const char *line, uint8_t conn_id)
         TelnetV.out.nv = 1;
         Telnet.frame(protocore_telnet_span());
     }
-    else if (strcmp(line, "uptime") == 0)
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)) == 0)
     {
         const mmgr_fval uptime[] = {MMGR_VU32((uint32_t)millis())};
         TelnetV.out.spec = REPLY_UPTIME;

@@ -12,7 +12,7 @@
  * The leaky operation is deliberately the smallest possible one: a single AES SubBytes step,
  * `PROTOCORE_AES_SBOX[plaintext ^ KEY_BYTE] ^ plaintext` - the exact Hamming-distance intermediate
  * this whole reverse_engineering suite's CPA/TVLA/SPA code already targets. TRIGGER_PIN goes
- * high right before it runs and low right after, so an external capture front end has a clean
+ * high right before it runs and low right after. Thus an external capture front end has a clean
  * edge to arm on.
  *
  * Two build environments, one source file:

@@ -1,51 +1,119 @@
 # SSH Support
 
-ProtoCore includes a **complete SSH-2.0 server protocol**:
-identification-string exchange, algorithm negotiation, Diffie-Hellman key
-exchange, user authentication (password **and** publickey), and the
-connection/channel protocol - all built on constant-memory, side-channel-aware
-primitives.
+ProtoCore has a **complete SSH-2.0 server protocol**. It has the identification string exchange, the
+algorithm negotiation, the Diffie-Hellman key exchange, and the user authentication (password **and**
+`publickey`). It also has the connection and channel protocol. All of it uses primitives with constant
+memory, which give attention to side channels.
 
-The message state machine is driven by a single transport-agnostic dispatcher
-([`server/server.c`](../src/network_drivers/presentation/ssh/server/server.c)) that
-consumes decrypted message payloads and emits responses through a callback, so
-it is fully unit-testable off-target. The TCP glue
-([`network/network.c`](../src/network_drivers/presentation/ssh/network/network.c)) binds a
-[`PROTO_SSH`](@ref PROTO_SSH) connection to a session slot, pumps ring-buffer bytes through the
-banner exchange and binary-packet layer, and writes responses back to the
-socket.
+A single dispatch function drives the message state machine, and it does not depend on the transport
+([`server/server.c`](../src/network_drivers/presentation/ssh/server/server.c)). It takes the decrypted
+message payloads, and sends the responses through a callback. Thus a unit test can cover all of it, off
+the target.
 
-> **Handshake:** banner exchange → `KEXINIT` negotiation → `KEXDH` → `NEWKEYS` →
-> `ssh-userauth` (publickey or password) → `ssh-connection` session channel,
-> with transparent in-session re-keys.
+The TCP layer ([`network/network.c`](../src/network_drivers/presentation/ssh/network/network.c)) binds a
+[`PROTO_SSH`](@ref PROTO_SSH) connection to a session slot. It moves the bytes of the ring buffer through
+the banner exchange and the binary packet layer. It writes the responses back to the socket.
+
+**Handshake:** the banner exchange → the `KEXINIT` negotiation → `KEXDH` → `NEWKEYS` → `ssh-userauth`
+(`publickey` or password) → the `ssh-connection` session channel. Each re-key occurs in the session, and the
+session continues.
 
 ## Feature summary
 
 <details>
 <summary><b>Expand Feature Summary List</b></summary>
 
-- **Crypto-agnostic key exchange** - the KEX method and host-key type are negotiated, not fixed: the server advertises both suites in a runtime-selectable preference order (`ssh_kex_set_prefer_rsa()`, default RSA/DH) and picks the first mutually supported one it holds a key for. A stock `ssh` client gets modern crypto; a device that wants the ESP32-accelerated path forces RSA/DH
-- **curve25519-sha256 key exchange** (RFC 8731 + RFC 7748) - X25519 ECDH. Software radix-2^16 field arithmetic, with the field inversion offloaded to the ESP32 MPI/RSA hardware accelerator (the same modexp engine RSA and DH use)
-- **ecdh-sha2-nistp256 key exchange** (RFC 5656 §4) - ECDH over NIST P-256 (SHA-256). The shared secret is the X coordinate of `d_S * Q_C`, hashed as an mpint with `Q_C`/`Q_S` as 65-byte point strings. ESP32 uses mbedTLS (hardware-accelerated, side-channel-hardened `mbedtls_ecdh_compute_shared`); the native test path is the same software P-256 as the host key, pinned to the RFC 5903 §8.1 shared-secret vectors
-- **DH-group14-SHA256 key exchange** (RFC 3526 + RFC 8268) - 2048-bit MODP, g=2, full exchange-hash + host-key signature; the HW-accelerated path on ESP32
-- **`chacha20-poly1305@openssh.com`** encryption - OpenSSH's default AEAD cipher (the negotiated preference); ChaCha20 (RFC 8439) + Poly1305 with the length field encrypted under a separate key, verified against the RFC 8439 vectors and cross-checked byte-for-byte against OpenSSL. A stock `ssh` client negotiates it; HW-verified against OpenSSH on an ESP32-S3
-- **`aes256-gcm@openssh.com`** encryption (RFC 5647) - AES-256-GCM AEAD, the second negotiated preference; the 4-byte packet length is sent in the clear as additional authenticated data, the packet body is sealed, and the 96-bit nonce's invocation counter advances per packet. AES block hardware-accelerated on ESP32 via mbedTLS (GHASH in software), software AES-256 for native tests; seal/open verified byte-for-byte against the NIST/McGrew AES-256-GCM Test Case 16 vector
-- **AES-256-CTR** encryption (RFC 4344) - the fallback cipher, hardware-accelerated on ESP32 via mbedTLS, software fallback for native tests
-- **HMAC-SHA2-256 / HMAC-SHA2-512** integrity (RFC 6668), including the encrypt-then-MAC variants **`hmac-sha2-256-etm@openssh.com`** / **`hmac-sha2-512-etm@openssh.com`** (OpenSSH's preferred MACs for the aes cipher; the length is authenticated in the clear and the MAC is verified before any decryption) - MAC-verify-before-use invariant; the chacha20-poly1305 AEAD carries its own implicit MAC. All HW-verified against OpenSSH on an ESP32-S3
-- **ssh-ed25519 host key** (RFC 8709 + RFC 8032) - Ed25519 signing over the exchange hash; installed from a 32-byte seed via `protocore_ssh_hostkey_ed25519_set()` alongside or instead of the RSA host key
-- **RSA-SHA2-512 / RSA-SHA2-256** host key (RFC 8332) - PKCS#1 v1.5 signing over the exchange hash. Both hashes are backed by the one `ssh-rsa` key and negotiated as separate `server_host_key_algorithms` (rsa-sha2-512 preferred). Real on both platforms (ESP32 mbedTLS, native full-width modexp), HW-accelerated on ESP32
-- **ECDSA-SHA2-nistp256** host key (RFC 5656) - ECDSA over NIST P-256 (SHA-256), installed from a 32-byte private scalar via `protocore_ssh_hostkey_ecdsa_set()`. ESP32 uses mbedTLS (hardware-accelerated, side-channel-hardened). The native test path is a self-contained software P-256 with RFC 6979 deterministic signing, pinned byte-for-byte to the RFC 6979 A.2.5 (P-256/SHA-256) vectors
-- **Publickey authentication** (RFC 4252 §7) - client `rsa-sha2-512`, `rsa-sha2-256`, `ecdsa-sha2-nistp256` **and** `ssh-ed25519` signatures are verified for real on both platforms (the RSA hash is chosen from the client's signature-algorithm name). An application callback authorizes keys per user
-- **Password authentication** (RFC 4252 §8) - credentials checked via an application callback; the password is wiped from the stack after every attempt. Compile out with `PROTOCORE_SSH_ALLOW_PASSWORD=0` for publickey-only hardening
-- **Keyboard-interactive authentication** (RFC 4256) - opt-in via `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE`; the server sends one non-echoed `Password:` prompt (`USERAUTH_INFO_REQUEST`) and verifies the `USERAUTH_INFO_RESPONSE` through the same password callback, so it is the challenge-response face of password auth (the common `ssh -o PreferredAuthentications=keyboard-interactive` / PAM-password case). The response is wiped from the stack; a response with no armed exchange is refused. HW-verified against OpenSSH 10 on an ESP32-P4 (authenticated + byte-exact channel echo)
-- **Session channel** (RFC 4254) - `shell`/`exec`/`pty-req` accepted; inbound channel data surfaced to the app as a raw byte stream, with RFC 4254 §5.2 window flow control
-- **TCP port forwarding** (`direct-tcpip`, the `ssh -L` local forward) - opt-in via `PROTOCORE_SSH_PORT_FORWARD`; the `ssh_forward` owner opens the outbound connection through the client transport and bridges bytes both ways, with an optional target-allow policy callback
-- **Remote port forwarding** (`forwarded-tcpip`, the `ssh -R` remote forward, RFC 4254 §7) - same `PROTOCORE_SSH_PORT_FORWARD` gate: the client's `tcpip-forward` global request makes the device open a listener, and each inbound connection is bridged back to the client over a server-initiated `forwarded-tcpip` channel (`protocore_ssh_conn_open_forwarded`), gated by the same policy callback. HW-verified on an ESP32-P4: a stock OpenSSH `ssh -R` through the device tunnels a byte-exact reverse round trip. (X11 forwarding is a deliberate non-goal.)
-- **OpenSSH interoperability** - works with a stock `ssh` client (no algorithm overrides): the RX ring and KEXINIT store hold a full modern client KEXINIT, and **`ext-info` / `server-sig-algs`** (RFC 8308) is advertised (`rsa-sha2-512`, `rsa-sha2-256`, `ecdsa-sha2-nistp256` and `ssh-ed25519`, in preference order) so the client picks a key type it can offer. Depending on the server preference the client negotiates `curve25519-sha256` + `ssh-ed25519` (default modern client choice) or `diffie-hellman-group14-sha256` + `rsa-sha2-512`. HW-validated on an ESP32-S3 with a stock OpenSSH client on both suites (curve25519/ed25519 and DH/RSA), including an ed25519-only client key
-- **In-session re-keying** (RFC 4253 §9) - client- or server-initiated; the session id is fixed at the first exchange hash across re-keys
-- **Static-only allocation** - all SSH state pre-allocated in BSS; no heap after `begin()` (except the one-per-connection mbedTLS RSA operation during KEX, freed immediately)
-- **RSA private key never in static memory** - loaded from NVS → stack → sign → volatile-wipe; zero window for overflow-based key exfiltration
-- **Sequence number overflow guard** - connection closed before 32-bit wrap to prevent CTR keystream reuse
+- **Key exchange that does not depend on one crypto method.** The negotiation selects the KEX method and
+  the host key type, and neither has a fixed value. The server offers each suite of the two, in an order of preference that
+  you can select at run time (`ssh_kex_set_prefer_rsa()`, default RSA/DH). It selects the first suite that
+  both sides support and that it has a key for. A standard `ssh` client gets modern crypto. A device that
+  wants the accelerated path of the ESP32 forces RSA/DH.
+- **curve25519-sha256 key exchange** (RFC 8731 + RFC 7748): X25519 ECDH. The field math is in software,
+  with radix 2^16. The field inversion goes to the MPI/RSA hardware accelerator of the ESP32, which is the
+  same modexp engine that RSA and DH use.
+- **ecdh-sha2-nistp256 key exchange** (RFC 5656 §4): ECDH over NIST P-256 (SHA-256). The shared secret is
+  the X coordinate of `d_S * Q_C`, hashed as an mpint, with `Q_C`/`Q_S` as 65-byte point strings. The
+  ESP32 uses mbedTLS (`mbedtls_ecdh_compute_shared`, with hardware acceleration and side channel
+  hardening). The native test path uses the same software P-256 as the host key, and the shared secret
+  vectors of RFC 5903 §8.1 check it.
+- **DH-group14-SHA256 key exchange** (RFC 3526 + RFC 8268): 2048-bit MODP, g=2, with the full exchange
+  hash and the host key signature. This is the path with hardware acceleration on the ESP32.
+- **`chacha20-poly1305@openssh.com` encryption**: the default AEAD cipher of OpenSSH, and the first
+  preference of the negotiation. It is ChaCha20 (RFC 8439) and Poly1305, with the length field encrypted
+  under a separate key. The RFC 8439 vectors verify it, and a check against OpenSSL gives the same bytes.
+  A standard `ssh` client selects it. A hardware test against OpenSSH on an ESP32-S3 verified it.
+- **`aes256-gcm@openssh.com` encryption** (RFC 5647): AES-256-GCM AEAD, the second preference of the
+  negotiation. The 4-byte packet length goes as plaintext, as additional authenticated data. The code
+  encrypts the packet body, and the invocation counter of the 96-bit nonce goes up on each packet.
+- On the ESP32, mbedTLS gives hardware acceleration for the AES block, and GHASH is in software. The native
+  tests use software AES-256. Test Case 16 of NIST/McGrew AES-256-GCM verifies the seal and the open, byte
+  for byte.
+- **AES-256-CTR encryption** (RFC 4344): the fallback cipher. On the ESP32, mbedTLS gives hardware
+  acceleration, and the native tests use a software fallback.
+- **HMAC-SHA2-256 / HMAC-SHA2-512 integrity** (RFC 6668). This includes the `encrypt-then-MAC` forms
+  **`hmac-sha2-256-etm@openssh.com`** / **`hmac-sha2-512-etm@openssh.com`**, which OpenSSH prefers for the
+  AES cipher. The MAC covers the length as plaintext, and the code verifies the MAC before each decrypt.
+- The rule is to verify the MAC before use. The chacha20-poly1305 AEAD carries its own implicit MAC. A
+  hardware test against OpenSSH on an ESP32-S3 verified all of these.
+- **ssh-ed25519 host key** (RFC 8709 + RFC 8032): an Ed25519 signature over the exchange hash. You
+  install it from a 32-byte seed through `protocore_ssh_hostkey_ed25519_set()`, beside the RSA host key or
+  in place of it.
+- **RSA-SHA2-512 / RSA-SHA2-256 host key** (RFC 8332): a PKCS#1 v1.5 signature over the exchange hash.
+  The one `ssh-rsa` key supports both hashes, and the negotiation treats them as separate
+  `server_host_key_algorithms` (rsa-sha2-512 first). It is real on both platforms: mbedTLS on the ESP32,
+  and a modexp of full width on native. The ESP32 has hardware acceleration.
+- **ECDSA-SHA2-nistp256 host key** (RFC 5656): ECDSA over NIST P-256 (SHA-256). You install it from a
+  32-byte private scalar through `protocore_ssh_hostkey_ecdsa_set()`. The ESP32 uses mbedTLS, with hardware
+  acceleration and side channel hardening.
+- The native test path is a software P-256 with no dependencies, and it signs with the deterministic method of
+  RFC 6979. The vectors of RFC 6979 A.2.5 (P-256/SHA-256) give the same bytes.
+- **`publickey` authentication** (RFC 4252 §7). The code verifies the client signatures `rsa-sha2-512`,
+  `rsa-sha2-256`, `ecdsa-sha2-nistp256` **and** `ssh-ed25519` for real, on both platforms. The name of the
+  signature algorithm of the client selects the RSA hash. A callback of the application gives the
+  authorization for the keys of each user.
+- **Password authentication** (RFC 4252 §8). A callback of the application checks the credentials, and
+  the code sets the password on the stack to zero after each attempt. Remove it from the build with
+  `PROTOCORE_SSH_ALLOW_PASSWORD=0`, and thus allow only `publickey`.
+- **`keyboard-interactive` authentication** (RFC 4256). Turn it on with
+  `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE`. The server sends one `Password:` prompt that does not echo
+  (`USERAUTH_INFO_REQUEST`). It verifies the `USERAUTH_INFO_RESPONSE` through the same password callback.
+- Thus it is the challenge and response form of the password authentication. That is the common case of
+  `ssh -o PreferredAuthentications=keyboard-interactive`, and of a PAM password. The code sets the
+  response on the stack to zero, and refuses a response when no exchange is open.
+- A hardware test against OpenSSH 10 on an ESP32-P4 verified it: the authentication passed, and the
+  channel sent the bytes back exactly.
+- **Session channel** (RFC 4254). The server accepts `shell`/`exec`/`pty-req`. It gives the inbound channel
+  data to the application as a raw byte stream, with the window flow control of RFC 4254 §5.2.
+- **TCP port forward** (`direct-tcpip`, the local forward of `ssh -L`). Turn it on with
+  `PROTOCORE_SSH_PORT_FORWARD`. The `ssh_forward` owner opens the outbound connection through the client
+  transport, and moves the bytes in both directions. It has an optional callback for the policy of the
+  allowed targets.
+- **Remote port forward** (`forwarded-tcpip`, the remote forward of `ssh -R`, RFC 4254 §7). The same
+  `PROTOCORE_SSH_PORT_FORWARD` flag controls it. The `tcpip-forward` global request of the client makes the
+  device open a listener.
+- The device sends each inbound connection back to the client, over a `forwarded-tcpip` channel that the
+  server opens (`protocore_ssh_conn_open_forwarded`). The same policy callback controls it.
+- A hardware test on an ESP32-P4 verified it. A standard OpenSSH `ssh -R` through the device gave a
+  reverse round trip, byte for byte. The library does not support X11 forward, by decision.
+- **OpenSSH interoperability.** It works with a standard `ssh` client, with no algorithm changes. The RX
+  ring and the KEXINIT store hold a full modern client KEXINIT.
+- The server sends **`ext-info` / `server-sig-algs`** (RFC 8308), with `rsa-sha2-512`, `rsa-sha2-256`,
+  `ecdsa-sha2-nistp256` and `ssh-ed25519`, in order of preference. Thus the client selects a key type that
+  it can offer.
+- The preference of the server selects each suite. The client gets `curve25519-sha256` + `ssh-ed25519`
+  (the default choice of a modern client), or `diffie-hellman-group14-sha256` + `rsa-sha2-512`.
+- A hardware test on an ESP32-S3, with a standard OpenSSH client, verified each of the two suite types (curve25519/ed25519
+  and DH/RSA). That includes a client key that is only ed25519.
+- **Re-key in the session** (RFC 4253 §9). The client or the server can start it. The session id stays
+  fixed at the first exchange hash, across each re-key.
+- **Static allocation only.** The code allocates all SSH state before use, in BSS. There is no heap after
+  `begin()`. The one exception is the mbedTLS RSA operation during the KEX, once for each connection, and
+  the code releases it at once.
+- **The RSA private key is never in static memory.** It is in a private mbedTLS context on the ESP32, or a borrow from the secure pool
+  (`mmgr/secure.h`) on the software backend. The code sets the DER that it came from to zero before the load returns. The sign
+  function also sets its own temporary values to zero.
+- **A guard against sequence number overflow.** The server closes the connection before the 32-bit
+  number goes past its maximum. Thus the CTR key stream never repeats.
 
 </details>
 
@@ -85,7 +153,8 @@ socket.
 
 ## Authentication and hardening
 
-Two methods are offered. The application installs callbacks:
+The server offers `publickey` and password, and `keyboard-interactive` when that flag is on. The
+application sets each callback function:
 
 ```cpp
 protocore_ssh_auth_set_pubkey_cb([](const char *user, const uint8_t *blob, size_t len) {
@@ -96,72 +165,72 @@ protocore_ssh_auth_set_password_cb([](const char *user, const char *pass) {
 });
 ```
 
-For publickey, the server first answers the no-signature probe with
-`USERAUTH_PK_OK`, then verifies the client's RSA-SHA2-256 signature over the
-session id and request before granting access.
+For `publickey`, the server first answers the probe with no signature with `USERAUTH_PK_OK`. Then it
+verifies the signature of the client over the session id and the request, before it gives access. The
+signature can be `rsa-sha2-512`, `rsa-sha2-256`, `ecdsa-sha2-nistp256` or `ssh-ed25519`.
 
-**Hardening:** define `PROTOCORE_SSH_ALLOW_PASSWORD=0` to compile out password auth
-entirely. The `password` method is then refused and is not advertised in the
-`USERAUTH_FAILURE` method list; only `publickey` remains.
+**Hardening:** define `PROTOCORE_SSH_ALLOW_PASSWORD=0` to remove the password authentication from the
+build completely. Then the server refuses the `password` method, and does not offer it in the
+`USERAUTH_FAILURE` method list. Only `publickey` stays.
 
 ## Host key provisioning
 
-The server reads its RSA-2048 private key from NVS (namespace `ssh_host_key`,
-key `priv_der`) as a DER-encoded PKCS#1/PKCS#8 blob. Generate and store it once
-per device:
+The server reads its RSA-2048 private key from NVS (namespace `ssh_host_key`, key `priv_der`), as a
+PKCS#1/PKCS#8 blob in DER encoding. Make it and store it once for each device:
 
-1. **Generate a 2048-bit key and export DER (PKCS#8) on your workstation.** The
-   bundled generator does both and prints the matching `.pub`:
+1. **Make a 2048-bit key and export DER (PKCS#8) on your workstation.** The generator of this library
+   does both, and writes the matching `.pub`:
 
-   ```sh
-   python3 tools/crypto/gen_ssh_host_key.py --type rsa --out-dir ./keys
-   # -> keys/ssh_host_key.der (store in NVS) and keys/ssh_host_key.pub (known_hosts)
-   ```
+    ```sh
+    python3 tools/crypto/gen_ssh_host_key.py --type rsa --out-dir ./keys
+    # -> keys/ssh_host_key.der (store in NVS) and keys/ssh_host_key.pub (known_hosts)
+    ```
 
-   or by hand with the same tools:
+    Or do it by hand with the same tools:
 
-   ```sh
-   openssl genrsa -out ssh_host.pem 2048
-   openssl pkcs8 -topk8 -nocrypt -in ssh_host.pem -outform DER -out ssh_host.der
-   ```
+    ```sh
+    openssl genrsa -out ssh_host.pem 2048
+    openssl pkcs8 -topk8 -nocrypt -in ssh_host.pem -outform DER -out ssh_host.der
+    ```
 
-   (`ssh_host.der` must be ≤ [`SSH_RSA_KEY_DER_MAX`](@ref SSH_RSA_KEY_DER_MAX) bytes - ~1.2 KB for RSA-2048.)
-   For a worked end-to-end walkthrough of both provisioning paths, see the
-   [`SSHHostKey`](../examples/L5-Session/SSHHostKey/README.md) example.
+    `ssh_host.der` must be ≤ [`SSH_RSA_KEY_DER_MAX`](@ref SSH_RSA_KEY_DER_MAX) bytes (~1.2 KB for
+    RSA-2048). For a worked guide through both provisioning paths, from start to end, see the
+    [`SSHHostKey`](../examples/L5-Session/SSHHostKey/README.md) example.
 
-2. **Write the DER blob into NVS** from a one-time provisioning sketch:
+2. **Write the DER blob into NVS**, from a provisioning sketch that you run one time:
 
-   ```cpp
-   #include <Preferences.h>
-   extern const uint8_t der[] /* = { ...contents of ssh_host.der... } */;
-   extern const size_t der_len;
+    ```cpp
+    #include <Preferences.h>
+    extern const uint8_t der[] /* = { ...contents of ssh_host.der... } */;
+    extern const size_t der_len;
 
-   Preferences p;
-   p.begin("ssh_host_key", false);          // read-write
-   p.putBytes("priv_der", der, der_len);     // key name MUST be "priv_der"
-   p.end();
-   ```
+    Preferences p;
+    p.begin("ssh_host_key", false);          // read-write
+    p.putBytes("priv_der", der, der_len);     // key name MUST be "priv_der"
+    p.end();
+    ```
 
-   Embed `ssh_host.der` as a byte array (e.g. `xxd -i ssh_host.der`), flash the
-   provisioning sketch once, then flash your real firmware.
+    Put `ssh_host.der` in the sketch as a byte array (for example with `xxd -i ssh_host.der`). Flash the
+    provisioning sketch once, and then flash your real firmware.
 
-3. **At boot**, call [`protocore_ssh_rsa_load_pubkey()`](@ref protocore_ssh_rsa_load_pubkey) once (before accepting SSH) so the
-   public half (n, e) is available for the host-key blob. The private half is
-   parsed by the same call and kept for the server's lifetime, as an SSH host key
-   normally is: on ESP32 inside a private mbedTLS context, on the software backend
-   as a secure-pool borrow (`mmgr/secure.h`) whose reclaim wipes.
-   Neither holds it in static memory, and the DER it was read from is wiped before
-   the call returns.
+3. **At boot**, call [`protocore_ssh_rsa_load_pubkey()`](@ref protocore_ssh_rsa_load_pubkey) once, before
+   the server accepts SSH. Thus the public half (n, e) is available for the host key blob.
+    - The same call reads the private half, and holds it for the life of the server, as an SSH host key
+      usually stays.
+    - On the ESP32, it is in a private mbedTLS context. On the software backend, it is a borrow from the
+      secure pool (`mmgr/secure.h`), and the release of that borrow sets it to zero.
+    - Neither form holds it in static memory. The call sets the DER that it read to zero before it
+      returns.
 
-The matching public key for clients' `known_hosts` is derived from the same DER
+The matching public key for the `known_hosts` of the clients comes from the same DER
 (`ssh-keygen -y -f ssh_host.pem`).
 
 ### Known test key (testing only)
 
-For hardware / interop testing there is a committed, **public, insecure** key at
-[`test/fixtures/ssh_test_host_key/`](../test/fixtures/ssh_test_host_key/): the DER as a
-ready-to-include byte array (`ssh_test_host_key.h` -> `PROTOCORE_SSH_TEST_HOST_KEY_DER`) plus
-its `.pub`. Provision it in one step from a sketch:
+For hardware and interop tests, the repository has a **public, insecure** key at
+[`test/fixtures/ssh_test_host_key/`](../test/fixtures/ssh_test_host_key/). It has the DER as a byte array
+that you can include (`ssh_test_host_key.h` -> `PROTOCORE_SSH_TEST_HOST_KEY_DER`), and its `.pub`.
+Provision it in one step from a sketch:
 
 ```cpp
 #include "ssh_test_host_key.h"
@@ -171,52 +240,49 @@ p.putBytes("priv_der", PROTOCORE_SSH_TEST_HOST_KEY_DER, PROTOCORE_SSH_TEST_HOST_
 p.end();
 ```
 
-Its private half is in the repo, so it authenticates nothing. **Never use it in a product** -
-deployments must generate their own key with the steps above and keep it secret.
+Its private half is in the repository, and thus it proves nothing. **Never use it in a product.** Each
+deployment must make its own key with the steps above, and keep it secret.
 
 ## Limitations
 
-- `PROTOCORE_SSH_MAX_CHANNELS` channels per connection (default 1). Port forwarding
-  (`ssh -L` / `ssh -R`, `PROTOCORE_SSH_PORT_FORWARD`), the **SFTP** subsystem
-  (`PROTOCORE_ENABLE_SSH_SFTP`) and **SCP** upload (`PROTOCORE_ENABLE_SSH_SCP`) are all
-  available (opt-in); X11 forwarding is not.
-- SCP serves only the SINK (upload) direction; use SFTP `get` to download.
-- On connection teardown the server closes the TCP without a graceful
-  `SSH_MSG_DISCONNECT`. A client may print a "broken pipe" at the very end of an
-  otherwise-successful session (a plain `ssh <host> exit` shows it too). The data
-  transfer is unaffected. A graceful disconnect is a planned follow-up.
-- The native-build software RSA/AES/bignum paths are not constant-time; they are
-  compiled out of firmware (`#ifndef ARDUINO`) and exist only for host tests. On
-  ESP32 the hardware/mbedTLS paths are used. Native RSA _signing_ and
-  _verification_ are both mathematically complete (validated by a sign→verify
-  round-trip and an openssl KAT).
+- Each connection has `PROTOCORE_SSH_MAX_CHANNELS` channels (default 1). The port forward (`ssh -L` /
+  `ssh -R`, `PROTOCORE_SSH_PORT_FORWARD`), the **SFTP** subsystem (`PROTOCORE_ENABLE_SSH_SFTP`) and the
+  **SCP** upload (`PROTOCORE_ENABLE_SSH_SCP`) are all available, when you turn them on. The X11 forward is
+  not available.
+- SCP serves only the SINK (upload) direction. Use SFTP `get` to download.
+- At the teardown of a connection, the server closes the TCP with no clean `SSH_MSG_DISCONNECT`. A client
+  can print a "broken pipe" at the very end of a session that is otherwise successful. A plain
+  `ssh <host> exit` also shows it. The data transfer has no problem. A clean disconnect is in the plan.
+- The software RSA/AES/bignum paths of the native build do not run in constant time. The firmware build
+  does not include them (`#ifndef ARDUINO`), and they are only for host tests. On the ESP32, the code uses
+  the hardware and mbedTLS paths.
+- The native RSA _signature_ and _verification_ are both mathematically complete. A sign→verify round
+  trip and an openssl KAT validate them.
 
 ## Memory footprint
 
-All numbers use default configuration values.
+All numbers use the default configuration values.
 
 <details>
 <summary><b>Expand Memory Footprint Details Table</b></summary>
 
-| Symbol                    | Type | Notes                                            |
-| ------------------------- | ---- | ------------------------------------------------ |
-| `ssh_pkt[MAX_SSH_CONNS]`  | BSS  | Packet state + RX reassembly buffers             |
-| `ssh_keys[MAX_SSH_CONNS]` | BSS  | 2 × 32-byte AES keys + 2 × 16-byte IV/counters + 2 × 64-byte MAC keys (raw bytes; the key schedule is rebuilt per packet in `crypto_work`, never stored here) |
-| `ssh_dh[MAX_SSH_CONNS]`   | BSS  | DH scalars y, f, K (wiped post-KEX) + H          |
-| `ssh_sess[MAX_SSH_CONNS]` | BSS  | Handshake phase, V_C/I_C/I_S, session id         |
-| `crypto_work[2144]`       | BSS  | Shared crypto scratch (bignum / AES / HMAC / cipher state); wiped after each use |
-| `group14_p`, `group14_g`  | BSS  | RFC 3526 prime + generator (constants)           |
-| `ssh_host_pubkey`         | BSS  | RSA-2048 public key (n + e); no secret material  |
+| Symbol                       | Type | Notes                                            |
+| ---------------------------- | ---- | ------------------------------------------------ |
+| `ssh_pkt[MAX_SSH_CONNS]`     | BSS  | Packet state + RX reassembly buffers             |
+| `ssh_keys[MAX_SSH_CONNS][2]` | BSS  | One key set for each of two epochs: AES keys, IV/counters and MAC keys (raw bytes; the key schedule is rebuilt per packet in `crypto_work`, never stored here) |
+| `ssh_dh[MAX_SSH_CONNS]`      | BSS  | DH scalars y, f, K (wiped post-KEX) + H          |
+| `ssh_sess[MAX_SSH_CONNS]`    | BSS  | Handshake phase, V_C/I_C/I_S, session id         |
+| `crypto_work[2144]`          | BSS  | Shared crypto scratch (bignum / AES / HMAC / cipher state); wiped after each use |
+| `group14_p`, `group14_g`     | BSS  | RFC 3526 prime + generator (constants)           |
+| `ssh_host_pubkey`            | BSS  | RSA-2048 public key (n + e); no secret material  |
 
 </details>
 
-**Key material is excluded by design.** AES-256 keys, HMAC keys, and the DH
-shared secret K live in `ssh_keys[]` / `ssh_dh[]`. The RSA private key is never
-in static memory - it exists only on the stack during `ssh_rsa_sign()` and is
-volatile-wiped before the function returns.
+**Key material has its own symbols, by design.** The AES-256 keys, the HMAC keys and the DH shared secret K
+are in `ssh_keys[]` / `ssh_dh[]`. The RSA private key is never in static memory. It is in a private
+mbedTLS context on the ESP32, or a borrow from the secure pool on the software backend.
 
-The BSS symbols (`ssh_pkt`, `ssh_keys`, `ssh_dh`) are separate linker symbols.
-A linear buffer overflow from `ssh_pkt[i].rx_buf` cannot reach `ssh_keys` in a
-single stride.
+The BSS symbols (`ssh_pkt`, `ssh_keys`, `ssh_dh`) are separate linker symbols. A linear buffer overflow
+from `ssh_pkt[i].rx_buf` cannot get to `ssh_keys` in a single stride.
 
 See [SECURITY.md](SECURITY.md) for the full security treatment.

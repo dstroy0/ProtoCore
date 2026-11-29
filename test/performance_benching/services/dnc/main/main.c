@@ -7,7 +7,7 @@
 // block decoder (protocore_dnc_decode_feed), and the full drip-feed engine (dnc_stream) that frames a
 // whole program with the '%' start/end marker and paces it against reverse-channel XON/XOFF -
 // pure (no heap) and, aside from dnc_stream's send/recv seam, no I/O at all. Worked example for
-// performance_benching/device/<service>/: a pure protocol codec with no hardware involved, so every call here
+// performance_benching/device/<service>/: a pure protocol codec with no hardware involved. Thus every call here
 // exercises the real production code path (contrast with performance_benching/device/ads1115, a peripheral
 // driver where the bus transaction itself is stubbed). dnc_stream still needs a transport seam
 // (DncSendFn/DncRecvFn) to call at all; here it is wired to a tiny stub - send just counts bytes,
@@ -18,10 +18,16 @@
 // test/test_dnc_stream/test_dnc_stream.cpp (test_iso_roundtrip). Out of scope: dnc_stream's
 // higher-level callers (there are none in this library - it is the top of the DNC stack).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/dnc -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "services/machine_tool/dnc/dnc/dnc.h"
 #include "services/machine_tool/dnc/dnc_stream/dnc_stream.h"
@@ -32,7 +38,7 @@
 
 // Transport seam stub for dnc_stream: send just counts bytes (never touches a real UART/socket),
 // recv always reports "no reverse-channel bytes available" (i.e. the controller never asserts
-// XOFF), so a full drip-feed run always completes in one straight pass - the same shape as
+// XOFF). Thus a full drip-feed run always completes in one straight pass - the same shape as
 // test_dnc_stream.cpp's mock_send/mock_recv with every scripted failure/XOFF path disabled.
 typedef struct DncBenchCtx
 {
@@ -86,17 +92,17 @@ void dbench_run(void)
     static const char iso_line[] = "G1 Z-1. F100";
     static uint8_t iso_block[32];
     size_t iso_block_len =
-        protocore_dnc_encode_block(&iso_cfg, iso_line, strlen(iso_line), iso_block, sizeof(iso_block));
+        protocore_dnc_encode_block(&iso_cfg, iso_line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (iso_line), .cap = MMGR_CARCER_MAX), iso_block, sizeof(iso_block));
 
     // "G01" (test_encode_block_eia) framed as one EIA block (0x80 end-of-block).
     static const char eia_line[] = "G01";
     static uint8_t eia_block[32];
     size_t eia_block_len =
-        protocore_dnc_encode_block(&eia_cfg, eia_line, strlen(eia_line), eia_block, sizeof(eia_block));
+        protocore_dnc_encode_block(&eia_cfg, eia_line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (eia_line), .cap = MMGR_CARCER_MAX), eia_block, sizeof(eia_block));
 
     // A 3-line ISO program (test_iso_roundtrip) drip-fed whole through dnc_stream.
     static const char prog[] = "N10 G0 X1 Y2\nN20 G1 X3 F100\nM30";
-    size_t prog_len = strlen(prog);
+    size_t prog_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX);
 
     for (;;)
     {
@@ -111,11 +117,11 @@ void dbench_run(void)
 
         DBENCH_BULK("protocore_dnc_encode_block (ISO)", 50000, iso_block_len,
                     sink +=
-                    protocore_dnc_encode_block(&iso_cfg, iso_line, strlen(iso_line), iso_block, sizeof(iso_block)));
+                    protocore_dnc_encode_block(&iso_cfg, iso_line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (iso_line), .cap = MMGR_CARCER_MAX), iso_block, sizeof(iso_block)));
 
         DBENCH_BULK("protocore_dnc_encode_block (EIA)", 50000, eia_block_len,
                     sink +=
-                    protocore_dnc_encode_block(&eia_cfg, eia_line, strlen(eia_line), eia_block, sizeof(eia_block)));
+                    protocore_dnc_encode_block(&eia_cfg, eia_line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (eia_line), .cap = MMGR_CARCER_MAX), eia_block, sizeof(eia_block)));
 
         DBENCH_BULK("protocore_dnc_decode_feed (ISO block)", 50000, iso_block_len,
                     sinki += dnc_bench_decode_full(DNC_CODE_ISO, iso_block, iso_block_len));

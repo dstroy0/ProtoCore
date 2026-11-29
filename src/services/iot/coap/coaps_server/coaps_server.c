@@ -7,20 +7,20 @@
  */
 
 #include "services/iot/coap/coaps_server/coaps_server.h"
-#include "server/core/worker/worker.h" // the persistent end this module's key material is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the key material of this module.
 
 #if PROTOCORE_ENABLE_DTLS && PROTOCORE_ENABLE_COAP
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.copy / cellul.eq: the peer address text
-#include "memoria_anularis/memoria_anularis.h"   // the atomics the single-producer ingest ring's cursors are
-#include "memoria_operor/memoria_operor.h" // memor.cpy / memor.set / memor.cmp: the spans a slot and the ring move
+#include "cellularum_laboro/cellularum_laboro.h" // The calls cellul.copy and cellul.eq: the peer address text.
+#include "memoria_anularis/memoria_anularis.h"   // The atomics of the cursors of the single-producer ingest ring.
+#include "memoria_operor/memoria_operor.h" // The calls memor.cpy, memor.set and memor.cmp: the spans that an entry and the ring move.
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
-#include "server/clock/clock.h"            // Clock.millis: the reclaim clock
+#include "server/clock/clock.h"            // The call Clock.millis: the reclaim clock.
 #include "services/iot/coap/coaps/coaps.h" // Coaps.process: the handshake and the CoAP exchange
+#include "shared/ip/ip.h" // Ip.parse: a reply's destination, and PROTOCORE_IP_STR_MAX: the text of a peer
 
 #if PROTOCORE_HAS_NET_STACK
 #include "network_drivers/transport/udp/server/server.h" // UdpListener: the bound port
-#include "shared/ip/ip.h"                                // Ip.parse: a reply's destination
 #endif
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -33,12 +33,17 @@ typedef struct
 } CoapsServerOwnCtx;
 static CoapsServerOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(coaps_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_COAPS_SERVER_BORROW));
+LocusCarcerum(coaps_server_span_site, MMGR_MAXIMUM_SECURITY(coaps_server_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_coaps_server_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_COAPS_SERVER_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&coaps_server_span_site.coaps_server_span_cells,
+                                                              PROTOCORE_COAPS_SERVER_BORROW);
     }
     return s_own.span;
 }
@@ -58,9 +63,9 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_COAPS_PEER_SER 6
 // RFC 9147 sec 4 Figure 3, the DTLSCiphertext unified header's first byte.
 #define COAPS_UHDR_FIXED_MASK 0xE0u ///< the three high bits
-#define COAPS_UHDR_FIXED 0x20u      ///< which are set to 001
+#define COAPS_UHDR_FIXED 0x20u      ///< which must be 001
 #define COAPS_UHDR_CID 0x10u        ///< the C bit: a Connection ID follows
-#define COAPS_PEER_TEXT 16u         ///< bytes a peer's address text occupies, dotted-quad sized
+#define COAPS_PEER_TEXT PROTOCORE_IP_STR_MAX ///< bytes the address text of a peer occupies, an IPv6 one included
 
 /** @brief One buffered inbound datagram: its octets and the peer it arrived from. */
 typedef struct
@@ -72,31 +77,31 @@ typedef struct
 } CoapsIngest;
 
 /**
- * @brief One pool slot: a DTLS connection, the key material its configuration points at, and the peer.
+ * @brief One pool entry: a DTLS connection, the key material its configuration points at, and the peer.
  *
- * The configuration's pointers reference the buffers beside it, so they outlive the connection.
+ * The configuration's pointers reference the buffers beside it. Thus they outlive the connection.
  */
 typedef struct
 {
     embed_bool used;
     DtlsConn conn;
-    DtlsServerConfig cfg; ///< this slot's configuration
+    DtlsServerConfig cfg; ///< the configuration of this entry
     uint8_t eph[32];      ///< the X25519 ephemeral private key of this handshake
     uint8_t srand[32];    ///< the ServerHello random of this handshake
     char peer_ip[COAPS_PEER_TEXT];
     uint16_t peer_port;
-    uint32_t last_ms; ///< the clock at the last inbound datagram, which is what reclaiming measures
+    uint32_t last_ms; ///< the clock at the last inbound datagram, which the reclaim measures
 } CoapsSlot;
 
 /**
  * @brief The server's compile-time storage: the connection pool, the ingest ring, and the identity.
  *
- * All of it BSS, so a connection costs no heap.
+ * All of it BSS. Thus a connection costs no heap.
  */
 struct CoapsServerStorage
 {
     CoapsSlot pool[PROTOCORE_COAPS_MAX_CONNS];     ///< the connections
-    CoapsIngest ring[PROTOCORE_COAPS_INGEST_RING]; ///< the datagrams waiting for a poll
+    CoapsIngest ring[PROTOCORE_COAPS_INGEST_RING]; ///< the datagrams that wait for a poll
 
     embed_atomic_usize ring_head; ///< the receive path advances it
     embed_atomic_usize ring_tail; ///< the poll advances it
@@ -110,12 +115,12 @@ struct CoapsServerStorage
     embed_bool running;                    ///< a begin succeeded and a stop has not run
 #if !PROTOCORE_HAS_NET_STACK
     CoapsServerOutFn out_sink; ///< where an outbound datagram goes
-    void *out_ctx;             ///< the context that sink is given back
+    void *out_ctx;             ///< the context that the sink gets back
 #endif
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define COAPS_SERVER_OFF_CTX 0u
 static_assert(COAPS_SERVER_OFF_CTX + sizeof(struct CoapsServerStorage) <= PROTOCORE_COAPS_SERVER_BORROW,
@@ -129,11 +134,11 @@ static_assert(COAPS_SERVER_OFF_CTX + sizeof(struct CoapsServerStorage) <= PROTOC
         default: (struct CoapsServerStorage *)(void *)((w) + COAPS_SERVER_OFF_CTX))
 
 // ---------------------------------------------------------------------------
-// Pure helpers: they read what they are given and hold nothing
+// Pure helpers: they read only their arguments, and keep nothing
 // ---------------------------------------------------------------------------
 
 // Serialize a dotted-quad address and a port into the six octets the HelloRetryRequest cookie is
-// bound to, so a cookie minted for one peer is worthless to another (RFC 9147 sec 5.1). False on a
+// bound to. Thus a cookie minted for one peer is worthless to another (RFC 9147 sec 5.1). False on a
 // malformed address, which leaves no address bound and simply denies that peer the retry path.
 static embed_bool serialize_peer(const char *ip, uint16_t port, uint8_t out[PROTOCORE_COAPS_PEER_SER])
 {
@@ -228,10 +233,10 @@ static embed_bool ring_pop(uint8_t *work, CoapsIngest *out)
 }
 
 // ---------------------------------------------------------------------------
-// The pool: keyed by peer address, or by Connection ID once one is negotiated
+// The pool: keyed by peer address, or by Connection ID after the peers negotiate one
 // ---------------------------------------------------------------------------
 
-// The slot whose peer is ip:port, or NULL.
+// The entry whose peer is ip:port, or NULL.
 static CoapsSlot *slot_by_peer(uint8_t *work, const char *ip, uint16_t port)
 {
     for (uint8_t i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
@@ -247,9 +252,9 @@ static CoapsSlot *slot_by_peer(uint8_t *work, const char *ip, uint16_t port)
     return NULL;
 }
 
-// The slot whose Connection ID (RFC 9146, RFC 9147 sec 9) the record carries, so a peer that moved to
-// a new address still reaches its connection. @p cid points just past the unified header's first
-// byte and @p avail is what is readable there.
+// The entry whose Connection ID (RFC 9146, RFC 9147 sec 9) the record carries. Thus a peer that moved to a new address
+// still reaches its connection. The pointer @p cid points just past the first byte of the unified header, and @p avail
+// is the count that is readable there.
 static CoapsSlot *slot_by_cid(uint8_t *work, const uint8_t *cid, size_t avail)
 {
     uint8_t sc[PROTOCORE_DTLS_CID_MAX];
@@ -272,7 +277,7 @@ static CoapsSlot *slot_by_cid(uint8_t *work, const uint8_t *cid, size_t avail)
     return NULL;
 }
 
-// The first free slot, cleared and claimed, or NULL when the pool is full.
+// The first free entry, cleared and claimed, or NULL when the pool is full.
 static CoapsSlot *alloc_slot(uint8_t *work)
 {
     for (uint8_t i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
@@ -288,7 +293,7 @@ static CoapsSlot *alloc_slot(uint8_t *work)
     return NULL;
 }
 
-// Open a connection for a peer that has no slot, drawing this handshake's ephemeral and random.
+// Open a connection for a peer that has no entry. Draw the ephemeral and random of this handshake.
 static CoapsSlot *open_conn(uint8_t *work, const char *ip, uint16_t port)
 {
     CoapsSlot *s = alloc_slot(work);
@@ -317,7 +322,7 @@ static CoapsSlot *open_conn(uint8_t *work, const char *ip, uint16_t port)
 }
 
 // ---------------------------------------------------------------------------
-// Sending, and the two halves of one poll
+// The send, and the two halves of one poll
 // ---------------------------------------------------------------------------
 
 // Put len octets on the wire to ip:port, from the bound port where there is one.
@@ -350,9 +355,9 @@ static void server_send(uint8_t *work, const char *ip, uint16_t port, const uint
 // the handshake or the CoAP exchange through the bridge.
 static void route_datagram(uint8_t *work, const CoapsIngest *ig, uint32_t now, uint8_t *out, size_t out_cap)
 {
-    // A record carrying a Connection ID (RFC 9147 sec 4 Figure 3, the C bit) routes by that id, so a
-    // peer that moved to a new address still reaches its connection (RFC 9146, RFC 9147 sec 9).
-    // Everything else routes by source address, and a new peer's plaintext ClientHello opens a slot.
+    // A record with a Connection ID (RFC 9147 sec 4 Figure 3, the C bit) routes by that id. Thus a peer that moved to a
+    // new address still reaches its connection (RFC 9146, RFC 9147 sec 9). Everything else routes by source address,
+    // and a new peer's plaintext ClientHello opens an entry.
     embed_bool cid_rec =
         ig->len >= 1 && (ig->data[0] & COAPS_UHDR_FIXED_MASK) == COAPS_UHDR_FIXED && (ig->data[0] & COAPS_UHDR_CID);
     CoapsSlot *s = cid_rec ? slot_by_cid(work, ig->data + 1, ig->len - 1) : NULL;
@@ -389,12 +394,12 @@ static void route_datagram(uint8_t *work, const CoapsIngest *ig, uint32_t now, u
     }
     else if (CoapsV.i32 < 0)
     {
-        s->used = EMBED_FALSE; // the handshake failed, so the slot goes back
+        s->used = EMBED_FALSE; // the handshake failed. Thus the entry goes back
     }
 }
 
-// Fire the retransmission timer for a slot's outstanding flight (RFC 9147 sec 5.8), then reclaim the
-// slot if the handshake gave up or the connection has gone quiet.
+// Fire the retransmission timer for the open flight of an entry (RFC 9147 sec 5.8). Then reclaim the entry if the
+// handshake gave up, or the connection is quiet.
 static void service_slot(uint8_t *work, CoapsSlot *s, uint32_t now, uint8_t *out, size_t out_cap)
 {
     if (!s->used)
@@ -416,11 +421,11 @@ static void service_slot(uint8_t *work, CoapsSlot *s, uint32_t now, uint8_t *out
         }
         else if (n < 0)
         {
-            s->used = EMBED_FALSE; // the retransmission ceiling was reached
+            s->used = EMBED_FALSE; // the retransmissions reached their ceiling
             return;
         }
     }
-    if (now - s->last_ms >= PROTOCORE_COAPS_IDLE_MS) // unsigned, so the clock's wrap is safe
+    if (now - s->last_ms >= PROTOCORE_COAPS_IDLE_MS) // unsigned. Thus the clock's wrap is safe
     {
         s->used = EMBED_FALSE;
     }
@@ -485,7 +490,7 @@ void protocore_coaps_server_begin(uint8_t *work)
 #endif
 }
 
-// Drain the queued datagrams, then service every slot.
+// Drain the queued datagrams, then service every entry.
 void protocore_coaps_server_poll(uint8_t *work)
 {
     CoapsServerV.ok = EMBED_FALSE;
@@ -509,7 +514,7 @@ void protocore_coaps_server_poll(uint8_t *work)
     CoapsServerV.ok = EMBED_TRUE;
 }
 
-// The pool slots in use.
+// The pool entries in use.
 void protocore_coaps_server_active_conns(uint8_t *work)
 {
     uint8_t n = 0;
@@ -524,7 +529,7 @@ void protocore_coaps_server_active_conns(uint8_t *work)
     CoapsServerV.ok = EMBED_TRUE;
 }
 
-// Stop polling, release every slot, and empty the ingest ring. The port stays bound.
+// Stop the poll, release every entry, and empty the ingest ring. The port stays bound.
 void protocore_coaps_server_stop(uint8_t *work)
 {
     COAPS_SERVER_CTX(work)->running = EMBED_FALSE;
@@ -548,7 +553,7 @@ void protocore_coaps_server_set_out_sink(uint8_t *work)
     CoapsServerV.ok = EMBED_TRUE;
 }
 
-// Queue ns->dgram as though it had been received, for the next poll to route.
+// Queue ns->dgram as if it came in from the network, for the next poll to route.
 void protocore_coaps_server_ingest(uint8_t *work)
 {
     CoapsServerV.ok = ring_push(work, CoapsServerV.dgram.data, CoapsServerV.dgram.len, CoapsServerV.dgram.ip,
@@ -556,7 +561,7 @@ void protocore_coaps_server_ingest(uint8_t *work)
 }
 #endif
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 CoapsServerVars CoapsServerV;
 

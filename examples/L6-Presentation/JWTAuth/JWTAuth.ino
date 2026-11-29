@@ -21,12 +21,14 @@
  * NOTE: optional services are gated by a compile flag the *library* sources must
  * also see; for PlatformIO enable it for the whole build, e.g.:
  *     build_flags = -DPROTOCORE_ENABLE_JWT=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_JWT 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/security/jwt/jwt.h"
 
@@ -45,7 +47,7 @@ static void protected_handler(uint8_t id, HttpReq *req)
     // MAX_VAL_LEN; the parser captures it whole when PROTOCORE_ENABLE_JWT is set).
     JwtV.token.credentials = req->authorization;
     JwtV.key.secret = (const uint8_t *)JWT_SECRET;
-    JwtV.key.secret_len = strlen(JWT_SECRET);
+    JwtV.key.secret_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (JWT_SECRET), .cap = MMGR_CARCER_MAX);
     Jwt.verify_bearer(jwt_work);
     if (!JwtV.ok)
     {
@@ -55,7 +57,7 @@ static void protected_handler(uint8_t id, HttpReq *req)
     }
 
     // Granular authorization from a token claim. Jwt.claim_str / Jwt.scope_allows take the bare
-    // token, so step past the "Bearer " scheme first.
+    // token. Thus step past the "Bearer " scheme first.
     const char *tok = req->authorization + 7;
     while (*tok == ' ')
     {
@@ -63,21 +65,24 @@ static void protected_handler(uint8_t id, HttpReq *req)
     }
     char role[16];
     JwtV.token.jws = tok;
-    JwtV.token.jws_len = strlen(tok);
+    JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tok), .cap = MMGR_CARCER_MAX);
     JwtV.claim.name = "role";
     JwtV.claim.out = role;
     JwtV.claim.out_cap = sizeof(role);
     Jwt.claim_str(jwt_work);
-    if (!JwtV.ok || strcmp(role, "admin") != 0)
+    if (!JwtV.ok || (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (role), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) != 0)
     {
         send_text(id, 403, "text/plain", "forbidden: admin role required");
         return;
     }
     // For OAuth2 space-separated scopes, gate on the "scope" claim instead:
+    //
+    // ```
     //   char scope[64];
     //   JwtV.claim.name = "scope"; JwtV.claim.out = scope; JwtV.claim.out_cap = sizeof(scope);
     //   Jwt.claim_str(jwt_work);
     //   JwtV.scope.claim = scope; JwtV.scope.required = "telemetry:write"; Jwt.scope_allows(jwt_work);
+    // ```
 
     send_text(id, 200, "text/plain", "welcome admin - your token is valid");
 }

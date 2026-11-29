@@ -31,6 +31,16 @@ DOXYGEN_TAG = re.compile(
     r"throws|throw|exception|invariant|todo|deprecated|since|file|defgroup|ingroup|addtogroup|struct|enum|def|"
     r"typedef|fn|var|class|union|namespace|example|code|endcode|bug|par|li|ref|copydoc|internal|private|public)\b"
 )
+# A Doxygen name command and its name. The name is code, as a backtick span is. This view puts the name in a
+# backtick span. Thus the checker reads it as code, and not as a word of the sentence.
+NAME_COMMAND = re.compile(
+    r"([@\\](?:p|c|a|e|ref|param(?:\[[a-z,]+\])?|tparam|var|retval|file)[ \t]+)([A-Za-z_]\w*(?:(?:::|->|[./])\w+)*)"
+)
+
+
+def named(text):
+    """text with the name after each Doxygen name command put in a backtick span."""
+    return NAME_COMMAND.sub(lambda hit: hit.group(1) + "`" + hit.group(2) + "`", text)
 
 
 def checker():
@@ -56,9 +66,9 @@ def comment_text(said):
         member = MEMBER_MARK.search(line)
         if member:
             # a member's own comment, after the code it documents, is an item of its own
-            text.append("- " + line[member.end() :].replace("*/", "").strip())
+            text.append("- " + named(line[member.end() :].replace("*/", "").strip()))
             continue
-        stripped = MARKER.sub("", line).strip()
+        stripped = named(MARKER.sub("", line).strip())
         text.append("- " + stripped if DOXYGEN_TAG.match(stripped) else stripped)
     return text
 

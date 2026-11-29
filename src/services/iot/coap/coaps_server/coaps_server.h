@@ -9,11 +9,11 @@
  * CoAP port (RFC 7252 sec 12.7 registers 5684 and the service name "coaps"; sec 6.2 gives it the
  * "coaps" URI scheme), routes each inbound datagram to the connection for its peer, drives the
  * handshake and its retransmission timer (RFC 9147 sec 5.8), and hands established application
- * records to @ref Coaps. Resources are registered once through @ref Coap, so a plaintext server on
+ * records to @ref Coaps. Resources are registered once through @ref Coap. Thus a plaintext server on
  * 5683 and this secured one serve the same table.
  *
  * The receive side and the connections run in different contexts: the transport delivers datagrams
- * as they arrive, so the receive path only copies each into a single-producer ingest ring, and the
+ * as they arrive. Thus the receive path only copies each into a single-producer ingest ring, and the
  * poll drains that ring, runs the bridge, fires the retransmission timer, and reclaims connections
  * that failed or went quiet. The handshake engines therefore only ever run where the poll runs.
  * Where the build has no network stack there is no receive path: datagrams go in through @c ingest
@@ -103,7 +103,7 @@ typedef struct
  * the same handle.
  *
  * No slot member: one server owns the pool, and a call that names an endpoint names it inside its own
- * argument group rather than at the top.
+ * argument group and not at the top.
  *
  * @var CoapsServerVars::identity
  *                                 the certificate, keys and CSPRNG a begin installs
@@ -159,8 +159,8 @@ typedef struct
     void (*const ingest)(uint8_t *work);
 } CoapsServerNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in CoapsServerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in CoapsServerV, or a region of the borrow at a fixed offset.
 void protocore_coaps_server_begin(uint8_t *work);
 void protocore_coaps_server_poll(uint8_t *work);
 void protocore_coaps_server_active_conns(uint8_t *work);
@@ -170,10 +170,10 @@ void protocore_coaps_server_set_out_sink(uint8_t *work);
 void protocore_coaps_server_ingest(uint8_t *work);
 #endif
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `CoapsServer.begin(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `CoapsServer.begin(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const CoapsServerNs CoapsServer __attribute__((unused)) = {
     .begin = protocore_coaps_server_begin,
     .poll = protocore_coaps_server_poll,
@@ -191,9 +191,9 @@ static const CoapsServerNs CoapsServer __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_COAPS_SERVER_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

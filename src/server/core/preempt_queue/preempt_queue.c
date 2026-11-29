@@ -15,7 +15,7 @@
 #if PROTOCORE_ENABLE_PREEMPT_QUEUE
 
 #include "server/core/preempt_queue/preempt_queue.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 
 #include "config/platform/platform.h"
 
@@ -24,7 +24,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The lanes' compile-time storage: what each does with an item, and the queue behind it.
  *
- * Two owners rather than one: the handler, its context and the high-water mark are the same on
+ * Two owners and not one: the handler, its context and the high-water mark are the same on
  * every target, while the queue control block, its bytes, the handles and the run flag are the
  * backend's and are only nameable where its types are in scope.
  */
@@ -51,7 +51,7 @@ struct PreemptQueueStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define PREEMPT_QUEUE_OFF_CTX 0u
 static_assert(PREEMPT_QUEUE_OFF_CTX + sizeof(struct PreemptQueueStorage) <= PROTOCORE_PREEMPT_QUEUE_BORROW,
@@ -70,16 +70,27 @@ static_assert(PREEMPT_QUEUE_OFF_CTX + sizeof(struct PreemptQueueStorage) <= PROT
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_PREEMPT_QUEUE_BORROW persistent bytes
+    uint8_t *span;                          ///< PROTOCORE_PREEMPT_QUEUE_BORROW persistent bytes
+    uint8_t *item[PROTOCORE_PQ_LANE_COUNT]; ///< the receive item of each lane, taken once by its first task
 } PreemptQueueOwnCtx;
 static PreemptQueueOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(preempt_queue_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PREEMPT_QUEUE_BORROW));
+LocusCarcerum(preempt_queue_span_site, MMGR_MINIMUM_SECURITY(preempt_queue_span_cells));
+
+// The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(preempt_queue_text_cells,
+                     ((size_t)PROTOCORE_PQ_LANE_COUNT * PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PQ_ITEM_SIZE)));
+LocusCarcerum(preempt_queue_text_site, MMGR_MAXIMUM_SECURITY(preempt_queue_text_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_preempt_queue_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_PREEMPT_QUEUE_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&preempt_queue_span_site.preempt_queue_span_cells,
+                                                             PROTOCORE_PREEMPT_QUEUE_BORROW);
     }
     return s_own.span;
 }
@@ -136,9 +147,15 @@ static void note_depth(uint8_t *work, protocore_pq_lane lane, size_t waiting)
 static void pq_task(void *arg)
 {
     protocore_pq_lane lane = (protocore_pq_lane)((uintptr_t)arg);
-    // The entry never returns, so this item is permanent: it comes from the persistent end, which no
-    // reset or release walks. A lane that cannot get one has nowhere to receive into and stops.
-    uint8_t *const item = (uint8_t *)protocore_secure_persist(PROTOCORE_PQ_ITEM_SIZE);
+    // The entry never returns. Thus this item is permanent: it comes from the persistent end, which no
+    // reset or release walks. Each lane takes its item once, and a later task of the same lane uses it again. A
+    // lane that cannot get one has nowhere to receive into and stops.
+    if (s_own.item[(size_t)lane] == NULL)
+    {
+        s_own.item[(size_t)lane] = (uint8_t *)protocore_secure_persist_from(
+            &preempt_queue_text_site.preempt_queue_text_cells, PROTOCORE_PQ_ITEM_SIZE);
+    }
+    uint8_t *const item = s_own.item[(size_t)lane];
     if (item == NULL)
     {
         return;
@@ -254,7 +271,7 @@ void protocore_preempt_queue_drain(const uint8_t *work)
 {
     (void)work;
     // The lane's task drains it; a build whose task backend does not run the entry function
-    // drains nothing, so a caller that relies on this must pump the lane itself.
+    // drains nothing. Thus a caller that relies on this must pump the lane itself.
 }
 
 void protocore_preempt_queue_stop(uint8_t *work)
@@ -266,7 +283,7 @@ void protocore_preempt_queue_stop(uint8_t *work)
         return;
     }
     PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)lane] = EMBED_FALSE;
-    if (PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)lane]) // the task blocks on the queue forever, so stop it directly
+    if (PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)lane]) // the task blocks on the queue forever. Thus stop it directly
     {
         protocore_platform_task_stop(PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)lane]);
         PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)lane] = NULL;
@@ -290,7 +307,7 @@ void protocore_preempt_queue_priority(const uint8_t *work)
     PreemptQueueV.u8 = lane_priority(PreemptQueueV.lane);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 PreemptQueueVars PreemptQueueV;
 

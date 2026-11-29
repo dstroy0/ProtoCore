@@ -1,22 +1,24 @@
-"""What a module's design IS, read off the file, and where it diverges from the golden's.
+"""The design of a module, as the file shows it, and where it diverges from the design of the golden.
 
-The golden is not described here. It is PARSED: sha256.h and sha256.c go through the same reader
-every target does, and what comes out is the reference. Editing the golden moves every target with
-it, and no axis list in this file can go stale against the module it claims to describe.
+This file does not describe the golden. It PARSES it: sha256.h and sha256.c go through the same reader as every target,
+and the result is the reference. A change to the golden moves every target with it. Thus no axis list in this file can
+become stale against the module that it describes.
 
+```
   shapeaudit.py design <module.h>        the design this file HAS, as JSON
   shapeaudit.py diff   <module.h> ...    where it diverges from the golden's
   shapeaudit.py families [root ...]      every module grouped by the divergence it shares
+```
 
-WHY A SEQUENCE AND NOT A CHECKLIST. A checklist says an element is present. It cannot say the
-config include sits above the enable gate, which is the whole point of the gate. So a design is the
-ORDERED run of top-level constructs, each labelled with a kind the reader can name without knowing
-which module it is reading, plus the traits that survive being renamed.
+WHY A SEQUENCE AND NOT A CHECKLIST. A checklist says that an element is present. It cannot say that the config include
+is above the enable gate, and the gate exists for that order. Thus a design is the ORDERED run of top-level constructs.
+Each has a label of a kind that the reader can name, with no knowledge of the module. The design also has the traits
+that survive a rename.
 
-WHY THE NAMES ARE SUBSTITUTED. sha256's design says `extern Sha256Ns Sha256;` and dnp3's says
-`extern Dnp3Ns Dnp3;`. Those are the same design. The reader learns each file's identity - module,
-object, gate, guard, borrow - and rewrites the golden's identity into the target's before comparing,
-so what is left is real divergence rather than the module's own name.
+WHY THE READER SUBSTITUTES THE NAMES. The design of sha256 says `extern Sha256Ns Sha256;`, and that of dnp3 says `extern
+Dnp3Ns Dnp3;`. Those are the same design. The reader learns the identity of each file: module, object, gate, guard,
+borrow. It writes the identity of the target into the golden before the compare. Thus the rest is real divergence, and
+not the name of the module.
 """
 
 import io, json, os, re, sys
@@ -37,30 +39,28 @@ GOLDEN = "src/crypto/hash/sha256/sha256.h"
 
 
 COND = re.compile(r"^[ \t]*#[ \t]*(if|ifdef|ifndef|endif)\b([^\n]*)$", re.M)
-# Only these open a module. A capability is an ARM inside one - the module is the thing that can be
-# switched off wholesale, and PROTOCORE_HAS_BUS is a question about the board.
-# Only ENABLE opens a module. There was a second family, PROTOCORE_NEED_<X> - an OR over the
-# callers that wanted a module compiled - and it is gone: gen_modules.py matches
-# PROTOCORE_ENABLE_\w+ when it reads a module's gate off its source, so a module gated the other way
-# had no gate CMake could see and was compiled into every target. A NEED_ spelling today names an
-# undefined macro, which evaluates to 0 and empties the file, so recognising one as a gate would be
-# reading a mistake as a design.
+# Only these open a module. A capability is an ARM inside one. A build can turn the whole module off, and
+# PROTOCORE_HAS_BUS is a question about the board. Only ENABLE opens a module. gen_modules.py matches
+# PROTOCORE_ENABLE_\w+ when it reads the gate of a module from its source. Thus a gate of another form is not visible to
+# CMake.
+#
+# A PROTOCORE_NEED_ form names an undefined macro. That macro is 0, and it empties the file. Thus the reader does not
+# take such a form as a gate, because that reads a mistake as a design.
 GATE_MACRO = re.compile(r"^\(?\s*(PROTOCORE_ENABLE_\w+)")
 
 
 def module_gate(text):
     """The `#if` that wraps the file's whole body, or "" if nothing does.
 
-    NOT the first PROTOCORE_* conditional in the file, which is what this used to read. protocol.h's
-    first one is `#if PROTOCORE_ENABLE_OBSERVABILITY` around a single struct in the middle of the
-    header; taking that for the module's gate made the shape pass hoist it to the top with the
-    includes underneath, and the header then declared ConnState, TcpEvt and the rest only when
-    observability was on. Eleven translation units stopped seeing them, and the failure named the
-    types rather than the gate.
+    NOT the first PROTOCORE_* conditional in the file. The first one in protocol.h is `#if
+    PROTOCORE_ENABLE_OBSERVABILITY`, around a single struct in the middle of the header. If the reader takes that as the
+    gate, the shape pass moves it to the top, with the includes under it. The header then declares ConnState, TcpEvt and
+    the rest only with observability on. The translation units that need them then fail, and the failure names the
+    types, and not the gate.
 
-    So the gate is found STRUCTURALLY: it is the conditional whose `#endif` has nothing after it but
-    whitespace, comments, and the include guard's own `#endif`. An arm that closes in the middle of
-    the file does not wrap the body and is not a gate however it is spelled.
+    Thus the reader finds the gate by its STRUCTURE. It is the conditional whose `#endif` has only whitespace, comments,
+    and the `#endif` of the include guard after it. An arm that closes in the middle of the file does not wrap the body.
+    Thus it is not a gate, in each form.
     """
     stack, spans = [], []
     for m in COND.finditer(text):
@@ -77,10 +77,9 @@ def module_gate(text):
     outer = [s for s in spans if s["depth"] == 0]
     if outer:
         last = max(outer, key=lambda s: s["end"])
-        # Its `#endif`, not its `#if`. Measuring to the guard's OPENING made every slice below
-        # empty and reversed, an empty string matches "nothing but whitespace", and the very first
-        # PROTOCORE_ENABLE_* in the file came back as the gate - which is the guess this function
-        # replaces, returned by the function that replaced it.
+        # Its `#endif`, and not its `#if`. A measure to the OPENING of the guard makes every slice below empty and
+        # reversed. An empty string matches "nothing but whitespace". The first PROTOCORE_ENABLE_* in the file then
+        # comes back as the gate, and this function exists to replace that guess.
         if re.match(r"^\w+_H\b", last["expr"]) and re.search(
             r"^[ \t]*#[ \t]*ifndef\b", text[last["open"] : last["open"] + 40], re.M
         ):
@@ -91,17 +90,16 @@ def module_gate(text):
             continue
         # Nothing but blank lines and comments between its `#endif` and the end of the body.
         rest = text[s["end"] : guard_end] if guard_end < len(text) else text[s["end"] :]
-        # Comments removed and the remainder stripped, rather than matched as one pattern. The
-        # single-pattern form `(?:\s|/\*.*?\*/|//[^\n]*)*` is a quantified alternation of
-        # quantifiers, and on the kilobyte of text that follows a mid-file `#endif` it backtracks
-        # long enough to look like a hang - the tree audit stopped finishing.
+        # The step removes the comments and strips the rest, and does not match one pattern. The single-pattern form
+        # `(?:\s|/\*.*?\*/|//[^\n]*)*` is a quantified alternation of quantifiers. On the kilobyte of text after a
+        # mid-file `#endif`, it backtracks for so long that it looks like a hang. Then the tree audit does not end.
         rest = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", rest, flags=re.S))
-        # PROTOCORE_END_DECLS is not body. The golden opens DECLS INSIDE the gate, and eleven
-        # headers - cbor, protobuf, x509, tls, telnet, mnt among them - open it outside, so their
-        # gate closes with `PROTOCORE_END_DECLS` still to come. Counting that as body said those
-        # modules had no gate at all, which is wrong twice over: the header gates its declarations
-        # and CMake gates the module, because gen_modules reads the gate off the .c. The DECLS
-        # ordering IS a divergence from the golden, and `decls wrapped` is the check that owns it.
+        # PROTOCORE_END_DECLS is not body. The golden opens DECLS INSIDE the gate, and eleven headers - cbor, protobuf,
+        # x509, tls, telnet, mnt among them - open it outside. Thus their gate closes with `PROTOCORE_END_DECLS` still
+        # to come. A count of that as body says that those modules have no gate. That is wrong for two reasons. The
+        # header gates its declarations, and CMake gates the module, because gen_modules reads the gate from the .c.
+        #
+        # The DECLS order IS a divergence from the golden, and `decls wrapped` is the check that owns it.
         rest = re.sub(r"\bPROTOCORE_(?:BEGIN|END)_DECLS\b", "", rest)
         if not rest.strip():
             return g.group(1)
@@ -133,16 +131,14 @@ def enable_flags():
 def own_flag_of(hpath):
     """The PROTOCORE_ENABLE_* named after this module, or "" when the config declares none.
 
-    Whether a module CAN be gated is not a property of the module - it is whether the build has a
-    flag to gate it with. arena, span, physical and the mount registry have none, because they are
-    the substrate every build links; `guarded` asking them about an enable gate is asking about
-    something that does not exist, which is what the n/a answer is for.
+    The property is not if a module CAN have a gate. It is if the build has a flag for that gate. The arena, span,
+    physical and the mount registry have none, because every build links that substrate. For them, `guarded` asks about
+    an enable gate that does not exist. The n/a answer is for that case.
 
-    Both spellings are tried, because a module is named either by its file or by the directory that
-    holds it. This over-reports rather than under-reports: ssh/auth matches HTTP's
-    PROTOCORE_ENABLE_AUTH by basename alone, so it is asked a question it has no flag for - and a
-    check that fires wrongly is a finding to dismiss, while one that goes n/a wrongly is a defect
-    that never surfaces.
+    The step tries both forms, because a module has the name of its file or of its directory. This reports too much, and
+    not too little. ssh/auth matches PROTOCORE_ENABLE_AUTH of HTTP by its basename alone. Thus the check asks it a
+    question that it has no flag for. A check that fires by error is a finding to dismiss. A check that goes n/a by
+    error is a defect that nothing shows.
     """
     flags = enable_flags()
     base = os.path.basename(hpath)[:-2]
@@ -156,19 +152,20 @@ def own_flag_of(hpath):
 def identity(htext, ctext, hpath):
     """The names this module calls itself by, read off the pair.
 
-    Everything else compares after these are substituted out, so a wrong one here shows up as a
-    whole file of false divergence rather than as a subtle one.
+    All else compares after the substitution of these. Thus a wrong one here shows as a whole file of false divergence,
+    and not as a small one.
     """
     mod = os.path.basename(hpath)[:-2]
     ident = {"module": mod, "own_flag": own_flag_of(hpath)}
     m = re.search(r"^\s*#\s*ifndef\s+(\w+)", htext, re.M)
     ident["guard"] = m.group(1) if m else ""
     ident["gate"] = module_gate(htext)
-    # The object the module publishes. Read the TABLE first: since the handle reshape it is a
-    # `static const <X>Ns <X>` in the header, and the only `extern` left is the operands - so the
-    # extern form now answers ("Sha256Vars", "Sha256V"), and substituting that wrong pair into the
-    # golden marks whole files divergent on a name. The extern form is still the answer for a module
-    # the reshape has not reached, so both spellings are read, and both are anchored on `Ns`.
+    # The object that the module publishes. Read the TABLE first. It is a `static const <X>Ns <X>` in the header, and
+    # the only `extern` is the operands. Thus the extern form gives ("Sha256Vars", "Sha256V"). A substitution of that
+    # wrong pair into the golden marks whole files divergent on a name.
+    #
+    # The extern form is still correct for a module that does not have the reshape. Thus the step reads both forms, and
+    # anchors both on `Ns`.
     m = re.search(r"^\s*static\s+const\s+(\w+Ns)\s+(\w+)\b", htext, re.M) or re.search(
         r"^\s*extern\s+(?:const\s+)?(\w+Ns)\s+(\w+)\s*;", htext, re.M
     )
@@ -181,8 +178,8 @@ def identity(htext, ctext, hpath):
 def substitute(text, src, dst):
     """The golden's text with its identity rewritten into the target's.
 
-    Longest first: PROTOCORE_SHA256_BORROW has to be replaced before SHA256, or the tail of it is
-    rewritten in place and the token stops being a token.
+    Longest first. The step must replace PROTOCORE_SHA256_BORROW before SHA256. If not, it rewrites the tail of it in
+    place, and the token is then not a token.
     """
     pairs = [(src[k], dst[k]) for k in ("borrow", "gate", "guard", "ns", "object", "module") if src.get(k)]
     pairs += [(src["module"].upper(), dst["module"].upper())]
@@ -194,8 +191,8 @@ def substitute(text, src, dst):
 
 # --- the reader -------------------------------------------------------------
 
-# A top-level construct's kind. Every name here is one the reader can decide from the text alone -
-# none of them says "sha256", and none says which module is expected to have it.
+# The kind of a top-level construct. The reader can decide every name here from the text alone. No name has "sha256" in
+# it, and no name tells which module must have it.
 DIRECTIVE = re.compile(r"^[ \t]*#[ \t]*(\w+)(.*)$", re.M)
 
 
@@ -206,7 +203,7 @@ def _blank_noncode(s):
 
 
 def _comment_runs(s):
-    """(start, end, text) for every comment in s, so a doc block is an element and not a gap."""
+    """(start, end, text) for every comment in s. Thus a doc block is an element. It is not a gap."""
     m, out, i, n = code_mask(s), [], 0, len(s)
     while i < n:
         if m[i] or s[i] == "\n":
@@ -232,41 +229,39 @@ FUNC_DECL = re.compile(r"(?P<head>^[A-Za-z_][^;{}#]*?)\b(?P<name>[A-Za-z_]\w*)\s
 EXTERN = re.compile(r"^\s*extern\s+(?P<type>(?:const\s+)?[\w\s\*]+?)\s+(?P<name>\w+)\s*(?:\[[^\]]*\])?\s*;", re.M)
 # An object at file scope. `;` as well as `=`, and a pointer run before the name.
 #
-# Requiring an initializer made `no file statics` blind to exactly the declaration it exists to
-# find: `static uint8_t mnt_work[16];` reserves sixteen bytes of .bss and has no `=`, and there are
-# 142 of those in src/ - one per callee per file, each one a stand-in borrow for an entry that does
-# not read what it is handed. The check reported two file statics tree-wide and the golden's own
-# answer, zero, was right for the wrong reason.
+# The pattern does not need an initializer. With that need, `no file statics` cannot see the declaration that it exists
+# to find. `static uint8_t mnt_work[16];` reserves sixteen bytes of .bss, and has no `=`. Such a static is a stand-in
+# borrow for an entry that does not read its borrow.
 #
-# Indentation is what keeps this off locals and struct members: `^` with re.M anchors at a line
-# start, and both of those are indented. Anything at column 0 inside a record is skipped by span,
-# and a type that is a keyword is skipped by name.
+# The indent keeps this off locals and struct members. `^` with re.M anchors at a line start, and both of those have an
+# indent. The span step skips each item at column 0 inside a record. The name step skips a type that is a keyword.
 OBJDEF = re.compile(
     r"^(?P<qual>(?:static\s+|const\s+|volatile\s+)*)(?P<type>\w+)\s+(?P<ptr>\*+\s*)?"
     r"(?P<name>\w+)\s*(?P<arr>\[[^\]]*\])?\s*(?:=|;)",
     re.M,
 )
 STATIC_ASSERT = re.compile(r"\bstatic_assert\s*\(", re.M)
-# The borrow tested against null, in any position. `pre` captures what precedes the identifier so a
-# `->work` / `.work` struct member can be told apart from the borrow itself.
-# A namespace reached through ANOTHER module. Not merely two dots: the golden itself writes
-# `Sha256V.update_args.len`, and so does every converted module - an operand record is a member of
-# the Vars object, so reading a field of it IS the one hop. What is not is going THROUGH a Vars
-# member to somewhere else, and there are exactly two ways to write that: dereference a pointer
-# held there (`SessionV.workers->pump`), or reach a second Vars object nested in the first
-# (`SessionV.WorkersV.pump`). Both are named here; a plain `.field` second hop is not.
+# The borrow tested against null, in any position. `pre` captures the text before the identifier. Thus the step tells a
+# `->work` / `.work` struct member apart from the borrow itself.
 #
-# Matching every two-dot chain instead reported 132 modules for writing ordinary operand reads,
-# which is the false-divergence-at-scale this file's own reader is built to avoid.
+# A namespace through ANOTHER module. Not only two dots: the golden itself writes `Sha256V.update_args.len`, and so does
+# every converted module. An operand record is a member of the Vars object. Thus a read of a field of it IS a single
+# hop.
+#
+# The second hop goes THROUGH a Vars member to another place. There are exactly two forms of it. One dereferences a
+# pointer in a Vars member (`SessionV.workers->pump`). The other reaches a second Vars object inside the first
+# (`SessionV.WorkersV.pump`). This names both, and not a plain `.field` second hop.
+#
+# A match of every two-dot chain reports modules for ordinary operand reads. The reader of this file exists to prevent
+# such false divergence at scale.
 DEEP_NS_ACCESS = re.compile(r"\b(?P<head>\w+V)\s*\.\s*(?P<mid>\w+)(?:\s*->\s*|(?<=V)\s*\.\s*)(?P<tail>\w+)\b")
 
-# The table the header publishes. The head only; the brace is MATCHED, not scanned to the first
-# `}` - a value that is itself braced would otherwise cut the initializer short and every member
-# past it would read as unbound.
+# The table that the header publishes. Only the head. The step MATCHES the brace, and does not scan to the first `}`. If
+# not, a value with its own braces cuts the initializer short, and every member past it reads as unbound.
 HANDLE_TABLE = re.compile(r"static\s+const\s+(?P<ns>\w+Ns)\s+(?P<obj>\w+)[^=;]*=\s*\{")
 
-# A call handing NULL where a borrow goes. `X.entry(NULL)` - the argument an entry takes is the
-# borrow and nothing else, so a null there contradicts the guarantee the arena makes.
+# A call that gives NULL where a borrow goes: `X.entry(NULL)`. The only argument of an entry is the borrow. Thus a null
+# there contradicts the guarantee of the arena.
 NULL_BORROW_ARG = re.compile(r"\b[A-Za-z_]\w*\s*\.\s*[a-z_]\w*\s*\(\s*(?:NULL|nullptr)\s*\)")
 
 NULL_BORROW_TEST = re.compile(
@@ -282,11 +277,12 @@ _NS_PTR_MEMBERS = None
 def ns_pointer_members():
     """`(VarsObject, member)` for every Vars member declared as another module's `<Y>Ns *`.
 
-    Read tree-wide and cached, because the fact is never in the file that needs it: four modules
-    write `SessionV.proto->add(...)`, and the only thing that makes that a namespace reach rather
-    than a pointer read is `ProtoRegistryNs *proto;` over in session.h. Keyed on the PAIR, not the
-    member name - `conn` is a `ConnPoolNs *` in one module and a `ClientConn *` in another, and
-    matching by name alone rewrote the second into a compile error.
+    The step reads it across the tree, and keeps it in a cache, because the fact is never in the file that needs it.
+    Some modules write `SessionV.proto->add(...)`. Only `ProtoRegistryNs *proto;` in session.h makes that a namespace
+    access, and not a pointer read.
+
+    The key is the PAIR, and not the member name. `conn` is a `ConnPoolNs *` in one module and a `ClientConn *` in
+    another. A match by name alone turns the second into a compile error.
     """
     global _NS_PTR_MEMBERS
     if _NS_PTR_MEMBERS is not None:
@@ -301,15 +297,13 @@ def ns_pointer_members():
             except OSError:
                 continue
             code = _blank_noncode(text)
-            # The object each Vars TYPE is published as, so a member can be keyed to the name the
-            # reaching file actually writes.
+            # The published object of each Vars TYPE. Thus the step can key a member to the name that the file writes.
             obj_of = dict(re.findall(r"^\s*extern\s+(\w+Vars)\s+(\w+)\s*;", code, re.M))
             if not obj_of:
                 continue
-            # Every `typedef struct { ... } <name>;` in the file, by BRACE MATCH. A non-greedy regex
-            # from `typedef struct` to `} <name>;` starts at the FIRST struct in the file and
-            # swallows the ones between - the same defect that once made a whole file's members read
-            # as one struct's.
+            # Every `typedef struct { ... } <name>;` in the file, by BRACE MATCH. A non-greedy regex from `typedef
+            # struct` to `} <name>;` starts at the FIRST struct in the file. It then takes the structs between them. The
+            # members of a whole file then read as those of one struct.
             for d in re.finditer(r"typedef\s+struct\b[^{;]*\{", code):
                 open_at = code.index("{", d.end() - 1)
                 end = _close_brace(code, open_at)
@@ -323,7 +317,7 @@ def ns_pointer_members():
 
 
 def _top_level_split(s):
-    """`s` split on the commas that separate initializer values, ignoring nested ones."""
+    """`s` split on the commas that separate initializer values, but not on nested commas."""
     out, depth, start = [], 0, 0
     for i, ch in enumerate(s):
         if ch in "([{":
@@ -379,8 +373,8 @@ def read_design(path):
         d.update(kw)
         els.append((start, d))
 
-    # Comments first: the license run and the @file block are constructs in their own right, and
-    # every other comment is prose a construct carries rather than a construct.
+    # Comments first. The license run and the @file block are constructs of their own. Every other comment is prose that
+    # a construct carries, and it is not a construct.
     for a, b, txt in _comment_runs(raw):
         low = txt.lower()
         if "spdx-license-identifier" in low:
@@ -394,11 +388,10 @@ def read_design(path):
         word, rest = m.group(1), m.group(2).strip()
         s = m.start()
         if word == "include":
-            # From RAW, not from the masked text. The mask blanks string literals along with
-            # comments, so the path in `code` is a run of spaces and every include recorded its
-            # path as "". Nothing caught it because the only checks reading these compared the
-            # lists to each other, and a list of empty strings compares equal to another one -
-            # `includes placed` was reading nothing but a count while claiming to name the config.
+            # From the RAW text, and not from the masked text. The mask blanks string literals with the comments. Thus
+            # the path in `code` is a run of spaces, and every include records its path as "". The checks that read
+            # these compare the lists to each other. A list of empty strings is equal to another such list. Thus
+            # `includes placed` then reads only a count, and does not name the config.
             m2 = re.match(r"\s*#\s*include\s*(?:\"([^\"]*)\"|<([^>]*)>)", raw[s : m.end()])
             take(
                 s,
@@ -426,14 +419,14 @@ def read_design(path):
         elif word in ("error", "warning", "pragma"):
             take(s, word, expr=rest)
 
-    # BEGIN/END_DECLS and the attribute macros are bare identifiers, not directives.
+    # BEGIN/END_DECLS and the attribute macros are bare identifiers, and not directives.
     for m in re.finditer(r"^[ \t]*(PROTOCORE_BEGIN_DECLS|PROTOCORE_END_DECLS)[ \t]*$", code, re.M):
         take(m.start(), "decls_open" if "BEGIN" in m.group(1) else "decls_close")
     for m in re.finditer(r"^[ \t]*(PROTOCORE_\w+_HOT|PROTOCORE_\w+_ATTR)[ \t]*$", code, re.M):
         take(m.start(), "attribute", name=m.group(1))
 
-    # A record's members are read as its members, never as top-level constructs: a function-pointer
-    # member has a prototype's shape and an initialised member has an object's.
+    # The step reads the members of a record as its members, and never as top-level constructs. A function-pointer
+    # member has the shape of a prototype. A member with an initializer has the shape of an object.
     spans = []
     for m in TYPEDEF.finditer(code):
         brace = code.find("{", m.start())
@@ -454,10 +447,10 @@ def read_design(path):
             members=_members(code[brace + 1 : end - 1], m.group(1)),
         )
 
-    # static_assert is a declaration ending in ';', so it matches a prototype's shape exactly. Its
-    # span is claimed here and every later reader steps over it: without that, sha256's own
-    # `static_assert(SHA256_OFF_STATE + sizeof(uint32_t) * 8 <= ..., "...")` reads as a function
-    # called `sizeof` and the golden diverges from itself.
+    # static_assert is a declaration that ends in ';'. Thus it matches the shape of a prototype exactly. This step
+    # claims its span, and every later reader steps over it. Without that, `static_assert(SHA256_OFF_STATE +
+    # sizeof(uint32_t) * 8 <= ..., "...")` of sha256 reads as a function with the name `sizeof`. The golden then
+    # diverges from itself.
     for m in STATIC_ASSERT.finditer(code):
         end = code.find(";", close_paren(code, code.index("(", m.end() - 1)))
         end = len(code) if end == -1 else end + 1
@@ -496,9 +489,9 @@ def read_design(path):
             continue
         take(m.start(), "prototype", name=m.group("name"), params=_params(m.group("params")), ret=_ret(m.group("head")))
 
-    # A test of the BORROW against null, wherever it appears. Not restricted to an `if` condition:
-    # euromap77 spelled it `Euromap77.ok = work != NULL;`, making the entry's whole success
-    # criterion a condition that is always true, and an if-shaped search walked past it.
+    # A test of the BORROW against null, in each place. Not only in an `if` condition. A form such as `Euromap77.ok =
+    # work != NULL;` makes the whole success criterion of the entry a condition that is always true. An if-shaped search
+    # does not see it.
     #
     # A `work` reached through `->` or `.` is a struct member that happens to carry the name. It is
     # not the borrow, it can legitimately be null, and ssh transport has two of them.
@@ -511,10 +504,10 @@ def read_design(path):
             continue
         take(m.start(), "null_borrow_test", text=" ".join(m.group(0).split()))
 
-    # DEPTH ONE: every module's namespace is reached as `ns->member`, one hop, because the table
-    # is a compile-time fact every translation unit sees. Two hops means this file went through
-    # another module's Vars to get somewhere, and the operands it read that way are not the ones the
-    # reshape moved. An `_args` middle is the operand record itself and is depth one by construction.
+    # DEPTH ONE: the namespace of every module has the access `ns->member`, one hop. The table is a compile-time fact
+    # that every translation unit sees. Two hops mean that this file goes through the Vars of another module to get to a
+    # third place. The operands that it reads in that way are not the operands that the reshape moved. An `_args` middle
+    # is the operand record itself and is depth one by construction.
     for m in DEEP_NS_ACCESS.finditer(code):
         if m.group("mid").endswith("_args"):
             continue
@@ -526,9 +519,9 @@ def read_design(path):
             mid=m.group("mid"),
         )
 
-    # What the published table actually binds, so an entry declared and left unbound can be seen.
-    # Two spellings: designated, which names its members, and positional, which binds in declaration
-    # order and names nothing - mmgr writes all five of its tables the second way.
+    # What the published table binds. Thus the step can see an entry with a declaration and no binding. There are two
+    # forms. A designated initializer names its members. A positional initializer binds in declaration order, and names
+    # nothing. mmgr writes all five of its tables in the second form.
     for m in HANDLE_TABLE.finditer(code):
         open_at = code.index("{", m.end() - 1)
         init = code[open_at + 1 : _close_brace(code, open_at) - 1]
@@ -538,10 +531,9 @@ def read_design(path):
             ns=m.group("ns"),
             obj=m.group("obj"),
             bound=sorted(set(re.findall(r"\.(\w+)\s*=", init))),
-            # The VALUES, in file order, so a prototype can be matched against what the table
-            # actually names. A designated initializer states the function per slot; a positional
-            # one states it by position, and the reader that resolves them is the one holding the
-            # Ns record.
+            # The VALUES, in file order. Thus the step can match a prototype against the names in the table. A
+            # designated initializer states the function for each member. A positional one states it by position, and
+            # the reader with the Ns record resolves them.
             values=[v.strip() for v in _top_level_split(init) if v.strip()],
             binds=dict(re.findall(r"\.(\w+)\s*=\s*&?\s*([A-Za-z_]\w*)", init)),
             count=len([v for v in _top_level_split(init) if v.strip()]),
@@ -567,14 +559,9 @@ def read_design(path):
     els.sort(key=lambda p: p[0])
     out = [d for _, d in els]
 
-    # Mark the module gate, ONCE, where the text is still in hand, so everything downstream reads
-    # the same answer. `traits` used to find it on its own as "the first cond_open whose expr
-    # contains ENABLE_", which is a different rule and disagreed with module_gate in two ways at
-    # once: it accepted an inner `#if PROTOCORE_ENABLE_OBSERVABILITY` arm as the gate, and it did
-    # not accept `#if PROTOCORE_NEED_MODBUS` as one at all. So modbus, j1939, protobuf, nmea0183,
-    # cbor, dns_resolver, x509 and both transport clients read as UNGATED - which made `guarded`
-    # report them, and made `includes_above_gate` and `constructs_above_gate` the whole file, so
-    # `includes placed` and `functions placed` reported them too. One disagreement, three checks.
+    # Mark the module gate ONE time, while the step still has the text. Thus every later step reads the same answer.
+    # `traits` does not find the gate on its own with a different rule. A second rule disagrees with module_gate, and
+    # one disagreement then breaks three checks.
     gate = module_gate(raw)
     if gate:
         for d in out:
@@ -584,14 +571,13 @@ def read_design(path):
     return out
 
 
-# A declaration inside a function body that reserves storage by extent: `uint8_t buf[64];`. The
-# golden reserves nothing this way - every region it works in is carved out of the borrow at a
-# compile-time offset - so a local array is storage the arena never sized and the stack pays for.
+# A declaration inside a function body that reserves storage by extent: `uint8_t buf[64];`. The golden reserves nothing
+# in this way. Each region that it works in comes from the borrow, at a compile-time offset. Thus a local array is
+# storage that the arena never sized, and the stack pays for it.
 #
-# `const` is NOT excluded. A const local with a literal extent is still an object with automatic
-# storage: whether it is promoted to .rodata or built on the stack on every call is the compiler's
-# choice, not the source's, so it counts the same as a mutable one. Only its `const` is recorded, so
-# the report can say which kind each one is.
+# The step does NOT exclude `const`. A const local with a literal extent is still an object with automatic storage. The
+# compiler decides if it goes to .rodata or onto the stack on every call, and the source does not decide. Thus it counts
+# as a mutable one does. The step records only its `const`. Thus the report can say the kind of each one.
 LOCAL_ARRAY = re.compile(
     r"^[ \t]+(?!return\b|case\b|else\b)(?P<qual>(?:static\s+|const\s+|volatile\s+|register\s+)*)"
     r"(?P<type>[A-Za-z_]\w*(?:\s*\*)*)\s+(?P<name>[A-Za-z_]\w*)\s*\[(?P<extent>[^\];]*)\]\s*(?:=|;)",
@@ -602,13 +588,14 @@ LOCAL_ARRAY = re.compile(
 def _local_arrays(body, raw):
     """Every function-local DATA array that reserves storage, as {name, type, extent, const, ...}.
 
-    Data only. A `char` array and anything initialised from a string literal are skipped whatever
-    their qualifiers: those live in flash, and moving one into the borrow does not save RAM, it
-    SPENDS it - the string stops being addressed where it is stored and starts being copied into
-    the arena. The check exists to find working buffers built on the stack, and a string is not one.
+    Data only. The step skips a `char` array and each object with a string literal initializer, for all qualifiers.
+    Those are in flash. A move of one into the borrow does not save RAM, but SPENDS it. The code then copies the string
+    into the arena, and does not use it at its place in flash. The check exists to find work buffers on the stack, and a
+    string is not one.
 
-    @p body is the blanked text (so brackets and braces are syntax) and @p raw is the same span
-    unblanked (so an initialiser's opening quote is still visible).
+    @p body is the blanked text, in which brackets and braces are syntax.
+
+    @p raw is the same span with no blanks, in which the opening quote of an initializer is still visible.
     """
     out = []
     for m in LOCAL_ARRAY.finditer(body):
@@ -626,8 +613,8 @@ def _local_arrays(body, raw):
                 "extent": extent,
                 "const": "const" in m.group("qual"),
                 "static": "static" in m.group("qual"),
-                # A literal extent is a fixed reservation the borrow could have carried; a named or
-                # computed one may be a VLA, which is a different defect with a different fix.
+                # A literal extent is a fixed reservation that the borrow can carry. A named or computed extent can be a
+                # VLA, which is a different defect with a different fix.
                 "literal": bool(re.fullmatch(r"\d+[uUlL]*", extent)),
             }
         )
@@ -635,8 +622,8 @@ def _local_arrays(body, raw):
 
 
 def _role(name):
-    """What a record's name says it is. A suffix, not an identity: the golden distinguishes Args
-    from Ns from Ctx, and a target's own suffix answers the same question about the target."""
+    """The kind that the suffix of the name of a record states. A suffix, and not an identity. The golden tells Args, Ns
+    and Ctx apart, and the own suffix of a target answers the same question about the target."""
     for suf in ("Args", "Ns", "Ctx", "Internal", "Handle"):
         if name.endswith(suf):
             return suf
@@ -651,10 +638,9 @@ FNPTR_MEMBER = re.compile(
 def _members(body, form):
     """A record's members, as {name, fnptr, type}.
 
-    A function-pointer member is read from inside its parentheses. Taking the last identifier on the
-    line instead - which is what a plain trailing-name match does - names every entry after the last
-    parameter of its own signature, so all four of the golden's entries come out called `work` and
-    every question asked about them compares one member against itself.
+    The step reads a function-pointer member from inside its parentheses. A plain match of the last name on the line
+    takes the last parameter of the signature as the entry name. Then all four entries of the golden have the name
+    `work`, and every question about them compares one member against itself.
     """
     if form == "enum":
         return [x.strip().split("=")[0].strip() for x in body.split(",") if x.strip()]
@@ -711,8 +697,8 @@ def _ret(head):
 def traits(design, which):
     """The design reduced to the questions a comparison can answer, all derived from the elements.
 
-    A trait is a generic question - "which includes sit above the enable gate" - so the golden's
-    ANSWER is the reference and nothing here states what that answer should be.
+    A trait is a generic question, such as "which includes are above the enable gate". Thus the ANSWER of the golden is
+    the reference, and nothing here states the answer.
     """
     kinds = [d["kind"] for d in design]
     t = {"file": which}
@@ -757,7 +743,7 @@ def traits(design, which):
     t["prototypes"] = sorted(d["name"] for d in design if d["kind"] == "prototype")
     t["prototype_param_shapes"] = sorted({tuple(d["params"]) for d in design if d["kind"] == "prototype"})
     # The same list without the borrow accessor, whose `(void)` is a second shape by definition and
-    # says nothing about how operands reach an entry. Computed here rather than in the check so both
+    # says nothing about how operands reach an entry. Computed here and not in the check so both
     # the accessor exemption and its reason live in one place.
     _acc = {
         d["name"]
@@ -770,18 +756,18 @@ def traits(design, which):
         {tuple(d["params"]) for d in design if d["kind"] == "prototype" and d["name"] not in _acc}
     )
 
-    # An accessor for the module's OWN borrow: `uint8_t *protocore_<x>_span(void)`. Recognised by
-    # that signature rather than by the name, so a function merely called `_span` that takes
-    # operands is not one - mmgr's `protocore_span protocore_secure_span(size_t, size_t)` is an
-    # arena allocator and shares nothing with this but the word.
+    # An accessor for the OWN borrow of the module: `uint8_t *protocore_<x>_span(void)`. The step knows it by that
+    # signature, and not by the name. Thus a function with `_span` in its name that takes operands is not one.
+    # `protocore_span protocore_secure_span(size_t, size_t)` of mmgr is an arena allocator, and shares only the word
+    # with this.
     #
-    # It is NOT an entry and cannot become one: an entry takes the borrow and returns void, and
-    # this returns the borrow and takes nothing. It exists so a caller with no borrow of its own
-    # can still keep the guarantee that a borrow is never null - `HttpClient.post(
-    # protocore_http_client_span())` is what a null argument at that site was replaced with. The
-    # golden has none because sha256's caller supplies the borrow; 114 modules that own an arena
-    # region do, and counting those as flat declarations routed them at `convert gen`, which would
-    # tried to fold a function of the wrong shape into the table.
+    # It is NOT an entry, and cannot become one. An entry takes the borrow and returns void, and this returns the borrow
+    # and takes nothing. It exists for a caller with no borrow of its own. That caller can then keep the guarantee that
+    # a borrow is never null, as `HttpClient.post( protocore_http_client_span())` does.
+    #
+    # The golden has none, because the caller of sha256 supplies the borrow. A module that owns an arena region has one.
+    # Such accessors must not count as flat declarations. If they do, `convert gen` tries to fold a function of the
+    # wrong shape into the table.
     t["borrow_accessors"] = sorted(
         d["name"]
         for d in design
@@ -798,14 +784,13 @@ def traits(design, which):
     asserts = [d for d in design if d["kind"] == "static_assert"]
     t.update(_offset_chain(offs, asserts))
     t.update(_region_alignment([d for d in design if d["kind"] == "define" and d.get("fn")], asserts))
-    # The module's OWN borrow pointer is not stray state. A module that publishes
-    # `protocore_<x>_span()` holds the bytes it took through one `static <X>OwnCtx s_own;` - the ONE
-    # pointer per translation unit the golden's own doctrine allows, and the storage the accessor is
-    # made of. 106 modules have exactly that, and counting it made every one of them answer no to a
-    # check about state they do not keep. The golden has none only because sha256's caller supplies
-    # the borrow, which is the same reason it publishes no accessor.
+    # The OWN borrow pointer of the module is not stray state. A module that publishes `protocore_<x>_span()` holds its
+    # bytes through one `static <X>OwnCtx s_own;`. That is the single pointer for each translation unit that the
+    # doctrine of the golden allows, and the accessor uses that storage. If it counts, every such module answers no to a
+    # check about state that it does not keep. The golden has none only because the caller of sha256 supplies the
+    # borrow. For the same reason, it publishes no accessor.
     #
-    # Recognised by TYPE, not by name: a `static SomethingElse s_own;` is ordinary file-scope state.
+    # The step knows it by TYPE, and not by name: a `static SomethingElse s_own;` is ordinary file-scope state.
     own = {d["name"] for d in design if d["kind"] == "object" and d.get("type", "").endswith("OwnCtx")}
     t["borrow_holders"] = sorted(own)
     t["file_statics"] = sorted(
@@ -814,23 +799,22 @@ def traits(design, which):
         if d["kind"] == "object" and d.get("static") and not d.get("const") and d["name"] not in own
     )
 
-    # Any test of the BORROW against null, in any position - not only an `if` condition. euromap77
-    # spelled it `Euromap77.ok = work != NULL;`, which made the entry's whole success criterion a
-    # condition that is always true, and an `if`-shaped search walked straight past it.
+    # Any test of the BORROW against null, in any position, and not only in an `if` condition. A form such as
+    # `Euromap77.ok = work != NULL;` makes the whole success criterion of the entry a condition that is always true. An
+    # `if`-shaped search does not see it.
     t["null_borrow_tests"] = sum(1 for d in design if d["kind"] == "null_borrow_test")
 
-    # A call site spelling the borrow as null. Kept as text, because the fix is per-site: the
-    # borrow either threads down from the entry that started the work or comes from the callee's
-    # own span, and which one it is depends on whether the callee reads what it is handed.
+    # A call site that writes the borrow as null. The step keeps it as text, because the fix is per-site. The borrow
+    # comes down from the entry that started the work, or from the own span of the callee. The choice depends on if the
+    # callee reads what it gets.
     nulls = [d["text"] for d in design if d["kind"] == "null_borrow_arg"]
     t["null_borrow_args"] = len(nulls)
     t["null_borrow_calls"] = sorted(set(nulls))
 
-    # Reaching a namespace through another module's Vars. Counted, and the chains kept, because the
-    # fix is per-site: each one becomes the direct `<X>V.member` the flattened table already offers.
-    # Only the hops that land in another module's TABLE. A `->` through an operand that happens to
-    # be a pointer is an ordinary read, and counting those reported nine modules for writing
-    # `TcpLowerV.pcb->ttl`.
+    # An access to a namespace through the Vars of another module. The step counts them and keeps the chains, because
+    # the fix is per-site. Each one becomes the direct `<X>V.member` that the flat table already offers. Only the hops
+    # that land in another module's TABLE. A `->` through an operand that happens to be a pointer is an ordinary read,
+    # and counting those reported nine modules for writing `TcpLowerV.pcb->ttl`.
     known = ns_pointer_members()
     deep = [
         d["text"]
@@ -840,16 +824,15 @@ def traits(design, which):
     t["deep_ns_accesses"] = len(deep)
     t["deep_ns_chains"] = sorted(set(deep))
 
-    # An entry with a slot in the Ns struct and nothing in the table's brace. `static const`
-    # zero-fills what an initializer omits, so the miss is a NULL function pointer that no
-    # optimisation level and no warning flag will mention until something calls it.
+    # An entry with a member in the Ns struct and nothing in the brace of the table. `static const` fills each member
+    # that an initializer omits with zeros. Thus the miss is a NULL function pointer. No optimization level and no
+    # warning flag shows it until a caller calls it.
     table = next((d for d in design if d["kind"] == "handle_table"), None)
     t["unbound_entries"] = []
-    # The FUNCTIONS the table names, however it spells them. This is what separates a declaration
-    # the shape requires from a flat one it does not: the golden declares four functions in its
-    # header and defines four with external linkage in its .c, and every one of them is a value in
-    # the table. A module with twelve entries declares twelve, and that is the same design - the
-    # count is the module's size, not its shape.
+    # The FUNCTIONS that the table names, in each form. This separates a declaration that the shape requires from a flat
+    # declaration. The golden declares four functions in its header, and defines four with external linkage in its .c.
+    # Every one of them is a value in the table. A module with twelve entries declares twelve, and that is the same
+    # design. The count is the size of the module, and not its shape.
     t["table_functions"] = []
     if table and ns:
         declared = [m["name"] for m in ns["members"] if m["fnptr"]]
@@ -863,8 +846,8 @@ def traits(design, which):
         if table["bound"]:
             t["unbound_entries"] = sorted(e for e in declared if e not in table["bound"])
         else:
-            # POSITIONAL: values bind in declaration order, so what is unbound is the tail past the
-            # last value. mmgr's tables are all written this way and every entry in them IS bound.
+            # POSITIONAL: values bind in declaration order. Thus only the tail past the last value has no binding. The
+            # mmgr module writes all its tables in this form, and every entry in them HAS a binding.
             t["unbound_entries"] = sorted(declared[table["count"] :])
 
     # Storage reserved on the stack instead of carved out of the borrow. Counted, and listed with
@@ -880,14 +863,13 @@ def traits(design, which):
 def _offset_chain(offs, asserts):
     """Whether the borrow's regions are laid out as a chain, and whether the assert covers the end.
 
-    The golden's offsets are a running sum: the first is zero, and each one after it is the
-    PREVIOUS offset plus the size of what sits there. Two regions that do not chain overlap - both
-    read the same bytes and one silently scribbles on the other - and an assert that does not name
-    the LAST offset sizes the borrow against a region that is not the far end, so the arena is short
-    by exactly the last region and nothing says so until it corrupts a neighbour.
+    The offsets of the golden are a running sum. The first is zero, and each one after it is the PREVIOUS offset plus
+    the size of its region. Two regions that do not chain overlap. Both read the same bytes, and one writes over the
+    other with no message. An assert that does not name the LAST offset sizes the borrow against a region that is not
+    the far end. Thus the arena is short by exactly the last region, and nothing shows it until it corrupts a neighbor.
 
-    Read positionally, in file order, so an offset chained onto something other than its immediate
-    predecessor is reported rather than accepted for merely naming another offset.
+    Read by position, in file order. Thus the step reports an offset that chains onto an item other than its immediate
+    predecessor. A name of another offset alone is not sufficient.
     """
     out = {
         "offset_first_is_zero": None,
@@ -906,7 +888,7 @@ def _offset_chain(offs, asserts):
         links.append(bool(re.search(WHOLE_WORD_PATTERN % re.escape(prev["name"]), body)))
     out["offset_chain_links"] = links
     out["offset_chain_intact"] = all(links) and out["offset_first_is_zero"]
-    # The assert has to bound the LAST region, so it is the last offset's name it must carry.
+    # The assert has to bound the LAST region. Thus it is the last offset's name it must carry.
     cite = [a for a in asserts if a.get("cites_borrow")]
     out["offset_assert_covers_last"] = any(
         re.search(WHOLE_WORD_PATTERN % re.escape(names[-1]), a.get("text", "")) for a in cite
@@ -914,16 +896,15 @@ def _offset_chain(offs, asserts):
     return out
 
 
-# A region macro that reaches its bytes through a cast: `((T *)(void *)((w) + X_OFF_Y))`. The cast
-# is what introduces an alignment requirement - a macro yielding plain `(w) + OFF` stays uint8_t*,
-# which has none.
+# A region macro that reaches its bytes through a cast: `((T *)(void *)((w) + X_OFF_Y))`. The cast adds an alignment
+# requirement. A macro that gives a plain `(w) + OFF` stays uint8_t*, which has none.
 CAST_REGION = re.compile(r"\(\s*(?P<type>[A-Za-z_]\w*)\s*\*\s*\)\s*\(\s*void\s*\*\s*\)")
-# Types whose alignment is 1 by the standard, so an offset assert on them is a tautology. Every
-# other type - including a typedef this reader cannot resolve - gets one: a needless assert costs a
-# line, and a missing one costs a misaligned pointer with no diagnostic.
+# Types whose alignment is 1 by the standard. Thus an offset assert on them is a tautology. Every other type gets one,
+# also a typedef that this reader cannot resolve. An assert that is not necessary costs a line. An absent assert costs a
+# misaligned pointer with no diagnostic.
 ALIGN_ONE = {"char", "uint8_t", "int8_t", "signed", "unsigned", "void", "byte"}
 OFF_IN_BODY = re.compile(r"\b(\w*_OFF_\w+)\b")
-# `OFF % _Alignof(T) == 0` in any spacing, either spelling of alignof.
+# `OFF % _Alignof(T) == 0` with any spaces, and each form of alignof.
 ALIGN_ASSERT = re.compile(r"\b(?P<off>\w*_OFF_\w+)\s*%\s*(?:_Alignof|alignof)\s*\(\s*(?P<type>[^)]+?)\s*\)\s*==\s*0")
 
 
@@ -934,9 +915,8 @@ def _region_alignment(macros, asserts):
     about where any region begins. One odd-sized region inserted earlier leaves every later cast
     misaligned while the total still fits.
 
-    The arena aligns the base up to PROTOCORE_ARENA_MAX_ALIGN, so the offset is the whole claim -
-    and an offset is a compile-time constant, which is why this is a static_assert and never a
-    runtime branch.
+    The arena aligns the base up to PROTOCORE_ARENA_MAX_ALIGN. Thus the offset alone decides the alignment. An offset is
+    a compile-time constant. Thus a static_assert checks it, and no runtime branch does.
     """
     regions = []
     for d in macros:
@@ -971,9 +951,9 @@ def _collapse(seq):
 
 # --- comparison -------------------------------------------------------------
 
-# A trait whose VALUE is the module's own vocabulary is compared by how many, not by which: every
-# module's args records are named after itself, and listing them would report every module as
-# divergent from every other. The structural traits are compared exactly.
+# The step compares a trait whose VALUE is the own vocabulary of the module by count, and not by name. The args records
+# of every module have the name of that module. A list of them reports every module as divergent from every other. The
+# step compares the structural traits exactly.
 SHAPE_ONLY = (
     "null_borrow_calls",
     "deep_ns_chains",
@@ -998,11 +978,11 @@ SHAPE_ONLY = (
 
 
 def _plain(v):
-    """A value through JSON's own vocabulary, so both sides are compared in one.
+    """A value through the own vocabulary of JSON. Thus the step compares both sides in one form.
 
-    The golden's traits are substituted by re-serialising them, which turns every tuple into a
-    list. Comparing that against a target's un-round-tripped tuple reports a divergence between two
-    values that are the same - the golden diverging from itself, on every module.
+    The substitution of the traits of the golden serializes them again, and that turns every tuple into a list. A
+    compare of that against a tuple of a target reports a divergence between two values that are the same. The golden
+    then diverges from itself, on every module.
     """
     return json.loads(json.dumps(v, default=str))
 
@@ -1043,13 +1023,13 @@ def design_of(hrel):
 def _cross(h, c):
     """The traits that need BOTH files: what the header declares against what its table binds.
 
-    The table lives in the header and the functions live in the .c, so neither file alone can say
-    whether a declaration is one the shape asks for. Read together they can, and the answer is a
-    NAME rather than a count: `protocore_sha256_update` is declared, defined and bound, while a
-    `protocore_foo_reset` that no table names is flat however many entries sit beside it.
+    The table is in the header, and the functions are in the .c. Thus neither file alone can say if the shape asks for a
+    declaration. Together they can, and the answer is a NAME. It is not a count. `protocore_sha256_update` has a
+    declaration, a definition and a binding. A `protocore_foo_reset` that no table names is flat, for any count of
+    entries beside it.
 
-    A module with no table gets no answer here rather than a wrong one - every name would look
-    unbound, which would report the absence of a table twice. `namespace` is the check that sees it.
+    A module with no table gets no answer here, and not a wrong answer. Every name looks unbound, and that reports the
+    absence of a table two times. The `namespace` check sees it.
     """
     named = set(h.get("table_functions") or [])
     for t in (h, c):
@@ -1114,10 +1094,9 @@ def read_tree(roots):
     return seen, values
 
 
-# THE CHECKS. One question each, answered yes or no for any module, and the GOLDEN's own answer is
-# what "yes" means: every predicate below takes the golden's traits (gh, gc) beside the target's, so
-# none of them states a value. A check that the golden itself fails is a bug in the check, which
-# `shapeaudit.py selfcheck` is there to catch.
+# THE CHECKS. One question each, with a yes or no for any module. The own answer of the GOLDEN is what "yes" means.
+# Every predicate below takes the traits of the golden (gh, gc) beside those of the target. Thus no predicate states a
+# value. A check that the golden itself fails is a bug in the check, which `shapeaudit.py selfcheck` is there to catch.
 #
 # The verb column is the tool the surface already documents for that shape (`harness.py help
 # convert`). A check says which question a module answers no to; the verb says which tool answers it.
@@ -1131,23 +1110,23 @@ CHECKS = [
         CONVERT_GEN,
     ),
     (
-        # NOT a count against the golden's four. The golden DECLARES four functions - the table
-        # binds them by name, so they need external linkage and a declaration to bind against - and
-        # comparing that four to a module's twelve reported 328 modules divergent for the crime of
-        # having more entries than sha256. What is flat is a declaration NO table names.
+        # NOT a count against the four of the golden. The golden DECLARES four functions, and the table binds them by
+        # name. Thus they need external linkage, and a declaration to bind against. A compare of four with the twelve of
+        # another module marks a module with more entries as divergent, and that is wrong. A flat declaration is one
+        # that NO table names.
         "no flat decls",
         "is every function the header declares one the table binds?",
         lambda h, c, gh, gc: len(h["unbound_prototypes"]) == len(gh["unbound_prototypes"]),
         CONVERT_GEN,
     ),
     (
-        # "Has at least one Args record" is not the same question. A module whose entries take no
-        # operands has nothing to put in one and answers this vacuously - http_clock's single entry
-        # reads the build's clock and takes nothing, and tls13_rpk's header says the same of a
-        # module that holds nothing between calls. What the check is actually for is an operand
-        # arriving as a PARAMETER, and an entry's parameter list is the borrow and nothing else -
-        # which `entries take borrow` reads off the Ns struct and this reads off the declarations,
-        # so a flat function that no table binds is caught even before the table exists.
+        # "Has at least one Args record" is not the same question. A module whose entries take no operands has nothing
+        # to put in one, and answers this with no content. The single entry of http_clock reads the clock of the build
+        # and takes nothing. The header of tls13_rpk says the same of a module that holds nothing between calls.
+        #
+        # The check exists to find an operand that arrives as a PARAMETER. The only item in the parameter list of an
+        # entry is the borrow. `entries take borrow` reads that from the Ns struct, and this check reads it from the
+        # declarations. Thus the check finds a flat function that no table binds, also before the table exists.
         "operands are members",
         "is every operand an args member rather than a parameter?",
         lambda h, c, gh, gc: h["entry_param_shapes"] == gh["entry_param_shapes"]
@@ -1204,10 +1183,9 @@ CHECKS = [
     (
         "no local arrays",
         "is every working buffer a borrow region rather than a local array?",
-        # A local array is storage the arena never sized, and the fix is the same for all of them:
-        # it becomes a region at an offset in the borrow. const counts - whether a const local with
-        # a literal extent lands in .rodata or is built on the stack per call is the compiler's
-        # choice, not the source's.
+        # A local array is storage that the arena never sized, and the fix is the same for all of them. It becomes a
+        # region at an offset in the borrow. A const local counts too. The compiler decides if such a local with a
+        # literal extent goes to .rodata or onto the stack on each call. The source does not decide.
         lambda h, c, gh, gc: len(c["local_arrays"]) == len(gc["local_arrays"]),
         CONVERT_FUNNEL,
     ),
@@ -1226,20 +1204,19 @@ CHECKS = [
     (
         "offsets aligned",
         "does every region reached through a cast assert its offset is aligned for that type?",
-        # The size assert bounds the far end and says nothing about where a region begins, so this
-        # is a separate question. Zero unasserted cast regions is the golden's answer, and the
-        # golden earns it rather than being exempted: sha256.c asserts SHA256_OFF_CTX against
-        # alignof(Sha256Ctx) and SHA256_OFF_STATE against alignof(uint32_t).
+        # The size assert bounds the far end and says nothing about where a region begins. Thus this is a separate
+        # question. The golden answers zero cast regions with no assert, and it earns that answer with no exemption. The
+        # file sha256.c asserts SHA256_OFF_CTX against alignof(Sha256Ctx), and SHA256_OFF_STATE against
+        # alignof(uint32_t).
         lambda h, c, gh, gc: len(c["cast_regions_unaligned"]) == len(gc["cast_regions_unaligned"]),
         CONVERT_FUNNEL,
     ),
     (
         "no null-borrow test",
         "is the .c free of branches testing the borrow for null?",
-        # A borrow comes from the arena, so the branch is dead on every call. The golden's answer is
-        # zero and it earns it: sha256.c's two were deleted, along with 86 others across 33 files.
-        # A test asserting a null borrow is refused is the stale half of that deletion - delete the
-        # test, never restore the branch.
+        # A borrow comes from the arena. Thus the branch is dead on every call. The answer of the golden is zero, and
+        # sha256.c has no such branch. A test that asserts the refusal of a null borrow is stale. Delete the test, and
+        # never restore the branch.
         lambda h, c, gh, gc: c["null_borrow_tests"] == gc["null_borrow_tests"],
         "convert unnull",
     ),
@@ -1257,19 +1234,16 @@ CHECKS = [
         CONVERT_SHAPE,
     ),
     (
-        # The gate exists so a disabled module costs nothing, and an include above it is pulled in
-        # whether the module is built or not. So the rule is about what sits ABOVE: the config, and
-        # nothing else. What sits below is the module's dependency list, and its length is the
-        # module's business - the golden's header needs no other header and fe25519's needs
-        # ct_eq.h, which is the same placement, not a divergence. The clause comparing the two
-        # BELOW-gate lists for emptiness contradicted the question this check asks.
+        # The gate exists so that a disabled module costs nothing. An include above it comes in, if the build has the
+        # module or not. Thus the rule is about what is ABOVE: only the config. The text below it is the dependency list
+        # of the module, and the module decides its length. The header of the golden needs no other header, and that of
+        # fe25519 needs ct_eq.h. That is the same placement, and not a divergence.
         #
-        # The paths are compared, not counted: the golden's one include above the gate is
-        # protocore_config.h by name, and a module that hoisted a different header would otherwise
-        # answer yes for hoisting exactly one.
-        # Asked only of a file that HAS a gate. With none, `includes_above_gate` is the whole file
-        # and every module answers no to a question it has no subject for - which is `guarded`'s
-        # finding, reported once there rather than twice here.
+        # The step compares the paths, and does not count them. The one include of the golden above the gate is
+        # protocore_config.h, by name. If not, a module with a different header above the gate answers yes, because it
+        # has exactly one. The check asks only a file that HAS a gate. With no gate, `includes_above_gate` is the whole
+        # file, and every module answers no to a question with no subject. That is the finding of `guarded`, which
+        # reports it there one time, and this check does not report it again.
         "includes placed",
         "does only the config include sit above the gate, and everything else below?",
         lambda h, c, gh, gc: (not h["gate_present"] or h["includes_above_gate"] == gh["includes_above_gate"])
@@ -1277,11 +1251,10 @@ CHECKS = [
         CONVERT_SHAPE,
     ),
     (
-        # Same correction as `no flat decls`, from the other side. The golden's .c defines four
-        # functions with external linkage, and they are the four the table binds; everything else
-        # it defines is static. So the question is not how many are non-static but whether any
-        # non-static one is unaccounted for - plus the header, which should define none at all, and
-        # the gate, which nothing may sit above.
+        # Same correction as `no flat decls`, from the other side. The .c of the golden defines four functions with
+        # external linkage, and they are the four that the table binds. All else that it defines is static. Thus the
+        # question is if a non-static function has no binding, and not how many are non-static. The check also asks that
+        # the header defines none, and that nothing is above the gate.
         "functions placed",
         "is every function the .c defines either static or bound by the table, and nothing above the gate?",
         lambda h, c, gh, gc: len(c["unbound_functions"]) == len(gc["unbound_functions"])
@@ -1299,42 +1272,36 @@ CHECKS = [
 ]
 
 
-# A check that cannot apply is not a check that failed. Two preconditions, both read off the module
-# rather than listed per module:
+# A check that cannot apply is not a check that failed. The step reads the preconditions from the module,
+# and does not list them for each module.
 #
-#   no .c        - a header with no implementation beside it answers nothing about an implementation.
-#   no borrow    - a module that names no PROTOCORE_<X>_BORROW carves none, and the three questions
-#                  about how the borrow is carved have no subject. That is NOT the same as passing:
-#                  they are reported n/a and counted separately, because a module that SHOULD own
-#                  state and does not name a borrow is exactly what `convert gen` is for, and the
-#                  namespace and operand checks above already catch it.
+# No .c: a header with no implementation beside it answers nothing about an implementation.
+#
+# No borrow: a module that names no PROTOCORE_<X>_BORROW carves none. Thus the three questions about
+# the carve of the borrow have no subject. Such a module does NOT pass. The report gives n/a, and counts it
+# separately. A module that SHOULD own state, and does not name a borrow, is the case for `convert gen`.
+# The namespace and operand checks above already catch it.
 BORROW_CHECKS = ("borrow carved", "offsets chain", "assert covers last", "no local arrays")
 
-#   no gate      - `includes_above_gate` with no gate to be above is the whole file, so a module
-#                  without one answers no to a question it has no subject for. That module's
-#                  finding is the MISSING GATE, which `guarded` reports; saying it twice makes one
-#                  defect look like two. A module gated in one file and not the other still answers
-#                  for the file that has one - the predicate skips only the ungated half.
+# No gate: with no gate, `includes_above_gate` is the whole file. Thus a module with no gate answers no
+# to a question with no subject. The finding of that module is the MISSING GATE, which `guarded`
+# reports. A second report makes one defect look like two. A module with a gate in one file and not in
+# the other still answers for the file that has one. The predicate skips only the half with no gate.
 GATE_CHECKS = ("includes placed",)
 
-#   no flag      - `guarded` asks whether the file is wrapped in its enable gate. A module the
-#                  config declares no PROTOCORE_ENABLE_* for has no gate to be wrapped in, and
-#                  never will: arena, span, physical, the mount registry and fifty others are the
-#                  substrate every build links, and ungated is what they ARE rather than a state
-#                  they are in. Counting them made `guarded` a number that could not reach zero,
-#                  which is the same as a number nobody acts on - the five modules that DO have a
-#                  flag and ignore it were buried under fifty-two that never could.
+# No flag: `guarded` asks if the enable gate of the file wraps it. A module for which the config declares
+# no PROTOCORE_ENABLE_* has no gate, and never gets one. The arena, span, physical, the mount registry
+# and many other modules are the substrate that every build links. They have no gate by design. If they
+# count, `guarded` is a number that cannot get to zero, and nobody acts on such a number. The few
+# modules that DO have a flag and ignore it then hide among the many that cannot have one.
 #
-#                  This is the same n/a as BORROW_CHECKS and for the same reason: a question with
-#                  no subject is not a question the module failed. See own_flag_of() for why the
-#                  match is deliberately loose.
+# This is the same n/a as BORROW_CHECKS, for the same reason: a question with no subject is not a
+# question that the module failed. See own_flag_of() for the reason that the match is loose by design.
 #
-#                  The exemption needs BOTH halves: no flag of its own name AND no gate in fact. A
-#                  module often gates on a flag it is not named after - mnt_ram is behind
-#                  PROTOCORE_ENABLE_MNT, tls_record behind PROTOCORE_ENABLE_TLS - and excusing
-#                  those would hand an n/a to modules that answer the question with a yes. Only a
-#                  module that has no flag and no gate is being asked about something that does
-#                  not exist.
+# The exemption needs BOTH halves: no flag of its own name, AND no gate in fact. A module often gates on
+# a flag with a different name. mnt_ram is behind PROTOCORE_ENABLE_MNT, and tls_record behind
+# PROTOCORE_ENABLE_TLS. An exemption for those gives an n/a to modules that answer the question with a
+# yes. Only a module with no flag and no gate gets a question about a gate that does not exist.
 FLAG_CHECKS = ("guarded",)
 
 
@@ -1416,9 +1383,8 @@ def main():
         gid, gh, gc = golden_designs()
         seen, _ = read_tree(roots)
 
-        # A family is the ANSWER VECTOR: which questions this module says no to. Two modules in one
-        # family fail the same set of checks, so one dry run stands for both - which is what makes
-        # the sample a sample rather than a guess.
+        # A family is the ANSWER VECTOR: the questions that this module says no to. Two modules in one family fail the
+        # same set of checks. Thus one dry run stands for both, and the sample is then a true sample, and not a guess.
         fam, verbs = {}, {}
         na = {}
         for rel, ds, err, ident, h, c in seen:
@@ -1426,9 +1392,9 @@ def main():
                 fam.setdefault(("UNREADABLE",), []).append(rel)
                 continue
             a = answers(h, c, gh, gc, ident)
-            # n/a is NOT yes. Signing on the no-set alone puts a header with no .c - which answers
-            # nothing about an implementation - in the same family as a module that answers yes to
-            # every question, and the census then reports it as already golden.
+            # n/a is NOT yes. A signature from the no-set alone puts a header with no .c in the same family as a module
+            # that answers yes to every question. A header with no .c answers nothing about an implementation. The
+            # census then reports it as already golden.
             sig = tuple(n for n, ok, _ in a if ok is False)
             sig += tuple("%s (n/a)" % n for n, ok, _ in a if ok is None)
             fam.setdefault(sig, []).append(rel)

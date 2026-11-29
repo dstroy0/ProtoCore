@@ -2,12 +2,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """XMPP (RFC 6120) interop: drive the device as an XMPP client against a spec c2s server (stdlib).
 
-Role: the *device is the client* (an IoT XMPP client, per xmpp.h). This peer stands up a self-contained
-RFC 6120 client-to-server (c2s) endpoint in a background thread - a spec-correct stream + SASL-PLAIN + resource
-bind handshake written fresh, independent of the library - triggers the device (via the rig's GET /xmpp/probe
-route) to connect out and run the full client dialogue (stream open -> SASL PLAIN auth -> stream restart ->
-resource bind -> presence -> a `<message>` stanza), and confirms - as the authoritative receiver - that every
-byte the device's xmpp.h codec put on the wire is a well-formed, correctly-escaped, spec-conformant stream.
+Role: the *device is the client* (an IoT XMPP client, per xmpp.h). This peer starts its own RFC 6120 client-to-server
+(c2s) endpoint in a background thread. The endpoint has a stream, SASL-PLAIN and resource bind handshake, written from
+the spec and apart from the library. Through the GET /xmpp/probe route of the rig, the peer tells the device to connect
+out and run the full client dialogue. The dialogue is stream open -> SASL PLAIN auth -> stream restart -> resource bind
+-> presence -> a `<message>` stanza.
+
+As the receiver, the peer confirms the bytes of the xmpp.h codec on the wire. They are a stream of the correct form,
+with correct escapes, that follows the spec.
 
   1. start the c2s server; the device connects and opens a stream -> we send stream header + SASL features
   2. the device sends `<auth mechanism='PLAIN'>` -> we b64-decode + verify the credentials -> `<success/>`
@@ -41,8 +43,9 @@ _BODY = "hello-from-pc-rig"  # must match the rig's h_xmpp_probe <message> body
 def _element(buf: bytes, name: bytes):
     """Find the first complete top-level <name ...>..</name> or <name .../> in buf.
 
-    Returns (start, end, inner_bytes) where [start:end) is the whole element and inner_bytes is the text
-    between the open and close tags (empty for a self-closed element), or None if not yet complete.
+    Returns (start, end, inner_bytes), or None when the element is not yet complete. The span [start:end) is the whole
+    element. The value inner_bytes is the text between the open and close tags, and it is empty for a self-closed
+    element.
     """
     i = buf.find(b"<" + name)
     if i < 0:

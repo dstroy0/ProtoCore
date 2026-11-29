@@ -14,20 +14,20 @@ EMBED_BEGIN_DECLS
  *
  * SMBus is I2C with the transaction shapes named and a checksum defined. A part that speaks it
  * (a battery gauge, a fan controller, a power sequencer, a temperature sensor) answers a fixed
- * set of forms rather than whatever register layout its datasheet invents, so one driver reaches
+ * set of forms and not whatever register layout its datasheet invents. Thus one driver reaches
  * all of them: quick command, send / receive byte, write / read byte and word, block write and
  * read, and the two process calls.
  *
  * The Packet Error Code is a CRC-8 over every byte of the transaction, the address bytes and
- * their R/W bits included. It is the catalogue's CRC-8/SMBUS, so it comes from the shared engine
- * (::PROTOCORE_CRC8_SMBUS in shared/crc/crc.h) rather than a loop written here. Turn it on with
+ * their R/W bits included. It is the catalogue's CRC-8/SMBUS. Thus it comes from the shared engine
+ * (::PROTOCORE_CRC8_SMBUS in shared/crc/crc.h) and not a loop written here. Turn it on with
  * ::protocore_smbus_set_pec; a part that does not implement PEC NACKs the extra byte.
  *
- * The PEC computation is pure and host-tested. The transfers are I2C, so a build with no bus seam
+ * The PEC computation is pure and host-tested. The transfers are I2C. Thus a build with no bus seam
  * refuses them.
  *
- * @c work is PROTOCORE_SMBUS_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_SMBUS_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
+ * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -39,7 +39,7 @@ EMBED_BEGIN_DECLS
 
 #define PROTOCORE_SMBUS_READ 1u
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     uint8_t (*addr_byte)(const uint8_t *, uint8_t, uint8_t);
@@ -66,7 +66,7 @@ PROTOCORE_NS_LAYOUT(SmbusNs, addr_byte, pec_write, pec_read, set_pec, pec_enable
 
 /**
  * @brief The address byte as it goes on the wire: the 7-bit address shifted up, @p rw in bit 0.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param rw Rw
  * @return The uint8_t.
@@ -74,7 +74,7 @@ PROTOCORE_NS_LAYOUT(SmbusNs, addr_byte, pec_write, pec_read, set_pec, pec_enable
 uint8_t protocore_smbus_addr_byte(const uint8_t *work, uint8_t addr, uint8_t rw);
 /**
  * @brief PEC over a write transaction: the write address byte, then len .
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr 7-bit device address
  * @param payload everything after the address byte (command, then data)
  * @param len Len
@@ -83,7 +83,7 @@ uint8_t protocore_smbus_addr_byte(const uint8_t *work, uint8_t addr, uint8_t rw)
 uint8_t protocore_smbus_pec_write(const uint8_t *work, uint8_t addr, const uint8_t *payload, size_t len);
 /**
  * @brief PEC over a read transaction, which covers both halves and the repeated-start address.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param sent Sent
  * @param slen Slen
@@ -95,25 +95,25 @@ uint8_t protocore_smbus_pec_read(const uint8_t *work, uint8_t addr, const uint8_
                                  const uint8_t *got, size_t glen);
 /**
  * @brief Turn the Packet Error Code on or off for every transaction that follows.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param on On
  */
 void protocore_smbus_set_pec(uint8_t *work, embed_bool on);
 /**
  * @brief Whether the Packet Error Code is on.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_smbus_pec_enabled(uint8_t *work);
 /**
  * @brief Bring up the shared I2C bus for SMBus traffic.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_smbus_begin(const uint8_t *work);
 /**
  * @brief Quick command: address the part with rw and stop. The direction bit .
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param rw Rw
  * @return EMBED_TRUE on success.
@@ -121,7 +121,7 @@ embed_bool protocore_smbus_begin(const uint8_t *work);
 embed_bool protocore_smbus_quick(uint8_t *work, uint8_t addr, uint8_t rw);
 /**
  * @brief Send byte: one byte with no command code in front of it.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param value Value
  * @return EMBED_TRUE on success.
@@ -129,7 +129,7 @@ embed_bool protocore_smbus_quick(uint8_t *work, uint8_t addr, uint8_t rw);
 embed_bool protocore_smbus_send_byte(uint8_t *work, uint8_t addr, uint8_t value);
 /**
  * @brief Receive byte: one byte with no command code, from whatever the part last pointed at.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param out Out
  * @return EMBED_TRUE on success.
@@ -137,7 +137,7 @@ embed_bool protocore_smbus_send_byte(uint8_t *work, uint8_t addr, uint8_t value)
 embed_bool protocore_smbus_receive_byte(uint8_t *work, uint8_t addr, uint8_t *out);
 /**
  * @brief Write byte: cmd then one data byte.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param cmd Cmd
  * @param value Value
@@ -146,7 +146,7 @@ embed_bool protocore_smbus_receive_byte(uint8_t *work, uint8_t addr, uint8_t *ou
 embed_bool protocore_smbus_write_byte(uint8_t *work, uint8_t addr, uint8_t cmd, uint8_t value);
 /**
  * @brief Read byte: cmd, a repeated start, then one data byte back.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param cmd Cmd
  * @param out Out
@@ -155,7 +155,7 @@ embed_bool protocore_smbus_write_byte(uint8_t *work, uint8_t addr, uint8_t cmd, 
 embed_bool protocore_smbus_read_byte(uint8_t *work, uint8_t addr, uint8_t cmd, uint8_t *out);
 /**
  * @brief Write word: cmd then two data bytes, low byte first.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param cmd Cmd
  * @param value Value
@@ -164,7 +164,7 @@ embed_bool protocore_smbus_read_byte(uint8_t *work, uint8_t addr, uint8_t cmd, u
 embed_bool protocore_smbus_write_word(uint8_t *work, uint8_t addr, uint8_t cmd, uint16_t value);
 /**
  * @brief Read word: cmd, a repeated start, then two data bytes back, low .
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param cmd Cmd
  * @param out Out
@@ -173,7 +173,7 @@ embed_bool protocore_smbus_write_word(uint8_t *work, uint8_t addr, uint8_t cmd, 
 embed_bool protocore_smbus_read_word(uint8_t *work, uint8_t addr, uint8_t cmd, uint16_t *out);
 /**
  * @brief Block write: cmd, a count byte, then len payload bytes (at most .
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param cmd Cmd
  * @param buf Buf
@@ -183,7 +183,7 @@ embed_bool protocore_smbus_read_word(uint8_t *work, uint8_t addr, uint8_t cmd, u
 embed_bool protocore_smbus_write_block(uint8_t *work, uint8_t addr, uint8_t cmd, const uint8_t *buf, size_t len);
 /**
  * @brief Block read: cmd, a repeated start, then a count byte and that many .
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param cmd Cmd
  * @param out caller-owned, cap bytes
@@ -194,7 +194,7 @@ embed_bool protocore_smbus_write_block(uint8_t *work, uint8_t addr, uint8_t cmd,
 embed_bool protocore_smbus_read_block(uint8_t *work, uint8_t addr, uint8_t cmd, uint8_t *out, size_t cap, size_t *len);
 /**
  * @brief Process call: write a word to cmd and read a word back in the same .
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param cmd Cmd
  * @param value Value
@@ -204,7 +204,7 @@ embed_bool protocore_smbus_read_block(uint8_t *work, uint8_t addr, uint8_t cmd, 
 embed_bool protocore_smbus_process_call(uint8_t *work, uint8_t addr, uint8_t cmd, uint16_t value, uint16_t *out);
 /**
  * @brief Block process call: write len bytes to cmd and read a block back in .
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param addr Addr
  * @param cmd Cmd
  * @param buf Buf
@@ -220,9 +220,9 @@ embed_bool protocore_smbus_block_process_call(uint8_t *work, uint8_t addr, uint8
 /**
  * @brief The PROTOCORE_SMBUS_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

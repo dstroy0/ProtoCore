@@ -87,7 +87,7 @@ except ValueError:
     eq("loop condition refused", "refused", "refused")
 
 # 9. a trailing comment on the PREVIOUS statement is text: the statement start is the call's own
-# line, so the staging does not land above the statement before it
+# line. Thus the staging does not land above the statement before it
 src4 = "void t(void)\n{\n    fill(1); // the oldest slot\n\n    old_call(a);\n}\n"
 pos4 = src4.index("old_call")
 end4 = N.close_paren(src4, pos4 + len(OLD_CALL))
@@ -119,7 +119,7 @@ except ValueError:
     eq("repeating macro refused", "refused", "refused")
 
 # 11a. the right operand of || is refused: `if (!r8(REG, &irq) || !old_call(irq))` fills irq in the
-# left operand and reads it in the right, so a hoisted call sees the value from before the read
+# left operand and reads it in the right. Thus a hoisted call sees the value from before the read
 src6a = "void t(void)\n{\n    if (!r8(REG, &irq) || !old_call(irq))\n    {\n        return;\n    }\n}\n"
 pos6a = src6a.index("old_call")
 end6a = N.close_paren(src6a, pos6a + len(OLD_CALL))
@@ -139,7 +139,7 @@ try:
 except ValueError:
     eq("short-circuit && right operand refused", "refused", "refused")
 
-# 11a3. but the LEFT operand has nothing before it to be gated by, so it still converts
+# 11a3. but the LEFT operand has nothing before it to be gated by. Thus it still converts
 src6d = "void t(void)\n{\n    if (old_call(a) || fallback())\n    {\n        return;\n    }\n}\n"
 pos6d = src6d.index("old_call")
 end6d = N.close_paren(src6d, pos6d + len(OLD_CALL))
@@ -165,7 +165,7 @@ for label, src6e in (
     except ValueError:
         eq(label, "refused", "refused")
 
-# 11a5. a label's colon is not a conditional's, so a call after one still converts
+# 11a5. a label's colon is not a conditional's. Thus a call after one still converts
 src6f = "void t(void)\n{\n    goto done;\ndone:\n    old_call(a);\n}\n"
 pos6f = src6f.index("old_call")
 end6f = N.close_paren(src6f, pos6f + len(OLD_CALL))
@@ -197,7 +197,7 @@ eq(
 )
 
 # 13. a `#if` / `#endif` bounds the arm. The walk back used to run past both and land the staging in
-# the PREVIOUS arm, so the call ran under another capability's gate and the read ran under none.
+# the PREVIOUS arm. Thus the call ran under another capability's gate and the read ran under none.
 src8 = "void t(void)\n{\n#if A\n    reg(one());\n#endif\n#if B\n    reg(old_call());\n#endif\n}\n"
 pos8 = src8.index("old_call")
 end8 = N.close_paren(src8, pos8 + len(OLD_CALL))
@@ -228,7 +228,7 @@ eq(
     "void t(void)\n{\n    int a = 1;\n    Ns.entry(w);\n    reg(Ns.ptr);\n}\n",
 )
 
-# 14. one statement becomes several, so a braceless control head has to gain a brace. Without it
+# 14. one statement becomes several. Thus a braceless control head has to gain a brace. Without it
 # dtls_conn's `else` kept only the first staging line and ran the other five unconditionally, which
 # overwrote the RawPublicKey Certificate with the X.509 one.
 src9 = "void t(void)\n{\n    if (rpk)\n    {\n        x = 1;\n    }\n    else\n        n = old_call(a);\n}\n"
@@ -252,7 +252,7 @@ eq(
     "        Ns.entry(w);\n        n = Ns.n;\n        }\n}\n",
 )
 
-# 14b. a braceless `if` body is one statement to statement_start, so the staging used to land ABOVE
+# 14b. a braceless `if` body is one statement to statement_start. Thus the staging used to land ABOVE
 # the head and the call ran whatever the condition said.
 src9b = "void t(void)\n{\n    if (ok)\n        n = old_call(a);\n    next();\n}\n"
 pos9b = src9b.index("old_call")

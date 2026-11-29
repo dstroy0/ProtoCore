@@ -9,7 +9,7 @@
  * The dnc codec (dnc.h) is pure framing; this drives the exchange: it emits the leader, the `%`
  * program-start marker, every source line as a block, the `%` end marker, and the trailer, honoring
  * software flow control - when the controller sends XOFF (DC3) it pauses and waits for XON (DC1)
- * before the next write. Like the SMB / SMTP engines it works against a send/recv seam, so it is
+ * before the next write. Like the SMB / SMTP engines it works against a send/recv seam. Thus it is
  * transport-agnostic (the same engine drip-feeds over a raw TCP socket for "Ethernet DNC" or over a
  * UART for classic RS-232 DNC) and host-testable with a scripted mock controller.
  *
@@ -37,12 +37,12 @@ EMBED_ENUM_BYTE(
 );
 
 /**
- * @brief Transport seam: the engine moves bytes only through these, so it runs over TCP, a UART, or
+ * @brief Transport seam: the engine moves bytes only through these. Thus it runs over TCP, a UART, or
  *        a test mock.
  * @return send: bytes written (must equal @p len), else < 0.
  * @return recv: reverse-channel bytes read (>= 0, 0 if none available now), or < 0 on error / close.
- *         While paused by XOFF the engine polls @c recv for XON, so a real transport should pace it
- *         (block briefly when idle) rather than spin.
+ *         While paused by XOFF the engine polls @c recv for XON. Thus a real transport should pace it
+ *         (block briefly when idle) and not spin.
  */
 typedef int (*DncSendFn)(void *ctx, const uint8_t *data, size_t len);
 typedef int (*DncRecvFn)(void *ctx, uint8_t *buf, size_t cap);

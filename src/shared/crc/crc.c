@@ -15,7 +15,7 @@
 
 // --- Catalogue presets ------------------------------------------------------------------------
 // Each carries its published check value: the CRC of the ASCII octets "123456789". test_crc asserts
-// every one of them, so an incorrect parameter here fails the suite rather than corrupting a codec.
+// every one of them. Thus an incorrect parameter here fails the suite and not corrupting a codec.
 
 const protocore_crc_params PROTOCORE_CRC8_SMBUS = {8, 0x07u, 0x00u, EMBED_FALSE, EMBED_FALSE, 0x00u};
 const protocore_crc_params PROTOCORE_CRC8_MAXIM_DOW = {8, 0x31u, 0x00u, EMBED_TRUE, EMBED_TRUE, 0x00u};
@@ -77,7 +77,7 @@ static uint32_t crc_revN(uint32_t v, uint8_t width)
     return r;
 }
 
-// The register value a start produces, so the three steps and the one-shot share one definition.
+// The register value a start produces. Thus the three steps and the one-shot share one definition.
 static uint32_t crc_start(const protocore_crc_params *p)
 {
     return p ? (p->init & crc_mask(p->width)) : 0u;
@@ -147,6 +147,6 @@ void protocore_crc_compute(const uint8_t *work)
     CrcV.value = crc_finish(p, crc_fold(p, crc_start(p), CrcV.args.data, CrcV.args.len));
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 CrcVars CrcV;

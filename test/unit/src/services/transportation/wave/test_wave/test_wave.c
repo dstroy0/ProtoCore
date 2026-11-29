@@ -3,7 +3,7 @@
 //
 // Host tests for the IEEE 1609 WAVE codec (services/transportation/wave/wave.h).
 //
-// IEEE 1609.2 and 1609.3 are paid IEEE standards and were not obtainable here, so the expectations
+// IEEE 1609.2 and 1609.3 are paid IEEE standards and were not obtainable here. Thus the expectations
 // below are derived from the P-encoding rule the module documents - the count of leading 1 bits in
 // the first octet gives the total length, and the remaining bits are the high bits of the value -
 // with the derivation written beside each vector, plus PROPERTIES the codec must satisfy whatever
@@ -14,7 +14,7 @@
 // that is a frame no peer can route, and this is what caught the 28-bit ceiling being unenforced.
 
 #include "services/transportation/wave/wave.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -117,7 +117,7 @@ void test_wsmp_frame_layout(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), protocore_wsmp_build(WAVE_PSID_BSM, PL, sizeof(PL), out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
 
-    // a three-octet PSID pushes the length octet out by two, and nothing else moves
+    // a three-octet PSID pushes the length octet out by two, and no other field moves
     static const uint8_t WANT_SPAT[8] = {WSMP_VERSION, 0xC0, 0x80, 0x02, 0x03, 0x11, 0x22, 0x33};
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT_SPAT), protocore_wsmp_build(WAVE_PSID_SPAT, PL, sizeof(PL), out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_SPAT, out, sizeof(WANT_SPAT));
@@ -166,7 +166,7 @@ void test_wsmp_parse_checks_the_version(void)
 
     TEST_ASSERT_TRUE(protocore_wsmp_parse(out, n, &f));
 
-    // the high nibble is a subtype and is not checked, so only the low nibble may fail it
+    // the high nibble is a subtype and is not checked. Thus only the low nibble may fail it
     out[0] = (uint8_t)(0xF0 | WSMP_VERSION);
     TEST_ASSERT_TRUE(protocore_wsmp_parse(out, n, &f));
     out[0] = (uint8_t)(0xF0 | (WSMP_VERSION + 1));
@@ -174,7 +174,7 @@ void test_wsmp_parse_checks_the_version(void)
 }
 
 // A frame cut short anywhere, or one whose declared length runs past the octets present, is refused
-// rather than handing a caller a payload pointer into whatever follows the buffer.
+// and not handing a caller a payload pointer into whatever follows the buffer.
 void test_wsmp_parse_refuses_truncation(void)
 {
     static const uint8_t PL[4] = {1, 2, 3, 4};
@@ -195,12 +195,12 @@ void test_wsmp_parse_refuses_truncation(void)
     TEST_ASSERT_FALSE(protocore_wsmp_parse(out, n, &f));
 }
 
-// The WSM length is one octet, so a payload past 255 is refused rather than wrapping to a short one.
+// The WSM length is one octet. Thus a payload past 255 is refused and not wrapping to a short one.
 void test_wsmp_payload_length_is_one_octet(void)
 {
     uint8_t payload[256];
     uint8_t out[300];
-    memset(payload, 0x5A, sizeof(payload));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0x5A), .bytes = (sizeof(payload)));
 
     TEST_ASSERT_TRUE(protocore_wsmp_build(WAVE_PSID_BSM, payload, 255, out, sizeof(out)) > 0);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_wsmp_build(WAVE_PSID_BSM, payload, 256, out, sizeof(out)));
@@ -231,7 +231,7 @@ void test_1609dot2_envelope(void)
                            protocore_wave_1609dot2_wrap(WAVE_16092_SIGNED, PL, sizeof(PL), out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
 
-    // the unsecured content type differs, so a peer can tell a signed frame from an unsigned one
+    // the unsecured content type differs. Thus a peer can tell a signed frame from an unsigned one
     TEST_ASSERT_EQUAL_UINT(5u, protocore_wave_1609dot2_wrap(WAVE_16092_UNSECURED, PL, sizeof(PL), out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(WAVE_16092_UNSECURED, out[1]);
     TEST_ASSERT_NOT_EQUAL(WAVE_16092_UNSECURED, WAVE_16092_SIGNED);

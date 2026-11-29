@@ -15,7 +15,7 @@
  *   Block:   option(1) suboption(1) blockLength(2) [blockInfo(2) for Set/Get responses] value...
  *
  * FrameIDs: 0xFEFE Identify-request (multicast), 0xFEFF Identify-response, 0xFEFD Get/Set. This builds
- * the DCP header + blocks and parses them (walking each block via a callback), so a device answers
+ * the DCP header + blocks and parses them (walking each block via a callback). Thus a device answers
  * Identify (with its NameOfStation / IP / device id) and handles Set (assign name/IP). Pure, zero heap,
  * host-testable; the raw-L2 transmit is the device step.
  */
@@ -29,9 +29,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define PN_FRAMEID_DCP_HELLO 0xFEFC
 #define PN_FRAMEID_DCP_GETSET 0xFEFD
@@ -124,7 +123,7 @@ typedef struct
  *   Profinet.dcp_header_args.out = ...;
  *   Profinet.dcp_header_args.cap = ...;
  *   Profinet.dcp_header(work);
- *   // Profinet.n is what the call reports
+ *   // Result: Profinet.n
  * @endcode
  *
  * @var ProfinetVars::dcp_header_args
@@ -148,9 +147,8 @@ typedef struct
  * @var ProfinetNs::dcp_walk
  *                            walk the DCP blocks after the header (blocks points at header+10, ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -174,17 +172,17 @@ typedef struct
     void (*const dcp_walk)(const uint8_t *work);
 } ProfinetNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in ProfinetV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in ProfinetV, or a region of the borrow at a fixed offset.
 void protocore_profinet_dcp_header(const uint8_t *work);
 void protocore_profinet_dcp_block(const uint8_t *work);
 void protocore_profinet_dcp_parse_header(const uint8_t *work);
 void protocore_profinet_dcp_walk(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Profinet.dcp_header(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Profinet.dcp_header(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const ProfinetNs Profinet __attribute__((unused)) = {
     .dcp_header = protocore_profinet_dcp_header,
     .dcp_block = protocore_profinet_dcp_block,

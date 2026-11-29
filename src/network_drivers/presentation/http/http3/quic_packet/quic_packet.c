@@ -25,8 +25,8 @@ static void wr_be32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)v;
 }
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -112,7 +112,7 @@ embed_bool protocore_quic_packet_parse_short_header(const uint8_t *work, const u
     (void)work;
 
     // RFC 9000 sec 17.3.1 states the same Fixed Bit requirement, and a short header is never a
-    // Version Negotiation packet, so it holds here without exception.
+    // Version Negotiation packet. Thus it holds here without exception.
     if (dcid_len > QUIC_MAX_CID_LEN || len < (size_t)1 + dcid_len || (buf[0] & 0x80) || !(buf[0] & 0x40))
     {
         return EMBED_FALSE;

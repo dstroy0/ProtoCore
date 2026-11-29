@@ -3,27 +3,25 @@
 
 /**
  * @file HttpClient.ino
- * @brief Outbound HTTP(S) client: the device makes requests to a remote server.
+ * @brief Outbound HTTP client: the device sends requests to a remote server.
  *
- * A blocking GET/POST over raw lwIP (https:// via client-side mbedTLS), for
- * webhooks, telemetry push, or REST calls from the device. The host is resolved
- * via DNS (or used directly if it is a dotted-quad IP); the response status and
- * body are returned in a fixed static buffer (no heap).
+ * A blocking GET/POST over raw lwIP, for a webhook, a telemetry push, or a REST
+ * call from the device. DNS gives the address of the host, or the client uses the host
+ * directly when it is an IPv4 address. The response status and body go into a
+ * fixed static buffer (no heap).
  *
- * Flash, open Serial @ 115200. It fetches a URL once at boot and prints the
- * status + body. Point URL at your own endpoint.
+ * Flash, open Serial at 115200. It gets a URL once at boot, and writes the status
+ * and the body. Point URL at your own endpoint.
  *
- * NOTE: optional services are gated by a compile flag the *library* sources must
- * also see; for PlatformIO enable it for the whole build, e.g.:
+ * NOTE: the *library* sources must also see the compile flag of an optional
+ * service. Thus for PlatformIO, turn it on for the whole build, for example:
  *     build_flags = -DPROTOCORE_ENABLE_HTTP_CLIENT=1
- *     ; to trace where a request stalls, add: -DPROTOCORE_HTTP_CLIENT_DEBUG
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ *     ; to find where a request stops, add: -DPROTOCORE_HTTP_CLIENT_DEBUG
+ * (Arduino IDE: the build_opt.h beside this sketch already sets them, and thus
+ * it builds as it is.)
  *
- * https:// note: encrypt-only by default (the device has no trust store), so the
- * peer is unauthenticated. To authenticate the server, install a CA trust anchor
- * with http_client_set_ca(pem, len) - verifies the chain + hostname - and/or a
- * SHA-256 certificate pin with http_client_set_pin(hash32); a failure aborts the
- * request. Call once before issuing requests.
+ * https:// note: the library has no TLS engine for a client. Thus the client
+ * rejects an https:// URL with HTTP_CLIENT_ERR_TLS.
  */
 
 #define PROTOCORE_ENABLE_HTTP_CLIENT 1

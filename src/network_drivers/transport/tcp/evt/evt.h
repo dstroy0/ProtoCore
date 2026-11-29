@@ -5,10 +5,10 @@
  * @file evt.h
  * @brief What the stack callbacks post to a listener's queue: the event type and the record.
  *
- * Separate from common.h because this is all the layers above the transport need. A listener sizes
- * its queue storage on ::TcpEvt, the session layer switches on ::EvtType, and the presentation
- * layer names EVT_CONNECT. None of them touches a connection slot's fields. common.h carries those
- * fields and their atomic words, and the sketches do not need them.
+ * This header is separate from common.h, because it is all that the layers above the transport need. A listener sizes
+ * its queue storage on ::TcpEvt, the session layer switches on ::EvtType, and the presentation layer names EVT_CONNECT.
+ * No layer above touches the fields of a connection entry. The file common.h carries those fields and their atomic
+ * words, and the sketches do not need them.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -20,32 +20,31 @@
 #include "protocore_config.h" // the entry point: the widths, EMBED_ENUM_BYTE, static_assert
 
 /**
- * @brief Lifecycle state of a connection pool slot.
+ * @brief Lifecycle state of a connection pool entry.
  *
- * NOT the RFC 9293 sec 3.3.2 connection state machine. That machine (LISTEN, SYN-RECEIVED,
- * ESTABLISHED, FIN-WAIT-1/2, CLOSE-WAIT, CLOSING, LAST-ACK, TIME-WAIT) belongs to the stack under
- * this layer; these three name only whether the pool slot is available. A test mapping CONN_* to
- * RFC state names 1:1 is testing the wrong thing.
+ * NOT the RFC 9293 sec 3.3.2 connection state machine. The stack under this layer owns that machine. Its states are
+ * LISTEN, SYN-RECEIVED, ESTABLISHED, FIN-WAIT-1/2, CLOSE-WAIT, CLOSING, LAST-ACK and TIME-WAIT. These three name only
+ * whether the pool entry is available. A test that maps CONN_* to RFC state names 1:1 tests the wrong thing.
  *
  * Transitions, as the code performs them:
  * - `CONN_FREE -> CONN_ACTIVE`     accept callback fires.
  * - `CONN_ACTIVE -> CONN_CLOSING`  the dwell that precedes a close begins.
  * - `CONN_CLOSING -> CONN_FREE`    the peer ACKed the outbound data (snd_queuelen == 0), the dwell
- *                                  timed out, or data arrived that could no longer be delivered.
+ *                                  timed out, or data arrived that the stack could no longer deliver.
  * - `CONN_ACTIVE -> CONN_FREE`     local close, remote FIN, stack error, or the idle sweep.
  *
- * Every terminal edge detaches the control block and frees the slot before handing it to the stack,
- * so the slot's lifetime ends before the connection's does; the FIN and its retransmission are the
- * stack's from that point (RFC 9293 sec 3.6).
+ * Every terminal edge detaches the control block, and frees the entry before it gives the control block to the stack.
+ * Thus the life of the entry ends before the life of the connection. From that point, the FIN and its retransmission
+ * belong to the stack (RFC 9293 sec 3.6).
  *
- * Here rather than in common.h because the signaling layer reads a slot's state and reaches this
- * layer through protocore.h. The enum is one packed byte.
+ * This enum is here and not in common.h, because `server/signaling` reads the state of an entry. It reaches this layer
+ * through protocore.h. The enum is one packed byte.
  */
 EMBED_ENUM_BYTE(ConnState,
-                CONN_FREE,   ///< Slot is available; no control block is attached.
+                CONN_FREE,   ///< The entry is available; it has no control block.
                 CONN_ACTIVE, ///< Live connection; the control block is valid.
-                CONN_CLOSING ///< Transmit-drain dwell: holding the slot until the peer ACKs what was sent. No
-                             ///< FIN has been emitted yet - it goes out as the slot is released.
+                CONN_CLOSING ///< Transmit-drain dwell: the entry stays until the peer ACKs the sent data. No FIN
+                             ///< goes out yet. The FIN goes out when the entry becomes free.
 );
 static_assert(sizeof(ConnState) == 1,
               "ConnState must stay one byte (EMBED_ENUM_BYTE); TcpConn and conn_pool[] size themselves on it");
@@ -53,15 +52,14 @@ static_assert(sizeof(ConnState) == 1,
 /**
  * @brief Type of connection event posted to a listener's event queue.
  *
- * EVT_DISCONNECT and EVT_ERROR are the two a close is reported through, and they are distinct
- * because RFC 9293 sec 3.6 MUST-12 requires the layer above to be told whether a connection closed
- * normally or was aborted.
+ * A close comes through EVT_DISCONNECT or EVT_ERROR. They are distinct, because RFC 9293 sec 3.6 MUST-12 requires that
+ * the layer above knows how a connection closed. The connection closed normally, or the stack aborted it.
  */
 EMBED_ENUM_BYTE(EvtType,
                 EVT_CONNECT,    ///< New connection accepted.
                 EVT_DATA,       ///< Data received; bytes are already in the ring buffer.
                 EVT_DISCONNECT, ///< Remote peer closed the connection gracefully.
-                EVT_ERROR       ///< The stack reported an error (the control block may already be freed).
+                EVT_ERROR       ///< The stack reported an error (the stack can free the control block first).
 );
 static_assert(sizeof(EvtType) == 1,
               "EvtType must stay one byte (EMBED_ENUM_BYTE); every listener's queue storage sizes itself on TcpEvt");
@@ -69,13 +67,13 @@ static_assert(sizeof(EvtType) == 1,
 /**
  * @brief Event record posted from the stack callbacks to the session layer.
  *
- * Copied into the queue by value, so nothing in it points at a slot whose lifetime ends before the
- * record is drained.
+ * Copied into the queue by value. Thus nothing in it points at an entry whose life ends before the queue drains the
+ * record.
  */
 typedef struct TcpEvt
 {
     EvtType type;    ///< What happened.
-    uint8_t slot_id; ///< Which connection slot is affected.
+    uint8_t slot_id; ///< The connection entry that the event concerns.
     size_t data_len; ///< Bytes copied (EVT_DATA only); 0 for other types.
 } TcpEvt;
 
@@ -90,11 +88,11 @@ EMBED_ENUM_BYTE(protocore_conn_reason,
                 PROTOCORE_CONN_R_CLOSE_REMOTE, ///< Peer closed gracefully (FIN received).
                 PROTOCORE_CONN_R_CLOSE_LOCAL,  ///< Application initiated the close.
                 PROTOCORE_CONN_R_ERROR,        ///< The stack reported a fatal error on the connection.
-                PROTOCORE_CONN_R_TIMEOUT,      ///< Idle-timeout sweep reaped the slot.
+                PROTOCORE_CONN_R_TIMEOUT,      ///< The idle-timeout sweep reaped the entry.
                 PROTOCORE_CONN_R_ABORT,        ///< Forced abort (server stop / pool reset / data after close).
-                PROTOCORE_CONN_R_DRAINED,      ///< CONN_CLOSING slot finished draining -> closed.
+                PROTOCORE_CONN_R_DRAINED,      ///< A CONN_CLOSING entry drained, then closed.
                 PROTOCORE_CONN_R_BACKPRESSURE, ///< RX segment refused (ring full); no state change.
-                PROTOCORE_CONN_R_DEFER_DROP    ///< Event queue full; an event was dropped (no state change).
+                PROTOCORE_CONN_R_DEFER_DROP    ///< Event queue full; the event did not go in (no state change).
 );
 static_assert(sizeof(protocore_conn_reason) == 1, "protocore_conn_reason must stay one byte (EMBED_ENUM_BYTE)");
 
@@ -109,16 +107,15 @@ typedef struct protocore_conn_counters
     uint32_t closes_abort;   ///< Force-aborted (stop / reset / data after close).
     uint32_t backpressure;   ///< RX segments refused for lack of ring space.
     uint32_t defer_drops;    ///< Deferred events dropped because the queue was full.
-    uint32_t closing_gauge;  ///< Slots currently in CONN_CLOSING (live, not cumulative).
+    uint32_t closing_gauge;  ///< Entries in CONN_CLOSING now (live, not cumulative).
 } protocore_conn_counters;
 
 /**
  * @brief Callback fired on every connection state transition.
  *
- * Runs in whichever task drove the transition (the stack's callback context for
- * accept / recv / error, a worker for close / timeout), so keep it short and non-blocking and do
- * not call back into the server from it. @p old_state == @p new_state for the
- * non-transition notices (backpressure, defer-drop).
+ * Runs in whichever task drove the transition (the stack's callback context for accept / recv / error, a worker for
+ * close / timeout). Thus keep it short, do not block in it, and do not call back into the server from it. For the
+ * non-transition notices (backpressure, defer-drop), @p old_state == @p new_state.
  */
 typedef void (*protocore_conn_event_cb)(uint8_t slot, ConnState old_state, ConnState new_state,
                                         protocore_conn_reason reason);
@@ -132,8 +129,8 @@ void protocore_obs_notice(uint8_t slot, ConnState st, protocore_conn_reason reas
 
 #else // !PROTOCORE_ENABLE_OBSERVABILITY
 
-// Compile to nothing; the arguments (incl. protocore_conn_reason names, only declared
-// when the feature is on) are dropped unparsed by the preprocessor.
+// Compile to nothing. The preprocessor drops the arguments unparsed, with the protocore_conn_reason names, which exist
+// only when the feature is on.
 #define PROTOCORE_OBS_TRANSITION(slot, olds, news, reason) ((void)0)
 #define PROTOCORE_OBS_NOTICE(slot, st, reason) ((void)0)
 

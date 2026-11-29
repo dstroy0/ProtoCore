@@ -4,10 +4,10 @@
 // Host tests for the preempting work queues (server/core/preempt_queue.h) and the DMA ingest that
 // feeds them (mmgr/dma.h).
 //
-// No standard governs a work queue, so every expectation here is a PROPERTY of what the two modules
+// No standard governs a work queue. Thus every expectation here is a PROPERTY of what the two modules
 // publish, stated as such: a lane is FIFO, an urgent post goes ahead of what is queued, a full lane
 // refuses instead of blocking, lanes do not see each other's items, and the internal lanes outrank
-// the user lane. The DMA half is driven through the host driver, so the completion callback runs
+// the user lane. The DMA half is driven through the host driver. Thus the completion callback runs
 // where the ISR would.
 //
 // test_a_dma_completion_is_processed_off_the_interrupt is the load-bearing case: the whole reason
@@ -21,17 +21,17 @@
 
 #include "memoriam_praetereo/memoriam_praetereo.h"
 #include "server/core/preempt_queue/preempt_queue.h"
-// The host DMA driver defines the mmgr_praet_hw_* hooks with external linkage, so it belongs to
+// The host DMA driver defines the mmgr_praet_hw_* hooks with external linkage. Thus it belongs to
 // exactly one translation unit. Unity's runner generator copies every line matching "#include" at
 // the start of a line into the runner. The space after the '#' keeps this one out of that copy and
 // out of a duplicate-definition link error.
 #include "protocore_dma_host.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
 // What a producer puts on a lane. A DMA completion runs in ISR context and the ping-pong buffer it
-// points at is refilled a transfer or two later, so the item carries the bytes rather than the
+// points at is refilled a transfer or two later. Thus the item carries the bytes and not the
 // pointer.
 typedef struct
 {
@@ -55,7 +55,7 @@ static void on_user(const void *item, void *ctx)
     (void)ctx;
     if (g_user_n < SEEN_MAX)
     {
-        memcpy(&g_user[g_user_n++], item, sizeof(PqItem));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&g_user[g_user_n++]), .src = (item), .bytes = (sizeof(PqItem)));
     }
 }
 
@@ -64,7 +64,7 @@ static void on_dma(const void *item, void *ctx)
     (void)ctx;
     if (g_dma_n < SEEN_MAX)
     {
-        memcpy(&g_dma[g_dma_n++], item, sizeof(PqItem));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&g_dma[g_dma_n++]), .src = (item), .bytes = (sizeof(PqItem)));
     }
 }
 
@@ -131,7 +131,7 @@ static void lane_stop(protocore_pq_lane lane)
     PreemptQueue.stop(protocore_preempt_queue_span());
 }
 
-// The host has no scheduler, so a lane's task runs when this says so: the entry drains its own
+// The host has no scheduler. Thus a lane's task runs when this says so: the entry drains its own
 // queue and unwinds when the queue reports empty. Naming the task is what keeps one lane's drain
 // from touching another's.
 static void pump(const char *lane_task)
@@ -142,7 +142,7 @@ static void pump(const char *lane_task)
 static PqItem item_u32(uint32_t v)
 {
     PqItem it;
-    memset(&it, 0, sizeof(it));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&it), .val = (uint8_t)(0), .bytes = (sizeof(it)));
     it.v = v;
     return it;
 }
@@ -159,12 +159,12 @@ static size_t g_isr_posted;
 static size_t g_isr_dropped;
 
 // Where the ISR runs on silicon: copy the completed bytes out of the ping-pong buffer and hand them
-// to the DMA lane, so the work happens in the lane's task instead of in the interrupt.
+// to the DMA lane. Thus the work happens in the lane's task instead of in the interrupt.
 static void on_dma_complete(const mmgr_praet_event *ev, void *ctx)
 {
     (void)ctx;
     PqItem it;
-    memset(&it, 0, sizeof(it));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&it), .val = (uint8_t)(0), .bytes = (sizeof(it)));
     it.v = ev->sequence;
     it.len = ev->bytes;
     it.channel = ev->channel;
@@ -176,7 +176,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *ctx)
         {
             n = (uint16_t)sizeof(it.data);
         }
-        memcpy(it.data, ev->data, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (it.data), .src = (ev->data), .bytes = (n));
     }
     if (lane_post_isr(PROTOCORE_PQ_LANE_DMA, &it))
     {
@@ -191,7 +191,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *ctx)
 static void open_dma_lane(uint8_t ch, embed_bool loopback)
 {
     protocore_pq_config lane;
-    memset(&lane, 0, sizeof(lane));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&lane), .val = (uint8_t)(0), .bytes = (sizeof(lane)));
     lane.handler = on_dma;
     TEST_ASSERT_TRUE(lane_start(PROTOCORE_PQ_LANE_DMA, &lane));
 
@@ -210,11 +210,11 @@ void setUp(void)
     {
         lane_stop((protocore_pq_lane)l);
     }
-    queue_stage_reset(); // a lane's queue outlives its stop, so no case inherits another's backlog
+    queue_stage_reset(); // a lane's queue outlives its stop. Thus no case inherits another's backlog
     protocore_dma_host_reset();
 
     protocore_pq_config cfg;
-    memset(&cfg, 0, sizeof(cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (uint8_t)(0), .bytes = (sizeof(cfg)));
     cfg.handler = on_user;
     cfg.priority = 5;
     cfg.core = 1;
@@ -230,7 +230,7 @@ void tearDown(void)
     }
 }
 
-// Items come out in the order they went in, so a stream posted from one producer keeps its
+// Items come out in the order they went in. Thus a stream posted from one producer keeps its
 // sequence.
 void test_a_lane_is_fifo(void)
 {
@@ -258,7 +258,7 @@ void test_an_urgent_post_goes_to_the_front(void)
     TEST_ASSERT_EQUAL_UINT32(2u, g_user[2].v);
 }
 
-// The lane holds PROTOCORE_PQ_DEPTH items. The one past that is refused rather than waited on, so a
+// The lane holds PROTOCORE_PQ_DEPTH items. The one past that is refused and not waited on. Thus a
 // producer's latency stays bounded whatever the consumer is doing, and nothing already queued is
 // displaced.
 void test_a_full_lane_refuses_rather_than_blocks(void)
@@ -280,7 +280,7 @@ void test_a_full_lane_refuses_rather_than_blocks(void)
     }
 }
 
-// The high-water mark is a sizing aid, so it records the peak and keeps it after the lane drains.
+// The high-water mark is a sizing aid. Thus it records the peak and keeps it after the lane drains.
 void test_the_high_water_mark_is_the_peak(void)
 {
     TEST_ASSERT_TRUE(post_user(1));
@@ -292,7 +292,7 @@ void test_the_high_water_mark_is_the_peak(void)
     TEST_ASSERT_EQUAL_size_t(0u, lane_high_water(PROTOCORE_PQ_LANE_DEVICE)); // an untouched lane has none
 }
 
-// A drained lane is reusable: the ring wraps rather than filling up permanently.
+// A drained lane is reusable: the ring wraps and not filling up permanently.
 void test_a_drained_lane_is_reusable(void)
 {
     for (uint32_t i = 0; i < PROTOCORE_PQ_DEPTH; i++)
@@ -313,12 +313,12 @@ void test_a_drained_lane_is_reusable(void)
     TEST_ASSERT_EQUAL_UINT32(100u, g_user[0].v);
 }
 
-// Each lane owns its own queue and handler, so draining one leaves the other's items where they
+// Each lane owns its own queue and handler. Thus draining one leaves the other's items where they
 // are.
 void test_lanes_are_isolated(void)
 {
     protocore_pq_config dma;
-    memset(&dma, 0, sizeof(dma));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&dma), .val = (uint8_t)(0), .bytes = (sizeof(dma)));
     dma.handler = on_dma;
     TEST_ASSERT_TRUE(lane_start(PROTOCORE_PQ_LANE_DMA, &dma));
 
@@ -337,7 +337,7 @@ void test_lanes_are_isolated(void)
     TEST_ASSERT_EQUAL_UINT32(11u, g_user[0].v);
 }
 
-// Internal ingest must preempt application work, so the internal lanes rank above the user lane and
+// Internal ingest must preempt application work. Thus the internal lanes rank above the user lane and
 // DMA ranks above the rest of them.
 void test_internal_lanes_outrank_the_user_lane(void)
 {
@@ -346,7 +346,7 @@ void test_internal_lanes_outrank_the_user_lane(void)
     TEST_ASSERT_GREATER_THAN_UINT8(lane_rank(PROTOCORE_PQ_LANE_USER), lane_rank(PROTOCORE_PQ_LANE_DEVICE));
 }
 
-// A lane with no handler has nothing to do with an item, so it does not start. And starting one
+// A lane with no handler has nothing to do with an item. Thus it does not start. And starting one
 // that is already up changes nothing.
 void test_start_requires_a_handler_and_is_idempotent(void)
 {
@@ -355,12 +355,12 @@ void test_start_requires_a_handler_and_is_idempotent(void)
     TEST_ASSERT_FALSE(protocore_pq_start(NULL));
 
     protocore_pq_config no_handler;
-    memset(&no_handler, 0, sizeof(no_handler));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&no_handler), .val = (uint8_t)(0), .bytes = (sizeof(no_handler)));
     TEST_ASSERT_FALSE(protocore_pq_start(&no_handler));
     TEST_ASSERT_FALSE(protocore_pq_running());
 
     protocore_pq_config ok;
-    memset(&ok, 0, sizeof(ok));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ok), .val = (uint8_t)(0), .bytes = (sizeof(ok)));
     ok.handler = on_user;
     TEST_ASSERT_TRUE(protocore_pq_start(&ok));
     TEST_ASSERT_TRUE(protocore_pq_running());
@@ -372,7 +372,7 @@ void test_start_requires_a_handler_and_is_idempotent(void)
 void test_stop_is_per_lane(void)
 {
     protocore_pq_config dma;
-    memset(&dma, 0, sizeof(dma));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&dma), .val = (uint8_t)(0), .bytes = (sizeof(dma)));
     dma.handler = on_dma;
     TEST_ASSERT_TRUE(lane_start(PROTOCORE_PQ_LANE_DMA, &dma));
     TEST_ASSERT_TRUE(lane_running(PROTOCORE_PQ_LANE_DMA));
@@ -383,8 +383,8 @@ void test_stop_is_per_lane(void)
     TEST_ASSERT_TRUE(lane_running(PROTOCORE_PQ_LANE_USER));
 }
 
-// A lane that was never started owns no queue, so a post has nowhere to land and every entry point
-// says so rather than dropping it silently.
+// A lane that was never started owns no queue. Thus a post has nowhere to land and every entry point
+// says so and not dropping it silently.
 void test_a_lane_that_never_started_refuses_every_post(void)
 {
     PqItem v = item_u32(42);
@@ -398,12 +398,12 @@ void test_a_lane_that_never_started_refuses_every_post(void)
 }
 
 // A lane id outside the table, and an item that is not there, are refused on every entry point
-// rather than indexing past the lane array.
+// and not indexing past the lane array.
 void test_a_lane_out_of_range_and_a_null_item_fail_closed(void)
 {
     const protocore_pq_lane bad = (protocore_pq_lane)PROTOCORE_PQ_LANE_COUNT;
     protocore_pq_config cfg;
-    memset(&cfg, 0, sizeof(cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (uint8_t)(0), .bytes = (sizeof(cfg)));
     cfg.handler = on_dma;
     PqItem v = item_u32(1);
 
@@ -441,7 +441,7 @@ void test_a_dma_completion_is_processed_off_the_interrupt(void)
     TEST_ASSERT_EQUAL_size_t(0u, g_user_n); // and the user lane never saw it
 }
 
-// Two buffers' worth in one feed: the engine completes one transfer per poll and flips banks, so
+// Two buffers' worth in one feed: the engine completes one transfer per poll and flips banks. Thus
 // each completion reaches the lane carrying its own bytes, in the order they arrived.
 void test_ping_pong_completions_reach_the_lane_in_order(void)
 {
@@ -465,7 +465,7 @@ void test_ping_pong_completions_reach_the_lane_in_order(void)
     TEST_ASSERT_EQUAL_UINT32(g_dma[0].v + 1u, g_dma[1].v); // consecutive completions
 }
 
-// An egress completion says the buffer is free, so it carries a length and no bytes.
+// An egress completion says the buffer is free. Thus it carries a length and no bytes.
 void test_a_tx_completion_carries_no_bytes(void)
 {
     open_dma_lane(0, EMBED_FALSE);
@@ -479,12 +479,12 @@ void test_a_tx_completion_carries_no_bytes(void)
     TEST_ASSERT_EQUAL_UINT16(sizeof(tx), g_dma[0].len);
 
     uint8_t back[PROTOCORE_DMA_BUF_SIZE];
-    memset(back, 0, sizeof(back));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (back), .val = (uint8_t)(0), .bytes = (sizeof(back)));
     TEST_ASSERT_EQUAL_UINT16(sizeof(tx), protocore_dma_host_capture(0, back, (uint16_t)sizeof(back)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(tx, back, sizeof(tx));
 }
 
-// A loopback channel's egress arrives as its own ingress, so one submit puts two completions on the
+// A loopback channel's egress arrives as its own ingress. Thus one submit puts two completions on the
 // lane: the TX that freed the buffer, then the RX carrying the same bytes back.
 void test_loopback_round_trips_through_the_lane(void)
 {
@@ -501,13 +501,13 @@ void test_loopback_round_trips_through_the_lane(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(tx, g_dma[1].data, sizeof(tx));
 }
 
-// A completion past the lane's depth has nowhere to go, and the callback is in an interrupt, so its
+// A completion past the lane's depth has nowhere to go, and the callback is in an interrupt. Thus its
 // post fails there instead of waiting for room.
 void test_a_full_lane_drops_the_completion_in_the_isr(void)
 {
     open_dma_lane(0, EMBED_FALSE);
     uint8_t rx[PROTOCORE_DMA_BUF_SIZE];
-    memset(rx, 0x5A, sizeof(rx));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rx), .val = (uint8_t)(0x5A), .bytes = (sizeof(rx)));
     for (uint32_t i = 0; i < PROTOCORE_PQ_DEPTH + 1u; i++)
     {
         TEST_ASSERT_TRUE(protocore_dma_host_feed(0, rx, (uint16_t)sizeof(rx)));

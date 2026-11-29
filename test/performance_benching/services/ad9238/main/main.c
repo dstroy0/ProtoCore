@@ -10,10 +10,14 @@
 // data path (parallel CMOS/LVDS bus) is out of scope everywhere - only the deterministic CPU-side SPI
 // configuration-port codec is ever benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ad9238 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/peripherals/ad9238/ad9238.h"
 
@@ -34,7 +38,7 @@ void dbench_run(void)
         volatile size_t sinkz = 0;
 
         // Each entry call stays inside DBENCH_OP so the timed loop measures the encode, not the
-        // read that follows it. The args do not change across iterations, so they are staged once.
+        // read that follows it. The args do not change across iterations. Thus they are staged once.
         Ad9238V.build_instruction_args.read = EMBED_FALSE;
         Ad9238V.build_instruction_args.reg_addr = (uint16_t)AD9238_REG_POWER_DOWN;
         Ad9238V.build_instruction_args.nbytes = 1;

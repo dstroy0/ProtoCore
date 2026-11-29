@@ -73,11 +73,11 @@ static inline void blk_free(const AesBlk *b)
 #endif // !PROTOCORE_HAS_HW_AES (SW path)
 
 // The one definition of AesCmacCtx - private to this TU. It sits at AES_CMAC_OFF_CTX in the caller's
-// borrow, so its size never leaves this file and no consumer can name it. AesBlk is the arm's own
-// block context, so the context's size follows the arm and the offsets below follow it.
+// borrow. Thus its size never leaves this file and no consumer can name it. AesBlk is the arm's own
+// block context. Thus the context's size follows the arm and the offsets below follow it.
 //
-// Only what is not derivable: the three CMAC blocks live at fixed offsets in the caller's borrow, so
-// a macro computes them from the pointer rather than the context storing them.
+// Only what is not derivable: the three CMAC blocks live at fixed offsets in the caller's borrow. Thus
+// a macro computes them from the pointer and not the context storing them.
 typedef struct AesCmacCtx
 {
     AesBlk blk;                         ///< the arm's AES-128 block context

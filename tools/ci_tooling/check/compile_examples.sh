@@ -5,7 +5,7 @@
 # Compile every Arduino example against the real ESP32 core and report failures.
 #
 # This exists because the native suite cannot catch what it catches. Host tests
-# compile src/ directly with explicit -I flags, so they never exercise Arduino's
+# compile src/ directly with explicit -I flags. Thus they never exercise Arduino's
 # library resolution - 130 of 152 sketches were unbuildable while 5756 host tests
 # passed. Only a real `arduino-cli compile` reaches that path.
 #
@@ -15,7 +15,7 @@
 #
 # --remote runs the batch under setsid+nohup so it survives the ssh session. A run
 # driven from an interactive shell died mid-batch once and left 0-byte logs that read
-# as slow compiles rather than a dead pipeline; detaching removes that failure mode.
+# as slow compiles and not a dead pipeline; detaching removes that failure mode.
 #
 # Exit: 0 if every sketch builds, 1 otherwise (the failures are listed).
 set -u

@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """EUROMAP 77 (OPC 40077) interop with asyncua (an independent OPC UA stack).
 
-The *device is the server*: it exposes the IMM_MES_Interface model (services/machine_tool/euromap77). This peer
-connects and browses the tree by BrowseName - taken from the Browse ReferenceDescriptions, the way a real
-MES client discovers a model whose namespace URI is not yet in the NamespaceArray - reads live values,
-and checks that the UInt64 production counters decode and climb monotonically across polls. Each poll is
-a short connect/browse/read/disconnect (real client polling; stays inside the base server's
-secure-channel token window).
+The *device is the server*: it exposes the IMM_MES_Interface model (services/machine_tool/euromap77). This peer connects
+and browses the tree by BrowseName, which it takes from the Browse ReferenceDescriptions. A real MES client finds a
+model in the same way when its namespace URI is not yet in the NamespaceArray. The peer reads live values, and it checks
+that the UInt64 production counters decode and only increase from poll to poll. Each poll is a short connect, browse,
+read and disconnect, as a real client polls. Thus each poll stays inside the token window of the secure channel of the
+base server.
 """
 
 from __future__ import annotations

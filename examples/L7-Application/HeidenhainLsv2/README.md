@@ -4,14 +4,14 @@
 
 ## What this example teaches
 
-Heidenhain **TNC** controls (iTNC 530, TNC 320 / 620 / 640, ...) speak **LSV/2** for DNC and data
-access - file transfer, program upload/download, and run/status inspection - over a serial link or,
-as here, **LSV/2-over-TCP** (default port **19000**). It is the CNC-native way to pull live machine
-state from the common European control with no vendor middleware. `services/lsv2` is a pure codec for
-the telegram framing; the sketch owns the socket.
+Heidenhain **TNC** controls (`iTNC 530`, TNC 320 / 620 / 640, ...) use **LSV/2** for DNC and data access:
+file transfer, program upload and download, and the inspection of the run and status. They use it over a
+serial link, or as here, **LSV/2 over TCP** (default port **19000**). It is the native CNC way to get the live machine
+state from the common European control, with no vendor middleware. `services/machine_tool/lsv2` is a pure
+codec for the telegram frame format, and the sketch owns the socket.
 
-Every LSV/2 telegram is a **4-byte big-endian payload-length prefix**, a **4-character mnemonic**,
-then the payload. The length counts the payload only, so a bare acknowledgement is exactly 8 bytes:
+Each LSV/2 telegram is a **4-byte big-endian length of the payload**, a **4-character mnemonic**, and then
+the payload. The length counts only the payload, and thus a bare acknowledgment is exactly 8 bytes:
 
 ```
 A_LG "INSPECT\0"     ->  00 00 00 00 T_OK            (access granted)
@@ -30,14 +30,14 @@ protocore_lsv2_is_ok(&r);                                                    // 
 protocore_lsv2_error(&r, &err_class, &err_code);                             // T_ER / T_BD 2-byte error
 ```
 
-Access is privilege-gated: log in to a group (`INSPECT` to read, `FILE` for the file system, `DNC`
-for DNC functions, ...) with `A_LG`, then issue commands. The control answers `T_OK` / `T_FD`, a
-`S_*` data reply, or `T_ER` / `T_BD` carrying a two-byte error-class + error-code.
+A privilege controls the access. Log in to a group with `A_LG` (`INSPECT` to read, `FILE` for the file
+system, `DNC` for the DNC functions, ...), then send commands. The control answers `T_OK` / `T_FD`, an `S_*`
+data reply, or `T_ER` / `T_BD` with a two-byte error class and error code.
 
 ## Prerequisites (a Heidenhain control, or a simulator)
 
-Point `TNC_IP` at a TNC with the **LSV/2 / DNC** Ethernet interface enabled (the control's network /
-DNC settings). No machine handy? The `pyLSV2` project ships a small LSV/2 server stub, or a socket
+Point `TNC_IP` at a TNC with the **LSV/2 / DNC** Ethernet interface on (in the network and DNC settings of
+the control). No machine handy? The `pyLSV2` project ships a small LSV/2 server stub, or a socket
 server that answers each request with the `00 00 00 00 T_OK` / `S_RI` frames above works for a dry run.
 
 ## Build and run
@@ -61,8 +61,8 @@ IP: 192.168.1.42
 
 ## Annotated source
 
-The complete sketch is [HeidenhainLsv2.ino](HeidenhainLsv2.ino). The codec itself is in
-[src/services/machine_tool/lsv2/lsv2.h](../../../src/services/machine_tool/lsv2/lsv2.h). The telegram framing, the command /
-response mnemonic set, and the login / filename / run-info payload layouts are cross-checked
-byte-for-byte against the [pyLSV2](https://github.com/drunsinn/pyLSV2) reference. Pairs with the
-[HaasMdc](../HaasMdc/README.md) and Fanuc FOCAS machine-tool examples.
+The complete sketch is [`HeidenhainLsv2.ino`](HeidenhainLsv2.ino). The codec itself is in
+[`src/services/machine_tool/lsv2/lsv2.h`](../../../src/services/machine_tool/lsv2/lsv2.h). A check against
+the [pyLSV2](https://github.com/drunsinn/pyLSV2) reference gives the same bytes for the telegram frames
+and the command and response mnemonic set. It also gives the same bytes for the payload layouts of the
+login, the file name and the run information. Use it with the [HaasMdc](../HaasMdc/README.md) and Fanuc FOCAS machine tool examples.

@@ -1,31 +1,42 @@
 #!/usr/bin/env python3
 r"""Fail if a ``src/`` C/C++ file uses a construct banned by ``docs/SRCBANNED.md``.
 
-This is the mechanical guardrail behind that checklist: the pre-commit hook runs it on the staged
-``src/`` sources and refuses the commit if any banned construct appears, so a violation can never
-land. It scans for the machine-detectable hard bans - unbounded ``strlen``, ``<stdlib.h>`` and its
-heap / parse functions, the ``auto`` keyword, blocking ``delay()``, the non-reentrant ``gmtime`` /
-``localtime`` / ``ctime`` / ``asctime`` family, em-dashes, runtime dispatch that is not resolvable
-from the binary (ban #22: ``virtual``, class hierarchies, RTTI, ``std::function``), and mid-file
-``#include`` (ban #17: any
-``#include`` after code - every include must be hoisted to the top of the file; the sole exemption is a
-justified ``// PROTOCORE_ALLOW_LATE_INCLUDE:`` on an ordered include that derives from earlier macros).
+This is the mechanical guardrail behind that checklist. The pre-commit hook runs it on the staged
+``src/`` sources. It refuses the commit if a banned construct appears. Thus a violation can never
+land. It scans for the hard bans that a machine can detect:
 
-Ban #5 (bare ``millis()``) is deliberately *not* enforced here: it is a "for new timing" rule, so a
-whole-file scan cannot distinguish a new call from a grandfathered timing site, and the clock source
-(``src/server/clock/clock.h``) must call the platform ``millis()`` to provide ``protocore_millis()``. It stays a
-review item (``rg -n '\bmillis\s*\(' src/``) rather than a mechanical gate.
+- unbounded ``strlen``;
+- ``<stdlib.h>`` and its heap / parse functions;
+- the ``auto`` keyword;
+- blocking ``delay()``;
+- the non-reentrant ``gmtime`` / ``localtime`` / ``ctime`` / ``asctime`` family;
+- em-dashes;
+- runtime dispatch that the binary does not resolve (ban #22: ``virtual``, class hierarchies, RTTI,
+  ``std::function``);
+- mid-file ``#include`` (ban #17).
 
-Comments and string / char literals are blanked out first (line numbers preserved), so a construct
-merely *named* in a comment ("without <string.h> / strlen") is not a violation - only real code is.
+Ban #17 refuses each ``#include`` after code, because every include must be at the top of the file.
+The only exemption is a justified ``// PROTOCORE_ALLOW_LATE_INCLUDE:`` on an ordered include that
+derives from earlier macros.
 
-Usage::
+This scan does *not* enforce ban #5 (bare ``millis()``). It is a rule for new timing code. A
+whole-file scan cannot tell a new call from an old timing site. Also, the clock source
+(``src/server/clock/clock.h``) must call the platform ``millis()`` to supply ``protocore_millis()``.
+It stays a review item (``rg -n '\bmillis\s*\(' src/``), and not a mechanical gate.
 
-    python -m tools.ci_tooling.check.check_src_banned <file>...   # scan the given files (pre-commit: the staged set)
-    python -m tools.ci_tooling.check.check_src_banned --all        # scan every C/C++ file under src/
+The scan first blanks comments and string / char literals, and keeps the line numbers. Thus a
+construct *named* in a comment ("without <string.h> / strlen") is not a violation. Only real code
+is.
 
-Exit status is 1 if any violation is found (with a file:line report on stderr), else 0.
-Only paths under ``src/`` are scanned; ``examples/`` and ``test/`` are exempt per docs/SRCBANNED.md.
+Usage:
+
+```
+python -m tools.ci_tooling.check.check_src_banned <file>...   # scan the given files (pre-commit: the staged set)
+python -m tools.ci_tooling.check.check_src_banned --all        # scan every C/C++ file under src/
+```
+
+The exit status is 1 if the scan finds a violation (with a file:line report on stderr), else 0. The
+scan reads only paths under ``src/``. ``examples/`` and ``test/`` are exempt per docs/SRCBANNED.md.
 """
 
 import pathlib
@@ -36,20 +47,21 @@ from tools.ci_tooling.lib import baseline as bl
 from tools.ci_tooling.lib import doc_region as dr
 from tools.ci_tooling.lib import src_symbols
 
-# Anchored to the repo, not to cwd: a relative Path("src") resolves to nothing from any other
-# directory, and a scan of nothing exits 0.
+# Anchored to the repo, and not to cwd. From another directory, a relative Path("src") resolves to nothing, and a scan
+# of nothing exits 0.
 _ROOT = dr.repo_root(__file__)
 SRC = pathlib.Path(_ROOT) / "src"
 EXTS = {".c", ".cc", ".cpp", ".h", ".hpp", ".ino"}
 
-# Ban #22: runtime dispatch that is not resolvable from the binary. A virtual call reads a vtable
-# pointer out of the object and jumps through it, so the target is not known until the object
-# exists: the worst-case path cannot be established from the image, the call cannot be inlined or
-# devirtualized, and a corrupted object turns every later call into an arbitrary jump. That is the
-# same nondeterminism this library refuses everywhere else - fixed pools, compile-time sizing, a
-# bounded worst case. RTTI is unbounded on top of it, and std::function type-erases through an
-# allocation. Dispatch here is a function pointer in an owned context (ProtoHandler) or a spec/table
-# walk (protocore_field), both of which the linker can see whole.
+# Ban #22: runtime dispatch that the binary does not resolve. A virtual call reads a vtable pointer out of the object,
+# and jumps through it. Thus the target is unknown until the object exists. The image does not show the worst-case path,
+# and the compiler cannot inline or devirtualize the call. A corrupted object turns every later call into an arbitrary
+# jump.
+#
+# That is the same nondeterminism that this library refuses in all other places: fixed pools, compile-time sizes, a
+# bounded worst case. RTTI adds a cost with no bound, and std::function erases the type through an allocation. Dispatch
+# here is a function pointer in an owned context (ProtoHandler), or a spec/table walk (protocore_field). The linker can
+# see both as a whole.
 _VIRTUAL_MSG = (
     "virtual dispatch; the call target is not known from the binary, so the worst case is not "
     "either. Use a function pointer in an owned context, or a spec/table walk"
@@ -58,15 +70,15 @@ _INHERIT_MSG = "class hierarchy; compose an owned context instead of inheriting 
 _RTTI_MSG = "RTTI (dynamic_cast/typeid); the type is known at the call site - state it (see ban #22)"
 _STDFUNCTION_MSG = "std::function type-erases through an allocation; use a plain function pointer (see ban #22)"
 
-# (compiled pattern, ban number, message). Patterns run on comment/string-stripped code. Every
-# use-instead pattern (pcdelay, protocore_millis, strnlen, gmtime_r) survives because the banned token is
-# not on a word boundary there ("protocore_millis" has no boundary before "millis", etc.).
+# (compiled pattern, ban number, message). Patterns run on code with no comments or strings. Each replacement (pcdelay,
+# protocore_millis, strnlen, gmtime_r) passes, because there the banned token is not on a word boundary. For example,
+# "protocore_millis" has no boundary before "millis".
 BANS = [
     (re.compile(r"\bstrlen\s*\("), 1, "strlen (unbounded read); use strnlen(p, cap)"),
     (re.compile(r"#\s*include\s*<c?stdlib\.h>"), 2, "<stdlib.h>/<cstdlib>; no heap / hidden parse"),
-    # Not preceded by `.` or `->`: a pimpl module publishes members by plain verb, so `Ws.free(...)`
-    # and `Sse.free(...)` release a slot back to that module's own table and never reach the
-    # allocator. Matching the bare token read every one of them as a heap call.
+    # Not after `.` or `->`, because a pimpl module publishes members by plain verb. Thus `Ws.free(...)` and
+    # `Sse.free(...)` release an entry back to the own table of that module, and never get to the allocator. A match on
+    # the bare token reads each of them as a heap call.
     (
         re.compile(r"(?<![.>\w])(?:malloc|calloc|realloc|free|aligned_alloc)\s*\("),
         2,
@@ -87,70 +99,69 @@ BANS = [
     (re.compile(r"#\s*include\s*<c?string\.h>"), 25, "<string.h>/<cstring>; use memor.* / cellul.*"),
     (re.compile(r"\bauto\b"), 3, "auto keyword; spell the explicit type"),
     (re.compile(r"\bdelay\s*\("), 4, "delay(); use pcdelay(ms) from server/clock/clock.h"),
-    # Not preceded by `.` or `->`, as with the heap ban: TimeCompat publishes the reentrant call as
-    # a member named `gmtime`, so `TimeCompat.gmtime(TimeCompat.internal)` fills a caller-supplied
-    # `struct tm` and is the _r form. The one owner (shared/time_compat/time_compat.c) calls
-    # gmtime_r / gmtime_s and is what this ban is guarding.
+    # Not after `.` or `->`, as with the heap ban. TimeCompat publishes the reentrant call as a member with the name
+    # `gmtime`. Thus `TimeCompat.gmtime(TimeCompat.internal)` fills a `struct tm` from the caller, and is the _r form.
+    # The only owner (shared/time_compat/time_compat.c) calls gmtime_r / gmtime_s, and this ban guards it.
     (re.compile(r"(?<![.>\w])(?:gmtime|localtime|ctime|asctime)\s*\("), 8, "non-reentrant time; use the _r form"),
     (re.compile("—"), 7, "em-dash; use a comma / parentheses / a linking word"),
     (re.compile(r"\bvirtual\b"), 22, _VIRTUAL_MSG),
     (re.compile(r"\b(?:class|struct)\s+\w+\s*:\s*(?:public|protected|private|virtual)\b"), 22, _INHERIT_MSG),
     (re.compile(r"\b(?:dynamic_cast|typeid)\b"), 22, _RTTI_MSG),
     (re.compile(r"\bstd::function\b"), 22, _STDFUNCTION_MSG),
-    # Ban 18 is applied in scan_file, not here: it only fires at file/namespace scope.
-    # A `static constexpr` MEMBER of a namespacing struct (LoraReg::REG_FIFO, the
-    # protocore_radio_ps pattern SYMBOLS.md endorses) is a scoped data table, not a value other
-    # code sizes itself against - 616 of 815 sites are those, and flattening them would
-    # put 616 more names in the global macro space to fix a problem they do not have.
+    # scan_file applies ban 18, and this code does not, because the ban fires only at file/namespace scope. A `static
+    # constexpr` MEMBER of a struct used as a namespace is a scoped data table. Examples are LoraReg::REG_FIFO, and the
+    # protocore_radio_ps pattern that SYMBOLS.md endorses. It is not a value that other code uses as a size. 616 of 815
+    # sites are those. To flatten them puts 616 more names in the global macro space, for a problem that they do not
+    # have.
 ]
 
-# Blank out // line comments, /* */ block comments, and string / char literals, keeping newlines so
-# reported line numbers stay accurate. The leftmost-match rule protects "http://" inside a string.
+# Blank out // line comments, /* */ block comments, and string / char literals. Keep the newlines. Thus the reported
+# line numbers stay accurate. The leftmost-match rule protects "http://" inside a string.
 
 _INCLUDE = re.compile(r"^\s*#\s*include\b")
 _PREPROC = re.compile(r"^\s*#")
-# Ban #17: mid-file #include. All includes must be hoisted to the top of a src/ file - an #include that
-# appears after real code makes the dependency graph read-order-dependent and hides layering (see the
-# ecdsa.cpp / chacha20.cpp hoist). "Real code" is any non-blank line that is not a preprocessor
-# directive; comments/strings are already blanked. Preprocessor lines (#if/#define/#pragma/...) and
-# blank lines do NOT open the code region, so a top-of-file `#if ... #include ... #endif` block is fine.
-# A load-bearing ordered include that genuinely cannot be hoisted (it must run after earlier macros
-# resolve) is exempt only with a justified `// PROTOCORE_ALLOW_LATE_INCLUDE: <reason>` on the include line.
-# The two linkage markers do not open the code region either: in C they expand to nothing at all, and
-# in C++ to `extern "C" {` and `}`, so an include after one is neither read-order-dependent nor
-# layering-hiding. protocore.h opens the block above its include list to give every header underneath
-# C linkage in one place.
+# Ban #17: mid-file #include. All includes must be at the top of a src/ file. An #include after real code makes the
+# dependency graph depend on the read order. It also hides the layers (see the ecdsa.cpp / chacha20.cpp hoist). Real
+# code is each non-blank line that is not a preprocessor directive. Comments and strings are already blank.
+#
+# Preprocessor lines (#if/#define/#pragma/...) and blank lines do NOT open the code region. Thus a top-of-file `#if
+# ... #include ... #endif` block is acceptable. An ordered include that must run after earlier macros resolve, and
+# cannot move to the top, needs a marker. That marker is a justified `// PROTOCORE_ALLOW_LATE_INCLUDE: <reason>` on
+# the include line.
+#
+# The two linkage markers also do not open the code region. In C they expand to nothing, and in C++ to `extern "C" {`
+# and `}`. Thus an include after one does not depend on the read order, and does not hide a layer. The file protocore.h
+# opens the block above its include list, to give C linkage to every header below it in one place.
 _MIDINC_MSG = "#include after the first function; hoist it above them"
-# What opens the region an include may not follow: a FUNCTION DEFINITION. Everything above the first
-# one - preprocessor directives and the blocks they guard, typedefs, aggregates, forward
-# declarations, prototypes - is still the include region, so a guarded `#if ... #include ... #endif`
-# and a forward declaration a later include needs both read as fine. A signature ends in `)` with an
-# optional trailing `{` (Allman puts the brace on the next line); `=` means an initializer and `;`
-# means a prototype, and neither defines anything.
+# A FUNCTION DEFINITION opens the region that an include must not follow. All lines above the first one are still the
+# include region: preprocessor directives and the blocks that they guard, typedefs, aggregates, forward declarations and
+# prototypes. Thus a guarded `#if ... #include ... #endif`, and a forward declaration that a later include needs, both
+# pass. A signature ends in `)`, with an optional `{` after it (Allman puts the brace on the next line). `=` means an
+# initializer, and `;` means a prototype. Neither defines a function.
 _FUNC_SIG = re.compile(
     r"^\s*(?!#)(?!typedef\b)(?!return\b)[A-Za-z_][\w\s\*&,<>:\[\]]*\([^;=]*\)\s*(?:const)?\s*\{?\s*$"
 )
 _ALLOW_LATE = "PROTOCORE_ALLOW_LATE_INCLUDE"
 _LINKAGE = re.compile(r"^\s*PROTO_(?:BEGIN|END)_DECLS\s*$")
 
-# Ban #18: constexpr. A value the preprocessor cannot see cannot appear in an #if, set another
-# knob's #define default, or fail at config time - which is exactly how PROTOCORE_ENABLE_EDGE_MESH
-# became uncompilable. Exempt only where the standard being implemented dictates constexpr,
+# Ban #18: constexpr. The preprocessor cannot see a constexpr value. Thus it cannot appear in an #if, cannot set
+# the #define default of another knob, and cannot fail at config time. Thus a constexpr can make a feature such as
+# PROTOCORE_ENABLE_EDGE_MESH fail to compile. It is exempt only where the implemented standard requires constexpr,
 # with a justified `// PROTOCORE_ALLOW_CONSTEXPR: <reason>` on the line.
 _ALLOW_CONSTEXPR = "PROTOCORE_ALLOW_CONSTEXPR"
-# Only a SCALAR free constant is a value other code sizes itself against. Two shapes at
-# file scope are not, and flagging them would be asking for a #define that cannot exist:
-#   * a struct/class-typed constant - `constexpr protocore_crc_params PROTOCORE_CRC8_SMBUS = {...}` is a
-#     data table, not a size, and an aggregate initializer is not a macro.
-#   * an out-of-line definition of a static member - `constexpr FocasCmd FocasCommand::x;`
-#     is required before C++17 and is a definition of something already declared in a class.
+# Only a SCALAR free constant is a value that other code uses as a size. Two shapes at file scope
+# are not. A flag on them asks for a #define that cannot exist:
+#
+# - A struct/class-typed constant. `constexpr protocore_crc_params PROTOCORE_CRC8_SMBUS = {...}` is
+#   a data table, and not a size. An aggregate initializer is not a macro.
+# - An out-of-line definition of a static member. C++ before C++17 requires
+#   `constexpr FocasCmd FocasCommand::x;`, and it defines a member that a class already declares.
 _CONSTEXPR = re.compile(
     r"\bconstexpr\b\s+(?:u?int(?:8|16|32|64)_t|size_t|int|long|short|char|unsigned(?:\s+\w+)?|bool|float|double)"
     r"\s+\w+\s*[=;]"
 )
-# Must NOT require the brace on the same line: this codebase uses Allman braces, so
-# `struct LoraReg` and its `{` are on separate lines. A trailing `;` means a forward
-# declaration, which opens no body.
+# Must NOT require the brace on the same line, because this codebase uses Allman braces. Thus `struct LoraReg` and its
+# `{` are on separate lines. A `;` at the end means a forward declaration, which opens no body.
 _AGGREGATE = re.compile(r"\b(?:struct|class|union)\b[^;{]*$|\b(?:struct|class|union)\b[^;{]*\{")
 _CONSTEXPR_MSG = (
     "constexpr at file/namespace scope; #define it in protocore_config.h so the "
@@ -159,25 +170,28 @@ _CONSTEXPR_MSG = (
 )
 
 
-# Ban #19: a function-local array. Stack memory is the one allocation this library does not
-# account for: every other byte is a fixed BSS pool sized at config time, so peak RAM is a
-# number you can compute before flashing - but a local array is invisible to that accounting,
-# and worst-case stack depth becomes whatever the deepest call chain happens to allocate.
-# The work buffers already exist and are reentrant by construction, so there is no cost to
-# using them: protocore_plaintext_alloc()/PlaintextScope borrows from the caller's OWN per-worker arena
-# (one slot per worker plus the ghost, PROTOCORE_REG_POOL_SLOTS), and crypto leaf math takes fixed offsets in
-# crypto_work via the region map. Exempt: `static` locals only (already BSS - ban 16 and
-# check_owned_context.py own those). There is no comment that waives this one.
+# Ban #19: a function-local array. Stack memory is the only allocation that this library does not count. Every other
+# byte is a fixed BSS pool, sized at config time. Thus peak RAM is a number that you can compute before you flash the
+# part. A local array is not in that count, and the worst-case stack depth becomes the allocation of the deepest call
+# chain.
+#
+# The work buffers already exist, and are reentrant by construction. Thus they cost nothing to use.
+# protocore_plaintext_alloc()/PlaintextScope borrows from the OWN per-worker arena of the caller. That arena has one
+# partition for each worker, plus the ghost (PROTOCORE_REG_POOL_SLOTS). Crypto leaf math takes fixed offsets in
+# crypto_work through the region map.
+#
+# Exempt: `static` locals only, because they are already BSS. Ban 16 and check_owned_context.py own those. No comment
+# waives this ban.
 
-# Ban #20: snprintf and vsnprintf. A format string is parsed at
-# RUNTIME, every call, to rediscover what the code already knew at compile time - roughly 3x
-# the cost of appending the pieces directly, plus it drags in the libc float formatter. Build
-# the frame instead: protocore_sb (src/mmgr/membuild.h) bump-appends into a caller-owned
-# buffer and latches ok=false the first time something would not fit, so overflow is one flag
-# test at the end rather than a truncation nobody notices. It also carries its own capacity,
-# which is why this ban is swept BEFORE #19: it makes each buffer's size explicit at the
-# protocore_sb init, so turning the array into a borrowed pointer can no longer silently change a
-# sizeof() into 4.
+# Ban #20: snprintf and vsnprintf. On each call, the code parses a format string at RUNTIME, to find again what the code
+# knew at compile time. That costs about 3x a direct append of the pieces, and it also pulls in the libc float
+# formatter. Build the frame. protocore_sb (src/mmgr/membuild.h) bump-appends into a buffer that the caller owns. It
+# latches ok=false the first time that a piece does not fit. Thus an overflow is one flag test at the end, and not a
+# truncation that nobody sees.
+#
+# It also carries its own capacity. Thus the sweep of this ban comes BEFORE #19, because it makes the size of each
+# buffer explicit at the protocore_sb init. Thus a change of the array into a borrowed pointer can no longer change a
+# sizeof() into 4 with no error.
 _SNPRINTF = re.compile(r"\bv?snprintf\s*\(")
 _ALLOW_SNPRINTF = "PROTOCORE_ALLOW_SNPRINTF"
 _SNPRINTF_MSG = (
@@ -185,12 +199,13 @@ _SNPRINTF_MSG = (
     "strbuf.h) - protocore_sb_put/protocore_sb_u32/protocore_sb_json then protocore_sb_finish (justify a true "
     "exception with // PROTOCORE_ALLOW_SNPRINTF: <reason>)"
 )
-# Anchored at the start of a statement and requiring `;`, `=` or `{` after the subscripts, so
-# a USE (`buf[i] = x;`, `return t[n];`) can never match - a declaration is the only shape with
-# a type token in front of the name. Multi-dimensional subscripts are one match, not two.
-# The separator between type and name must be REAL (whitespace, or a pointer star): with an
-# optional one the engine backtracks and splits a single identifier, matching `out[i] = x;` as
-# type `o` + name `ut`. That one missing `\s+` reported 1990 assignments as declarations.
+# Anchored at the start of a statement, and needs `;`, `=` or `{` after the subscripts. Thus a USE (`buf[i] = x;`,
+# `return t[n];`) can never match, because only a declaration has a type token before the name. Multi-dimensional
+# subscripts are one match, and not two.
+#
+# The separator between type and name must be REAL: whitespace, or a pointer star. With an optional separator, the
+# engine backtracks and splits a single identifier. It then matches `out[i] = x;` as type `o` + name `ut`. With no
+# `\s+`, the pattern reports 1990 assignments as declarations.
 _STACK_ARRAY = re.compile(
     r"^\s*(?:const\s+|volatile\s+|unsigned\s+|signed\s+|struct\s+|union\s+)*"
     r"(?!return\b|else\b|case\b|delete\b|new\b)"
@@ -222,24 +237,24 @@ def scan_file(path):
     ns_pending = False  # saw a namespace head, waiting for its brace
     func_pending = False  # saw a function signature, waiting for its brace (Allman style)
     for line_no, line in enumerate(clean.splitlines(), 1):
-        # Ban 18: only a FREE constexpr (file or namespace scope) is a value other code
-        # sizes itself against. Excluded: a member of a namespacing struct (a scoped data
-        # table), and a FUNCTION-LOCAL constant - the latter is visible to one function,
-        # so it can never feed preprocessor arithmetic, and turning it into a #define
-        # would leak it out of the function into the rest of the translation unit.
+        # Ban 18: only a FREE constexpr (file or namespace scope) is a value that other code uses as a size. The ban
+        # excludes two.
+        #
+        # The first is a member of a struct used as a namespace (a scoped data table). The second is a FUNCTION-LOCAL
+        # constant. Only one function can see it. Thus it can never feed preprocessor arithmetic. A #define of it leaks
+        # it out of the function, into the rest of the translation unit.
         in_block = brace > ns_depth
         if _CONSTEXPR.search(line) and not agg_at and not in_block and _ALLOW_CONSTEXPR not in raw_lines[line_no - 1]:
             hits.append((str(path), line_no, 18, _CONSTEXPR_MSG))
-        # Ban 19: the mirror image - only a FUNCTION-LOCAL array is stack. A member of a
-        # struct/class/union is the owned-context storage this codebase already mandates
-        # (opcua's resp[2048] and udp's cap_buf[2048] are fields, not stack), and a
-        # file-scope array is BSS. `static` locals are BSS too and belong to ban 16.
+        # Ban 19: the mirror image. Only a FUNCTION-LOCAL array is stack. A member of a struct/class/union is the
+        # owned-context storage that this codebase already requires. The resp[2048] of opcua and the cap_buf[2048] of
+        # udp are fields, and not stack. A file-scope array is BSS. `static` locals are also BSS, and belong to ban 16.
         if in_block and not agg_at and _STACK_ARRAY.match(line) and not re.search(r"\bstatic\b", line):
             hits.append((str(path), line_no, 19, _STACK_ARRAY_MSG))
         if _SNPRINTF.search(line) and _ALLOW_SNPRINTF not in raw_lines[line_no - 1]:
             hits.append((str(path), line_no, 20, _SNPRINTF_MSG))
-        # Allman braces: `struct LoraReg` and its `{` are on separate lines, so the
-        # aggregate is remembered as pending and claims the next brace that opens.
+        # Allman braces: `struct LoraReg` and its `{` are on separate lines. Thus the scan keeps the aggregate as
+        # pending, and it claims the next brace that opens.
         if re.match(r"\s*namespace\b", line):
             ns_pending = True
         if _AGGREGATE.search(line):
@@ -257,9 +272,8 @@ def scan_file(path):
         for pattern, ban_no, message in BANS:
             if not pattern.search(line):
                 continue
-            # Ban 18 is the one ban carrying a per-line justification, for a constexpr
-            # the standard being implemented actually dictates. Read the RAW line: the
-            # marker lives in a comment, and comments are blanked in `clean`.
+            # Ban 18 is the only ban with a per-line justification, for a constexpr that the implemented standard
+            # requires. Read the RAW line, because the marker is in a comment, and `clean` blanks comments.
             if ban_no == 18 and _ALLOW_CONSTEXPR in raw_lines[line_no - 1]:
                 continue
             hits.append((str(path), line_no, ban_no, message))
@@ -268,9 +282,9 @@ def scan_file(path):
         if _INCLUDE.match(line) and not pp_cont:
             if seen_code and _ALLOW_LATE not in raw_lines[line_no - 1]:
                 hits.append((str(path), line_no, 17, _MIDINC_MSG))
-        # The first function definition closes the include region. A signature at file scope arms
-        # it; the brace that follows - same line or the next, since the tree is Allman - opens the
-        # body. An aggregate or namespace claims its own brace above, so what is left is a function.
+        # The first function definition closes the include region. A signature at file scope arms it. The brace after it
+        # opens the body, on the same line or the next, because the tree is Allman. An aggregate or namespace claims its
+        # own brace above. Thus the last case is a function.
         if not seen_code and not is_pp and not agg_pending and not ns_pending and prev_brace == 0:
             if func_pending and "{" in line:
                 seen_code = True
@@ -282,11 +296,11 @@ def scan_file(path):
 
 
 def _norm(path):
-    """Repo-relative, forward slashes: the shape the committed baseline is keyed on.
+    """Repo-relative, with forward slashes: the shape of the keys in the committed baseline.
 
-    Scanning is anchored to the repo so cwd cannot make it a no-op, which makes the scanned
-    paths absolute; the key has to come back to repo-relative or every recorded site reads as
-    new, and it must not carry the host's separator either.
+    The scan has its anchor at the repo, and thus cwd cannot make it a no-op. That makes the scanned paths absolute. The
+    key must go back to repo-relative, or every recorded site reads as new. It also must not carry the separator of the
+    host.
     """
     s = str(path).replace("\\", "/")
     root = _ROOT.replace("\\", "/").rstrip("/") + "/"
@@ -313,17 +327,14 @@ _DECL = re.compile(r"\bconstexpr\b[\w:<>*&\s]*?(\w+)\s*[=({\[]")
 def _key(v):
     """Identify a violation by file + DECLARED NAME, not by line and not by message.
 
-    Not the line number: a site must not come back from the dead because lines above it
-    moved. Not the message either - it is identical for every constexpr, so keying on it
-    collapsed 816 sites onto 93 file-level keys, and a new constexpr added to a file that
-    already had one was waved straight through. The declared name is stable across edits
-    above it and unique within a file.
+    Not the line number, because a site must not come back when lines above it move. Also not the message, because it is
+    the same for every constexpr. A key on the message puts 816 sites onto 93 file-level keys. A new constexpr in a file
+    that already has one then passes. The declared name is stable across edits above it, and unique in a file.
     """
     raw_path, line_no, ban_no, message = v
-    # The baseline is a committed file read on every platform, so the key must not carry the host's
-    # path separator. rglob() yields WindowsPath on Windows, which made every recorded site read as
-    # new there: the gate reported the entire ratcheted set as a regression and was unusable
-    # locally, while CI on Linux passed.
+    # The baseline is a committed file that every platform reads. Thus the key must not carry the path separator of the
+    # host. On Windows, rglob() gives WindowsPath. With that separator, every recorded site reads as new there. The gate
+    # then reports the whole ratcheted set as a regression on Windows, while CI on Linux passes.
     path = _norm(raw_path)
     if ban_no in (18, 19):
         # falls through to the name-based key; ban 19 wraps this with an occurrence ordinal
@@ -338,7 +349,7 @@ def _key(v):
         # no parseable name (a continuation line): fall back to the line's own text
         return f"{path}|{ban_no}|line{line_no}"
     if ban_no == 20:
-        # every snprintf shares one message, so the ordinal wrapper does the disambiguating
+        # every snprintf shares one message. Thus the ordinal wrapper tells them apart
         return f"{path}|20|snprintf"
     return f"{path}|{ban_no}|{message}"
 
@@ -346,13 +357,12 @@ def _key(v):
 def _ordinal_keys(violations):
     """Map each ban-19 violation to a key that is unique PER SITE.
 
-    A bare `path|19|name` key repeats the mistake ban 18's baseline made: ecdsa.cpp declares
-    `t[8]` in three different functions, so one key would cover all three and a re-added
-    fourth would pass unseen. Numbering each occurrence keeps the recorded set prefix-closed
-    under removal - deleting a site leaves the survivors' ordinals inside the baseline, while
-    ADDING one mints an ordinal nobody recorded. So the count can fall and never rise, which
-    is the whole contract. The violation tuple carries its line number, so it is unique and
-    safe to index by.
+    A bare `path|19|name` key is not unique: ecdsa.cpp declares `t[8]` in three different functions. Thus one key covers
+    all three, and a fourth that comes back passes with no report. A number for each occurrence keeps the recorded set
+    prefix-closed under removal. A removed site leaves the ordinals of the others inside the baseline, but an ADDED one
+    makes an ordinal that nobody recorded. Thus the count can decrease, and never increase. That is the full contract.
+
+    The violation tuple carries its line number. Thus it is unique, and safe as an index.
     """
     seen, out = {}, {}
     for v in violations:

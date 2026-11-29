@@ -4,7 +4,7 @@
 // Host tests for the FANUC FOCAS Ethernet codec (services/machine_tool/focas/focas.h).
 //
 // FOCAS has NO public specification. It ships as a proprietary FANUC PC library and FANUC
-// publishes no wire document, so no standard-published vector is obtainable for it. Expectations
+// publishes no wire document. Thus no standard-published vector is obtainable for it. Expectations
 // here come from the two sources that remain: the field layout focas.h itself states (10-octet
 // envelope, magic A0 A0 A0 A0, version 1, the frame-type numbers, big-endian throughout, the
 // 6-octet selector + five i32 body, the `data / base^exp` 8-octet value) and PROPERTIES that must
@@ -12,11 +12,11 @@
 // buffer is refused, a wrong magic is refused, a short buffer writes nothing).
 //
 // test_open_request_is_byte_exact is the load-bearing case: the open frame is the shortest complete
-// telegram the protocol has, so writing all twelve of its octets out pins the magic, the version
+// telegram the protocol has. Thus writing all twelve of its octets out pins the magic, the version
 // field, the frame-type number, the big-endian length and the FRAME_DST payload in one assertion.
 
 #include "services/machine_tool/focas/focas.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -28,7 +28,7 @@ void tearDown(void)
 }
 
 // Envelope: magic(4) + version(2) + type(2) + payload length(2), then payload.
-// Open request payload is FRAME_DST = 0x0002, so the whole telegram is 12 octets.
+// Open request payload is FRAME_DST = 0x0002. Thus the whole telegram is 12 octets.
 void test_open_request_is_byte_exact(void)
 {
     static const uint8_t WANT[] = {0xA0, 0xA0, 0xA0, 0xA0, 0x00, 0x01, 0x01, 0x01, 0x00, 0x02, 0x00, 0x02};
@@ -38,7 +38,7 @@ void test_open_request_is_byte_exact(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, n);
 }
 
-// Close request: type 0x0201, no payload, so the envelope alone.
+// Close request: type 0x0201, no payload. Thus the envelope alone.
 void test_close_request_is_byte_exact(void)
 {
     static const uint8_t WANT[] = {0xA0, 0xA0, 0xA0, 0xA0, 0x00, 0x01, 0x02, 0x01, 0x00, 0x00};
@@ -72,7 +72,7 @@ void test_sysinfo_request_is_byte_exact(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, n);
 }
 
-// The five arguments are signed 32-bit big-endian. 6510 = 0x0000196E and -1 = 0xFFFFFFFF, so the
+// The five arguments are signed 32-bit big-endian. 6510 = 0x0000196E and -1 = 0xFFFFFFFF. Thus the
 // same value spelled either way pins both the width and the byte order.
 void test_arguments_are_big_endian_i32(void)
 {
@@ -124,7 +124,7 @@ void test_extra_data_extends_the_declared_length(void)
 void test_builders_refuse_a_short_buffer(void)
 {
     uint8_t buf[64];
-    memset(buf, 0x5A, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0x5A), .bytes = (sizeof(buf)));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_focas_build_open(buf, 11));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_focas_build_close(buf, FOCAS_FRAME_HDR_LEN - 1));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_focas_build_sysinfo(buf, 35));
@@ -203,7 +203,7 @@ void test_command_response_decodes_selector_status_and_data(void)
 void test_status_is_a_signed_return_code(void)
 {
     uint8_t payload[FOCAS_RESP_HDR_LEN];
-    memset(payload, 0, sizeof(payload));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0), .bytes = (sizeof(payload)));
     payload[6] = 0xFF;
     payload[7] = 0xF0;
     FocasResponse r;
@@ -217,7 +217,7 @@ void test_status_is_a_signed_return_code(void)
 void test_response_truncation_and_wrong_type_are_refused(void)
 {
     uint8_t payload[FOCAS_RESP_HDR_LEN + 2];
-    memset(payload, 0, sizeof(payload));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0), .bytes = (sizeof(payload)));
     payload[12] = 0x00;
     payload[13] = 0x08; // claims 8 data octets, only 2 follow
     FocasResponse r;
@@ -262,7 +262,7 @@ void test_sysinfo_splits_the_fixed_width_ascii_fields(void)
 }
 
 // The 8-octet value is `data / base^exp`: 12345 / 10^3 = 12.345 and 48 / 2^4 = 3, both derived from
-// the definition rather than read back out of the decoder.
+// the definition and not read back out of the decoder.
 void test_value8_scales_by_base_and_exponent(void)
 {
     static const uint8_t DEC[FOCAS_VALUE_LEN] = {0x00, 0x00, 0x30, 0x39, 0x00, 0x0A, 0x00, 0x03};
@@ -278,7 +278,7 @@ void test_value8_scales_by_base_and_exponent(void)
     TEST_ASSERT_TRUE(protocore_focas_decode8(BIN, sizeof(BIN), &v));
     TEST_ASSERT_FLOAT_WITHIN(0.0005f, 3.0f, protocore_focas_value_f(&v));
 
-    // data is signed: 0xFFFFFFFF is -1, so -1 / 10^1 = -0.1
+    // data is signed: 0xFFFFFFFF is -1. Thus -1 / 10^1 = -0.1
     static const uint8_t NEG[FOCAS_VALUE_LEN] = {0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x0A, 0x00, 0x01};
     TEST_ASSERT_TRUE(protocore_focas_decode8(NEG, sizeof(NEG), &v));
     TEST_ASSERT_EQUAL_INT32(-1, v.data);
@@ -291,7 +291,7 @@ void test_value8_scales_by_base_and_exponent(void)
 }
 
 // The 0xFFFF exponent sentinel and any base other than 2 or 10 mark the value unusable, and an
-// unusable value reads as zero rather than as garbage.
+// unusable value reads as zero and not as garbage.
 void test_value8_sentinel_and_unknown_base_are_invalid(void)
 {
     FocasValue v;

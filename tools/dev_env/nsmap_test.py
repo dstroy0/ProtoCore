@@ -2,7 +2,7 @@
 
 Each case here is a defect the tool showed in its first run: a dotted key met its own output on the
 next pass and was reported as an arity mismatch, and every call it had already refused was reported
-again on every restart, so one loop condition printed seventeen times.
+again on every restart. Thus one loop condition printed seventeen times.
 """
 
 import io

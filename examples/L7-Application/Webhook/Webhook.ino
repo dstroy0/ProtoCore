@@ -11,7 +11,7 @@
  *
  * NOTE: enable both flags for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_WEBHOOK=1
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_HTTP_CLIENT 1
@@ -70,7 +70,10 @@ void loop()
         Serial.printf("[webhook] POST -> status %d\n", status);
 
         // IFTTT Maker form (needs your real key):
+        //
+        // ```
         //   WebhookV.ifttt.event = "device_boot"; WebhookV.ifttt.key = "YOUR_IFTTT_KEY";
         //   WebhookV.ifttt.value1 = "esp32"; Webhook.ifttt_trigger(webhook_work);
+        // ```
     }
 }

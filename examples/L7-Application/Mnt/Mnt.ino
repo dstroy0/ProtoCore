@@ -6,7 +6,7 @@
  * @brief Mounted storage over a real filesystem (PROTOCORE_ENABLE_MNT).
  *
  * The same protocore_fs_* API drives a RAM pool in tests and a real filesystem on the
- * device. Here it is mounted on LittleFS, so writes persist across reboots:
+ * device. Here it is mounted on LittleFS. Thus writes persist across reboots:
  *
  *   GET /save?name=greeting&data=hello   -> stores /greeting on flash
  *   GET /load?name=greeting              -> returns its contents
@@ -21,17 +21,20 @@
  *
  * To run entirely in RAM instead (no flash, deterministic), mount the built-in
  * backend: `protocore_mnt_mount(protocore_mnt_ram());` - every endpoint below is unchanged.
- * That is the whole point: features target one API, the application chooses the
+ * That is the purpose: each feature uses one API, and the application selects the
  * medium.
  *
  * NOTE: enable it for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_MNT=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_MNT 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "test/core_setup/hal/esp/esp_mnt_fs.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/storage/filesystem/filesystem.h"
@@ -80,7 +83,7 @@ void setup()
         Fs.path.dir = "";
         Fs.path.name = name;
         Fs.io.wbuf = data;
-        Fs.io.n = strlen(data);
+        Fs.io.n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (data), .cap = MMGR_CARCER_MAX);
         Fs.write_file(protocore_filesystem_span());
         bool ok = Fs.ok;
         send_text(id, ok ? 200 : 500, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
@@ -122,7 +125,7 @@ void setup()
             n = Fs.len;
         }
         char b[24];
-        snprintf(b, sizeof(b), "%ld", n);
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_I64, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "text/plain", b);
     });
 

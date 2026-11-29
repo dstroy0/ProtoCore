@@ -127,7 +127,7 @@ typedef struct
  * @var SseNs::route_add
  *                             record one route's subscribe handler
  * @var SseNs::route_reset
- *                             empty the handler table; a route holds the id an add returned, so
+ *                             empty the handler table; a route holds the id an add returned. Thus
  *                            this empties with the routes
  * @var SseNs::route_connect
  *                             the subscribe handler an id names
@@ -139,16 +139,21 @@ typedef struct
  *                             the stream bound to a TCP slot
  * @var SseNs::free
  *                             release the stream bound to a TCP slot
+ * @var SseNs::stream_open
+ *                             take a stream for a TCP connection, and run the connect of its route; ok tells if it
+ * opened
+ * @var SseNs::stream_close
+ *                             release the stream of a TCP connection; ok tells if it had one
  * @var SseNs::format
  *                             format one event record into out.buf, no transport
  * @var SseNs::write
  *                             format one event record and send it to the stream
  *
- * Every entry takes the module's borrow. How those bytes are carved is sse.c's and is never named
- * here. ::protocore_sse_span is where a caller gets one.
+ * Every entry takes the borrow of the module. The file sse.c alone sets the layout of those bytes, and this
+ * file never names it. A caller gets one from ::protocore_sse_span.
  *
  * format emits `event: <event>\n` (if event), `id: <event_id>\n` (if event_id), then
- * `data: <data>\n\n` per the WHATWG event-stream format. It touches no connection state, so it is
+ * `data: <data>\n\n` per the WHATWG event-stream format. It touches no connection state. Thus it is
  * unit-testable on its own; write wraps it with the send. A caller that needs immediate delivery
  * flushes the connection itself afterwards.
  */
@@ -180,12 +185,14 @@ typedef struct
     void (*const alloc)(uint8_t *work);
     void (*const find)(uint8_t *work);
     void (*const free)(uint8_t *work);
+    void (*const stream_open)(uint8_t *work);
+    void (*const stream_close)(uint8_t *work);
     void (*const format)(uint8_t *work);
     void (*const write)(uint8_t *work);
 } SseNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SseV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SseV, or a region of the borrow at a fixed offset.
 void protocore_sse_route_add(uint8_t *work);
 void protocore_sse_route_reset(uint8_t *work);
 void protocore_sse_route_connect(uint8_t *work);
@@ -193,13 +200,15 @@ void protocore_sse_init(uint8_t *work);
 void protocore_sse_alloc(uint8_t *work);
 void protocore_sse_find(uint8_t *work);
 void protocore_sse_free(uint8_t *work);
+void protocore_sse_stream_open(uint8_t *work);
+void protocore_sse_stream_close(uint8_t *work);
 void protocore_sse_format(uint8_t *work);
 void protocore_sse_write(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Sse.route_add(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Sse.route_add(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const SseNs Sse __attribute__((unused)) = {
     .route_add = protocore_sse_route_add,
     .route_reset = protocore_sse_route_reset,
@@ -208,11 +217,13 @@ static const SseNs Sse __attribute__((unused)) = {
     .alloc = protocore_sse_alloc,
     .find = protocore_sse_find,
     .free = protocore_sse_free,
+    .stream_open = protocore_sse_stream_open,
+    .stream_close = protocore_sse_stream_close,
     .format = protocore_sse_format,
     .write = protocore_sse_write,
 };
 
-/** @brief Not an entry: an entry takes a borrow and this is where that borrow comes from. */
+/** @brief Not an entry. An entry takes a borrow, and that borrow comes from here. */
 uint8_t *protocore_sse_span(void);
 
 EMBED_END_DECLS

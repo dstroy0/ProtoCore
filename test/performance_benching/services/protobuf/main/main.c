@@ -4,19 +4,23 @@
 // On-device CCOUNT microbenchmark for the Protocol Buffers wire codec (services/iot/protobuf): the
 // zero-heap streaming writer (varint / ZigZag / fixed32 / fixed64 / length-delimited) encoding a
 // mixed 5-field message into a caller buffer, and the cursor reader parsing that message back out -
-// both pure (no heap, no sockets), so every call here exercises the real production code path. Like
+// both pure (no heap, no sockets). Thus every call here exercises the real production code path. Like
 // performance_benching/device/modbus, this is a pure protocol codec: there is no transport or peripheral to stub,
 // the whole point of the service is deterministic in-buffer encode/decode. The gRPC framing (Protobuf
 // over HTTP/2) is a separate roadmap item and is deliberately out of scope here.
 //
 // The sample message and its literal wire bytes are lifted straight from
-// test/test_protobuf/test_protobuf.cpp (test_round_trip_reader / test_varint_and_overflow), so the
+// test/test_protobuf/test_protobuf.cpp (test_round_trip_reader / test_varint_and_overflow). Thus the
 // data being encoded/decoded is already known-good and spec-conformant.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/protobuf -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/iot/protobuf/protobuf.h"
 

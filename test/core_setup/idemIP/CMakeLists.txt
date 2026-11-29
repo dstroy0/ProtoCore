@@ -7,7 +7,7 @@
 # pulling in a stack.
 #
 # Included as "idemIP/<...>.h", from this directory's parent, so that path is carried as a usage
-# requirement rather than left to whichever env happened to pass -Itest/core_setup.
+# requirement and not left to whichever env happened to pass -Itest/core_setup.
 
 protocore_add_module(test/core_setup/idemIP
   HEADER_ONLY

@@ -1,14 +1,14 @@
 # Espressif SoC datasheets (reference)
 
-Authoritative hardware references for the per-variant defaults in
-[`vendor/board_profiles/`](../../vendor/board_profiles/). The board profiles size the library's
-static pools and gate hardware-crypto paths per die, so the numbers below (internal SRAM,
-crypto accelerators, radios, PSRAM support) come straight from these datasheets and each
-target's ESP-IDF `soc_caps.h`.
+The authoritative hardware references for the default values of each variant in
+[`vendor/board_profiles/`](../../vendor/board_profiles/). The board profiles set the size of each static
+pool of the library, and turn the hardware crypto paths on or off for each die. Thus the numbers below
+(internal SRAM, crypto accelerators, radios, PSRAM support) come directly from these data sheets, and from
+the ESP-IDF `soc_caps.h` of each target.
 
-The datasheet PDFs are **not committed** (they are large binaries and this is a published
-library - see [`.gitignore`](../../.gitignore)); the links below point at Espressif's online
-copies. To pull them locally for offline reference:
+The repository does **not include** the data sheet PDFs. They are large binary files, and this is a
+published library (see [`.gitignore`](../../.gitignore)). The links below go to the online copies of
+Espressif. To pull them locally for offline reference:
 
 ```sh
 base="https://www.espressif.com/sites/default/files/documentation"
@@ -37,11 +37,11 @@ Each die maps to one ESP-IDF target macro (`CONFIG_IDF_TARGET_*`), which is how
 | ESP32-P4            | `CONFIG_IDF_TARGET_ESP32P4`  | 768 KB (L2MEM) | [PDF](https://www.espressif.com/sites/default/files/documentation/esp32-p4_datasheet_en.pdf)  |
 | ESP32-S31 (preview) | `CONFIG_IDF_TARGET_ESP32S31` | 512 KB         | [PDF](https://www.espressif.com/sites/default/files/documentation/esp32-s31_datasheet_en.pdf) |
 
-Preview parts whose datasheet PDF is not published yet (target exists in ESP-IDF `master`
-only, gated in the profiles): **ESP32-H4**, **ESP32-H21**. **ESP32-E22** is a Wi-Fi 6E
+Early parts that have no published data sheet PDF yet. The target is only in the ESP-IDF `master`, and
+the profiles turn it off by default: **ESP32-H4**, **ESP32-H21**. **ESP32-E22** is a Wi-Fi 6E
 connectivity co-processor, not a standalone application target (no `CONFIG_IDF_TARGET`).
 
-Hardware design guidelines were retired as standalone PDFs; they now live online at
+The hardware design guidelines are online only, at
 <https://docs.espressif.com/projects/esp-hardware-design-guidelines/>.
 
 Lineup: <https://www.espressif.com/en/products/socs>.

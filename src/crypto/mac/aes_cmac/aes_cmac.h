@@ -22,9 +22,9 @@ EMBED_BEGIN_DECLS
  * it, a part without runs the FIPS 197 rounds.
  *
  * @c work is PROTOCORE_AES_CMAC_BORROW secure bytes the CALLER took, at an address it knows. It
- * is not held past the call, so nothing here aliases it. The caller releases
+ * is not held past the call. Thus nothing here aliases it. The caller releases
  * it, and the pool wipes on release; this module neither takes it, holds it, releases it, nor wipes
- * it. The borrow carries the round-key schedule and both subkeys, so two MACs are two borrows and
+ * it. The borrow carries the round-key schedule and both subkeys. Thus two MACs are two borrows and
  * never collide.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -34,7 +34,7 @@ EMBED_BEGIN_DECLS
 /** @brief AES-128-CMAC output length (one AES block). */
 #define PROTOCORE_AES_CMAC_LEN 16
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*mac)(uint8_t *, const uint8_t *, const uint8_t *, size_t, uint8_t *);
@@ -43,7 +43,7 @@ PROTOCORE_NS_LAYOUT(AesCmacNs, mac);
 
 /**
  * @brief Derive K1/K2, CBC-MAC the message, write the 16 bytes out.
- * @param work PROTOCORE_AES_CMAC_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_AES_CMAC_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param key the 16-byte AES-128 key
  * @param msg the message; null iff msg_len is 0
  * @param msg_len message length in bytes; 0 is the empty-message CMAC

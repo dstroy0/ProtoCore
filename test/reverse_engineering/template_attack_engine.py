@@ -17,7 +17,7 @@ traces?" Template attacks ask a different question in two phases:
      explain what was actually observed wins.
 
 This is the standard **worst-case SCA evaluation model**: it assumes the attacker did the
-expensive characterization work up front, so the live attack phase needs only a handful of
+expensive characterization work up front. Thus the live attack phase needs only a handful of
 traces - often single digits - which is the whole point of profiling and the reason
 evaluation labs treat it as the bar an implementation has to clear. Chari, Rao, Rohatgi,
 "Template Attacks" (CHES 2002) is the original; the pooled-covariance simplification here

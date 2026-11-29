@@ -11,7 +11,7 @@ Reading the file without following those two links makes almost every real edge 
 is the trap: `Identification` in MachineTool declares five of its leaves itself and inherits
 `YearOfConstruction` from `MachineryItemIdentificationType` in another NodeSet entirely.
 
-Nodes are keyed by (namespace uri, numeric id), so ids stay distinct across models and a `ns=2;i=1024`
+Nodes are keyed by (namespace uri, numeric id). Thus ids stay distinct across models and a `ns=2;i=1024`
 written in one file resolves to the model that owns it.
 """
 

@@ -36,9 +36,9 @@ EMBED_BEGIN_DECLS
 typedef void (*protocore_log_sink_fn)(uint8_t level, const char *line);
 
 /**
- * @brief Declared, never defined: only ever named inside `sizeof`, so no call is ever generated.
+ * @brief Declared, never defined: only ever named inside `sizeof`. Thus no call is ever generated.
  *
- * It exists to mark a discarded statement's arguments as used, so a variable read only by a log
+ * It exists to mark a discarded statement's arguments as used. Thus a variable read only by a log
  * does not warn its way into being deleted.
  */
 int protocore_log_discard_args(const mmgr_field *spec, const mmgr_fval *v, size_t nv);
@@ -74,9 +74,9 @@ typedef struct
  * @var LogNs::set_sink
  *                       install (or clear) the sink emitted lines are handed to
  *
- * A spec, not a format string: the shape of the message is decided when the code is written, so
+ * A spec, not a format string: the shape of the message is decided when the code is written. Thus
  * nothing here parses anything at runtime, and a build whose logs declare no float field links no
- * float formatter. A build with every level compiled out still carries the handle, so a caller
+ * float formatter. A build with every level compiled out still carries the handle. Thus a caller
  * compiles either way and emit is the no-op.
  */
 typedef struct
@@ -95,15 +95,15 @@ typedef struct
     void (*const set_sink)(uint8_t *work);
 } LogNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in LogV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in LogV, or a region of the borrow at a fixed offset.
 void protocore_log_emit(const uint8_t *work);
 void protocore_log_set_sink(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Log.emit(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Log.emit(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const LogNs Log __attribute__((unused)) = {
     .emit = protocore_log_emit,
     .set_sink = protocore_log_set_sink,
@@ -112,9 +112,9 @@ static const LogNs Log __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_LOG_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

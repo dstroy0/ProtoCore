@@ -8,7 +8,7 @@
  * The standardized servo / stepper drive profile: the power state machine (Controlword 0x6040 /
  * Statusword 0x6041), the Modes of Operation, and the target/actual position-velocity-torque
  * objects. This is the pure profile layer - the state decode + controlword commands are just
- * value logic, and the setters/getters wrap the shipped `services/canopen` SDO / PDO codec, so
+ * value logic, and the setters/getters wrap the shipped `services/canopen` SDO / PDO codec. Thus
  * the CAN stack (ESP32 TWAI or an MCP2515) becomes a motion master. Close the loop with a
  * `services/control` PID.
  *
@@ -29,9 +29,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 // --- object dictionary indices (sub-index 0 unless noted); the comment gives the CANopen type ---
 #define CIA402_OD_ERROR_CODE 0x603Fu         ///< u16   last error code
@@ -241,7 +240,7 @@ typedef struct
  * @code{.c}
  *   Cia402.state_args.statusword = ...;
  *   Cia402.state(work);
- *   // Cia402.value is what the call reports
+ *   // Result: Cia402.value
  * @endcode
  *
  * @var Cia402Vars::state_args
@@ -305,9 +304,8 @@ typedef struct
  * @var Cia402Ns::unpack_status
  *                               unpack_status
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -351,8 +349,8 @@ typedef struct
     void (*const unpack_status)(const uint8_t *work);
 } Cia402Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Cia402V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Cia402V, or a region of the borrow at a fixed offset.
 void protocore_cia402_state(const uint8_t *work);
 void protocore_cia402_controlword(const uint8_t *work);
 void protocore_cia402_enable_sequence(const uint8_t *work);
@@ -367,10 +365,10 @@ void protocore_cia402_sdo_get_i32(const uint8_t *work);
 void protocore_cia402_pack_command(const uint8_t *work);
 void protocore_cia402_unpack_status(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Cia402.state(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Cia402.state(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const Cia402Ns Cia402 __attribute__((unused)) = {
     .state = protocore_cia402_state,
     .controlword = protocore_cia402_controlword,

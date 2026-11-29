@@ -24,8 +24,7 @@ codecs through a real session to open a file on a Windows share.
  * `send`, each response is de-framed after `recv` (accumulating until a full message arrives).
  *
  * @c work is PROTOCORE_SMB_CLIENT_BORROW bytes the CALLER took, at an address it knows. It is not held past the call,
-so nothing here aliases it. How those bytes are
- * carved is this module's and is never named here.
+so nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -41,7 +40,7 @@ EMBED_ENUM_BYTE(SmbResult, SMB_OK = 0,
 );
 
 /**
- * @brief Transport seam: the engine moves raw bytes only through these, so it runs against a real
+ * @brief Transport seam: the engine moves raw bytes only through these. Thus it runs against a real
  *        socket (protocore_client) or a test mock.
  * @return send: bytes written (must equal @p len), else < 0. recv: bytes read (> 0), else <= 0 on
  *         close / error / timeout.
@@ -86,7 +85,7 @@ typedef struct
     uint64_t enc_nonce; ///< monotonic per-session AEAD nonce counter, persisted across read/write/close
 } SmbHandle;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     SmbResult (*smb_open)(uint8_t *, const SmbConfig *, SmbHandle *, SmbSendFn, SmbRecvFn, void *);
@@ -99,7 +98,7 @@ PROTOCORE_NS_LAYOUT(SmbClientNs, smb_open, smb_close, smb_read, smb_write);
 
 /**
  * @brief Run NEGOTIATE -> NTLMv2 SESSION_SETUP -> TREE_CONNECT -> CREATE and .
- * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param cfg Cfg
  * @param h H
  * @param send Send
@@ -111,7 +110,7 @@ SmbResult protocore_smb_client_smb_open(uint8_t *work, const SmbConfig *cfg, Smb
                                         SmbRecvFn recv, void *ctx);
 /**
  * @brief CLOSE the open handle (releases the server-side FileId).
- * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param h H
  * @param send Send
  * @param recv Recv
@@ -121,7 +120,7 @@ SmbResult protocore_smb_client_smb_open(uint8_t *work, const SmbConfig *cfg, Smb
 SmbResult protocore_smb_client_smb_close(uint8_t *work, SmbHandle *h, SmbSendFn send, SmbRecvFn recv, void *ctx);
 /**
  * @brief Read up to cap bytes from offset of the open handle, looping READ .
- * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param h H
  * @param offset Offset
  * @param out Out
@@ -136,7 +135,7 @@ SmbResult protocore_smb_client_smb_read(uint8_t *work, SmbHandle *h, uint64_t of
                                         size_t *out_len, SmbSendFn send, SmbRecvFn recv, void *ctx);
 /**
  * @brief Write len bytes at offset of the open handle, looping WRITE .
- * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param h H
  * @param offset Offset
  * @param data Data
@@ -151,7 +150,7 @@ SmbResult protocore_smb_client_smb_write(uint8_t *work, SmbHandle *h, uint64_t o
                                          size_t *written, SmbSendFn send, SmbRecvFn recv, void *ctx);
 
 /**
- * @brief Transport seam: the engine moves raw bytes only through these, so it runs against a real
+ * @brief Transport seam: the engine moves raw bytes only through these. Thus it runs against a real
  *        socket (protocore_client) or a test mock.
  * @return send: bytes written (must equal @p len), else < 0. recv: bytes read (> 0), else <= 0 on
  *         close / error / timeout.
@@ -160,9 +159,9 @@ typedef int (*SmbSendFn)(void *ctx, const uint8_t *data, size_t len);
 /**
  * @brief The PROTOCORE_SMB_CLIENT_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

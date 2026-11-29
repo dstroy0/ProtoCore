@@ -5,6 +5,7 @@
 // crypto): SHA-256 and the ChaCha20 stream cipher (bulk). The full crypto suite is
 // exercised in depth by penetration_testing/rig_firmware/main_cryptobench; this is the performance_benching/
 // counterpart. Build/flash: pio run -d performance_benching/network_drivers/presentation/ssh -t upload
+#include "memoria_operor/memoria_operor.h"
 #include "crypto/cipher/chacha20/chacha20.h"
 #include "crypto/hash/sha256/sha256.h"
 #include "device_bench.h"
@@ -18,7 +19,7 @@ static uint8_t tw[4096]; // test-side working bytes for the crypto entry points
 void dbench_run(void)
 {
     static uint8_t buf[1024];
-    memset(buf, 0xA5, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xA5), .bytes = (sizeof(buf)));
     static const uint8_t key[PROTOCORE_CHACHA20_KEY_LEN] = {0};
     static const uint8_t iv[8] = {0};
     for (;;)

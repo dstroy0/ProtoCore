@@ -39,15 +39,15 @@ EMBED_BEGIN_DECLS
  * SafetyState
  * ParameterSet   OperationalMode, EmergencyStop, ProtectiveStop
  *
- * The model is read-only (a monitoring model - the robot reports, the client observes). Scope note: one
- * MotionDevice / Controller / SafetyState and PROTOCORE_ROBOTICS_AXES parametric axes are exposed (the common
- * embedded robot); the values carry faithful BrowseNames, but the companion-spec TypeDefinitions,
- * PowerTrains, and the NamespaceArray entry for the Robotics URI (which needs array-Variant support in
- * the base server) are a documented follow-on - a generic OPC UA client still browses the structure and
- * reads every value by BrowseName today.
+ * The model is read-only: the robot reports, and the client observes. It has one MotionDevice / Controller /
+ * SafetyState, and PROTOCORE_ROBOTICS_AXES axes (the common embedded robot). The values have the BrowseNames
+ * of OPC 40010-1. The model does not have the TypeDefinitions or the PowerTrains of the companion
+ * specification. The server does not serve the Robotics URI in its NamespaceArray node, because that needs
+ * an array Variant in the base server. A usual OPC UA client still reads the structure, and reads each value
+ * by its BrowseName.
  *
- * @c work is PROTOCORE_ROBOTICS_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_ROBOTICS_BORROW bytes the CALLER took, at an address it knows. It is not held past the call.
+ * Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date     2026
@@ -151,7 +151,7 @@ typedef struct
     RoboticsSafetyState safety;    ///< the SafetyState.
 } RoboticsMotionDeviceSystem;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*bind)(uint8_t *, const RoboticsMotionDeviceSystem *);
@@ -161,13 +161,13 @@ PROTOCORE_NS_LAYOUT(RoboticsNs, bind, install);
 
 /**
  * @brief Bind the MotionDeviceSystem the resolvers serve. mds must outlive .
- * @param work PROTOCORE_ROBOTICS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ROBOTICS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mds Mds
  */
 void protocore_robotics_bind(uint8_t *work, const RoboticsMotionDeviceSystem *mds);
 /**
  * @brief Convenience: bind mds and register both resolvers on the OPC UA .
- * @param work PROTOCORE_ROBOTICS_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_ROBOTICS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mds Mds
  */
 void protocore_robotics_install(uint8_t *work, const RoboticsMotionDeviceSystem *mds);
@@ -175,9 +175,9 @@ void protocore_robotics_install(uint8_t *work, const RoboticsMotionDeviceSystem 
 /**
  * @brief The PROTOCORE_ROBOTICS_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

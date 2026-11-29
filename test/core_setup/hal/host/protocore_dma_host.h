@@ -4,18 +4,18 @@
 // Host DMA driver: the silicon backend, implemented for the test build.
 //
 // mmgr/dma.c dispatches every transfer to the weak protocore_dma_hw_* hooks a real driver overrides.
-// This is that driver. Defining them here strong makes the linker take these, so the dispatch arm
-// the target takes is the arm that runs on the host, rather than a second in-library engine the
+// This is that driver. Defining them here strong makes the linker take these. Thus the dispatch arm
+// the target takes is the arm that runs on the host, and not a second in-library engine the
 // target never executes.
 //
-// Staging runs on mmgr/ring.h rather than a private FIFO. A peripheral driver is exactly the
-// caller that ring exists for, so if it cannot back one the fault is the ring's, and that shows up
+// Staging runs on mmgr/ring.h and not a private FIFO. A peripheral driver is exactly the
+// caller that ring exists for. Thus if it cannot back one the fault is the ring's, and that shows up
 // here instead of on silicon.
 //
-// Include from exactly one translation unit per test binary: the hook definitions are strong, so
+// Include from exactly one translation unit per test binary: the hook definitions are strong. Thus
 // two includers would collide.
 //
-// The engine advances only in mmgr_praet_hw_poll(), so a test decides when a transfer completes and
+// The engine advances only in mmgr_praet_hw_poll(). Thus a test decides when a transfer completes and
 // the completion callback runs where the ISR would put it.
 
 #ifndef PROTOCORE_PROTOCORE_DMA_HOST_H
@@ -27,7 +27,7 @@
 #include "memoriam_praetereo/memoriam_praetereo.h"
 #include <stdatomic.h>
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #if PROTOCORE_ENABLE_DMA
 
@@ -44,7 +44,7 @@ enum
     PROTOCORE_DMA_SPI = 2,
 };
 
-// Several buffers' worth, so one feed spans more than one transfer and exercises the ping-pong
+// Several buffers' worth. Thus one feed spans more than one transfer and exercises the ping-pong
 // flip, and several submits accumulate before a capture. A ring capacity is a power of two, which
 // is what makes the index a mask.
 #define PROTOCORE_DMA_HOST_STAGE (PROTOCORE_DMA_BUF_SIZE * 4u)
@@ -87,7 +87,7 @@ typedef struct
 
 PROTOCORE_HOST_SHARED PcDmaHostCh g_protocore_dma[PROTOCORE_DMA_CHANNELS];
 
-// A transfer that does not fit is refused whole rather than truncated: a partial one would put
+// A transfer that does not fit is refused whole and not truncated: a partial one would put
 // bytes on the line no sender ever submitted. This is the ring's own lossless-backpressure rule.
 static inline embed_bool protocore_dma_stage_put(PcDmaStage *s, const uint8_t *src, uint16_t n)
 {
@@ -126,7 +126,7 @@ static inline void protocore_dma_host_complete(PcDmaHostCh *c, uint8_t ch, uint8
                                                uint16_t len)
 {
     mmgr_praet_event ev;
-    memset(&ev, 0, sizeof(ev));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ev), .val = (uint8_t)(0), .bytes = (sizeof(ev)));
     ev.data = data;
     ev.bytes = len;
     ev.sequence = c->seq;
@@ -159,16 +159,16 @@ static inline uint16_t protocore_dma_host_capture(uint8_t ch, uint8_t *out, uint
     return protocore_dma_stage_get(&g_protocore_dma[ch].tx, out, max);
 }
 
-/** @brief Forget every channel, so one case cannot inherit another's staging. */
+/** @brief Forget every channel. Thus one case cannot inherit another's staging. */
 static inline void protocore_dma_host_reset(void)
 {
-    memset(g_protocore_dma, 0, sizeof(g_protocore_dma));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_protocore_dma), .val = (uint8_t)(0), .bytes = (sizeof(g_protocore_dma)));
 }
 
 // --- the seam memoriam_praetereo.c dispatches to ----------------------------
 
 // Declared here and defined once, in protocore_dma_host.c. They cannot be defined in this header:
-// Unity's runner generator copies a suite's includes into unity_runner.c, so a header definition
+// Unity's runner generator copies a suite's includes into unity_runner.c. Thus a header definition
 // lands in two translation units and the link fails on all four. They also cannot be weak, because
 // memoriam_praetereo.c's defaults already are and the two would tie instead of one winning. The
 // declarations are memoriam_praetereo.h's own.
@@ -180,7 +180,7 @@ embed_bool mmgr_praet_hw_open(const PraetCfg *args)
         return EMBED_FALSE;
     }
     PcDmaHostCh *c = &g_protocore_dma[args->channel];
-    memset(c, 0, sizeof(*c));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (c), .val = (uint8_t)(0), .bytes = (sizeof(*c)));
     c->peripheral = args->peripheral;
     c->loopback = args->loopback;
     c->on_complete = args->on_complete;
@@ -214,7 +214,7 @@ void mmgr_praet_hw_close(const PraetTransferCfg *args)
 {
     if (args->channel < PROTOCORE_DMA_CHANNELS)
     {
-        memset(&g_protocore_dma[args->channel], 0, sizeof(g_protocore_dma[args->channel]));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_dma[args->channel]), .val = (uint8_t)(0), .bytes = (sizeof(g_protocore_dma[args->channel])));
     }
 }
 
@@ -229,7 +229,7 @@ void mmgr_praet_hw_poll(const PraetCfg *args)
             continue;
         }
 
-        // Egress completes first, so a loopback channel's own bytes arrive as ingress in the same
+        // Egress completes first. Thus a loopback channel's own bytes arrive as ingress in the same
         // poll, which is what a wired loopback does.
         if (c->tx_pending > 0)
         {
@@ -244,7 +244,7 @@ void mmgr_praet_hw_poll(const PraetCfg *args)
             }
         }
 
-        // One transfer per poll, so a feed larger than the buffer flips through it. The completed
+        // One transfer per poll. Thus a feed larger than the buffer flips through it. The completed
         // half stays intact while the engine fills the other, which is what the pair is for: the
         // callback reads its bytes after the next transfer has already been armed.
         uint16_t n = protocore_dma_stage_get(&c->rx, c->buf[c->bank], PROTOCORE_DMA_BUF_SIZE);

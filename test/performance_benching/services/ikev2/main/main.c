@@ -5,17 +5,22 @@
 // the 28-octet IKE header build/parse, the SA -> proposal -> transform tree (incl. the key-length
 // attribute) build and parse, and a forward walk of a full IKE_SA_INIT payload chain (SA + KE +
 // Nonce). Every call here exercises the real production wire codec - it is pure (build/parse into
-// caller buffers, no sockets and no crypto), so this is a "pure protocol codec" bench like
+// caller buffers, no sockets and no crypto). Thus this is a "pure protocol codec" bench like
 // performance_benching/device/modbus, not a peripheral driver. The Diffie-Hellman math, SKEYSEED / SK_* derivation,
 // the AEAD encrypt/decrypt of the SK payload, and the IKE_SA_INIT -> IKE_AUTH state machine are later
 // tiers of the stack and are deliberately out of scope here (this rig has no network/crypto to drive).
 // The sample byte vectors are the scapy-generated golden vectors copied straight out of
 // test/test_ikev2/test_ikev2.cpp (already known-good, spec-conformant).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ikev2 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/security/ikev2/ikev2/ikev2.h"
 
@@ -84,7 +89,7 @@ void dbench_run(void)
 {
     // A header to build (mirrors GV_HDR: init SPI 0x11..0x88, IKE_SA_INIT, Initiator).
     IkeHeader hdr;
-    memset(&hdr, 0, sizeof(hdr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&hdr), .val = (uint8_t)(0), .bytes = (sizeof(hdr)));
     for (int i = 0; i < PROTOCORE_IKE_SPI_LEN; i++)
     {
         hdr.init_spi[i] = (uint8_t)((i + 1) * 0x11);

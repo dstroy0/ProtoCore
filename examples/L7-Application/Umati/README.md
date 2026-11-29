@@ -2,15 +2,17 @@
 
 **Layer:** L7-Application · **Flags:** `PROTOCORE_ENABLE_OPCUA` + `PROTOCORE_ENABLE_UMATI`
 
-Turns the board into a **umati** machine-tool server. umati ("universal machine technology interface",
-VDW / OPC Foundation, **OPC 40501-1**) is the OPC UA companion specification for machine tools: it
-standardizes how a machine reports its identity and live state so any umati / OPC UA client reads the
-**same structure across every vendor**. This example exposes that model over OPC UA on TCP/4840.
+This makes the board a **umati** machine tool server.
+
+umati ("universal machine technology interface", VDW /
+OPC Foundation, **OPC 40501-1**) is the OPC UA companion specification for machine tools. It is the
+standard for how a machine reports its identity and its live state. Thus each umati / OPC UA client reads
+the **same structure from each vendor**. This example gives that model over OPC UA on TCP/4840.
 
 ## What it exposes
 
-A `MachineTool` object under the Objects folder, with the standard umati components (faithful
-BrowseNames per OPC 40501-1):
+A `MachineTool` object under the Objects directory, with the standard umati components (with the
+BrowseNames of OPC 40501-1):
 
 ```
 MachineTool
@@ -25,16 +27,16 @@ MachineTool
   Notification     ActiveMessage, Severity
 ```
 
-You fill a `UmatiMachineTool` struct and refresh its live fields each `loop()` from your machine I/O;
-the server reads straight out of it. `protocore_umati_install(&mt)` binds the struct and registers the OPC UA
-Browse + Read resolvers - that is the whole wiring.
+You fill a `UmatiMachineTool` structure, and update its live fields on each `loop()` from your machine I/O.
+The server reads directly from it. `protocore_umati_install(&mt)` binds the structure, and registers the OPC
+UA Browse and Read resolver functions. That is all that is necessary.
 
 ## What you teach
 
-One companion-spec model, one struct. The values carry the standard umati BrowseNames, so a generic
-OPC UA client discovers and reads them the same way it would on a real CNC. It is a **read-only
-monitoring model** (the machine reports, the client observes), built on the OPC UA Binary server from
-example **OpcUa**.
+One model of the companion specification, and one structure. The values have the standard umati
+BrowseNames. Thus a usual OPC UA client finds and reads them in the same way as on a real CNC. It is a
+**read-only model for monitors** (the machine reports, the client observes). It uses the OPC UA Binary
+server of the example **OpcUa**.
 
 ## Configure and flash
 
@@ -70,8 +72,8 @@ a few times - it tracks the simulated machine. UaExpert and the umati dashboard 
 
 ## Scope
 
-A single Channel / Spindle and three linear axes are exposed (the common embedded machine). The values
-are faithfully named per OPC 40501-1; full companion-spec **TypeDefinitions** and advertising the
-MachineTool namespace in the server's `NamespaceArray` (which needs array-Variant support in the base
-OPC UA server) are a documented follow-on - a generic OPC UA client still browses the structure and
-reads every value by BrowseName today.
+The model has one Channel / Spindle and three linear axes (the common embedded machine). The names of the
+values are the names of OPC 40501-1. The model does not have the full **TypeDefinitions** of the companion
+specification. The server does not serve the MachineTool namespace in its `NamespaceArray` node, because
+that needs an array Variant in the base OPC UA server. A usual OPC UA client still reads the structure, and
+reads each value by its BrowseName.

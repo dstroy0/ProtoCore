@@ -1,15 +1,20 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the IEC 61850 GOOSE publisher codec (Generic Object Oriented Substation Event,
-// the raw-L2 multicast IEC 61850 uses for protection trips): the BER `IECGoosePdu` builder and the full
-// Ethernet-frame wrap (dst/src/0x88B8 + 8-octet GOOSE header + PDU). GOOSE is publish-only here (no parser -
-// so no fuzz-attack surface; a subscriber peer would need raw-L2 multicast HW), making this a bench-only
-// codec. Pure (no socket), links standalone. Build + run:
+// Host-side microbenchmark for the IEC 61850 GOOSE publisher codec. GOOSE is Generic Object Oriented Substation Event,
+// the raw-L2 multicast that IEC 61850 uses for protection trips. The bench covers the BER `IECGoosePdu` builder, and
+// the full Ethernet-frame wrap (dst/src/0x88B8 + 8-octet GOOSE header + PDU). GOOSE is publish-only here, with no
+// parser and thus no fuzz-attack surface. A subscriber peer would need raw-L2 multicast HW. Thus this is a bench-only
+// codec.
+//
+// Pure (no socket), links standalone. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_GOOSE=1 -DPROTOCORE_ENABLE_RAWL2=1 test/performance_benching/services/goose/host.c
 //   src/services/energy/goose/goose.c src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c
 //   -o /tmp/bg && /tmp/bg
+// ```
 
 #define PROTOCORE_ENABLE_GOOSE 1
 #define PROTOCORE_ENABLE_RAWL2 1
@@ -18,7 +23,6 @@
 #include "host_bench.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
 
 int main(void)
 {

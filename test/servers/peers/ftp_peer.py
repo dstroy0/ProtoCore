@@ -2,18 +2,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """FTP (RFC 959 + RFC 2428/3659) interop: drive the device as an FTP client against a real pyftpdlib server.
 
-Role: the *device is the client*. This peer stands up a genuine `pyftpdlib` FTP server (the reference
-implementation) in a background thread with a writable home directory, then triggers the device (via the
-rig's GET /ftp/probe?host=&port=&user=&pass= route) to log in, negotiate passive mode, and STOR a file.
-It then confirms - as the authoritative third party, by reading the server's home directory - that the
-device's upload actually landed byte-for-byte. That closes the loop: the device's command builder + reply
-parser + PASV decoder interoperate with the genuine FTP wire protocol.
+Role: the *device is the client*. This peer starts a real `pyftpdlib` FTP server (the reference implementation) in a
+background thread, with a home directory that it can write. Then it tells the device to log in, use passive mode, and
+STOR a file. The peer uses the GET /ftp/probe?host=&port=&user=&pass= route of the rig for this.
+
+As the third party, the peer then reads the home directory of the server. Thus it confirms that the upload of the device
+arrived byte for byte. That closes the loop: the command builder, reply parser and PASV decoder of the device work with
+the real FTP wire protocol.
 
   1. start pyftpdlib on 0.0.0.0 (user pc / pc123, writable home)
   2. trigger GET /ftp/probe on the device -> {greet, user, pass, type, pasv, stor, size}
   3. the uploaded file exists in the server home and its bytes match what the device sent
 
-No external server needed - the reference peer is self-contained (pip install pyftpdlib).
+The peer needs no external server, because the reference peer runs here (pip install pyftpdlib).
 """
 
 from __future__ import annotations

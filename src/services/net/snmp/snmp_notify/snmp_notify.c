@@ -9,7 +9,7 @@
 
 #include "services/net/snmp/snmp_notify/snmp_notify.h"
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the community length, bounded
-#include "server/core/worker/worker.h"           // the persistent end this module's key material is taken from
+#include "server/core/worker/worker.h"           // The persistent end that holds the key material of this module.
 
 #if PROTOCORE_ENABLE_SNMP_TRAP
 
@@ -28,7 +28,7 @@ static const uint32_t OID_SNMPTRAPOID_0[] = {1, 3, 6, 1, 6, 3, 1, 1, 4, 1, 0};
 /**
  * @brief The originator's compile-time storage: the request-id counter and the send stage.
  *
- * All of it BSS, so a notification costs no heap and no message lands on a task stack.
+ * All of it BSS. Thus a notification costs no heap and no message lands on a task stack.
  *
  * @var SnmpNotifyStorage::trap_reqid  the request-id a trap takes next (RFC 3416 sec 4.1)
  * @var SnmpNotifyStorage::tx          one built message, for the length of one send
@@ -39,10 +39,10 @@ struct SnmpNotifyStorage
     uint8_t tx[PROTOCORE_SNMP_TRAP_BUF_SIZE];
 };
 
-// A trap is unacknowledged, so its request-id only has to differ from the last one. The counter
+// A trap is unacknowledged. Thus its request-id only has to differ from the last one. The counter
 // starts at 1 and the rest of the storage starts at zero.
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SNMP_NOTIFY_OFF_CTX 0u
 static_assert(SNMP_NOTIFY_OFF_CTX + sizeof(struct SnmpNotifyStorage) <= PROTOCORE_SNMP_NOTIFY_BORROW,
@@ -56,7 +56,7 @@ static_assert(SNMP_NOTIFY_OFF_CTX + sizeof(struct SnmpNotifyStorage) <= PROTOCOR
         default: (struct SnmpNotifyStorage *)(void *)((w) + SNMP_NOTIFY_OFF_CTX))
 
 // One caller binding: SEQUENCE { name, typed value }. Reads the binding it is given and no module
-// state, so it takes that binding rather than the handle.
+// state. Thus it takes that binding and not the handle.
 static void put_varbind(BerEnc *e, const SnmpVarbind *vb)
 {
     SnmpBerV.enc = e;
@@ -181,12 +181,17 @@ typedef struct
 } SnmpNotifyOwnCtx;
 static SnmpNotifyOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(snmp_notify_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_NOTIFY_BORROW));
+LocusCarcerum(snmp_notify_span_site, MMGR_MAXIMUM_SECURITY(snmp_notify_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_snmp_notify_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_SNMP_NOTIFY_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&snmp_notify_span_site.snmp_notify_span_cells,
+                                                              PROTOCORE_SNMP_NOTIFY_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         SNMP_NOTIFY_CTX(s_own.span)->trap_reqid = 1;
     }
@@ -275,7 +280,7 @@ static void send_built(uint8_t *work)
 }
 #endif // PROTOCORE_HAS_NET_STACK
 
-// SNMPv2-Trap-PDU (RFC 3416 sec 4.2.6): unacknowledged, so the request-id comes from the module's
+// SNMPv2-Trap-PDU (RFC 3416 sec 4.2.6): unacknowledged. Thus the request-id comes from the module's
 // counter and sysUpTime.0 from the clock.
 void protocore_snmp_notify_trap_v2c(uint8_t *work)
 {
@@ -290,7 +295,7 @@ void protocore_snmp_notify_trap_v2c(uint8_t *work)
 #endif
 }
 
-// InformRequest-PDU (RFC 3416 sec 4.2.7): confirmed, so the caller owns the request-id its
+// InformRequest-PDU (RFC 3416 sec 4.2.7): confirmed. Thus the caller owns the request-id its
 // Response-PDU echoes and retransmits until that Response arrives.
 void protocore_snmp_notify_inform_v2c(uint8_t *work)
 {
@@ -304,7 +309,7 @@ void protocore_snmp_notify_inform_v2c(uint8_t *work)
 #endif
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SnmpNotifyVars SnmpNotifyV;
 

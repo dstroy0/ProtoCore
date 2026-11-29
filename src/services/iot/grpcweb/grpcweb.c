@@ -40,7 +40,7 @@ static uint32_t get_be32(const uint8_t *buf)
 }
 
 // Append a NUL-terminated string at *pos and advance it. False when it would pass cap. The length
-// is read no further than cap, and *pos is past the prefix, so a longer string fails the test.
+// is read no further than cap, and *pos is past the prefix. Thus a longer string fails the test.
 static embed_bool put_str(uint8_t *buf, size_t cap, size_t *pos, const char *s)
 {
     const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
@@ -106,7 +106,7 @@ void protocore_grpc_web_frame(const uint8_t *work)
     const size_t body_len = GrpcWebV.msg.body_len;
     GrpcWebV.ok = EMBED_FALSE;
     GrpcWebV.n = 0;
-    // Message-Length is a 4 byte field, so a longer body has no frame that can carry it.
+    // Message-Length is a 4 byte field. Thus a longer body has no frame that can carry it.
     if (!buf || (body_len && !GrpcWebV.msg.body) || body_len > 0xFFFFFFFFu)
     {
         return;
@@ -215,7 +215,7 @@ void protocore_grpc_web_trailers_status(const uint8_t *work)
     {
         return;
     }
-    // Clamped on every digit, so the accumulator stays at or below INT32_MAX and the next
+    // Clamped on every digit. Thus the accumulator stays at or below INT32_MAX and the next
     // multiply-add stays inside int64_t however long a digit run the section carries.
     int64_t v = 0;
     for (; j < len && body[j] >= '0' && body[j] <= '9'; j++)
@@ -231,7 +231,7 @@ void protocore_grpc_web_trailers_status(const uint8_t *work)
 }
 
 // Read Status-Message, the "grpc-message" field-value, out of the trailer-section in ns->in. The
-// slice runs to the end of its field-line and stays Percent-Encoded, so decoding is the caller's.
+// slice runs to the end of its field-line and stays Percent-Encoded. Thus decoding is the caller's.
 void protocore_grpc_web_trailers_message(const uint8_t *work)
 {
     (void)work;
@@ -256,7 +256,7 @@ void protocore_grpc_web_trailers_message(const uint8_t *work)
     GrpcWebV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 GrpcWebVars GrpcWebV;
 

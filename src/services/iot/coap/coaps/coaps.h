@@ -9,7 +9,7 @@
  * 12.7 registers its port, 5684. This is the transport-neutral half: it drives one @ref DtlsConn
  * through its handshake and, once the connection is established, opens each protected application
  * record, answers the CoAP message inside it through @ref Coap, and seals the response back into one
- * record. The socket and the per-peer routing sit above it in coaps_server.h, so nothing here binds a
+ * record. The socket and the per-peer routing sit above it in coaps_server.h. Thus nothing here binds a
  * port and the whole path is host-testable against an in-test DTLS client.
  *
  * The record layer is RFC 9147 (DTLS 1.3). Its sec 4 Figure 3 gives the DTLSCiphertext unified
@@ -51,7 +51,7 @@ typedef struct
  * same handle.
  *
  * No storage member: the connection is the caller's @ref DtlsConn and the plaintext scratch lives for
- * one call, so the bridge holds nothing between calls.
+ * one call. Thus the bridge holds nothing between calls.
  *
  * @var CoapsVars::conn
  *                           the DTLS connection every call acts on
@@ -80,14 +80,14 @@ typedef struct
     void (*const process)(uint8_t *work);
 } CoapsNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in CoapsV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in CoapsV, or a region of the borrow at a fixed offset.
 void protocore_coaps_process(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Coaps.process(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Coaps.process(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const CoapsNs Coaps __attribute__((unused)) = {
     .process = protocore_coaps_process,
 };

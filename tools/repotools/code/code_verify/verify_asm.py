@@ -14,7 +14,7 @@ source says. Four failures pass a clean build and are invisible until somebody p
 
   - an intrinsics header that silently fell back to a scalar loop on a target it does not support
   - an intrinsic the compiler emulated in software instead of issuing as one instruction
-  - an architecture flag accepted and then ignored, so the wide instructions were never selected
+  - an architecture flag accepted and then ignored. Thus the wide instructions were never selected
   - a hand written kernel the optimizer replaced with a call to libc
 
 All four are correct. All four are slow. Tests pass, because a fallback computes the same answer.
@@ -34,7 +34,7 @@ So a case carries a `grade`, and the three grades are never interchanged:
   emits    disassembled, and the instructions it was written to use confirmed present
 
 This tool issues `emits` and nothing stronger. A target with no hardware anywhere can reach `emits`
-and stops there, and the convention is that such a build carries its grade in its own name, so a
+and stops there, and the convention is that such a build carries its grade in its own name. Thus a
 table of results cannot show an unrun arm beside a run one with the difference invisible.
 
 A FAILURE CAN BE IN THE EXPECTATION
@@ -132,7 +132,7 @@ def disassemble(case, where, work, report):
         return "SKIP"
 
     # --disassemble=SYMBOL narrows to one function where the toolchain supports it. An older
-    # objdump rejects the form, and the whole object is read instead rather than the case failing
+    # objdump rejects the form, and the whole object is read instead and not the case failing
     # over a flag: a wider disassembly can only make `forbid` stricter, never looser.
     wanted = ["-d"]
     if case.get("symbol"):
@@ -172,7 +172,7 @@ def main():
         raise SystemExit(findings.EXIT_READ_NOTHING)
 
     # Named by the repository and never assumed. Two repositories here call their throwaway
-    # directory build-cov and build-werror, so a tool with `build` written into it would drop
+    # directory build-cov and build-werror. Thus a tool with `build` written into it would drop
     # object files into a tracked tree in both.
     work = os.path.join(cfg.scratch_root(), "verify_asm")
     os.makedirs(work, exist_ok=True)

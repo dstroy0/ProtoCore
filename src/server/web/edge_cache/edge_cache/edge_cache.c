@@ -162,8 +162,8 @@ static embed_bool header_line_value(const char *p, const char *lend, const char 
     return EMBED_TRUE;
 }
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -222,7 +222,7 @@ void protocore_edge_cache_header_value(const uint8_t *work)
         }
         const char *lend = le; // exclusive; drop a trailing CR
         // `lend > p` has no false arm to reach: a line starting with CR or LF is the blank line that
-        // ends the header block and already broke out above, so p is always on a content byte and
+        // ends the header block and already broke out above. Thus p is always on a content byte and
         // the line is at least one byte long. The guard stays to keep lend[-1] in bounds.
         if (lend > p && lend[-1] == '\r')
         {
@@ -522,7 +522,7 @@ void protocore_edge_cache_key_digest(const uint8_t *work)
 
 // Parse one Vary field-name token at *pp (advancing past it) and, when non-empty, emit its
 // "name\x1e value" record to out, closed by \x1f when the request carried the field and by \x1d when
-// it did not, so distinct names cannot alias and a present-but-empty value does not serialize like an
+// it did not. Thus distinct names cannot alias and a present-but-empty value does not serialize like an
 // absent one. Returns false on "Vary: *" (uncacheable) or on overflow.
 static embed_bool vary_emit_one(const char **pp, EdgeHdrLookup lookup, void *ctx, char *out, size_t *pos,
                                 size_t out_cap)
@@ -925,7 +925,7 @@ void protocore_edge_cache_store_sweep(const uint8_t *work)
             continue;
         }
         // Each test is captured before the next runs: both report through the one namespace, and
-        // the short-circuit is kept by testing the captured values rather than the calls.
+        // the short-circuit is kept by testing the captured values and not the calls.
         EdgeCacheV.entry_has_validator_args.e = e;
         protocore_edge_cache_entry_has_validator(work);
         const embed_bool has_validator = EdgeCacheV.ok;

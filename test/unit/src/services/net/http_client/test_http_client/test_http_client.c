@@ -15,10 +15,12 @@
 // test_body_framing_follows_the_rfc9112_precedence is the load-bearing case: it drives all four of
 // those items over the same field section. Getting the precedence wrong is the request-smuggling /
 // response-splitting failure sec 6.3 item 3 exists to name. So it is the one rule here whose
-// violation is a security bug rather than a formatting one.
+// violation is a security bug and not a formatting one.
 
 #include "services/net/http_client/http_client.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -40,10 +42,10 @@ static uint8_t *http_client_work(void)
 
 void setUp(void)
 {
-    memset(g_host, 0, sizeof(g_host));
-    memset(g_path, 0, sizeof(g_path));
-    memset(g_req, 0, sizeof(g_req));
-    memset(g_msg, 0, sizeof(g_msg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_host), .val = (uint8_t)(0), .bytes = (sizeof(g_host)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_path), .val = (uint8_t)(0), .bytes = (sizeof(g_path)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_req), .val = (uint8_t)(0), .bytes = (sizeof(g_req)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_msg), .val = (uint8_t)(0), .bytes = (sizeof(g_msg)));
     HttpClientV.target.host = g_host;
     HttpClientV.target.host_cap = sizeof(g_host);
     HttpClientV.target.path = g_path;
@@ -65,9 +67,9 @@ static embed_bool split(const char *url)
 // decoding rewrites it in place.
 static void parse(const char *text)
 {
-    size_t n = strlen(text);
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(n <= sizeof(g_msg));
-    memcpy(g_msg, text, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_msg), .src = (text), .bytes = (n));
     HttpClientV.message.buf = g_msg;
     HttpClientV.message.len = n;
     HttpClient.parse_response(http_client_work());
@@ -75,7 +77,7 @@ static void parse(const char *text)
 
 static void assert_body(const char *want)
 {
-    TEST_ASSERT_EQUAL_size_t(strlen(want), HttpClientV.body_len);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), HttpClientV.body_len);
     TEST_ASSERT_EQUAL_MEMORY(want, g_msg + HttpClientV.body_off, HttpClientV.body_len);
 }
 
@@ -114,7 +116,7 @@ void test_target_uri_split(void)
     TEST_ASSERT_EQUAL_UINT16(65535u, HttpClientV.target.port);
 }
 
-// A URI the user agent cannot dial is refused rather than half-parsed.
+// A URI the user agent cannot dial is refused and not half-parsed.
 void test_target_uri_refusals(void)
 {
     static const char *const BAD[] = {
@@ -173,7 +175,7 @@ void test_get_request_message(void)
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT) - 1, HttpClientV.n);
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_req, HttpClientV.n);
     // a request with no content declares no Content-Length
-    TEST_ASSERT_NULL(strstr(g_req, "Content-Length"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Content-Length"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 9110 sec 7.2 with sec 4.2.1 / 4.2.2: the authority's port is in Host only when it is not the
@@ -188,20 +190,20 @@ void test_host_field_carries_only_a_non_default_port(void)
 
     TEST_ASSERT_TRUE(split("http://example.com:80/x"));
     HttpClient.build_request(http_client_work());
-    TEST_ASSERT_NOT_NULL(strstr(g_req, "Host: example.com\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Host: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_TRUE(split("https://example.com:443/x"));
     HttpClient.build_request(http_client_work());
-    TEST_ASSERT_NOT_NULL(strstr(g_req, "Host: example.com\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Host: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_TRUE(split("http://example.com:8080/x"));
     HttpClient.build_request(http_client_work());
-    TEST_ASSERT_NOT_NULL(strstr(g_req, "Host: example.com:8080\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Host: example.com:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
-    // 443 is not the default for http, so it is carried
+    // 443 is not the default for http. Thus it is carried
     TEST_ASSERT_TRUE(split("http://example.com:443/x"));
     HttpClient.build_request(http_client_work());
-    TEST_ASSERT_NOT_NULL(strstr(g_req, "Host: example.com:443\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Host: example.com:443\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 9110 sec 8.3 Content-Type and sec 8.6 Content-Length accompany the enclosed content, and the
@@ -244,8 +246,8 @@ void test_post_defaults_the_content_type(void)
     HttpClient.build_request(http_client_work());
 
     TEST_ASSERT_TRUE(HttpClientV.n > 0);
-    TEST_ASSERT_NOT_NULL(strstr(g_req, "Content-Type: application/octet-stream\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(g_req, "Content-Length: 3\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Content-Type: application/octet-stream\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Content-Length: 3\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_MEMORY(BODY, g_req + HttpClientV.n - sizeof(BODY), sizeof(BODY));
 }
 
@@ -350,25 +352,25 @@ void test_body_framing_follows_the_rfc9112_precedence(void)
     TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
     assert_body("hello");
 
-    // item 4: chunked as the final coding. "4" and "5" are hex chunk-sizes (sec 7.1), so the
+    // item 4: chunked as the final coding. "4" and "5" are hex chunk-sizes (sec 7.1). Thus the
     // decoded content is 4 + 5 = 9 octets and the last-chunk ends it.
     parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n");
     TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
     assert_body("Wikipedia");
 
-    // item 3: with both fields present the Transfer-Encoding wins, so the bogus Content-Length is
+    // item 3: with both fields present the Transfer-Encoding wins. Thus the bogus Content-Length is
     // never used to frame the body
     parse("HTTP/1.1 200 OK\r\nContent-Length: 100\r\nTransfer-Encoding: chunked\r\n\r\n"
           "4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n");
     assert_body("Wikipedia");
 
-    // item 8: neither field, so the body is what arrived before the close
+    // item 8: neither field. Thus the body is what arrived before the close
     parse("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nclose delimited");
     assert_body("close delimited");
 }
 
-// sec 6.3 item 4 again: chunked that is NOT the final coding does not frame the body, so the
-// message falls through to the close-delimited rule rather than being decoded as chunks.
+// sec 6.3 item 4 again: chunked that is NOT the final coding does not frame the body. Thus the
+// message falls through to the close-delimited rule and not being decoded as chunks.
 void test_chunked_must_be_the_final_coding(void)
 {
     parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, gzip\r\n\r\nrawbytes");
@@ -418,6 +420,6 @@ void test_body_offset_is_past_the_field_section(void)
 {
     static const char MSG[] = "HTTP/1.1 200 OK\r\nServer: x\r\nContent-Length: 3\r\n\r\nabc";
     parse(MSG);
-    TEST_ASSERT_EQUAL_size_t(strlen(MSG) - 3, HttpClientV.body_off);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX) - 3, HttpClientV.body_off);
     assert_body("abc");
 }

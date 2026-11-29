@@ -7,13 +7,18 @@
 // host-testable half of the service - no sockets, no heap, no TLS - so every call here exercises the
 // exact production code path, just like the modbus worked example. Deliberately out of scope: the
 // ESP32-only transport half (pc_mqtt_connect / publish / subscribe / loop), which drives a real
-// lwIP/mbedTLS broker session. This rig has no network peer, so the QoS state machine and socket I/O
+// lwIP/mbedTLS broker session. This rig has no network peer. Thus the QoS state machine and socket I/O
 // are never invoked - only the deterministic CPU-side codec is benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/mqtt -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/iot/mqtt/mqtt/mqtt.h"
 
@@ -31,7 +36,7 @@ void dbench_run(void)
     static uint8_t scratch[256];
     // A full CONNECT (credentials + Last-Will), mirroring test_connect_full in test/test_mqtt.
     MqttConnectOpts opts;
-    memset(&opts, 0, sizeof(opts));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&opts), .val = (uint8_t)(0), .bytes = (sizeof(opts)));
     opts.client_id = "esp32-sensor-01";
     opts.user = "device";
     opts.pass = "s3cr3t";

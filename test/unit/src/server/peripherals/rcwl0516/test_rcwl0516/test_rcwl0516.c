@@ -4,7 +4,7 @@
 // Host tests for the one-GPIO presence facade (server/peripherals/rcwl0516/rcwl0516.h).
 //
 // The RCWL-0516 carries no protocol: one OUT pin that latches HIGH on a Doppler return. There is no
-// standard to quote and no published vector to reproduce, so every expectation here is a PROPERTY
+// standard to quote and no published vector to reproduce. Thus every expectation here is a PROPERTY
 // of the state machine the header specifies - fail-safe start, a level believed only after it
 // outlasts the debounce, presence extended by exactly the hold past the last believed-HIGH sample,
 // one event per edge, and unsigned time arithmetic that survives a millis() rollover.
@@ -35,7 +35,7 @@ static embed_bool feed(embed_bool level, uint32_t now)
     return rcwl0516_ok;
 }
 
-// A core that has sampled nothing reports absent, and treats the pin as idle rather than assuming
+// A core that has sampled nothing reports absent, and treats the pin as idle and not assuming
 // whatever it happens to be reading.
 void test_fresh_core_is_absent(void)
 {
@@ -64,7 +64,7 @@ void test_a_level_is_believed_only_after_the_debounce(void)
 }
 
 // Comparator chatter around the detection threshold never holds one level long enough to be
-// believed, so it produces no presence at all rather than a burst of events.
+// believed. Thus it produces no presence at all and not a burst of events.
 void test_chatter_below_the_debounce_is_swallowed(void)
 {
     Rcwl0516.presence_init(protocore_rcwl0516_span(), &g_core, DEBOUNCE, HOLD, 0);
@@ -79,7 +79,7 @@ void test_chatter_below_the_debounce_is_swallowed(void)
     TEST_ASSERT_FALSE(rcwl0516_ok);
 }
 
-// The module drops OUT between retriggers. Presence must not follow it down, so a gap shorter than
+// The module drops OUT between retriggers. Presence must not follow it down. Thus a gap shorter than
 // the hold stays one continuous occupied span.
 void test_hold_bridges_the_retrigger_gap(void)
 {
@@ -103,7 +103,7 @@ void test_hold_bridges_the_retrigger_gap(void)
 
 // The hold is measured from the last believed-HIGH sample. Feeding LOW from t = 100, the level is
 // believed LOW at t = 150 (one debounce later) but t = 100 was the last sample at which the
-// believed level was still HIGH, so presence must survive to t = 2099 and be gone at t = 2100.
+// believed level was still HIGH. Thus presence must survive to t = 2099 and be gone at t = 2100.
 void test_presence_clears_exactly_one_hold_after_the_last_high(void)
 {
     Rcwl0516.presence_init(protocore_rcwl0516_span(), &g_core, DEBOUNCE, HOLD, 0);
@@ -127,7 +127,7 @@ void test_presence_clears_exactly_one_hold_after_the_last_high(void)
     TEST_ASSERT_TRUE(rcwl0516_ok);
 }
 
-// One event per transition, consumed once: a caller publishes an edge rather than re-publishing a
+// One event per transition, consumed once: a caller publishes an edge and not re-publishing a
 // level every poll.
 void test_event_is_taken_once_per_edge(void)
 {
@@ -148,7 +148,7 @@ void test_event_is_taken_once_per_edge(void)
     rcwl0516_ok = Rcwl0516.presence_take_event(protocore_rcwl0516_span(), &g_core);
     TEST_ASSERT_FALSE(rcwl0516_ok);
 
-    // the falling edge does, once: t = 400 is the last believed-HIGH sample, so presence ends a
+    // the falling edge does, once: t = 400 is the last believed-HIGH sample. Thus presence ends a
     // hold later at t = 2400.
     TEST_ASSERT_TRUE(feed(EMBED_FALSE, 400));
     TEST_ASSERT_TRUE(feed(EMBED_FALSE, 450));
@@ -186,7 +186,7 @@ void test_zero_hold_still_debounces(void)
     TEST_ASSERT_FALSE(feed(EMBED_FALSE, 150));
 }
 
-// Every elapsed-time test is an unsigned difference, so a millis() rollover between two samples
+// Every elapsed-time test is an unsigned difference. Thus a millis() rollover between two samples
 // still yields the true interval. Started 16 ms before the wrap, the debounce completes 34 ms after
 // it and the hold expires 2000 ms after the last believed-HIGH sample, both across the seam.
 void test_timing_survives_the_millis_rollover(void)

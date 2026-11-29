@@ -141,7 +141,7 @@
 #endif
 
 // Dialing out: the TCP client that http_client, mqtt, ws_client, relay, smtp, smb, dnc, the FTP
-// session and the reverse-SSH client all connect through. Stated rather than derived. It was
+// session and the reverse-SSH client all connect through. Stated and not derived. It was
 // PROTOCORE_NEED_CLIENT, an OR over those nine features maintained by hand in buffer_sizing.h, and
 // gen_modules.py reads a module's gate off its own source and matches PROTOCORE_ENABLE_\w+ only -
 // so client.c had no gate as far as CMake was concerned and was compiled into EVERY target. Its
@@ -897,10 +897,6 @@
 #define PROTOCORE_ENABLE_HTTP_CLIENT 0
 #endif
 
-#ifndef PROTOCORE_ENABLE_IDEMIP
-#define PROTOCORE_ENABLE_IDEMIP 0
-#endif
-
 #ifndef PROTOCORE_ENABLE_SMTP
 #define PROTOCORE_ENABLE_SMTP 0
 #endif
@@ -1005,7 +1001,7 @@
 #define PROTOCORE_ENABLE_SSH_ZLIB 0
 #endif
 
-// Ungated before the wrap, so they stand where they stood.
+// Ungated before the wrap. Thus they stand where they stood.
 #ifndef PROTOCORE_ENABLE_SHA1
 #define PROTOCORE_ENABLE_SHA1 1
 #endif
@@ -1034,26 +1030,26 @@
 #define PROTOCORE_ENABLE_GHASH 1
 #endif
 // The constant-time compare. Every tag check in the library ends at it and memoria_operor/memoria_operor.h and
-// cellularum_laboro/cellularum_laboro.h both reach for it, so a build that turns this off has no AEAD open and no
+// cellularum_laboro/cellularum_laboro.h both reach for it. Thus a build that turns this off has no AEAD open and no
 // authenticated anything: it is stated for the shape every other primitive has, not as a knob.
 #ifndef PROTOCORE_ENABLE_CT_EQ
 #define PROTOCORE_ENABLE_CT_EQ 1
 #endif
 // The raw byte mover, under every span copy and every unaligned fill in the tree. Stated for the
-// shape every other module has rather than as a knob: mmgr is the substrate a borrow is carved out
-// of, so a build that turns this off has no memory manager and links nothing.
+// shape every other module has and not as a knob: mmgr is the substrate a borrow is carved out
+// of. Thus a build that turns this off has no memory manager and links nothing.
 #ifndef PROTOCORE_ENABLE_RAWMEMCPY
 #define PROTOCORE_ENABLE_RAWMEMCPY 1
 #endif
 // The request parser. Every HTTP path in the library feeds it, and 53 envs build it with no flag in
-// common, so a build that turns this off serves nothing over HTTP: stated for the shape every other
+// common. Thus a build that turns this off serves nothing over HTTP: stated for the shape every other
 // module has, not as a knob.
 #ifndef PROTOCORE_ENABLE_HTTP_PARSER
 #define PROTOCORE_ENABLE_HTTP_PARSER 1
 #endif
 // The RSA host key: DER parsing, the ssh-rsa blob encoding, and signing through Rsa. Named for SSH
-// but reached by IKEv2 and OIDC too, and 17 envs build it with no flag in common, so it is stated
-// for the shape every other module has rather than gated on any one caller.
+// but reached by IKEv2 and OIDC too, and 17 envs build it with no flag in common. Thus it is stated
+// for the shape every other module has and not gated on any one caller.
 #ifndef PROTOCORE_ENABLE_SSH_RSA
 #define PROTOCORE_ENABLE_SSH_RSA 1
 #endif

@@ -4,18 +4,18 @@
 // Host tests for Streamlined NTRU Prime sntrup761 (crypto/pqc/sntrup761.h), the KEM behind
 // sntrup761x25519-sha512@openssh.com.
 //
-// PROVENANCE: sntrup761 is not standardized by any body, so there is no published test vector to
+// PROVENANCE: sntrup761 is not standardized by any body. Thus there is no published test vector to
 // anchor on. The one conformance value here, sntrup761_kat.h, is an INTEROP vector captured from
 // OpenSSH's embedded sntrup761 reference - the implementation OpenSSH's PROTOCOL.sntrup761x25519
 // defines the wire against - and it pins Decaps: dec(SK, CT) must return exactly the secret that
 // peer derived. Everything else in this file is a PROPERTY that must hold whatever the
-// implementation, stated as such rather than as a standard's number: the KEM round trip, implicit
+// implementation, stated as such and not as a standard's number: the KEM round trip, implicit
 // rejection on a tampered ciphertext, the public key embedded in the secret key at the offset the
 // header names, and the KeyGen retry when g is not invertible.
 
 #include "crypto/pqc/sntrup761/sntrup761.h"
 #include "crypto/rng/rng.h" // this suite defines ::Rng itself; see the seam below
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -40,7 +40,7 @@ static void sn_dec(uint8_t *w, const uint8_t *sk, const uint8_t *ct, uint8_t *ss
     Sntrup761.dec(w, sk, ct, ss);
 }
 
-// The CSPRNG seam sntrup761.c draws through is ::Rng, so this suite defines that one symbol itself
+// The CSPRNG seam sntrup761.c draws through is ::Rng. Thus this suite defines that one symbol itself
 // and does not link crypto/rng/rng.c. A deterministic source makes every draw here reproducible;
 // sntrup761 interop does not depend on how r and the keys are drawn, only that they are valid.
 static uint32_t s_rng = 0xA5A5F00Du;
@@ -91,7 +91,7 @@ void protocore_rng_reseed(uint8_t *work)
 }
 
 // A test substitutes a module by defining its ENTRY SYMBOLS and its Vars: the header owns the
-// table as static const, so the seam is the symbol rather than a redefinition of the table.
+// table as static const. Thus the seam is the symbol and not a redefinition of the table.
 RngVars RngV;
 
 void setUp(void)
@@ -112,7 +112,7 @@ void test_openssh_interop_decaps_vector(void)
 
 // The sizes the header states are the encodings sntrup761 (p=761, q=4591, w=286) fixes, and the KAT
 // arrays are exactly those widths - so a build that changed a parameter would fail to compile this
-// rather than silently exchange a different KEM.
+// and not silently exchange a different KEM.
 void test_encoding_sizes_match_the_vector(void)
 {
     TEST_ASSERT_EQUAL_UINT((unsigned)PROTOCORE_SNTRUP761_SK_BYTES, (unsigned)sizeof(KAT_SK));
@@ -146,8 +146,8 @@ void test_encaps_is_randomized(void)
     sn_keypair(g_work, pk, sk);
     sn_enc(g_work, pk, c1, s1);
     sn_enc(g_work, pk, c2, s2);
-    TEST_ASSERT_TRUE(memcmp(c1, c2, sizeof(c1)) != 0);
-    TEST_ASSERT_TRUE(memcmp(s1, s2, sizeof(s1)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (c1), .other = (c2), .bytes = (sizeof(c1)))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (s1), .other = (s2), .bytes = (sizeof(s1)))) != 0);
 }
 
 // The header states the public key is embedded in sk at PROTOCORE_SNTRUP761_SK_PK_OFFSET so the
@@ -184,21 +184,21 @@ void test_tampered_ciphertext_implicitly_rejects(void)
     ct[0] ^= 0xFF; // the Rounded-encoded polynomial
     sn_dec(g_work, sk, ct, r1);
     sn_dec(g_work, sk, ct, r2);
-    TEST_ASSERT_TRUE(memcmp(good, r1, sizeof(good)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (good), .other = (r1), .bytes = (sizeof(good)))) != 0);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(r1, r2, sizeof(r1)); // deterministic, not random
     ct[0] ^= 0xFF;
 
     ct[PROTOCORE_SNTRUP761_CT_BYTES - 1] ^= 0x01; // the trailing Confirm hash
     sn_dec(g_work, sk, ct, r2);
-    TEST_ASSERT_TRUE(memcmp(good, r2, sizeof(good)) != 0);
-    TEST_ASSERT_TRUE(memcmp(r1, r2, sizeof(r1)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (good), .other = (r2), .bytes = (sizeof(good)))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (r1), .other = (r2), .bytes = (sizeof(r1)))) != 0);
     ct[PROTOCORE_SNTRUP761_CT_BYTES - 1] ^= 0x01;
 
     sn_dec(g_work, sk, ct, r1); // restored: the real secret comes back
     TEST_ASSERT_EQUAL_HEX8_ARRAY(good, r1, sizeof(good));
 }
 
-// KeyGen redraws g while it is not invertible mod 3. The all-zero polynomial never is, so forcing
+// KeyGen redraws g while it is not invertible mod 3. The all-zero polynomial never is. Thus forcing
 // the first p=761 draws to zero takes that retry arm deterministically; KeyGen then draws from the
 // normal stream and the keypair it produces still round-trips.
 void test_keygen_retries_a_noninvertible_g(void)

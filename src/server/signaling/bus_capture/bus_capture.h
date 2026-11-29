@@ -7,7 +7,7 @@
  *
  * The wired counterpart to the Wi-Fi promiscuous tap: put the CAN controller in
  * **listen-only** mode - it receives and decodes every frame on the bus but never ACKs or
- * transmits, so it is invisible to the other nodes - and hand each frame to a sink. Wire the sink
+ * transmits. Thus it is invisible to the other nodes - and hand each frame to a sink. Wire the sink
  * into the forwarding plane (network_drivers/network/forward) to bridge captured CAN frames to another interface
  * (e.g. stream them to a wired collector over Ethernet), exactly like the Wi-Fi capture path.
  *
@@ -31,9 +31,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_BUS_CAPTURE_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_BUS_CAPTURE_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its
+// arena. A caller takes them once, and passes the pointer to every call. This module alone sets their layout,
+// and this file never names it.
 
 #define PROTOCORE_SOCKETCAN_FRAME_LEN 16
 
@@ -74,7 +74,7 @@ typedef struct
  *   BusCapture.can_to_socketcan_args.out = ...;
  *   BusCapture.can_to_socketcan_args.cap = ...;
  *   BusCapture.can_to_socketcan(work);
- *   // BusCapture.n is what the call reports
+ *   // Result: BusCapture.n
  * @endcode
  *
  * @var BusCaptureVars::can_to_socketcan_args
@@ -94,8 +94,9 @@ typedef struct
  * @var BusCaptureNs::end
  *                         stop capture and release the controller
  *
- * @c work is PROTOCORE_BUS_CAPTURE_BORROW bytes the CALLER took, at an address it knows. It is not held past the call,
- * so nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_BUS_CAPTURE_BORROW bytes the CALLER took, at an address it knows. The module does not keep it
+ * after the call. Thus nothing here points into it. This module decides how to divide those bytes, and this header does
+ * not name the division.
  */
 typedef struct
 {
@@ -117,17 +118,17 @@ typedef struct
     void (*const end)(uint8_t *work);
 } BusCaptureNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in BusCaptureV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in BusCaptureV, or a region of the borrow at a fixed offset.
 void protocore_bus_capture_can_to_socketcan(const uint8_t *work);
 void protocore_bus_capture_begin(uint8_t *work);
 void protocore_bus_capture_poll(uint8_t *work);
 void protocore_bus_capture_end(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `BusCapture.can_to_socketcan(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `BusCapture.can_to_socketcan(work)` resolves to a
+// named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const BusCaptureNs BusCapture __attribute__((unused)) = {
     .can_to_socketcan = protocore_bus_capture_can_to_socketcan,
     .begin = protocore_bus_capture_begin,
@@ -138,9 +139,9 @@ static const BusCaptureNs BusCapture __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_BUS_CAPTURE_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

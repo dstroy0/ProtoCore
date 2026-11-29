@@ -6,7 +6,7 @@
  * @brief 4 MB PSRAM profile - between the 2 MB and 8 MB steps.
  *
  * Included before the chip profile (wins for memory-bound sizes). Same PSRAM-resident caveat as
- * 8mbpsram.h. `#ifndef`-guarded, so your -D overrides still win.
+ * 8mbpsram.h. `#ifndef`-guarded. Thus your -D overrides still win.
  */
 
 #ifndef PROTOCORE_4MBPSRAM_H

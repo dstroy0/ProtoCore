@@ -1,35 +1,33 @@
 # EthernetDnc - drip-feed a G-code program to a CNC controller over TCP
 
-This sketch streams a machine-tool program to a CNC controller the classic "DNC"
-way - one block (line) at a time, with XON/XOFF flow control - but over an
-Ethernet TCP connection instead of an RS-232 cable. Many controllers expose a
-raw TCP "program port" that accepts exactly this stream.
+This sketch streams a machine tool program to a CNC controller in the classic "DNC" way. It sends one
+block (line) at a time, with XON/XOFF flow control. But it does this over an Ethernet TCP connection, and not over an
+RS-232 cable. Many controllers have a raw TCP "program port" that accepts exactly this stream.
 
-You do not need a CNC machine to try it: Part 1 shows how to capture the
-drip-feed with a one-line listener on any PC or Raspberry Pi and confirm the
-program arrived intact.
+You do not need a CNC machine to try it. Part 1 shows how to capture the stream with a listener of one
+line, on each PC or Raspberry Pi. Then you confirm that the complete program arrived.
 
 ## What is going on here? (the big picture)
 
-**DNC** (Distributed Numerical Control) is how a program too big for a
-controller's memory is fed to it live: the sender transmits a block, the
-controller executes/buffers it, and when its small input buffer fills it sends
-**XOFF** (`Ctrl-S`, byte `0x13`) to say "pause"; when there is room again it
-sends **XON** (`Ctrl-Q`, byte `0x11`) to say "resume". The program is wrapped
-with a `%` "rewind stop" marker at the start and end.
+**DNC** (Distributed Numerical Control) is the way to send a program that is too large for the memory of
+a controller, while it runs. The sender sends a block, and the controller runs it or holds it in its buffer.
 
-`dnc_stream()` does all of that for you: it sends the leader, the `%` start
-marker, each line of your program as a block, the `%` end marker, and the
-trailer - pausing whenever the controller sends XOFF and resuming on XON. It is
-**transport-agnostic**: it moves bytes only through a send/recv seam, so the same
-engine works over TCP (this example) or a UART (classic RS-232). This sketch
-supplies the glue - `cl_send` / `cl_recv` over `protocore_client`, the library's shared
-outbound TCP transport.
+When its small input buffer is full, it sends **XOFF** (`Ctrl-S`, byte `0x13`) to say "pause". When there
+is space again, it sends **XON** (`Ctrl-Q`, byte `0x11`) to say "continue". A `%` "rewind stop" mark is at
+the start and at the end of the program.
 
-Two "tape codes" are supported, matching what the controller expects:
+`dnc_stream()` does all of that for you. It sends the leader, the `%` start mark, each line of your program
+as a block, the `%` end mark, and the trailer. It stops when the controller sends XOFF, and continues on
+XON.
+
+It **works with each transport**. It moves bytes only through a send and receive interface. Thus the same
+engine works over TCP (this example) or a UART (classic RS-232). This sketch gives the connection code:
+`cl_send` / `cl_recv` over `protocore_client`, the shared outbound TCP transport of the library.
+
+The engine supports two "tape codes", to match what the controller expects:
 
 - `DNC_CODE_ISO` - ISO 7-bit / ASCII (the common modern default).
-- `DNC_CODE_EIA` - the older EIA RS-244 punched-tape code (uppercase only).
+- `DNC_CODE_EIA` - the older EIA RS-244 paper tape code (only capital letters).
 
 ## What you will need
 
@@ -47,13 +45,13 @@ the board sends:
 nc -l 5000 > received.nc
 ```
 
-(On some systems the flag is `nc -l -p 5000`.) Note that machine's IP address
-with `hostname -I` (Linux) or `ipconfig` (Windows). Leave the listener running;
-it will exit when the board closes the connection, leaving `received.nc`.
+(On some systems the flag is `nc -l -p 5000`.) Write down the IP address of that
+machine, from `hostname -I` (Linux) or `ipconfig` (Windows). Let the listener run. It stops when the board
+closes the connection, and `received.nc` stays.
 
 ## Part 2 - Tell the ESP32 where to send
 
-Open `EthernetDnc.ino` and edit the lines marked **CHANGE ME**:
+Open `EthernetDnc.ino`, and change the lines marked **CHANGE ME**:
 
 | Line       | Set it to                                                 |
 | ---------- | --------------------------------------------------------- |
@@ -63,8 +61,8 @@ Open `EthernetDnc.ino` and edit the lines marked **CHANGE ME**:
 | `CNC_PORT` | the raw program port (`5000` to match the listener above) |
 
 If your controller uses the EIA tape code, change `cfg.code` to `DNC_CODE_EIA`.
-`cfg.crlf` sends CR before each LF (common); `cfg.leader_len` is the blank
-runout length.
+`cfg.crlf` sends CR before each LF (common); `cfg.leader_len` is the length of
+the blank leader and trailer.
 
 ## Part 3 - Flash it and watch
 
@@ -89,18 +87,18 @@ N40 M30
 %
 ```
 
-(The leading/trailing blank runout bytes are invisible NULs.)
+The blank bytes at the start and at the end are NUL bytes, which you cannot see.
 
-> **Verified on hardware.** On an ESP32-S3 over a W5500 wired Ethernet link, the
-> drip to a TCP capture sink was **byte-exact** against an independently computed
-> reference (16-NUL leader, `%`CRLF, each block with CR before LF, `%`CRLF,
-> 16-NUL trailer), and the flow control holds: with the sink asserting XOFF,
-> **zero** program bytes were sent during a 3 s hold, and the full identical
-> program arrived the moment XON was sent.
+**Verified on hardware**, on an ESP32-S3 over a W5500 wired Ethernet link. The stream to a TCP capture
+sink is **the same, byte for byte,** as a reference from a separate calculation. The reference is a 16-NUL
+leader, `%`CRLF, each block with CR before LF, `%`CRLF and a 16-NUL trailer.
+
+The flow control holds. While the sink holds XOFF for 3 s, the board sends **no** program bytes. When the
+sink sends XON, the full program arrives immediately, with no change.
 
 ## Troubleshooting
 
-The sketch prints `DncStreamResult` codes.
+The sketch writes `DncStreamResult` codes.
 
 | Code | Name                    | Likely cause                                                                                                                                     |
 | ---- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -108,8 +106,8 @@ The sketch prints `DncStreamResult` codes.
 | `-2` | `DNC_STREAM_ERR_IO`     | the connection dropped, or the controller held XOFF too long                                                                                     |
 | `-3` | `DNC_STREAM_ERR_ENCODE` | a character can't be sent in the chosen tape code (e.g. a lowercase letter in `DNC_CODE_EIA`), or a line is longer than `PROTOCORE_DNC_LINE_MAX` |
 
-"connect failed" (before any result code) means the TCP connection never opened -
-the host/port is wrong or the listener/controller is not accepting connections.
+"connect failed" (before a result code) means that the TCP connection never opened. The host or port is
+wrong, or the listener or controller does not accept connections.
 
 ## Going further
 
@@ -122,7 +120,7 @@ the host/port is wrong or the listener/controller is not accepting connections.
 
 ## Build and run (PlatformIO)
 
-DNC lives inside the library, so the flag must reach the whole build:
+DNC lives inside the library. Thus the flag must reach the whole build:
 
 ```bash
 pio ci examples/L7-Application/EthernetDnc \
@@ -137,13 +135,14 @@ pio ci examples/L7-Application/EthernetDnc \
 
 ## How it works under the hood (for the curious)
 
-`dnc_stream` never touches a socket directly - it calls the two function pointers
-you pass. `cl_send` writes every byte with `Tcp.client->send`. `cl_recv` does a
-**non-blocking** read of the reverse channel: it returns any XON/XOFF bytes
-immediately, returns `0` (after a 1 ms nap) when nothing is waiting so the
-engine's XOFF pause loop does not busy-spin, and returns `-1` if the controller
-closed the link. The engine feeds whatever `cl_recv` returns into its flow-control
-state (`DncFlow`), so a byte-perfect `0x13` in the middle of your G-code is never
-mistaken for XOFF - flow control is only read from the reverse channel, never
-from the program you are sending. Point the same engine at a UART's read/write
-and you have classic RS-232 DNC with no other changes.
+`dnc_stream` never touches a socket directly. It calls the two functions that you give. `cl_send` writes
+each byte with `Tcp.client->send`.
+
+`cl_recv` reads the reverse channel, and does not block. It returns each XON/XOFF byte immediately. When no
+byte waits, it returns `0` after a 1 ms delay. Thus the XOFF pause loop of the engine does not use the CPU
+all the time. It returns `-1` if the controller closed the link.
+
+The engine puts each value that `cl_recv` returns into its flow control state (`DncFlow`). Thus a `0x13`
+byte in the middle of your G-code is never read as XOFF. The engine reads flow control only from the
+reverse channel, and never from the program that you send. Point the same engine at the read and write of
+a UART, and you have classic RS-232 DNC with no other changes.

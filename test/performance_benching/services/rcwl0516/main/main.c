@@ -6,8 +6,11 @@
 // level into a debounced presence verdict + edge events. The GPIO read (protocore_rcwl0516_poll) is
 // real-hardware and out of scope; only the deterministic per-sample state machine is benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/rcwl0516 -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "server/peripherals/rcwl0516/rcwl0516.h"
 

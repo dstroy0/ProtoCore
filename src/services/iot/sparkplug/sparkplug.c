@@ -15,7 +15,7 @@
 
 #if PROTOCORE_ENABLE_SPARKPLUG
 
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "services/iot/sparkplug/sparkplug.h"
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the bounded length of each topic element
@@ -54,7 +54,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The codec's compile-time storage: the scratch one Metric is serialized into.
  *
- * BSS, so a Payload build puts no Metric on a task stack.
+ * BSS. Thus a Payload build puts no Metric on a task stack.
  */
 struct SparkplugStorage
 {
@@ -62,7 +62,7 @@ struct SparkplugStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SPARKPLUG_OFF_CTX 0u
 static_assert(SPARKPLUG_OFF_CTX + sizeof(struct SparkplugStorage) <= PROTOCORE_SPARKPLUG_BORROW,
@@ -104,7 +104,7 @@ static void pb_span(uint8_t slot, uint32_t field, const uint8_t *data, size_t le
 }
 
 // Serialize one Metric (Sparkplug 3.0.0 sec 6.4.6) into buf over the encoder row slot names,
-// returning its length or 0 on overflow. Holds no codec state, so it takes the row, span and Metric.
+// returning its length or 0 on overflow. Holds no codec state. Thus it takes the row, span and Metric.
 static size_t metric_encode(uint8_t slot, uint8_t *buf, size_t cap, const SpbMetric *m)
 {
     ProtobufV.slot = slot;
@@ -172,12 +172,17 @@ typedef struct
 } SparkplugOwnCtx;
 static SparkplugOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(sparkplug_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SPARKPLUG_BORROW));
+LocusCarcerum(sparkplug_span_site, MMGR_MINIMUM_SECURITY(sparkplug_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_sparkplug_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_SPARKPLUG_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&sparkplug_span_site.sparkplug_span_cells,
+                                                             PROTOCORE_SPARKPLUG_BORROW);
     }
     return s_own.span;
 }
@@ -498,7 +503,7 @@ void protocore_sparkplug_parse_metric(const uint8_t *work)
     SparkplugV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SparkplugVars SparkplugV;
 

@@ -1,7 +1,7 @@
 // CanCapture - listen-only CAN capture, forwarded out Ethernet.
 //
 // The wired counterpart to WifiCapture. Put the ESP32's CAN (TWAI) controller in LISTEN-ONLY
-// mode - it decodes every frame on the bus but never ACKs or transmits, so it is invisible to the
+// mode - it decodes every frame on the bus but never ACKs or transmits. Thus it is invisible to the
 // other nodes - and forward each frame to the wired side through the forwarding plane. The
 // Ethernet egress streams each frame as a libpcap SocketCAN record over UDP to a collector, which
 // Wireshark opens as DLT_CAN_SOCKETCAN.
@@ -11,11 +11,15 @@
 // Wire a 3.3 V CAN transceiver (e.g. SN65HVD230) to the TX/RX GPIOs below and onto the bus.
 //
 // Build flags (whole build), Ethernet tuned here for a LAN8720 board:
+//
+// ```
 //   PROTOCORE_ENABLE_BUS_CAPTURE=1 PROTOCORE_ENABLE_FORWARD=1 PROTOCORE_ENABLE_ETHERNET=1
 //   ETH_PHY_TYPE=ETH_PHY_LAN8720 ETH_PHY_ADDR=1 ETH_PHY_POWER=-1
 //   ETH_PHY_MDC=23 ETH_PHY_MDIO=18 ETH_CLK_MODE=ETH_CLOCK_GPIO0_IN
+// ```
 
 #include "protocore.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "shared/pcap/pcap.h"
 #include "network_drivers/transport/udp/udp.h"
@@ -54,7 +58,7 @@ static bool eth_send(uint8_t, const uint8_t *frame, uint16_t len, void *)
     PcapV.rec.caplen = len;
     PcapV.rec.origlen = len;
     Pcap.record_header(pcap_work);
-    memcpy(buf + PROTOCORE_PCAP_REC_HDR_LEN, frame, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf + PROTOCORE_PCAP_REC_HDR_LEN), .src = (frame), .bytes = (len));
     UdpClientV.dst = &g_collector;
     UdpClientV.dst_port = COLLECTOR_PORT;
     UdpClientV.data = buf;
@@ -63,7 +67,7 @@ static bool eth_send(uint8_t, const uint8_t *frame, uint16_t len, void *)
     return UdpClientV.ok;
 }
 
-// CAN is a source only - no rule forwards *to* it, so this is never called.
+// CAN is a source only - no rule forwards *to* it. Thus this is never called.
 static bool can_send(uint8_t, const uint8_t *, uint16_t, void *)
 {
     return false;

@@ -5,17 +5,23 @@
 // Exc.parse scans a captured Guru Meditation dump (cause, register-dump PC + EXCVADDR, and the
 // "Backtrace: pc:sp pc:sp ..." frame list) into a structured ExcInfo using hand-rolled hex/decimal
 // parsing (no stdlib, no heap), and Exc.json serializes that struct for a live "/exception"
-// panel - both pure text-in/struct-or-text-out code with no hardware involved, so every call here
+// panel - both pure text-in/struct-or-text-out code with no hardware involved. Thus every call here
 // exercises the real production code path (worked example: a pure protocol codec, same category as
 // performance_benching/device/modbus). Out of scope: the core-dump-partition half of this service
 // (Exc.present/summary/read/save/erase in exc_coredump.c) - those read a flash
 // partition via esp_partition_read()/esp_core_dump_*(), which is hardware I/O this physical rig
-// cannot exercise meaningfully, so they are never called here.
+// cannot exercise meaningfully. Thus they are never called here.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/exc_decoder -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "server/core/exc_decoder/exc_decoder.h"
 
@@ -60,7 +66,7 @@ void dbench_run(void)
                         "0x00000000\n"
                         "\n"
                         "Backtrace: 0x400d1234:0x3ffb2200 0x400d5678:0x3ffb2220 0x400d9abc:0x3ffb2240\n";
-    const size_t PANIC_LEN = strlen(PANIC);
+    const size_t PANIC_LEN = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PANIC), .cap = MMGR_CARCER_MAX);
 
     // Backtrace-only text (no register dump): exercises the "PC falls back to frames[0]" path -
     // lifted from test_backtrace_only_and_corrupted, including the trailing corruption marker.

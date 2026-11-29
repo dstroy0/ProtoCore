@@ -25,12 +25,12 @@ EMBED_BEGIN_DECLS
  * RFC 1071 sec 1: the words are [A,B] +' [C,D] +' ... , and an odd count is the final byte taken
  * as [Z,0] - the pad is not sent, it only completes the last word.
  *
- * The carries are folded once at the end rather than per word: RFC 1071 sec 1 notes "any overflows
+ * The carries are folded once at the end and not per word: RFC 1071 sec 1 notes "any overflows
  * from the most significant bits are added into the least significant bits", and sec 2 that the
  * sum may be accumulated deferred and folded afterwards, which is the same value in fewer steps.
  * A 32-bit accumulator cannot overflow before folding for any length this stack carries.
  *
- * Bytes are read one at a time and paired with a shift, so the span's alignment never matters -
+ * Bytes are read one at a time and paired with a shift. Thus the span's alignment never matters -
  * a header lands wherever the one before it ended.
  *
  * @param sum running sum from a previous call, or 0 to begin.
@@ -73,7 +73,7 @@ EMBED_INLINE uint16_t idemip_cksum(const uint8_t *p, size_t len)
  * @brief True when a received span checks out.
  *
  * RFC 1071 sec 1: summing a span that already carries its checksum yields all ones, whose
- * complement is zero. A verifier therefore runs the same sum and tests for zero rather than
+ * complement is zero. A verifier therefore runs the same sum and tests for zero and not
  * clearing the field and recomputing.
  */
 EMBED_INLINE embed_bool idemip_cksum_valid(const uint8_t *p, size_t len)

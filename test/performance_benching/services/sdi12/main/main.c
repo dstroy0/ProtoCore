@@ -6,8 +6,11 @@
 // pure ASCII/codec logic - the 1200-baud UART line handling is real-hardware and out of scope; only
 // the deterministic per-message CPU path is benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/sdi12 -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "server/peripherals/sdi12/sdi12.h"
 
@@ -30,7 +33,7 @@ void dbench_run(void)
         volatile size_t sink = 0;
         static char buf[32];
         // Every entry call stays inside DBENCH_OP so the timed loop measures the codec, not the
-        // read that follows it. The args do not vary across iterations, so they are staged once.
+        // read that follows it. The args do not vary across iterations. Thus they are staged once.
         Sdi12V.build_measure_args.buf = buf;
         Sdi12V.build_measure_args.cap = sizeof(buf);
         Sdi12V.build_measure_args.addr = '3';

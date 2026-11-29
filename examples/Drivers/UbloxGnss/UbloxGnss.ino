@@ -24,6 +24,7 @@
 #define PROTOCORE_ENABLE_UBX 1
 
 #include "protocore.h" // declares the library dependency (Arduino build)
+#include "memoria_operor/memoria_operor.h"
 #include "services/timing_position/nmea0183/nmea0183.h"
 #include "services/timing_position/ubx/ubx.h"
 
@@ -74,7 +75,7 @@ static void handle_nmea(const char *s, size_t n)
     {
         return;
     }
-    if (memcmp(m.type, "GGA", 3) == 0)
+    if (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (m.type), .other = ("GGA"), .bytes = (3))) == 0)
     {
         long q = 0, sats = 0;
         protocore_nmea0183_field_int(&m, 6, &q);

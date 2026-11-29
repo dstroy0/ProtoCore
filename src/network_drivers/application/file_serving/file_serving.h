@@ -6,7 +6,7 @@
  * @brief Layer 7 static file responses: open a path on a mount and page it out over a slot.
  *
  * serve_file_internal() opens the file and writes the response head; file_send_pump() writes one
- * send-buffer window per call until the file is drained, so a response larger than the buffer is
+ * send-buffer window per call until the file is drained. Thus a response larger than the buffer is
  * spread across dispatches instead of held in one. protocore_file_holds_slot() reports whether a slot is
  * mid-paging.
  *
@@ -27,9 +27,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_FILE_SERVING_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_FILE_SERVING_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its
+// arena. A caller takes them once, and passes the pointer to every call. This module alone sets their layout,
+// and this file never names it.
 
 #include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq: the type a parameter points at
 
@@ -96,7 +96,7 @@ typedef struct
 /**
  * @brief Layer 7 static file responses: open a path on a mount and page it out over a slot. serve_file_internal() opens
  * the file and writes the response head; file_send_pump() writes one send-buffer window per call until the file is
- * drained, so a response larger than the buffer is spread across dispatches instead of held in one.
+ * drained. Thus a response larger than the buffer is spread across dispatches instead of held in one.
  * protocore_file_holds_slot() reports whether a slot is mid-paging.
  *
  * A caller sets the members a call takes, invokes it through ::FileServing with the bytes it runs
@@ -140,8 +140,9 @@ typedef struct
  * @var FileServingNs::serve_static
  *                                   mount a filesystem subtree at a URL prefix (one-call static ...
  *
- * @c work is PROTOCORE_FILE_SERVING_BORROW bytes the CALLER took, at an address it knows. It is not held past the call,
- * so nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_FILE_SERVING_BORROW bytes the CALLER took, at an address it knows. The module does not keep it
+ * after the call. Thus nothing here points into it. This module decides how to divide those bytes, and this header does
+ * not name the division.
  */
 typedef struct
 {
@@ -170,8 +171,8 @@ typedef struct
     void (*const serve_static)(const uint8_t *work);
 } FileServingNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in FileServingV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in FileServingV, or a region of the borrow at a fixed offset.
 void protocore_file_serving_http_rfc1123(const uint8_t *work);
 void protocore_file_serving_serve_static_request(uint8_t *work);
 void protocore_file_serving_serve_file_internal(uint8_t *work);
@@ -180,10 +181,10 @@ void protocore_file_serving_holds_slot(const uint8_t *work);
 void protocore_file_serving_serve_file(uint8_t *work);
 void protocore_file_serving_serve_static(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `FileServing.http_rfc1123(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `FileServing.http_rfc1123(work)` resolves to a
+// named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const FileServingNs FileServing __attribute__((unused)) = {
     .http_rfc1123 = protocore_file_serving_http_rfc1123,
     .serve_static_request = protocore_file_serving_serve_static_request,
@@ -197,9 +198,9 @@ static const FileServingNs FileServing __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_FILE_SERVING_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

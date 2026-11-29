@@ -9,14 +9,19 @@
 //   - Logbuf.at       : indexed oldest-first retrieval (head+i modulo ring size),
 //   - Logbuf.dump     : dumping the whole ring newline-separated into a caller buffer (bulk memcpy).
 // The trap callback is a tiny no-op here (it only bumps a volatile sink) - it stands in for the real
-// SNMP-trap / webhook forwarder the production caller would install, so no network I/O is ever done;
+// SNMP-trap / webhook forwarder the production caller would install. Thus no network I/O is ever done;
 // like every performance_benching/device/ sketch this rig touches no peripherals or transport. Nothing in logbuf is
-// out of scope: the whole service is pure, so every call below runs the real production code path.
+// out of scope: the whole service is pure. Thus every call below runs the real production code path.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/logbuf -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "numeros_scribo/numeros_scribo.h"
 #include "device_bench.h"
 #include "server/core/logbuf/logbuf.h"
 
@@ -76,7 +81,7 @@ static void fill_ring(void)
     char msg[64];
     for (int i = 0; i < PROTOCORE_LOG_LINES + 8; i++)
     {
-        snprintf(msg, sizeof(msg), "client 192.168.1.%d auth failed (attempt %d)", 40 + (i & 7), i);
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("client 192.168.1.") - 1u), "client 192.168.1."}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" auth failed (attempt ") - 1u), " auth failed (attempt "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(")") - 1u), ")"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(40 + (i & 7))), MMGR_VI64((int64_t)(i))}, .nvals = 2u));
         log_put(PROTOCORE_LOG_INFO, msg);
     }
 }

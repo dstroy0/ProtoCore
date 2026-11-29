@@ -19,7 +19,7 @@
  *   scp -P 22 localfile admin@<ip>:/f
  *   scp -P 22 admin@<ip>:/f out
  *
- * NOTE (PlatformIO): the SFTP server is compiled into the *library*, so the flags must reach the whole
+ * NOTE (PlatformIO): the SFTP server is compiled into the *library*. Thus the flags must reach the whole
  * build: -DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_MNT=1 (+ _SCP for scp).
  * In the Arduino IDE they are set for you in build_opt.h.
  */
@@ -30,12 +30,14 @@
 #define PROTOCORE_ENABLE_MNT 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"
 #include "test/core_setup/hal/esp/esp_mnt_fs.h"
 #include "server/storage/filesystem/filesystem.h"
-#include "network_drivers/session/scp/ssh_scp/ssh_scp.h"
+#include "network_drivers/application/scp/ssh_scp/ssh_scp.h"
 #include "network_drivers/application/sftp/ssh_sftp/ssh_sftp.h"
 #include <LittleFS.h>
 
@@ -47,7 +49,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 static bool ssh_password_auth(const char *user, const char *pass)
 {
-    return strcmp(user, "admin") == 0 && strcmp(pass, "s3cret") == 0; // illustrative only
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) == 0 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("s3cret"), .ci = EMBED_FALSE)) == 0; // illustrative only
 }
 
 void setup()
@@ -94,7 +96,7 @@ void setup()
     // `scp localfile admin@<ip>:/path` drops a file onto the volume.
     //
     // The mount and the root are set once, for the device, not once per protocol: both servers reach
-    // storage through the filesystem accessor, so they cannot disagree about where the volume begins.
+    // storage through the filesystem accessor. Thus they cannot disagree about where the volume begins.
     // Narrow the exposure by mounting a subdirectory here (e.g. Fs.mount = "/gcode").
     MntV.args.backend = protocore_mnt_fs(&LittleFS);
     Mnt.mount(mnt_work);

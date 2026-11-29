@@ -17,7 +17,7 @@
  * **Schema-free model.** There is no type system (sec 3). A Field carrying a SelectionSet
  * (`obj { a b }`, sec 2.5) is completed by executing that selection set; a Field with none is a
  * scalar leaf, completed by calling the resolver (ResolveFieldValue, sec 6.4.2). Arguments met along
- * the path (sec 2.6) stay in scope, so a resolver for `sensor.value` reads `id` from
+ * the path (sec 2.6) stay in scope. Thus a resolver for `sensor.value` reads `id` from
  * `sensor(id: 2) { value }`. The application implements one function: the value of the scalar at
  * this dotted path, given the arguments in scope.
  *
@@ -29,7 +29,7 @@
  * block strings and `\uXXXX` escapes (sec 2.9.4), and lists of objects (sec 3.11). Each parses as a
  * request error.
  *
- * Two deviations from the released spec, both stated rather than hidden: Int is carried as a 64-bit
+ * Two deviations from the released spec, both stated and not hidden: Int is carried as a 64-bit
  * value where sec 3.5.1 defines a signed 32-bit scalar, and a leaf that fails to resolve completes
  * as null with no `errors` entry, where sec 7.1.2 says a field error should be listed.
  *
@@ -122,7 +122,7 @@ typedef struct
  * the same handle. A resolver running inside an execute sets @c argument and reads @c ok with
  * @c i64, @c text or @c b.
  *
- * No slot member: one document executes at a time, so no call names a row.
+ * No slot member: one document executes at a time. Thus no call names a row.
  *
  * @var GraphQLVars::request
  *                             the document an execute runs and the resolver its leaves call (sec 6.1)
@@ -179,17 +179,17 @@ typedef struct
     void (*const arg_bool)(uint8_t *work);
 } GraphQLNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in GraphQLV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in GraphQLV, or a region of the borrow at a fixed offset.
 void protocore_graph_ql_execute(uint8_t *work);
 void protocore_graph_ql_arg_int(uint8_t *work);
 void protocore_graph_ql_arg_str(uint8_t *work);
 void protocore_graph_ql_arg_bool(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `GraphQL.execute(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `GraphQL.execute(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const GraphQLNs GraphQL __attribute__((unused)) = {
     .execute = protocore_graph_ql_execute,
     .arg_int = protocore_graph_ql_arg_int,
@@ -200,9 +200,9 @@ static const GraphQLNs GraphQL __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_GRAPHQL_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

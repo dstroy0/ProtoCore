@@ -2,20 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Host-side microbenchmark for the NATS client codec: pc_nats_build_pub (the device publishes) and pc_nats_parse
-// (decode one inbound server frame - the untrusted-input hot op). Both pure (no sockets, no heap), so they
+// (decode one inbound server frame - the untrusted-input hot op). Both pure (no sockets, no heap). Thus they
 // link standalone. The device figure comes from the rig /bench pc_nats_parse op; this host ns/op + MB/s is a
 // relative baseline. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_NATS=1 test/performance_benching/services/nats/host.c
 //   src/services/iot/nats/nats.c src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c -o
 //   /tmp/bnats && /tmp/bnats
+// ```
 
 #define PROTOCORE_ENABLE_NATS 1
 #include "services/iot/nats/nats.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 int main(void)
 {

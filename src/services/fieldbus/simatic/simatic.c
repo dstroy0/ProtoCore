@@ -11,7 +11,7 @@
 #if PROTOCORE_ENABLE_SIMATIC
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "services/fieldbus/simatic/simatic.h"
 
 EMBED_BEGIN_DECLS
@@ -35,7 +35,7 @@ static inline uint16_t rd_u16(const uint8_t *p)
 // 3964R block framing
 // ---------------------------------------------------------------------------
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -47,12 +47,17 @@ typedef struct
 } SimaticOwnCtx;
 static SimaticOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(simatic_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SIMATIC_BORROW));
+LocusCarcerum(simatic_span_site, MMGR_MINIMUM_SECURITY(simatic_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_simatic_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_SIMATIC_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&simatic_span_site.simatic_span_cells, PROTOCORE_SIMATIC_BORROW);
     }
     return s_own.span;
 }
@@ -152,17 +157,17 @@ typedef struct
     uint8_t b;            ///< the received byte
 } SimaticCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SIMATIC_OFF_CTX 0u
 static_assert(SIMATIC_OFF_CTX + sizeof(SimaticCtx) <= PROTOCORE_SIMATIC_BORROW,
               "PROTOCORE_SIMATIC_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(SIMATIC_OFF_CTX % _Alignof(SimaticCtx) == 0,
               "SIMATIC_OFF_CTX is not a multiple of alignof(SimaticCtx) - SIMATIC_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");

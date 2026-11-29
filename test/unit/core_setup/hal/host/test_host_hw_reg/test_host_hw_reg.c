@@ -5,7 +5,7 @@
 //
 // A register driver is written against a width and a byte order it never states, and gets both from
 // whatever the part happens to do. That assumption is invisible until the part changes, which is why
-// the window models the carriage rather than just storing a word: a driver that only works at 32 bits
+// the window models the carriage and not just storing a word: a driver that only works at 32 bits
 // little-endian is wrong somewhere, and the only place that can be shown off target is here.
 //
 // What each case asserts is a PROPERTY of a bus, not an implementation detail:
@@ -74,7 +74,7 @@ void test_order_is_observable_at_32(void)
     TEST_ASSERT_EQUAL_HEX32(0x44332211u, protocore_hw_reg_host_read(A0));
 }
 
-// A 16-bit bus reverses inside each halfword, not across the register, so its disagreement with a
+// A 16-bit bus reverses inside each halfword, not across the register. Thus its disagreement with a
 // little-endian reader is per unit. That is what separates it from the 32-bit case above.
 void test_narrow_bus_reverses_within_its_unit(void)
 {
@@ -84,7 +84,7 @@ void test_narrow_bus_reverses_within_its_unit(void)
     TEST_ASSERT_EQUAL_HEX32(0x22114433u, protocore_hw_reg_host_read(A0));
 }
 
-// A bus wider than the register carries it in one unit, so 64 and 32 lay a register down the same
+// A bus wider than the register carries it in one unit. Thus 64 and 32 lay a register down the same
 // way. A driver cannot tell them apart from one register, which is the honest answer.
 void test_wide_bus_matches_32(void)
 {
@@ -127,7 +127,7 @@ void test_addresses_do_not_alias(void)
     TEST_ASSERT_EQUAL_HEX32(0xccccccccu, protocore_hw_reg_host_read(A2));
 }
 
-// A reset drops every slot, so one test's writes are not another's starting state.
+// A reset drops every slot. Thus one test's writes are not another's starting state.
 void test_reset_drops_every_slot(void)
 {
     protocore_hw_reg_host_write(A0, 0xffffffffu);
@@ -135,8 +135,8 @@ void test_reset_drops_every_slot(void)
     TEST_ASSERT_EQUAL_HEX32(0u, protocore_hw_reg_host_read(A0));
 }
 
-// A width the bus does not have leaves the current setting standing rather than selecting something
-// arbitrary, so a caller's typo cannot silently change what every later access means.
+// A width the bus does not have leaves the current setting standing and not selecting something
+// arbitrary. Thus a caller's typo cannot silently change what every later access means.
 void test_bad_width_leaves_the_setting_standing(void)
 {
     protocore_hw_reg_host_bus(32u, EMBED_FALSE);

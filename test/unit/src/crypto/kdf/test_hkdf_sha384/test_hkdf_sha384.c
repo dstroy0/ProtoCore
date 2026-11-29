@@ -5,20 +5,20 @@
 // run their whole key schedule through.
 //
 // RFC 5869 tabulates HKDF only for SHA-256 and SHA-1, and RFC 8448's worked TLS 1.3 trace is
-// SHA-256 throughout, so there is no published SHA-384 answer to read. The vectors below are the
+// SHA-256 throughout. Thus there is no published SHA-384 answer to read. The vectors below are the
 // RFC's own Appendix A input triples re-run at SHA-384, answered by openssl - an implementation
 // outside this tree - and the generator refuses to emit a row unless it first reproduces RFC 5869
 // A.1 and the RFC 8448 sec 3 "derived" secret at SHA-256 (tools/harness.py crypto hkdf384 --check).
 //
 // A.2's 82-octet request is the row that matters for Expand: at a 48-octet block that is two T(i)
-// blocks and a partial third. So it runs the chain rather than one HMAC.
+// blocks and a partial third. So it runs the chain and not one HMAC.
 //
 // The Expand-Label rows are the TLS 1.3 labels the schedule actually derives under, at the widths
-// the SHA-384 suites use, so the HkdfLabel encoding (RFC 8446 sec 7.1) is checked against openssl's
-// TLS13-KDF rather than against itself.
+// the SHA-384 suites use. Thus the HkdfLabel encoding (RFC 8446 sec 7.1) is checked against openssl's
+// TLS13-KDF and not against itself.
 
 #include "crypto/kdf/hkdf_sha384/hkdf_sha384.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -110,7 +110,7 @@ void test_expand(void)
         size_t ilen = unhex(v->info, info);
         size_t wlen = unhex(v->okm, want);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(v->l, (uint32_t)wlen, v->okm);
-        memset(got, 0, sizeof(got));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
         HkdfSha384V.expand_args.prk = prk;
         HkdfSha384V.expand_args.info = ilen ? info : NULL;
         HkdfSha384V.expand_args.info_len = ilen;
@@ -134,7 +134,7 @@ void test_expand_label(void)
         size_t clen = unhex(v->context, ctx);
         size_t wlen = unhex(v->out, want);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(v->l, (uint32_t)wlen, v->out);
-        memset(got, 0, sizeof(got));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
         if (clen)
         {
             HkdfSha384V.expand_label_ctx_args.secret = secret;
@@ -161,7 +161,7 @@ void test_expand_label(void)
 }
 
 // The empty-context form is not the same as a zero-length context passed explicitly through the
-// other entry - both encode an HkdfLabel with a zero context length, so they must agree.
+// other entry - both encode an HkdfLabel with a zero context length. Thus they must agree.
 void test_the_two_label_forms_agree_on_an_empty_context(void)
 {
     uint8_t secret[PROTOCORE_HKDF_SHA384_HASH_LEN];
@@ -187,7 +187,7 @@ void test_the_two_label_forms_agree_on_an_empty_context(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(plain, with_ctx, sizeof(plain));
 }
 
-// The label and the prefix are both inside the HkdfLabel, so changing either changes the output.
+// The label and the prefix are both inside the HkdfLabel. Thus changing either changes the output.
 void test_the_label_and_prefix_are_bound_in(void)
 {
     uint8_t secret[PROTOCORE_HKDF_SHA384_HASH_LEN];
@@ -210,11 +210,11 @@ void test_the_label_and_prefix_are_bound_in(void)
     HkdfSha384V.expand_label_args.out = c;
     HkdfSha384.expand_label(g_work);
 
-    TEST_ASSERT_TRUE(memcmp(a, b, sizeof(a)) != 0);
-    TEST_ASSERT_TRUE(memcmp(a, c, sizeof(a)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (sizeof(a)))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (c), .bytes = (sizeof(a)))) != 0);
 }
 
-// The block is 48 octets, so the requested length caps at 255*48 and not 255*32. The header states
+// The block is 48 octets. Thus the requested length caps at 255*48 and not 255*32. The header states
 // that past the cap out is zeroed and ok comes back false; the counter has no encoding there.
 void test_the_expand_cap_is_at_the_sha384_block(void)
 {
@@ -224,8 +224,8 @@ void test_the_expand_cap_is_at_the_sha384_block(void)
     static uint8_t out[256 * 48];
     unhex(KAT_HKDF384_EXTRACT[0].prk, prk);
 
-    // One octet past the cap: refused, and the buffer is left zeroed rather than half-filled.
-    memset(out, 0xA5, sizeof(out));
+    // One octet past the cap: refused, and the buffer is left zeroed and not half-filled.
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xA5), .bytes = (sizeof(out)));
     HkdfSha384V.expand_args.prk = prk;
     HkdfSha384V.expand_args.info = NULL;
     HkdfSha384V.expand_args.info_len = 0;
@@ -245,7 +245,7 @@ void test_the_expand_cap_is_at_the_sha384_block(void)
 }
 
 // The null operands each entry names leave ok false. The BORROW is not among them: it comes from
-// the arena and is never null, so the branch that refused one was dead and has been deleted.
+// the arena and is never null. Thus the branch that refused one was dead and has been deleted.
 void test_null_operands_are_refused(void)
 {
     uint8_t prk[PROTOCORE_HKDF_SHA384_HASH_LEN], out[32];

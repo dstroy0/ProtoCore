@@ -6,7 +6,7 @@
  * @brief Curve25519 field arithmetic + X25519 (RFC 7748) for the curve25519-sha256 KEX.
  *
  * Field elements are GF(2^255 - 19) in a portable radix-2^16 representation (sixteen
- * int64 limbs), so no 128-bit integer type is needed - important because 32-bit xtensa
+ * int64 limbs). Thus no 128-bit integer type is needed - important because 32-bit xtensa
  * (ESP32) gcc has no __int128. The same field arithmetic backs Ed25519 (protocore_ed25519),
  * so the field ops are exported here. Correctness is pinned to the RFC 7748 §5.2 test
  * vectors (test_ed25519).
@@ -30,7 +30,7 @@ EMBED_BEGIN_DECLS
 // --- Field arithmetic (shared with protocore_ed25519) ----------------------------
 //
 // Not the namespace: these are the field layer X25519 below and Ed25519 are both written in. Each one
-// carries nothing across a call and takes its operands directly, so none of them needs a borrow.
+// carries nothing across a call and takes its operands directly. Thus none of them needs a borrow.
 
 /** @brief A field element of GF(2^255 - 19): 16 limbs, radix 2^16 (limb i weighs 2^(16i)). */
 typedef int64_t protocore_gf[16];
@@ -70,8 +70,8 @@ typedef struct
  * @brief X25519 scalar multiplication (RFC 7748 §5).
  *
  * A caller sets the members a call takes, invokes it through ::Curve25519 with the bytes it runs out of,
- * and reads the outcome off the same handle. How those bytes are carved is this module's and is never
- * named here.
+ * and reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never
+ * names it.
  *
  * @code{.c}
  *   Curve25519.x25519_base_args.scalar = ephemeral_priv;
@@ -95,12 +95,12 @@ typedef struct
  *                                      out = scalar * G, the same ladder against u = 9
  *
  * Both entries clamp the scalar per RFC 7748 §5 and are constant-time in it: the ladder swaps
- * conditionally rather than branching on a scalar bit.
+ * conditionally and not branching on a scalar bit.
  *
  * @c work is PROTOCORE_CURVE25519_BORROW secure bytes the CALLER took, at an address it knows. It
- * is not held past the call, so nothing here aliases it. The caller releases it,
+ * is not held past the call. Thus nothing here aliases it. The caller releases it,
  * and the pool wipes on release; this module neither takes it, holds it, releases it, nor wipes it. The
- * clamped private scalar and every ladder intermediate live in those bytes and nowhere else, so none of
+ * clamped private scalar and every ladder intermediate live in those bytes and nowhere else. Thus none of
  * them reaches BSS or the stack. Two key exchanges running at once are two borrows and never collide.
  *
  * No storage member and no context: a caller sets operands and reads @ref Curve25519Vars::ok, and that is
@@ -123,15 +123,15 @@ typedef struct
     void (*const x25519_base)(uint8_t *work);
 } Curve25519Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Curve25519V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Curve25519V, or a region of the borrow at a fixed offset.
 void protocore_curve25519_x25519(uint8_t *work);
 void protocore_curve25519_x25519_base(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Curve25519.x25519(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Curve25519.x25519(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const Curve25519Ns Curve25519 __attribute__((unused)) = {
     .x25519 = protocore_curve25519_x25519,
     .x25519_base = protocore_curve25519_x25519_base,

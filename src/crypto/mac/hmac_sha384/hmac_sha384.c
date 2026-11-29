@@ -5,18 +5,18 @@
  * @file hmac_sha384.c
  * @brief HMAC-SHA2-384 implementation (RFC 2104).
  *
- * Implemented in terms of the @ref Sha384Ns entries, so which arm compresses the inner hash is not
+ * Implemented in terms of the @ref Sha384Ns entries. Thus which arm compresses the inner hash is not
  * visible here and this file is the same on every target.
  *
  * RFC 2104 construction: HMAC(K, m) = H((K XOR opad) || H((K XOR ipad) || m)), H = SHA-384, ipad = 0x36
- * repeated, opad = 0x5c repeated. The block is SHA-384's 128 octets, not its 48-octet digest, so keys
+ * repeated, opad = 0x5c repeated. The block is SHA-384's 128 octets, not its 48-octet digest. Thus keys
  * > 128 bytes are pre-hashed and keys <= 128 are zero-padded to 128. TLS 1.3 keys a Finished MAC with
- * a 48-byte secret, so it is padded, not pre-hashed.
+ * a 48-byte secret. Thus it is padded, not pre-hashed.
  *
  * Nothing here owns storage or touches the pool. The caller hands over PROTOCORE_HMAC_SHA384_BORROW
  * bytes and this file splits them by offset: the inner hash's own bytes, the outer key block, the
  * transient set, and the bytes that set's own hash works out of. A connection takes those bytes once
- * for its slot and reuses them for every record, so a MAC on the record path costs no borrow and no
+ * for its slot and reuses them for every record. Thus a MAC on the record path costs no borrow and no
  * wipe.
  */
 
@@ -47,10 +47,10 @@ static_assert(HMAC384_OFF_HASH + PROTOCORE_SHA384_BORROW <= PROTOCORE_HMAC_SHA38
               "PROTOCORE_HMAC_SHA384_BORROW is short of the split - raise it in protocore_config.h, which "
               "sums it into the secure arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(HMAC384_OFF_WORK % _Alignof(Hmac384Work) == 0,
               "HMAC384_OFF_WORK is not a multiple of alignof(Hmac384Work) - HMAC384_WORK() would return a misaligned "
               "pointer; pad the region ahead of it");

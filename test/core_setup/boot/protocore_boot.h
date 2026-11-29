@@ -51,7 +51,7 @@ void protocore_boot_init_memory(const protocore_boot_regions *r);
 /**
  * @brief Write the paint across the stack below the calling frame. Returns words written.
  *
- * The stack grows down and this runs on it, so the frame address is the ceiling: words at or above
+ * The stack grows down and this runs on it. Thus the frame address is the ceiling: words at or above
  * it belong to this call and are left alone.
  */
 uint32_t protocore_boot_paint_stack(uint32_t *stack_low, uint32_t stack_words);

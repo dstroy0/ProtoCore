@@ -77,7 +77,7 @@ typedef struct
 } FocasCmd;
 
 /// The documented FOCAS function selectors (verbatim from the pyfanuc protocol notes). Each is a
-/// compound literal, so it passes by value wherever a FocasCmd argument is taken.
+/// compound literal. Thus it passes by value wherever a FocasCmd argument is taken.
 #define FOCAS_CMD_READ_CNC_PARAM ((FocasCmd){1, 1, 0x0e})  ///< cnc_rdparam
 #define FOCAS_CMD_READ_MACRO ((FocasCmd){1, 1, 0x15})      ///< cnc_rdmacro
 #define FOCAS_CMD_SET_MACRO ((FocasCmd){1, 1, 0x16})       ///< cnc_wrmacro

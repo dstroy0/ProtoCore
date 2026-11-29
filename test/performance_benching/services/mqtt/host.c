@@ -1,15 +1,20 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the MQTT 3.1.1 client codec: the pure packet build/parse hot ops the
-// device runs as an MQTT client (pc_mqtt_build_connect / pc_mqtt_build_publish, and pc_mqtt_parse_publish - the
-// inbound-message decode). All pure (no sockets, no heap); the transport (mqtt_connect etc.) is
-// device-only, so the codec links standalone. The device number comes from the rig /bench endpoint;
-// this host ns/op + MB/s is a relative baseline. Build + run:
+// Host-side microbenchmark for the MQTT 3.1.1 client codec: the pure packet build/parse hot ops that the device runs as
+// an MQTT client. They are pc_mqtt_build_connect / pc_mqtt_build_publish, and pc_mqtt_parse_publish (the
+// inbound-message decode). All pure (no sockets, no heap); the transport (mqtt_connect etc.) is device-only. Thus the
+// codec links standalone. The device number comes from the rig /bench endpoint; this host ns/op + MB/s is a relative
+// baseline.
+//
+// Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_MQTT=1 test/performance_benching/services/mqtt/host.c
 //   src/services/iot/mqtt/mqtt.c src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c -o
 //   /tmp/bm && /tmp/bm (utf8.h is header-only)
+// ```
 
 #define PROTOCORE_ENABLE_MQTT 1
 #include "services/iot/mqtt/mqtt/mqtt.h"
@@ -17,7 +22,6 @@
 #include "host_bench.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
 
 int main(void)
 {
@@ -31,8 +35,8 @@ int main(void)
     const size_t plen = sizeof(payload) - 1;
 
     uint8_t conn[256], pub[256];
-    // The builders declare no storage: the caller lends the scratch the variable header and payload
-    // are assembled in before the fixed header's length is known.
+    // The builders declare no storage. The caller lends the scratch where the call assembles the variable header and
+    // payload, before the call knows the length of the fixed header.
     static uint8_t scratch[256];
     size_t clen = pc_mqtt_build_connect(conn, sizeof(conn), &opts, scratch, sizeof(scratch));
     size_t publen = pc_mqtt_build_publish(pub, sizeof(pub), topic, payload, plen, 1, 0x1234, false, false, scratch,

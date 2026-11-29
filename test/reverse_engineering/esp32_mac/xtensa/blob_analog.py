@@ -13,11 +13,11 @@ internal serial bus reached through two ROM routines, which libphy calls indirec
     l32i   a8, a8, 160  ; the table slot
     callx8 a8
 
-Every argument is an immediate, so the whole sequence is recoverable from the instruction stream:
+Every argument is an immediate. Thus the whole sequence is recoverable from the instruction stream:
 this tracks the windowed-ABI argument registers a10..a15 through `movi` and `mov`, follows the
 table dereference to the slot number, and emits one line per call.
 
-A slot is reported by its byte offset. The table is filled at runtime from ROM addresses, so no
+A slot is reported by its byte offset. The table is filled at runtime from ROM addresses. Thus no
 header names the slots. The offset plus the argument count is what identifies each one.
 
 Usage:  python -m test.reverse_engineering.esp32_mac.xtensa.blob_analog

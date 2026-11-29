@@ -14,7 +14,7 @@
 
 #if PROTOCORE_ENABLE_DASHBOARD
 
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/web/dashboard/dashboard.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -24,7 +24,7 @@
 
 EMBED_BEGIN_DECLS
 
-// A message key as it appears in the JSON: quoted, so it cannot match a widget key containing it.
+// A message key as it appears in the JSON: quoted. Thus it cannot match a widget key containing it.
 static const mmgr_field QUOTED_KEY[] = {{MMGR_FK_LIT, 0, 1, "\""}, MMGR_STR, {MMGR_FK_LIT, 0, 1, "\""}, MMGR_END};
 
 // All dashboard state, owned by one instance (internal linkage): the widget table, the
@@ -37,7 +37,7 @@ typedef struct
     float values[PROTOCORE_DASHBOARD_MAX_WIDGETS];
     protocore_control_cb control_cb;
     // Whether begin() has run. The route handlers cannot run before it - they exist only because it
-    // registered them - but publish() is called by the application on its own schedule, so it can
+    // registered them - but publish() is called by the application on its own schedule. Thus it can
     // arrive first.
     embed_bool started;
     char stream_path[MAX_PATH_LEN];
@@ -46,17 +46,17 @@ typedef struct
 #endif
 } DashboardCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define DASHBOARD_OFF_CTX 0u
 static_assert(DASHBOARD_OFF_CTX + sizeof(DashboardCtx) <= PROTOCORE_DASHBOARD_BORROW,
               "PROTOCORE_DASHBOARD_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     DASHBOARD_OFF_CTX % _Alignof(DashboardCtx) == 0,
     "DASHBOARD_OFF_CTX is not a multiple of alignof(DashboardCtx) - DASHBOARD_CTX() would return a misaligned "
@@ -91,7 +91,7 @@ static const char *widget_type_name(protocore_widget_type t)
     }
 }
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -103,12 +103,17 @@ typedef struct
 } DashboardOwnCtx;
 static DashboardOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(dashboard_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DASHBOARD_BORROW));
+LocusCarcerum(dashboard_span_site, MMGR_MINIMUM_SECURITY(dashboard_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_dashboard_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_DASHBOARD_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&dashboard_span_site.dashboard_span_cells,
+                                                             PROTOCORE_DASHBOARD_BORROW);
     }
     return s_own.span;
 }
@@ -157,7 +162,7 @@ void protocore_dashboard_set(uint8_t *work)
 // The layout is an array of widget objects; the values document is one flat object of key/number
 // pairs. Both open, repeat one frame per widget, and close, with the separating comma carried as
 // the repeated frame's first field.
-// The item index selects it; !!i is 0 or 1, so the separator is a load rather than a branch.
+// The item index selects it; !!i is 0 or 1. Thus the separator is a load and not a branch.
 static const char *const PROTOCORE_JSON_SEP[2] = {"", ","};
 
 static const mmgr_field DASH_ARRAY_OPEN[] = {{MMGR_FK_LIT, 0, 1, "["}, MMGR_END};
@@ -403,9 +408,9 @@ void protocore_dashboard_dispatch_control(uint8_t *work)
 // Server wiring
 // ---------------------------------------------------------------------------
 //
-// The entries live here with the rest of the namespace, so the whole surface is one initializer.
+// The entries live here with the rest of the namespace. Thus the whole surface is one initializer.
 // dashboard_routes.c holds only the fixed-signature route callbacks they register, declared here
-// rather than in the header: their signatures are the dispatcher's, not this module's surface.
+// and not in the header: their signatures are the dispatcher's, not this module's surface.
 
 void dash_page_handler(uint8_t slot_id, HttpReq *req);
 void dash_layout_handler(uint8_t slot_id, HttpReq *req);

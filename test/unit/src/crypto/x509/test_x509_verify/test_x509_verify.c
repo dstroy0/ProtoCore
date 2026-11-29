@@ -16,18 +16,18 @@
 #include "crypto/x509/x509/x509.h" // X509.parse: the fixtures are built by parsing real DER
 #include "crypto/x509/x509_verify/x509_verify.h"
 #include "x509_fixture.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
-// A parsed certificate held across calls: X509.cert is a single handle, so a link needs two copies.
+// A parsed certificate held across calls: X509.cert is a single handle. Thus a link needs two copies.
 static X509Cert g_leaf;
 static X509Cert g_ca;
 
 void setUp(void)
 {
-    memset(&g_leaf, 0, sizeof(g_leaf));
-    memset(&g_ca, 0, sizeof(g_ca));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_leaf), .val = (uint8_t)(0), .bytes = (sizeof(g_leaf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_ca), .val = (uint8_t)(0), .bytes = (sizeof(g_ca)));
 }
 void tearDown(void)
 {
@@ -108,9 +108,9 @@ void test_a_flipped_signature_bit_fails_wherever_it_is(void)
 
     for (size_t bit = 0; bit < 64u * 8u; bit += 37u)
     {
-        memcpy(der, X509_ED25519_DER, sizeof(der));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (der), .src = (X509_ED25519_DER), .bytes = (sizeof(der)));
         TEST_ASSERT_TRUE(load(&g_leaf, der, sizeof(der)));
-        // The signature is a view into der, so the flip lands in the buffer the check reads.
+        // The signature is a view into der. Thus the flip lands in the buffer the check reads.
         uint8_t *sig = (uint8_t *)(uintptr_t)g_leaf.sig.p;
         sig[bit / 8u] ^= (uint8_t)(1u << (bit % 8u));
         TEST_ASSERT_EQUAL_MESSAGE(PROTOCORE_X509_ERR_BAD_SIGNATURE, link_of(&g_leaf, &g_ca, inside()),
@@ -127,7 +127,7 @@ void test_a_flipped_body_bit_fails(void)
 
     for (size_t off = 8; off < 64u; off += 11u)
     {
-        memcpy(der, X509_ED25519_DER, sizeof(der));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (der), .src = (X509_ED25519_DER), .bytes = (sizeof(der)));
         if (!load(&g_leaf, der, sizeof(der)))
         {
             continue; // the flip broke the encoding instead, which is its own refusal
@@ -139,7 +139,7 @@ void test_a_flipped_body_bit_fails(void)
         {
             continue;
         }
-        // The signature alone, not the whole link: these offsets fall inside the issuer Name, so a
+        // The signature alone, not the whole link: these offsets fall inside the issuer Name. Thus a
         // link would refuse on the name match (sec 6.1.3 (a)(4)) before reaching the signature, and
         // the half this case is for is the one that hashes the TBSCertificate's own octets.
         X509VerifyV.link_args.cert = &g_leaf;
@@ -158,7 +158,7 @@ void test_another_cas_key_does_not_verify_the_leaf(void)
     static X509Cert other;
     TEST_ASSERT_TRUE(load(&other, X509_CA_ED25519_DER, sizeof(X509_CA_ED25519_DER)));
 
-    // A different Ed25519 CA: the p256 and rsa CAs are different keys, but of other algorithms, so
+    // A different Ed25519 CA: the p256 and rsa CAs are different keys, but of other algorithms. Thus
     // the one that isolates "wrong key, right algorithm" is the leaf's own key.
     X509Cert leaf_as_issuer = g_leaf;
     X509VerifyV.link_args.cert = &g_leaf;
@@ -190,8 +190,8 @@ void test_a_certificate_is_valid_inside_its_window_and_at_both_ends(void)
     TEST_ASSERT_TRUE(load(&g_leaf, X509_ED25519_DER, sizeof(X509_ED25519_DER)));
     X509VerifyV.time_args.cert = &g_leaf;
 
-    // sec 4.1.2.5 makes notBefore and notAfter the first and last instant it is valid, so both ends
-    // are inside the window rather than outside it.
+    // sec 4.1.2.5 makes notBefore and notAfter the first and last instant it is valid. Thus both ends
+    // are inside the window and not outside it.
     X509VerifyV.time_args.now = g_leaf.not_before;
     X509Verify.validity(NULL);
     TEST_ASSERT_TRUE(X509VerifyV.ok);
@@ -262,7 +262,7 @@ void test_a_ca_may_sign(void)
 }
 
 // sec 6.1.4 (m): pathLenConstraint is how many certificates may follow in the path. The fixture CA
-// states 1, so it reaches one below it and not two.
+// states 1. Thus it reaches one below it and not two.
 void test_the_path_length_constraint_bounds_the_depth(void)
 {
     TEST_ASSERT_TRUE(load(&g_ca, X509_CA_ED25519_DER, sizeof(X509_CA_ED25519_DER)));

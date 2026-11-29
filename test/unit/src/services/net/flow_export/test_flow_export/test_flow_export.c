@@ -11,16 +11,16 @@
 // IN_BYTES 1, IN_PKTS 2, L4_SRC_PORT 7, IPV4_SRC_ADDR 8, L4_DST_PORT 11, IPV4_DST_ADDR 12. The
 // headers are RFC 3954 sec 5.1 and RFC 7011 sec 3.1, and the Set ID rules RFC 7011 sec 3.3.2.
 //
-// NetFlow Version 5 has no IETF specification (RFC 3954 covers Version 9 only), so its 24-octet
+// NetFlow Version 5 has no IETF specification (RFC 3954 covers Version 9 only). Thus its 24-octet
 // header and 48-octet record are asserted against the field layout flow_export.h states, plus the
 // property that both are fixed width with their pad octets zero.
 //
 // test_rfc3954_template_flowset_example is the load-bearing case: the Template FlowSet is what
-// teaches a collector how to read every Data Record that follows, so one wrong octet there
-// mis-decodes the entire export rather than one field of it.
+// teaches a collector how to read every Data Record that follows. Thus one wrong octet there
+// mis-decodes the entire export and not one field of it.
 
 #include "services/net/flow_export/flow_export.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -93,7 +93,7 @@ static void emit_record(const uint8_t *rec, size_t len)
 // every field network byte order. Count is patched at finish.
 void test_v9_packet_header(void)
 {
-    memset(g_buf, 0xAA, sizeof(g_buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_buf)));
     begin_v9(sizeof(g_buf));
     TEST_ASSERT_TRUE(FlowExportV.ok);
     emit_template(256, RFC_FIELDS, 5);
@@ -186,7 +186,7 @@ void test_ipfix_message_header_and_template_set_id(void)
 }
 
 // RFC 7011 sec 3.3.2: "Values 256 and above are used for Data Sets", and RFC 3954 sec 5.2 reserves
-// FlowSet IDs 0 through 255, so a Data Set below 256 is refused rather than colliding with a
+// FlowSet IDs 0 through 255. Thus a Data Set below 256 is refused and not colliding with a
 // Template FlowSet.
 void test_data_set_id_must_be_256_or_above(void)
 {
@@ -213,7 +213,7 @@ void test_data_set_id_must_be_256_or_above(void)
 void test_v9_data_set_is_padded_to_a_four_octet_boundary(void)
 {
     static const uint8_t REC[3] = {0xDE, 0xAD, 0xBE};
-    memset(g_buf, 0xAA, sizeof(g_buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_buf)));
     begin_v9(sizeof(g_buf));
     FlowExportV.template_id = 256;
     FlowExport.data_set_begin(protocore_flow_export_span());
@@ -259,7 +259,7 @@ void test_ipfix_data_set_is_not_padded(void)
     TEST_ASSERT_EQUAL_HEX8(0x17, g_buf[3]);
 }
 
-// An open Set is closed by whatever comes next, so a caller that forgets never emits a Set whose
+// An open Set is closed by whatever comes next. Thus a caller that forgets never emits a Set whose
 // Length field is still zero.
 void test_an_open_set_is_closed_by_what_follows(void)
 {
@@ -322,7 +322,7 @@ void test_calls_out_of_order_are_refused(void)
     TEST_ASSERT_FALSE(FlowExportV.ok);
 }
 
-// A span too small for the message fails closed: the overflow is sticky, so nothing downstream
+// A span too small for the message fails closed: the overflow is sticky. Thus nothing downstream
 // reports a length for octets that were never written.
 void test_overflow_fails_closed(void)
 {
@@ -353,7 +353,7 @@ void test_v5_header_is_twenty_four_octets(void)
                                    .engine_type = 0x01,
                                    .engine_id = 0x02,
                                    .sampling_interval = 0x0304};
-    memset(g_buf, 0xAA, sizeof(g_buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_buf)));
     FlowExportV.out.buf = g_buf;
     FlowExportV.out.cap = sizeof(g_buf);
     FlowExportV.v5.header = &H;
@@ -395,7 +395,7 @@ void test_v5_record_is_forty_eight_octets(void)
                                    .dst_as = 2,
                                    .src_mask = 24,
                                    .dst_mask = 24};
-    memset(g_buf, 0xAA, sizeof(g_buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_buf)));
     FlowExportV.out.buf = g_buf;
     FlowExportV.out.cap = sizeof(g_buf);
     FlowExportV.v5.record = &R;
@@ -432,7 +432,7 @@ void test_v5_refuses_a_short_span(void)
 {
     static const FlowV5Header H = {0};
     static const FlowV5Record R = {0};
-    memset(g_buf, 0xAA, sizeof(g_buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_buf)));
 
     FlowExportV.out.buf = g_buf;
     FlowExportV.out.cap = FLOW_V5_HEADER_SIZE - 1;

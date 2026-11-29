@@ -54,10 +54,10 @@
         font-size: 14px;
         line-height: 1.55;
     }
-    /* Not centred. A centred column puts the controls wherever the window width happens to leave
-     them, which on a wide monitor is a long way in from the edge. The sidecar is pinned 0.2in from
-     the left and the stage takes whatever is left, so the controls sit in the same place on every
-     screen and the view window gets the rest. */
+    /* Not centered. A centered column puts the controls where the window width leaves them, and on a
+     wide monitor that is far from the edge. The sidecar has a fixed place 0.2in from the left, and the
+     stage takes the rest. Thus the controls are in the same place on every screen, and the view window
+     gets the rest. */
     .wrap {
         max-width: none;
         margin: 0;
@@ -72,9 +72,9 @@
         height: 100%;
     }
 
-    /* One stage, full width, with the controls floating over it in a panel the user can move.
-     Thirty-two shapes and nine transforms as flat lists made a column taller than the picture it
-     was controlling, so they are dropdowns now and the column is gone. */
+    /* One stage, full width, with the controls over it in a panel that the user can move. The shapes
+     and the transforms are dropdowns. As flat lists, they make a column taller than the picture that
+     it controls. */
     .console {
         display: block;
     }
@@ -119,9 +119,9 @@
         color: var(--muted);
         border-radius: 3px;
     }
-    /* Never a horizontal scrollbar. The box is a fixed width and everything in it is told it may be
-     narrower than its content, so a long option name shortens with an ellipsis instead of pushing
-     a second scrollbar into a box this small. */
+    /* Never a horizontal scrollbar. The box has a fixed width, and each item in it can be narrower
+     than its content. Thus a long option name shortens with an ellipsis, and does not push a second
+     scrollbar into a box this small. */
     .panel-body {
         padding: 8px;
         display: grid;
@@ -152,7 +152,7 @@
         gap: 4px;
     }
 
-    /* The whole bottom edge is the resize grip, not a corner. */
+    /* The whole bottom edge is the resize grip, and not only a corner. */
     .edge {
         height: 7px;
         cursor: ns-resize;
@@ -466,9 +466,9 @@
         text-align: right;
     }
 
-    /* Drag the bottom edge to resize. The height lives in a custom property because the sidecar is
-     capped to the same number: whatever the view window becomes, the controls beside it never grow
-     past it, and the footer below is pushed down rather than squeezed up. */
+    /* Drag the bottom edge to resize. The height is in a custom property, because the sidecar has the
+     same number as its cap. For each height of the view window, the controls beside it never grow
+     past it. The footer below then moves down, and does not shrink. */
     .stage {
         background: var(--panel);
         border: 1px solid var(--rule);
@@ -502,7 +502,7 @@
         opacity: 0.5;
     }
     /* The readouts move too. They are the thing most likely to sit exactly where the object needs to
-     be, and unlike the panels they have no frame to grab, so the whole box is the handle. */
+     be, and unlike the panels they have no frame to grab. Thus the whole box is the handle. */
     .axes {
         position: absolute;
         right: 14px;
@@ -535,8 +535,8 @@
     #axes-lines:empty {
         display: none;
     }
-    /* The histogram is a control, not part of the handle: a drag that starts on it selects values
-     rather than moving the box. */
+    /* The histogram is a control, and not a part of the handle. A drag that starts on it selects
+     values, and does not move the box. */
     #hist {
         display: block;
         margin-top: 6px;
@@ -595,12 +595,12 @@
         color: var(--ink);
     }
 
-    /* A question mark in the corner, and a tile only when asked for. The description of what is being
-     looked at is worth having and is not worth a paragraph competing with the object, so it stays
-     folded away and the picture keeps the attention. */
-    /* The question mark and its tile are one hover target, so moving the pointer from the button onto
-     the tile does not close it on the way. The tile is fully opaque and sits above everything: the
-     previous version inherited the button's dimming and read as invisible. */
+    /* A question mark in the corner, and a tile only on request. The description of the view is useful,
+     but a paragraph beside the object takes attention from it. Thus it stays folded, and the picture
+     keeps the attention. */
+    /* The question mark and its tile are one hover target. Thus a move of the pointer from the button
+     onto the tile does not close it on the way. The tile is fully opaque, and is above everything. It
+     does not get the dim effect of the button, because with that it is nearly invisible. */
     .infowrap {
         position: absolute;
         right: 12px;
@@ -945,9 +945,9 @@
             return;
         }
 
-        // The fields come from the data rather than being written here, so this page renders any
+        // The fields come from the data, and this page does not write them. Thus this page renders any
         // parametric table: each field is a set of series measured over one common depth axis. The
-        // fields are what the generator reads.
+        // generator reads the fields.
         var VIEWS = DATA.fields;
 
         function say(id, text) {
@@ -961,9 +961,9 @@
             }
         }
 
-        // There is no heading band and no footer. What this is, what it is drawn from, and how to read
-        // it are behind the question mark in the corner, because the
-        // object is what the page is for and prose beside it is prose competing with it.
+        // There is no heading band and no footer. The description, its data source, and how to read it
+        // are behind the question mark in the corner. The page is for the object, and prose beside it
+        // takes attention from it.
         say("depth-name", DATA.depthLabel);
         say("value-name", DATA.valueLabel);
         // The tile holds the title and the text about the object, in one place, folded away.
@@ -982,35 +982,36 @@
 
         // The tile opens on hover, which is CSS. Nothing to wire.
 
-        // Each shape is an embedding of the same measured grid, and the choice is a test rather than a
-        // decoration. Residue is genuinely periodic mod 32, so the cylinder is the honest map for it;
-        // the torus imposes a periodicity on the round axis that does not exist. Structure that shows
-        // under one embedding and not another belongs to the map, not to the field, so agreement across
-        // shapes is the invariant content - the same null-by-subtraction every other reading here uses.
+        // Each shape is an embedding of the same measured grid. The choice is a test, and not a
+        // decoration. Residue is periodic mod 32. Thus the cylinder is the true map for it. The torus
+        // adds a periodicity on the round axis that does not exist. A structure that shows under one
+        // embedding, and not under another, comes from the map, and not from the field.
         //
-        // Each supplies a surface point and its outward normal for (u, v) in the unit square, where u
-        // runs along the rounds and v along the cut. The voxel is extruded along the normal.
+        // Thus agreement across shapes is the invariant content. That is the same null-by-subtraction as
+        // each other reading here.
+        //
+        // Each supplies a surface point and its outward normal for (u, v) in the unit square. The value
+        // u runs along the rounds, and v along the cut. The renderer extrudes the voxel along the normal.
         var TAU = 6.283185307179586;
 
-        // Order is one control shared by every shape that has a countable feature: sides for the
-        // polygonal solids, petals for the superformula ones, winding for the knots, curvature for the
-        // bends. It goes to 4096, where a polygon is a circle to within a pixel and the interesting
-        // reading is the approach rather than the limit.
+        // Order is one control for every shape with a countable feature. It is sides for the polygonal
+        // solids, petals for the superformula ones, winding for the knots, and curvature for the bends.
+        // It goes to 4096, where a polygon is a circle within a pixel. The useful reading is the
+        // approach, and the limit adds nothing.
         var orderAt = 6;
         function order() {
             return orderAt;
         }
 
-        // Shapes whose extent grows with the count, rather than only their detail, are capped. A prism
-        // at 4096 sides is still a prism the same size; a helicoid at 4096 turns is 23,591 units tall and
-        // left the camera behind. Measured, not guessed: the sweep that found it is in the scratch
-        // harness that checks every shape at orders 3 through 4096.
+        // A shape whose extent grows with the count, and not only its detail, has a cap. A prism at 4096
+        // sides is still a prism of the same size. A helicoid at 4096 turns is 23,591 units tall, and goes
+        // out of the view of the camera.
         function winding() {
             return Math.max(1, Math.min(48, orderAt / 6));
         }
 
-        // The grid this shape is currently carrying, so the space-filling layouts can recover a cell's
-        // integer index from the (u, v) they are handed.
+        // The current grid of this shape. Thus the space-filling layouts can find the integer index of a
+        // cell from the (u, v) that they get.
         var GRID = { span: 1, depth: 1 };
 
         /** Gielis's superformula: one equation whose parameters give circles, polygons, stars and
@@ -1035,7 +1036,7 @@
             ];
         }
 
-        /** Hilbert's curve, index to point. Its locality is the reason binary files are read this way:
+        /** Hilbert's curve, index to point. Its locality is the reason for this layout of binary files:
       bytes near each other in the file stay near each other on the surface. Cortesi 2011. */
         function hilbertAt(side, index) {
             var x = 0,
@@ -1063,8 +1064,8 @@
             return [x, y];
         }
 
-        /** Morton's order, the cheap alternative: interleave the bits. Kept beside Hilbert because the
-      difference between them on the same data is exactly the value of locality. */
+        /** Morton's order, the cheap alternative: interleave the bits. It stays beside Hilbert, because
+      the difference between them on the same data shows the value of locality. */
         function mortonAt(index) {
             var x = 0,
                 y = 0,
@@ -1095,17 +1096,17 @@
             return side;
         }
 
-        /** Wraps a position-only function into the {p, n} the renderer wants, taking the normal from the
-      surface itself by difference. Every shape below is then three lines instead of ten, and none
-      of them can disagree with its own normal. */
+        /** Wraps a position-only function into the {p, n} that the renderer wants, with the normal from a
+      difference on the surface itself. Every shape below is then three lines, and not ten, and none of
+      them can disagree with its own normal. */
         function surface(f) {
             return function (u, v) {
                 var step = 0.0015;
                 var here = f(u, v);
-                // At the far edge there is nothing ahead to difference against, so the step is taken
-                // backward and the result negated. Without the negation the tangent reverses, the cross
-                // product with it, and the last row of every field is lit and extruded upside down while the
-                // other rows are not - which reads as an inverted row of data rather than as a normal.
+                // At the far edge, there is nothing ahead for the difference. Thus the step goes backward,
+                // and the result changes sign. Without that sign change, the tangent reverses, and the cross
+                // product with it. The last row of every field then has its light and extrusion upside down.
+                // That reads as an inverted row of data, and not as a normal.
                 var backU = u + step > 1;
                 var backV = v + step > 1;
                 var alongU = f(backU ? u - step : u + step, v);
@@ -1132,7 +1133,7 @@
                     return { p: here, n: [0, 1, 0] };
                 }
                 n = [n[0] / len, n[1] / len, n[2] / len];
-                // Point it away from the middle, so a closed shape grows outward rather than into itself.
+                // Point it away from the middle. Thus a closed shape grows outward and not into itself.
                 if (n[0] * here[0] + n[1] * here[1] + n[2] * here[2] < 0) {
                     n = [-n[0], -n[1], -n[2]];
                 }
@@ -1623,10 +1624,9 @@
             },
         ];
 
-        // A transform is applied to the surface after the embedding and before the value is raised, so
-        // it changes where a cell sits without changing what the cell says. Same discipline as the
-        // shapes: anything that survives a transform is in the data, anything that appears under one is
-        // in the map.
+        // A transform applies to the surface after the embedding, and before the value raises it. Thus it
+        // changes the place of a cell, and not what the cell says. The rule is the same as for the shapes.
+        // A feature that survives a transform is in the data, and a feature that shows under one is in the map.
         function unit(n) {
             var len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
             return len ? [n[0] / len, n[1] / len, n[2] / len] : [0, 1, 0];
@@ -1739,7 +1739,7 @@
         // list is the user's, of any length, and later entries win where two claim the same cell.
         var marks = [];
         var markSeq = 0;
-        // Set from the theme on first paint, then owned by the colour inputs.
+        // Set from the theme on first paint, then owned by the color inputs.
         var ramp = { low: null, mid: null, high: null };
 
         var view = VIEWS[0];
@@ -1770,10 +1770,10 @@
         var fillLight = new THREE.DirectionalLight(0xffffff, 0.28);
         fillLight.position.set(-140, 70, -90);
         scene.add(fillLight);
-        // Both of those are above the field. Now that the camera turns all the way under, the underside
-        // needs its own light or it reads as one flat ambient tone and the relief disappears exactly
-        // where the light cone's cliff is most legible. Weaker than the key, so up and down stay
-        // distinguishable rather than the object looking lit from nowhere.
+        // Both of those are above the field. The camera turns all the way under. Thus the underside
+        // needs its own light. If not, it reads as one flat ambient tone, and the relief goes out where
+        // the cliff of the light cone is most legible. It is weaker than the key. Thus up and down stay
+        // different, and the object does not look lit from nowhere.
         var under = new THREE.DirectionalLight(0xffffff, 0.34);
         under.position.set(60, -180, -40);
         scene.add(under);
@@ -1810,7 +1810,7 @@
             scene.background = new THREE.Color(token("--sky"));
         }
 
-        /** Signed log, so six decades of amplitude fit one axis without the top crushing the rest. */
+        /** Signed log. Thus six decades of amplitude fit one axis, and the top does not crush the rest. */
         function shaped(value, ceiling) {
             var top = Math.log10(1 + ceiling);
             if (top <= 0) {
@@ -1828,15 +1828,15 @@
         var brush = null;
         var contrastAt = 0.6;
         var picked = null;
-        // Each step keeps its own selection: a range that means something in one field means nothing in
-        // the next, so switching steps restores what was selected there rather than carrying it across.
+        // Each step keeps its own selection, because a range that means something in one field means
+        // nothing in the next. Thus a change of step restores the selection of that step, and does not
+        // carry the old one across.
         var selections = {};
 
-        /** Writes the instance colors for one moment: the gradient underneath, a mark's own color over
-      it, and for a moving mark a mix between the two that depends on the clock. Separated from
-      build so an animating mark repaints colors alone rather than rebuilding the geometry sixty
-      times a second, which would be the difference between a page that turns and one that does
-      not. */
+        /** Writes the instance colors for one moment: the gradient under them, and the own color of a
+      mark over it. For a moving mark, it writes a mix of the two that depends on the clock. It is
+      separate from build. Thus a moving mark repaints only the colors, and does not build the
+      geometry again sixty times a second. Without that, the page does not turn smoothly. */
         function paintColors(now) {
             if (!mesh || !baseColor) {
                 return;
@@ -1847,8 +1847,8 @@
                 var g = baseColor[i * 3 + 1];
                 var b = baseColor[i * 3 + 2];
 
-                // The selection dragged on the histogram sits above every mark. It is what the eye is being
-                // pointed at right now, and a standing mark should not hide it.
+                // The selection that the user drags on the histogram is above every mark. The eye goes to it
+                // now, and a fixed mark must not hide it.
                 var mark = null;
                 var raw = rawOf[i];
                 for (var m = marks.length - 1; m >= 0; m -= 1) {
@@ -1864,8 +1864,8 @@
                 if (mark) {
                     var mix = 1;
                     if (mark.effect === "blink") {
-                        // Square: fully the mark colour or fully the field, nothing between, because a hard edge
-                        // is what the eye picks out of a crowded field.
+                        // Square: fully the mark color or fully the field, with nothing between. The eye finds a
+                        // hard edge in a crowded field.
                         mix = Math.floor(now / (mark.period / 2)) % 2 ? 0 : 1;
                     } else if (mark.effect === "pulse") {
                         mix = 0.5 + 0.5 * Math.sin((now / mark.period) * TAU);
@@ -1924,8 +1924,9 @@
             GRID.span = span;
             GRID.depth = depth;
 
-            // The overlay is read on the same grid, so a field of a different size is refused rather than
-            // stretched: comparing two fields cell by cell only means something when the cells correspond.
+            // The overlay uses the same grid. Thus the page refuses a field of a different size, and does
+            // not stretch it. A cell-by-cell compare of two fields means something only when the cells
+            // correspond.
             var tint = null;
             if (overlay && overlay !== view && overlay.rows.length === span) {
                 tint = overlay.rows;
@@ -1964,7 +1965,7 @@
                 }
             }
 
-            // Footprint from how densely the grid lands on the surface, so a 512-row cut does not overlap
+            // Footprint from how densely the grid lands on the surface. Thus a 512-row cut does not overlap
             // itself and a 32-row one does not leave the surface mostly empty.
             var footAcross = Math.max(0.55, Math.min(4.0, 150 / depth));
             var footAlong = Math.max(0.55, Math.min(4.0, 190 / span));
@@ -2010,14 +2011,13 @@
                 var reach = Math.abs(t) * lift * 4;
                 var high;
                 if (shape.key === "balloon") {
-                    // The value moves the surface rather than growing a spike, so the silhouette is the field.
+                    // The value moves the surface, and does not grow a spike. Thus the silhouette is the field.
                     seat.addScaledVector(normal, reach);
                     high = Math.max(0.8, Math.min(footAcross, footAlong));
                 } else {
-                    // No minimum height. Clamping quiet cells to a floor paints them all the same size and
-                    // color, and 512 rows of that aliases into periodic banding that reads as structure -
-                    // measured and refuted at 3.18 sigmas against a max-of-512 peak of 3.53. A renderer must
-                    // not manufacture what the instrument says is not there.
+                    // No minimum height. A clamp of quiet cells to a floor paints them all the same size and
+                    // color. Many rows of that alias into periodic bands that read as structure. A renderer
+                    // must not make a structure that the instrument says is not there.
                     high = reach;
                     seat.addScaledVector(normal, high / 2);
                 }
@@ -2028,7 +2028,7 @@
                 spot.updateMatrix();
                 mesh.setMatrixAt(i, spot.matrix);
 
-                // Height is the chosen cut; color is the overlay when there is one, so the surface carries
+                // Height is the chosen cut; color is the overlay when there is one. Thus the surface carries
                 // two fields at once and disagreement between them is visible as shape against color.
                 var paint = t;
                 if (tint && tintTop > 0) {
@@ -2043,10 +2043,10 @@
                 baseColor[i * 3 + 2] =
                     palette.zero[2] + (end[2] - palette.zero[2]) * eased;
 
-                // The raw value is kept per instance rather than the mark it matched. Which mark claims a
-                // cell then costs nothing to change: adding a mark, editing its range, or dragging a
-                // selection across the histogram repaints colors from these numbers instead of rebuilding
-                // the geometry, which is what makes a drag over 32,000 cells keep up with the pointer.
+                // Each instance keeps its raw value, and not the mark that it matched. Thus a change of the
+                // mark of a cell costs nothing. A new mark, an edit of its range, or a drag of a selection
+                // across the histogram repaints colors from these numbers. It does not build the geometry
+                // again. Thus a drag over 32,000 cells keeps up with the pointer.
                 rawOf[i] = tint ? tint[row][col] : rows[row][col];
             }
             drawn = kept.length;
@@ -2063,25 +2063,24 @@
             document.getElementById("shape-note").textContent = shape.note;
         }
 
-        // -- a small orbit controller, written rather than loaded ------------------------------------
+        // -- a small orbit controller, in this file, and not a loaded library -------------------------
         //
-        // The camera is an offset from the target and an up vector, not a pair of angles. Angles are what
-        // made the drag wrong: yaw and pitch are measured against the world, so what "left" means on the
-        // screen depends on where the camera already is, and past the pole it means the opposite. There
-        // is no orientation at which this version disagrees with the screen, because the axes it turns
-        // about are read off the camera at the moment of the move.
+        // The camera is an offset from the target and an up vector, and not a pair of angles. Yaw and
+        // pitch measure against the world. Thus with angles, "left" on the screen depends on the current
+        // place of the camera, and past the pole it means the opposite. This version agrees with the
+        // screen at each orientation, because it reads the axes of the turn from the camera at each move.
         //
-        // Right is recomputed on every pointermove rather than held for the gesture. Letting go and
-        // starting again therefore cannot desync it: there is no stored frame to go stale.
+        // The step calculates right again on every pointermove, and does not keep it for the gesture.
+        // Thus a release and a new start cannot lose sync, because there is no stored frame.
         //
         // The sense is grab and drag. Pull right and the object goes right, which means the camera orbits
-        // left, so both rotations are applied negatively.
+        // left. Thus both rotations have a negative sign.
         var target = new THREE.Vector3(0, 12, 0);
         var offset = new THREE.Vector3();
         var upVec = new THREE.Vector3(0, 1, 0);
         var right = new THREE.Vector3();
 
-        // Opening view, stated once as a direction and a distance rather than as angles.
+        // Opening view, stated once as a direction and a distance and not as angles.
         offset.set(
             Math.sin(-0.72) * Math.cos(0.62),
             Math.sin(0.62),
@@ -2130,14 +2129,14 @@
             var side = screenRight();
 
             if (panning) {
-                // The object follows the hand, so the target moves the other way.
+                // The object follows the hand. Thus the target moves the other way.
                 var reach = offset.length() * 0.0016;
                 target.addScaledVector(side, -dx * reach);
                 target.addScaledVector(upVec, dy * reach);
             } else {
-                // Horizontal about the camera's own up, vertical about the camera's own right. Rotating the
-                // up vector along with the offset on the vertical turn is what keeps the two perpendicular
-                // and the roll free of any accumulated tilt.
+                // Horizontal about the own up of the camera, vertical about the own right of the camera. The
+                // vertical turn rotates the up vector with the offset. Thus the two stay perpendicular, and
+                // the roll collects no tilt.
                 offset.applyAxisAngle(upVec, -dx * 0.006);
                 offset.applyAxisAngle(side, -dy * 0.006);
                 upVec.applyAxisAngle(side, -dy * 0.006).normalize();
@@ -2183,9 +2182,9 @@
 
         // -- the floating panel -----------------------------------------------------------------------
         //
-        // Every control is a dropdown or a slider rather than a list of buttons, and the whole thing
-        // moves, because it sits on top of the picture it controls and will otherwise cover the part
-        // being looked at.
+        // Every control is a dropdown or a slider, and not a list of buttons. The whole panel moves,
+        // because it is on top of the picture that it controls. If not, it covers the part that the
+        // user looks at.
 
         function fillOptions(select, items, chosen) {
             select.innerHTML = "";
@@ -2209,13 +2208,13 @@
         var stepPick = document.getElementById("pick-step");
         fillOptions(stepPick, VIEWS, 0);
 
-        // Steps are a sequence, not a set of alternatives: a representation is fed a step at a time and
-        // the point is to walk it. The dropdown and the two arrows go through one call, so the readout
-        // and the drawing cannot disagree about which step is up.
+        // Steps are a sequence, and not a set of alternatives. A representation gets one step at a time,
+        // and the user walks through them. The dropdown and the two arrows go through one call. Thus the
+        // readout and the drawing cannot disagree about the current step.
         function showStep(index) {
             var many = VIEWS.length;
             var at = ((index % many) + many) % many;
-            // Put this step's selection down before picking up the next one's.
+            // Put down the selection of this step before the next step takes its own.
             if (view) {
                 selections[view.key] = { brush: brush, picked: picked };
             }
@@ -2257,8 +2256,8 @@
             redraw();
         });
 
-        // Off is first, because reading one field against another only means something when it can also
-        // be turned off and the field seen alone.
+        // Off is first. A read of one field against another means something only when the user can also
+        // turn it off, and see the field alone.
         var overlayPick = document.getElementById("pick-overlay");
         var overlayItems = [{ label: "Off", field: null }].concat(
             VIEWS.map(function (one) {
@@ -2271,9 +2270,9 @@
             redraw();
         });
 
-        // Order is logarithmic on the slider: the interesting ground is 3 to 40 sides, and 4096 is the
-        // far end where a polygon has become a circle. A linear slider would spend nine tenths of its
-        // travel where nothing changes.
+        // Order is logarithmic on the slider. The useful range is 3 to 40 sides, and 4096 is the far end,
+        // where a polygon is a circle. A linear slider spends nine tenths of its travel where nothing
+        // changes.
         var orderSlider = document.getElementById("order");
         orderSlider.min = 0;
         orderSlider.max = 1000;
@@ -2310,8 +2309,8 @@
 
         // -- readouts: which of them show is the user's ------------------------------------------------
         //
-        // Which numbers are worth having on screen depends on what is being looked at, so the list is a
-        // set of checkboxes and the corner shows whatever is ticked.
+        // The useful numbers on screen depend on the view. Thus the list is a set of checkboxes, and the
+        // corner shows each ticked item.
 
         var METRICS = [
             {
@@ -2441,12 +2440,12 @@
             metricHolder.appendChild(row);
         });
 
-        // -- the distribution, and selecting from it ---------------------------------------------------
+        // -- the distribution, and a selection from it -------------------------------------------------
         //
-        // The readouts said what the field is. This says what is in it: how the values are actually
-        // distributed, rather than only their largest. Dragging across it selects a set of values and a
-        // click selects the one bin under the pointer, and either way the cells holding those values are
-        // lit in the object while the numbers underneath say how many they are.
+        // The readouts tell what the field is. This tells what is in it: the distribution of the values,
+        // and not only their largest. A drag across it selects a set of values. A click selects the one
+        // bin under the pointer. In both cases, the cells with those values light up in the object, and
+        // the numbers below give their count.
 
         var BINS = 96;
         var histCanvas = document.getElementById("hist");
@@ -2526,9 +2525,9 @@
             ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
             ctx.clearRect(0, 0, wide, high);
 
-            // Counts are drawn on a log scale. A field whose values pile into one bin - which is most of
-            // them, the plateau being what it is - draws every other bin as nothing at all on a linear
-            // one, and the tail is the part worth seeing.
+            // The counts use a log scale. In most fields, the values pile into one bin, because of the
+            // plateau. On a linear scale, every other bin then shows as nothing, and the tail is the
+            // part that the user needs to see.
             var top = Math.log10(1 + binMost);
             var step = wide / BINS;
             for (var i = 0; i < BINS; i += 1) {
@@ -2545,8 +2544,8 @@
                 );
             }
 
-            // A cell clicked in the object is drawn as a line at its value, so the thing seen in the shape
-            // can be located in the distribution.
+            // A cell clicked in the object shows as a line at its value. Thus the user can find a feature of
+            // the shape in the distribution.
             if (picked !== null && isFinite(picked) && binTo > binFrom) {
                 var mark = ((picked - binFrom) / (binTo - binFrom)) * wide;
                 ctx.fillStyle = token("--warm");
@@ -2563,9 +2562,9 @@
             var same = 0;
             for (var r = 0; r < rows.length; r += 1) {
                 for (var c = 0; c < rows[r].length; c += 1) {
-                    // The picked value came back through a Float32Array and the table holds doubles, so an
-                    // exact comparison never matches and every pick reports nothing, itself included. Rounding
-                    // the table value to single precision is the comparison that is actually being asked for.
+                    // The picked value comes back through a Float32Array, and the table holds doubles. Thus an
+                    // exact compare never matches, and every pick reports nothing, also itself. The correct
+                    // compare rounds the table value to single precision.
                     if (Math.fround(rows[r][c]) === picked) {
                         same += 1;
                     }
@@ -2652,8 +2651,8 @@
             brushing = false;
             var box = histCanvas.getBoundingClientRect();
             var now = event.clientX - box.left;
-            // A click rather than a drag: take the single bin under the pointer, which is one value of the
-            // data rather than a set of them.
+            // A click, and not a drag: take the single bin under the pointer. That is one value of the
+            // data, and not a set of values.
             if (Math.abs(now - brushStart) < 3) {
                 var wide = histCanvas.clientWidth || 232;
                 var at = Math.floor((now / wide) * BINS);
@@ -2668,8 +2667,8 @@
             repaint();
         });
 
-        // Double click clears, and a selection can be promoted to a standing mark so it survives being
-        // replaced by the next drag.
+        // A double click clears. A selection can become a fixed mark. Thus it survives when the next drag
+        // replaces the selection.
         histCanvas.addEventListener("dblclick", function () {
             brush = null;
             drawHist();
@@ -2698,8 +2697,8 @@
             lowPick.value = hexOf(ramp.low || toRgb(token("--cool")));
             midPick.value = hexOf(ramp.mid || toRgb(token("--sunk")));
             highPick.value = hexOf(ramp.high || toRgb(token("--warm")));
-            // The legend is the ramp itself with the values at its ends, so the panel says what the colors
-            // mean without being opened. Everything that changes them is folded away behind Settings.
+            // The legend is the ramp itself, with the values at its ends. Thus the panel tells what the
+            // colors mean, also when it is not open. All the controls that change them are behind Settings.
             document.getElementById("ramp-strip").style.background =
                 "linear-gradient(to right, " +
                 lowPick.value +
@@ -2708,9 +2707,9 @@
                 ", " +
                 highPick.value +
                 ")";
-            // The end labels start as the numbers the data happens to hold and are then the reader's to
-            // write. What a colour means is asserted by whoever is reading, not carried in by the values,
-            // so once one has been typed over it is left alone.
+            // The end labels start as the numbers of the data, and then the reader can write them. The
+            // reader decides what a color means, and the values do not. Thus, after the reader types over
+            // a label, the page does not change it.
             if (bins) {
                 if (!rampNames.low) {
                     document.getElementById("ramp-low").textContent =
@@ -2732,7 +2731,7 @@
             cell.addEventListener("input", function () {
                 rampNames[which] = this.textContent.trim();
             });
-            // Enter ends the edit rather than opening a second line inside the label.
+            // Enter ends the edit and not opening a second line inside the label.
             cell.addEventListener("keydown", function (event) {
                 if (event.key === "Enter") {
                     event.preventDefault();
@@ -2753,9 +2752,9 @@
             });
         });
 
-        // Contrast is the exponent the value is raised to before it is mixed into the ramp. Below one it
-        // lifts the quiet cells toward full color, which is what makes a faint structure visible against
-        // a plateau; above one it does the reverse and leaves only the loudest cells colored.
+        // Contrast is the exponent of the value before the mix into the ramp. Below one, it lifts the
+        // quiet cells toward full color, and a faint structure then shows against a plateau. Above one,
+        // it does the reverse, and only the loudest cells keep their color.
         document
             .getElementById("contrast")
             .addEventListener("input", function () {
@@ -2852,8 +2851,8 @@
         document
             .getElementById("mark-add")
             .addEventListener("click", function () {
-                // A new mark opens on the range the current field actually holds. So it claims something the
-                // moment it appears rather than starting empty and looking broken.
+                // A new mark opens on the range of the current field. Thus it claims cells immediately, and
+                // does not start empty and look broken.
                 var top = 0;
                 var rows = view.rows;
                 for (var r = 0; r < rows.length; r += 1) {
@@ -2877,11 +2876,11 @@
                 redraw();
             });
 
-        // -- moving the boxes --------------------------------------------------------------------------
+        // -- the move of the boxes ---------------------------------------------------------------------
         //
-        // Three things float over the stage and all three get in the way of the object sooner or later,
-        // so all three move. One routine rather than three copies: the box to move and the part of it
-        // that is the handle, which for the readouts is the whole box because it has no frame to grab.
+        // Three boxes float over the stage, and each of them can hide the object. Thus all three move.
+        // One routine, and not three copies, takes the box to move and the part of it that is the
+        // handle. For the readouts, the handle is the whole box, because it has no frame to grab.
 
         function movable(box, handle) {
             var held = false;
@@ -2889,7 +2888,7 @@
             var grabY = 0;
 
             handle.addEventListener("pointerdown", function (event) {
-                // A button inside the handle is a button, not a grip.
+                // A button inside the handle is a button, and not a grip.
                 if (
                     event.target.tagName === "BUTTON" ||
                     event.target.tagName === "INPUT"
@@ -2897,8 +2896,8 @@
                     return;
                 }
                 held = true;
-                // Pin the box to left/top before the first move, so a box positioned from the right or the
-                // bottom does not jump across the stage as soon as left is set.
+                // Pin the box to left/top before the first move. Thus a box with a position from the right
+                // or the bottom does not jump across the stage when the code sets left.
                 var here = box.getBoundingClientRect();
                 var room = box.parentElement.getBoundingClientRect();
                 box.style.left = here.left - room.left + "px";
@@ -2977,7 +2976,7 @@
                     : "−";
             });
 
-        // -- resizing a box, and filling the stage with it ---------------------------------------------
+        // -- the resize of a box, and a box that fills the stage ---------------------------------------
 
         function resizable(box, edge) {
             var held = false;
@@ -3000,7 +2999,7 @@
                 }
                 var room = box.parentElement.getBoundingClientRect();
                 var want = startHigh + (event.clientY - startY);
-                // Never taller than the stage it floats on, never so short it has no content showing.
+                // Never taller than its stage, and never so short that it shows no content.
                 body.style.maxHeight =
                     Math.max(40, Math.min(room.height - 60, want)) + "px";
             });
@@ -3081,11 +3080,11 @@
             });
         });
 
-        // -- picking in the object, read on the distribution -------------------------------------------
+        // -- a pick in the object, shown on the distribution -------------------------------------------
         //
-        // The histogram selects cells in the object. This is the same road travelled the other way: click
-        // a cell and its value is marked on the distribution, so a feature seen in the shape can be found
-        // in the numbers rather than only described.
+        // The histogram selects cells in the object. This is the same path in the other direction. Click
+        // a cell, and the page marks its value on the distribution. Thus the user can find a feature of
+        // the shape in the numbers, and not only describe it.
 
         var caster = new THREE.Raycaster();
         var atScreen = new THREE.Vector2();
@@ -3127,9 +3126,9 @@
 
         // -- opening state, as parameters ---------------------------------------------------------------
         //
-        // A caller that wants a particular view asks for it here rather than publishing a page and
-        // telling the reader which controls to move. Everything is optional; anything not named keeps the
-        // default the page already had.
+        // A caller that wants a specific view asks for it here. It does not publish a page and tell the
+        // reader which controls to move. All parameters are optional, and each one that the caller does
+        // not name keeps the default of the page.
 
         var SET = DATA.settings || {};
 
@@ -3144,8 +3143,8 @@
                     return;
                 }
             }
-            // Named and not found is worth saying, because the page otherwise opens in the default state
-            // and looks like the setting was ignored on purpose.
+            // Report a name that the page does not find. If not, the page opens in the default state, and
+            // the setting looks ignored by design.
             document.getElementById("hist-out").innerHTML =
                 '<span class="none">no such setting value: ' + key + "</span>";
         }
@@ -3243,8 +3242,8 @@
             };
         }
 
-        // The observer. Given as angles because they are what a person means by "from above and to the
-        // left", then turned into the offset the trackball actually carries.
+        // The observer. The caller gives it as angles, because a person means angles by "from above and
+        // to the left". The page then turns them into the offset that the trackball carries.
         if (SET.yaw || SET.pitch || SET.distance) {
             var reach = SET.distance || offset.length();
             var upAngle = SET.pitch || 0;
@@ -3267,8 +3266,8 @@
             redraw();
         }
 
-        // Motion. Turns per minute about the observer's own up or right, which keeps turning about the
-        // axis the reader sees rather than a world axis that drifts as the object is dragged.
+        // Motion. Turns per minute about the own up or right of the observer. Thus the turn stays about
+        // the axis that the reader sees, and not a world axis that drifts during a drag.
         if (SET.spin) {
             var perFrame = (SET.spin * TAU) / (60 * 60);
             var about = SET.spinaxis === "right" ? "right" : "up";
@@ -3293,19 +3292,19 @@
 
         window.addEventListener("resize", resize);
 
-        // Dragging the stage's corner changes its height but fires no window resize, so the renderer
-        // would keep drawing at the old size and the picture would stretch. Watching the element itself
-        // catches the drag, and writing the height back out as a custom property is what keeps the
-        // sidecar's cap tied to whatever the view window has become.
+        // A drag of the corner of the stage changes its height, but fires no window resize. Thus the
+        // renderer draws at the old size, and the picture stretches. A watch on the element itself
+        // catches the drag. The height then goes back out as a custom property. That keeps the cap of
+        // the sidecar tied to the size of the view window.
         if (window.ResizeObserver) {
             var stage = document.querySelector(".stage");
             var wasHigh = 0;
             new ResizeObserver(function () {
-                // offsetHeight, not clientHeight. clientHeight leaves out the stage's 1px borders, and with
-                // box-sizing: border-box writing it back as the height makes the box two pixels shorter,
-                // which fires this observer again, which takes off another two. The stage walks down to its
-                // minimum on its own while nobody touches it. offsetHeight is the same number the height
-                // property means, so writing it back changes nothing and the loop has no step.
+                // offsetHeight, and not clientHeight. clientHeight leaves out the 1px borders of the stage.
+                // With box-sizing: border-box, a write of it back as the height makes the box two pixels
+                // shorter. That fires this observer again, and it takes off another two. The stage then goes
+                // down to its minimum with no user action. offsetHeight is the same number as the height
+                // property. Thus its write back changes nothing, and the loop has no step.
                 var high = stage.offsetHeight;
                 if (Math.abs(high - wasHigh) < 1) {
                     return;

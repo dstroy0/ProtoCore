@@ -1,21 +1,24 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the SSH server's hot cryptographic ops: the curve25519 KEX
-// (x25519 ephemeral gen + shared secret), the ssh-ed25519 host-key signature over the exchange hash
-// (the one-time-per-connection handshake cost), and the chacha20-poly1305@openssh.com record layer
-// (the per-packet, steady-state throughput op). Pure (no socket / no lwIP), but it pulls in the field
-// arithmetic + SHA-512 + ChaCha20 + Poly1305, so link those.
+// Host-side microbenchmark for the SSH server's hot cryptographic ops. The first is the curve25519 KEX (x25519
+// ephemeral gen + shared secret). The second is the ssh-ed25519 host-key signature over the exchange hash: the
+// one-time-per-connection handshake cost. The third is the chacha20-poly1305@openssh.com record layer: the per-packet,
+// steady-state throughput op. Pure (no socket / no lwIP), but it pulls in the field arithmetic + SHA-512 + ChaCha20 +
+// Poly1305. Thus link those.
 //
-// NOTE: on host, curve25519/ed25519 field inversion runs in software (Fermat a^(p-2)); on the ESP32 it
-// is offloaded to the MPI/RSA accelerator, so the DEVICE figures come from the rig /bench ssh ops and
-// this host ns/op is a relative baseline. Build + run:
+// NOTE: on host, curve25519/ed25519 field inversion runs in software (Fermat a^(p-2)). On the ESP32, the MPI/RSA
+// accelerator does it. Thus the DEVICE figures come from the rig /bench ssh ops, and this host ns/op is a relative
+// baseline. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_SSH=1 test/performance_benching/network_drivers/presentation/ssh/host.c
 //   src/crypto/asymmetric/curve25519.c src/crypto/asymmetric/ed25519.c src/crypto/hash/sha512.c
 //   src/crypto/cipher/chacha20.c src/crypto/mac/poly1305.c src/crypto/aead/chachapoly.c
 //   src/mmgr/secure.c src/mmgr/arena.c src/memoria_operor/memoria_operor.h.c
 //   src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bssh && /tmp/bssh
+// ```
 
 #define PROTOCORE_ENABLE_SSH 1
 #include "crypto/aead/chachapoly/chachapoly.h"
@@ -24,7 +27,6 @@
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t tw[4096]; // test-side working bytes for the crypto entry points
 
@@ -36,8 +38,8 @@ int main(void)
 
     // KEX: X25519 ephemeral public key = scalarmult(sk, base). One per connection.
     uint8_t sk[32], pk[32], peer_pk[32], shared[32];
-    memset(sk, 0x11, sizeof(sk));
-    memset(peer_pk, 0x22, sizeof(peer_pk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sk), .val = (uint8_t)(0x11), .bytes = (sizeof(sk)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (peer_pk), .val = (uint8_t)(0x22), .bytes = (sizeof(peer_pk)));
     {
         double ns = 0.0;
         HBENCH_NS(
@@ -68,9 +70,9 @@ int main(void)
         hbench_row("ssh", "x25519 (KEX shared secret)", ns, 0);
     }
 
-    // Field arithmetic: the radix-2^16 schoolbook multiply / square (protocore_gf = int64[16]). This is the
-    // innermost hot op of the Montgomery ladder (~9 field mul/sq per ladder step x 255 steps) and thus the
-    // dominant cost of every X25519 / ed25519 scalar multiplication - the target for S3 vector (QACC) SIMD.
+    // Field arithmetic: the radix-2^16 schoolbook multiply / square (protocore_gf = int64[16]). This is the innermost
+    // hot op of the Montgomery ladder (~9 field mul/sq per ladder step x 255 steps). Thus it is the dominant cost of
+    // every X25519 / ed25519 scalar multiplication, and the target for S3 vector (QACC) SIMD.
     protocore_gf ga, gb, go;
     for (int k = 0; k < 16; k++)
     {
@@ -102,8 +104,8 @@ int main(void)
 
     // Host key: ssh-ed25519 signature over the 32-byte exchange hash H. One per connection.
     uint8_t seed[32], sig[64], hash[32];
-    memset(seed, 0x33, sizeof(seed));
-    memset(hash, 0x44, sizeof(hash));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (seed), .val = (uint8_t)(0x33), .bytes = (sizeof(seed)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (hash), .val = (uint8_t)(0x44), .bytes = (sizeof(hash)));
     {
         double ns = 0.0;
         HBENCH_NS(
@@ -116,18 +118,18 @@ int main(void)
         hbench_row("ssh", "ed25519_sign (host key)", ns, 0);
     }
 
-    // Record layer: chacha20-poly1305@openssh.com encrypt of a full 1 KB data packet. The per-packet
-    // steady-state op, so its throughput (MB/s over the payload) is the interesting figure.
+    // Record layer: chacha20-poly1305@openssh.com encrypt of a full 1 KB data packet. The per-packet steady-state op.
+    // Thus its throughput (MB/s over the payload) is the figure that matters.
     const uint32_t plen = 1024;
     uint8_t key[PROTOCORE_CHACHAPOLY_KEY_LEN];
-    memset(key, 0x55, sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0x55), .bytes = (sizeof(key)));
     static uint8_t src[4 + 1024];
     static uint8_t dst[4 + 1024 + PROTOCORE_CHACHAPOLY_TAG_LEN];
     src[0] = 0;
     src[1] = 0;
     src[2] = (uint8_t)(plen >> 8);
     src[3] = (uint8_t)plen;
-    memset(src + 4, 0x66, plen);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (src + 4), .val = (uint8_t)(0x66), .bytes = (plen));
     {
         uint32_t seq = 0;
         double ns = 0.0;

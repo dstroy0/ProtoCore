@@ -1,51 +1,58 @@
 #!/usr/bin/env bash
-# Auto-fix files so the CI Code-Formatting / Markdown-Formatting / Spellcheck jobs never
-# fail on something a tool can fix:
-#   1. clang-format -i on the STAGED C/C++/.ino files  (CI: clang-format-22 --style=file
-#      --dry-run --Werror)
-#   1b. a read-only drift WARNING for tracked C/C++/.ino files that are not part of this commit
-#      (CI lints the whole tree, so pre-existing drift fails CI on an unrelated commit)
-#   2. black on staged .py  (line-length from pyproject.toml)
-#   3. prettier --write on staged .md/.json/.yml/.yaml/.css/.html/.js/.cjs/.mjs, minus
-#      .prettierignore
-#   3b. shfmt -i 4 -ci on staged .sh and on these hooks
-#   4. auto-add any unknown cspell words from the staged docs (README.md + docs/**/*.md) to
-#      cspell.json  (CI: cspell config cspell.json over README.md + docs/**/*.md)
-#   5. regenerate the test-matrix-derived files (platformio.ini + test/README.md) when
-#      test/test_matrix.json is staged  (CI: python3 test/harness.py env gen --check)
-# then re-stages whatever it changed.
+# Fix files automatically, and thus the CI Code-Formatting / Markdown-Formatting / Spellcheck
+# jobs never fail on a defect that a tool can fix. The steps:
 #
-# EVERY auto-fix step is scoped to what you are actually committing. The hook never edits or
-# stages a file you did not touch: a commit stays reviewable, and an unrelated drifted file can
-# never ride along inside it. Repo-wide drift is surfaced as a warning (step 1b) so you still
-# learn CI will fail - fix it in its own commit, which is where that change belongs.
-# Set PROTOCORE_HOOK_NO_DRIFT_SCAN=1 to skip the whole-tree drift scan.
+# ```
+#   1.  clang-format -i on the STAGED C/C++/.ino files   (CI: clang-format-22 --style=file
+#       --dry-run --Werror)
+#   1b. a read-only drift WARNING for tracked C/C++/.ino files outside this commit
+#       (CI lints the whole tree, and old drift fails CI on an unrelated commit)
+#   2.  black on staged .py   (line-length from pyproject.toml)
+#   3.  prettier --write on staged .md/.json/.yml/.yaml/.css/.html/.js/.cjs/.mjs, minus
+#       .prettierignore
+#   3b. shfmt -i 4 -ci on staged .sh and on these hooks
+#   4.  add the unknown cspell words of the staged docs (README.md + docs/**/*.md) to
+#       cspell.json   (CI: cspell config cspell.json over README.md + docs/**/*.md)
+#   5.  regenerate the files from the test matrix (platformio.ini + test/README.md) when
+#       test/test_matrix.json is staged   (CI: python3 test/harness.py env gen --check)
+# ```
+#
+# The hook then stages again each file that it changed.
+#
+# EVERY automatic fix applies only to the files of this commit. The hook never edits or stages a
+# file that you did not touch. Thus a commit stays reviewable, and an unrelated drifted file never
+# goes into it.
+#
+# Step 1b shows drift in the rest of the tree as a warning. Thus you know that CI fails. Fix that
+# drift in its own commit. Set PROTOCORE_HOOK_NO_DRIFT_SCAN=1 to skip the whole-tree drift scan.
 #
 # Install once per clone:   git config core.hooksPath tools/git-hooks
-# Uses the locally installed tools (clang-format, and prettier/cspell via npx). If a tool is
-# missing that step is skipped rather than blocking the commit.
+#
+# The hook uses the locally installed tools (clang-format, and prettier/cspell through npx). If a
+# tool is absent, the hook skips that step, and does not stop the commit.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" 2>/dev/null || exit 0
 
-# Staged (added/copied/modified) paths matching the given pathspecs, excluding build_opt.h.
+# Staged (added/copied/modified) paths that match the given pathspecs, without build_opt.h.
 staged() { git diff --cached --name-only --diff-filter=ACM -- "$@" 2>/dev/null | grep -v '/build_opt\.h$'; }
 
 # 1) clang-format the STAGED C/C++/.ino files, then re-stage them.
-mapfile -t CF < <(staged '*.cpp' '*.h' '*.hpp' '*.cc' '*.ino')
+mapfile -t CF < <(staged '*.c' '*.cpp' '*.h' '*.hpp' '*.cc' '*.ino')
 if [ "${#CF[@]}" -gt 0 ] && command -v clang-format >/dev/null 2>&1; then
     printf '%s\n' "${CF[@]}" | xargs -d '\n' -P4 -n40 clang-format -i --style=file
     git add -- "${CF[@]}"
 fi
 
 # 1b) Read-only drift check over the tracked C/C++/.ino files NOT in this commit. CI lints the
-# whole tree, so a file that drifted in an earlier commit fails CI on an unrelated one. Warn
-# instead of reformatting it: silently absorbing an unrelated file into this commit is what makes
-# a diff unreviewable. Nothing here writes or stages - fix the listed files in their own commit.
+# whole tree. Thus a file that drifted in an earlier commit fails CI on an unrelated one. Warn, and
+# do not format it again. An unrelated file that goes into this commit with no report makes a diff
+# unreviewable. Nothing here writes or stages, and the listed files get their own commit.
 if [ "${PROTOCORE_HOOK_NO_DRIFT_SCAN:-0}" != "1" ] && command -v clang-format >/dev/null 2>&1; then
-    # Candidates = tracked sources minus the staged set (those were just formatted above).
-    # Note: `list | grep -Fxv -f staged` exits 1 when it filters everything out, so it is kept
-    # out of an `&&/||` chain - `|| cat` there would re-emit the whole list.
-    ALL_SRC=$(git ls-files '*.cpp' '*.h' '*.hpp' '*.cc' '*.ino' | grep -v '/build_opt\.h$')
+    # Candidates = tracked sources minus the staged set, which step 1 just formatted.
+    #
+    # Note: `list | grep -Fxv -f staged` exits 1 when it filters all lines out. Thus it stays out
+    # of an `&&/||` chain, because `|| cat` there writes the whole list again.
+    ALL_SRC=$(git ls-files '*.c' '*.cpp' '*.h' '*.hpp' '*.cc' '*.ino' | grep -v '/build_opt\.h$')
     if [ "${#CF[@]}" -gt 0 ]; then
         CANDIDATES=$(printf '%s\n' "$ALL_SRC" | grep -Fxv -f <(printf '%s\n' "${CF[@]}") || true)
     else
@@ -70,18 +77,19 @@ if [ "${#PY[@]}" -gt 0 ] && python -m black --version >/dev/null 2>&1; then
     python -m black -q "${PY[@]}" 2>/dev/null && git add -- "${PY[@]}"
 fi
 
-# 3) prettier over every type it owns (the CRLF-safe end-of-line so Windows checkouts do not
-# false-flag). .prettierignore decides what is out of scope and says why for each entry - the two
-# spliced matrices, the json.dump baselines, the generated theme CSS and docs/*.html - so this
-# lists file types and nothing else. The web-asset HTML under src/web_assets/input IS formatted:
-# build_assets.py minifies it into the served string, so its shape never reaches a blob.
+# 3) prettier over every type that it owns, with the CRLF-safe end of line. Thus Windows checkouts
+# do not give false flags. The file .prettierignore decides what is out of scope, and tells why.
+# It lists the two spliced matrices, the json.dump baselines, the generated theme CSS and
+# docs/*.html. Thus this step lists only file types. Prettier DOES format the web-asset HTML under
+# src/web_assets/input. The script build_assets.py minifies it into the served string. Thus its
+# shape never gets to a blob.
 mapfile -t PF < <(staged '*.md' '*.json' '*.yml' '*.yaml' '*.css' '*.html' '*.js' '*.cjs' '*.mjs')
 if [ "${#PF[@]}" -gt 0 ]; then
     npx --no-install prettier --write --end-of-line auto "${PF[@]}" >/dev/null 2>&1 && git add -- "${PF[@]}"
 fi
 
-# 3b) shfmt on the staged shell, including the hooks themselves, which are shell with no extension.
-# -i 4 -ci is what the tree already uses; `ci.py fmt` runs the same flags over the whole tree.
+# 3b) shfmt on the staged shell, and on the hooks themselves, which are shell with no extension.
+# The tree uses -i 4 -ci, and `ci.py fmt` runs the same flags over the whole tree.
 mapfile -t SH < <(staged '*.sh' 'tools/git-hooks/pre-commit' 'tools/git-hooks/post-commit')
 if [ "${#SH[@]}" -gt 0 ] && command -v shfmt >/dev/null 2>&1; then
     shfmt -i 4 -ci -w "${SH[@]}" >/dev/null 2>&1 && git add -- "${SH[@]}"
@@ -101,10 +109,11 @@ if [ "${#MD[@]}" -gt 0 ] && [ -f cspell.json ]; then
     fi
 fi
 
-# 5) test matrix -> regenerate the derived files. platformio.ini + test/README.md are
-# generated from test/test_matrix.json (the single source of truth for the native test
-# envs); CI hard-fails if platformio.ini drifts (python3 test/harness.py env gen --check).
-# Regenerate + re-stage both so a matrix edit never leaves the derived files behind.
+# 5) test matrix -> regenerate the derived files. The file test/test_matrix.json is the single
+# source of truth for the native test envs. The files platformio.ini and test/README.md come from
+# it. CI fails hard
+# if platformio.ini drifts (python3 test/harness.py env gen --check). Regenerate and stage both
+# again. Thus a matrix edit always updates the derived files.
 if staged 'test/test_matrix.json' | grep -q .; then
     PYBIN=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
     if [ -n "$PYBIN" ]; then
@@ -113,11 +122,12 @@ if staged 'test/test_matrix.json' | grep -q .; then
     fi
 fi
 
-# 6) HARD GATE - banned constructs in src/ (docs/SRCBANNED.md). Unlike every step above, this does
-# not fix or warn: it FAILS the commit. A staged src/ source using strlen, <stdlib.h> / heap / parse
-# functions, the auto keyword, delay(), a non-reentrant gmtime family call, or an em-dash cannot be
-# committed. The scanner self-filters to src/ (examples/ + test/ are exempt) and ignores mentions in
-# comments / string literals, so only real code trips it. Set PROTOCORE_HOOK_NO_BANNED_SCAN=1 to bypass.
+# 6) HARD GATE - banned constructs in src/ (docs/SRCBANNED.md). This step does not fix or warn,
+# as the steps above do. It FAILS the commit. A staged src/ source cannot go in if it uses strlen,
+# <stdlib.h> / heap / parse functions, or the auto keyword. The same applies to delay(), a
+# non-reentrant gmtime family call, and an em-dash. The scanner reads only src/ (examples/ and
+# test/ are exempt), and ignores mentions in comments / string literals. Thus only real code
+# trips it. Set PROTOCORE_HOOK_NO_BANNED_SCAN=1 to bypass.
 if [ "${PROTOCORE_HOOK_NO_BANNED_SCAN:-0}" != "1" ]; then
     mapfile -t SB < <(staged '*.c' '*.cc' '*.cpp' '*.h' '*.hpp' '*.ino')
     if [ "${#SB[@]}" -gt 0 ]; then
@@ -129,10 +139,10 @@ if [ "${PROTOCORE_HOOK_NO_BANNED_SCAN:-0}" != "1" ]; then
     fi
 fi
 
-# 7) HARD GATE - test/coverage.xml against the SonarQube generic coverage format. A report that
-# breaks the schema is rejected by the scan outright, and one whose line numbers outrun the sources
-# it describes is read as coverage of lines that moved. Both land as a silent number on the
-# dashboard rather than an error here, so the commit is what stops them.
+# 7) HARD GATE - test/coverage.xml against the SonarQube generic coverage format. The scan
+# rejects a report that breaks the schema. It reads a report whose line numbers go past its
+# sources as coverage of lines that moved. Both become a number on the dashboard with no error.
+# Thus the commit stops them.
 if staged 'test/coverage.xml' | grep -q .; then
     PYBIN=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
     if [ -n "$PYBIN" ] && ! "$PYBIN" -m tools.ci_tooling.check.check_coverage_xml --quiet; then
@@ -141,10 +151,10 @@ if staged 'test/coverage.xml' | grep -q .; then
     fi
 fi
 
-# 8) Stamp the STAGED source files with the current version, then re-stage them. The stamp sits on
-# the copyright line and names the release a file's contents were last edited against, so it moves
-# per file rather than per release: a file this commit does not touch keeps the version it had.
-# Generated files are skipped - their generator writes their stamp.
+# 8) Stamp the STAGED source files with the current version, then stage them again. The stamp is
+# on the copyright line, and names the release of the last edit of the file. Thus it moves for each
+# file, and not for each release. A file that this commit does not touch keeps its version. The
+# step skips generated files, because their generator writes their stamp.
 mapfile -t VS < <(staged 'src' 'test' 'core_setup' 'include' 'tools')
 if [ "${#VS[@]}" -gt 0 ]; then
     PYBIN=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
@@ -153,9 +163,9 @@ if [ "${#VS[@]}" -gt 0 ]; then
     fi
 fi
 
-# 9) HARD GATE - every file printing the project version is registered in .bumpversion.cfg. bump2version
-# rewrites the files its config names and nothing else, so an unregistered site keeps displaying the
-# previous number after a release with nothing to report it.
+# 9) HARD GATE - every file that prints the project version must be in .bumpversion.cfg. The tool
+# bump2version rewrites only the files that its config names. Thus a site that is not in the config
+# keeps the previous number after a release, and nothing reports it.
 if staged '*.md' '*.json' '*.yml' '*.yaml' '*.properties' '*.svg' '*.html' 'docs/Doxyfile' '.bumpversion.cfg' | grep -q .; then
     PYBIN=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
     if [ -n "$PYBIN" ] && ! "$PYBIN" -m tools.ci_tooling.check.check_version_sites --quiet; then

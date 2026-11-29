@@ -4,11 +4,10 @@
 
 ## What this example teaches
 
-By default the server answers one request per TCP connection and closes it
-(`Connection: close`). With keep-alive enabled, one connection serves many
-requests - the big win when a browser loads a page plus its assets, or a client
-polls an endpoint. The crucial point: **it is transparent to your handlers.** You
-write the same routes; the server decides keep-alive vs close and emits the right
+By default, the server answers one request for each TCP connection, and closes it (`Connection: close`).
+With keep-alive on, one connection serves many requests. That is a large gain when a browser gets a page
+and its assets, or when a client does a poll of an endpoint. The important point: **your handler sees no
+difference.** You write the same routes. The server decides keep-alive or close, and sends the correct
 `Connection` header.
 
 **The behavior rules.** Keep-alive follows the HTTP spec, with safety bounds:
@@ -17,22 +16,22 @@ write the same routes; the server decides keep-alive vs close and emits the righ
 - HTTP/1.0: it closes unless the client sends `Connection: keep-alive`.
 - Error responses (400/413/414) always close - the next request boundary is unknown after a parse error.
 - Each connection serves at most `PROTOCORE_KEEPALIVE_MAX_REQUESTS`, then closes.
-- Idle connections are still reclaimed by the `conn_timeout` sweep.
+- The `conn_timeout` sweep still takes back each idle connection.
 
-**There is no API to learn.** Enabling the flag changes the transport behavior;
-the handlers below are ordinary. The `/time` route exists just so a client can
-poll repeatedly over the same socket and watch it being reused:
+**There is no API to learn.** The flag changes the behavior of the transport, and each handler below is
+usual. A client can poll the `/time` route again and again over the same socket,
+and see that the socket stays the same:
 
 ```cpp
-server.on("/time", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) {
+on_http("/time", HTTP_GET, [](uint8_t id, HttpReq *) {
     char buf[32];
     snprintf(buf, sizeof(buf), "uptime_ms=%lu", (unsigned long)millis());
-    server.send(id, 200, "text/plain", buf);
+    send_text(id, 200, "text/plain", buf);
 });
 ```
 
-**Build-flag note.** `PROTOCORE_ENABLE_KEEPALIVE` must reach the library build, so
-pass it as a `build_flag` (an in-sketch `#define` only affects the sketch). You
+**A note on the build flag.** `PROTOCORE_ENABLE_KEEPALIVE` must get to the library build. Thus give it as
+a `build_flag`, because a `#define` in the sketch only affects the sketch. You
 can also tune `PROTOCORE_KEEPALIVE_MAX_REQUESTS` the same way.
 
 ## Build and run
@@ -50,12 +49,40 @@ curl -v http://<ip>/ http://<ip>/time http://<ip>/   # one socket serves all thr
 
 ## Annotated source
 
-The complete sketch ([KeepAlive.ino](KeepAlive.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`KeepAlive.ino`](KeepAlive.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file KeepAlive.ino
+ * @brief HTTP/1.1 persistent connections (keep-alive).
+ *
+ * With PROTOCORE_ENABLE_KEEPALIVE the server reuses one TCP connection for many
+ * requests instead of closing after each response - the big win when a browser
+ * loads a page plus its assets, or a client polls an endpoint. Behavior:
+ *   - HTTP/1.1: connection stays open unless the client sends `Connection: close`
+ *   - HTTP/1.0: closes unless the client sends `Connection: keep-alive`
+ *   - error responses (400/413/414) always close (unknown next-request boundary)
+ *   - each connection serves at most PROTOCORE_KEEPALIVE_MAX_REQUESTS, then closes
+ *   - idle connections are still reclaimed by the conn_timeout sweep
+ *
+ * It is fully transparent to handler code - you write the same routes; the
+ * server picks keep-alive vs close and emits the right `Connection` header.
+ *
+ * Flash, open Serial @ 115200 for the IP, then watch one connection serve many
+ * requests:
+ *   curl -v http://<ip>/                 # note "Connection: keep-alive"
+ *   curl -v http://<ip>/ http://<ip>/time http://<ip>/         # reuses the socket
+ *
+ * NOTE: optional features are gated by a compile flag the *library* sources must
+ * also see. The `#define` below documents intent, but for PlatformIO enable it
+ * for the whole build, e.g. in platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_KEEPALIVE=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.) A define in the
+ * sketch alone does not reach the separately compiled library .cpp.
+ */
 
 #define PROTOCORE_ENABLE_KEEPALIVE 1
 
@@ -65,10 +92,7 @@ with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
-// A small page that links to /time, so a browser makes several requests that all
-// ride the one persistent connection.
 static const char PAGE[] = "<!doctype html><html><body><h1>Keep-Alive demo</h1>"
                            "<p>This page and its requests are served over one persistent connection.</p>"
                            "<p><a href=\"/time\">/time</a></p></body></html>";
@@ -87,28 +111,31 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    // Ordinary handlers - keep-alive is handled by the transport, not here.
-    server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/html", PAGE); });
+    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
 
     // A tiny endpoint a client can poll repeatedly over the same socket.
-    server.on("/time", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/time", HTTP_GET, [](uint8_t id, HttpReq *) {
         char buf[32];
         snprintf(buf, sizeof(buf), "uptime_ms=%lu", (unsigned long)millis());
-        server.send(id, 200, "text/plain", buf);
+        send_text(id, 200, "text/plain", buf);
     });
 
-    int32_t result = server.begin(80);
+    int32_t result = begin_http(80, NULL);
     if (result < 0)
+    {
         Serial.printf("begin() failed (error %d)\n", result);
+    }
     else
+    {
         Serial.println("HTTP server (keep-alive) on :80");
+    }
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

@@ -6,7 +6,7 @@
 #
 # src/ reaches this tree through three headers - vendor_detect.h, vendor_hal.h and
 # board_profiles/board_profile.h - and the other 24 hang off those. So it is declared as one module
-# per directory rather than one per header: a consumer depends on the axis, not on which header of
+# per directory and not one per header: a consumer depends on the axis, not on which header of
 # it answered the question.
 
 protocore_add_module(vendor
@@ -15,3 +15,4 @@ protocore_add_module(vendor
 
 add_subdirectory(board_profiles)
 add_subdirectory(esp)
+add_subdirectory(idemip)

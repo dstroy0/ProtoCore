@@ -3,17 +3,19 @@
 //
 // Host tests for the stateless HMAC-signed CSRF token (server/security/csrf/csrf.h).
 //
-// No standard defines this token, so the anchor is the primitive underneath it: RFC 2104 /
+// No standard defines this token. Thus the anchor is the primitive underneath it: RFC 2104 /
 // FIPS 198-1 HMAC-SHA-256. test_token_is_the_documented_hmac_over_the_nonce is the load-bearing
-// case - the nonce is a per-issue counter, so the first token after a reset has a fully determined
+// case - the nonce is a per-issue counter. Thus the first token after a reset has a fully determined
 // nonce half, and its signature half is rebuilt here from HMAC-SHA-256(secret, nonce) truncated to
 // CSRF_SIG_BYTES and hex-encoded, using the MAC primitive directly. That pins the construction
-// rather than the round trip: a token that verified against itself would still pass every other
+// and not the round trip: a token that verified against itself would still pass every other
 // case here if the signature covered the wrong bytes, or no bytes at all.
 
 #include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "server/security/csrf/csrf.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -51,7 +53,7 @@ static void hex_of(const uint8_t *in, size_t n, char *out)
 }
 
 // The nonce is a counter, little-endian over CSRF_NONCE_BYTES octets: the first token issued after a
-// reset carries counter 1, so its nonce is 01 00 00 00 00 00 and its hex is "010000000000". The
+// reset carries counter 1. Thus its nonce is 01 00 00 00 00 00 and its hex is "010000000000". The
 // signature is the first CSRF_SIG_BYTES octets of HMAC-SHA-256(secret, nonce), lowercase hex.
 void test_token_is_the_documented_hmac_over_the_nonce(void)
 {
@@ -79,7 +81,7 @@ void test_token_is_the_documented_hmac_over_the_nonce(void)
     TEST_ASSERT_TRUE(CsrfV.valid);
 }
 
-// The counter advances once per issue, so the second token names nonce 2 and the third nonce 3.
+// The counter advances once per issue. Thus the second token names nonce 2 and the third nonce 3.
 void test_the_nonce_counter_advances_by_one(void)
 {
     char t[CSRF_TOKEN_BUF];
@@ -96,7 +98,7 @@ void test_the_nonce_counter_advances_by_one(void)
     }
 }
 
-// The token is `<nonce_hex>.<sig_hex>` and nothing else, so its length is fixed by the two field
+// The token is `<nonce_hex>.<sig_hex>` and nothing else. Thus its length is fixed by the two field
 // widths plus the separator.
 void test_the_token_shape_is_fixed(void)
 {
@@ -106,13 +108,13 @@ void test_the_token_shape_is_fixed(void)
     Csrf.issue(protocore_csrf_span());
     int n = CsrfV.n;
     TEST_ASSERT_EQUAL_INT(CSRF_NONCE_BYTES * 2 + 1 + CSRF_SIG_BYTES * 2, n);
-    TEST_ASSERT_EQUAL_INT(n, (int)strlen(t));
+    TEST_ASSERT_EQUAL_INT(n, (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_TRUE(n < CSRF_TOKEN_BUF);
 
-    const char *dot = strchr(t, '.');
+    const char *dot = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (t), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
     TEST_ASSERT_NOT_NULL(dot);
     TEST_ASSERT_EQUAL_UINT((unsigned)(CSRF_NONCE_BYTES * 2), (unsigned)(dot - t));
-    TEST_ASSERT_NULL(strchr(dot + 1, '.')); // exactly one separator
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (dot + 1), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')))); // exactly one separator
 
     // both halves are lowercase hex
     for (int i = 0; i < n; i++)
@@ -153,7 +155,7 @@ void test_successive_tokens_differ(void)
     CsrfV.issue_args.cap = sizeof(b);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
-    TEST_ASSERT_TRUE(strcmp(a, b) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
     CsrfV.verify_args.token = a;
     Csrf.verify(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.valid);
@@ -175,7 +177,7 @@ void test_every_signature_character_is_checked(void)
     for (int i = 0; i < CSRF_SIG_BYTES * 2; i++)
     {
         char tampered[CSRF_TOKEN_BUF];
-        memcpy(tampered, t, sizeof(tampered));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (tampered), .src = (t), .bytes = (sizeof(tampered)));
         char *c = &tampered[CSRF_NONCE_BYTES * 2 + 1 + i];
         *c = (*c == 'a') ? 'b' : 'a';
         CsrfV.verify_args.token = tampered;
@@ -187,7 +189,7 @@ void test_every_signature_character_is_checked(void)
     TEST_ASSERT_TRUE(CsrfV.valid); // the untouched token still verifies
 }
 
-// Every character of the nonce is covered too: the signature is over the nonce, so changing it
+// Every character of the nonce is covered too: the signature is over the nonce. Thus changing it
 // changes what the signature must be.
 void test_every_nonce_character_is_checked(void)
 {
@@ -200,7 +202,7 @@ void test_every_nonce_character_is_checked(void)
     for (int i = 0; i < CSRF_NONCE_BYTES * 2; i++)
     {
         char tampered[CSRF_TOKEN_BUF];
-        memcpy(tampered, t, sizeof(tampered));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (tampered), .src = (t), .bytes = (sizeof(tampered)));
         tampered[i] = (tampered[i] == 'a') ? 'b' : 'a';
         CsrfV.verify_args.token = tampered;
         Csrf.verify(protocore_csrf_span());
@@ -222,7 +224,7 @@ void test_a_token_is_bound_to_its_secret(void)
     TEST_ASSERT_TRUE(CsrfV.valid);
 
     uint8_t other[32];
-    memset(other, 0xAB, sizeof(other));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (other), .val = (uint8_t)(0xAB), .bytes = (sizeof(other)));
     CsrfV.secret_args.secret = other;
     CsrfV.secret_args.len = sizeof(other);
     Csrf.set_secret(protocore_csrf_span());
@@ -243,12 +245,12 @@ void test_a_token_is_bound_to_its_secret(void)
     TEST_ASSERT_EQUAL_STRING_LEN(t, u, CSRF_NONCE_BYTES * 2); // same nonce
     CsrfV.verify_args.token = u;
     Csrf.verify(protocore_csrf_span());
-    TEST_ASSERT_TRUE(strcmp(t, u) != 0); // different signature
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (t), .other = (u), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0); // different signature
     TEST_ASSERT_TRUE(CsrfV.valid);
 }
 
-// RFC 2104 sec 3: a key longer than the block is pre-hashed rather than truncated. This module caps
-// what it stores at 32 octets, so a longer secret is the first 32 of it and nothing beyond that
+// RFC 2104 sec 3: a key longer than the block is pre-hashed and not truncated. This module caps
+// what it stores at 32 octets. Thus a longer secret is the first 32 of it and nothing beyond that
 // changes a token.
 void test_the_secret_is_capped_at_thirty_two_octets(void)
 {
@@ -291,10 +293,10 @@ void test_the_secret_is_capped_at_thirty_two_octets(void)
     CsrfV.issue_args.cap = sizeof(c);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
-    TEST_ASSERT_TRUE(strcmp(a, c) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (c), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
 }
 
-// With no secret installed, issue and verify both fail closed rather than signing with zeros.
+// With no secret installed, issue and verify both fail closed and not signing with zeros.
 void test_no_secret_fails_closed(void)
 {
     Csrf.reset(protocore_csrf_span());
@@ -310,7 +312,7 @@ void test_no_secret_fails_closed(void)
     CsrfV.secret_args.secret = SECRET;
     CsrfV.secret_args.len = sizeof(SECRET);
     Csrf.set_secret(protocore_csrf_span());
-    // a null secret pointer clears the length rather than leaving the previous secret installed
+    // a null secret pointer clears the length and not leaving the previous secret installed
     CsrfV.secret_args.secret = NULL;
     CsrfV.secret_args.len = 5;
     Csrf.set_secret(protocore_csrf_span());
@@ -320,7 +322,7 @@ void test_no_secret_fails_closed(void)
     TEST_ASSERT_EQUAL_INT(0, CsrfV.n);
 }
 
-// Reset restarts the counter as well as clearing the secret, so the first token after it is the
+// Reset restarts the counter as well as clearing the secret. Thus the first token after it is the
 // counter-1 token again.
 void test_reset_restarts_the_counter(void)
 {
@@ -333,7 +335,7 @@ void test_reset_restarts_the_counter(void)
     CsrfV.issue_args.cap = sizeof(again);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
-    TEST_ASSERT_TRUE(strcmp(first, again) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (first), .other = (again), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
 
     Csrf.reset(protocore_csrf_span());
     CsrfV.secret_args.secret = SECRET;
@@ -372,7 +374,7 @@ void test_malformed_tokens_are_refused(void)
     }
 }
 
-// An odd-length nonce field cannot be hex octets, and is refused at the decode rather than being
+// An odd-length nonce field cannot be hex octets, and is refused at the decode and not being
 // silently rounded to a shorter nonce.
 void test_an_odd_length_nonce_is_refused(void)
 {
@@ -388,7 +390,7 @@ void test_issue_refuses_a_short_buffer(void)
     char small[CSRF_TOKEN_BUF];
     for (size_t cap = 0; cap < CSRF_TOKEN_BUF; cap++)
     {
-        memset(small, '#', sizeof(small));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('#'), .bytes = (sizeof(small)));
         CsrfV.issue_args.out = small;
         CsrfV.issue_args.cap = cap;
         Csrf.issue(protocore_csrf_span());

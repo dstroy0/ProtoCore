@@ -30,17 +30,16 @@ EMBED_BEGIN_DECLS
  * builds a frame with protocore_lora_frame_build() and protocore_lora_send()s it. The codec + register protocol
  * are verified on the host; the RF link itself needs the module.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_LORA_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief RadioHead-compatible LoRa frame header (precedes the payload). */
 typedef struct
@@ -76,7 +75,7 @@ typedef struct
     uint8_t tx_power;    ///< PA_BOOST power 2..17 dBm.
 } protocore_lora_config;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*frame_parse)(const uint8_t *, const uint8_t *, uint16_t, protocore_lora_header *, const uint8_t **,
@@ -93,7 +92,7 @@ PROTOCORE_NS_LAYOUT(LoraNs, frame_parse, frame_build, init, send, tx_done, set_r
 
 /**
  * @brief Split a received frame into its header and payload.
- * @param work PROTOCORE_LORA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param raw Raw
  * @param len Len
  * @param hdr Hdr
@@ -105,7 +104,7 @@ embed_bool protocore_lora_frame_parse(const uint8_t *work, const uint8_t *raw, u
                                       const uint8_t **payload, uint16_t *payload_len);
 /**
  * @brief Build a frame (header + payload) into out.
- * @param work PROTOCORE_LORA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param hdr Hdr
  * @param payload Payload
  * @param len Len
@@ -117,7 +116,7 @@ uint16_t protocore_lora_frame_build(const uint8_t *work, const protocore_lora_he
                                     uint16_t len, uint8_t *out, uint16_t cap);
 /**
  * @brief Initialize the SX127x: verify the chip, switch to LoRa mode, and apply @p cfg.
- * @param work PROTOCORE_LORA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @param cfg Cfg
  * @return EMBED_TRUE on success.
@@ -125,7 +124,7 @@ uint16_t protocore_lora_frame_build(const uint8_t *work, const protocore_lora_he
 embed_bool protocore_lora_init(const uint8_t *work, const protocore_lora_bus *bus, const protocore_lora_config *cfg);
 /**
  * @brief Load frame into the FIFO and start a transmit (the radio returns to .
- * @param work PROTOCORE_LORA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @param frame Frame
  * @param len Len
@@ -134,20 +133,20 @@ embed_bool protocore_lora_init(const uint8_t *work, const protocore_lora_bus *bu
 embed_bool protocore_lora_send(const uint8_t *work, const protocore_lora_bus *bus, const uint8_t *frame, uint8_t len);
 /**
  * @brief True once a transmit finished (RegIrqFlags TxDone); clears the .
- * @param work PROTOCORE_LORA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_lora_tx_done(const uint8_t *work, const protocore_lora_bus *bus);
 /**
  * @brief Put the radio in continuous-receive mode (call once, then poll protocore_lora_recv()).
- * @param work PROTOCORE_LORA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  */
 void protocore_lora_set_rx(const uint8_t *work, const protocore_lora_bus *bus);
 /**
  * @brief If a frame has been received, copy it into buf and report its RSSI.
- * @param work PROTOCORE_LORA_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @param buf Buf
  * @param cap Cap

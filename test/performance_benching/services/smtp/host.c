@@ -3,20 +3,23 @@
 //
 // Host-side microbenchmark for the SMTP client (RFC 5321): the full smtp_run() dialogue end to end -
 // greeting/EHLO/MAIL FROM/RCPT TO/DATA/message-build (CRLF-normalize + dot-stuff)/QUIT - driven over a
-// scripted in-memory transport (canned server replies, sink send), so it is pure (no lwIP, no TLS). This
+// scripted in-memory transport (canned server replies, sink send). Thus it is pure (no lwIP, no TLS). This
 // exercises the reply parser (reply_complete, the untrusted-input hot op) + the message builder together.
 // The device number comes from the rig /bench smtp_run op; this host ns/op is a relative baseline. Build:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_SMTP=1 test/performance_benching/services/smtp/host.c
 //   src/services/net/smtp/smtp.c src/network_drivers/presentation/codec/base64/base64.c
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 //   src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bs && /tmp/bs
+// ```
 
 #define PROTOCORE_ENABLE_SMTP 1
 #include "services/net/smtp/smtp.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 // Scripted transport: recv() hands back canned server replies in sequence; send() is a sink.
 struct Script
@@ -41,12 +44,12 @@ static int scr_recv(void *ctx, uint8_t *buf, size_t cap)
         return -1;
     }
     const char *r = s->replies[s->idx++];
-    size_t n = strlen(r);
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX);
     if (n > cap)
     {
         n = cap;
     }
-    memcpy(buf, r, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (r), .bytes = (n));
     return (int)n;
 }
 
@@ -83,7 +86,7 @@ int main(void)
                 sink += (int)smtp_run(&cfg, &msg, scr_send, scr_recv, NULL, &sc);
             },
             ns);
-        hbench_row("smtp", "smtp_run full dialogue", ns, (double)strlen(body));
+        hbench_row("smtp", "smtp_run full dialogue", ns, (double)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX));
         (void)sink;
     }
 

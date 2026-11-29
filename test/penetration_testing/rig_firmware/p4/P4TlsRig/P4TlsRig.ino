@@ -8,6 +8,7 @@
 // software curves. Findings: docs/FEATURE_PERFORMANCE.md "Device-CPU breakdown + the ESP32-P4 (HW ECC)".
 #include "network_drivers/physical/physical/physical.h"
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #ifdef PROTOCORE_TLS_HS_BENCH
 #include "network_drivers/tls/tls.h" // protocore_tls_hs_bench (handshake device-CPU vs wall probe)
 #endif
@@ -116,28 +117,21 @@ static void h_bench_tls(uint8_t id, HttpReq *)
     bench_ecdhe(MBEDTLS_ECP_DP_SECP521R1, &s5_gen, &s5_sh);
     uint32_t sign_us = bench_ecdsa_sign_p256();
     char b[320];
-    snprintf(b, sizeof(b),
-             "{\"cpu_mhz\":%u,\"ecdsa_sign_p256_us\":%lu,"
-             "\"ecdhe_x25519\":{\"gen_us\":%lu,\"shared_us\":%lu},"
-             "\"ecdhe_p256\":{\"gen_us\":%lu,\"shared_us\":%lu},"
-             "\"ecdhe_p521\":{\"gen_us\":%lu,\"shared_us\":%lu}}",
-             (unsigned)ESP.getCpuFreqMHz(), (unsigned long)sign_us, (unsigned long)x_gen, (unsigned long)x_sh,
-             (unsigned long)p_gen, (unsigned long)p_sh, (unsigned long)s5_gen, (unsigned long)s5_sh);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ecdsa_sign_p256_us\":") - 1u), ",\"ecdsa_sign_p256_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ecdhe_x25519\":{\"gen_us\":") - 1u), ",\"ecdhe_x25519\":{\"gen_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"shared_us\":") - 1u), ",\"shared_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ecdhe_p256\":{\"gen_us\":") - 1u), "},\"ecdhe_p256\":{\"gen_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"shared_us\":") - 1u), ",\"shared_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ecdhe_p521\":{\"gen_us\":") - 1u), "},\"ecdhe_p521\":{\"gen_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"shared_us\":") - 1u), ",\"shared_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}}") - 1u), "}}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getCpuFreqMHz())), MMGR_VU64((uint64_t)((unsigned long)sign_us)), MMGR_VU64((uint64_t)((unsigned long)x_gen)), MMGR_VU64((uint64_t)((unsigned long)x_sh)), MMGR_VU64((uint64_t)((unsigned long)p_gen)), MMGR_VU64((uint64_t)((unsigned long)p_sh)), MMGR_VU64((uint64_t)((unsigned long)s5_gen)), MMGR_VU64((uint64_t)((unsigned long)s5_sh))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 8u); }());
     server.send(id, 200, "application/json", b);
 }
 
 static void h_health(uint8_t id, HttpReq *)
 {
     char b[64];
-    snprintf(b, sizeof(b), "{\"heap\":%u}", (unsigned)ESP.getFreeHeap());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"heap\":") - 1u), "{\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
     server.send(id, 200, "application/json", b);
 }
 
 static void h_status(uint8_t id, HttpReq *)
 {
     char b[96];
-    snprintf(b, sizeof(b), "{\"tls\":true,\"uptime_ms\":%lu,\"heap\":%u}", (unsigned long)millis(),
-             (unsigned)ESP.getFreeHeap());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"tls\":true,\"uptime_ms\":") - 1u), "{\"tls\":true,\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 2u); }());
     server.send(id, 200, "application/json", b);
 }
 

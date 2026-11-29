@@ -8,10 +8,10 @@
 // read request and its response, octet by octet, for M100 with two word points. Both are reproduced
 // here verbatim. Every little-endian field this codec writes - the 0x03FF destination module I/O
 // number, the request data length, the command, the 3-octet head device - is fixed by that one
-// example, so a byte order or an offset that drifts cannot pass.
+// example. Thus a byte order or an offset that drifts cannot pass.
 
 #include "services/fieldbus/melsec/melsec.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -92,7 +92,7 @@ void test_head_device_and_device_code_layout(void)
     static const uint8_t TAIL[6] = {0x5E, 0x01, 0x00, 0xA8, 0x02, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TAIL, buf + 15, 6);
 
-    // the head device number field is 24 bits wide, so its top octet carries bits 16..23
+    // the head device number field is 24 bits wide. Thus its top octet carries bits 16..23
     MelsecV.build_read_args.buf = buf;
     MelsecV.build_read_args.cap = sizeof(buf);
     MelsecV.build_read_args.device_code = MELSEC_DEV_D;
@@ -261,7 +261,7 @@ void test_response_subheader_is_checked(void)
     uint8_t bad[sizeof(MITSUBISHI_RES)];
     MelsecResponse r;
 
-    memcpy(bad, MITSUBISHI_RES, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (sizeof(bad)));
     bad[0] = 0x50; // the request subheader, echoed back by mistake
     MelsecV.parse_response_args.buf = bad;
     MelsecV.parse_response_args.len = sizeof(bad);
@@ -269,7 +269,7 @@ void test_response_subheader_is_checked(void)
     Melsec.parse_response(melsec_work);
     TEST_ASSERT_FALSE(MelsecV.ok);
 
-    memcpy(bad, MITSUBISHI_RES, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (sizeof(bad)));
     bad[1] = 0x01;
     MelsecV.parse_response_args.buf = bad;
     MelsecV.parse_response_args.len = sizeof(bad);
@@ -279,7 +279,7 @@ void test_response_subheader_is_checked(void)
 }
 
 // SH(NA)-080008 chapter 5.3: at abnormal completion the end code carries the access target's error
-// code and no read data follows, so the length field is the 2 end-code octets alone.
+// code and no read data follows. Thus the length field is the 2 end-code octets alone.
 void test_error_end_code_response(void)
 {
     static const uint8_t ERR[] = {
@@ -296,14 +296,14 @@ void test_error_end_code_response(void)
     TEST_ASSERT_EQUAL_UINT(0u, r.data_len);
 }
 
-// The response data length counts the end code, so it can never be below 2, and it must not claim
+// The response data length counts the end code. Thus it can never be below 2, and it must not claim
 // more octets than the frame carries.
 void test_response_length_field_is_validated(void)
 {
     uint8_t bad[sizeof(MITSUBISHI_RES)];
     MelsecResponse r;
 
-    memcpy(bad, MITSUBISHI_RES, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (sizeof(bad)));
     bad[MELSEC_3E_RES_LEN_OFFSET] = 0x01; // shorter than the end code itself
     bad[MELSEC_3E_RES_LEN_OFFSET + 1] = 0x00;
     MelsecV.parse_response_args.buf = bad;
@@ -312,7 +312,7 @@ void test_response_length_field_is_validated(void)
     Melsec.parse_response(melsec_work);
     TEST_ASSERT_FALSE(MelsecV.ok);
 
-    memcpy(bad, MITSUBISHI_RES, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (sizeof(bad)));
     bad[MELSEC_3E_RES_LEN_OFFSET] = 0x40; // claims 64 octets the frame does not hold
     MelsecV.parse_response_args.buf = bad;
     MelsecV.parse_response_args.len = sizeof(bad);
@@ -378,7 +378,7 @@ void test_builders_refuse_bad_arguments(void)
     MelsecV.build_write_args.data_len = 4;
     Melsec.build_write(melsec_work);
     TEST_ASSERT_EQUAL_UINT(0u, MelsecV.n);
-    // the request-length field is 16 bits, so the write data cannot exceed 0xFFFF minus the fixed 12
+    // the request-length field is 16 bits. Thus the write data cannot exceed 0xFFFF minus the fixed 12
     MelsecV.build_write_args.buf = buf;
     MelsecV.build_write_args.cap = sizeof(buf);
     MelsecV.build_write_args.device_code = MELSEC_DEV_D;

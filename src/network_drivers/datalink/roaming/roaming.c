@@ -227,7 +227,7 @@ void protocore_roam_parse_btm_request(const uint8_t *work)
     }
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 RoamVars RoamV;
 

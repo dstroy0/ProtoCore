@@ -10,10 +10,14 @@
 // timing + the DP-V0 cyclic state machine are the physical "device step" and are deliberately out of
 // scope here: this rig drives no PROFIBUS transceiver, only the deterministic CPU-side telegram math.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/profibus -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/profibus/profibus.h"
 
@@ -31,7 +35,7 @@ void dbench_run(void)
     static const uint8_t fcs_body[3] = {0x03, 0x02, PB_FC_REQUEST_FDL_STATUS};
     static uint8_t out[16];
 
-    // Prebuilt telegrams for the parse bench (known-good, so Profibus.parse takes the accept path).
+    // Prebuilt telegrams for the parse bench (known-good. Thus Profibus.parse takes the accept path).
     static uint8_t sd1_frame[8];
     static uint8_t sd2_frame[16];
     ProfibusV.build_sd1_args.da = 0x03;

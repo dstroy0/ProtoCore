@@ -13,7 +13,7 @@
 // than standard values, since no standard fixes a channel-hop dwell policy.
 
 #include "services/radio/wifi_sniffer/wifi_sniffer.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -29,7 +29,7 @@ void tearDown(void)
 //
 //   Frame Control octet 0 = Subtype(8) << 4 | Type(0) << 2 | Version(0) = 0x80
 //   Frame Control octet 1 = every flag clear                            = 0x00
-//   To DS = 0 and From DS = 0, so Table 9-26 makes Address1 the destination (broadcast),
+//   To DS = 0 and From DS = 0. Thus Table 9-26 makes Address1 the destination (broadcast),
 //   Address2 the transmitter (the AP) and Address3 the BSSID.
 static const uint8_t BEACON[24] = {
     0x80, 0x00,                         // Frame Control: management, subtype 8 (Beacon)
@@ -68,7 +68,7 @@ void test_frame_control_type_field(void)
     for (uint8_t t = 0; t < 4; t++)
     {
         uint8_t frame[24];
-        memcpy(frame, BEACON, sizeof(frame));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (BEACON), .bytes = (sizeof(frame)));
         frame[0] = (uint8_t)(t << 2);
         WifiFrame f;
         WifiSnifferV.parse_args.frame = frame;
@@ -82,7 +82,7 @@ void test_frame_control_type_field(void)
     }
 }
 
-// Protocol Version is B0-B1 and Subtype is B4-B7, so the two never bleed into each other.
+// Protocol Version is B0-B1 and Subtype is B4-B7. Thus the two never bleed into each other.
 void test_frame_control_version_and_subtype(void)
 {
     for (uint8_t v = 0; v < 4; v++)
@@ -90,7 +90,7 @@ void test_frame_control_version_and_subtype(void)
         for (uint8_t sub = 0; sub < 16; sub++)
         {
             uint8_t frame[24];
-            memcpy(frame, BEACON, sizeof(frame));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (BEACON), .bytes = (sizeof(frame)));
             frame[0] = (uint8_t)((sub << 4) | (WIFI_TYPE_DATA << 2) | v);
             WifiFrame f;
             WifiSnifferV.parse_args.frame = frame;
@@ -132,7 +132,7 @@ void test_frame_control_flag_bit_positions(void)
     for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t frame[24];
-        memcpy(frame, BEACON, sizeof(frame));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (BEACON), .bytes = (sizeof(frame)));
         frame[1] = CASES[i].octet1;
         WifiFrame f;
         WifiSnifferV.parse_args.frame = frame;
@@ -147,9 +147,9 @@ void test_frame_control_flag_bit_positions(void)
     }
 }
 
-// A capture can be cut short. Address1 starts at octet 4, Address2 at 10 and Address3 at 16, so the
+// A capture can be cut short. Address1 starts at octet 4, Address2 at 10 and Address3 at 16. Thus the
 // count of decoded addresses follows from how many whole ones the capture holds, and any address
-// that was not present stays zeroed rather than holding another frame's octets.
+// that was not present stays zeroed and not holding another frame's octets.
 void test_truncated_capture_reports_how_many_addresses_it_held(void)
 {
     static const uint8_t ZERO6[6] = {0, 0, 0, 0, 0, 0};
@@ -234,7 +234,7 @@ void test_stats_tally(void)
     for (size_t i = 0; i < sizeof(TYPES); i++)
     {
         uint8_t frame[24];
-        memcpy(frame, BEACON, sizeof(frame));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (BEACON), .bytes = (sizeof(frame)));
         frame[0] = (uint8_t)(TYPES[i] << 2);
         WifiFrame f;
         WifiSnifferV.parse_args.frame = frame;
@@ -265,7 +265,7 @@ void test_stats_tally(void)
     TEST_ASSERT_EQUAL_UINT32(0, s.total);
 }
 
-// RSSI is negative dBm, so stronger is closer to zero. The candidate must clear the current by MORE
+// RSSI is negative dBm. Thus stronger is closer to zero. The candidate must clear the current by MORE
 // than the hysteresis: exactly the hysteresis holds position, which is what stops a roam loop
 // between two APs that are equally far apart.
 void test_roam_needs_to_clear_the_hysteresis(void)
@@ -457,12 +457,12 @@ void test_scan_due_is_rollover_safe(void)
     TEST_ASSERT_FALSE(WifiSnifferV.ok);
 }
 
-// Build a frame whose transmitter address is the given octet repeated, so a survey entry can be
+// Build a frame whose transmitter address is the given octet repeated. Thus a survey entry can be
 // checked against the AP it heard.
 static void frame_from(uint8_t tag, uint8_t *out24)
 {
-    memcpy(out24, BEACON, 24);
-    memset(out24 + 10, tag, 6);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out24), .src = (BEACON), .bytes = (24));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out24 + 10), .val = (uint8_t)(tag), .bytes = (6));
 }
 
 // The survey keeps the strongest RSSI per channel with the transmitter that produced it, counts
@@ -511,7 +511,7 @@ void test_survey_keeps_the_strongest_per_channel(void)
     WifiSnifferV.survey_add_args.channel = 1;
     WifiSnifferV.survey_add_args.rssi = -60;
     WifiSnifferV.survey_add_args.f = &fs;
-    WifiSniffer.survey_add(protocore_wifi_sniffer_span()); // stronger, so it takes the entry
+    WifiSniffer.survey_add(protocore_wifi_sniffer_span()); // stronger. Thus it takes the entry
     WifiSnifferV.survey_add_args.s = &s;
     WifiSnifferV.survey_add_args.channel = 1;
     WifiSnifferV.survey_add_args.rssi = -70;
@@ -527,7 +527,7 @@ void test_survey_keeps_the_strongest_per_channel(void)
     static const uint8_t WANT_BSSID[6] = {0x22, 0x22, 0x22, 0x22, 0x22, 0x22};
     TEST_ASSERT_EQUAL_MEMORY(WANT_BSSID, e->best_bssid, 6);
 
-    // Channels outside [first, first + count) are dropped, not folded into a neighbor.
+    // The survey drops channels outside [first, first + count), and does not fold them into a neighbor.
     WifiSnifferV.survey_add_args.s = &s;
     WifiSnifferV.survey_add_args.channel = 4;
     WifiSnifferV.survey_add_args.rssi = -10;
@@ -624,7 +624,7 @@ void test_survey_best_excludes_the_current_channel(void)
     TEST_ASSERT_EQUAL_UINT8(3, channel);
     TEST_ASSERT_EQUAL_INT8(-65, rssi);
 
-    // The candidate feeds the roam decision: 6 clears 3 by 10 dB, so a 5 dB hysteresis roams.
+    // The candidate feeds the roam decision: 6 clears 3 by 10 dB. Thus a 5 dB hysteresis roams.
     WifiSnifferV.should_roam_args.cur_rssi = -65;
     WifiSnifferV.should_roam_args.cand_rssi = -55;
     WifiSnifferV.should_roam_args.hysteresis_db = 5;
@@ -645,7 +645,7 @@ void test_survey_best_excludes_the_current_channel(void)
     TEST_ASSERT_TRUE(WifiSnifferV.ok); // both outputs are optional
 }
 
-// Every entry-point tolerates a null state rather than writing through it.
+// Every entry-point tolerates a null state and not writing through it.
 void test_null_state_is_refused(void)
 {
     WifiSnifferV.stats_reset_args.s = NULL;

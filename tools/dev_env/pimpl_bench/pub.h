@@ -1,5 +1,5 @@
 // CONTROL: the shape transport/tcp/common.h has today.
-// The slot struct is complete in the header and the ring accessors are static inline, so a caller
+// The slot struct is complete in the header and the ring accessors are static inline. Thus a caller
 // in any TU compiles the ring math straight into its own code.
 #ifndef PUB_H
 #define PUB_H

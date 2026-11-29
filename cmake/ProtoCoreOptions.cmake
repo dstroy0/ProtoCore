@@ -4,7 +4,7 @@
 # Every feature flag, declared once, here.
 #
 # A module is gated by NOT BEING BUILT - protocore_add_module() returns early when its GATE is
-# off - rather than by compiling to an empty translation unit. The option is also passed to the
+# off - and not by compiling to an empty translation unit. The option is also passed to the
 # compiler, because a flag decides more than whether a module exists: it selects arms inside
 # modules that are built either way, and the Arduino shim has no source selection at all and
 # reaches these only as -D flags out of its build_opt.h.
@@ -13,7 +13,7 @@
 
 # Hardware capabilities a module's gate can name. OFF by default: the host has none of
 # them, and a part that does states it. Declared so a compound gate resolves from a real
-# option rather than from a variable that happens to be undefined.
+# option and not from a variable that happens to be undefined.
 option(PROTOCORE_HAS_VENDOR_COREDUMP "" OFF)
 option(PROTOCORE_HAS_VENDOR_OTA "" OFF)
 
@@ -126,7 +126,6 @@ option(PROTOCORE_ENABLE_HTTP_PARSER "" ON)
 option(PROTOCORE_ENABLE_HTTP_ROUTE "" OFF)
 option(PROTOCORE_ENABLE_HW_HEALTH "" OFF)
 option(PROTOCORE_ENABLE_ICCP "" OFF)
-option(PROTOCORE_ENABLE_IDEMIP "" OFF)
 option(PROTOCORE_ENABLE_IEC60870 "" OFF)
 option(PROTOCORE_ENABLE_IFACE_BRIDGE "" OFF)
 option(PROTOCORE_ENABLE_IKEV2 "" OFF)
@@ -338,7 +337,7 @@ protocore_requires(PROTOCORE_ENABLE_ROBOTICS PROTOCORE_ENABLE_OPCUA)
 protocore_requires(PROTOCORE_ENABLE_EUROMAP77 PROTOCORE_ENABLE_OPCUA)
 protocore_requires(PROTOCORE_ENABLE_CONFIG_IO PROTOCORE_ENABLE_CONFIG_STORE)
 
-# The compiler sees every flag, so a source that selects an arm on one - and the Arduino shim,
+# The compiler sees every flag. Thus a source that selects an arm on one - and the Arduino shim,
 # which selects nothing and compiles the lot - reads the same value the build decided.
 foreach(_f IN ITEMS
     PROTOCORE_ENABLE_ACCEPT_THROTTLE
@@ -450,7 +449,6 @@ foreach(_f IN ITEMS
     PROTOCORE_ENABLE_HTTP_ROUTE
     PROTOCORE_ENABLE_HW_HEALTH
     PROTOCORE_ENABLE_ICCP
-    PROTOCORE_ENABLE_IDEMIP
     PROTOCORE_ENABLE_IEC60870
     PROTOCORE_ENABLE_IFACE_BRIDGE
     PROTOCORE_ENABLE_IKEV2

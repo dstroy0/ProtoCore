@@ -123,8 +123,8 @@ typedef struct
  * @brief 2048-bit big-integer arithmetic (RFC 3526 group-14).
  *
  * A caller sets the members a call takes, invokes it through ::Bignum with the bytes it runs out of,
- * and reads the outcome off the same handle. How those bytes are carved is this module's and is never
- * named here.
+ * and reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never
+ * names it.
  *
  * @code{.c}
  *   Bignum.from_bytes_args.out = &e;
@@ -176,9 +176,9 @@ typedef struct
  *                                 RFC 4253 §8: @ref BignumVars::ok is true when 1 < v < p-1
  *
  * @c work is PROTOCORE_BIGNUM_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the
- * call, so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
- * it, holds it, releases it, nor wipes it. The DH exponent and the shared secret pass through those bytes, so they die
- * with the release rather than on the stack. Two callers are two borrows and never collide.
+ * call. Thus nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
+ * it, holds it, releases it, nor wipes it. The DH exponent and the shared secret pass through those bytes. Thus they
+ * die with the release and not on the stack. Two callers are two borrows and never collide.
  *
  * No storage member and no context: a caller sets operands and reads @ref BignumVars::ok, and that is
  * all the surface there is.
@@ -212,8 +212,8 @@ typedef struct
     void (*const dh_validate)(uint8_t *work);
 } BignumNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in BignumV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in BignumV, or a region of the borrow at a fixed offset.
 void protocore_bignum_from_bytes(const uint8_t *work);
 void protocore_bignum_to_bytes(const uint8_t *work);
 void protocore_bignum_cmp(uint8_t *work);
@@ -222,10 +222,10 @@ void protocore_bignum_is_zero(const uint8_t *work);
 void protocore_bignum_expmod_group14(uint8_t *work);
 void protocore_bignum_dh_validate(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Bignum.from_bytes(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Bignum.from_bytes(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const BignumNs Bignum __attribute__((unused)) = {
     .from_bytes = protocore_bignum_from_bytes,
     .to_bytes = protocore_bignum_to_bytes,

@@ -223,7 +223,7 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
 {
     if (cell->payload_len > out_cap)
     {
-        return EMBED_FALSE; // fail closed rather than overrun the caller buffer
+        return EMBED_FALSE; // fail closed and not overrun the caller buffer
     }
     if ((size_t)cell->local_off + cell->local_len > page_size)
     {
@@ -257,7 +257,7 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
 
     for (uint32_t pages = 0; next != 0 && got < cell->payload_len; pages++)
     {
-        // Unreachable belt-and-suspenders: `got` grows by `content` every iteration, so it reaches
+        // Unreachable belt-and-suspenders: `got` grows by `content` every iteration. Thus it reaches
         // payload_len in fewer than max_pages steps - kept only as a guard against future logic changes.
         if (pages >= max_pages)
         {
@@ -273,7 +273,7 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
         {
             chunk = content;
         }
-        // Also unreachable: got < payload_len <= out_cap and chunk <= payload_len - got, so got + chunk
+        // Also unreachable: got < payload_len <= out_cap and chunk <= payload_len - got. Thus got + chunk
         // never exceeds out_cap - the entry check at the top already bounded the write.
         if (got + chunk > out_cap)
         {
@@ -477,7 +477,7 @@ static embed_bool protocore_sqlite_cursor_begin_row(SqliteTableCursor *c, const 
     {
         return protocore_sqlite_record_begin(row, c->leaf + cell->local_off, cell->local_len);
     }
-    // c->work is free here (we are at a leaf, not descending), so it serves as the scratch page.
+    // c->work is free here (we are at a leaf, not descending). Thus it serves as the scratch page.
     if (!protocore_sqlite_read_payload(c->read, c->ctx, c->page_size, c->reserved, c->leaf, cell, c->ovf_buf,
                                        c->ovf_cap, c->work))
     {
@@ -738,7 +738,7 @@ static embed_bool write_leaf_page(uint8_t *page, uint32_t page_size, uint32_t hd
     for (uint32_t r = 0; r < nrows; r++)
     {
         uint32_t rl = record_len(rows[r].cols, rows[r].ncols);
-        // record_len() >= 2 whenever ncols != 0 (st_len >= ncols >= 1, plus the >=1 header varint), so
+        // record_len() >= 2 whenever ncols != 0 (st_len >= ncols >= 1, plus the >=1 header varint). Thus
         // rl == 0 implies ncols == 0; the guard is defense against future drift, not a reachable state.
         if (rl == 0 && rows[r].ncols != 0)
         {
@@ -781,8 +781,8 @@ static embed_bool write_leaf_page(uint8_t *page, uint32_t page_size, uint32_t hd
         // sized from this same `rl`). Inside protocore_sqlite_encode_record(), the header-size varint, the
         // per-column serial-type varints, and the per-column value bytes are each derived from the
         // identical deterministic value_serial() calls (same cols/n, no mutation in between) that
-        // record_len() used to compute `rl`, so their lengths sum to exactly `rl` - the same budget the
-        // caller handed it. No internal capacity check can ever trip short for these args, so
+        // record_len() used to compute `rl`. Thus their lengths sum to exactly `rl` - the same budget the
+        // caller handed it. No internal capacity check can ever trip short for these args. Thus
         // pos == rl == w always. Kept only as a guard against future logic drift between the two.
         if (w != rl)
         {
@@ -822,7 +822,7 @@ size_t protocore_sqlite_varint_encode(uint64_t v, uint8_t *out, size_t cap)
 uint32_t protocore_sqlite_encode_record(const SqliteValue *cols, uint32_t n, uint8_t *out, uint32_t out_cap)
 {
     uint32_t total = record_len(cols, n);
-    // record_len() >= 2 whenever n != 0 (see protocore_sqlite_encode_page), so total == 0 implies n == 0.
+    // record_len() >= 2 whenever n != 0 (see protocore_sqlite_encode_page). Thus total == 0 implies n == 0.
     if (total == 0 && n != 0)
     {
         return 0;

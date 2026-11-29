@@ -12,11 +12,11 @@
  * A request is answered piggybacked (RFC 7252 sec 5.2.1): a Confirmable request takes an
  * Acknowledgement carrying the response, a Non-confirmable request takes a Non-confirmable response
  * (sec 5.2.3). Separate responses (sec 5.2.2) are not produced - a request is answered before its
- * handler returns - and the server never sends a Confirmable message, so nothing is retransmitted.
+ * handler returns - and the server never sends a Confirmable message. Thus nothing is retransmitted.
  *
  * Message deduplication (RFC 7252 sec 4.5) is kept: a Confirmable message repeated within
  * @ref PROTOCORE_COAP_DEDUP_LIFETIME_MS is recognized by its Message ID and source endpoint and
- * re-answered from a cache, so the request is processed only once.
+ * re-answered from a cache. Thus the request is processed only once.
  *
  * Resource discovery is served at "/.well-known/core" in the CoRE Link Format (RFC 6690 sec 4,
  * sec 2). The codec reads the Uri-Path (11), Content-Format (12) and Uri-Query (15) options
@@ -47,7 +47,7 @@ EMBED_BEGIN_DECLS
 #define COAP_CODE(c, dd) ((uint8_t)(((c) << 5) | ((dd) & 0x1F)))
 
 // One bit per Method Code (RFC 7252 sec 12.1.1: GET 0.01, POST 0.02, PUT 0.03, DELETE 0.04), the bit
-// position being the code. OR'd into the mask a resource registers, so they stay integer constants.
+// position being the code. OR'd into the mask a resource registers. Thus they stay integer constants.
 #define COAP_ALLOW_GET (1u << 1)    ///< 0x02, Method Code 0.01
 #define COAP_ALLOW_POST (1u << 2)   ///< 0x04, Method Code 0.02
 #define COAP_ALLOW_PUT (1u << 3)    ///< 0x08, Method Code 0.03
@@ -182,7 +182,7 @@ struct CoapInternal;
  * same handle.
  *
  * No slot member: one server owns one resource table, and each call names its own subject inside its
- * own argument group, so no member is common to all of them.
+ * own argument group. Thus no member is common to all of them.
  *
  * @var CoapVars::resource
  *                          the row an add registers
@@ -249,8 +249,8 @@ typedef struct
     void (*const notify)(uint8_t *work);
 } CoapNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in CoapV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in CoapV, or a region of the borrow at a fixed offset.
 void protocore_coap_reset(uint8_t *work);
 void protocore_coap_add_resource(uint8_t *work);
 void protocore_coap_process(uint8_t *work);
@@ -264,10 +264,10 @@ void protocore_coap_begin(uint8_t *work);
 void protocore_coap_notify(uint8_t *work);
 #endif
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Coap.reset(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Coap.reset(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const CoapNs Coap __attribute__((unused)) = {
     .reset = protocore_coap_reset,
     .add_resource = protocore_coap_add_resource,
@@ -291,9 +291,9 @@ static const CoapNs Coap __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_COAP_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

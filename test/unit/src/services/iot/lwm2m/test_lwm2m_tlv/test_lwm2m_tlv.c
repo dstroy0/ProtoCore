@@ -5,16 +5,16 @@
 //
 // The governing standard is OMA-TS-LightweightM2M_Core-V1_2-20201110-A sec 7.4.5, not an IETF RFC.
 // That section publishes both the Type byte layout (Table 7.4.5.-1) and complete worked payloads with
-// their octets written out in hex, so nearly every expectation below is copied from the document.
+// their octets written out in hex. Thus nearly every expectation below is copied from the document.
 //
 // test_published_device_object_entries and test_published_access_control_payload are the load-bearing
 // pair: the first reproduces entries of the sec 7.4.5.1 "Read /3/0" payload octet for octet, and the
 // second parses the whole 38-octet sec 7.4.5.2 B) "Read /2" payload, including its 16-bit Identifier.
 // Note the document's own sec 7.4.5.1 hex dump drops one octet of the Model Number string, so that
-// entry is taken from Table 7.4.5.1.-1's Length column (0x16, 22 octets) rather than from the dump.
+// entry is taken from Table 7.4.5.1.-1's Length column (0x16, 22 octets) and not from the dump.
 
 #include "services/iot/lwm2m/lwm2m_tlv/lwm2m_tlv.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -153,7 +153,7 @@ void test_published_device_object_entries(void)
     TEST_ASSERT_EQUAL_UINT(6u, finish());
     TEST_ASSERT_EQUAL_MEMORY("\x41\x00\x01\x41\x01\x05", g_buf, 6);
     uint8_t inner[6];
-    memcpy(inner, g_buf, 6);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (inner), .src = (g_buf), .bytes = (6));
     open_sink(sizeof(g_buf));
     write_opaque(LWM2M_TLV_MULTIPLE_RESOURCE, 0x06, inner, 6);
     TEST_ASSERT_EQUAL_UINT(8u, finish());
@@ -167,7 +167,7 @@ void test_published_device_object_entries(void)
     TEST_ASSERT_EQUAL_UINT(8u, finish());
     TEST_ASSERT_EQUAL_MEMORY("\x42\x00\x0E\xD8\x42\x01\x13\x88", g_buf, 8);
     uint8_t volts[8];
-    memcpy(volts, g_buf, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (volts), .src = (g_buf), .bytes = (8));
     open_sink(sizeof(g_buf));
     write_opaque(LWM2M_TLV_MULTIPLE_RESOURCE, 0x07, volts, 8);
     TEST_ASSERT_EQUAL_UINT(11u, finish());
@@ -220,8 +220,8 @@ void test_published_access_control_payload(void)
 
     uint8_t inst0[0x0E];
     uint8_t inst2[0x12];
-    memcpy(inst0, top[0].value, sizeof(inst0));
-    memcpy(inst2, top[1].value, sizeof(inst2));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (inst0), .src = (top[0].value), .bytes = (sizeof(inst0)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (inst2), .src = (top[1].value), .bytes = (sizeof(inst2)));
 
     // Instance 0: Object ID 0x01, Object Instance ID 0x00, an ACL multiple Resource, then Owner 0x7F.
     Entry r[8];
@@ -239,7 +239,7 @@ void test_published_access_control_payload(void)
     TEST_ASSERT_EQUAL_INT64(0x7F, as_integer(&r[3]));
 
     uint8_t acl0[3];
-    memcpy(acl0, r[2].value, sizeof(acl0));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (acl0), .src = (r[2].value), .bytes = (sizeof(acl0)));
     Entry ri[4];
     TEST_ASSERT_EQUAL_UINT(1u, walk(acl0, sizeof(acl0), ri, 4));
     TEST_ASSERT_EQUAL_INT(LWM2M_TLV_RESOURCE_INSTANCE, ri[0].id_type);
@@ -255,7 +255,7 @@ void test_published_access_control_payload(void)
     TEST_ASSERT_EQUAL_INT64(0x7F, as_integer(&r[3]));
 
     uint8_t acl2[7];
-    memcpy(acl2, r[2].value, sizeof(acl2));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (acl2), .src = (r[2].value), .bytes = (sizeof(acl2)));
     TEST_ASSERT_EQUAL_UINT(2u, walk(acl2, sizeof(acl2), ri, 4));
     TEST_ASSERT_EQUAL_UINT16(0x7F, ri[0].id); // ACL [127]
     TEST_ASSERT_EQUAL_INT64(0x07, as_integer(&ri[0]));
@@ -350,7 +350,7 @@ void test_length_field_widths(void)
 void test_integer_takes_the_shortest_signed_width(void)
 {
     // A Value of 1, 2 or 4 octets rides in the inline Length (bits 2-0); 8 passes the inline maximum
-    // of 7, so it takes an 8-bit Length field and the Type byte becomes 0xC8.
+    // of 7. Thus it takes an 8-bit Length field and the Type byte becomes 0xC8.
     struct
     {
         int64_t v;
@@ -415,8 +415,8 @@ void test_boolean_is_one_octet(void)
 }
 
 // Appendix C Table C.-2: Float is binary32 or binary64, and this writer emits binary64. The IEEE 754
-// binary64 encoding of 1.0 is sign 0, exponent 1023 = 0x3FF, mantissa 0, so 0x3FF0000000000000; -2.0
-// is sign 1, exponent 1024 = 0x400, mantissa 0, so 0xC000000000000000.
+// binary64 encoding of 1.0 is sign 0, exponent 1023 = 0x3FF, mantissa 0. Thus 0x3FF0000000000000; -2.0
+// is sign 1, exponent 1024 = 0x400, mantissa 0. Thus 0xC000000000000000.
 void test_float_is_binary64_in_network_byte_order(void)
 {
     open_sink(sizeof(g_buf));
@@ -435,7 +435,7 @@ void test_float_is_binary64_in_network_byte_order(void)
     TEST_ASSERT_EQUAL_MEMORY("\xC8\x02\x08\xC0\x00\x00\x00\x00\x00\x00\x00", g_buf, 11);
 }
 
-// The first entry that does not fit poisons the cursor, so the finish reports 0 rather than a
+// The first entry that does not fit poisons the cursor. Thus the finish reports 0 and not a
 // truncated payload a peer would parse as a shorter but valid one.
 void test_writer_fails_closed(void)
 {
@@ -460,7 +460,7 @@ void test_writer_fails_closed(void)
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, finish());
 
-    // A write with a Value length but no Value is refused rather than read through.
+    // A write with a Value length but no Value is refused and not read through.
     open_sink(sizeof(g_buf));
     write_opaque(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, NULL, 4);
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);

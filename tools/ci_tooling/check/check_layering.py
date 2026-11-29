@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Layering guard: fail if a file includes a header from a higher layer.
+"""The `check_layering` guard: fail if a file includes a header from a higher layer.
 
-The stack is the one in docs/ARCHITECTURE.md. It runs one way: a layer includes what is
-below it and publishes to what is above. An include that points up is either a layering
-violation or a misfiled file, and both read the same way here - the edge is what is wrong,
-not which of the two caused it.
+The stack is the stack of docs/ARCHITECTURE.md. It goes in one direction: a layer includes what
+is below it, and publishes to what is above it. An include that points up is a layer violation or
+a file in the wrong directory. This check reads both the same way, because the defect is the
+edge, and not its cause.
 
-The whole graph is the text, so no compiler runs and no env is built. Conditional includes are
-followed rather than skipped: the preprocessor nesting is tracked line by line, so an edge that
-exists only under PROTOCORE_ENABLE_X is reported carrying that guard instead of being invisible. An
-edge is a violation if it exists under any configuration, because a build that turns the flag
-on gets the edge.
+The whole graph is the text. Thus no compiler runs, and no env builds. The check follows
+conditional includes, and does not skip them, because it keeps the preprocessor depth line by
+line. Thus it reports an edge that exists only under PROTOCORE_ENABLE_X with that guard, and the
+edge does not stay hidden. An edge is a violation if it exists under one configuration, because a
+build that turns the flag on gets the edge.
 
-The layer of a file is the longest directory prefix that matches; a file under no listed prefix
-(protocore.h, protocore_config.h, the generated web assets) has no layer and is skipped, since
-the root header is above everything by construction.
+The layer of a file is the longest directory prefix that matches. A file under no listed prefix
+has no layer, and the check skips it: protocore.h, protocore_config.h, the generated web assets.
+The root header is above all layers by construction.
+
+The host is not a layer. The server under src/server/ is the host that the stack runs on, and it
+is separate from the stack. The stack takes the host's services, and the host drives the stack.
+Thus the check does not rank an include between the host and the stack, in either direction. It
+ranks only the includes inside the stack.
 """
 
 import os
@@ -27,15 +32,15 @@ from pathlib import Path
 from tools.ci_tooling.lib import baseline as bl
 from tools.ci_tooling.lib import doc_region as dr
 
-# Walks up to the root markers rather than counting directory levels, so moving this file does
+# Walks up to the root markers and not counting directory levels. Thus moving this file does
 # not silently point it at a directory that does not exist.
 ROOT = Path(dr.repo_root(__file__))
 SRC = ROOT / "src"
-# protocore.h is the library entry header and sits in include/, beside src/ rather than in it. It is
-# what pulls in most of the module headers, so a walk that skips it reports them all as unincluded.
+# protocore.h is the library entry header and sits in include/, beside src/ and not in it. It is
+# what pulls in most of the module headers. Thus a walk that skips it reports them all as unincluded.
 ENTRY = ROOT / "include"
-# test/core_setup/ sits beside src/ too, and every include of it writes that prefix, so its headers are
-# keyed from the repo root. They carry a layer for resolve() and are not walked as sources.
+# The directory test/core_setup/ is also beside src/, and every include of it writes that prefix. Thus the key of
+# its headers starts at the repo root. They carry a layer for resolve(), and the walk does not read them as sources.
 SETUP = ROOT / "test" / "core_setup"
 
 BASELINE = bl.path_for(__file__, "layering_baseline")
@@ -51,21 +56,21 @@ LAYERS = (
     ("network_drivers/network/", 6),
     ("network_drivers/transport/", 7),
     ("network_drivers/tls/", 8),
-    ("server/core/", 9),
-    # The session layer uses the server core rather than being part of it. So it ranks with it:
-    # session may include the core, and an equal rank is what permits that.
     ("network_drivers/session/", 9),
     ("network_drivers/presentation/", 10),
     ("network_drivers/application/", 11),
     ("services/", 12),
-    ("server/", 13),
 )
+
+# The host: the clock, the workers, storage, security policy, request I/O, peripherals, updates and the web pages.
+# It is separate from the stack. Thus it has no rank, and an include to it or from it is not a layer edge.
+HOST = "server/"
 
 SKIP_DIRS = {"web_assets", "__pycache__"}
 
-# A header nothing includes is dead until someone says why it is not. Each entry carries the
-# reason, because "it is in the list" is not one and an unexplained entry is how a genuinely dead
-# file survives a sweep. Add a header here only with the sentence that justifies it.
+# A header that nothing includes is dead, until an entry here tells why it is not. Each entry
+# carries the reason, because "it is in the list" is not a reason. An entry with no reason lets a
+# dead file stay through a sweep. Add a header here only with the sentence that justifies it.
 ORPHAN_ALLOW = {
     "network_drivers/application/binary_asset_blobs/binary_asset_blobs.h": (
         "generated by src/web_assets/wizard/gen_theme_blobs.py; the blobs land before the route that serves them"
@@ -79,9 +84,16 @@ ORPHAN_ALLOW = {
     "server/storage/mnt_ram/mnt_ram.h": (
         "a mnt backend the application registers itself (mnt.h); nothing in src/ mounts one by design"
     ),
-    "network_drivers/network/stack/stack_net/stack_net.h": (
-        "the protocore_net_* calls over idemIP; the platform answers include it: vendor/esp/esp_answers.h and"
-        " test/core_setup/hal/host/protocore_net_host.h"
+    "idemip_capabilities.h": (
+        "include/idemip_capabilities.h gives the IDEMIP_ENABLE_* values; include/idemIP/src/idemip_config.h"
+        " reads it through the include path"
+    ),
+    "network_drivers/physical/wifi_link/wifi_link.h": (
+        "a public API that the application includes (examples/Foundation/IdemIpPing); native_wifi_link tests it"
+    ),
+    "shared/speed_opt/speed_opt.h": (
+        "PROTOCORE_OPTIMIZE_O2 for an application .cpp that needs inlining; it is an integration point, and"
+        " no core file needs it"
     ),
 }
 
@@ -107,9 +119,9 @@ def layer_of(rel):
 def resolve(inc, from_rel, known):
     """The src-relative path an include names, or None when it leaves the tree.
 
-    C resolves a quoted include against the including file's own directory first, so a sibling
-    reached as "../tcp/evt.h" is the same file as "network_drivers/transport/tcp/evt/evt.h".
-    Matching the literal text alone makes every relative include invisible.
+    C resolves a quoted include against the own directory of the file that includes it first.
+    Thus a sibling at "../tcp/evt.h" is the same file as "network_drivers/transport/tcp/evt/evt.h".
+    A match of only the literal text hides every relative include.
     """
     local = os.path.normpath(os.path.join(os.path.dirname(from_rel), inc)).replace(os.sep, "/")
     if local in known:
@@ -126,15 +138,15 @@ def sources():
             if fn.endswith((".c", ".h")):
                 p = Path(dirpath) / fn
                 yield str(p.relative_to(SRC)).replace(os.sep, "/"), p
-    # The entry header names its includes as src-relative paths. So it is walked with the same
-    # relative root; its own name is not a layer and never appears as an include target.
+    # The entry header names its includes as src-relative paths. Thus the walk reads it with the
+    # same relative root. Its own name is not a layer, and is never an include target.
     for fn in sorted(os.listdir(ENTRY)) if ENTRY.is_dir() else []:
         if fn.endswith((".c", ".h")):
             yield fn, ENTRY / fn
 
 
 def setup_headers():
-    """test/core_setup/ headers, keyed from the repo root, which is the path an include of one names."""
+    """The test/core_setup/ headers, with keys from the repo root, because an include names that path."""
     for dirpath, dirs, files in os.walk(SETUP):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for fn in sorted(files):
@@ -144,10 +156,10 @@ def setup_headers():
 
 
 def edges_of(path):
-    """((included, line, guard) list, unbalanced list) - the conditional nesting is tracked here.
+    """((included, line, guard) list, unbalanced list), with the conditional depth kept here.
 
-    `unbalanced` carries an #endif that closed nothing and any #if still open at the end of the
-    file, which is what makes a guard read as covering text it does not cover.
+    `unbalanced` carries an #endif that closed nothing, and each #if still open at the end of the
+    file. Those make a guard seem to cover text that it does not cover.
     """
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -208,13 +220,15 @@ def main(argv):
             if target is None:
                 continue  # a toolchain or vendor header carries no layer
             included_by[target].add(rel)
+            if rel.startswith(HOST) or target.startswith(HOST):
+                continue  # the host is beside the stack, and not a layer of it
             irank, _ = layer_of(target)
             if rank >= 0 and irank > rank:
                 findings.append((rel, target, rank, irank, line, guard))
 
-    # A .c is compiled by a build filter, not included, so only headers can be orphans. A header's
-    # own .c does not count as reaching it: every implementation includes its own header, so
-    # counting that pair makes a dead module look connected to itself.
+    # A build filter compiles a .c, and nothing includes it. Thus only headers can be orphans. The
+    # own .c of a header does not count as an include of it, because every implementation includes
+    # its own header. A count of that pair makes a dead module look connected to itself.
     orphans = []
     for rel in sorted(known_files):
         if not rel.endswith(".h") or rel in ORPHAN_ALLOW:
@@ -223,8 +237,8 @@ def main(argv):
         if not outside:
             orphans.append(rel)
 
-    # Keyed on the pair alone. A line number would resurrect a known edge every time something
-    # above it moved, and the same pair under two guards is one relationship, not two.
+    # The key is only the pair. With a line number, a known edge comes back each time something
+    # above it moves. The same pair under two guards is one relationship, and not two.
     def key_of(f):
         return "%s -> %s" % (f[0], f[1])
 
@@ -248,15 +262,15 @@ def main(argv):
             print("  src/%s:%d: %s" % (rel, line, why))
         return 0
 
-    # Both of these are defects on sight rather than a ratcheted floor: an unbalanced conditional
-    # makes every guard below it wrong, and an orphan is either dead or needs one sentence.
+    # Both of these are defects immediately, and not a ratcheted floor. An unbalanced conditional
+    # makes every guard below it wrong. An orphan is dead, or needs one sentence.
     if broken:
         print("Layering guard: unbalanced preprocessor conditional(s):\n")
         for rel, line, why in broken:
             print("  src/%s:%d: %s" % (rel, line, why))
         print(
-            "\n%d unbalanced conditional(s). Every #if guard after one of these covers text it "
-            "does not appear to cover, so the file's include set cannot be read." % len(broken)
+            "\n%d unbalanced conditional(s). Every #if guard after one of these covers text that it "
+            "does not appear to cover. Thus the check cannot read the include set of the file." % len(broken)
         )
         return 1
 
@@ -279,16 +293,16 @@ def main(argv):
             tag = ("  [under %s]" % guard) if guard else ""
             print("  src/%s:%d: L%d includes L%d  ->  %s%s" % (rel, line, rank, irank, inc, tag))
         print(
-            "\n%d new upward include(s). A layer includes what is below it, never above: move the "
-            "dependency down, or move the file to the layer it actually belongs to (a TLS header "
-            "filed under http3/ is the second shape, and moving the file is the whole fix). If the "
-            "layer table itself is wrong, correct LAYERS in "
-            "tools/ci_tooling/check/check_layering.py rather than recording the edge." % len(new)
+            "\n%d new upward include(s). A layer of the stack includes what is below it, and never what "
+            "is above it. Move the dependency down, or move the file to the layer that it belongs to. A "
+            "TLS header filed under http3/ is the second shape, and the move of the file is the whole "
+            "fix. If the layer table itself is wrong, correct LAYERS or HOST in "
+            "tools/ci_tooling/check/check_layering.py, and do not record the edge." % len(new)
         )
         return 1
 
-    # Every exemption, every run. An allow-list nobody reads is how a dead file lives forever, and
-    # the reason is printed next to it so a stale one is obvious the moment it stops being true.
+    # Every exemption, every run. A dead file can live forever in an allow-list that nobody reads.
+    # The reason prints next to it. Thus a stale one is clear as soon as it is not true.
     if ORPHAN_ALLOW:
         print("Layering guard: %d header(s) allowed to be unincluded:" % len(ORPHAN_ALLOW))
         for rel in sorted(ORPHAN_ALLOW):

@@ -3,19 +3,20 @@
 //
 // Host tests for the WebDAV wire core (network_drivers/application/webdav/webdav.h).
 //
-// RFC 4918 sec 9.10.5 prints a Lock Compatibility Table with all six outcomes spelled out: against
-// no lock both a shared and an exclusive request are granted, against a shared lock only a shared
-// one is, and against an exclusive lock neither is. test_rfc4918_lock_compatibility_table walks
-// every cell of that table, and it is the load-bearing case here because the lock manager is the
-// only part of this module that can lose data if it is wrong - a granted lock that should have been
-// refused lets two writers into the same resource.
+// RFC 4918 sec 9.10.5 prints a Lock Compatibility Table with all six outcomes. Against no lock, the server grants a
+// shared and an exclusive request. Against a shared lock, it grants only a shared one. Against an exclusive lock, it
+// grants neither. test_rfc4918_lock_compatibility_table walks every cell of that table. It is the main case here,
+// because only the lock manager of this module can lose data if it is wrong. A granted lock that the server must refuse
+// lets two writers into the same resource.
 //
-// The rest is anchored on sec 10.2's Depth ABNF, sec 10.4.2's If-header ABNF with the worked
-// examples of secs 10.4.6 and 10.4.7, sec 9.1 for the 207 Multi-Status document, and XML 1.0
-// sec 2.4 for the five predefined entities the escaper writes.
+// The other cases use the Depth ABNF of sec 10.2, and the If-header ABNF of sec 10.4.2 with the examples of secs 10.4.6
+// and 10.4.7. They also use sec 9.1 for the 207 Multi-Status document, and XML 1.0 sec 2.4 for the five predefined
+// entities that the escaper writes.
 
 #include "network_drivers/application/webdav/webdav.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -29,10 +30,13 @@ void tearDown(void)
 }
 
 // RFC 4918 sec 9.10.5, every cell:
+//
+// ```
 //   Current State     Shared Lock OK   Exclusive Lock OK
 //   None              True             True
 //   Shared Lock       True             False
 //   Exclusive Lock    False            False
+// ```
 void test_rfc4918_lock_compatibility_table(void)
 {
     DavLockTable t;
@@ -45,7 +49,7 @@ void test_rfc4918_lock_compatibility_table(void)
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/r", "tok-x", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
 
-    // Row "Shared Lock": another shared is granted, an exclusive is not.
+    // Row "Shared Lock": the server grants another shared lock, and not an exclusive one.
     Webdav.lock_init(webdav_work, &t);
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/r", "tok-s1", EMBED_FALSE, EMBED_FALSE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
@@ -54,7 +58,7 @@ void test_rfc4918_lock_compatibility_table(void)
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/r", "tok-x", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
 
-    // Row "Exclusive Lock": neither is granted.
+    // Row "Exclusive Lock": the server grants neither.
     Webdav.lock_init(webdav_work, &t);
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/r", "tok-x1", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
@@ -64,9 +68,9 @@ void test_rfc4918_lock_compatibility_table(void)
     TEST_ASSERT_NULL(webdav_ptr);
 }
 
-// sec 9.10.3: a Depth-infinity lock covers the whole subtree, so it conflicts with a lock anywhere
+// sec 9.10.3: a Depth-infinity lock covers the whole subtree. Thus it conflicts with a lock anywhere
 // under it, while a Depth-0 lock covers only its own resource. sec 5.2 makes the boundary a path
-// segment, so a lock on /a must not reach /ab.
+// segment. Thus a lock on /a must not reach /ab.
 void test_lock_scope_follows_depth_and_segment_boundaries(void)
 {
     DavLockTable t;
@@ -90,7 +94,7 @@ void test_lock_scope_follows_depth_and_segment_boundaries(void)
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/a/b", "tok6", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
 
-    // A new Depth-infinity lock over an existing lock inside its subtree conflicts too.
+    // A new Depth-infinity lock over a current lock inside its subtree also conflicts.
     Webdav.lock_init(webdav_work, &t);
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/a/b", "tokx", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
@@ -105,8 +109,8 @@ void test_lock_scope_follows_depth_and_segment_boundaries(void)
     TEST_ASSERT_NULL(webdav_ptr);
 }
 
-// sec 8.3: a collection URL with and without its trailing slash names the same resource, so a lock
-// taken on one must be found by a query on the other.
+// Sec 8.3: a collection URL with and without its final slash names the same resource. Thus a query on one must find a
+// lock on the other.
 void test_lock_paths_normalize_the_trailing_slash(void)
 {
     DavLockTable t;
@@ -120,7 +124,7 @@ void test_lock_paths_normalize_the_trailing_slash(void)
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/dir", "tok2", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
 
-    // The root keeps its single slash rather than normalizing to nothing.
+    // The root keeps its single slash, and does not become empty.
     Webdav.lock_init(webdav_work, &t);
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/", "root", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
@@ -128,9 +132,9 @@ void test_lock_paths_normalize_the_trailing_slash(void)
     TEST_ASSERT_NOT_NULL(webdav_ptr);
 }
 
-// sec 7.1: "a lock-null resource ... a write MUST fail unless the lock token is submitted". A write
-// with no token or the wrong token is denied; the matching token lets it through; an unlocked
-// resource is always writable.
+// Sec 7.1: a write to a locked resource MUST fail if the request does not submit the lock token. The server denies a
+// write with no token or the wrong token. The correct token lets it through. A resource with no lock always accepts a
+// write.
 void test_write_needs_the_covering_lock_token(void)
 {
     DavLockTable t;
@@ -168,8 +172,8 @@ void test_write_needs_the_covering_lock_token(void)
     TEST_ASSERT_FALSE(webdav_ok); // already gone
 }
 
-// sec 6.6: "a lock is destroyed ... when its timeout expires", and sec 9.10.2 lets a LOCK refresh
-// push the timeout out. A lock with no timeout is never swept.
+// Sec 6.6: a lock ends when its timeout expires. Sec 9.10.2 lets a LOCK refresh move the timeout later. The sweep never
+// removes a lock with no timeout.
 void test_lock_timeout_and_refresh(void)
 {
     DavLockTable t;
@@ -182,7 +186,7 @@ void test_lock_timeout_and_refresh(void)
     webdav_ptr = Webdav.lock_find(webdav_work, &t, "/r");
     TEST_ASSERT_NOT_NULL(webdav_ptr);
 
-    // A refresh moves the expiry, so the second the lock would have died passes harmlessly.
+    // A refresh moves the expiry. Thus the old expiry second passes, and the lock stays.
     webdav_ptr = Webdav.lock_refresh(webdav_work, &t, "tok", 200);
     const DavLock *l = webdav_ptr;
     TEST_ASSERT_NOT_NULL(l);
@@ -209,8 +213,8 @@ void test_lock_timeout_and_refresh(void)
     TEST_ASSERT_NOT_NULL(webdav_ptr);
 }
 
-// The table is a fixed structural bound: once every slot holds a lock, a further non-conflicting
-// LOCK is refused rather than overwriting one.
+// The table is a fixed structural bound. When every entry holds a lock, the server refuses one more LOCK with no
+// conflict, and does not overwrite a lock.
 void test_lock_table_is_bounded(void)
 {
     DavLockTable t;
@@ -231,29 +235,29 @@ void test_lock_table_is_bounded(void)
     const DavLock *webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/zz", "tzz", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
 
-    // Freeing one slot makes room again.
+    // A release of one lock entry makes room again.
     embed_bool webdav_ok = Webdav.lock_release(webdav_work, &t, "ta");
     TEST_ASSERT_TRUE(webdav_ok);
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/zz", "tzz", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
 }
 
-// A path or token longer than its fixed field is refused: a silently truncated lock would guard the
-// wrong resource, or answer to a token nobody holds.
+// The server refuses a path or token longer than its fixed field. A lock truncated with no report guards the wrong
+// resource, or answers to a token that no client holds.
 void test_lock_oversized_path_and_token_are_refused(void)
 {
     DavLockTable t;
     Webdav.lock_init(webdav_work, &t);
 
     char long_path[PROTOCORE_DAV_LOCK_PATH_MAX + 8];
-    memset(long_path, 'p', sizeof(long_path) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_path), .val = (uint8_t)('p'), .bytes = (sizeof(long_path) - 1));
     long_path[0] = '/';
     long_path[sizeof(long_path) - 1] = '\0';
     const DavLock *webdav_ptr = Webdav.lock_acquire(webdav_work, &t, long_path, "tok", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
 
     char long_token[PROTOCORE_DAV_LOCK_TOKEN_MAX + 8];
-    memset(long_token, 't', sizeof(long_token) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_token), .val = (uint8_t)('t'), .bytes = (sizeof(long_token) - 1));
     long_token[sizeof(long_token) - 1] = '\0';
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/r", long_token, EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
@@ -277,10 +281,15 @@ void test_lock_oversized_path_and_token_are_refused(void)
 }
 
 // RFC 4918 sec 10.4.2: State-token = Coded-URL, and a Coded-URL is "<" Simple-ref ">" inside a
-// condition list. The examples of sec 10.4.6 and 10.4.7 are taken verbatim:
+// condition list. The cases use the examples of sec 10.4.6 and 10.4.7 verbatim:
+//
+// ```
 //   (<urn:uuid:181d4fae-7d8c-11d0-a765-00a0c91e6bf2> ["I am an ETag"])
 //   (Not <urn:uuid:181d4fae-...> <urn:uuid:58f202ac-...>)
-// and the tagged form of sec 10.4.7's Tagged-list, whose Resource-Tag precedes the first list.
+// ```
+//
+// They also use the tagged form of the Tagged-list of sec 10.4.7, where a Resource-Tag comes before
+// the first list.
 void test_if_header_state_token(void)
 {
     char out[64];
@@ -310,7 +319,7 @@ void test_if_header_state_token(void)
     webdav_ok = Webdav.if_token(webdav_work, "(<opaquelocktoken:abc", out, sizeof(out));
     TEST_ASSERT_FALSE(webdav_ok);
 
-    // A token that does not fit is refused, not truncated.
+    // The parser refuses a token that does not fit, and does not truncate it.
     char tiny[8];
     webdav_ok = Webdav.if_token(webdav_work, "(<opaquelocktoken:abc>)", tiny, sizeof(tiny));
     TEST_ASSERT_FALSE(webdav_ok);
@@ -324,7 +333,7 @@ void test_if_header_state_token(void)
 }
 
 // RFC 4918 sec 10.2: Depth = "Depth" ":" ("0" | "1" | "infinity"). Anything else is not a Depth
-// value, so the caller's per-method default stands (sec 10.2 leaves the absent case to the method).
+// value. Thus the caller's per-method default stands (sec 10.2 leaves the absent case to the method).
 void test_depth_header(void)
 {
     int webdav_i32 = Webdav.depth(webdav_work, "0", 1);
@@ -347,9 +356,9 @@ void test_depth_header(void)
     TEST_ASSERT_EQUAL_INT(7, webdav_i32);
 }
 
-// RFC 4918 sec 9 names the methods WebDAV adds to HTTP, and sec 9.1 through 9.11 define them:
-// PROPFIND, PROPPATCH, MKCOL, COPY, MOVE, LOCK, UNLOCK, alongside the HTTP methods a DAV server
-// still answers. Anything else is not one of them.
+// RFC 4918 sec 9 names the methods that WebDAV adds to HTTP, and sec 9.1 through 9.11 define them. They are PROPFIND,
+// PROPPATCH, MKCOL, COPY, MOVE, LOCK and UNLOCK, with the HTTP methods that a DAV server also answers. Each other token
+// is not one of them.
 void test_method_classification(void)
 {
     struct
@@ -372,8 +381,8 @@ void test_method_classification(void)
         {"POST", DAV_M_UNSUPPORTED},
         {"PATCH", DAV_M_UNSUPPORTED},
         {"", DAV_M_UNSUPPORTED},
-        // RFC 9110 sec 9.1 makes the method token case-sensitive, so a lowercase spelling is a
-        // different token and not one of these.
+        // RFC 9110 sec 9.1 makes the method token case-sensitive. Thus a lowercase form is a different token, and not
+        // one of these.
         {"propfind", DAV_M_UNSUPPORTED},
         {"Get", DAV_M_UNSUPPORTED},
     };
@@ -386,19 +395,19 @@ void test_method_classification(void)
     TEST_ASSERT_EQUAL_INT(DAV_M_UNSUPPORTED, webdav_value);
 }
 
-// XML 1.0 sec 4.6 defines exactly five predefined entities: amp, lt, gt, apos, quot. A property
-// value or an href carrying any of those raw characters would close the element it sits in, so the
-// escaper replaces them and leaves everything else alone.
+// XML 1.0 sec 4.6 defines exactly five predefined entities: amp, lt, gt, apos, quot. A property value or an href with
+// one of those raw characters closes the element around it. Thus the escaper replaces them, and does not change other
+// characters.
 void test_xml_escape(void)
 {
     char out[128];
 
     size_t webdav_n = Webdav.xml_escape(webdav_work, out, sizeof(out), "&<>\"'");
-    TEST_ASSERT_EQUAL_size_t(strlen("&amp;&lt;&gt;&quot;&apos;"), webdav_n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("&amp;&lt;&gt;&quot;&apos;"), .cap = MMGR_CARCER_MAX), webdav_n);
     TEST_ASSERT_EQUAL_STRING("&amp;&lt;&gt;&quot;&apos;", out);
 
     webdav_n = Webdav.xml_escape(webdav_work, out, sizeof(out), "/a b/c.txt");
-    TEST_ASSERT_EQUAL_size_t(strlen("/a b/c.txt"), webdav_n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("/a b/c.txt"), .cap = MMGR_CARCER_MAX), webdav_n);
     TEST_ASSERT_EQUAL_STRING("/a b/c.txt", out);
 
     webdav_n = Webdav.xml_escape(webdav_work, out, sizeof(out), "");
@@ -407,23 +416,23 @@ void test_xml_escape(void)
 
     // A closing tag smuggled into an href cannot survive the escape.
     Webdav.xml_escape(webdav_work, out, sizeof(out), "</D:href><D:evil/>");
-    TEST_ASSERT_NULL(strstr(out, "<"));
-    TEST_ASSERT_NULL(strstr(out, ">"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("<"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = (">"), .other_cap = MMGR_CARCER_MAX)));
 
     // The result is always NUL-terminated inside the caller's buffer, whatever gets clipped.
     char small[8];
-    memset(small, 0x7F, sizeof(small));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)(0x7F), .bytes = (sizeof(small)));
     webdav_n = Webdav.xml_escape(webdav_work, small, sizeof(small), "&&&&&&&&");
     size_t n = webdav_n;
     TEST_ASSERT_TRUE(n < sizeof(small));
-    TEST_ASSERT_EQUAL_size_t(strlen(small), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX), n);
     webdav_n = Webdav.xml_escape(webdav_work, small, 0, "x");
     TEST_ASSERT_EQUAL_size_t(0, webdav_n);
 }
 
-// RFC 4918 sec 10.3: "The Destination request header specifies the URI that identifies a
-// destination resource", and sec 8.3 allows either an absolute URI or an absolute path. RFC 3986
-// sec 2.1 makes %HH an octet, so the path is percent-decoded before it names a file.
+// RFC 4918 sec 10.3: the Destination request header gives the URI of a destination resource. Sec 8.3 allows an absolute
+// URI or an absolute path. RFC 3986 sec 2.1 makes %HH an octet. Thus the parser decodes the percent forms of the path
+// before it names a file.
 void test_destination_header_path(void)
 {
     char out[128];
@@ -453,13 +462,13 @@ void test_destination_header_path(void)
     TEST_ASSERT_FALSE(webdav_ok);
     webdav_ok = Webdav.dest_path(webdav_work, "/a%", out, sizeof(out));
     TEST_ASSERT_FALSE(webdav_ok);
-    // An authority with no path names no resource, and a relative reference is not accepted.
+    // An authority with no path names no resource, and the parser refuses a relative reference.
     webdav_ok = Webdav.dest_path(webdav_work, "http://host", out, sizeof(out));
     TEST_ASSERT_FALSE(webdav_ok);
     webdav_ok = Webdav.dest_path(webdav_work, "p/q", out, sizeof(out));
     TEST_ASSERT_FALSE(webdav_ok);
 
-    // Overflow is a refusal, not a truncated path.
+    // Overflow is a refusal, and not a truncated path.
     char tiny[4];
     webdav_ok = Webdav.dest_path(webdav_work, "/abcdefg", out, 4);
     TEST_ASSERT_FALSE(webdav_ok);
@@ -475,51 +484,51 @@ void test_destination_header_path(void)
     TEST_ASSERT_FALSE(webdav_ok);
 }
 
-// RFC 4918 sec 14.16: a Multi-Status document is a DAV: multistatus element containing one response
-// per resource, and sec 14.24 puts href and propstat inside each. sec 14.9 marks a collection with
-// an empty collection element inside resourcetype.
+// RFC 4918 sec 14.16: a Multi-Status document is a DAV: multistatus element with one response for each resource. Sec
+// 14.24 puts href and propstat inside each. Sec 14.9 marks a collection with an empty collection element inside
+// resourcetype.
 void test_multistatus_document_shape(void)
 {
     char buf[2048];
     size_t webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
     size_t len = webdav_n;
     TEST_ASSERT_TRUE(len > 0);
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<?xml version=\"1.0\" encoding=\"utf-8\"?>"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:multistatus xmlns:D=\"DAV:\">"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<?xml version=\"1.0\" encoding=\"utf-8\"?>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:multistatus xmlns:D=\"DAV:\">"), .other_cap = MMGR_CARCER_MAX)));
 
     webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dir/", EMBED_TRUE, 0, "", "");
     len = webdav_n;
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:href>/dir/</D:href>"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:collection/>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:href>/dir/</D:href>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:collection/>"), .other_cap = MMGR_CARCER_MAX)));
 
     webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dir/f.txt", EMBED_FALSE, 1234,
                                "Sun, 06 Nov 1994 08:49:37 GMT", "text/plain");
     len = webdav_n;
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:href>/dir/f.txt</D:href>"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:getcontentlength>1234</D:getcontentlength>"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:getcontenttype>text/plain</D:getcontenttype>"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:getlastmodified>Sun, 06 Nov 1994 08:49:37 GMT</D:getlastmodified>"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:status>HTTP/1.1 200 OK</D:status>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:href>/dir/f.txt</D:href>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:getcontentlength>1234</D:getcontentlength>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:getcontenttype>text/plain</D:getcontenttype>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:getlastmodified>Sun, 06 Nov 1994 08:49:37 GMT</D:getlastmodified>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:status>HTTP/1.1 200 OK</D:status>"), .other_cap = MMGR_CARCER_MAX)));
 
     // A file entry has no collection marker; a collection has no content length.
-    const char *file_entry = strstr(buf, "<D:href>/dir/f.txt</D:href>");
-    TEST_ASSERT_NULL(strstr(file_entry, "<D:collection/>"));
+    const char *file_entry = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:href>/dir/f.txt</D:href>"), .other_cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (file_entry), .cap = MMGR_CARCER_MAX, .other = ("<D:collection/>"), .other_cap = MMGR_CARCER_MAX)));
 
     webdav_n = Webdav.ms_end(webdav_work, buf, sizeof(buf), len);
     len = webdav_n;
-    TEST_ASSERT_EQUAL_size_t(strlen(buf), len);
-    TEST_ASSERT_NOT_NULL(strstr(buf, "</D:multistatus>"));
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), len);
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("</D:multistatus>"), .other_cap = MMGR_CARCER_MAX)));
 
-    // An href with XML metacharacters is escaped where it lands in the document.
+    // The builder escapes an href with XML metacharacters where it goes into the document.
     webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
     len = webdav_n;
     webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/a&b<c>", EMBED_FALSE, 1, "", "");
     len = webdav_n;
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:href>/a&amp;b&lt;c&gt;</D:href>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:href>/a&amp;b&lt;c&gt;</D:href>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// The builder appends whole elements: when one does not fit it leaves the length unchanged, so the
-// caller sees no progress and closes the document rather than shipping half a response element.
+// The builder appends only whole elements. When one does not fit, it does not change the length. Thus the caller sees
+// no progress, and closes the document, and does not send half a response element.
 void test_multistatus_entry_is_atomic(void)
 {
     char buf[256];
@@ -530,8 +539,8 @@ void test_multistatus_entry_is_atomic(void)
                                "Sun, 06 Nov 1994 08:49:37 GMT", "text/plain");
     size_t after = webdav_n;
     TEST_ASSERT_EQUAL_size_t(before, after);
-    TEST_ASSERT_EQUAL_size_t(strlen(buf), after);
-    TEST_ASSERT_NULL(strstr(buf, "<D:response>")); // nothing partial was left behind
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), after);
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:response>"), .other_cap = MMGR_CARCER_MAX))); // No partial element stays in the buffer.
 
     // The same is true of begin and end against a buffer that cannot hold them.
     char tiny[8];
@@ -542,9 +551,9 @@ void test_multistatus_entry_is_atomic(void)
     TEST_ASSERT_EQUAL_size_t(0, webdav_n);
 }
 
-// RFC 4918 sec 9.2: PROPPATCH is answered with a Multi-Status naming every property it was asked
-// about. This server stores no dead properties, so every one comes back 403 Forbidden, echoed as a
-// self-closed element with its namespace prefix intact.
+// RFC 4918 sec 9.2: the answer to PROPPATCH is a Multi-Status that names every property of the request. This server
+// stores no dead properties. Thus every one comes back 403 Forbidden, as a self-closed element with its namespace
+// prefix intact.
 void test_proppatch_multistatus_echoes_the_requested_properties(void)
 {
     static const char BODY[] =
@@ -565,24 +574,24 @@ void test_proppatch_multistatus_echoes_the_requested_properties(void)
     size_t webdav_n = Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/bar.html", BODY, sizeof(BODY) - 1);
     size_t n = webdav_n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_EQUAL_size_t(strlen(buf), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:multistatus xmlns:D=\"DAV:\">"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:href>/bar.html</D:href>"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<Z:Authors/>"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<Z:Copyright-Owner/>"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:status>HTTP/1.1 403 Forbidden</D:status>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:multistatus xmlns:D=\"DAV:\">"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:href>/bar.html</D:href>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<Z:Authors/>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<Z:Copyright-Owner/>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:status>HTTP/1.1 403 Forbidden</D:status>"), .other_cap = MMGR_CARCER_MAX)));
 
-    // The wrappers are not properties and must not be echoed as ones.
-    TEST_ASSERT_NULL(strstr(buf, "<D:propertyupdate"));
-    TEST_ASSERT_NULL(strstr(buf, "<D:set"));
-    TEST_ASSERT_NULL(strstr(buf, "<D:remove"));
+    // The wrappers are not properties, and the answer must not echo them as properties.
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:propertyupdate"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:set"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:remove"), .other_cap = MMGR_CARCER_MAX)));
     // Nor is the property's value.
-    TEST_ASSERT_NULL(strstr(buf, "Jim Whitehead"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("Jim Whitehead"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// The body is attacker-chosen, so nothing in it may become markup: a property name carrying '<' is
-// dropped rather than echoed, and an unterminated tag ends the walk instead of running off the end.
+// An attacker chooses the body. Thus nothing in it can become markup. The builder drops a property name with '<', and
+// does not echo it. A tag with no end stops the walk, and the walk does not go past the end.
 void test_proppatch_does_not_echo_injected_markup(void)
 {
     char buf[2048];
@@ -591,20 +600,20 @@ void test_proppatch_does_not_echo_injected_markup(void)
     size_t webdav_n = Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/r", INJECT, sizeof(INJECT) - 1);
     size_t n = webdav_n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_NULL(strstr(buf, "<b\""));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<b\""), .other_cap = MMGR_CARCER_MAX)));
 
     static const char UNTERMINATED[] = "<D:prop><never-closed";
     webdav_n = Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/r", UNTERMINATED, sizeof(UNTERMINATED) - 1);
     n = webdav_n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_NULL(strstr(buf, "never-closed"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "<D:status>HTTP/1.1 403 Forbidden</D:status>"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("never-closed"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("<D:status>HTTP/1.1 403 Forbidden</D:status>"), .other_cap = MMGR_CARCER_MAX)));
 
     // An empty body still produces a well-formed document with no properties in it.
     webdav_n = Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/r", "", 0);
     n = webdav_n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_NOT_NULL(strstr(buf, "</D:multistatus>"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("</D:multistatus>"), .other_cap = MMGR_CARCER_MAX)));
 
     // A destination too small for even the fixed markup yields 0 and a valid empty C string.
     char tiny[16];

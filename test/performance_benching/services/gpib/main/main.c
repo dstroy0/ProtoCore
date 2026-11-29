@@ -6,14 +6,18 @@
 // line for the addressed instrument (a leading ESC before each CR / LF / ESC / '+' byte, then an
 // unescaped '\n'), classifying a line as command-vs-data, and parsing the adapter's decimal /
 // address / version responses - all pure, no sockets. Like performance_benching/device/modbus, this is a pure
-// protocol codec with no hardware involved, so every call here runs the real production code path;
+// protocol codec with no hardware involved. Thus every call here runs the real production code path;
 // the raw TCP-1234 socket / serial link into the Prologix adapter is the application's and is
 // deliberately out of scope (this rig has no adapter attached).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/gpib -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/instrumentation/gpib/gpib.h"
 
@@ -27,7 +31,7 @@ void dbench_run(void)
     static uint8_t dbuf[64]; // escaped-data destination
 
     // A worst-case data payload straight out of test/test_gpib (Prologix manual §8.1 example): every
-    // one of CR/LF/ESC/'+' appears, so the escaper takes its escape branch on the maximum number of
+    // one of CR/LF/ESC/'+' appears. Thus the escaper takes its escape branch on the maximum number of
     // bytes for this length - the honest throughput number for the escape hot path.
     static const uint8_t esc_src[] = {0, 1, 2, 13, 3, 10, 4, 27, 5, 43, 6};
     // A plain SCPI command (no special bytes) - the passthrough path the escaper takes most often.

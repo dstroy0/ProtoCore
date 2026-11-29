@@ -6,8 +6,8 @@
 //
 //   scaling    idle work runs at the floor - spinning a 240 MHz core to poll an idle socket is the
 //              easiest power win on this part
-//   thermal    a hot die clocks down, and the restore threshold is LOWER than the throttle one, so
-//              a part sitting exactly at the limit does not oscillate between full speed and floor
+//   thermal    a hot die clocks down, and the restore threshold is LOWER than the throttle one.
+//              Thus a part exactly at the limit does not oscillate between full speed and floor
 //   brownout   a board that just browned out comes up at the floor for a settle window instead of
 //              slamming back into the load that collapsed its supply and boot-looping
 //   gating     a build with no BLE can hand back the Bluetooth power domain outright
@@ -74,7 +74,7 @@ void setup()
     PowerV.cfg_out = &g_cfg;
     Power.defaults(protocore_power_mgmt_span());
 
-    // Reset reason is read once and latched, so this reads the same through the whole window.
+    // Reset reason is read once and latched. Thus this reads the same through the whole window.
     Power.brownout(protocore_power_mgmt_span());
     if (PowerV.ok)
     {

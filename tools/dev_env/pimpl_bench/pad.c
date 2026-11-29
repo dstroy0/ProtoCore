@@ -1,7 +1,7 @@
 // Does sizeof(Internal) being a power of two change the index math in `&s_internal[slot]`?
 //
-// The claim under test: a non-power-of-two stride forces a multiply on every accessor, so Internal
-// should be padded. The counter-claim: natural alignment padding already rounds the struct up, so
+// The claim under test: a non-power-of-two stride forces a multiply on every accessor. Thus Internal
+// should be padded. The counter-claim: natural alignment padding already rounds the struct up. Thus
 // the pad is usually a no-op.
 #include <stdatomic.h>
 #include <stddef.h>

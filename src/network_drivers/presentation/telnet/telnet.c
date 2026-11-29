@@ -14,7 +14,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/telnet/telnet.h"
 #include "numeros_scribo/numeros_scribo.h" // numer.build: a console line is a spec, not a format string
-#include "server/core/worker/worker.h"     // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h"     // The persistent end that holds the state of this module.
 
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the slot a call acts on
 #include "server/core/proto_handler/proto_handler.h"
@@ -50,7 +50,7 @@ typedef struct
 /**
  * @brief The console's compile-time storage: the per-slot connection table.
  *
- * All BSS, so a telnet client costs no heap.
+ * All BSS. Thus a telnet client costs no heap.
  */
 struct TelnetStorage
 {
@@ -61,7 +61,7 @@ struct TelnetStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define TELNET_OFF_CTX 0u
 static_assert(TELNET_OFF_CTX + sizeof(struct TelnetStorage) <= PROTOCORE_TELNET_BORROW,
@@ -84,12 +84,17 @@ typedef struct
 } TelnetOwnCtx;
 static TelnetOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(telnet_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TELNET_BORROW));
+LocusCarcerum(telnet_span_site, MMGR_MINIMUM_SECURITY(telnet_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_telnet_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_TELNET_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&telnet_span_site.telnet_span_cells, PROTOCORE_TELNET_BORROW);
     }
     return s_own.span;
 }
@@ -226,7 +231,7 @@ static void line_dispatch(uint8_t slot, Nvt *t)
 static void nvt_data(uint8_t slot, Nvt *t, uint8_t b)
 {
     // RFC 854: a CR is followed by LF for a new line or by NUL for a carriage return alone. Both end
-    // the line, and the byte that completes the pair is consumed here rather than falling through to
+    // the line, and the byte that completes the pair is consumed here and not falling through to
     // the control-byte arm below, which would drop the NUL and leave the line undispatched.
     if (t->saw_cr)
     {
@@ -369,7 +374,7 @@ void protocore_telnet_on_command(uint8_t *work)
     TELNET_CTX(work)->cmd_cb = TelnetV.cb;
 }
 
-// RFC 854: application output travels the NVT data stream, so a literal IAC is doubled on the way.
+// RFC 854: application output travels the NVT data stream. Thus a literal IAC is doubled on the way.
 static void broadcast(uint8_t *work, const char *s, size_t n)
 {
     for (int i = 0; i < MAX_TELNET_CONNS; i++)
@@ -444,8 +449,8 @@ static void evt_close(uint8_t slot)
 }
 
 // The Telnet ProtoHandler (Layer 5 dispatch seam) - installed by the builtins list through this
-// accessor, so this module carries no dependency on the session layer.
-// Designated, so a member's position in the struct does not decide what it binds to. on_abort and
+// accessor. Thus this module carries no dependency on the session layer.
+// Designated. Thus a member's position in the struct does not decide what it binds to. on_abort and
 // on_poll are unset: a null on_abort falls back to on_close, and this protocol is not polled.
 static const ProtoHandler s_telnet_handler = {.on_accept = evt_accept, .on_data = evt_rx, .on_close = evt_close};
 
@@ -455,7 +460,7 @@ void protocore_telnet_proto_handler(const uint8_t *work)
     TelnetV.handler = &s_telnet_handler;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 TelnetVars TelnetV;
 

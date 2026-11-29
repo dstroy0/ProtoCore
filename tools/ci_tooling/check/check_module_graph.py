@@ -6,10 +6,10 @@
 Two things, because they fail together and are fixed together:
 
   * no cycle among the HEADERS. A header that includes another header hands that dependency to every
-    consumer, so a loop between two of them is a loop every consumer inherits, and CMake refuses to
+    consumer. Thus a loop between two of them is a loop every consumer inherits, and CMake refuses to
     generate OBJECT libraries over one. Only header edges count: two .c files calling each other's
     published handle is ordinary C and closes nothing, because neither header names the other.
-  * src/CMakeLists.txt is current. It is generated from the tree, so a module added or an include
+  * src/CMakeLists.txt is current. It is generated from the tree. Thus a module added or an include
     changed without regenerating leaves the build naming sources that no longer describe it.
 
     python tools/harness.py ci check module_graph

@@ -29,7 +29,7 @@ void protocore_wearlevel_pick(const uint8_t *work)
     uint32_t lowest = counts[0];
     for (size_t i = 1; i < n; i++)
     {
-        if (counts[i] < lowest) // strict <, so ties keep the lowest index
+        if (counts[i] < lowest) // strict <. Thus ties keep the lowest index
         {
             lowest = counts[i];
             best = i;

@@ -20,7 +20,7 @@
  * @endcode
  *
  * PROTOCOL-WEB.md "Protocol differences vs gRPC over HTTP2", under "Message framing", reads the
- * 8th (MSB) bit of the 1st gRPC frame byte as the frame type, 0 for data and 1 for trailers, so
+ * 8th (MSB) bit of the 1st gRPC frame byte as the frame type, 0 for data and 1 for trailers. Thus
  * `10000000b` is an uncompressed trailer and `10000001b` a compressed one. That trailers frame
  * carries the response status in the body as "Key-value pairs encoded as a HTTP/1 headers block
  * (without the terminating newline)", which is RFC 9112 sec 7.1.2
@@ -106,7 +106,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::GrpcWeb, and reads the outcome off
  * the same handle.
  *
- * No slot member: the codec owns no rows, so no call names one.
+ * No slot member: the codec owns no rows. Thus no call names one.
  *
  * @var GrpcWebVars::out
  *                                    where a builder writes the frame
@@ -169,8 +169,8 @@ typedef struct
     void (*const trailers_message)(const uint8_t *work);
 } GrpcWebNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in GrpcWebV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in GrpcWebV, or a region of the borrow at a fixed offset.
 void protocore_grpc_web_frame(const uint8_t *work);
 void protocore_grpc_web_frame_message(const uint8_t *work);
 void protocore_grpc_web_frame_trailers(const uint8_t *work);
@@ -178,10 +178,10 @@ void protocore_grpc_web_parse(const uint8_t *work);
 void protocore_grpc_web_trailers_status(const uint8_t *work);
 void protocore_grpc_web_trailers_message(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `GrpcWeb.frame(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `GrpcWeb.frame(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const GrpcWebNs GrpcWeb __attribute__((unused)) = {
     .frame = protocore_grpc_web_frame,
     .frame_message = protocore_grpc_web_frame_message,

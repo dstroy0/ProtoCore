@@ -5,7 +5,7 @@
  * @file fanuc_j519.c
  * @brief FANUC Stream Motion (J519) UDP codec - builders + parsers (see fanuc_j519.h).
  *
- * Straight-line field packing at fixed offsets: every packet is a constant size, so each builder
+ * Straight-line field packing at fixed offsets: every packet is a constant size. Thus each builder
  * checks @p cap once up front and each parser requires the exact length. All integers big-endian
  * through mmgr/endian.h. Floats are IEEE-754 binary32 moved through a uint32_t with
  * memcpy (no type punning, no strict-aliasing UB) - the same approach as the OPC UA Variant codec.

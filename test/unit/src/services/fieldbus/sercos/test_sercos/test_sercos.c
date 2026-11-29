@@ -3,39 +3,46 @@
 //
 // Host tests for the Sercos IDN and telegram codec (services/fieldbus/sercos/sercos.h).
 //
-// The IDN half is anchored. Two published documents were obtained in this session and agree on the
-// 16-bit IDN bit ranges:
-//   Phoenix Contact "sercos System Manual for I/O Devices", UM EN SERCOS SYS, order 8336_en_00,
-//   Figure 2-6 "sercos parameter model", Figure 2-7 "IDN structure" and Table 8-1 "Numbering of the
-//   IDNs", which read: "Bit 11-0: Data block number", "Bit 14-12: Parameter set (PS)",
-//   "Bit 15: S/P parameter (S/P)", with bit 15 = 0 "Standard data (S, normative)" and
-//   bit 15 = 1 "Product-specific data (P)", parameter record 0-7 and data block number 0-4095.
-//   OPC UA for SERCOS Devices, OPC 30100 v1.2 (OPC Foundation with Sercos International), sec 3.3.5
-//   "Sercos Parameter (32-Bit IDN)", which publishes the symbolic notation <S/P>-<PS>-<DBN>.<SI>.<SE>
-//   and its field meanings.
-// The load-bearing case is test_idn_symbolic_names: every expected word is the sum of the three
-// published fields placed at those bit positions, with the addition written into the comment, so
-// S-0-0100 is 0x0064 because the S bit is 0, the parameter set is 0 and 100 decimal is 0x064.
+// The IDN half has a published source. Two published documents agree on the 16-bit IDN bit ranges:
 //
-// The telegram half is NOT anchored, and asserts properties only. The governing document for the
+// - Phoenix Contact "sercos System Manual for I/O Devices", UM EN SERCOS SYS, order 8336_en_00.
+//   See Figure 2-6 "sercos parameter model", Figure 2-7 "IDN structure" and Table 8-1 "Numbering of
+//   the IDNs". Bits 11-0 are the data block number, 0-4095. Bits 14-12 are the parameter set (PS),
+//   0-7. Bit 15 is the S/P parameter: 0 is standard data (S), and 1 is product-specific data (P).
+// - OPC UA for SERCOS Devices, OPC 30100 v1.2 (OPC Foundation with Sercos International), sec
+//   3.3.5 "Sercos Parameter (32-Bit IDN)". It publishes the symbolic notation
+//   `<S/P>-<PS>-<DBN>.<SI>.<SE>`, and what each field means.
+//
+// The main case is test_idn_symbolic_names. Every expected word is the sum of the three published
+// fields at those bit positions, and the comment shows the addition. Thus S-0-0100 is 0x0064,
+// because the S bit is 0, the parameter set is 0, and 100 decimal is 0x064.
+//
+// The telegram half has NO published source, and asserts properties only. The document for the
 // wire frame is the Sercos III Communication Specification of Sercos International (IEC 61784-2
-// CP16 / IEC 61158 Type 19). It is members-only and was not obtained. No field offset, no header
-// length and no telegram type number is asserted as a wire value anywhere below. What is asserted
-// is round-trip identity, that a frame is a fixed-size header plus its payload, that the cycle
-// field carries all 65536 values and the phase octet all 256, that the two defined types are
-// distinct, that an undefined type is refused in both directions, and the bounds refusals.
+// CP16 / IEC 61158 Type 19). Only members can get it, and this project does not have it. Thus no
+// case below asserts a field offset, a header length or a telegram type number as a wire value.
 //
-// One published layout was found and it does not match this module, which is why the framing
-// constants are carried and never asserted: the same Phoenix Contact manual, Figure 3-1 "General
-// telegram structure for sercos MDT and AT telegrams" and Table 3-1 "sercos type structure", puts a
-// 6-octet sercos header (MST) inside the EtherType 0x88CD frame and encodes MDT versus AT as bit 6
-// of its first octet ("6 MDT or AT, 0: MDT, 1: AT"), not as the whole octet. sercos.h documents its
-// own reduced 4-octet [type][phase][cycle:2] header instead. A vendor system manual is not the
-// governing specification, so nothing here is failed against it; the conflict is recorded, not
-// asserted.
+// The cases assert these properties:
+//
+// - round-trip identity;
+// - a frame is a fixed-size header plus its payload;
+// - the cycle field carries all 65536 values, and the phase octet all 256;
+// - the two defined types are different;
+// - the codec refuses an undefined type in both directions;
+// - the bounds refusals.
+//
+// The same Phoenix Contact manual has a different layout. See its Figure 3-1 "General telegram
+// structure for sercos MDT and AT telegrams", and its Table 3-1 "sercos type structure". They put a
+// 6-octet sercos header (MST) inside the EtherType 0x88CD frame. The manual encodes MDT versus AT as
+// bit 6 of the first octet ("6 MDT or AT, 0: MDT, 1: AT"), and not as the whole octet. The file
+// sercos.h documents its own reduced 4-octet [type][phase][cycle:2] header. A vendor system manual
+// is not the specification that governs.
+//
+// Thus the cases carry the frame constants, and do not assert them against it. This comment
+// records the conflict.
 
 #include "services/fieldbus/sercos/sercos.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -48,11 +55,14 @@ void tearDown(void)
 {
 }
 
-// Table 8-1 of UM EN SERCOS SYS numbers the 16-bit IDN as
+// Table 8-1 of UM EN SERCOS SYS gives the numbers of the 16-bit IDN. Thus the word is
+// (S/P << 15) + (PS << 12) + DBN, and each symbolic name below is this sum:
+//
+// ```
 //   bit 15    S/P parameter, 0 = standard (S), 1 = product-specific (P)
 //   bit 14-12 parameter record, 0-7
 //   bit 11-0  data block number, 0-4095
-// so the word is (S/P << 15) + (PS << 12) + DBN, and each symbolic name below adds up as:
+//
 //   S-0-0100  0 + 0      + 0x064  = 0x0064
 //   S-0-0001  0 + 0      + 0x001  = 0x0001
 //   S-0-0000  0 + 0      + 0x000  = 0x0000
@@ -60,6 +70,7 @@ void tearDown(void)
 //   S-1-0100  0 + 0x1000 + 0x064  = 0x1064
 //   S-7-4095  0 + 0x7000 + 0x0FFF = 0x7FFF
 //   P-7-4095  0x8000 + 0x7000 + 0x0FFF = 0xFFFF
+// ```
 //   P-0-0000  0x8000 + 0 + 0      = 0x8000
 void test_idn_symbolic_names(void)
 {
@@ -97,12 +108,16 @@ void test_idn_symbolic_names(void)
     }
 }
 
-// Each field alone, at the bit range Table 8-1 gives it:
+// Each field alone, at the bit range that Table 8-1 gives it:
+//
+// ```
 //   S/P at bit 15 alone            -> 1 << 15            = 0x8000
 //   parameter set 7 at bits 14-12  -> 7 << 12            = 0x7000
 //   data block 4095 at bits 11-0   -> 4095               = 0x0FFF
-// The three are disjoint (pairwise AND is zero) and together tile the whole word
-// (0x8000 | 0x7000 | 0x0FFF = 0xFFFF), which is what "no field overlaps another" means.
+// ```
+//
+// The three are disjoint (pairwise AND is zero), and together fill the whole word (0x8000 | 0x7000 | 0x0FFF = 0xFFFF).
+// Thus no field overlaps another.
 void test_idn_fields_are_disjoint_and_tile_the_word(void)
 {
     SercosV.idn_args.is_product = EMBED_TRUE;
@@ -131,9 +146,9 @@ void test_idn_fields_are_disjoint_and_tile_the_word(void)
     TEST_ASSERT_EQUAL_HEX16(0xFFFF, (uint16_t)(sp | ps | dbn));
 }
 
-// An argument wider than the field Table 8-1 gives it cannot reach a neighboring field: a parameter
-// set above 7 leaves the S/P bit and the data block number alone, and a data block number above
-// 4095 leaves the S/P bit and the parameter set alone.
+// An argument wider than the field from Table 8-1 cannot get into the next field. A parameter set above 7 does not
+// change the S/P bit and the data block number. A data block number above 4095 does not change the S/P bit and the
+// parameter set.
 void test_an_over_wide_argument_stays_in_its_own_field(void)
 {
     for (unsigned set = 8; set < 256; set++)
@@ -158,7 +173,7 @@ void test_an_over_wide_argument_stays_in_its_own_field(void)
     }
 }
 
-// Decode then re-encode is the identity on every one of the 65536 words, so the three fields lose
+// Decode then re-encode is the identity on every one of the 65536 words. Thus the three fields lose
 // no bit and claim none twice.
 void test_idn_round_trip_over_every_word(void)
 {
@@ -180,8 +195,8 @@ void test_idn_round_trip_over_every_word(void)
     }
 }
 
-// sercos.h: "Decode a SERCOS IDN into its parts (any out-pointer may be null)". Dropping one output
-// must not change the others. 0x9064 is P-1-0100: 0x8000 + 0x1000 + 0x064.
+// sercos.h: "Decode a SERCOS IDN into its parts (any out-pointer may be null)". A null output must not change the
+// others. 0x9064 is P-1-0100: 0x8000 + 0x1000 + 0x064.
 void test_idn_parse_accepts_null_outputs(void)
 {
     uint8_t s = 0;
@@ -219,9 +234,9 @@ void test_idn_parse_accepts_null_outputs(void)
     Sercos.idn_parse(sercos_work);
 }
 
-// The header is whatever length an empty telegram is, measured rather than named, and every
-// telegram is that header followed by its payload, so the built length grows one for one with the
-// payload and the parsed payload length is the built length less the header.
+// The header is the length of an empty telegram, measured and not named. Every telegram is that header, then its
+// payload. Thus the built length grows one for one with the payload. The parsed payload length is the built length less
+// the header.
 static size_t header_length(void)
 {
     uint8_t out[8];
@@ -275,9 +290,9 @@ void test_a_telegram_is_a_fixed_header_plus_its_payload(void)
     }
 }
 
-// Build then parse returns every field the builder was given, for both telegram types and every
-// payload length up to 32. sercos.h says the parsed data "points into the input", so the payload
-// pointer must land inside the frame just past the header, not in a copy.
+// Build then parse returns every field of the builder input. That holds for both telegram types, and every payload
+// length up to 32. sercos.h says that the parsed data "points into the input". Thus the payload pointer must be inside
+// the frame just past the header, and not in a copy.
 void test_telegram_round_trip(void)
 {
     const size_t hdr = header_length();
@@ -326,8 +341,8 @@ void test_telegram_round_trip(void)
     }
 }
 
-// A master telegram and a drive telegram must not encode to the same octet, or a receiver could not
-// tell which direction a frame came from.
+// A master telegram and a drive telegram must not encode to the same octet. If they do, a receiver cannot tell the
+// direction of a frame.
 void test_the_two_telegram_types_are_distinct(void)
 {
     TEST_ASSERT_NOT_EQUAL_UINT8(SERCOS_TEL_MDT, SERCOS_TEL_AT);
@@ -352,7 +367,7 @@ void test_the_two_telegram_types_are_distinct(void)
     SercosV.build_args.cap = sizeof(at);
     Sercos.build(sercos_work);
     TEST_ASSERT_EQUAL_UINT(n, SercosV.n);
-    TEST_ASSERT_TRUE(memcmp(mdt, at, n) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mdt), .other = (at), .bytes = (n))) != 0);
 
     SercosTelegram s;
     SercosV.parse_args.frame = mdt;
@@ -369,8 +384,8 @@ void test_the_two_telegram_types_are_distinct(void)
     TEST_ASSERT_EQUAL_HEX8(SERCOS_TEL_AT, s.type);
 }
 
-// The cycle count is a 16-bit field. So it must survive every value a 16-bit field can hold,
-// including the ones that differ only in the high octet.
+// The cycle count is a 16-bit field. Thus every value of a 16-bit field must come back unchanged, also the values that
+// differ only in the high octet.
 void test_cycle_count_carries_every_sixteen_bit_value(void)
 {
     uint8_t out[8];
@@ -395,7 +410,7 @@ void test_cycle_count_carries_every_sixteen_bit_value(void)
     }
 }
 
-// The phase octet is carried whole: all 256 values come back unchanged.
+// The codec carries the phase octet whole: all 256 values come back unchanged.
 void test_phase_octet_carries_every_value(void)
 {
     uint8_t out[8];
@@ -420,9 +435,9 @@ void test_phase_octet_carries_every_value(void)
     }
 }
 
-// sercos.h: build takes "SERCOS_TEL_MDT or SERCOS_TEL_AT" and parse returns "true if len >= 4 and
-// the type is MDT/AT". Every other octet in the type position is refused in both directions, so an
-// undefined telegram is neither produced nor accepted.
+// sercos.h: build takes "SERCOS_TEL_MDT or SERCOS_TEL_AT", and parse returns "true if len >= 4 and the type is MDT/AT".
+// The codec refuses every other octet in the type position, in both directions. Thus it neither makes nor accepts an
+// undefined telegram.
 void test_only_the_two_defined_types_are_accepted(void)
 {
     const size_t hdr = header_length();
@@ -442,7 +457,7 @@ void test_only_the_two_defined_types_are_accepted(void)
         Sercos.build(sercos_work);
         const size_t n = SercosV.n;
         uint8_t frame[8];
-        memset(frame, 0, sizeof(frame));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0), .bytes = (sizeof(frame)));
         frame[0] = (uint8_t)t;
 
         if (defined)
@@ -466,8 +481,8 @@ void test_only_the_two_defined_types_are_accepted(void)
     }
 }
 
-// A frame shorter than the header is not a telegram, a buffer smaller than header plus payload
-// cannot hold one, and a null pointer is neither.
+// A frame shorter than the header is not a telegram. A buffer smaller than header plus payload cannot hold one. A null
+// pointer is neither.
 void test_bounds_refusals(void)
 {
     const size_t hdr = header_length();
@@ -476,7 +491,7 @@ void test_bounds_refusals(void)
     static const uint8_t PDO[4] = {1, 2, 3, 4};
 
     uint8_t frame[16];
-    memset(frame, 0, sizeof(frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0), .bytes = (sizeof(frame)));
     frame[0] = SERCOS_TEL_MDT;
     frame[1] = 0x02;
     for (size_t n = 0; n < hdr; n++)
@@ -544,9 +559,9 @@ void test_bounds_refusals(void)
     TEST_ASSERT_EQUAL_UINT(0u, SercosV.n);
 }
 
-// One cycle of the exchange sercos.h describes: the master sends a setpoint in an MDT and the drive
-// answers with an actual value in an AT. The two IDNs name the parameters carried, and add up from
-// Table 8-1 as S-0-0047 = 0 + 0 + 0x02F = 0x002F and S-0-0051 = 0 + 0 + 0x033 = 0x0033.
+// One cycle of the exchange in sercos.h. The master sends a setpoint in an MDT, and the drive answers with an actual
+// value in an AT. The two IDNs name the parameters that the telegrams carry. From Table 8-1, the sums are S-0-0047 =
+// 0 + 0 + 0x02F = 0x002F and S-0-0051 = 0 + 0 + 0x033 = 0x0033.
 void test_mdt_at_exchange(void)
 {
     uint8_t buf[32];

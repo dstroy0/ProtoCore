@@ -19,12 +19,12 @@ A version is three dotted numbers, a shape protocol constants and spec citations
 enhanced status codes, Sparkplug spec versions, RFC section numbers, and every dotted-quad address
 in a vendored RFC text. Counting raw substrings makes each of those a version site the day the
 project bumps onto its digits. Two conditions narrow a match to the project's own version: the
-digits stand alone rather than sitting inside a longer dotted run. They carry a `v` prefix or
+digits stand alone and not sitting inside a longer dotted run. They carry a `v` prefix or
 follow the word `version` within three lines, which is the shape of all nine registered sites.
 
 Scanning is over the working tree minus .git, .pio, node_modules, __pycache__, build output and
 vendored dependency trees, whose versions are their own. Resolved dependency locks name the
-versions of what they pin, so they are skipped by name wherever a package manager writes them.
+versions of what they pin. Thus they are skipped by name wherever a package manager writes them.
 
 Exit 0 when every site is registered, 1 otherwise.
 """
@@ -65,7 +65,7 @@ SKIP_PREFIXES = ("docs/learn/rfc/",)
 # Lines of context before a bare version in which the word `version` marks it as one.
 KEY_LOOKBACK = 3
 # The per-file stamp (tools/ci_tooling/check/stamp_version.py), which the pre-commit hook moves
-# per file rather than per release. It names a version and is not a site a bump rewrites.
+# per file and not per release. It names a version and is not a site a bump rewrites.
 STAMP_RE = re.compile(r"ProtoCore v\d+\.\d+\.\d+ - Copyright \(C\) 2026 Douglas Quigg")
 
 
@@ -75,7 +75,7 @@ def read(path):
 
 
 def version_hits(text, cur):
-    """Count occurrences of `cur` that name the project version rather than a protocol constant."""
+    """Count occurrences of `cur` that name the project version and not a protocol constant."""
     pat = r"(?<![0-9.])" + re.escape(cur) + r"(?![0-9]|\.[0-9])"
     lines = text.split("\n")
     starts, acc = [], 0

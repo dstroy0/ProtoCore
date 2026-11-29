@@ -7,7 +7,7 @@
  *        handful of inline control-law primitives, for driving an actuator toward a setpoint.
  *
  * The PID is the textbook parallel form with the corrections that matter on real hardware:
- *   - derivative-on-measurement (the derivative acts on the measurement, not the error, so a
+ *   - derivative-on-measurement (the derivative acts on the measurement, not the error. Thus a
  *     step change in the setpoint does not produce a "derivative kick"),
  *   - an optional single-pole low-pass on the derivative (measurement noise otherwise dominates
  *     the D term),
@@ -38,9 +38,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define CONTROL_UNBOUNDED 1e30f ///< sentinel for "no clamp" (well outside any real actuator range)
 
@@ -51,11 +50,11 @@ EMBED_BEGIN_DECLS
 
 //
 //  2. Dense binary (little-endian) for high-rate loops - self-describing (the header carries the
-//     gains, limits, and sample period the run used, so the tuner needs no flags) and 16 B/sample:
+//     gains, limits, and sample period the run used. Thus the tuner needs no flags) and 16 B/sample:
 //       header (PID_LOG_HEADER_LEN): "DPID" | ver u8=1 | flags u8 | reserved u16 |
 //         dt_s f32 | kp f32 | ki f32 | kd f32 | kff f32 | out_min f32 | out_max f32
 //       record (PID_LOG_RECORD_LEN): setpoint f32 | measurement f32 | output f32 |
-//         status u32 (bit 0 = output was saturated this step, so the tuner can drop it from the
+//         status u32 (bit 0 = output was saturated this step. Thus the tuner can drop it from the
 //         plant identification fit).
 #define PID_LOG_MAGIC "DPID"
 #define PID_LOG_VERSION 1
@@ -158,7 +157,7 @@ static inline float pid_step_(Pid *p, float setpoint, float measurement, float d
 
     // Anti-windup by conditional integration: commit the new integral unless the output is
     // saturated AND integrating further this direction would push it deeper into the rail - then
-    // freeze the accumulator instead, so it never winds up past what the actuator can deliver.
+    // freeze the accumulator instead. Thus it never winds up past what the actuator can deliver.
     embed_bool worsen_high = (unclamped > p->out_max) && (error > 0.0f);
     embed_bool worsen_low = (unclamped < p->out_min) && (error < 0.0f);
     if (!worsen_high && !worsen_low)
@@ -187,7 +186,7 @@ static inline float pid_update(Pid *p, float setpoint, float measurement, float 
 
 /**
  * @brief Zero-divide fixed-rate step: same law as pid_update() but uses the dt / 1-over-dt cached
- *        by pid_set_rate(), so the hot path is all multiplies (the fastest form). Returns 0 until
+ *        by pid_set_rate(). Thus the hot path is all multiplies (the fastest form). Returns 0 until
  *        pid_set_rate() supplied a positive dt.
  */
 static inline float pid_update_fixed(Pid *p, float setpoint, float measurement)
@@ -342,9 +341,8 @@ typedef struct
  * @var ControlNs::pid_log_record
  *                                 pid_log_record
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -380,8 +378,8 @@ typedef struct
     void (*const pid_log_record)(const uint8_t *work);
 } ControlNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in ControlV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in ControlV, or a region of the borrow at a fixed offset.
 void protocore_control_pid_init(const uint8_t *work);
 void protocore_control_pid_set_output_limits(const uint8_t *work);
 void protocore_control_pid_set_integral_limits(const uint8_t *work);
@@ -393,10 +391,10 @@ void protocore_control_pid_update_n(const uint8_t *work);
 void protocore_control_pid_log_header(const uint8_t *work);
 void protocore_control_pid_log_record(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Control.pid_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Control.pid_init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const ControlNs Control __attribute__((unused)) = {
     .pid_init = protocore_control_pid_init,
     .pid_set_output_limits = protocore_control_pid_set_output_limits,

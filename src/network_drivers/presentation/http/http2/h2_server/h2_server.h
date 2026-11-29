@@ -12,7 +12,7 @@
  * the handlers route back here (send branches on the slot's h2 flag) and are
  * serialized as HEADERS + DATA frames, leaving the connection open for the next stream.
  *
- * The per-slot engines are large (a whole frame is buffered), so their pool lives in PSRAM where
+ * The per-slot engines are large (a whole frame is buffered). Thus their pool lives in PSRAM where
  * available; HTTP/2 is therefore practical on PSRAM boards (ESP32-S3/-P4, WROVER).
  *
  * @author  Douglas Quigg (dstroy0)
@@ -60,8 +60,8 @@ typedef struct
  * @var H2ServerNs::close
  *                           release per-slot state on connection close
  *
- * Every entry takes the module's borrow. How those bytes are carved is h2_server.c's and is
- * never named here. ::protocore_h2_server_span is where a caller gets one.
+ * Every entry takes the borrow of the module. The file h2_server.c alone sets the layout of those bytes, and
+ * this file never names it. A caller gets one from ::protocore_h2_server_span.
  */
 typedef struct
 {
@@ -81,13 +81,13 @@ typedef struct
 /** @brief The one symbol this module exports. */
 extern H2ServerNs H2Server;
 
-/** @brief Not an entry: an entry takes a borrow and this is where that borrow comes from. */
+/** @brief Not an entry. An entry takes a borrow, and that borrow comes from here. */
 uint8_t *protocore_h2_server_span(void);
 
 /**
  * @brief The response sink the presentation layer installs at ALPN.
  *
- * Its shape is the seam's (::protocore_resp_sink_fn), not this module's, so it stays a plain
+ * Its shape is the seam's (::protocore_resp_sink_fn), not this module's. Thus it stays a plain
  * function and carries its arguments onto the handle before the call that does the work.
  */
 embed_bool protocore_h2_server_respond(uint8_t slot, int code, const char *content_type, const char *body, size_t len);

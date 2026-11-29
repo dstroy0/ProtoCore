@@ -5,7 +5,7 @@
  * @file s2_defaults.h
  * @brief ESP32-S2 die profile - single Xtensa LX7, 320 KB SRAM, Wi-Fi 4 only (no Bluetooth).
  *
- * Single core and 320 KB SRAM (tighter than the classic ESP32's usable DRAM), so it stays at the
+ * Single core and 320 KB SRAM (tighter than the classic ESP32's usable DRAM). Thus it stays at the
  * conservative floor - no sizing bump. Native USB-OTG; the only radio is Wi-Fi 4 (no Bluetooth at
  * all). Crypto HW: AES, SHA, RSA/MPI, HMAC, DS (no ECC/ECDSA). Supports external PSRAM (2 MB in
  * the in-package R2 parts). classic_defaults.h is the sizing floor; every macro is `#ifndef`-guarded.
@@ -37,9 +37,8 @@
 #define PROTOCORE_HW_DS 1
 #endif
 
-// --- SHA accelerator register map ---
-// The die is identified here, so the values are stated here and crypto/ reads only these names. Reset
-// holds SHA while the sibling DS and HMAC resets are set, so both clear.
+// --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and crypto/ reads only
+// these names. Reset holds SHA while the reset bits of the sibling DS and HMAC are on. Thus both clear.
 #ifndef PROTOCORE_SHA_BASE
 #define PROTOCORE_SHA_BASE 0x6003B000u
 #endif

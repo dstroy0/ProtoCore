@@ -3,7 +3,7 @@
 //
 #include "services/storage/wal/wal_store/wal_store.h"
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -27,7 +27,7 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     {
         return 0;
     }
-    memcpy(buf, d->buf + off, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
 static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
@@ -37,7 +37,7 @@ static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
     {
         return 0;
     }
-    memcpy(d->buf + off, buf, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (d->buf + off), .src = (buf), .bytes = (len));
     return len;
 }
 static embed_bool ram_sync(void *ctx)
@@ -87,7 +87,7 @@ static size_t fault_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     {
         return 0;
     }
-    memcpy(buf, d->buf + off, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
 static size_t fault_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
@@ -105,7 +105,7 @@ static size_t fault_write(void *ctx, uint64_t off, const uint8_t *buf, size_t le
     {
         return 0;
     }
-    memcpy(d->buf + off, buf, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (d->buf + off), .src = (buf), .bytes = (len));
     return len;
 }
 static embed_bool fault_sync(void *ctx)
@@ -172,7 +172,7 @@ void test_format_then_mount_empty(void)
 void test_mount_unformatted_fails(void)
 {
     RamDisk d = {g_disk, sizeof(g_disk), 0};
-    memset(g_disk, 0xAB, sizeof(g_disk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_disk), .val = (uint8_t)(0xAB), .bytes = (sizeof(g_disk)));
     WalDev dev = make_dev(&d);
     WalStore m;
     TEST_ASSERT_FALSE(protocore_wal_store_mount(&m, &dev));
@@ -247,7 +247,7 @@ void test_ab_superblock_fallback(void)
     uint64_t committed = 2 * (REC + 3);
     TEST_ASSERT_EQUAL_INT(0, s.ab);
 
-    memset(g_disk + 0 * WAL_SUPER_SIZE, 0xFF, WAL_SUPER_SIZE);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_disk + 0 * WAL_SUPER_SIZE), .val = (uint8_t)(0xFF), .bytes = (WAL_SUPER_SIZE));
 
     WalStore m;
     TEST_ASSERT_TRUE(protocore_wal_store_mount(&m, &dev));
@@ -354,7 +354,7 @@ void test_mount_head_past_capacity_rejected(void)
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &bigdev));
     static uint8_t blob[3000];
-    memset(blob, 0x5A, sizeof(blob));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (blob), .val = (uint8_t)(0x5A), .bytes = (sizeof(blob)));
     TEST_ASSERT_TRUE(protocore_wal_store_append(&s, blob, sizeof(blob)));
     TEST_ASSERT_TRUE(protocore_wal_store_checkpoint(&s));
 
@@ -372,7 +372,7 @@ void test_replay_truncated_len_stops(void)
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
     TEST_ASSERT_TRUE(protocore_wal_store_append(&s, (const uint8_t *)"x", 1));
-    memset(g_disk + WAL_DATA_OFFSET + 12, 0xFF, 4);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_disk + WAL_DATA_OFFSET + 12), .val = (uint8_t)(0xFF), .bytes = (4));
     WalStore m;
     TEST_ASSERT_TRUE(protocore_wal_store_mount(&m, &dev));
     TEST_ASSERT_EQUAL_UINT64(0, protocore_wal_store_used(&m));
@@ -563,7 +563,7 @@ void test_replay_tail_seq_not_bumped_when_not_newer(void)
     uint8_t buf[128];
     size_t n0 = protocore_wal_record_encode(buf, sizeof(buf), 5, (const uint8_t *)"one", 3);
     size_t n1 = protocore_wal_record_encode(buf + n0, sizeof(buf) - n0, 2, (const uint8_t *)"two", 3);
-    memcpy(g_disk + WAL_DATA_OFFSET, buf, n0 + n1);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_disk + WAL_DATA_OFFSET), .src = (buf), .bytes = (n0 + n1));
 
     WalStore m;
     TEST_ASSERT_TRUE(protocore_wal_store_mount(&m, &dev));
@@ -598,7 +598,7 @@ void test_scan_stops_on_length_overrun(void)
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
     TEST_ASSERT_TRUE(protocore_wal_store_append(&s, (const uint8_t *)"hi", 2));
-    memset(g_disk + WAL_DATA_OFFSET + 12, 0xFF, 4);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_disk + WAL_DATA_OFFSET + 12), .val = (uint8_t)(0xFF), .bytes = (4));
     uint8_t scratch[128];
     g_scan_count = 0;
     TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, NULL, scratch, sizeof(scratch)));

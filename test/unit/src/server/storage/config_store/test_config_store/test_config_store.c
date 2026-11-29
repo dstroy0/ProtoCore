@@ -11,7 +11,7 @@
 // per-namespace isolation, and the default a missing key reports.
 
 #include "server/storage/config_store/config_store.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -26,7 +26,7 @@ static const char *get_str(const char *key, const char *def)
     return buf;
 }
 
-// clear only empties the namespace it is called on, so every namespace a case touches is emptied.
+// clear only empties the namespace it is called on. Thus every namespace a case touches is emptied.
 void setUp(void)
 {
     ConfigStoreV.begin_args.ns = "wifi";
@@ -59,7 +59,7 @@ void test_string_round_trip(void)
     TEST_ASSERT_TRUE(ConfigStoreV.ok);
     TEST_ASSERT_EQUAL_STRING("other", get_str("ssid", "?"));
 
-    // The returned count is the characters written, so it agrees with the string's own length.
+    // The returned count is the characters written. Thus it agrees with the string's own length.
     char buf[32];
     ConfigStoreV.get_str_args.key = "ssid";
     ConfigStoreV.get_str_args.out = buf;
@@ -112,7 +112,7 @@ void test_blob_round_trip(void)
     TEST_ASSERT_TRUE(ConfigStoreV.ok);
 
     uint8_t out[8];
-    memset(out, 0xAA, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
     ConfigStoreV.get_blob_args.key = "psk";
     ConfigStoreV.get_blob_args.out = out;
     ConfigStoreV.get_blob_args.out_cap = sizeof(out);
@@ -122,7 +122,7 @@ void test_blob_round_trip(void)
     TEST_ASSERT_EQUAL_UINT8(0xAA, out[5]); // nothing written past the blob's length
 }
 
-// A key that was never set reports the caller's default rather than a zero the caller cannot tell
+// A key that was never set reports the caller's default and not a zero the caller cannot tell
 // apart from a stored zero.
 void test_an_absent_key_reports_the_default(void)
 {
@@ -137,12 +137,12 @@ void test_an_absent_key_reports_the_default(void)
     ConfigStore.get_blob(protocore_config_store_span());
     TEST_ASSERT_EQUAL_size_t(0u, ConfigStoreV.n);
 
-    // A null default is the empty string, not a dereference.
+    // A null default gives the empty string, and the call does not dereference it.
     TEST_ASSERT_EQUAL_STRING("", get_str("nothere", NULL));
 }
 
 // ESP-IDF's NVS caps a key at 16 bytes including the terminator. A 15-character key is stored; a
-// 16-character one is refused outright, so two keys sharing a 15-character prefix cannot collapse
+// 16-character one is refused outright. Thus two keys sharing a 15-character prefix cannot collapse
 // onto one entry.
 void test_an_overlong_key_is_refused_not_truncated(void)
 {
@@ -176,7 +176,7 @@ void test_an_overlong_key_is_refused_not_truncated(void)
     TEST_ASSERT_FALSE(ConfigStoreV.ok);
 }
 
-// A namespace is part of a key's identity, so the same key name in two namespaces holds two values
+// A namespace is part of a key's identity. Thus the same key name in two namespaces holds two values
 // and neither read sees the other.
 void test_namespaces_hold_separate_values_for_one_key(void)
 {
@@ -234,7 +234,7 @@ void test_erase_drops_one_key_and_clear_drops_them_all(void)
 }
 
 // A namespace has the same name limit a key does, and one that cannot be opened leaves the store
-// addressing nothing rather than a previous namespace.
+// addressing nothing and not a previous namespace.
 void test_an_unusable_namespace_is_refused(void)
 {
     ConfigStoreV.begin_args.ns = "t";
@@ -255,7 +255,7 @@ void test_an_unusable_namespace_is_refused(void)
     ConfigStore.begin(protocore_config_store_span());
     TEST_ASSERT_FALSE(ConfigStoreV.ok); // 16 characters
 
-    // The refused open did not leave "t" addressable, so the value is not reachable by accident.
+    // The refused open did not leave "t" addressable. Thus the value is not reachable by accident.
     TEST_ASSERT_EQUAL_STRING("?", get_str("k", "?"));
 
     ConfigStoreV.begin_args.ns = "t";
@@ -264,7 +264,7 @@ void test_an_unusable_namespace_is_refused(void)
     TEST_ASSERT_EQUAL_STRING("v", get_str("k", "?"));
 }
 
-// A read into a destination smaller than the value fills what fits and always terminates, so a
+// A read into a destination smaller than the value fills what fits and always terminates. Thus a
 // caller never reads past its own buffer.
 void test_a_short_destination_is_bounded_and_terminated(void)
 {
@@ -274,7 +274,7 @@ void test_a_short_destination_is_bounded_and_terminated(void)
     TEST_ASSERT_TRUE(ConfigStoreV.ok);
 
     char small[5];
-    memset(small, 'Z', sizeof(small));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('Z'), .bytes = (sizeof(small)));
     ConfigStoreV.get_str_args.key = "ssid";
     ConfigStoreV.get_str_args.out = small;
     ConfigStoreV.get_str_args.out_cap = sizeof(small);
@@ -285,7 +285,7 @@ void test_a_short_destination_is_bounded_and_terminated(void)
     TEST_ASSERT_EQUAL_STRING("0123", small);
 
     // The default is bounded the same way when the key is absent.
-    memset(small, 'Z', sizeof(small));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('Z'), .bytes = (sizeof(small)));
     ConfigStoreV.get_str_args.key = "nothere";
     ConfigStoreV.get_str_args.out = small;
     ConfigStoreV.get_str_args.out_cap = sizeof(small);
@@ -332,7 +332,7 @@ void test_a_read_with_no_room_is_refused(void)
     TEST_ASSERT_EQUAL_CHAR('z', sentinel[0]);
 }
 
-// A write with no value is refused rather than stored as something else.
+// A write with no value is refused and not stored as something else.
 void test_a_write_with_no_value_is_refused(void)
 {
     ConfigStoreV.set_str_args.key = "ssid";

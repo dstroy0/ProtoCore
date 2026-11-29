@@ -10,9 +10,10 @@
  *
  * C++, because `Preferences` is an Arduino class whose methods cannot be named from C
  * (docs/SYMBOLS.md section 4). nvs.h declares everything this file defines between
- * EMBED_BEGIN_DECLS and EMBED_END_DECLS, so the names it exports are C names.
+ * EMBED_BEGIN_DECLS and EMBED_END_DECLS. Thus the names it exports are C names.
  */
 
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "test/core_setup/hal/nvs.h"
 
 #if PROTOCORE_VENDOR_ESP
@@ -27,11 +28,11 @@ typedef struct
 } EspNvsCtx;
 static EspNvsCtx s_nvs;
 
-// A key longer than NVS accepts is refused here rather than silently truncated into a different
+// A key longer than NVS accepts is refused here and not silently truncated into a different
 // key. `ns` gets the same check: NVS names both with the same limit.
 static embed_bool name_ok(const char *name)
 {
-    return name && name[0] && strnlen(name, PROTOCORE_CONFIG_KEY_MAX) < PROTOCORE_CONFIG_KEY_MAX;
+    return name && name[0] && EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = (PROTOCORE_CONFIG_KEY_MAX)) < PROTOCORE_CONFIG_KEY_MAX;
 }
 
 static embed_bool nvs_open(const char *ns, embed_bool read_only)
@@ -79,7 +80,7 @@ size_t protocore_nvs_get_str(const char *ns, const char *key, char *out, size_t 
         return 0;
     }
     // getString writes the terminator and returns the character count without it. An absent key
-    // would give the Arduino String overload, which allocates, so the key is checked first.
+    // would give the Arduino String overload, which allocates. Thus the key is checked first.
     size_t n = s_nvs.prefs.isKey(key) ? s_nvs.prefs.getString(key, out, cap) : 0;
     s_nvs.prefs.end();
     out[n < cap ? n : cap - 1] = '\0';
@@ -92,7 +93,7 @@ embed_bool protocore_nvs_put_str(const char *ns, const char *key, const char *va
     {
         return EMBED_FALSE;
     }
-    size_t len = strnlen(val, PROTOCORE_CONFIG_VAL_MAX);
+    size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (val), .cap = (PROTOCORE_CONFIG_VAL_MAX));
     embed_bool ok = s_nvs.prefs.putString(key, val) == len;
     s_nvs.prefs.end();
     return ok;

@@ -11,8 +11,9 @@
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 
-#include <stdio.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include <unity.h>
 
 TcpConn conn_pool[CONN_POOL_SLOTS];
@@ -46,7 +47,7 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
     {
         n = len;
     }
-    memcpy(buf, g_in + g_in_off, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (g_in + g_in_off), .bytes = (n));
     g_in_off += n;
     return (int)n;
 }
@@ -56,7 +57,7 @@ int protocore_tls_write(uint8_t slot, const void *data, size_t len)
     (void)slot;
     if (g_out_len + len <= WIRE_MAX)
     {
-        memcpy(g_out + g_out_len, data, len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_out + g_out_len), .src = (data), .bytes = (len));
         g_out_len += len;
     }
     return (int)len;
@@ -72,7 +73,7 @@ static void wire_reset(void)
 static void in_add(const void *p, size_t n)
 {
     TEST_ASSERT_TRUE(g_in_len + n <= WIRE_MAX);
-    memcpy(g_in + g_in_len, p, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_in + g_in_len), .src = (p), .bytes = (n));
     g_in_len += n;
 }
 
@@ -112,11 +113,9 @@ typedef struct
 static void feed_request(const Hdr *fields, size_t n)
 {
     wire_reset();
-    memset(&conn_pool[0], 0, sizeof conn_pool[0]);
-    printf("DIAG span=%p\n", (void *)protocore_h2_server_span());
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&conn_pool[0]), .val = (uint8_t)(0), .bytes = (sizeof conn_pool[0]));
     H2Server.slot = 0;
     H2Server.open(protocore_h2_server_span());
-    printf("DIAG after open: g_out_len=%u g_in_len=%u\n", (unsigned)g_out_len, (unsigned)g_in_len);
     g_out_len = 0;
 
     uint8_t block[1024];
@@ -124,8 +123,8 @@ static void feed_request(const Hdr *fields, size_t n)
     for (size_t i = 0; i < n; i++)
     {
         bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = sizeof block - bo,
-               HpackV.encode_args.name = fields[i].name, HpackV.encode_args.name_len = strlen(fields[i].name),
-               HpackV.encode_args.value = fields[i].value, HpackV.encode_args.value_len = strlen(fields[i].value),
+               HpackV.encode_args.name = fields[i].name, HpackV.encode_args.name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (fields[i].name), .cap = MMGR_CARCER_MAX),
+               HpackV.encode_args.value = fields[i].value, HpackV.encode_args.value_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (fields[i].value), .cap = MMGR_CARCER_MAX),
                Hpack.encode_header(NULL), HpackV.n);
     }
 
@@ -177,7 +176,7 @@ void test_h2s_minimal_request_is_accepted(void)
     TEST_ASSERT_EQUAL_STRING("GET", http_pool[0].method);
     TEST_ASSERT_EQUAL_STRING("/", http_pool[0].path);
     // RFC 9113 sec 5.1.1: a client MUST use odd-numbered stream identifiers and 0 cannot establish a
-    // stream, so the first request on a fresh connection arrives on stream 1.
+    // stream. Thus the first request on a fresh connection arrives on stream 1.
     TEST_ASSERT_EQUAL_UINT32(1, http_h2_stream[0]);
 }
 

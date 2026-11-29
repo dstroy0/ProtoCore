@@ -4,15 +4,19 @@
 // On-device CCOUNT microbenchmark for the PCA9685 PWM/servo codec (server/peripherals/pca9685): the pure,
 // host-tested CPU-side math and framing - the PRESCALE value for a PWM frequency (with clamping),
 // a channel's register base, a servo pulse-width (us) -> 12-bit OFF count (with clamping), and the
-// 5-byte channel PWM write encoder. This rig has no PCA9685 breakout wired up, so the I2C-over-Wire
+// 5-byte channel PWM write encoder. This rig has no PCA9685 breakout wired up. Thus the I2C-over-Wire
 // binding (protocore_pca9685_begin/set_pwm/set_servo_us, the half that actually touches the bus) is out of
 // scope everywhere here - only the deterministic codec is ever benched, exactly like
 // performance_benching/device/ads1115.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/pca9685 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/peripherals/pca9685/pca9685.h"
 
@@ -23,7 +27,7 @@
 void dbench_run(void)
 {
     static uint8_t buf[5];
-    // The bytes the module runs out of, taken once. Every entry below is called with it.
+    // The bytes of the module, taken once. Every entry below gets them.
     uint8_t *w = protocore_pca9685_span();
 
     for (;;)
@@ -33,8 +37,8 @@ void dbench_run(void)
         volatile uint32_t sink16 = 0;
         volatile size_t sinkn = 0;
 
-        // The arguments are set outside the timed expression and the entry is called inside it, so
-        // what is timed is one call and not the staging that precedes it.
+        // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
+        // time of one call, and not of the work before it.
 
         // PRESCALE for the classic 50 Hz servo frequency: round(25e6/(4096*freq))-1, clamped 3..255.
         Pca9685V.prescale_args.freq_hz = 50;

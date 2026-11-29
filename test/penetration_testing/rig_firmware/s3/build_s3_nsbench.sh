@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build S3NsBench twice - flat calls, then namespace structs - and print both sizes.
 #
-# Same staging shape as build_s3_cryptobench.sh. The two builds differ only in -DPROTOCORE_NS_FORM, so any
+# Same staging shape as build_s3_cryptobench.sh. The two builds differ only in -DPROTOCORE_NS_FORM. Thus any
 # size difference is what the namespace struct costs: the pointer table itself, plus every leaf the
 # const initializer names that nothing else calls.
 set -euo pipefail

@@ -13,7 +13,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the slot a stream sends on
-#include "server/core/worker/worker.h"                       // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h"                       // The persistent end that holds the state of this module.
 #include "spatium/spatium.h"                                 // spat.ok: whether the pool had the bytes
 #include "sse.h"
 
@@ -21,11 +21,11 @@ EMBED_BEGIN_DECLS
 
 SseConn protocore_sse_pool[MAX_SSE_CONNS];
 
-// The per-route subscribe handlers and the framing buffer. A handler belongs here rather than in
+// The per-route subscribe handlers and the framing buffer. A handler belongs here and not in
 // the route table: a route decides where a request goes, and what runs once a client subscribes is
 // this module's business. A route carries the id that names the set. Only what is not derivable:
-// the regions live at fixed offsets in the caller's borrow, so the macro below computes them from
-// the pointer rather than the context storing them.
+// the regions live at fixed offsets in the caller's borrow. Thus the macro below computes them from
+// the pointer and not the context storing them.
 typedef struct
 {
     SseConnectHandler on_connect[MAX_ROUTES]; ///< one subscribe handler per route
@@ -34,17 +34,17 @@ typedef struct
 } SseCtx;
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every region is
-// that pointer plus a compile-time offset, so the assert below proves the span covers them before
+// that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define SSE_OFF_CTX 0u
 static_assert(SSE_OFF_CTX + sizeof(SseCtx) <= PROTOCORE_SSE_BORROW,
               "PROTOCORE_SSE_BORROW is short of the module context - raise it in protocore_config.h,"
               " which sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(SSE_OFF_CTX % _Alignof(SseCtx) == 0,
               "SSE_OFF_CTX is not a multiple of alignof(SseCtx) - SSE_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -66,7 +66,7 @@ void protocore_sse_route_add(uint8_t *work)
     SseV.u8 = SSE_CTX(work)->count++;
 }
 
-// Empty the handler table. A route holds the id an add returned, so this belongs with whatever
+// Empty the handler table. A route holds the id an add returned. Thus this belongs with whatever
 // empties the routes - otherwise every re-registration appends a handler nothing can reach any
 // more, and the table, which is bounded, fills and starts refusing.
 void protocore_sse_route_reset(uint8_t *work)
@@ -138,8 +138,38 @@ void protocore_sse_free(uint8_t *work)
     }
 }
 
+// Take a stream for the connection that the caller named, then run the connect of the route. RFC 4254 sec 5.1: the side
+// that opens a channel takes a local number for it. A table with no free number answers the open with a failure.
+void protocore_sse_stream_open(uint8_t *work)
+{
+    Sse.alloc(work);
+    SseV.ok = SseV.conn != NULL;
+    if (!SseV.ok)
+    {
+        return;
+    }
+    Sse.route_connect(work);
+    if (SseV.handler != NULL)
+    {
+        SseV.handler(SseV.conn->protocore_sse_id);
+    }
+}
+
+// Release the stream of the connection that the caller named. RFC 4254 sec 5.3: after the close, the number is free
+// for a new stream.
+void protocore_sse_stream_close(uint8_t *work)
+{
+    Sse.find(work);
+    SseV.ok = SseV.conn != NULL;
+    if (!SseV.ok)
+    {
+        return; // no stream on this connection: nothing to release
+    }
+    Sse.free(work);
+}
+
 // Append `len` bytes of `src` at *pos if the whole record still leaves room for a trailing NUL (content must
-// fit in n-1). Returns false the moment it would not fit, so a record that overflows reports 0 rather than a
+// fit in n-1). Returns false the moment it would not fit. Thus a record that overflows reports 0 and not a
 // truncated frame. memcpy of a known-length span, no format parsing.
 static inline embed_bool sse_append(char *buf, size_t n, size_t *pos, const char *src, size_t len)
 {
@@ -192,7 +222,7 @@ void protocore_sse_format(uint8_t *work)
         return;
     }
 
-    buf[pos] = '\0'; // pos <= n-1 by construction, so the NUL always fits
+    buf[pos] = '\0'; // pos <= n-1 by construction. Thus the NUL always fits
     SseV.n = (int)pos;
 }
 
@@ -220,15 +250,19 @@ void protocore_sse_write(uint8_t *work)
     SseV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(sse_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSE_BORROW));
+LocusCarcerum(sse_span_site, MMGR_MAXIMUM_SECURITY(sse_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_sse_span(void)
 {
     static uint8_t *s_span;
     if (s_span == NULL)
     {
-        s_span = (uint8_t *)protocore_secure_persist(PROTOCORE_SSE_BORROW);
+        s_span = (uint8_t *)protocore_secure_persist_from(&sse_span_site.sse_span_cells, PROTOCORE_SSE_BORROW);
     }
     return s_span;
 }

@@ -5,13 +5,17 @@
 // the CRC-16/X-25 FCS, the HDLC frame builder (7E addr ctrl payload CRClo CRChi 7E), the frame
 // validator/parser, and the token-rotation ring helper - all pure (no heap, no stdlib, no bus). Like
 // performance_benching/device/modbus, this is a pure protocol codec with no hardware involved: the physical 1 Mbit/s
-// Modbus Plus token bus is hardware-gated and out of scope on this rig, so every call here exercises
+// Modbus Plus token bus is hardware-gated and out of scope on this rig. Thus every call here exercises
 // the real deterministic frame + token-MAC production code path directly.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/mbplus -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/mbplus/mbplus.h"
 
@@ -49,7 +53,7 @@ void dbench_run(void)
         volatile uint8_t sink8 = 0;
         volatile bool sinkb = false;
 
-        // CRC-16/X-25 FCS over the 9-byte check vector - bulk op, so we also get ns/byte + MB/s.
+        // CRC-16/X-25 FCS over the 9-byte check vector - bulk op. Thus we also get ns/byte + MB/s.
         MbplusV.crc_args.bytes = crc_vec;
         MbplusV.crc_args.len = sizeof(crc_vec);
         DBENCH_BULK("Mbplus.crc (X-25)", 100000, sizeof(crc_vec), sink16 += (Mbplus.crc(mbplus_work), MbplusV.value));

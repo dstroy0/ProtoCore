@@ -6,16 +6,16 @@
 //
 // The RFC anchors, from docs/learn/rfc/text/:
 //
-//   RFC 9293 sec 3.10.5  ABORT in ESTABLISHED "sends a reset segment" and flushes the queues. A
-//                        connection this layer refuses has already completed its handshake in the
-//                        stack below, so refusing it is an abort, not a quiet drop.
-//   RFC 4632 sec 3.1     CIDR: an address is matched against a prefix of the stated length, and the
-//                        bits past that length are not part of the comparison.
-//   RFC 2474 sec 3       The DS field carries a 6-bit DSCP in the high bits, with the low two bits
-//                        currently unused; so the octet is DSCP << 2.
+// - RFC 9293 sec 3.10.5: ABORT in ESTABLISHED sends a reset segment, and flushes the queues. A
+//   connection that this layer refuses already completed its handshake in the stack below. Thus
+//   the refusal is an abort, and not a quiet drop.
+// - RFC 4632 sec 3.1: CIDR compares an address against a prefix of the stated length. The bits
+//   past that length are not part of the comparison.
+// - RFC 2474 sec 3: the DS field carries a 6-bit DSCP in the high bits. The low two bits have no
+//   use now. Thus the octet is DSCP << 2.
 //
 // The accept callback is non-static for exactly this reason: on the host there is no real accept
-// event to drive it, so a test calls it with a fabricated control block.
+// event to drive it. Thus a test calls it with a fabricated control block.
 
 #include "network_drivers/transport/diffserv/diffserv.h" // the DSCP code points the marking tests name
 #include "network_drivers/transport/tcp/common/common.h" // conn_pool, listener_pool, protocore_ap_ip
@@ -25,15 +25,15 @@
 #include "rx_feed.h"
 #include "server/clock/clock.h" // Clock.millis: what a dispatch pass stamps
 #include "shared/ip/ip.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
 static protocore_pcb g_newpcb;
 
-// Move the virtual clock and take the stamp a dispatch pass would. Clock.ms is where the last
-// reading landed, and service_once() refreshes it once per pass before anything here reads the
-// time; a case that drives the accept callback directly stands in for that pass.
+// Move the virtual clock, and take the stamp that a dispatch pass takes. Clock.ms holds the last reading.
+// service_once() refreshes it one time on each pass, before code here reads the time. A case that drives the accept
+// callback directly does the work of that pass.
 static void advance_to(uint32_t ms)
 {
     set_millis(ms);
@@ -45,7 +45,7 @@ void setUp(void)
     advance_to(0);
     queue_stage_reset();
     mock_abort_call_reset();
-    memset(&g_newpcb, 0, sizeof(g_newpcb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_newpcb), .val = (uint8_t)(0), .bytes = (sizeof(g_newpcb)));
     protocore_ap_ip = 0;
     ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
     ConnPool.init(protocore_conn_pool_span());
@@ -65,8 +65,8 @@ void tearDown(void)
     TcpListener.stop_all(protocore_tcp_listener_span());
 }
 
-// The accept callback takes its listener index through the control block's user data, the way
-// listener_add() stamps it onto the listening pcb.
+// The accept callback takes its listener index through the user data of the control block, as listener_add() stamps it
+// onto the listen pcb.
 static protocore_net_err accept_on(uint8_t idx, protocore_pcb *pcb)
 {
     return listener_accept_cb((void *)(uintptr_t)idx, pcb, PROTOCORE_NET_OK);
@@ -85,7 +85,7 @@ static int drain_events(uint8_t idx, TcpEvt *out, int cap)
 static protocore_ip v4(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
 {
     protocore_ip ip;
-    memset(&ip, 0, sizeof(ip));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ip), .val = (uint8_t)(0), .bytes = (sizeof(ip)));
     ip.family = PROTOCORE_IP_V4;
     ip.bytes[0] = a;
     ip.bytes[1] = b;
@@ -95,11 +95,11 @@ static protocore_ip v4(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
 }
 
 // ---------------------------------------------------------------------------
-// Accept: claiming and stamping a slot
+// Accept: the claim and the stamp of a connection
 // ---------------------------------------------------------------------------
 
-// An accept claims the lowest free slot and leaves it ready to receive: cursors at zero, the
-// request deadline unarmed, and the stack callbacks wired to the control block.
+// An accept claims the lowest free connection, and leaves it ready to receive. Its cursors are at zero, and it has no
+// armed request deadline. Its stack callbacks connect to the control block.
 void test_accept_claims_a_slot_and_wires_the_connection(void)
 {
     advance_to(4321);
@@ -111,21 +111,21 @@ void test_accept_claims_a_slot_and_wires_the_connection(void)
     TEST_ASSERT_EQUAL_UINT8(0, conn_pool[0].listener_id);
     TEST_ASSERT_EQUAL(PROTO_HTTP, conn_pool[0].proto);
     TEST_ASSERT_EQUAL_UINT32(4321, conn_pool[0].last_activity_ms);
-    // The request deadline is not armed here and is not the transport's: it lives in
-    // http_req_start_ms[], armed on EVT_DATA where the session drains events (test_session).
+    // The accept does not arm the request deadline, and the transport does not own it. It is in http_req_start_ms[],
+    // armed on EVT_DATA where the session drains events (test_session).
     ConnPoolV.slot = 0;
     ConnPool.available(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT(0, ConnPoolV.n);
 
-    // The control block now points back at the slot, and carries this layer's callbacks.
+    // The control block now points back at the connection, and carries the callbacks of this layer.
     TEST_ASSERT_EQUAL_PTR(&conn_pool[0], g_newpcb.arg);
     TEST_ASSERT_NOT_NULL(g_newpcb.on_recv);
     TEST_ASSERT_NOT_NULL(g_newpcb.on_sent);
     TEST_ASSERT_NOT_NULL(g_newpcb.on_err);
 }
 
-// The slot's ring cursors are reset at accept, so a slot reused after a previous connection does
-// not inherit its predecessor's unread bytes.
+// An accept resets the ring cursors of the connection. Thus an entry that served a previous connection does not keep
+// the unread bytes of that connection.
 void test_accept_resets_the_ring_of_a_reused_slot(void)
 {
     rx_reset(&conn_pool[0]);
@@ -140,8 +140,8 @@ void test_accept_resets_the_ring_of_a_reused_slot(void)
     TEST_ASSERT_EQUAL_UINT(0, conn_pool[0].rx_unacked);
 }
 
-// Each accept posts EVT_CONNECT naming the slot it claimed, which is how the session layer learns
-// a connection exists at all.
+// Each accept posts EVT_CONNECT, with the connection that it claimed. Thus the session layer learns that a connection
+// exists.
 void test_accept_posts_a_connect_event(void)
 {
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &g_newpcb));
@@ -153,11 +153,11 @@ void test_accept_posts_a_connect_event(void)
     TEST_ASSERT_EQUAL_UINT(0, evts[0].data_len);
 }
 
-// Two accepts take two different slots.
+// Two accepts take two different connections.
 void test_successive_accepts_take_distinct_slots(void)
 {
     protocore_pcb second;
-    memset(&second, 0, sizeof(second));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&second), .val = (uint8_t)(0), .bytes = (sizeof(second)));
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &g_newpcb));
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &second));
 
@@ -169,8 +169,8 @@ void test_successive_accepts_take_distinct_slots(void)
     TEST_ASSERT_EQUAL_PTR(&second, conn_pool[1].pcb);
 }
 
-// RFC 9293 sec 3.10.5: the handshake already completed below this layer, so a connection refused
-// for want of a slot is aborted - a reset - rather than left dangling.
+// RFC 9293 sec 3.10.5: the handshake already completed below this layer. Thus the layer aborts a connection that it
+// refuses for a full pool. It sends a reset, and does not leave the connection open.
 void test_accept_resets_the_connection_when_the_pool_is_full(void)
 {
     for (uint8_t i = 0; i < MAX_CONNS; i++)
@@ -181,12 +181,12 @@ void test_accept_resets_the_connection_when_the_pool_is_full(void)
     }
     int aborts_before = mock_abort_call_count();
 
-    TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_ABRT, accept_on(0, &g_newpcb));
+    // A connection from the peer reaches the accept callback of the listener on port 80, which refuses it.
+    (void)host_peer_connect(80u);
     TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count());
 }
 
-// A failed accept from the stack, or a missing control block, is rejected before any slot is
-// touched.
+// The layer rejects a failed accept from the stack, or an absent control block, before it touches a pool entry.
 void test_accept_rejects_a_failed_handshake_or_a_null_control_block(void)
 {
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)0, NULL, PROTOCORE_NET_OK));
@@ -203,8 +203,8 @@ void test_accept_rejects_a_listener_index_past_the_pool(void)
                                                        .word = &conn_pool[0].state));
 }
 
-// The connection is tagged with the interface it arrived on by comparing its local address against
-// the configured access-point address, which is what per-route interface filters read.
+// The layer tags the connection with the interface of its arrival. It compares the local address against the configured
+// access-point address. Per-route interface filters read that tag.
 void test_accept_tags_the_ingress_interface(void)
 {
     protocore_net_ip4_set(&g_newpcb.local_ip, 192, 168, 4, 1);
@@ -227,8 +227,8 @@ void test_accept_tags_a_station_connection_when_no_access_point_matches(void)
     TEST_ASSERT_EQUAL(PROTOCORE_IF_WIFI_STA, ConnPoolV.if_kind);
 }
 
-// The listener's protocol is stamped onto every connection it accepts, so one port's traffic
-// cannot be routed to another port's handler.
+// The layer stamps the protocol of the listener onto every connection that it accepts. Thus the traffic of one port
+// cannot go to the handler of another port.
 void test_each_listener_stamps_its_own_protocol(void)
 {
     TcpListenerV.idx = 1;
@@ -237,7 +237,7 @@ void test_each_listener_stamps_its_own_protocol(void)
     TcpListenerV.bind.tls = EMBED_FALSE;
     TcpListener.add(protocore_tcp_listener_span());
     protocore_pcb second;
-    memset(&second, 0, sizeof(second));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&second), .val = (uint8_t)(0), .bytes = (sizeof(second)));
 
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &g_newpcb));
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(1, &second));
@@ -248,8 +248,8 @@ void test_each_listener_stamps_its_own_protocol(void)
     TEST_ASSERT_EQUAL_UINT8(1, conn_pool[1].listener_id);
 }
 
-// An accept whose event cannot be queued still leaves a usable connection: the event is dropped,
-// not the connection, and the idle sweep is the backstop.
+// An accept whose event does not fit the queue still leaves a usable connection. The layer drops the event, and not the
+// connection. The idle sweep is the backstop.
 void test_accept_survives_a_full_event_queue(void)
 {
     mock_queue_send_fail_once();
@@ -263,8 +263,8 @@ void test_accept_survives_a_full_event_queue(void)
 // RFC 2474 - DiffServ marking on accepted connections
 // ---------------------------------------------------------------------------
 
-// sec 3: the DS field is a 6-bit DSCP in the high bits over two currently-unused bits, so the
-// octet a connection carries is the code point shifted left by two.
+// sec 3: the DS field is a 6-bit DSCP in the high bits, over two bits with no use now. Thus the octet of a connection
+// is the code point, shifted left by two.
 void test_a_listener_dscp_marks_the_connections_it_accepts(void)
 {
     TcpListenerV.bind.port = 80;
@@ -276,7 +276,7 @@ void test_a_listener_dscp_marks_the_connections_it_accepts(void)
     TEST_ASSERT_EQUAL_UINT8(0, g_newpcb.tos & 0x03); // the two unused bits stay clear
 }
 
-// A code point wider than six bits is masked to the field, so it cannot spill into the low bits.
+// The layer masks a code point wider than six bits to the field. Thus it cannot spill into the low bits.
 void test_a_listener_dscp_is_masked_to_six_bits(void)
 {
     TcpListenerV.bind.port = 80;
@@ -287,7 +287,7 @@ void test_a_listener_dscp_is_masked_to_six_bits(void)
     TEST_ASSERT_EQUAL_UINT8((uint8_t)((0x7E & 0x3F) << 2), g_newpcb.tos);
 }
 
-// The per-listener mark applies only to the port it was set on.
+// The per-listener mark applies only to its own port.
 void test_setting_a_dscp_on_an_unbound_port_reports_failure(void)
 {
     TcpListenerV.bind.port = 8080;
@@ -296,23 +296,23 @@ void test_setting_a_dscp_on_an_unbound_port_reports_failure(void)
     TEST_ASSERT_FALSE(TcpListenerV.ok);
 }
 
-// Best effort leaves the field alone rather than writing a zero code point over it.
+// Best effort leaves the field alone and not writing a zero code point over it.
 void test_an_unmarked_listener_leaves_the_ds_field_clear(void)
 {
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &g_newpcb));
     TEST_ASSERT_EQUAL_UINT8(0, g_newpcb.tos);
 }
 
-// A live connection is not re-marked, and there is no call that would: RFC 9293 sec 3.9.2
-// SHLD-23 says an application should not change the Diffserv field during a connection, so a bound
-// port is the finest granularity. TcpListener.set_dscp is that granularity, and test_diffserv
-// covers it end to end - the override, the sentinel, and what the accept callback stamps.
+// The layer does not mark a live connection again, and no call does that. RFC 9293 sec 3.9.2 SHLD-23 says that an
+// application should not change the Diffserv field during a connection. Thus a bound port is the finest granularity.
+// TcpListener.set_dscp is that granularity. test_diffserv covers it from end to end: the override, the sentinel, and
+// the stamp of the accept callback.
 
 // ---------------------------------------------------------------------------
 // Accept-rate gates
 // ---------------------------------------------------------------------------
 
-// The global throttle is a fixed window: the budget is spent, then refills when the window rolls.
+// The global throttle is a fixed window. Accepts spend the budget, and it refills when the window rolls.
 void test_the_global_throttle_spends_and_refills_its_window(void)
 {
     for (int i = 0; i < PROTOCORE_ACCEPT_THROTTLE_MAX; i++)
@@ -330,7 +330,7 @@ void test_the_global_throttle_spends_and_refills_its_window(void)
     TEST_ASSERT_TRUE(TcpListenerV.ok);
 }
 
-// The elapsed test is an unsigned subtraction, so the window still rolls across the counter wrap.
+// The elapsed test is an unsigned subtraction. Thus the window still rolls across the counter wrap.
 void test_the_global_throttle_survives_the_counter_wrap(void)
 {
     uint32_t late = 0xFFFFFF00u;
@@ -348,7 +348,7 @@ void test_the_global_throttle_survives_the_counter_wrap(void)
     TEST_ASSERT_TRUE(TcpListenerV.ok);
 }
 
-// An accept beyond the budget is reset, not silently dropped, and claims no slot.
+// The layer resets an accept past the budget. It does not drop it with no signal, and it claims no connection.
 void test_an_accept_over_the_global_budget_is_reset(void)
 {
     for (int i = 0; i < PROTOCORE_ACCEPT_THROTTLE_MAX; i++)
@@ -359,13 +359,14 @@ void test_an_accept_over_the_global_budget_is_reset(void)
     }
     int aborts_before = mock_abort_call_count();
 
-    TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_ABRT, accept_on(0, &g_newpcb));
+    // A connection from the peer reaches the accept callback of the listener on port 80, which refuses it.
+    (void)host_peer_connect(80u);
     TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 }
 
-// Each source address gets its own budget, so one noisy client cannot spend another's.
+// Each source address gets its own budget. Thus one noisy client cannot spend another's.
 void test_each_address_has_its_own_budget(void)
 {
     protocore_ip a = v4(10, 0, 0, 1);
@@ -381,21 +382,21 @@ void test_each_address_has_its_own_budget(void)
     TcpListenerV.gate.addr = &a;
     TcpListenerV.gate.now_ms = 0;
     TcpListener.accept_allowed_ip(protocore_tcp_listener_span());
-    TEST_ASSERT_FALSE(TcpListenerV.ok); // a is spent
+    TEST_ASSERT_FALSE(TcpListenerV.ok); // the budget of a is empty
     TcpListenerV.gate.addr = &b;
     TcpListenerV.gate.now_ms = 0;
     TcpListener.accept_allowed_ip(protocore_tcp_listener_span());
     TEST_ASSERT_TRUE(TcpListenerV.ok); // b is not
 }
 
-// The bucket is keyed on the whole address, so a v6 peer cannot be confused with a v4 one.
+// The key of the bucket is the whole address. Thus a v6 peer cannot match a v4 one.
 void test_an_address_family_does_not_share_a_bucket(void)
 {
     protocore_ip v4a = v4(0, 0, 0, 1);
     protocore_ip v6a;
-    memset(&v6a, 0, sizeof(v6a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v6a), .val = (uint8_t)(0), .bytes = (sizeof(v6a)));
     v6a.family = PROTOCORE_IP_V6;
-    v6a.bytes[15] = 1; // ::1, the same trailing octet as the v4 address
+    v6a.bytes[15] = 1; // ::1, the same last octet as the v4 address
 
     for (int i = 0; i < PROTOCORE_PER_IP_THROTTLE_MAX; i++)
     {
@@ -414,12 +415,12 @@ void test_an_address_family_does_not_share_a_bucket(void)
     TEST_ASSERT_TRUE(TcpListenerV.ok); // its own bucket
 }
 
-// An address that cannot be attributed is left to the global throttle rather than sharing one
-// bucket with every other untrackable peer.
+// The global throttle handles an address that has no attribution. It does not share one bucket with every other
+// untrackable peer.
 void test_an_unspecified_address_defers_to_the_global_throttle(void)
 {
     protocore_ip none;
-    memset(&none, 0, sizeof(none));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (uint8_t)(0), .bytes = (sizeof(none)));
     none.family = PROTOCORE_IP_NONE;
     for (int i = 0; i < PROTOCORE_PER_IP_THROTTLE_MAX + 4; i++)
     {
@@ -430,7 +431,7 @@ void test_an_unspecified_address_defers_to_the_global_throttle(void)
     }
 }
 
-// The bucket table is bounded, so a flood of distinct addresses evicts rather than growing.
+// The bucket table has a bound. Thus a flood of distinct addresses evicts entries, and the table does not grow.
 void test_the_bucket_table_is_bounded_and_evicts(void)
 {
     for (int i = 0; i < PROTOCORE_PER_IP_THROTTLE_SLOTS + 4; i++)
@@ -467,7 +468,7 @@ void test_a_per_address_window_refills(void)
 // RFC 4632 - the source-address allowlist
 // ---------------------------------------------------------------------------
 
-// No rules means no filter: enabling the feature before adding any rule cannot lock the device out.
+// No rules means no filter. Thus the feature, on before the first rule, cannot lock the device out.
 void test_an_empty_allowlist_admits_everything(void)
 {
     protocore_ip any = v4(203, 0, 113, 9);
@@ -551,7 +552,7 @@ void test_a_rule_never_matches_across_families(void)
     TEST_ASSERT_TRUE(TcpListenerV.ok); // "everything", in v4
 
     protocore_ip v6a;
-    memset(&v6a, 0, sizeof(v6a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v6a), .val = (uint8_t)(0), .bytes = (sizeof(v6a)));
     v6a.family = PROTOCORE_IP_V6;
     v6a.bytes[15] = 1;
     TcpListenerV.gate.addr = &v6a;
@@ -559,7 +560,7 @@ void test_a_rule_never_matches_across_families(void)
     TEST_ASSERT_FALSE(TcpListenerV.ok);
 }
 
-// Any of several rules admitting the address is enough.
+// One of several rules that admit the address is enough.
 void test_any_matching_rule_admits_the_address(void)
 {
     protocore_ip a = v4(10, 0, 0, 0);
@@ -654,7 +655,7 @@ void test_malformed_rules_are_rejected(void)
     TEST_ASSERT_FALSE(TcpListenerV.ok);
 
     protocore_ip none;
-    memset(&none, 0, sizeof(none));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (uint8_t)(0), .bytes = (sizeof(none)));
     none.family = PROTOCORE_IP_NONE;
     TcpListenerV.gate.addr = &none;
     TcpListenerV.gate.prefix_len = 0;
@@ -662,7 +663,7 @@ void test_malformed_rules_are_rejected(void)
     TEST_ASSERT_FALSE(TcpListenerV.ok); // no family to size a prefix against
 }
 
-// The rule table is bounded; once it is full further rules are refused rather than overwriting.
+// The rule table has a bound. When it is full, the layer refuses more rules, and does not overwrite old ones.
 void test_the_rule_table_is_bounded(void)
 {
     for (int i = 0; i < PROTOCORE_IP_ALLOWLIST_SLOTS; i++)
@@ -680,16 +681,17 @@ void test_the_rule_table_is_bounded(void)
     TEST_ASSERT_FALSE(TcpListenerV.ok);
 }
 
-// An address outside every rule is refused at accept time, with a reset.
+// The layer refuses an address outside every rule at accept time, with a reset.
 void test_an_address_outside_the_allowlist_is_reset_at_accept(void)
 {
     TcpListenerV.gate.cidr = "10.0.0.0/8";
     TcpListener.ip_allow_add_cidr(protocore_tcp_listener_span());
     TEST_ASSERT_TRUE(TcpListenerV.ok);
-    protocore_net_ip4_set(&g_newpcb.remote_ip, 203, 0, 113, 5); // outside the rule
+    // The address of the peer, 192.0.2.2, is outside the rule.
     int aborts_before = mock_abort_call_count();
 
-    TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_ABRT, accept_on(0, &g_newpcb));
+    // A connection from the peer reaches the accept callback of the listener on port 80, which refuses it.
+    (void)host_peer_connect(80u);
     TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
@@ -772,8 +774,7 @@ void test_stop_all_clears_every_listener(void)
     }
 }
 
-// Re-adding on an occupied index tears the old listener down first, so a port is never bound twice
-// through one row.
+// A new add on an index in use removes the old listener first. Thus one row never binds a port two times.
 void test_add_replaces_an_active_listener(void)
 {
     TcpListenerV.idx = 0;
@@ -786,7 +787,7 @@ void test_add_replaces_an_active_listener(void)
     TEST_ASSERT_EQUAL_UINT16(9090, listener_pool[0].port);
 }
 
-// A queue the kernel cannot create unwinds the add rather than leaving a half-built listener.
+// A queue that the kernel cannot create unwinds the add, and does not leave a half-built listener.
 void test_add_unwinds_when_the_queue_cannot_be_created(void)
 {
     TcpListenerV.idx = 1;
@@ -801,12 +802,38 @@ void test_add_unwinds_when_the_queue_cannot_be_created(void)
     TEST_ASSERT_FALSE(listener_pool[1].active);
 }
 
-// A port already in use unwinds the add and releases the queue it built.
+// A listener of the stack on @p port, outside the transport, so that the port is in use. NULL where the stack has no
+// block for it.
+static protocore_pcb *hold_port(uint16_t port)
+{
+    protocore_pcb *const pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
+    if (pcb == NULL)
+    {
+        return NULL;
+    }
+    const protocore_net_err bound = protocore_net_bind(pcb, PROTOCORE_NET_ADDR_ANY, port);
+    if (bound != PROTOCORE_NET_OK)
+    {
+        (void)protocore_net_close(pcb);
+        return NULL;
+    }
+    protocore_pcb *const listener = protocore_net_listen(pcb, 1u);
+    if (listener == NULL)
+    {
+        // A refused listen leaves the block with its TCB, and the close gives the TCB back.
+        (void)protocore_net_close(pcb);
+    }
+    return listener;
+}
+
+// A port already in use unwinds the add and releases the queue it built. The bind refuses a port that a listener of
+// the stack holds.
 void test_add_unwinds_and_releases_its_queue_when_the_bind_fails(void)
 {
     TcpListenerV.idx = 1;
     TcpListener.stop(protocore_tcp_listener_span());
-    mock_bind_fail_once();
+    protocore_pcb *const holder = hold_port(8080);
+    TEST_ASSERT_NOT_NULL(holder);
     TcpListenerV.idx = 1;
     TcpListenerV.bind.port = 8080;
     TcpListenerV.bind.proto = PROTO_HTTP;
@@ -815,13 +842,24 @@ void test_add_unwinds_and_releases_its_queue_when_the_bind_fails(void)
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
     TEST_ASSERT_FALSE(listener_pool[1].active);
     TEST_ASSERT_NULL(listener_pool[1].queue);
+    (void)protocore_net_close(holder);
 }
 
+// Each TCB of the stack is taken, so the new call of the add finds none.
 void test_add_unwinds_when_the_control_block_pool_is_spent(void)
 {
     TcpListenerV.idx = 1;
     TcpListener.stop(protocore_tcp_listener_span());
-    mock_new_pcb_fail_once();
+    protocore_pcb *taken[IDEMIP_TCP_PCBS] = {NULL};
+    size_t count = 0u;
+    protocore_pcb *pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
+    while (pcb != NULL && count < IDEMIP_TCP_PCBS)
+    {
+        taken[count] = pcb;
+        count++;
+        pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
+    }
+    TEST_ASSERT_NULL(pcb);
     TcpListenerV.idx = 1;
     TcpListenerV.bind.port = 8080;
     TcpListenerV.bind.proto = PROTO_HTTP;
@@ -830,13 +868,29 @@ void test_add_unwinds_when_the_control_block_pool_is_spent(void)
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
     TEST_ASSERT_FALSE(listener_pool[1].active);
     TEST_ASSERT_NULL(listener_pool[1].queue);
+    for (size_t i = 0u; i < count; i++)
+    {
+        (void)protocore_net_close(taken[i]);
+    }
 }
 
+// Each listen entry of the stack is taken, so the listen of the add finds none, as a listen of lwIP refuses when its
+// pool of listeners is spent.
 void test_add_unwinds_when_the_listen_call_fails(void)
 {
     TcpListenerV.idx = 1;
     TcpListener.stop(protocore_tcp_listener_span());
-    mock_listen_fail_once();
+    protocore_pcb *held[IDEMIP_TCP_LISTEN_PCBS] = {NULL};
+    size_t count = 0u;
+    protocore_pcb *holder = hold_port(9000u);
+    while (holder != NULL && count < IDEMIP_TCP_LISTEN_PCBS)
+    {
+        held[count] = holder;
+        count++;
+        // Explicit cast narrows the port, which IDEMIP_TCP_LISTEN_PCBS holds far below 56536 past 9000
+        holder = hold_port((uint16_t)(9000u + count));
+    }
+    TEST_ASSERT_NULL(holder);
     TcpListenerV.idx = 1;
     TcpListenerV.bind.port = 8080;
     TcpListenerV.bind.proto = PROTO_HTTP;
@@ -844,6 +898,10 @@ void test_add_unwinds_when_the_listen_call_fails(void)
     TcpListener.add(protocore_tcp_listener_span());
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
     TEST_ASSERT_FALSE(listener_pool[1].active);
+    for (size_t i = 0u; i < count; i++)
+    {
+        (void)protocore_net_close(held[i]);
+    }
 }
 
 // A dynamically added listener is a plaintext bridge and lives on the same row machinery.
@@ -922,7 +980,7 @@ void test_enqueue_reports_a_full_queue(void)
     TEST_ASSERT_TRUE(TcpListenerV.ok); // the latch was one-shot
 }
 
-// Each listener drains its own queue, so an event posted for one port is not seen on another.
+// Each listener drains its own queue. Thus an event for one port does not appear on another.
 void test_each_listener_owns_its_own_queue(void)
 {
     TcpListenerV.idx = 1;
@@ -941,6 +999,5 @@ void test_each_listener_owns_its_own_queue(void)
     TEST_ASSERT_EQUAL_INT(1, drain_events(0, got, 2));
 }
 
-// The runner is generated: Unity's auto/generate_test_runner.rb scans this file for
-// void test_*(void) and emits main() with every case registered, stamped with the line each test
-// is defined on. See test/gen_test_runners.py.
+// A generator makes the runner. auto/generate_test_runner.rb of Unity scans this file for void test_*(void), and writes
+// main() with every case registered. It stamps each case with the line of its definition. See test/gen_test_runners.py.

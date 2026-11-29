@@ -3,39 +3,51 @@
 //
 // Host tests for the NTRIP caster codec (services/timing_position/gnss/ntrip_caster.h).
 //
-// Documents obtained for this suite:
-//   [N1] RTCM "Networked Transport of RTCM via Internet Protocol (Ntrip) Version 1.0", the freely
-//        published copy (sec 3.5, 4, 5.1, 5.2, 6, Table 1, Appendix A). It prints the source-table
-//        header block, the ENDSOURCETABLE terminator, the ";" field delimiter, the 19-field STR
-//        record table, and a complete "SOURCETABLE 200 OK" example.
-//   [N2] software.rtcm-ntrip.org/wiki/STR, the same 19-field STR table with each field's permitted
-//        content, latitude and longitude "decimal number, two digits after dot", nmea "1 or 0".
-//   RFC 9112 (sec 2.1, 2.2, 3, 4), RFC 9110 (sec 5.1, 8.6, 15.5.2, 15.5.5), RFC 7617 sec 2.
-//   [N1] sec 3.5: "With respect to the message format and status code, the NtripClient-NtripCaster
-//        communication is fully compatible to HTTP 1.1", which is what makes the HTTP RFCs apply.
+// The documents for this suite:
 //
-// Not obtained: RTCM 10410.1 (Ntrip Version 2.0) is members-only, and [N1]'s Figures 2-4 (the
-// request and reply message forms) are redacted in the free copy - each is replaced by "(See
-// official RTCM documentation available from http://www.rtcm.org/orderinfo.php for further
-// details.)". So no document here fixes the "ICY 200 OK" line, the "Ntrip-Version: Ntrip/2.0"
-// header spelling, or the gnss/data and gnss/sourcetable media types. Every case touching those
-// asserts properties instead: that the two versions produce different responses, that a stream
-// response is not a source-table response, that each response is a complete message, and that the
-// buffer bounds are refused. Their exact octets are deliberately not asserted.
+// - [N1] RTCM "Networked Transport of RTCM via Internet Protocol (Ntrip) Version 1.0", the free
+//   copy (sec 3.5, 4, 5.1, 5.2, 6, Table 1, Appendix A). It prints the source-table header block,
+//   the ENDSOURCETABLE terminator, the ";" field delimiter, and the 19-field STR record table. It
+//   also prints a complete "SOURCETABLE 200 OK" example.
+// - [N2] software.rtcm-ntrip.org/wiki/STR. It has the same 19-field STR table, with the permitted
+//   content of each field. Latitude and longitude are a decimal number with two digits after the
+//   dot, and nmea is 1 or 0.
+// - RFC 9112 (sec 2.1, 2.2, 3, 4), RFC 9110 (sec 5.1, 8.6, 15.5.2, 15.5.5), RFC 7617 sec 2.
+// - [N1] sec 3.5: in message format and status code, the NtripClient-NtripCaster communication is
+//   compatible with HTTP 1.1. Thus the HTTP RFCs apply.
 //
-// test_ntrip_v1_sourcetable_server_field FAILS. [N1] sec 6 fixes the source-table's Server field as
-// "Server: <NtripCasterIdentifier>/<NtripVersion>", spelling out that the text after the slash is
-// "an Ntrip version number (e.g. NtripV1.0 or 1.0) in order to allow an NtripClient to understand
-// which version of Ntrip is supported by a particular NtripCaster"; Appendix A prints
-// "Server : NTRIP Caster 1.5.5/1.0". ntrip_caster.c emits "Server: PC", with no slash and no
-// version, so a conforming client cannot learn the caster's version.
+// Not available: RTCM 10410.1 (Ntrip Version 2.0) is for members only. The free copy of [N1] does
+// not show Figures 2-4 (the request and reply message forms). Each one points to the official RTCM
+// documentation at http://www.rtcm.org/orderinfo.php. Thus no document here sets these items:
 //
-// The load-bearing cases are test_str_record_field_positions and test_sourcetable_frames_its_body:
-// both rest on [N1] sec 6 / Table 1 and [N2], which publish the field order, the delimiter, the
-// Content-Length meaning and the terminator.
+// - the "ICY 200 OK" line;
+// - the form of the "Ntrip-Version: Ntrip/2.0" header;
+// - the gnss/data and gnss/sourcetable media types.
+//
+// Every case for those items asserts properties. The two versions give different responses. A
+// stream response is not a source-table response. Each response is a complete message. The codec
+// refuses a buffer that is too small. The cases do not assert the exact octets.
+//
+// test_ntrip_v1_sourcetable_server_field FAILS. [N1] sec 6 sets the Server field of the
+// source-table:
+//
+// ```
+// Server: <NtripCasterIdentifier>/<NtripVersion>
+// ```
+//
+// The text after the slash is an Ntrip version number (for example NtripV1.0 or 1.0). With it, an
+// NtripClient knows which version of Ntrip an NtripCaster supports. Appendix A prints
+// "Server : NTRIP Caster 1.5.5/1.0". ntrip_caster.c writes "Server: PC", with no slash and no
+// version. Thus a client that conforms cannot learn the version of the caster.
+//
+// The main cases are test_str_record_field_positions and test_sourcetable_frames_its_body. Both
+// rest on [N1] sec 6 / Table 1 and [N2]. Those publish the field order, the delimiter, the terminator,
+// and what Content-Length counts.
 
 #include "services/timing_position/gnss/ntrip_caster/ntrip_caster.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -48,17 +60,16 @@ void tearDown(void)
 
 static embed_bool req(const char *s, NtripRequest *out)
 {
-    return protocore_ntrip_request_parse(s, strlen(s), out);
+    return protocore_ntrip_request_parse(s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX), out);
 }
 
-// RFC 9112 sec 2.1: "HTTP-message = start-line CRLF *( field-line CRLF ) CRLF [ message-body ]" -
-// an empty line, and nothing earlier, ends the header section. So every prefix short of that line
-// is an incomplete request and the parser must ask for more bytes rather than act on a half-read
-// request line.
+// RFC 9112 sec 2.1: `HTTP-message = start-line CRLF *( field-line CRLF ) CRLF [ message-body ]`.
+// Only an empty line ends the header section. Thus each prefix before that line is an incomplete
+// request. The parser must ask for more bytes, and must not act on a half-read request line.
 //
-// RFC 9112 sec 3: "request-line = method SP request-target SP HTTP-version".
-// RFC 9112 sec 2.2: "a recipient MAY recognize a single LF as a line terminator and ignore any
-// preceding CR", which is why the bare-LF spelling parses to the same request.
+// RFC 9112 sec 3: `request-line = method SP request-target SP HTTP-version`. RFC 9112 sec 2.2: a
+// recipient MAY accept a single LF as a line terminator, and ignore a CR before it. Thus the
+// bare-LF form parses to the same request.
 void test_rfc9112_header_block_terminates_the_request(void)
 {
     static const char *const FULL = "GET /BASE1 HTTP/1.1\r\n"
@@ -67,7 +78,7 @@ void test_rfc9112_header_block_terminates_the_request(void)
                                     "User-Agent: NTRIP rover\r\n"
                                     "\r\n";
     NtripRequest r;
-    const size_t n = strlen(FULL);
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FULL), .cap = MMGR_CARCER_MAX);
     for (size_t have = 0; have < n; have++)
     {
         TEST_ASSERT_FALSE(protocore_ntrip_request_parse(FULL, have, &r));
@@ -83,19 +94,21 @@ void test_rfc9112_header_block_terminates_the_request(void)
     TEST_ASSERT_EQUAL_STRING("BASE1", r.mountpoint);
 }
 
-// RFC 7617 sec 2 builds the credentials by concatenating "the user-id, a single colon (':')
-// character, and the password" and Base64-encoding the result, then prints the worked example:
+// RFC 7617 sec 2 joins the user-id, a single colon (':') character, and the password. It then
+// encodes the result in Base64, and prints the worked example:
 //
+// ```
 //   If the user agent wishes to send the user-id "Aladdin" and password "open sesame", it would
 //   use the following header field:
 //      Authorization: Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==
+// ```
 //
-// [N1] sec 5.2 names the same pair for an NTRIP client: the password "is coded like the HTTP Basic
-// Authentication Scheme", "user-ID and password, separated by a single colon (':') character and
-// within a 'base64' encoded string".
+// [N1] sec 5.2 names the same pair for an NTRIP client. The password uses the HTTP Basic
+// Authentication Scheme: user-ID and password, with a single colon between them, in a base64
+// string.
 //
 // Its length is arithmetic on that definition: "Aladdin:open sesame" is 7 + 1 + 11 = 19 octets, and
-// Base64 (RFC 4648 sec 4) emits 4 characters per 3 octets with the last group padded, so
+// Base64 (RFC 4648 sec 4) emits 4 characters per 3 octets with the last group padded. Thus
 // 19 = 6*3 + 1 gives 6 full groups (24 characters) plus one padded group (4) = 28, ending "==".
 void test_rfc7617_basic_credentials(void)
 {
@@ -109,15 +122,15 @@ void test_rfc7617_basic_credentials(void)
     TEST_ASSERT_EQUAL_UINT16(28, r.auth_b64_len);
     TEST_ASSERT_EQUAL_MEMORY("QWxhZGRpbjpvcGVuIHNlc2FtZQ==", r.auth_b64, 28);
 
-    // No Authorization line is no credentials, not empty ones: an empty span would authenticate as
-    // the user-id "" with password "".
+    // No Authorization line means no credentials, and not empty credentials: an empty span would authenticate as the
+    // user-id "" with password "".
     TEST_ASSERT_TRUE(req("GET /BASE1 HTTP/1.1\r\n\r\n", &r));
     TEST_ASSERT_NULL(r.auth_b64);
     TEST_ASSERT_EQUAL_UINT16(0, r.auth_b64_len);
 }
 
-// RFC 9110 sec 5.1: "Field names are case-insensitive." The credentials and the version must be
-// found however the rover spelled the field names.
+// RFC 9110 sec 5.1: field names are case-insensitive. The parser must find the credentials and
+// the version for each case form of the field names.
 void test_rfc9110_header_names_are_case_insensitive(void)
 {
     NtripRequest r;
@@ -128,10 +141,10 @@ void test_rfc9110_header_names_are_case_insensitive(void)
     TEST_ASSERT_EQUAL_MEMORY("QWxhZGRpbjpvcGVuIHNlc2FtZQ==", r.auth_b64, 28);
 }
 
-// RTCM 10410.1 (Ntrip 2.0), which fixes the version header's spelling, could not be obtained, so
-// only the discrimination is asserted: a request carrying the version header and one without it
-// must not resolve to the same revision, since the two get different reply forms. A request with
-// no version header is the legacy revision by construction, that being the revision that had none.
+// RTCM 10410.1 (Ntrip 2.0) sets the form of the version header, and it is not available. Thus the
+// test asserts only the distinction. A request with the version header, and one without it, must
+// not resolve to the same revision, because the two get different reply forms. A request with no
+// version header is the legacy revision by construction, because that revision had no header.
 void test_the_version_header_discriminates_the_two_revisions(void)
 {
     NtripRequest v1;
@@ -143,9 +156,9 @@ void test_the_version_header_discriminates_the_two_revisions(void)
     TEST_ASSERT_TRUE(v1.version != v2.version);
 }
 
-// [N1] sec 6: "Note that to request a source-table from the NtripCaster, the NtripClient uses the
-// client message (see Fig. 3) while leaving out the mountpoint parameter." A request-target of "/"
-// carries no mountpoint, so it is the source-table request; any other target names a stream.
+// [N1] sec 6: to request a source-table from the NtripCaster, the NtripClient sends the client
+// message (see Fig. 3) with no mountpoint parameter. A request-target of "/" carries no mountpoint.
+// Thus it is the source-table request. Each other target names a stream.
 void test_ntrip_a_request_without_a_mountpoint_asks_for_the_source_table(void)
 {
     NtripRequest r;
@@ -159,14 +172,14 @@ void test_ntrip_a_request_without_a_mountpoint_asks_for_the_source_table(void)
     TEST_ASSERT_EQUAL_STRING("BASE1", r.mountpoint);
 }
 
-// [N1] sec 4: "The NtripServer-NtripCaster communication extends HTTP by the additional message
-// format 'SOURCE'". A SOURCE message is a base pushing a stream in, not a rover pulling one out, so
-// it is not a GET and must not be answered with a stream. RFC 9112 sec 3.1 makes the method
-// case-sensitive and a token, so POST is likewise not a GET.
+// [N1] sec 4: the NtripServer-NtripCaster communication adds the message format 'SOURCE' to HTTP.
+// With a SOURCE message, a base pushes a stream in, and a rover does not pull one out. Thus it is
+// not a GET, and the answer must not be a stream. RFC 9112 sec 3.1 makes the method a
+// case-sensitive token. Thus POST is also not a GET.
 //
 // [N2] field 2 caps a mountpoint at 100 characters; this codec's own bound is
 // PROTOCORE_NTRIP_MOUNT_MAX. Either way an over-long target must land inside the fixed buffer,
-// NUL-terminated, rather than running past it.
+// NUL-terminated, and not running past it.
 void test_non_get_requests_and_the_mountpoint_bound(void)
 {
     NtripRequest r;
@@ -179,27 +192,27 @@ void test_non_get_requests_and_the_mountpoint_bound(void)
 
     char big[256];
     size_t o = 0;
-    memcpy(big + o, "GET /", 5);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (big + o), .src = ("GET /"), .bytes = (5));
     o += 5;
     for (unsigned i = 0; i < PROTOCORE_NTRIP_MOUNT_MAX + 8; i++)
     {
         big[o++] = 'A';
     }
-    memcpy(big + o, " HTTP/1.1\r\n\r\n", 13);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (big + o), .src = (" HTTP/1.1\r\n\r\n"), .bytes = (13));
     o += 13;
     TEST_ASSERT_TRUE(protocore_ntrip_request_parse(big, o, &r));
-    TEST_ASSERT_TRUE(strlen(r.mountpoint) < PROTOCORE_NTRIP_MOUNT_MAX);
+    TEST_ASSERT_TRUE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r.mountpoint), .cap = MMGR_CARCER_MAX) < PROTOCORE_NTRIP_MOUNT_MAX);
 }
 
 // Copy the value of header @p name out of a response head, or "" if absent.
 static void header_value_of(const char *resp, const char *name, char *out, size_t cap)
 {
     out[0] = '\0';
-    const size_t nl = strlen(name);
-    for (const char *p = strstr(resp, "\r\n"); p; p = strstr(p, "\r\n"))
+    const size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
+    for (const char *p = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = MMGR_CARCER_MAX, .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX)); p; p = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX, .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX)))
     {
         p += 2;
-        if (strncmp(p, name, nl) != 0 || p[nl] != ':')
+        if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = (name), .cap = (nl), .ci = EMBED_FALSE) < (size_t)(nl)) != 0 || p[nl] != ':')
         {
             continue;
         }
@@ -208,23 +221,24 @@ static void header_value_of(const char *resp, const char *name, char *out, size_
         {
             v++;
         }
-        const char *e = strstr(v, "\r\n");
-        size_t len = e ? (size_t)(e - v) : strlen(v);
+        const char *e = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX, .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX));
+        size_t len = e ? (size_t)(e - v) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX);
         if (len >= cap)
         {
             len = cap - 1;
         }
-        memcpy(out, v, len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (v), .bytes = (len));
         out[len] = '\0';
         return;
     }
 }
 
-// The reply forms are in RTCM 10410.1 and in [N1]'s redacted figures, so no octet of either status
-// line is asserted. What is asserted holds whatever they say:
+// The reply forms are in RTCM 10410.1, and in the figures that the free copy of [N1] does not show.
+// Thus the test asserts no octet of either status line. The assertions hold for each content of
+// those forms:
 //   - the two revisions do not share one reply, or a rover that announced its revision gets an
 //     answer meant for the other one,
-//   - each reply is a complete message, which RFC 9112 sec 2.1 ends with an empty line, so the
+//   - each reply is a complete message, which RFC 9112 sec 2.1 ends with an empty line. Thus the
 //     rover knows where the RTCM stream starts,
 //   - a buffer that cannot hold the reply yields 0, never a truncated head.
 void test_stream_response_is_one_complete_message_per_revision(void)
@@ -237,19 +251,19 @@ void test_stream_response_is_one_complete_message_per_revision(void)
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n1);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n2);
 
-    TEST_ASSERT_NOT_EQUAL(0, strcmp(v1, v2));
+    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (v1), .other = (v2), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
     TEST_ASSERT_EQUAL_MEMORY("\r\n\r\n", v1 + n1 - 4, 4);
     TEST_ASSERT_EQUAL_MEMORY("\r\n\r\n", v2 + n2 - 4, 4);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)strlen(v1), (uint32_t)n1);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)strlen(v2), (uint32_t)n2);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v1), .cap = MMGR_CARCER_MAX), (uint32_t)n1);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v2), .cap = MMGR_CARCER_MAX), (uint32_t)n2);
 
     TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_stream_response(v1, 4, NTRIP_V1));
     TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_stream_response(v2, 8, NTRIP_V2));
 }
 
-// A rover must be able to tell a stream from a source-table without parsing the body, so the two
-// V2 replies cannot carry the same media type. Which media types they are is RTCM 10410.1's, not
-// assertable here.
+// A rover must be able to tell a stream from a source-table, with no parse of the body. Thus the
+// two V2 replies cannot carry the same media type. RTCM 10410.1 sets the media types, and this test
+// cannot assert them.
 void test_a_stream_response_is_not_a_sourcetable_response(void)
 {
     char stream[256];
@@ -257,7 +271,7 @@ void test_a_stream_response_is_not_a_sourcetable_response(void)
     char a[64];
     char b[64];
     NtripMount m;
-    memset(&m, 0, sizeof(m));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
     m.mountpoint = "BASE1";
 
     TEST_ASSERT_GREATER_THAN_UINT32(0,
@@ -269,19 +283,26 @@ void test_a_stream_response_is_not_a_sourcetable_response(void)
     header_value_of(table, "Content-Type", b, sizeof(b));
     TEST_ASSERT_TRUE(a[0] != '\0');
     TEST_ASSERT_TRUE(b[0] != '\0');
-    TEST_ASSERT_NOT_EQUAL(0, strcmp(a, b));
+    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
 }
 
-// The V2 replies are HTTP, so RFC 9112 sec 4 fixes their first line as
-// "status-line = HTTP-version SP status-code SP [ reason-phrase ]" with "status-code = 3DIGIT",
-// and the codes are RFC 9110's:
+// The V2 replies are HTTP. Thus RFC 9112 sec 4 sets their first line, and the codes come from RFC
+// 9110:
+//
+// ```
+//   status-line = HTTP-version SP status-code SP [ reason-phrase ]
+//   status-code = 3DIGIT
+//
 //   sec 15.5.5, 404: "the origin server did not find a current representation for the target
 //                     resource", which is an unknown mountpoint.
 //   sec 15.5.2, 401: "The server generating a 401 response MUST send a WWW-Authenticate header
 //                     field (Section 11.6.1) containing at least one challenge" - so the challenge
 //                     is not optional, and RFC 7617 sec 2 names the scheme "Basic", which [N1]
 //                     sec 5.2 is the scheme NTRIP uses.
-// The V1 error lines are in the redacted figures; only their distinctness is asserted.
+// ```
+//
+// The V1 error lines are in the figures that the free copy does not show. The test asserts only
+// that they differ.
 void test_rfc9110_error_and_unauthorized_responses(void)
 {
     char out[256];
@@ -295,20 +316,20 @@ void test_rfc9110_error_and_unauthorized_responses(void)
     n = protocore_ntrip_build_unauthorized_response(out, sizeof(out), NTRIP_V2);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
     TEST_ASSERT_EQUAL_MEMORY("HTTP/1.1 401 ", out, 13);
-    TEST_ASSERT_NOT_NULL(strstr(out, "\r\nWWW-Authenticate: Basic"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\r\nWWW-Authenticate: Basic"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_GREATER_THAN_UINT32(0,
                                     (uint32_t)protocore_ntrip_build_error_response(v1_err, sizeof(v1_err), NTRIP_V1));
     TEST_ASSERT_GREATER_THAN_UINT32(
         0, (uint32_t)protocore_ntrip_build_unauthorized_response(v1_401, sizeof(v1_401), NTRIP_V1));
-    TEST_ASSERT_NOT_EQUAL(0, strcmp(v1_err, v1_401));
+    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (v1_err), .other = (v1_401), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
 
     TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_error_response(out, 4, NTRIP_V2));
     TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_unauthorized_response(out, 4, NTRIP_V2));
 }
 
-// [N1] sec 6: "All data fields in the source-table records are separated using the semicolon
-// character ';' as a field delimiter."
+// [N1] sec 6: the semicolon character ';' is the field delimiter of all data fields in the
+// source-table records.
 static unsigned fields_in(const char *rec)
 {
     unsigned n = 1;
@@ -338,7 +359,7 @@ static void field_at(const char *rec, unsigned idx, char *out, size_t cap)
                 {
                     len = cap - 1;
                 }
-                memcpy(out, start, len);
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (start), .bytes = (len));
                 out[len] = '\0';
                 return;
             }
@@ -366,7 +387,7 @@ static embed_bool field_is_one_of(const char *rec, unsigned idx, const char *con
     field_at(rec, idx, f, sizeof(f));
     for (unsigned i = 0; i < count; i++)
     {
-        if (strcmp(f, allowed[i]) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (f), .other = (allowed[i]), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             return EMBED_TRUE;
         }
@@ -375,20 +396,28 @@ static embed_bool field_is_one_of(const char *rec, unsigned idx, const char *con
 }
 
 // [N1] Table 1 and [N2] publish the STR record as 19 numbered fields in this order (1-based):
+//
+// ```
 //    1 type=STR      2 mountpoint    3 identifier   4 format        5 format-details
 //    6 carrier       7 nav-system    8 network      9 country      10 latitude
 //   11 longitude    12 nmea         13 solution    14 generator    15 compression
 //   16 authentication  17 fee       18 bitrate     19 misc
-// so the 0-based positions asserted here are one less. A record whose fields sit anywhere else is
-// read wrong by every client, since the format carries no names.
+// ```
 //
-// [N2] also fixes the permitted content of the fields this codec fills in on its own:
+// Thus the 0-based positions in these assertions are one less. Each client reads a record wrong if
+// its fields are in other positions, because the format carries no names.
+//
+// [N2] also sets the permitted content of the fields that this codec fills on its own:
+//
+// ```
 //   carrier   Number, [N1] Table 1: 0 = no carrier phase, 1 = L1, 2 = L1&L2
 //   nmea      "Content: 1 or 0"
 //   solution  "Content: 1 or 0" (0 = single base, 1 = network)
 //   auth      "Content: B, D, N or a comma separated list of these"
 //   fee       "Content: Y or N"
-// Those are asserted as the published sets, not as this codec's particular choice inside them.
+// ```
+//
+// The test asserts them as the published sets, and not as the specific choice of this codec.
 void test_str_record_field_positions(void)
 {
     static const char *const BIT01[] = {"0", "1"};
@@ -397,7 +426,7 @@ void test_str_record_field_positions(void)
     static const char *const FEE[] = {"Y", "N"};
 
     NtripMount m;
-    memset(&m, 0, sizeof(m));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
     m.mountpoint = "BASE1";
     m.identifier = "Lab roof";
     m.format_details = "1005(1),1006(10)";
@@ -411,7 +440,7 @@ void test_str_record_field_positions(void)
     char rec[256];
     size_t n = protocore_ntrip_build_str_record(rec, sizeof(rec), &m);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)strlen(rec), (uint32_t)n);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (rec), .cap = MMGR_CARCER_MAX), (uint32_t)n);
     TEST_ASSERT_EQUAL_UINT32(19, fields_in(rec));
 
     assert_field(rec, 0, "STR");              // field 1, "Content: STR"
@@ -428,30 +457,33 @@ void test_str_record_field_positions(void)
     TEST_ASSERT_TRUE(field_is_one_of(rec, 15, AUTH, 3));   // field 16, authentication
     TEST_ASSERT_TRUE(field_is_one_of(rec, 16, FEE, 2));    // field 17, fee
 
-    // field 12 nmea: "Caster requires NMEA input (1) or not (0)", so the flag is the digit.
+    // field 12 nmea: "Caster requires NMEA input (1) or not (0)". Thus the flag is the digit.
     assert_field(rec, 11, "0");
     m.nmea_required = EMBED_TRUE;
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
     assert_field(rec, 11, "1");
 
-    // A record with no mountpoint names no stream, and a record that does not fit is not emitted
-    // half-written: a truncated record shifts every field after the cut.
+    // A record with no mountpoint names no stream. The codec does not write half of a record that
+    // does not fit, because a truncated record shifts every field after the cut.
     m.mountpoint = NULL;
     TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
     m.mountpoint = "BASE1";
     TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_str_record(rec, 8, &m));
 }
 
-// [N1] Table 1 fields 10 and 11 and [N2]: latitude and longitude are a "decimal number, two digits
-// after dot" ("Floating point number, two digits after decimal point"). Two digits exactly, so a
-// third decimal rounds into the second and a value with fewer is padded out.
+// [N1] Table 1 fields 10 and 11, and [N2]: latitude and longitude are a decimal number with two
+// digits after the dot. Two digits exactly. Thus a third decimal rounds into the second, and the
+// codec pads a value with fewer.
+//
+// ```
 //   50.12 and 8.68 are the coordinates [N1] Appendix A prints for STR;FFMJ2;Frankfurt.
 //   -33.92 is the latitude it prints for STR;SYDN0;Sydney, a southern base.
 //   44.069 rounds to 44.07; 8.6 pads to 8.60.
+// ```
 void test_str_record_latitude_and_longitude_carry_two_decimals(void)
 {
     NtripMount m;
-    memset(&m, 0, sizeof(m));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
     m.mountpoint = "M";
     char rec[256];
 
@@ -474,22 +506,22 @@ void test_str_record_latitude_and_longitude_carry_two_decimals(void)
     assert_field(rec, 10, "8.60");
 }
 
-// A mount described by nothing but its mountpoint still has to produce a record every client can
-// index, so the field count and the positions after the gaps are what is asserted.
+// A mount with only its mountpoint must still give a record that every client can index. Thus the
+// test asserts the field count, and the positions after the gaps.
 //
-// No document publishes a default for field 5 (format-details) or field 7 (nav-system): [N1]
-// Table 1 and [N2] give their meaning and content type and stop there. Their substituted text is
-// therefore not asserted - only that the fields are filled, since an empty field 7 advertises a
-// stream for no navigation system at all. ntrip_caster.h line 93 does publish the generator
-// default ("null -> 'PC'"), so that one is asserted, and field 10's "0.00" is the two-decimal form
-// [N1] Table 1 requires of a latitude of 0.
+// No document publishes a default for field 5 (format-details) or field 7 (nav-system). [N1]
+// Table 1 and [N2] give only their definition and content type. Thus the test does not assert their
+// default text. It asserts only that the fields are not empty, because an empty field 7 advertises
+// a stream for no navigation system. The header ntrip_caster.h, line 93, does publish the generator default
+// ("null -> 'PC'"). Thus the test asserts that one. The "0.00" of field 10 is the two-decimal form
+// that [N1] Table 1 requires for a latitude of 0.
 //
-// Field 9 (country) stays empty: it is an "ISO 3166 country code" of exactly 3 characters, and no
-// three characters can be invented for a caster that did not say where it is.
+// Field 9 (country) stays empty. It is an ISO 3166 country code of exactly 3 characters. The codec
+// cannot make up three characters for a caster that did not state its location.
 void test_str_record_unset_fields_keep_the_layout(void)
 {
     NtripMount m;
-    memset(&m, 0, sizeof(m));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
     m.mountpoint = "M";
 
     char rec[256];
@@ -509,8 +541,8 @@ void test_str_record_unset_fields_keep_the_layout(void)
     TEST_ASSERT_TRUE_MESSAGE(f[0] != '\0', "nav-system");
 }
 
-// Read the "Content-Length" value, or -1 if it is absent. RFC 9110 sec 8.6: "Content-Length =
-// 1*DIGIT", "a decimal non-negative integer number of octets".
+// Read the "Content-Length" value, or -1 if it is absent. RFC 9110 sec 8.6:
+// `Content-Length = 1*DIGIT`, a decimal non-negative integer count of octets.
 static long content_length_of(const char *s)
 {
     char v[32];
@@ -527,26 +559,29 @@ static long content_length_of(const char *s)
     return n;
 }
 
-// [N1] sec 6 fixes the whole source-table response. The header block is
+// [N1] sec 6 sets the whole source-table response. The header block is:
 //
+// ```
 //   Server: <NtripCasterIdentifier>/<NtripVersion><CR><LF>
 //   Content-Type: text/plain<CR><LF>
 //   Content-Length: <Content-Length><CR><LF>
 //   <CR><LF>
+// ```
 //
-// "followed by the actual source-table records", where "The content-length indicates the size of
-// the source-table records (decimal number of octets, e.g. 'Content-Length: 243')" and "The end of
-// the source-table is notified by the string: ENDSOURCETABLE". Appendix A prints the V1 status line
-// "SOURCETABLE 200 OK" over exactly that block.
+// The source-table records follow it. The content-length is the size of the source-table records,
+// as a decimal count of octets (for example 'Content-Length: 243'). The string ENDSOURCETABLE marks
+// the end of the source-table. Appendix A prints the V1 status line "SOURCETABLE 200 OK" over
+// exactly that block.
 //
-// So for the V1 response: the status line, the media type, a Content-Length equal to the octets
-// that follow the blank line, one ";"-delimited STR record per mountpoint in the order given, and
-// the terminator last. The V2 header block is RTCM 10410.1's, so only the framing is asserted
-// there - RFC 9112 sec 4's status line and the same Content-Length arithmetic.
+// Thus the V1 response has the status line and the media type. It has a Content-Length equal to
+// the octets after the blank line. It has one ";"-delimited STR record for each mountpoint, in the
+// given order, and the terminator last. RTCM 10410.1 sets the V2 header block. Thus the test
+// asserts only the frame there: the status line of RFC 9112 sec 4, and the same Content-Length
+// arithmetic.
 void test_ntrip_sourcetable_frames_its_body(void)
 {
     NtripMount mounts[3];
-    memset(mounts, 0, sizeof(mounts));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mounts), .val = (uint8_t)(0), .bytes = (sizeof(mounts)));
     mounts[0].mountpoint = "BASE1";
     mounts[0].identifier = "Roof";
     mounts[0].lat_deg = 44.07;
@@ -563,51 +598,50 @@ void test_ntrip_sourcetable_frames_its_body(void)
 
     size_t n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V1, mounts, 3);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)strlen(out), (uint32_t)n);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), (uint32_t)n);
     TEST_ASSERT_EQUAL_MEMORY("SOURCETABLE 200 OK\r\n", out, 20);
     header_value_of(out, "Content-Type", ctype, sizeof(ctype));
     TEST_ASSERT_EQUAL_STRING("text/plain", ctype);
 
-    const char *body = strstr(out, "\r\n\r\n");
+    const char *body = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(body);
     body += 4;
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)strlen(body), (uint32_t)content_length_of(out));
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX), (uint32_t)content_length_of(out));
 
     unsigned records = 0;
-    for (const char *p = body; (p = strstr(p, "STR;")) != NULL; p += 4)
+    for (const char *p = body; (p = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX, .other = ("STR;"), .other_cap = MMGR_CARCER_MAX))) != NULL; p += 4)
     {
         records++;
     }
     TEST_ASSERT_EQUAL_UINT32(3, records);
-    TEST_ASSERT_NOT_NULL(strstr(body, "STR;BASE1;"));
-    TEST_ASSERT_NOT_NULL(strstr(body, "STR;BASE2;"));
-    TEST_ASSERT_NOT_NULL(strstr(body, "STR;BASE3;"));
-    TEST_ASSERT_TRUE(strstr(body, "STR;BASE1;") < strstr(body, "STR;BASE2;"));
-    TEST_ASSERT_TRUE(strstr(body, "STR;BASE2;") < strstr(body, "STR;BASE3;"));
-    TEST_ASSERT_EQUAL_MEMORY("ENDSOURCETABLE\r\n", body + strlen(body) - 16, 16);
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("STR;BASE1;"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("STR;BASE2;"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("STR;BASE3;"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_TRUE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("STR;BASE1;"), .other_cap = MMGR_CARCER_MAX)) < ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("STR;BASE2;"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_TRUE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("STR;BASE2;"), .other_cap = MMGR_CARCER_MAX)) < ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("STR;BASE3;"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_EQUAL_MEMORY("ENDSOURCETABLE\r\n", body + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX) - 16, 16);
 
     n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V2, mounts, 3);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
     TEST_ASSERT_EQUAL_MEMORY("HTTP/1.1 200 ", out, 13);
-    body = strstr(out, "\r\n\r\n") + 4;
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)strlen(body), (uint32_t)content_length_of(out));
-    TEST_ASSERT_EQUAL_MEMORY("ENDSOURCETABLE\r\n", body + strlen(body) - 16, 16);
+    body = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)) + 4;
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX), (uint32_t)content_length_of(out));
+    TEST_ASSERT_EQUAL_MEMORY("ENDSOURCETABLE\r\n", body + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX) - 16, 16);
 }
 
 // [N1] sec 6: the Server field of a source-table response is
-// "Server: <NtripCasterIdentifier>/<NtripVersion>", and the section spells out both halves - before
-// the slash "an NtripCaster identifier to be defined by the NtripCaster operator", after it "an
-// Ntrip version number (e.g. NtripV1.0 or 1.0) in order to allow an NtripClient to understand which
-// version of Ntrip is supported by a particular NtripCaster". Appendix A prints
-// "Server : NTRIP Caster 1.5.5/1.0".
+// `Server: <NtripCasterIdentifier>/<NtripVersion>`. The section defines both halves. Before the
+// slash is an NtripCaster identifier that the NtripCaster operator chooses. After it is an Ntrip
+// version number (for example NtripV1.0 or 1.0). With it, an NtripClient knows which version of
+// Ntrip an NtripCaster supports. Appendix A prints "Server : NTRIP Caster 1.5.5/1.0".
 //
-// This case FAILS: ntrip_caster.c emits "Server: PC", which carries no slash and no version, so a
-// client reading it cannot learn the caster's revision. Only the separator and a non-empty version
-// are asserted, since the identifier before it is the operator's to choose.
+// This case FAILS: ntrip_caster.c writes "Server: PC", with no slash and no version. Thus a client
+// that reads it cannot learn the revision of the caster. The test asserts only the separator and a
+// non-empty version, because the operator chooses the identifier before it.
 void test_ntrip_v1_sourcetable_server_field(void)
 {
     NtripMount m;
-    memset(&m, 0, sizeof(m));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
     m.mountpoint = "BASE1";
 
     char out[1024];
@@ -615,22 +649,22 @@ void test_ntrip_v1_sourcetable_server_field(void)
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V1, &m, 1));
     header_value_of(out, "Server", server, sizeof(server));
 
-    const char *slash = strchr(server, '/');
+    const char *slash = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (server), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('/')));
     TEST_ASSERT_NOT_NULL_MESSAGE(slash, server);
     TEST_ASSERT_TRUE_MESSAGE(slash > server, server);
     TEST_ASSERT_TRUE_MESSAGE(slash[1] != '\0', server);
 }
 
-// An empty caster still answers with a well-formed source-table: [N1] sec 6 ends every one with
-// ENDSOURCETABLE, so the body is that string and nothing else. Its length is arithmetic:
-// "ENDSOURCETABLE" is 14 characters plus the CRLF that closes the line = 16 octets.
+// An empty caster still answers with a correct source-table, because [N1] sec 6 ends every one
+// with ENDSOURCETABLE. Thus the body is only that string. Its length is arithmetic: "ENDSOURCETABLE"
+// is 14 characters, plus the CRLF that closes the line, = 16 octets.
 //
-// A buffer too small for the whole table yields 0: half a source-table ends mid-record, and a
-// client reading it stores a stream description that was never advertised.
+// A buffer too small for the whole table gives 0. Half a source-table ends in the middle of a
+// record. A client that reads it stores a stream description that the caster never advertised.
 void test_ntrip_sourcetable_empty_and_overflow(void)
 {
     NtripMount mounts[3];
-    memset(mounts, 0, sizeof(mounts));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mounts), .val = (uint8_t)(0), .bytes = (sizeof(mounts)));
     mounts[0].mountpoint = "BASE1";
     mounts[1].mountpoint = "BASE2";
     mounts[2].mountpoint = "BASE3";
@@ -638,7 +672,7 @@ void test_ntrip_sourcetable_empty_and_overflow(void)
     char out[2048];
     size_t n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V2, NULL, 0);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
-    const char *body = strstr(out, "\r\n\r\n") + 4;
+    const char *body = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)) + 4;
     TEST_ASSERT_EQUAL_STRING("ENDSOURCETABLE\r\n", body);
     TEST_ASSERT_EQUAL_UINT32(16, (uint32_t)content_length_of(out));
 

@@ -5,31 +5,30 @@
 
 ## What this example teaches
 
-The wired sibling of [WifiCapture](../WifiCapture/). Put the ESP32's CAN (TWAI) controller
-in **listen-only** mode - it receives and decodes every frame on the bus but never sends an ACK
-or a frame, so it stays completely invisible to the other nodes - and forward each frame out
-Ethernet to a collector:
+The wired sibling of [WifiCapture](../WifiCapture/). Put the CAN (TWAI) controller of the ESP32 in
+**listen only** mode. It receives and reads each frame on the bus, but never sends an ACK or a frame. Thus
+the other nodes cannot see it at all. Then forward each frame out on Ethernet to a collector:
 
 ```
 CAN bus ─bus_capture_poll()→ sink ─protocore_forward_ingress()→ ETH send cb ─UDP→ collector
 ```
 
-- **`services/bus_capture`** installs TWAI in `TWAI_MODE_LISTEN_ONLY` (`bus_capture_begin(tx, rx,
-bitrate, sink)`) and hands each decoded `CanFrame` to your sink; `bus_capture_poll()` drains the
-  RX queue from `loop()`.
+- **`services/bus_capture`** starts TWAI in `TWAI_MODE_LISTEN_ONLY`
+  (`bus_capture_begin(tx, rx, bitrate, sink)`), and gives each `CanFrame` to your sink.
+  `bus_capture_poll()` reads the RX queue from `loop()`.
 - **`can_to_socketcan()`** (pure) formats a frame as a 16-byte Linux **SocketCAN** frame -
   big-endian `can_id` with the EFF (extended) / RTR flags, length, and data.
-- **`services/forward`** bridges `CAN → ETH`; the Ethernet egress wraps each SocketCAN frame in a
-  libpcap record (`PROTOCORE_DLT_CAN_SOCKETCAN`) and `Udp.client->sendto()`s it to the collector.
+- **`services/forward`** is the bridge `CAN → ETH`. The Ethernet egress puts each SocketCAN frame in a
+  libpcap record (`PROTOCORE_DLT_CAN_SOCKETCAN`), and sends it to the collector with `Udp.client->sendto()`.
 
-On the collector, prepend one `protocore_pcap_global_header(..., PROTOCORE_DLT_CAN_SOCKETCAN)` and **Wireshark**
-decodes the stream as CAN.
+On the collector, put one `protocore_pcap_global_header(..., PROTOCORE_DLT_CAN_SOCKETCAN)` first, and
+**Wireshark** reads the stream as CAN.
 
-The framing (`can_to_socketcan`, the PCAP link type) is pure and host-tested
-(`pio test -e native_bus_capture`). The TWAI bring-up is ESP32-only and needs a CAN transceiver
+The frame format (`can_to_socketcan`, the PCAP link type) is pure, and a host test covers it
+(`pio test -e native_bus_capture`). The start of TWAI is for the ESP32 only, and it needs a CAN transceiver
 (e.g. SN65HVD230) on the `CAN_TX_PIN` / `CAN_RX_PIN` GPIOs.
 
-## Build-flag note
+## A note on the build flag
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

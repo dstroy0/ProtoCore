@@ -6,13 +6,14 @@
 // The load-bearing case is test_metric_wire_octets: Sparkplug 3.0.0 sec 6.4.1 publishes the Metric
 // schema with its field numbers, and Google's Protocol Buffers "Encoding" document publishes the
 // tag formula `(field_number << 3) | wire_type` and the Base 128 varint. Every octet asserted here
-// is spelled out from those two published definitions in the comment above it, so a wrong field
-// number or a wrong wire type is caught against the schema rather than against this encoder.
+// is spelled out from those two published definitions in the comment above it. Thus a wrong field
+// number or a wrong wire type is caught against the schema and not against this encoder.
 //
 // The topic cases quote sec 4.1's structure and the sec 5.2 example topic verbatim.
 
 #include "services/iot/sparkplug/sparkplug.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -57,9 +58,9 @@ void test_topic_namespace(void)
 {
     TEST_ASSERT_EQUAL_STRING("spBv1.0/Group1/NBIRTH/EdgeNode1", topic("Group1", SPB_MSG_NBIRTH, "EdgeNode1", NULL));
     TEST_ASSERT_TRUE(SparkplugV.ok);
-    TEST_ASSERT_EQUAL_UINT(strlen("spBv1.0/Group1/NBIRTH/EdgeNode1"), SparkplugV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("spBv1.0/Group1/NBIRTH/EdgeNode1"), .cap = MMGR_CARCER_MAX), SparkplugV.n);
 
-    // sec 4.1.5: the optional device_id element is the fifth level, so a Device topic carries it.
+    // sec 4.1.5: the optional device_id element is the fifth level. Thus a Device topic carries it.
     TEST_ASSERT_EQUAL_STRING("spBv1.0/Group1/DBIRTH/EdgeNode1/Device1",
                              topic("Group1", SPB_MSG_DBIRTH, "EdgeNode1", "Device1"));
     TEST_ASSERT_TRUE(SparkplugV.ok);
@@ -73,7 +74,7 @@ void test_topic_every_message_type(void)
     for (size_t i = 0; i < sizeof(TYPE) / sizeof(TYPE[0]); i++)
     {
         const char *t = topic("G", TYPE[i], "N", NULL);
-        const size_t len = strlen(TYPE[i]);
+        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TYPE[i]), .cap = MMGR_CARCER_MAX);
         TEST_ASSERT_TRUE_MESSAGE(SparkplugV.ok, TYPE[i]);
         // "spBv1.0/G/" is 10 octets, then the type, then "/N".
         TEST_ASSERT_EQUAL_MEMORY_MESSAGE(TYPE[i], t + 10, len, TYPE[i]);
@@ -82,7 +83,7 @@ void test_topic_every_message_type(void)
     }
 }
 
-// A required element the caller left unset joins nothing rather than a topic with an empty level.
+// A required element the caller left unset joins nothing and not a topic with an empty level.
 void test_topic_refuses_a_missing_element(void)
 {
     (void)topic(NULL, SPB_MSG_NDATA, "N", NULL);
@@ -134,7 +135,7 @@ void test_metric_wire_octets(void)
 }
 
 // The "Encoding" document's own worked varint: "150 ... 96 01" - two octets, seven payload bits
-// each, little-endian, continuation bit set on all but the last. alias is field 2, VARINT, so its
+// each, little-endian, continuation bit set on all but the last. alias is field 2, VARINT. Thus its
 // tag is (2 << 3) | 0 = 0x10.
 void test_metric_alias_varint(void)
 {
@@ -164,7 +165,7 @@ void test_metric_string_value(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_out, sizeof(WANT));
 }
 
-// float_value is field 12 with wire type I32 = 5, so its tag is (12 << 3) | 5 = 0x65; double_value
+// float_value is field 12 with wire type I32 = 5. Thus its tag is (12 << 3) | 5 = 0x65; double_value
 // is field 13 with I64 = 1, tag (13 << 3) | 1 = 0x69. The payloads are the IEEE 754 patterns
 // least significant octet first: 1.0f is 0x3F800000 and 1.0 is 0x3FF0000000000000.
 void test_metric_float_and_double_payloads(void)
@@ -208,7 +209,7 @@ void test_metric_boolean_payload(void)
 
 // sec 6.4.1 Payload: timestamp = 1 (VARINT, tag 0x08), metrics = 2 (repeated, LEN, tag 0x12),
 // seq = 3 (VARINT, tag 0x18). The metrics record wraps the ten octets test_metric_wire_octets
-// derives, so the whole Payload is 2 + 2 + 10 + 2 = 16 octets.
+// derives. Thus the whole Payload is 2 + 2 + 10 + 2 = 16 octets.
 void test_payload_wire_octets(void)
 {
     static const uint8_t WANT[] = {0x08, 0x01, 0x12, 0x0A, 0x0A, 0x04, 0x74, 0x65,
@@ -307,7 +308,7 @@ void test_payload_round_trip(void)
     TEST_ASSERT_EQUAL_UINT(2u, SparkplugV.metric.string_value_len);
     TEST_ASSERT_EQUAL_MEMORY("hi", SparkplugV.metric.string_value, 2);
 
-    // Two metrics were written, so the third walk finds none.
+    // Two metrics were written. Thus the third walk finds none.
     SparkplugV.source.buf = g_out;
     SparkplugV.source.len = len;
     SparkplugV.source.cursor = after1;
@@ -316,7 +317,7 @@ void test_payload_round_trip(void)
     TEST_ASSERT_NULL(SparkplugV.metric_bytes);
 }
 
-// The decoded name and string_value slice the source rather than copying it: sparkplug.h states
+// The decoded name and string_value slice the source and not copying it: sparkplug.h states
 // they point INTO the octets handed in.
 void test_decoded_strings_point_into_the_source(void)
 {
@@ -349,8 +350,8 @@ void test_parse_reports_absent_header_fields(void)
     TEST_ASSERT_EQUAL_UINT64(0u, SparkplugV.header.timestamp);
 }
 
-// A varint whose last octet still carries the continuation bit runs off the end of the buffer, so
-// the record cannot be read and the parse fails rather than reporting half a value.
+// A varint whose last octet still carries the continuation bit runs off the end of the buffer. Thus
+// the record cannot be read and the parse fails and not reporting half a value.
 void test_parse_rejects_a_truncated_varint(void)
 {
     static const uint8_t BAD[] = {0x08, 0x80}; // timestamp(1) VARINT, continuation set, nothing after
@@ -360,7 +361,7 @@ void test_parse_rejects_a_truncated_varint(void)
     TEST_ASSERT_FALSE(SparkplugV.ok);
 }
 
-// A LEN record whose length prefix runs past the buffer is refused, so a metrics(2) sub-message can
+// A LEN record whose length prefix runs past the buffer is refused. Thus a metrics(2) sub-message can
 // never be reported outside the octets the caller handed in.
 void test_next_metric_rejects_an_overlong_length(void)
 {
@@ -373,7 +374,7 @@ void test_next_metric_rejects_an_overlong_length(void)
     TEST_ASSERT_EQUAL_UINT(0u, SparkplugV.metric_len);
 }
 
-// A buffer too small for the encoded Payload reports nothing written, so a partial protobuf message
+// A buffer too small for the encoded Payload reports nothing written. Thus a partial protobuf message
 // never reaches a broker.
 void test_build_refuses_a_short_buffer(void)
 {

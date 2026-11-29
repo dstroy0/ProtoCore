@@ -1,10 +1,12 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 #include "shared/ip/ip.h"
-#include <stdio.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -14,14 +16,14 @@ static uint8_t g_capture[8192];
 
 static embed_bool begin_cb(HttpReq *req)
 {
-    return strcmp(req->method, "POST") == 0 && strcmp(req->path, "/update") == 0;
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (req->method), .other = ("POST"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (req->path), .other = ("/update"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0;
 }
 static void data_cb(HttpReq *req, const uint8_t *d, size_t n)
 {
     (void)req;
     if (g_total + n <= sizeof(g_capture))
     {
-        memcpy(g_capture + g_total, d, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_capture + g_total), .src = (d), .bytes = (n));
     }
     g_total += n;
     g_chunks++;
@@ -54,7 +56,7 @@ void test_large_body_streams_to_completion()
 
     const size_t N = 4096;
     char hdr[128];
-    snprintf(hdr, sizeof(hdr), "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: %u\r\n\r\n", (unsigned)N);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u), "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VU64((uint64_t)((unsigned)N))}, .nvals = 1u));
     feed(&r, hdr);
     for (size_t i = 0; i < N; i++)
     {
@@ -80,7 +82,7 @@ void test_partial_tail_chunk_is_flushed()
 
     const size_t N = 300;
     char hdr[128];
-    snprintf(hdr, sizeof(hdr), "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: %u\r\n\r\n", (unsigned)N);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u), "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VU64((uint64_t)((unsigned)N))}, .nvals = 1u));
     feed(&r, hdr);
     for (size_t i = 0; i < N; i++)
     {
@@ -101,7 +103,7 @@ void test_stream_begin_without_data_sink_tolerates_null()
 
     const size_t N = 300;
     char hdr[128];
-    snprintf(hdr, sizeof(hdr), "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: %u\r\n\r\n", (unsigned)N);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u), "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VU64((uint64_t)((unsigned)N))}, .nvals = 1u));
     feed(&r, hdr);
     for (size_t i = 0; i < N; i++)
     {
@@ -136,12 +138,12 @@ void test_nonmatching_path_not_streamed()
 void test_xff_bracketed_ipv6_overflow()
 {
     char req[128];
-    int off = snprintf(req, sizeof(req), "GET / HTTP/1.1\r\nX-Forwarded-For: [");
+    int off = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET / HTTP/1.1\r\nX-Forwarded-For: [") - 1u), "GET / HTTP/1.1\r\nX-Forwarded-For: ["}, MMGR_END}, .vals = NULL, .nvals = 0u));
     for (int i = 0; i < PROTOCORE_IP_STR_MAX; i++)
     {
         req[off++] = 'f';
     }
-    off += snprintf(req + off, sizeof(req) - (size_t)off, "\r\n\r\n");
+    off += ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req + off), .cap = (size_t)(sizeof(req) - (size_t)off), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = NULL, .nvals = 0u));
     req[off] = '\0';
 
     HttpReq r;

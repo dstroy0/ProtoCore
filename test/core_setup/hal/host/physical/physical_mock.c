@@ -5,34 +5,36 @@
  * @file physical_mock.c
  * @brief Layer 1 (Physical) - mock backend: the hot path with no silicon under it.
  *
- * PROTOCORE_PHYSICAL_HAS_BACKEND is 1 here, so a test build reaches the same code a target does instead of
+ * PROTOCORE_PHYSICAL_HAS_BACKEND is 1 here. Thus a test build reaches the same code a target does instead of
  * the no-op stubs in physical.c. That is the point: the stubs answer every readout with an empty
- * value, so a caller that mishandles a live link is indistinguishable from one that works. This
+ * value. Thus a caller that mishandles a live link is indistinguishable from one that works. This
  * backend holds a link state that can actually be up, and answers from it.
  *
- * Semantics are copied from the ESP backend rather than invented, so a behavior that passes here
+ * Semantics are copied from the ESP backend and not invented. Thus a behavior that passes here
  * means the same thing on silicon. Where ESP asks the driver, this asks its own context. The
  * decisions (which interface is egress, how an SSID is truncated, when a MAC readout fails) are the
  * same. The link comes up instantly because there is no radio to wait on.
  */
 
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 
 #if PROTOCORE_PHYSICAL_HAS_BACKEND && !PROTOCORE_VENDOR_ESP
 
 // memcpy / strnlen
 
-// IEEE 802.11-2020 9.4.2.2: an SSID element carries at most 32 octets, so this is the standard's
+// IEEE 802.11-2020 9.4.2.2: an SSID element carries at most 32 octets. Thus this is the standard's
 // number and not a tuning choice. The +1 is the terminator protocore_net_ssid() always writes.
 #define PROTOCORE_PHY_MOCK_SSID_MAX 32
 
 // Compose a dotted quad into the network-byte-order u32 the protocore_net_*_ip() contract returns. Every
 // target in the list is little-endian, where lwIP's ip4_addr_get_u32() puts the first octet in the
-// low byte, so this reproduces the layout a real netif hands back.
+// low byte. Thus this reproduces the layout a real netif hands back.
 #define PROTOCORE_PHY_MOCK_IP4(a, b, c, d)                                                                             \
     (((uint32_t)(d) << 24) | ((uint32_t)(c) << 16) | ((uint32_t)(b) << 8) | (uint32_t)(a))
 
-// RFC 5737 TEST-NET-1 and RFC 3849 2001:db8::/32 are reserved for documentation, so a mock address
+// RFC 5737 TEST-NET-1 and RFC 3849 2001:db8::/32 are reserved for documentation. Thus a mock address
 // that escapes into a log or a test expectation can never be mistaken for a real one.
 #define PROTOCORE_PHY_MOCK_STA_IP PROTOCORE_PHY_MOCK_IP4(192, 0, 2, 10)
 #define PROTOCORE_PHY_MOCK_AP_IP PROTOCORE_PHY_MOCK_IP4(192, 0, 2, 1)
@@ -89,15 +91,15 @@ static void mock_set_ssid(const char *ssid)
         s_mock.ssid_len = 0;
         return;
     }
-    size_t n = strnlen(ssid, PROTOCORE_PHY_MOCK_SSID_MAX);
-    memcpy(s_mock.ssid, ssid, n);
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ssid), .cap = (PROTOCORE_PHY_MOCK_SSID_MAX));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s_mock.ssid), .src = (ssid), .bytes = (n));
     s_mock.ssid[n] = '\0';
     s_mock.ssid_len = n;
 }
 
 embed_bool init_wifi_physical(const char *ssid, const char *password)
 {
-    (void)password; // nothing authenticates here, so the passphrase is accepted and dropped
+    (void)password; // nothing authenticates here. Thus the passphrase is accepted and dropped
     mock_set_ssid(ssid);
     s_mock.radio_up = EMBED_TRUE;
     s_mock.sta_up = EMBED_TRUE;
@@ -170,7 +172,7 @@ embed_bool net_global_ipv6(protocore_ip *out)
         return EMBED_FALSE;
     }
     out->family = PROTOCORE_IP_V6;
-    memcpy(out->bytes, s_mock.v6, sizeof(s_mock.v6));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out->bytes), .src = (s_mock.v6), .bytes = (sizeof(s_mock.v6)));
     return EMBED_TRUE;
 }
 
@@ -242,23 +244,23 @@ embed_bool protocore_net_mac(uint8_t out[6])
     {
         return EMBED_FALSE;
     }
-    memcpy(out, s_mock.sta_mac, sizeof(s_mock.sta_mac));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (s_mock.sta_mac), .bytes = (sizeof(s_mock.sta_mac)));
     return EMBED_TRUE;
 }
 
 embed_bool protocore_net_egress_mac(uint8_t out[6])
 {
-    // The address of whichever interface carries traffic, so it tracks protocore_net_egress_ip()'s choice.
+    // The address of whichever interface carries traffic. Thus it tracks protocore_net_egress_ip()'s choice.
     if (out == NULL || protocore_net_egress_ip() == 0)
     {
         return EMBED_FALSE;
     }
     if (s_mock.eth_up)
     {
-        memcpy(out, s_mock.eth_mac, sizeof(s_mock.eth_mac));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (s_mock.eth_mac), .bytes = (sizeof(s_mock.eth_mac)));
         return EMBED_TRUE;
     }
-    memcpy(out, s_mock.sta_mac, sizeof(s_mock.sta_mac));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (s_mock.sta_mac), .bytes = (sizeof(s_mock.sta_mac)));
     return EMBED_TRUE;
 }
 
@@ -278,7 +280,7 @@ size_t protocore_net_ssid(char *out, size_t cap)
     {
         n = cap - 1;
     }
-    memcpy(out, s_mock.ssid, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (s_mock.ssid), .bytes = (n));
     out[n] = '\0';
     return n;
 }

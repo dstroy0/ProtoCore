@@ -25,16 +25,15 @@ and the 207 Multi-Status XML builder.
  * the matching token in its If header (423 Locked). PROPPATCH is answered 207 with every requested property refused 403
  * (read-only live properties, no dead-property store). The filesystem-backed
  * handler streams a PUT body straight to the file (PC's stream-body
- * hook), so uploads are not bounded by BODY_BUF_SIZE.
+ * hook). Thus uploads are not bounded by BODY_BUF_SIZE.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
 // PROTOCORE_WEBDAV_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Depth: infinity sentinel (a lone constant). */
 #define PROTOCORE_DAV_DEPTH_INFINITY 0x7fffffff
@@ -71,7 +70,7 @@ typedef struct
     DavLock locks[PROTOCORE_DAV_LOCK_MAX];
 } DavLockTable;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     WebDavMethod (*method)(const uint8_t *, const char *);
@@ -98,14 +97,14 @@ PROTOCORE_NS_LAYOUT(WebdavNs, method, depth, xml_escape, dest_path, ms_begin, ms
 
 /**
  * @brief Classify an HTTP method token (e.g. "PROPFIND") into a WebDavMethod.
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param m M
  * @return The WebDavMethod.
  */
 WebDavMethod protocore_webdav_method(const uint8_t *work, const char *m);
 /**
  * @brief Parse a Depth header value ("0", "1", or "infinity").
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param depth_hdr Depth hdr
  * @param dflt Dflt
  * @return 0, 1, or PROTOCORE_DAV_DEPTH_INFINITY; @p dflt when @p depth_hdr is null/empty.
@@ -113,7 +112,7 @@ WebDavMethod protocore_webdav_method(const uint8_t *work, const char *m);
 int protocore_webdav_depth(const uint8_t *work, const char *depth_hdr, int dflt);
 /**
  * @brief XML-escape src into dst (`&`, `<`, `>`, `"`, `'`).
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param dst Dst
  * @param cap Cap
  * @param src Src
@@ -122,7 +121,7 @@ int protocore_webdav_depth(const uint8_t *work, const char *depth_hdr, int dflt)
 size_t protocore_webdav_xml_escape(const uint8_t *work, char *dst, size_t cap, const char *src);
 /**
  * @brief Extract and percent-decode the path of a Destination header.
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param destination Destination
  * @param out Out
  * @param cap Cap
@@ -131,7 +130,7 @@ size_t protocore_webdav_xml_escape(const uint8_t *work, char *dst, size_t cap, c
 embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destination, char *out, size_t cap);
 /**
  * @brief Write the XML prolog and the open `<multistatus>` element.
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param len Len
@@ -140,7 +139,7 @@ embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destinati
 size_t protocore_webdav_ms_begin(const uint8_t *work, char *buf, size_t cap, size_t len);
 /**
  * @brief Append one `<response>` describing a resource.
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param len Len
@@ -156,7 +155,7 @@ size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, siz
                                  const char *content_type);
 /**
  * @brief Close the `<multistatus>` element.
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param len Len
@@ -165,7 +164,7 @@ size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, siz
 size_t protocore_webdav_ms_end(const uint8_t *work, char *buf, size_t cap, size_t len);
 /**
  * @brief Build a complete 207 Multi-Status body answering a PROPPATCH. The .
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf destination buffer (whole document, NUL-terminated)
  * @param cap buffer capacity
  * @param href the resource path (XML-escaped here)
@@ -177,13 +176,13 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
                                      size_t body_len);
 /**
  * @brief Reset a lock table (no locks held).
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  */
 void protocore_webdav_lock_init(const uint8_t *work, DavLockTable *t);
 /**
  * @brief Acquire a lock on path with the caller-supplied token (RFC 4918 .
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  * @param path Path
  * @param token Token
@@ -196,7 +195,7 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
                                              embed_bool exclusive, embed_bool depth_infinity, uint32_t expiry_s);
 /**
  * @brief Expire and drop every lock whose timeout passed (RFC 4918 .
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  * @param now_s the caller's current monotonic second
  * @return The size_t.
@@ -204,7 +203,7 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
 size_t protocore_webdav_lock_sweep(const uint8_t *work, DavLockTable *t, uint32_t now_s);
 /**
  * @brief Refresh a held lock's timeout to new_expiry_s, keyed by token (a .
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  * @param token Token
  * @param new_expiry_s New expiry s
@@ -214,7 +213,7 @@ const DavLock *protocore_webdav_lock_refresh(const uint8_t *work, DavLockTable *
                                              uint32_t new_expiry_s);
 /**
  * @brief Find a lock covering path: one on path itself, or a Depth-infinity .
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  * @param path Path
  * @return The const DavLock *.
@@ -222,7 +221,7 @@ const DavLock *protocore_webdav_lock_refresh(const uint8_t *work, DavLockTable *
 const DavLock *protocore_webdav_lock_find(const uint8_t *work, const DavLockTable *t, const char *path);
 /**
  * @brief Release the lock whose token equals token (UNLOCK). true if one was .
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  * @param token Token
  * @return EMBED_TRUE on success.
@@ -230,7 +229,7 @@ const DavLock *protocore_webdav_lock_find(const uint8_t *work, const DavLockTabl
 embed_bool protocore_webdav_lock_release(const uint8_t *work, DavLockTable *t, const char *token);
 /**
  * @brief May a write to path proceed given the token the request presented .
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  * @param path Path
  * @param presented_token Presented token
@@ -240,7 +239,7 @@ embed_bool protocore_webdav_lock_can_write(const uint8_t *work, const DavLockTab
                                            const char *presented_token);
 /**
  * @brief Extract the first lock token from an If header value (RFC 4918 .
- * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param if_header If header
  * @param out Out
  * @param cap Cap

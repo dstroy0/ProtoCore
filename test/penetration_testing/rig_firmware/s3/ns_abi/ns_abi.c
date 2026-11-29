@@ -6,7 +6,7 @@
 // the same three through Network.auth.login / Network.tls.handshake / Server.signaling.peek, each
 // group's opaque context a member of its own namespace struct.
 //
-// Freestanding link against the xtensa target toolchain, so what is measured is the C ABI and the
+// Freestanding link against the xtensa target toolchain. Thus what is measured is the C ABI and the
 // linker: no framework, no C++ mangling. The numbers that decide it are .text size and how many of
 // the twenty-four leaves survive --gc-sections, since a const initializer naming all of them is a
 // reference to all of them.
@@ -57,7 +57,7 @@ LEAF(23)
 #if PROTOCORE_NS_FORM
 
 // The owned context each concern already has (SRCBANNED #12), reached as a member of its namespace
-// struct rather than as a file-scope name.
+// struct and not as a file-scope name.
 typedef struct
 {
     uint32_t tries;

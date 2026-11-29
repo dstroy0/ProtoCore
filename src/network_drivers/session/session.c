@@ -5,32 +5,27 @@
  * @file session.c
  * @brief Layer 5 (Session) - event queue processor: opens, closes and controls connections.
  *
- * server_tick() is the only function here.  Its bounded loop drains every
- * active listener's platform queue in one call so that the application layer
- * always sees the most up-to-date state before checking http_pool[].
+ * server_tick() is the only function here. Its bounded loop drains the platform queue of every
+ * active listener in one call. Thus the application layer always sees the newest state before it
+ * checks http_pool[].
  *
- * Events are routed to the correct protocol handler via the slot's proto field.
- * A slot must carry an explicit protocol (assigned from its listener on
- * accept); PROTO_NONE and any unregistered protocol resolve to no handler
- * and the event is dropped.
+ * The proto field of the connection sends each event to the correct protocol handler. A connection must carry an
+ * explicit protocol, which its listener assigns on accept. PROTO_NONE and each unregistered protocol resolve to no
+ * handler, and the event drops.
  */
 
 #include "network_drivers/session/session.h"
-#include "network_drivers/presentation/presentation.h" // http_req_start_ms: the request deadline a first byte arms
-#if PROTOCORE_ENABLE_SSH_SCP || PROTOCORE_ENABLE_SSH_SFTP
-#include "network_drivers/presentation/ssh/network/network.h" // SshNetwork.owns: which SSH slot this stream carries
-#endif
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the slot an event names
-#include "network_drivers/transport/tcp/server/server.h"     // TcpListener: the queues this tick drains
-#include "network_drivers/transport/udp/server/server.h"     // UdpListener: the datagram rings this tick drains
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the connection of an event.
+#include "network_drivers/transport/tcp/server/server.h"     // TcpListener: the queues that this tick drains.
+#include "network_drivers/transport/udp/server/server.h"     // UdpListener: the datagram rings that this tick drains.
 #include "server/clock/clock.h"                              // Clock.ms: the pass stamp an arm takes
 #include "server/core/proto_handler/proto_handler.h"
 #include "server/core/worker/worker.h"
 #include "server/storage/filesystem/filesystem.h" // Fs: the source a released transfer still holds open
 
-// This layer is protocol-agnostic: it owns the dispatch mechanism only (register / look up /
-// route / drain) and names no protocol. Each protocol's handler lives in its own module and is
-// installed through protocore_register_builtins() (protocore_builtins.c, the policy list).
+// This layer is protocol-agnostic. It owns only the dispatch mechanism (register / look up / route / drain), and names
+// no protocol. The handler of each protocol lives in its own module. protocore_register_builtins() installs it
+// (protocore_builtins.c, the policy list).
 
 // ---------------------------------------------------------------------------
 // Protocol-handler dispatch table (see proto_handler.h)
@@ -69,7 +64,7 @@ struct SessionStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SESSION_OFF_CTX 0u
 static_assert(SESSION_OFF_CTX + sizeof(struct SessionStorage) <= PROTOCORE_SESSION_BORROW,
@@ -92,12 +87,17 @@ typedef struct
 } SessionOwnCtx;
 static SessionOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(session_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SESSION_BORROW));
+LocusCarcerum(session_span_site, MMGR_MINIMUM_SECURITY(session_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_session_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_SESSION_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&session_span_site.session_span_cells, PROTOCORE_SESSION_BORROW);
     }
     return s_own.span;
 }
@@ -118,10 +118,10 @@ void protocore_protocols_add(uint8_t *work)
 
 void protocore_protocols_get(uint8_t *work)
 {
-    // The protocol asked for, read before the bootstrap below can touch it. Registering the
-    // built-ins runs back through THIS namespace - protocore_builtins.c sets Protocols.proto once
-    // per entry - so a lookup that read Protocols.proto afterwards would answer for whichever
-    // protocol happened to register last instead of the one the caller named.
+    // The requested protocol, read before the bootstrap below can touch it. The registration of the built-ins runs back
+    // through THIS namespace, because protocore_builtins.c sets Protocols.proto once for each entry. A lookup that
+    // reads Protocols.proto after that answers for the last registered protocol. It does not answer for the protocol
+    // that the caller named.
     const ProtoConn want = ProtocolsV.proto;
 
     // Install the built-ins on first lookup so dispatch works before begin() (the native test
@@ -133,16 +133,15 @@ void protocore_protocols_get(uint8_t *work)
         protocore_register_builtins();
         ProtocolsV.proto = want; // the handle names what the caller asked for, not the last built-in
     }
-    // No implicit fallback: a slot must carry an explicit, registered protocol.
-    // PROTO_NONE and any unregistered protocol resolve to NULL (event dropped).
+    // No implicit fallback: a connection must carry an explicit, registered protocol. PROTO_NONE and each unregistered
+    // protocol resolve to NULL (the event drops).
     ProtocolsV.handler =
         ((unsigned)want < PROTO_MAX_HANDLERS) ? SESSION_CTX(work)->proto_handlers[(unsigned)want] : NULL;
 }
 
-// The connection is over, so everything it carried between its requests is released here. This
-// layer opens and closes the connection, so it is the one that decides a slot's state is finished -
-// an application that polled the transport to work that out for itself would be deciding the
-// connection's life from above it.
+// The connection is over. Thus this call releases all data that it carried between its requests. This layer opens and
+// closes the connection. Thus this layer decides that the state of a connection is complete. An application that polls
+// the transport to find that out decides the life of the connection from above it.
 static void conn_release(uint8_t slot)
 {
     http_req_start_ms[slot] = 0;
@@ -154,48 +153,15 @@ static void conn_release(uint8_t slot)
         file_send[slot].active = EMBED_FALSE;
     }
 #endif
-#if PROTOCORE_ENABLE_SSH_SCP || PROTOCORE_ENABLE_SSH_SFTP
-    // An SSH slot is its own index, bound to a stream slot rather than equal to it, so the SSH
-    // slot this connection carries is the one that answers owns() for it. MAX_SSH_CONNS is the
-    // whole pool, so the walk is bounded by the pool and not by the arrival rate.
-    for (uint8_t i = 0; i < MAX_SSH_CONNS; i++)
-    {
-        SshNetworkV.ssh_slot = i;
-        SshNetworkV.conn_slot = slot;
-        SshNetwork.owns(protocore_ssh_network_span());
-        if (!SshNetworkV.ok)
-        {
-            continue;
-        }
-#if PROTOCORE_ENABLE_SSH_SCP
-        if (scp_conns[i].active)
-        {
-            Fs.io.handle = scp_conns[i].fh; // the destination outlived the transfer writing it
-            Fs.close(protocore_filesystem_span());
-            scp_conns[i].fh = -1;
-            scp_conns[i].active = EMBED_FALSE;
-        }
-#endif
-#if PROTOCORE_ENABLE_SSH_SFTP
-        while (sftp_sess[i].open_mask != 0)
-        {
-            const int h = __builtin_ctz(sftp_sess[i].open_mask);
-            Fs.io.handle = sftp_sess[i].handles[h].fh;
-            Fs.close(protocore_filesystem_span());
-            sftp_sess[i].open_mask &= ~(1u << h);
-        }
-        sftp_sess[i].active = EMBED_FALSE;
-#endif
-    }
-#endif
+    // The SCP and SFTP transfers are on an SSH index, and not on this connection. The SSH close closes their files.
 }
 
-// Dispatch one drained event to its slot's protocol handler. Shared by the
-// single-queue (N=1) and per-worker-queue (N>1) drain paths below.
+// Dispatch one drained event to the protocol handler of its connection. The single-queue (N=1) and per-worker-queue
+// (N>1) drain paths below share it.
 static inline void dispatch_event(const TcpEvt *evt)
 {
-    // HttpRoute to the slot's protocol handler. PROTO_NONE and any unregistered
-    // protocol have no handler, so the event is dropped.
+    // Send to the protocol handler of the connection. PROTO_NONE and each unregistered protocol have no handler. Thus
+    // the event drops.
     ConnPoolV.slot = evt->slot_id;
     ConnPool.proto_of(protocore_conn_pool_span());
     ProtocolsV.proto = ConnPoolV.proto;
@@ -215,8 +181,8 @@ static inline void dispatch_event(const TcpEvt *evt)
         }
         break;
     case EVT_DATA:
-        // First byte of a request arms the completion deadline; a request already under way keeps
-        // the arm it has. Zero means unarmed, so a stamp of zero is carried as one.
+        // The first byte of a request arms the completion deadline. A request that is already in progress keeps its
+        // arm. Zero means unarmed. Thus a stamp of zero goes in as one.
         if (http_req_start_ms[evt->slot_id] == 0)
         {
             http_req_start_ms[evt->slot_id] = Clock.ms ? Clock.ms : 1;
@@ -234,9 +200,9 @@ static inline void dispatch_event(const TcpEvt *evt)
         conn_release(evt->slot_id);
         break;
     case EVT_ERROR:
-        // RFC 9293 sec 3.6 MUST-12: the application is told whether the connection closed normally
-        // or was aborted, so an abort routes to its own handler. A protocol that has not installed
-        // one falls back to on_close and keeps the pre-existing behaviour.
+        // RFC 9293 sec 3.6 MUST-12: the application must know if the connection closed normally, or if it aborted. Thus
+        // an abort goes to its own handler. A protocol with no abort handler uses on_close, with the same behavior as
+        // before.
         if (h->on_abort)
         {
             h->on_abort(evt->slot_id);
@@ -254,18 +220,17 @@ void protocore_session_tick(const uint8_t *work)
 {
     (void)work;
     /*
-     * Check timeouts BEFORE draining events.  This ensures that a slot
-     * freed by a timeout is already in the CONN_FREE state if a coincident
-     * EVT_DISCONNECT or EVT_ERROR is dequeued in the same tick - the
-     * http_reset() call for that event is then a clean no-op. Each worker
-     * sweeps only the slots it owns.
+     * Check timeouts BEFORE the drain of events. Thus a connection that a timeout freed is already
+     * in the CONN_FREE state when the same tick dequeues an EVT_DISCONNECT or EVT_ERROR for it. The
+     * http_reset() call for that event then does nothing. Each worker sweeps only the connections
+     * that it owns.
      */
     ConnPoolV.life.worker_id = SessionV.worker_id;
     ConnPoolV.life.conn_timeout_ms = SessionV.conn_timeout_ms;
     ConnPool.check_timeouts(protocore_conn_pool_span());
 
 #if PROTOCORE_ENABLE_UDP
-    // One set of datagram rings serves the whole server rather than one per worker, so worker 0
+    // One set of datagram rings serves the whole server and not one per worker. Thus worker 0
     // drains them: the receive side runs each bound port's handler, the send side moves queued
     // frames to the wire.
     if (SessionV.worker_id == 0)
@@ -275,7 +240,7 @@ void protocore_session_tick(const uint8_t *work)
 #endif
 
 #if PROTOCORE_WORKER_COUNT > 1
-    // Drain only this worker's queue: it is the sole consumer of its slots.
+    // Drain only the queue of this worker, because it is the sole consumer of its connections.
     TcpListenerV.q.worker_id = SessionV.worker_id;
     TcpListener.worker_queue(protocore_tcp_listener_span());
     if (!TcpListenerV.queue)
@@ -288,7 +253,7 @@ void protocore_session_tick(const uint8_t *work)
         dispatch_event(&evt);
     }
 #else
-    // Single worker owns all slots; drain every listener queue.
+    // A single worker owns all connections; drain every listener queue.
     for (uint8_t li = 0; li < MAX_LISTENERS; li++)
     {
         TcpListenerV.idx = li;
@@ -307,11 +272,11 @@ void protocore_session_tick(const uint8_t *work)
 #endif
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 ProtocolsVars ProtocolsV;
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SessionVars SessionV = {
     .workers = &Workers,

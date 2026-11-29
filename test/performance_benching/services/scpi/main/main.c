@@ -6,8 +6,11 @@
 // matching) - all pure string logic (no instrument link), the hot path a SCPI-over-LAN endpoint
 // runs per command.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/scpi -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "services/instrumentation/scpi/scpi.h"
 

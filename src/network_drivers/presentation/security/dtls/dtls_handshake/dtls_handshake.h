@@ -14,9 +14,9 @@ EMBED_BEGIN_DECLS
  *
  * The datagram-reliability layer that sits between the DTLS record layer (protocore_dtls_record) and the
  * reused TLS 1.3 message builders (protocore_tls13_msg). TLS 1.3 assumes an in-order reliable byte stream;
- * DTLS carries the same handshake messages over lossy, reorderable datagrams, so each message gains
+ * DTLS carries the same handshake messages over lossy, reorderable datagrams. Thus each message gains
  * a 12-byte DTLS handshake header (RFC 9147 §5.2) that lets a fragment be placed independently of
- * the record that carried it, and lost flights are recovered with acknowledgements (§7) rather than
+ * the record that carried it, and lost flights are recovered with acknowledgements (§7) and not
  * TCP retransmission.
  *
  * This file is pure framing - no crypto state, no sockets. It provides:
@@ -32,17 +32,16 @@ EMBED_BEGIN_DECLS
  * The handshake state machine that drives these (flights, epochs, PTO) is protocore_dtls_conn. The TLS 1.3
  * message bodies and key schedule are reused verbatim from the HTTP/3 stack (protocore_tls13_msg, protocore_tls13_kdf).
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_DTLS_HANDSHAKE_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief DTLS handshake header length: msg_type(1) + length(3) + message_seq(2) + fragment_offset(3)
  *         + fragment_length(3) = 12 bytes (RFC 9147 §5.2). */
@@ -100,7 +99,7 @@ typedef struct
     uint64_t seq;
 } DtlsRecordNumber;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*header_parse)(const uint8_t *, const uint8_t *, size_t, DtlsHsHeader *);
@@ -120,7 +119,7 @@ PROTOCORE_NS_LAYOUT(DtlsHandshakeNs, header_parse, frag_build, reasm_init, reasm
 
 /**
  * @brief The 12-byte DTLS handshake header; bytes consumed, or 0 if truncated.
- * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param p P
  * @param len Len
  * @param out Out
@@ -129,7 +128,7 @@ PROTOCORE_NS_LAYOUT(DtlsHandshakeNs, header_parse, frag_build, reasm_init, reasm
 size_t protocore_dtls_handshake_header_parse(const uint8_t *work, const uint8_t *p, size_t len, DtlsHsHeader *out);
 /**
  * @brief One handshake fragment, header and body; bytes written, or 0 on .
- * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg_type Msg type
  * @param msg_seq Msg seq
  * @param full_len Full len
@@ -145,7 +144,7 @@ size_t protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_type
                                            size_t out_cap);
 /**
  * @brief Bind a reassembler to a caller buffer for one message sequence .
- * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param r R
  * @param msg_seq Msg seq
  * @param buf Buf
@@ -155,7 +154,7 @@ void protocore_dtls_handshake_reasm_init(const uint8_t *work, DtlsHsReasm *r, ui
                                          size_t buf_cap);
 /**
  * @brief Add one fragment to the reassembly in progress.
- * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param r R
  * @param frag Frag
  * @return 1 when the message is whole, 0 when it is not yet whole, and -1 when it refuses the fragment.
@@ -163,7 +162,7 @@ void protocore_dtls_handshake_reasm_init(const uint8_t *work, DtlsHsReasm *r, ui
 int protocore_dtls_handshake_reasm_add(const uint8_t *work, DtlsHsReasm *r, const DtlsHsHeader *frag);
 /**
  * @brief An ACK body (RFC 9147 sec 7) over count record numbers.
- * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param nums Nums
  * @param count Count
  * @param out Out
@@ -174,7 +173,7 @@ size_t protocore_dtls_handshake_ack_build(const uint8_t *work, const DtlsRecordN
                                           size_t out_cap);
 /**
  * @brief The same body back into at most out_cap record numbers.
- * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param body Body
  * @param len Len
  * @param out Out
@@ -186,7 +185,7 @@ embed_bool protocore_dtls_handshake_ack_parse(const uint8_t *work, const uint8_t
                                               DtlsRecordNumber *out, size_t out_cap, size_t *out_count);
 /**
  * @brief A stateless HelloRetryRequest cookie bound to the client address.
- * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mac_work Mac work
  * @param protocore_hmac_key 32 bytes
  * @param timestamp Timestamp
@@ -203,7 +202,7 @@ size_t protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_wo
                                             const uint8_t *client_addr, size_t addr_len, uint8_t *out, size_t out_cap);
 /**
  * @brief The same cookie back, checking the address binding and the age .
- * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mac_work Mac work
  * @param protocore_hmac_key 32 bytes
  * @param now Now

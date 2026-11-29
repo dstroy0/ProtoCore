@@ -19,7 +19,7 @@
  * SECURITY: this forwards to whatever origin you publish, with no authentication of the inbound
  * side. Only publish trusted internal targets, and keep FRONT_PORT off untrusted networks.
  *
- * NOTE (PlatformIO): the relay is compiled into the *library*, so the flag must reach the whole
+ * NOTE (PlatformIO): the relay is compiled into the *library*. Thus the flag must reach the whole
  * build: `build_flags = -DPROTOCORE_ENABLE_RELAY=1`. In the Arduino IDE it is set for you in build_opt.h.
  */
 

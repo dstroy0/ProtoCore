@@ -41,7 +41,7 @@ EMBED_BEGIN_DECLS
 // Longest rendering of one JSON Number, the NUL included.
 #define SENML_JSON_NUMBER_MAX 32
 
-// True when d is an integer inside the int64 range, so it converts to one losslessly.
+// True when d is an integer inside the int64 range. Thus it converts to one losslessly.
 static embed_bool is_integral(double d)
 {
     return d >= -9.2e18 && d <= 9.2e18 && d == (double)(int64_t)d;
@@ -169,7 +169,7 @@ void protocore_senml_json_build(const uint8_t *work)
             JsonV.kv_str_args.v = r->unit;
             Json.kv_str(work);
         }
-        // Every SenmlValueKind enumerator has a case below, so the default edge the compiler emits
+        // Every SenmlValueKind enumerator has a case below. Thus the default edge the compiler emits
         // for the uint8_t-backed enum is unreachable for any value the API admits.
         switch (r->value_kind)
         {
@@ -258,7 +258,7 @@ void protocore_senml_binary_build(const uint8_t *work)
             c->put_str(&w, r->unit);
         }
         // Exhaustive over SenmlValueKind, as in the JSON build above, and record_fields() counts
-        // the same four kinds, so the declared map length always matches what is emitted.
+        // the same four kinds. Thus the declared map length always matches what is emitted.
         switch (r->value_kind)
         {
         case SENML_VALUE_NUMBER:
@@ -352,7 +352,7 @@ void protocore_senml_resolve(const uint8_t *work)
     SenmlV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SenmlVars SenmlV;
 

@@ -4,11 +4,11 @@
 
 ## What this example teaches
 
-The ESP32's flash is carved into partitions (factory app, OTA slots, NVS,
-LittleFS, ...). `protocore_partition_monitor_begin()` serves that table as JSON at
-`/partitions`: each entry's label, kind, type/subtype, flash offset, and size, plus
-which app slot is currently running. It is a one-call diagnostics endpoint that
-pairs well with OTA dashboards, and it needs no special hardware.
+The flash of the ESP32 has a partition table (factory app, OTA, NVS, LittleFS, ...).
+`protocore_partition_monitor_begin()` serves that table as JSON at `/partitions`. It gives the label, the
+kind, the type and `subtype`, the flash offset and the size of each entry. It also gives the app slot that
+runs now. It is a diagnostics endpoint with one call, it is useful with an OTA dashboard, and it needs no
+special hardware.
 
 **One call mounts the endpoint:**
 
@@ -16,8 +16,8 @@ pairs well with OTA dashboards, and it needs no special hardware.
 protocore_partition_monitor_begin(server, "/partitions");
 ```
 
-The handler reads the partition table from the ESP-IDF API and serializes it
-directly into the response (no heap).
+The handler reads the partition table from the ESP-IDF API, and writes it directly into the response (no
+heap).
 
 ## Build and run
 
@@ -33,12 +33,28 @@ curl http://<ip>/partitions   # JSON: labels, offsets, sizes, running slot
 
 ## Annotated source
 
-The complete sketch ([PartitionMonitor.ino](PartitionMonitor.ino)),
-reproduced verbatim with added explanatory comments:
+The complete sketch ([`PartitionMonitor.ino`](PartitionMonitor.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file PartitionMonitor.ino
+ * @brief Flash partition-map monitor endpoint (PROTOCORE_ENABLE_PARTITION_MONITOR).
+ *
+ * Serves the device's flash partition table as JSON at /partitions: each entry's
+ * label, kind (factory / ota / nvs / littlefs / ...), type/subtype, flash offset,
+ * size, and which app slot is currently running. Handy for diagnostics and OTA
+ * dashboards - no special hardware needed.
+ *
+ * NOTE: enable it for the whole build (a .ino #define does not reach the
+ * separately compiled library). In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_PARTITION_MONITOR=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ *
+ * Flash, then GET http://<ip>/partitions.
+ */
 
 #define PROTOCORE_ENABLE_PARTITION_MONITOR 1
 
@@ -46,10 +62,11 @@ reproduced verbatim with added explanatory comments:
 #include "network_drivers/physical/physical/physical.h"
 #include "server/storage/partition_monitor/partition_monitor.h"
 
+static uint8_t partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
+
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 void setup()
 {
@@ -64,16 +81,16 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    // Serve the flash partition table as JSON at /partitions.
-    protocore_partition_monitor_begin(server, "/partitions");
-    server.begin(80);
+    PartitionMonitorV.begin_args.path = "/partitions";
+    PartitionMonitor.begin(partition_monitor_work);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

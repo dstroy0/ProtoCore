@@ -13,13 +13,13 @@
 // the padding rule at once.
 //
 // SHA-384 shares every round and constant with SHA-512 and differs only in the seed and in cutting
-// the digest to six state words (RFC 6234 sec 6.3 and 6.4), so test_not_a_truncated_sha512 is the
+// the digest to six state words (RFC 6234 sec 6.3 and 6.4). Thus test_not_a_truncated_sha512 is the
 // case that catches a wrong seed: a digest that is the first 48 octets of SHA-512 would pass every
 // self-consistency check here and fail on the wire.
 
 #include "crypto/hash/sha384/sha384.h"
 #include "crypto/hash/sha512/sha512.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -47,7 +47,7 @@ static void tohex(const uint8_t *d, size_t n, char *out)
 }
 
 // The namespace, called the way the vectors below read: operands in, one call, digest out. A running
-// digest is its borrow, so a streaming case feeds g_ctx_work and never carries a handle of its own.
+// digest is its borrow. Thus a streaming case feeds g_ctx_work and never carries a handle of its own.
 static void sha_update(const void *data, size_t len)
 {
     Sha384.update(g_ctx_work, (const uint8_t *)data, len);
@@ -102,7 +102,7 @@ void test_rfc6234_published_vectors(void)
                              "1a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7",
                              got);
 
-    // Row 2: 112 octets, so the mark sits inside the 16-octet length field and padding takes a
+    // Row 2: 112 octets. Thus the mark sits inside the 16-octet length field and padding takes a
     // second block.
     one_shot_hex(TEST2_2, sizeof(TEST2_2) - 1, got);
     TEST_ASSERT_EQUAL_STRING("09330c33f71147e83d192fc782cd1b4753111b173b3b05d2"
@@ -128,7 +128,7 @@ void test_rfc6234_published_vectors(void)
                              got);
 }
 
-// Row 4: TEST4 ten times is 640 octets, an exact multiple of the 128-octet block, so the padding
+// Row 4: TEST4 ten times is 640 octets, an exact multiple of the 128-octet block. Thus the padding
 // forms a whole extra block on its own. Fed as ten updates, which also exercises the chunking.
 void test_rfc6234_exact_block_multiple(void)
 {
@@ -166,7 +166,7 @@ void test_rfc6234_one_million_a(void)
 }
 
 // The seed is the whole difference from SHA-512. A digest cut from SHA-512 would satisfy every other
-// case in this suite, so the published value is checked against the other digest directly.
+// case in this suite. Thus the published value is checked against the other digest directly.
 void test_not_a_truncated_sha512(void)
 {
     uint8_t d384[PROTOCORE_SHA384_DIGEST_LEN];
@@ -176,7 +176,7 @@ void test_not_a_truncated_sha512(void)
 
     Sha512.hash(g_512_work, (const uint8_t *)TEST1, sizeof(TEST1) - 1, d512);
 
-    TEST_ASSERT_TRUE(memcmp(d384, d512, PROTOCORE_SHA384_DIGEST_LEN) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d384), .other = (d512), .bytes = (PROTOCORE_SHA384_DIGEST_LEN))) != 0);
 }
 
 // Where a message is split across updates cannot change the digest.
@@ -198,7 +198,7 @@ void test_chunk_split_invariance(void)
     }
 }
 
-// The header's contract: final() compresses the padded blocks into a copy, so the running digest is
+// The header's contract: final() compresses the padded blocks into a copy. Thus the running digest is
 // untouched and keeps taking data.
 void test_final_leaves_the_context_running(void)
 {
@@ -214,7 +214,7 @@ void test_final_leaves_the_context_running(void)
     Sha384.hash(g_work, (const uint8_t *)"abcdef", 6u, direct);
 
     TEST_ASSERT_EQUAL_MEMORY(direct, second, sizeof(direct));
-    TEST_ASSERT_TRUE(memcmp(first, second, sizeof(first)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (first), .other = (second), .bytes = (sizeof(first)))) != 0);
 }
 
 // The one-shot and the streaming entries are the same digest.
@@ -242,8 +242,8 @@ void test_distinct_messages_distinct_digests(void)
 
     Sha384.hash(g_work, (const uint8_t *)"abd", 3u, b);
 
-    TEST_ASSERT_TRUE(memcmp(a, b, sizeof(a)) != 0);
-    TEST_ASSERT_TRUE(memcmp(e, a, sizeof(a)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (sizeof(a)))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (e), .other = (a), .bytes = (sizeof(a)))) != 0);
 }
 
 // The widths the header states, and the padding rule they build: a message of exactly one block and
@@ -256,5 +256,5 @@ void test_block_length_constants(void)
     uint8_t full[PROTOCORE_SHA384_DIGEST_LEN], short_[PROTOCORE_SHA384_DIGEST_LEN];
     Sha384.hash(g_work, (const uint8_t *)TEST10_384, 128u, full);
     Sha384.hash(g_work, (const uint8_t *)TEST10_384, 127u, short_);
-    TEST_ASSERT_TRUE(memcmp(full, short_, sizeof(full)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (full), .other = (short_), .bytes = (sizeof(full)))) != 0);
 }

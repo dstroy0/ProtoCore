@@ -12,7 +12,7 @@
  *
  * Edit the six lines marked "CHANGE ME" below, flash, and open Serial @ 115200.
  *
- * NOTE (PlatformIO): SMTP is compiled into the *library*, so the flag must reach the
+ * NOTE (PlatformIO): SMTP is compiled into the *library*. Thus the flag must reach the
  * whole build: `build_flags = -DPROTOCORE_ENABLE_SMTP=1`. In the Arduino IDE it is already
  * set for you in build_opt.h beside this sketch.
  */
@@ -41,7 +41,7 @@ void send_alert(const char *subject, const char *body)
     // SMTP_PLAIN (25) for a LAN relay that trusts your network; SMTP_STARTTLS (587) upgrades an
     // ordinary connection in band and is what mail providers expect for submission; SMTP_TLS (465)
     // is encrypted from the first byte. With STARTTLS the client refuses to continue if the server
-    // does not advertise it, so a stripped capability cannot downgrade you into sending in the clear.
+    // does not advertise it. Thus a stripped capability cannot downgrade you into sending in the clear.
     SmtpV.session.security = SMTP_PLAIN;
     SmtpV.session.client_name = "esp32";
     SmtpV.auth.user = nullptr; // no login needed for a LAN relay that trusts your network

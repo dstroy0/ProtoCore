@@ -1,38 +1,39 @@
 # UbloxGnss - read a GPS as text (NMEA) and binary (UBX) on one wire
 
-This example reads a **u-blox GNSS module** (the popular **GT-U7**, or a NEO-6/7/8/M8) and prints
-your position, satellite count, and the receiver's firmware version to the Serial Monitor. It shows
-the two languages a u-blox receiver speaks on the same UART - human-readable **NMEA** sentences and
-compact **UBX** binary frames - and how the library reads both and _talks back_ in UBX.
+This example reads a **u-blox GNSS module** (the popular **GT-U7**, or a NEO-6/7/8/M8). It writes your
+position, the satellite count and the firmware version of the receiver to the Serial Monitor.
+
+It shows the two languages of a u-blox receiver on the same UART: **NMEA** sentences that a person can
+read, and compact **UBX** binary frames. It also shows how the library reads both, and _answers_ in UBX.
 
 ## Two languages on one wire
 
 Every u-blox GPS streams two things at once over its serial pin:
 
-- **NMEA 0183** - ASCII lines like `$GPGGA,123519,4807.038,N,...` that any GPS emits. Easy to read,
-  a bit wasteful.
-- **UBX** - u-blox's own **binary** format: `B5 62 <class> <id> <length> <payload> <checksum>`.
-  Compact, and the only way to **configure** the receiver or get the all-in-one **NAV-PVT** fix
-  (position + velocity + time in a single frame).
+- **NMEA 0183** - ASCII lines like `$GPGGA,123519,4807.038,N,...` that each GPS sends. Easy to read,
+  but not compact.
+- **UBX** - the own **binary** format of u-blox: `B5 62 <class> <id> <length> <payload> <checksum>`.
+  It is compact. It is the only way to **configure** the receiver, or to get the **NAV-PVT** fix, which
+  has the position, velocity and time in one frame.
 
-They are interleaved byte-by-byte on the same wire. This sketch's demultiplexer (`protocore_ubx_stream_feed`)
-untangles them: it hands complete, checksum-checked UBX frames to the UBX decoder and every other
-byte to a normal NMEA line reader.
+The two formats share the same wire, byte by byte. The demultiplexer of this sketch
+(`protocore_ubx_stream_feed`) separates them. It gives each complete UBX frame, with a correct checksum, to
+the UBX decoder. It gives each other byte to a usual NMEA line reader.
 
 ## "Accept and send"
 
 The sketch does both directions:
 
-- **Send** (at boot): it asks the receiver its version (`UBX-MON-VER` poll) and turns on the binary
-  position fix (`UBX-CFG-MSG` enabling `UBX-NAV-PVT`).
-- **Accept** (continuously): it prints the version string, the configuration **ACK**, the binary
-  **NAV-PVT** fix, and any NMEA **GGA** line.
+- **Send** (at boot): it asks the receiver for its version (`UBX-MON-VER` poll). It turns on the binary
+  position fix (`UBX-CFG-MSG`, to turn on `UBX-NAV-PVT`).
+- **Accept** (all the time): it writes the version string, the configuration **ACK**, the binary
+  **NAV-PVT** fix, and each NMEA **GGA** line.
 
 ## What you will need
 
 - An **ESP32 board** with a USB cable.
 - A **u-blox GT-U7** (or NEO-6M/7M/8M) GPS module with its antenna.
-- Four or five jumper wires, and a **clear view of the sky** (GPS does not work well indoors).
+- Four or five jumper wires, and a **clear view of the sky** (GPS does not work well in a house).
 
 ## Part 1 - Wire it up
 
@@ -46,14 +47,14 @@ The module talks over a **UART** (two data wires, crossed over):
 | `RX`    | GPIO **17** | ESP32 talks -> GPS listens (TX)       |
 | `PPS`   | GPIO **4**  | 1 pulse/second (optional; timing use) |
 
-The data wires **cross**: GPS `TX` -> ESP32 RX (GPIO 16), GPS `RX` -> ESP32 TX (GPIO 17). The `RX`
-wire is only needed because this sketch **sends** UBX; a read-only sketch can leave it off. If your
-board's second UART is elsewhere, change `GNSS_RX` / `GNSS_TX` at the top of
-[UbloxGnss.ino](UbloxGnss.ino).
+The data wires **cross**: GPS `TX` -> ESP32 RX (GPIO 16), GPS `RX` -> ESP32 TX (GPIO 17). This sketch
+needs the `RX` wire only because it **sends** UBX. A sketch that only reads does not need it. If the
+second UART of your board is on different pins, change `GNSS_RX` / `GNSS_TX` at the top of
+[`UbloxGnss.ino`](UbloxGnss.ino).
 
-> **On a dev board with a silk-screened `TX`/`RX` header:** those pins are the chip's UART0, wired to
-> the USB serial console - do **not** put the GPS there or it fights the console. Use plain numbered
-> GPIOs like 16/17.
+**On a development board with `TX`/`RX` printed on a header:** those pins are the UART0 of the chip, and
+they connect to the USB serial console. Do **not** put the GPS there, or it interferes with the console. Use
+plain GPIO numbers such as 16/17.
 
 ## Part 2 - Flash and watch
 
@@ -71,32 +72,33 @@ UBX NAV-PVT fix=3 sats=9 lat=48.1173000 lon=11.5167000 alt=545.40m pps=12
 NMEA GGA fix=1 sats=9 lat=4807.038N lon=01131.000E
 ```
 
-- The **MON-VER** line proves your `send` worked - the receiver replied to a UBX poll.
+- The **MON-VER** line proves that your `send` worked: the receiver answered a UBX poll.
 - The **ACK-ACK** line proves the receiver accepted the `UBX-NAV-PVT` enable.
-- `fix=0` means **no satellite fix yet** (cold start / indoors). Once `fix` becomes `2` or `3` the
-  latitude/longitude fill in, and the **PPS** pin starts pulsing (the counter climbs).
+- `fix=0` means **no satellite fix yet** (cold start, or in a house). When `fix` becomes `2` or `3`, the
+  latitude and longitude come in, and the **PPS** pin starts its pulses (the counter goes up).
 
-Getting a first fix outdoors can take from 30 seconds to a few minutes.
+Outside, the first fix can take from 30 seconds to a few minutes.
 
 ## Where this fits
 
-This is the "read a cheap breakout, bridge it onto the network" pattern the library uses everywhere.
-From here: feed the fix into the **Time Source** feature (GPS is a stratum-1 clock), serve it to a
-web page over **WebSocket**, or become an **NTP server** (see the NtpServer example) using GPS time.
-For centimeter-accuracy RTK, the **NtripCaster** example streams RTCM3 corrections.
+This is the pattern "read a low cost breakout board, and connect it to the network", which the library
+uses in many examples. From here, give the fix to the **Time Source** feature (GPS is a stratum-1 clock).
+Or serve it to a web page over **WebSocket**, or become an **NTP server** with the GPS time (see the
+NtpServer example).
+For RTK with an accuracy of some centimeters, the **NtripCaster** example streams RTCM3 corrections.
 
 ## Troubleshooting
 
-- **Nothing prints / `parsed` stays 0.** Check the two data wires are **crossed** (GPS TX -> GPIO 16),
-  the module has power, and the baud matches (`GNSS_BAUD`, default 9600 - some modules ship at
-  38400).
-- **NMEA appears but no `UBX MON-VER`.** The `send` (GPS RX -> ESP32 TX GPIO 17) is not connected, or
-  the module's UBX protocol is disabled. NMEA-only still proves reception.
-- **`fix=0` forever.** GPS needs sky. Move the antenna to a window or outdoors.
+- **Nothing comes out, or `parsed` stays 0.** Check that the two data wires **cross over** (GPS TX -> GPIO
+  16), and that the module has power. Also check that the baud matches (`GNSS_BAUD`, default 9600; some
+  modules start at 38400).
+- **NMEA comes out, but no `UBX MON-VER`.** The `send` wire (GPS RX -> ESP32 TX GPIO 17) has no connection,
+  or the UBX protocol of the module is off. NMEA alone still proves the reception.
+- **`fix=0` all the time.** GPS needs a view of the sky. Move the antenna to a window, or outside.
 
 ## Build and run (PlatformIO)
 
-The codecs live in the library, so the flags must reach the whole build:
+The codec functions are in the library. Thus the flags must get to the whole build:
 
 ```bash
 pio ci examples/Drivers/UbloxGnss \
@@ -108,14 +110,18 @@ pio ci examples/Drivers/UbloxGnss \
 
 ## How it works (for the curious)
 
-A UBX frame is two sync bytes (`B5 62`), a class + id that name the message, a little-endian payload
-length, the payload, and a two-byte **Fletcher checksum** over everything in between.
-`protocore_ubx_stream_feed` is a byte-at-a-time state machine: it hunts for the sync bytes, reads the
-length, collects exactly that many payload bytes while running the checksum, and only emits a frame
-if the checksum matches - otherwise it resyncs. Any byte that is not part of a UBX frame is passed
-straight through, so an ordinary NMEA line assembler runs on the leftovers. Building is the reverse:
-`protocore_ubx_build` frames a payload and appends the checksum; `protocore_ubx_build_poll` sends the empty
-"please send me this message" request. All of it is fixed-size, **no heap**, and unit-tested on a PC
-(`test/test_ubx`, checked against the published u-blox poll frames); only the UART read/write runs on
-the ESP32. See [`src/services/timing_position/ubx/ubx.h`](../../../src/services/timing_position/ubx/ubx.h) and
+A UBX frame is two sync bytes (`B5 62`), and a class and id that name the message. Then come a
+little-endian payload length, the payload, and a two-byte **Fletcher checksum** over all of the bytes
+between.
+
+`protocore_ubx_stream_feed` is a state machine that reads one byte at a time. It finds the sync bytes,
+reads the length, and collects exactly that number of payload bytes while it calculates the checksum. It
+gives a frame only when the checksum matches. Else it finds the next sync bytes again.
+
+Each byte that is not part of a UBX frame goes directly through. Thus a usual NMEA line reader runs on
+the other bytes. The build is the reverse. `protocore_ubx_build` puts a payload in a frame, and adds the
+checksum. `protocore_ubx_build_poll` sends the empty "please send me this message" request.
+
+All of it has a fixed size, with **no heap**. The host test `native_ubx_codec` covers it, against the
+published u-blox poll frames. Only the UART read and write run on the ESP32. See [`src/services/timing_position/ubx/ubx.h`](../../../src/services/timing_position/ubx/ubx.h) and
 [`src/services/timing_position/nmea0183/nmea0183.h`](../../../src/services/timing_position/nmea0183/nmea0183.h).

@@ -13,7 +13,7 @@
  * The Notify Message Types are 16388 and 16389 (sec 3.10.1).
  *
  * A recipient recomputes each digest over the addresses it actually observes. No match on any
- * received NAT_DETECTION_SOURCE_IP means the peer's source was translated, so the peer is behind a
+ * received NAT_DETECTION_SOURCE_IP means the peer's source was translated. Thus the peer is behind a
  * NAT. A mismatching NAT_DETECTION_DESTINATION_IP means this system is behind a NAT and should send
  * the keepalives of RFC 3948. Once a NAT is detected both peers move to port 4500 and encapsulate
  * ESP in UDP.
@@ -103,7 +103,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::IkeNatt, and reads the outcome off
  * the same handle.
  *
- * No storage member: the addresses come off the socket and the payload buffers are the caller's, so
+ * No storage member: the addresses come off the socket and the payload buffers are the caller's. Thus
  * nothing survives a call.
  *
  * @var IkeNattVars::spi
@@ -164,8 +164,8 @@ typedef struct
     void (*const is_ike)(const uint8_t *work);
 } IkeNattNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in IkeNattV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in IkeNattV, or a region of the borrow at a fixed offset.
 void protocore_ike_natt_hash(const uint8_t *work);
 void protocore_ike_natt_source_build(const uint8_t *work);
 void protocore_ike_natt_dest_build(const uint8_t *work);
@@ -175,10 +175,10 @@ void protocore_ike_natt_self_behind_nat(const uint8_t *work);
 void protocore_ike_natt_is_keepalive(const uint8_t *work);
 void protocore_ike_natt_is_ike(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `IkeNatt.hash(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `IkeNatt.hash(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const IkeNattNs IkeNatt __attribute__((unused)) = {
     .hash = protocore_ike_natt_hash,
     .source_build = protocore_ike_natt_source_build,

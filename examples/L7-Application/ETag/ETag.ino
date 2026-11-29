@@ -13,7 +13,7 @@
  * is set for the whole build (a .ino #define does not reach the separately
  * compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_ETAG=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  *
  * Put a file at `data/www/index.html`, upload the LittleFS image, then:
  *   curl -i http://<ip>/            # 200 + ETag: "..."

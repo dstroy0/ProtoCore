@@ -4,25 +4,23 @@
 
 ## What this example teaches
 
-`diag(slot_id)` serves a JSON snapshot of which features are enabled and how the
-buffers are sized. It is handy while developing - one route tells you exactly what
-the firmware was built with - but because it exposes the build configuration, keep
-it **off (or behind auth) in production**.
+`diag(slot_id)` serves a JSON snapshot of the features that are on, and of the size of each buffer. It is
+useful during development, because one route tells you exactly what the firmware build has. But it shows
+the build configuration, and thus keep it **off (or behind authentication) in production**.
 
 **One call renders the build snapshot:**
 
 ```cpp
-on_http("/diag", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { diag(id); });
+on_http("/diag", HTTP_GET, [](uint8_t id, HttpReq *) { diag(id); });
 ```
 
 Every value in the document is a compile-time constant: each feature flag renders
-as `true` or `false`, each sizing constant as a decimal. Nothing is discovered at
-runtime, so the report cannot drift from the real configuration.
+as `true` or `false`, each sizing constant as a decimal. The code finds nothing at
+run time, and thus the report cannot drift from the real configuration.
 
-The document itself is a frame spec - a `DIAG_DOC` table of literal segments
-interleaved with the values - which `diag()` fills into 975 bytes borrowed from the
-plaintext arena, sends, and then releases. If the borrow or the fill fails the route
-answers 503 with an empty body, so no partial document reaches the wire.
+The document itself is a frame specification: a `DIAG_DOC` table of literal segments, with the values
+between them. `diag()` fills it into 975 bytes from the plaintext arena, sends it, and then releases them. If the borrow or the fill fails the route
+answers 503 with an empty body. Thus no partial document reaches the wire.
 
 ## Build and run
 
@@ -38,12 +36,29 @@ curl http://<ip>/diag   # JSON: enabled features + buffer sizes
 
 ## Annotated source
 
-The complete sketch ([Diagnostics.ino](Diagnostics.ino)), reproduced
-verbatim with added explanatory comments:
+The complete sketch ([`Diagnostics.ino`](Diagnostics.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file Diagnostics.ino
+ * @brief Build configuration endpoint (PROTOCORE_ENABLE_DIAG).
+ *
+ * diag(slot_id) serves a JSON snapshot of the enabled features and buffer
+ * sizes. Every value in it is a compile-time constant. Handy while developing;
+ * it exposes the build configuration. Thus keep it OFF (or behind auth) in
+ * production.
+ *
+ * NOTE: this feature is compiled into the library only when PROTOCORE_ENABLE_DIAG
+ * is set for the whole build (a .ino #define does not reach the separately
+ * compiled library). In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_DIAG=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ *
+ * Flash, open Serial @ 115200 for the IP, then GET http://<ip>/diag.
+ */
 
 #define PROTOCORE_ENABLE_DIAG 1
 
@@ -69,9 +84,8 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    // Serves the build configuration snapshot. Keep this off in production.
-    on_http("/diag", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { diag(id); });
-    begin_http(80);
+    on_http("/diag", HTTP_GET, [](uint8_t id, HttpReq *) { diag(id); });
+    begin_http(80, NULL);
 }
 
 void loop()

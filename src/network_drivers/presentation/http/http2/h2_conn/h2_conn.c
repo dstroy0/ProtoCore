@@ -20,29 +20,29 @@
 EMBED_BEGIN_DECLS
 
 /** @brief Per-stream state (RFC 9113 sec 5.1, server side of a client-initiated stream). A
- *  mutually-exclusive internal lifecycle state, not a wire value. */
+ *  mutually exclusive internal lifecycle state, and not a wire value. */
 EMBED_ENUM_BYTE(H2StreamState, H2_ST_IDLE = 0,
-                H2_ST_OPEN,        ///< receiving (headers seen, no END_STREAM yet)
+                H2_ST_OPEN,        ///< receive state (headers seen, no END_STREAM yet)
                 H2_ST_HALF_CLOSED, ///< client finished (END_STREAM); we may still respond
                 H2_ST_CLOSED, );
 
 typedef struct
 {
-    uint32_t id;                   ///< stream identifier (0 = free slot)
+    uint32_t id;                   ///< stream identifier (0 = free entry)
     H2StreamState state;           ///< lifecycle state
-    int32_t send_window;           ///< our remaining DATA flow window for this stream
+    int32_t send_window;           ///< our DATA flow window that stays for this stream
     embed_bool has_content_length; ///< the request declared a content-length
     embed_bool content_length_bad; ///< that declaration was not a plain decimal number
     uint32_t content_length;       ///< the declared value
     uint32_t data_seen;            ///< DATA payload octets received on this stream
 } H2Stream;
 
-// One connection's engine state. Only what is not derivable: the frame buffer, the header block,
-// the HPACK scratch and the frame header live at fixed offsets in the caller's borrow, so the
-// macros below compute them from the pointer rather than the context storing them.
+// The engine state of one connection. Only the state that the code cannot derive. The frame buffer, the header block,
+// the HPACK scratch and the frame header are at fixed offsets in the borrow of the caller. Thus the macros below
+// compute them from the pointer, and not from the context.
 typedef struct
 {
-    uint8_t phase; ///< 0 = awaiting preface, 1 = running, 2 = closed
+    uint8_t phase; ///< 0 = waits for the preface, 1 = running, 2 = closed
     H2Callbacks cb;
 
     size_t fhave; ///< bytes buffered for the current frame, header included
@@ -65,7 +65,7 @@ typedef struct
 } H2ConnCtx;
 
 // The caller's borrow, split: the context, then the regions it works out of. One pointer arrives
-// and every region is that pointer plus a compile-time offset, so the assert below proves the span
+// and every region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 // The widest frame a received frame provokes us to send: a header plus a PING's 8 opaque bytes.
 #define H2_CTL_FRAME_MAX (H2_FRAME_HEADER_LEN + 8)
@@ -80,10 +80,10 @@ static_assert(H2_CONN_OFF_CTL + H2_CTL_FRAME_MAX <= PROTOCORE_H2_CONN_BORROW,
               "PROTOCORE_H2_CONN_BORROW is short of one connection - raise PROTOCORE_H2_CONN_RECORD"
               " in protocore_config.h, which sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(H2_CONN_OFF_CTX % _Alignof(H2ConnCtx) == 0,
               "H2_CONN_OFF_CTX is not a multiple of alignof(H2ConnCtx) - H2_CONN_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -115,7 +115,7 @@ static void wr(const uint8_t *work, const uint8_t *data, size_t len)
     }
 }
 
-// Offsets into the one borrow. Each region is a power of two, so each offset is a multiple of one.
+// Offsets into the one borrow. Each region is a power of two. Thus each offset is a multiple of one.
 
 static H2Stream *find_stream(uint8_t *work, uint32_t id)
 {
@@ -164,10 +164,9 @@ static void send_our_settings(uint8_t *work)
 
 // Builds a RST_STREAM naming stream 0 with error code 0, in the shape send_control takes.
 //
-// The borrow is the FIRST parameter, and send_control's builder type carries it, because these two
-// are passed to send_control BY ADDRESS. Threading a borrow into them without widening that type
-// left the pointer mismatched: it compiles with a warning and then reads its arguments from the
-// wrong places, which showed up as two unrelated-looking assertion failures in the h2_conn suite.
+// The borrow is the FIRST parameter, and the builder type of send_control carries it, because these two go to
+// send_control BY ADDRESS. A borrow parameter that the type does not carry gives a pointer mismatch. The code then
+// compiles with a warning, and reads its arguments from the wrong places.
 static size_t build_rst_refuse(uint8_t *work, uint8_t *b, size_t cap)
 {
     H2FrameV.rst_args.buf = b;
@@ -178,7 +177,7 @@ static size_t build_rst_refuse(uint8_t *work, uint8_t *b, size_t cap)
     return H2FrameV.n;
 }
 
-// send_control takes a plain builder, so the entry is reached through one.
+// send_control takes a plain builder. Thus the code gets to the entry through one.
 static size_t build_settings_ack(uint8_t *work, uint8_t *out, size_t cap)
 {
     H2FrameV.ack_args.buf = out;
@@ -191,19 +190,19 @@ static void send_control(uint8_t *work, size_t (*build)(uint8_t *, uint8_t *, si
 {
     uint8_t buf[H2_FRAME_HEADER_LEN + 16];
     size_t n = build(work, buf, sizeof buf);
-    // Both builders passed here (SETTINGS ACK, 9 bytes; RST_STREAM, 13) fit this 25-byte buffer, so the
-    // zero return is unreachable; kept so a future builder that can fail is not silently written short.
+    // Both builders here (SETTINGS ACK, 9 bytes; RST_STREAM, 13) fit this 25-byte buffer. Thus the code never gets to
+    // the zero return. It stays for a builder that can fail. Such a builder must not write a short frame with no error.
     if (n)
     {
         wr(work, buf, n);
     }
 }
 
-// One size covers every control frame a received frame can provoke, fixed at compile time: a PING
-// ACK carries the 8-byte opaque payload, RST_STREAM and WINDOW_UPDATE carry 4, a SETTINGS ACK none.
+// One size, fixed at compile time, covers every control frame that a received frame can cause. A PING ACK carries the
+// 8-byte opaque payload. RST_STREAM and WINDOW_UPDATE carry 4, and a SETTINGS ACK none.
 
-// Reset one stream (RFC 9113 sec 5.4.2: a stream error kills the stream, not the connection). The
-// frame is built in the dispatcher's borrow, which is where every outbound control frame is staged.
+// Reset one stream (RFC 9113 sec 5.4.2: a stream error stops the stream, and not the connection). The code builds the
+// frame in the borrow of the dispatcher, the stage of every outbound control frame.
 static void send_rst(uint8_t *work, uint32_t stream_id, uint32_t err)
 {
     H2FrameV.rst_args.buf = H2_CONN_CTL(work);
@@ -215,10 +214,9 @@ static void send_rst(uint8_t *work, uint32_t stream_id, uint32_t err)
     wr(work, H2_CONN_CTL(work), n);
 }
 
-// RFC 9113 sec 8.1.1: a declared content-length must equal the sum of the DATA payloads, and must
-// have been a number to begin with. A body past the declared length settles the moment it goes
-// over; a short one settles when the stream ends. Either way the request is malformed, which is a
-// stream error. @return false when the stream has been reset.
+// RFC 9113 sec 8.1.1: a declared content-length must equal the sum of the DATA payloads, and must be a number. A body
+// past the declared length settles at the moment that it goes over. A short one settles when the stream ends. In both
+// cases the request is malformed, and that is a stream error. @return false after a reset of the stream.
 static embed_bool content_length_holds(uint8_t *work, H2Stream *s, embed_bool end_stream)
 {
     if (!s->has_content_length)
@@ -239,27 +237,30 @@ static embed_bool content_length_holds(uint8_t *work, H2Stream *s, embed_bool en
         return EMBED_TRUE;
     }
     send_rst(work, s->id, H2_PROTOCOL_ERROR);
-    s->id = 0; // free the slot
+    s->id = 0; // free the entry
     return EMBED_FALSE;
 }
 
-// One header block being decoded: the connection, the stream it arrived on, the dispatcher's borrow
-// that any resulting control frame is staged in, whether the block ends the stream, whether it is a
-// sec 8.1 trailer section rather than the request, and whether a pseudo-header appeared in one.
+// One header block in decode. That is the connection, the stream of its arrival, and the borrow of the dispatcher for
+// each control frame that results.
+//
+// It also records if the block ends the stream, and if it is a sec 8.1 trailer section and not the request. It records
+// if a pseudo-header appeared in one.
 typedef struct
 {
-    uint8_t *work; ///< the connection's borrow this block is being read into
+    uint8_t *work; ///< the borrow of the connection that this block goes into
     uint32_t stream_id;
     embed_bool end_stream;
     embed_bool trailers;
     embed_bool pseudo_in_trailer;
 } H2Block;
 
-// A trailer section is decoded but never delivered: the HPACK dynamic table has to track every
-// block on the connection, while the request it trails has already been dispatched.
-// Records a request's declared content-length on its stream. sec 8.1.1 measures it against the
-// DATA that follows, so the value is kept here and settled when the stream ends. A value that is
-// not a plain decimal number, or does not fit 32 bits, is itself malformed.
+// The code decodes a trailer section, but never delivers it. The HPACK dynamic table must follow every block on the
+// connection, and the request before the trailer is already dispatched.
+//
+// Records the declared content-length of a request on its stream. Its sec 8.1.1 measures it against the DATA that
+// follows. Thus the code keeps the value here, and settles it when the stream ends. A value that is not a plain decimal
+// number, or does not fit 32 bits, is malformed.
 static void note_content_length(uint8_t *work, uint32_t stream_id, const char *val, size_t vl)
 {
     H2Stream *s = find_stream(work, stream_id);
@@ -336,12 +337,12 @@ static embed_bool decode_block(H2Block *b, const uint8_t *block, size_t len)
     }
     if (!well_formed)
     {
-        // RFC 9113 sec 8.1.1: a malformed request kills the stream, not the connection.
+        // RFC 9113 sec 8.1.1: a malformed request stops the stream, and not the connection.
         send_rst(work, b->stream_id, H2_PROTOCOL_ERROR);
         H2Stream *dead = find_stream(work, b->stream_id);
         if (dead)
         {
-            dead->id = 0; // free the slot
+            dead->id = 0; // free the entry
         }
         return EMBED_TRUE;
     }
@@ -351,7 +352,7 @@ static embed_bool decode_block(H2Block *b, const uint8_t *block, size_t len)
         if (b->end_stream)
         {
             s->state = H2_ST_HALF_CLOSED;
-            // A request that ends with its headers carries no body, so a declared content-length
+            // A request that ends with its headers carries no body. Thus a declared content-length
             // has to be zero (sec 8.1.1).
             content_length_holds(work, s, EMBED_TRUE);
         }
@@ -367,7 +368,7 @@ static embed_bool handle_headers(uint8_t *work, const H2FrameHeader *h, const ui
 {
     if (h->stream_id == 0 || (h->stream_id & 1) == 0)
     {
-        return EMBED_FALSE; // requests are client-initiated odd stream ids (RFC 9113 sec 5.1.1)
+        return EMBED_FALSE; // clients start requests on odd stream ids (RFC 9113 sec 5.1.1)
     }
     const uint8_t *p = payload;
     size_t plen = h->length;
@@ -395,7 +396,7 @@ static embed_bool handle_headers(uint8_t *work, const H2FrameHeader *h, const ui
     {
         return EMBED_FALSE;
     }
-    plen -= pad; // strip trailing padding
+    plen -= pad; // strip the padding at the end
 
     embed_bool end_stream = (h->flags & H2_FLAG_END_STREAM) != 0;
     embed_bool trailers = EMBED_FALSE;
@@ -455,7 +456,7 @@ static embed_bool handle_continuation(uint8_t *work, const H2FrameHeader *h, con
     H2_CONN_CTX(work)->hblock_frames++;
     if (H2_CONN_CTX(work)->hblock_frames > PROTOCORE_H2_MAX_CONTINUATION)
     {
-        return EMBED_FALSE; // sec 6.10: an empty CONTINUATION adds no bytes, so cap the count too
+        return EMBED_FALSE; // sec 6.10: an empty CONTINUATION adds no bytes. Thus cap the count too
     }
     if (H2_CONN_CTX(work)->hblock_len + h->length > PROTOCORE_H2_HDR_BLOCK)
     {
@@ -499,11 +500,10 @@ static embed_bool handle_data(uint8_t *work, const H2FrameHeader *h, const uint8
     }
     plen -= pad;
 
-    // The stream decides whether these bytes may be delivered at all, so it is resolved before the
-    // application sees them. RFC 9113 sec 5.1: a DATA frame on an idle stream - one no HEADERS ever
-    // opened - is a connection error of type PROTOCOL_ERROR. Sec 6.1: on a stream that is no longer
-    // open it is a stream error of type STREAM_CLOSED, which is the client having already sent
-    // END_STREAM and then sent more.
+    // The stream decides if the code can deliver these bytes. Thus the code resolves it before the application sees
+    // them. RFC 9113 sec 5.1: a DATA frame on an idle stream, which no HEADERS opened, is a connection error of type
+    // PROTOCOL_ERROR. Sec 6.1: on a stream that is no longer open, it is a stream error of type STREAM_CLOSED. There,
+    // the client already sent END_STREAM, and then sent more.
     H2Stream *s = find_stream(work, h->stream_id);
     if (!s)
     {
@@ -516,8 +516,8 @@ static embed_bool handle_data(uint8_t *work, const H2FrameHeader *h, const uint8
     }
 
     embed_bool end_stream = (h->flags & H2_FLAG_END_STREAM) != 0;
-    // The body is measured against the declared content-length before any of it is delivered: a
-    // request whose two accounts of its own length disagree is what a smuggling attempt looks like.
+    // The code measures the body against the declared content-length before it delivers any of it. A request whose two
+    // lengths disagree has the shape of a smuggling attempt.
     s->data_seen += (uint32_t)plen;
     if (!content_length_holds(work, s, end_stream))
     {
@@ -604,10 +604,10 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
             return EMBED_FALSE;
         }
         uint32_t inc = rd32(payload) & 0x7FFFFFFF;
-        // RFC 9113 sec 6.9: a zero increment is an error, and sec 6.9.1 caps a window at 2^31-1 - a
-        // WINDOW_UPDATE that would carry it past that is a FLOW_CONTROL_ERROR. Both are connection
-        // errors on the connection window and stream errors on a stream's. The cap is tested by
-        // subtracting from the ceiling rather than adding to the window, so it cannot itself overflow.
+        // RFC 9113 sec 6.9: a zero increment is an error. Its sec 6.9.1 caps a window at 2^31-1, and a WINDOW_UPDATE
+        // that moves it past that is a FLOW_CONTROL_ERROR. Both are connection errors on the connection window, and
+        // stream errors on the window of a stream. The test of the cap subtracts from the ceiling, and does not add to
+        // the window. Thus the test cannot overflow.
         if (h.stream_id == 0)
         {
             if (inc == 0 || H2_CONN_CTX(work)->conn_send_window > (int32_t)(0x7FFFFFFFu - inc))
@@ -618,9 +618,9 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
         }
         else
         {
-            // sec 5.1: a stream id past the highest one opened is idle, and WINDOW_UPDATE there is
-            // a connection error. At or below it the stream has been opened and since closed,
-            // where sec 6.9 allows the frame to arrive late and be ignored.
+            // sec 5.1: a stream id past the highest opened one is idle, and WINDOW_UPDATE there is a connection error.
+            // At or below it, the stream opened and then closed. There, sec 6.9 lets the frame arrive late, and the
+            // code ignores it.
             if (h.stream_id > H2_CONN_CTX(work)->last_peer_stream)
             {
                 return EMBED_FALSE;
@@ -650,9 +650,8 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
     case H2_DATA:
         return handle_data(work, &h, payload);
     case H2_RST_STREAM: {
-        // sec 6.4: RST_STREAM names a stream and is exactly four octets. sec 5.1 adds that a
-        // stream id past the highest one opened is idle, where only HEADERS and PRIORITY belong.
-        // Each is a connection error.
+        // sec 6.4: RST_STREAM names a stream, and is exactly four octets. RFC 9113 sec 5.1 adds that a stream id past
+        // the highest opened one is idle, and only HEADERS and PRIORITY belong there. Each is a connection error.
         if (h.stream_id == 0 || h.stream_id > H2_CONN_CTX(work)->last_peer_stream || h.length != 4)
         {
             return EMBED_FALSE;
@@ -660,7 +659,7 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
         H2Stream *s = find_stream(work, h.stream_id);
         if (s)
         {
-            s->id = 0; // free the slot
+            s->id = 0; // free the entry
         }
         return EMBED_TRUE;
     }
@@ -671,7 +670,7 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
         }
         if (h.length != 5)
         {
-            // sec 6.3: a wrong length is a stream error, so the connection survives it.
+            // sec 6.3: a wrong length is a stream error. Thus the connection survives it.
             send_rst(work, h.stream_id, H2_FRAME_SIZE_ERROR);
             return EMBED_TRUE;
         }
@@ -686,7 +685,7 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
     case H2_PUSH_PROMISE:
         return EMBED_FALSE; // a server never receives PUSH_PROMISE (sec 8.4)
     default:
-        return EMBED_TRUE; // unknown frame types are ignored (sec 4.1)
+        return EMBED_TRUE; // ignore unknown frame types (sec 4.1)
     }
 }
 
@@ -699,14 +698,14 @@ static embed_bool process_frame(uint8_t *work)
     h = H2FrameV.header;
     const uint8_t *payload = H2_CONN_FBUF(work);
 
-    // A header block must be continued only by CONTINUATION on the same stream (sec 6.10).
+    // Only CONTINUATION on the same stream can continue a header block (sec 6.10).
     if (H2_CONN_CTX(work)->in_header_block && h.type != H2_CONTINUATION)
     {
         return EMBED_FALSE;
     }
 
     // The one borrow for whatever this frame provokes us to send. It belongs here, at the frame's
-    // owner, so no handler below stages a frame of its own.
+    // owner. Thus no handler below stages a frame of its own.
     const embed_bool ok = dispatch_frame(work, h, payload);
     return ok;
 }
@@ -828,9 +827,9 @@ static embed_bool h2_respond_run(uint8_t *work, uint32_t stream_id, int status, 
     bo += w;
     if (content_type)
     {
-        // Cap above the largest content-type that can fit this block even at HPACK-Huffman's best
-        // 5-bit/char (~sizeof block * 8/5): a longer value can never fit, so measuring it as `2*block`
-        // still trips the encode's reject below instead of being truncated into a fittable length.
+        // Cap above the largest content-type that can fit this block, also at the best HPACK-Huffman rate of 5 bits per
+        // char (~sizeof block * 8/5). A longer value can never fit. Thus a measure of `2*block` still trips the reject
+        // of the encode below. The code does not truncate it to a length that fits.
         HpackV.encode_args.out = block + bo;
         HpackV.encode_args.cap = sizeof block - bo;
         HpackV.encode_args.name = "content-type";
@@ -858,8 +857,8 @@ static embed_bool h2_respond_run(uint8_t *work, uint32_t stream_id, int status, 
     HpackV.encode_args.value_len = (size_t)cl;
     Hpack.encode_header(work);
     w = HpackV.n;
-    // Reachable: bo has already been advanced by the caller-supplied content-type, which can consume nearly
-    // the whole block, leaving too little room for content-length even though it is only a few octets.
+    // Reachable. The content-type from the caller already moved bo forward, and it can use almost the whole block. Then
+    // too little room stays for content-length, though it is only a few octets.
     if (!w)
     {
         return EMBED_FALSE;
@@ -911,7 +910,7 @@ static embed_bool h2_respond_run(uint8_t *work, uint32_t stream_id, int status, 
         s->send_window -= (int32_t)chunk;
         sent += chunk;
     }
-    s->id = 0; // stream complete; free the slot
+    s->id = 0; // stream complete; free the entry
     return EMBED_TRUE;
 }
 
@@ -948,7 +947,7 @@ void protocore_h2_conn_goaway(uint8_t *work)
     H2ConnV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 H2ConnVars H2ConnV;
 

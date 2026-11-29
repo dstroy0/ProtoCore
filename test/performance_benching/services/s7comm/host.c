@@ -2,20 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Host-side microbenchmark for the S7comm codec (Siemens S7 / ISO-on-TCP application layer): the client
-// Setup-Communication + Read-Var request builders and the response-header parser. Pure (no socket), so it
+// Setup-Communication + Read-Var request builders and the response-header parser. Pure (no socket). Thus it
 // links standalone. The device figure comes from the rig /bench op; this host ns/op + MB/s is a relative
 // baseline. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_S7COMM=1 test/performance_benching/services/s7comm/host.c
 //   src/services/fieldbus/s7comm/s7comm.c src/memoria_operor/memoria_operor.h.c
 //   src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bs && /tmp/bs
+// ```
 
 #define PROTOCORE_ENABLE_S7COMM 1
 #include "services/fieldbus/s7comm/s7comm.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t s7comm_work[16]; // the borrow an entry takes; S7comm never reads it
 

@@ -3,10 +3,10 @@
 //
 // Host tests for the layer 1 interface registry (network_drivers/physical/physical.h).
 //
-// No standard publishes the layout of an interface table, so every expectation here is a PROPERTY
+// No standard publishes the layout of an interface table. Thus every expectation here is a PROPERTY
 // the container must hold whatever its implementation: registration is an identity (what goes in
 // under an id comes back out under that id), a second registration of a live id is refused, a full
-// table refuses rather than overwrites, and a row walk marks the empty rows.
+// table refuses and not overwrites, and a row walk marks the empty rows.
 //
 // test_send_reaches_only_the_addressed_interface is the load-bearing case: every forwarded octet
 // leaves through this send, and a registry that keys a row wrongly puts the frame on the wrong wire
@@ -14,7 +14,7 @@
 // which separates a wired route (RFC 894 framing) from an IEEE 802 wireless one (RFC 1042).
 
 #include "network_drivers/physical/physical/physical.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -49,7 +49,7 @@ static embed_bool cap_send(uint8_t id, const uint8_t *d, uint16_t n, void *ctx)
     if (c->count < FRAMES)
     {
         uint16_t k = (n < FRAME_MAX) ? n : FRAME_MAX;
-        memcpy(c->buf[c->count], d, k);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (c->buf[c->count]), .src = (d), .bytes = (k));
         c->len[c->count] = k;
         c->saw_id[c->count] = id;
         c->saw_ctx[c->count] = ctx;
@@ -106,7 +106,7 @@ static embed_bool send(uint8_t id, const char *text, uint16_t n)
 
 void setUp(void)
 {
-    memset(g_cap, 0, sizeof(g_cap));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cap), .val = (uint8_t)(0), .bytes = (sizeof(g_cap)));
     for (size_t i = 0; i < IFACES; i++)
     {
         g_cap[i].accept = EMBED_TRUE;
@@ -145,7 +145,7 @@ void test_unregistered_id_reads_as_absent(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IF_ANY, kind_of(2));
 }
 
-// A live id cannot be re-registered, so a later caller cannot redirect an interface already in use.
+// A live id cannot be re-registered. Thus a later caller cannot redirect an interface already in use.
 void test_duplicate_id_is_refused(void)
 {
     TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, NULL));
@@ -162,7 +162,7 @@ void test_null_send_is_refused(void)
     TEST_ASSERT_EQUAL_UINT8(0, count());
 }
 
-// The table is fixed at PROTOCORE_PHY_MAX_IFACES rows and refuses past it rather than evicting.
+// The table is fixed at PROTOCORE_PHY_MAX_IFACES rows and refuses past it and not evicting.
 void test_table_full_is_fail_closed(void)
 {
     for (uint8_t i = 1; i <= PROTOCORE_PHY_MAX_IFACES; i++)
@@ -222,7 +222,7 @@ void test_send_reports_a_refusing_interface(void)
     TEST_ASSERT_FALSE(send(1, "x", 1));
 }
 
-// at() walks rows, not ids, so an empty or out-of-range row reads PROTOCORE_IF_NONE and a caller can
+// at() walks rows, not ids. Thus an empty or out-of-range row reads PROTOCORE_IF_NONE and a caller can
 // iterate the whole table without knowing which ids are in it.
 void test_at_walks_rows_and_marks_the_empty_ones(void)
 {

@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """MTConnect interop: drive the device's MTConnect agent (ANSI/MTC1.4) with a real client (stdlib).
 
-Role: the *device is the server* (an MTConnect HTTP agent); this peer is the client. Uses only the
-Python standard library (http.client + xml.etree), so the authoritative third party is CPython's own
-HTTP + XML parser validating the agent's documents against the MTConnect schema shape:
+Role: the *device is the server* (an MTConnect HTTP agent), and this peer is the client. The peer uses only the Python
+standard library (http.client + xml.etree). Thus the third party is the HTTP and XML parser of CPython. It validates the
+documents of the agent against the shape of the MTConnect schema:
 
   GET /probe   -> MTConnectDevices: root + <Header> + a <Device> with <DataItem>s
   GET /current -> MTConnectStreams: root + <Header> + <DeviceStream>/<ComponentStream>

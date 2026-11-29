@@ -4,19 +4,23 @@
 // On-device CCOUNT microbenchmark for the heap/stack guardrails core (server/core/guardrails): the two
 // pure, host-tested primitives - protocore_guardrail_eval() (compares a protocore_health snapshot against the
 // heap/frag/stack floors and returns a PROTOCORE_BREACH_* bitmask) and protocore_health_json() (serializes a
-// snapshot to JSON). Both are deterministic, no hardware involved, so every call here exercises the
+// snapshot to JSON). Both are deterministic, no hardware involved. Thus every call here exercises the
 // real production code path.
 //
 // Deliberately out of scope: protocore_guardrails_sample()/protocore_guardrails_check(), the live sampler that
 // reads esp_get_free_heap_size / heap_caps_get_largest_free_block / uxTaskGetStackHighWaterMark.
 // That half depends on live device/RTOS state (not pure, not deterministic) and is the guardrails
 // analogue of the stubbed-out I2C bus in performance_benching/device/ads1115 - benching it would time the heap
-// allocator and scheduler, not the guardrail logic, so it is skipped everywhere.
+// allocator and scheduler, not the guardrail logic. Thus it is skipped everywhere.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/guardrails -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/core/guardrails/guardrails.h"
 
@@ -42,7 +46,7 @@ void dbench_run(void)
         GuardrailsV.floors.frag_min_block = frag_min;
         GuardrailsV.floors.stack_min = stack_min;
 
-        // Threshold evaluator - a handful of unsigned compares + bit-ORs; cheap, so large N.
+        // Threshold evaluator - a handful of unsigned compares + bit-ORs; cheap. Thus large N.
         GuardrailsV.health = &clear;
         DBENCH_OP("Guardrails.eval all-clear", 200000, Guardrails.eval(protocore_guardrails_span());
                   sink8 += GuardrailsV.breaches);

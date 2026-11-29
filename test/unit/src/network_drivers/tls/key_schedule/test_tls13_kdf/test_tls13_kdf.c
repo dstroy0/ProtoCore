@@ -7,14 +7,14 @@
 // schedule for one real connection: the early secret, each "derived" step, the handshake and master
 // secrets, the four traffic secrets, the finished key, and the resulting Finished verify_data.
 // test_rfc8448_secret_chain replays that whole chain from the trace's own (EC)DHE input and
-// transcript hashes and compares each secret to the octets the RFC prints, so a wrong label, a
+// transcript hashes and compares each secret to the octets the RFC prints. Thus a wrong label, a
 // wrong prefix, or a swapped Extract salt/IKM cannot pass. The transcript hashes are recomputed
 // from the trace's own handshake messages and checked against the hashes the RFC publishes for the
-// same derivations, so the inputs are the RFC's too.
+// same derivations. Thus the inputs are the RFC's too.
 
 #include "crypto/hash/sha256/sha256.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -27,8 +27,8 @@ static Tls13KeySchedule g_ks;
 
 void setUp(void)
 {
-    memset(g_ks_bytes, 0, sizeof(g_ks_bytes));
-    memset(&g_ks, 0, sizeof(g_ks));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ks_bytes), .val = (uint8_t)(0), .bytes = (sizeof(g_ks_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_ks), .val = (uint8_t)(0), .bytes = (sizeof(g_ks)));
 }
 void tearDown(void)
 {
@@ -1063,7 +1063,7 @@ static void bind_early(const Tls13Kdf *kdf)
 // IKM and nothing ever writes it, which only holds if the bytes start zeroed.
 static void bind_early384(const Tls13Kdf *kdf)
 {
-    memset(g_ks_bytes, 0, sizeof(g_ks_bytes));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ks_bytes), .val = (uint8_t)(0), .bytes = (sizeof(g_ks_bytes)));
     Tls13KsV.bind.kdf = kdf;
     Tls13KsV.bind.ks = &g_ks;
     Tls13KsV.bind.s = g_ks_bytes;
@@ -1082,13 +1082,15 @@ void test_transcript_hashes_match_the_trace(void)
     transcript(SFIN_END, h);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_CH_SFIN_HASH, h, 32);
 
-    // Hashing only the ClientHello is a different transcript, so the anchors above are not vacuous.
+    // Hashing only the ClientHello is a different transcript. Thus the anchors above are not vacuous.
     uint8_t ch[32];
     transcript(CH_END, ch);
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(ch, RFC8448_CH_SH_HASH, 32));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ch), .other = (RFC8448_CH_SH_HASH), .bytes = (32))));
 }
 
 // RFC 8446 sec 7.1's schedule, replayed against RFC 8448 sec 3's printed values:
+//
+// ```
 //   Early Secret     = HKDF-Extract(0, 0^32)
 //   Derive(early)    = Derive-Secret(Early, "derived", "")
 //   Handshake Secret = HKDF-Extract(Derive(early), (EC)DHE)
@@ -1096,6 +1098,7 @@ void test_transcript_hashes_match_the_trace(void)
 //   Derive(hs)       = Derive-Secret(Handshake, "derived", "")
 //   Master Secret    = HKDF-Extract(Derive(hs), 0^32)
 //   c/s ap traffic   = Derive-Secret(Master, "c ap traffic"/"s ap traffic", CH..server Finished)
+// ```
 void test_rfc8448_secret_chain(void)
 {
     uint8_t ch_sh[32];
@@ -1136,7 +1139,7 @@ void test_rfc8448_secret_chain(void)
 
 // RFC 8446 sec 4.4.4: "finished_key = HKDF-Expand-Label(BaseKey, 'finished', '', Hash.length)" and
 // "verify_data = HMAC(finished_key, Transcript-Hash(Handshake Context, Certificate*,
-// CertificateVerify*))". The trace prints both, so the whole composition is pinned: the transcript
+// CertificateVerify*))". The trace prints both. Thus the whole composition is pinned: the transcript
 // here runs ClientHello..CertificateVerify, and the MAC must be the server Finished the RFC sends.
 void test_rfc8446_4_4_4_finished_mac(void)
 {
@@ -1157,7 +1160,7 @@ void test_rfc8446_4_4_4_finished_mac(void)
     // The trace's own Finished message carries exactly that verify_data behind its 4-byte header.
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_SERVER_VERIFY, RFC8448_FLIGHT + CV_END + 4, 32);
 
-    // A transcript one message longer is a different handshake, so the MAC must change.
+    // A transcript one message longer is a different handshake. Thus the MAC must change.
     uint8_t other_hash[32];
     uint8_t other[32];
     transcript(SFIN_END, other_hash);
@@ -1166,7 +1169,7 @@ void test_rfc8446_4_4_4_finished_mac(void)
     Tls13KsV.finished_args.transcript_hash = other_hash;
     Tls13KsV.finished_args.out = other;
     Tls13Ks.finished_mac(NULL);
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(other, RFC8448_SERVER_VERIFY, 32));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (other), .other = (RFC8448_SERVER_VERIFY), .bytes = (32))));
 }
 
 // RFC 8446 sec 7.3: the record keys are HKDF-Expand-Label(Secret, "key", "", key_length) and
@@ -1213,14 +1216,14 @@ void test_derive_secret_matches_the_trace(void)
     Tls13Ks.derive_secret(NULL);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_S_HS, out, 32);
 
-    // A label differing in one octet gives an unrelated secret: that is what the label is for.
+    // A label that differs in one octet gives an unrelated secret, and the label exists for that.
     Tls13KsV.derive_args.label = "s hs traffiC";
     Tls13Ks.derive_secret(NULL);
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(out, RFC8448_S_HS, 32));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out), .other = (RFC8448_S_HS), .bytes = (32))));
 }
 
 // RFC 8446 sec 7.1 spells the HkdfLabel prefix "tls13 "; RFC 9147 sec 5.9 replaces it with "dtls13"
-// for DTLS 1.3. Same secret, same label, different prefix, so the two schedules must never agree.
+// for DTLS 1.3. Same secret, same label, different prefix. Thus the two schedules must never agree.
 void test_dtls_prefix_separates_the_schedules(void)
 {
     uint8_t tls_out[32];
@@ -1239,7 +1242,7 @@ void test_dtls_prefix_separates_the_schedules(void)
     Tls13KsV.derive_args.out = tls_out;
     Tls13Ks.derive_secret(NULL);
 
-    memset(g_ks_bytes, 0, sizeof(g_ks_bytes));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ks_bytes), .val = (uint8_t)(0), .bytes = (sizeof(g_ks_bytes)));
     bind_early(&DTLS13_KDF);
     Tls13KsV.derive_args.work = g_hkdf_work;
     Tls13KsV.derive_args.secret = RFC8448_HANDSHAKE;
@@ -1249,20 +1252,20 @@ void test_dtls_prefix_separates_the_schedules(void)
     Tls13Ks.derive_secret(NULL);
 
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_S_HS, tls_out, 32);
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(dtls_out, tls_out, 32));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (dtls_out), .other = (tls_out), .bytes = (32))));
 
-    // The early secret is an Extract with no label at all, so the two variants share it.
+    // The early secret is an Extract with no label at all. Thus the two variants share it.
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_EARLY, g_ks.s + TLS13_KS_EARLY, 32);
 }
 
-// The (EC)DHE input is the only handshake-secret operand that varies per connection, so a different
+// The (EC)DHE input is the only handshake-secret operand that varies per connection. Thus a different
 // shared secret must give a different handshake secret and different traffic secrets.
 void test_a_different_ecdhe_gives_a_different_handshake_secret(void)
 {
     uint8_t ch_sh[32];
     uint8_t ecdhe[32];
     transcript(SH_END, ch_sh);
-    memcpy(ecdhe, RFC8448_ECDHE, sizeof(ecdhe));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ecdhe), .src = (RFC8448_ECDHE), .bytes = (sizeof(ecdhe)));
     ecdhe[31] ^= 0x01;
 
     bind_early(&TLS13_KDF);
@@ -1272,10 +1275,10 @@ void test_a_different_ecdhe_gives_a_different_handshake_secret(void)
     Tls13KsV.step.ch_sh_hash = ch_sh;
     Tls13Ks.handshake(NULL);
 
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(g_ks.s + TLS13_KS_HANDSHAKE, RFC8448_HANDSHAKE, 32));
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(g_ks.s + TLS13_KS_CLIENT_HS, RFC8448_C_HS, 32));
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(g_ks.s + TLS13_KS_SERVER_HS, RFC8448_S_HS, 32));
-    // The early secret is upstream of the (EC)DHE, so it is unchanged.
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_HANDSHAKE), .other = (RFC8448_HANDSHAKE), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_HS), .other = (RFC8448_C_HS), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_SERVER_HS), .other = (RFC8448_S_HS), .bytes = (32))));
+    // The early secret is upstream of the (EC)DHE. Thus it is unchanged.
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_EARLY, g_ks.s + TLS13_KS_EARLY, 32);
 }
 
@@ -1298,14 +1301,14 @@ void test_client_and_server_secrets_differ_at_every_level(void)
     Tls13KsV.step.ch_sfin_hash = ch_sfin;
     Tls13Ks.master(NULL);
 
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(g_ks.s + TLS13_KS_CLIENT_HS, g_ks.s + TLS13_KS_SERVER_HS, 32));
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(g_ks.s + TLS13_KS_CLIENT_AP, g_ks.s + TLS13_KS_SERVER_AP, 32));
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(g_ks.s + TLS13_KS_CLIENT_HS, g_ks.s + TLS13_KS_CLIENT_AP, 32));
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(g_ks.s + TLS13_KS_HANDSHAKE, g_ks.s + TLS13_KS_MASTER, 32));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_HS), .other = (g_ks.s + TLS13_KS_SERVER_HS), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_AP), .other = (g_ks.s + TLS13_KS_SERVER_AP), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_HS), .other = (g_ks.s + TLS13_KS_CLIENT_AP), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_HANDSHAKE), .other = (g_ks.s + TLS13_KS_MASTER), .bytes = (32))));
 }
 
 // A schedule with no storage cannot derive anything: the early step reports it, and the later steps
-// are no-ops rather than writes through a null pointer.
+// are no-ops and not writes through a null pointer.
 void test_a_null_borrow_is_refused(void)
 {
     Tls13KsV.bind.kdf = &TLS13_KDF;
@@ -1326,7 +1329,7 @@ void test_a_null_borrow_is_refused(void)
     Tls13Ks.master(NULL);
 
     uint8_t out[32];
-    memset(out, 0x5a, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0x5a), .bytes = (sizeof(out)));
     Tls13KsV.finished_args.base_secret = RFC8448_S_HS;
     Tls13KsV.finished_args.transcript_hash = ch_sh;
     Tls13KsV.finished_args.out = out;
@@ -1340,7 +1343,7 @@ void test_a_null_borrow_is_refused(void)
 // ---- the SHA-384 arm ------------------------------------------------------
 //
 // RFC 8446 sec 7.1 keys the schedule off the cipher suite's hash, and every case above runs the
-// SHA-256 arm against the RFC 8448 trace. There is no published SHA-384 trace, so this one is
+// SHA-256 arm against the RFC 8448 trace. There is no published SHA-384 trace. Thus this one is
 // openssl's: tools/harness.py crypto hkdf384 walks the same chain term by term with the openssl CLI
 // and refuses to emit anything unless it first reproduces RFC 5869 A.1, the RFC 8448 sec 3 "derived"
 // secret, RFC 6234 sec 8.5's SHA-384("abc") and RFC 4231 sec 4.2's HMAC-SHA-384.
@@ -1448,7 +1451,7 @@ void test_sha384_finished_mac(void)
     expect_term(v->verify, verify, "verify_data");
 }
 
-// The bound hash is what sets the secret length, and a caller reads it back rather than assuming it.
+// The bound hash is what sets the secret length, and a caller reads it back and not assuming it.
 void test_the_bound_hash_sets_the_secret_length(void)
 {
     bind_early(&TLS13_KDF);
@@ -1459,7 +1462,7 @@ void test_the_bound_hash_sets_the_secret_length(void)
     TEST_ASSERT_EQUAL_UINT(48u, (unsigned)Tls13KsV.len);
     TEST_ASSERT_EQUAL_UINT(48u, (unsigned)g_ks.len);
 
-    // The layout does not move with the hash: a term is one TLS13_SECRET_MAX slot either way.
+    // The layout does not move with the hash: a term is one TLS13_SECRET_MAX field either way.
     TEST_ASSERT_EQUAL_UINT(48u, (unsigned)TLS13_SECRET_MAX);
     TEST_ASSERT_EQUAL_UINT(TLS13_SECRET_MAX, (unsigned)TLS13_KS_HANDSHAKE);
 }
@@ -1471,8 +1474,8 @@ void test_the_two_hashes_give_different_schedules(void)
     uint8_t early256[32];
 
     bind_early(&TLS13_KDF);
-    memcpy(early256, g_ks.s + TLS13_KS_EARLY, sizeof(early256));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (early256), .src = (g_ks.s + TLS13_KS_EARLY), .bytes = (sizeof(early256)));
 
     bind_early384(&TLS13_KDF);
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(early256, g_ks.s + TLS13_KS_EARLY, sizeof(early256)));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (early256), .other = (g_ks.s + TLS13_KS_EARLY), .bytes = (sizeof(early256)))));
 }

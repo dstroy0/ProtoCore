@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Cross-reference the Espressif radio blobs across every ESP variant the SDK ships.
 
-A driver that replaces the vendor radio has to work on more than one die, so the first question is
+A driver that replaces the vendor radio has to work on more than one die. Thus the first question is
 which entry points every variant has in common and which are one part's alone. This reads each
-variant's blobs with that variant's own objdump - the C-series parts are RISC-V, not xtensa, so one
+variant's blobs with that variant's own objdump - the C-series parts are RISC-V, not xtensa. Thus one
 toolchain does not cover them - and reports the parity.
 
 Symbol tables only: this reads names, not code.
@@ -153,7 +153,7 @@ def main():
 
     chips = [c for c, _ in present]
     # A die that ships no 802.11 MAC has nothing to be at parity with on the WiFi path: H2 is
-    # 802.15.4 and BLE only. Intersecting across those collapses the answer to noise, so the
+    # 802.15.4 and BLE only. Intersecting across those collapses the answer to noise. Thus the
     # parity figures below are over the dies that carry both libpp and libnet80211.
     wifi = [
         c

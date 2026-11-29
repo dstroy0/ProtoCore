@@ -20,21 +20,20 @@ EMBED_BEGIN_DECLS
  * 0x30-0x3D (a single write triggers the command), the read-only **status** registers at 0x30-0x3D read
  * with the burst bit set, and both FIFOs at 0x3F.
  *
- * The huge modem configuration (band, data rate, deviation, sync word) is board/tool-specific, so the
+ * The huge modem configuration (band, data rate, deviation, sync word) is board/tool-specific. Thus the
  * caller supplies it as a register table (a TI SmartRF Studio export); the driver resets the chip, writes
  * that table, sets the channel, and verifies the VERSION status register talks back. Packets use variable
  * length mode (a leading length byte) with appended RSSI/LQI status. Bridge received payloads northbound
  * with protocore_gateway_uplink. The register/strobe/FIFO protocol is host-testable against a mock; the RF link
  * needs the module.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
 // PROTOCORE_CC1101_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Full-duplex SPI transfer of @p len bytes (chip-select toggled by the callback). */
 typedef void (*protocore_cc1101_spi_fn)(const uint8_t *tx, uint8_t *rx, uint8_t len, void *ctx);
@@ -61,7 +60,7 @@ typedef struct
     uint8_t channel; ///< CHANNR (0x0A): channel number on top of the base frequency.
 } protocore_cc1101_config;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*init)(const uint8_t *, const protocore_cc1101_bus *, const protocore_cc1101_config *);
@@ -75,7 +74,7 @@ PROTOCORE_NS_LAYOUT(Cc1101Ns, init, send, tx_done, set_rx, recv, rssi_dbm);
 
 /**
  * @brief Reset the CC1101, apply cfg, set the channel, and confirm it is .
- * @param work PROTOCORE_CC1101_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_CC1101_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @param cfg Cfg
  * @return EMBED_TRUE on success.
@@ -84,7 +83,7 @@ embed_bool protocore_cc1101_init(const uint8_t *work, const protocore_cc1101_bus
                                  const protocore_cc1101_config *cfg);
 /**
  * @brief Transmit len bytes as a variable-length packet (leading length .
- * @param work PROTOCORE_CC1101_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_CC1101_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @param data Data
  * @param len Len
@@ -94,20 +93,20 @@ embed_bool protocore_cc1101_send(const uint8_t *work, const protocore_cc1101_bus
                                  uint8_t len);
 /**
  * @brief True once the state machine returned to IDLE after a transmit.
- * @param work PROTOCORE_CC1101_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_CC1101_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_cc1101_tx_done(const uint8_t *work, const protocore_cc1101_bus *bus);
 /**
  * @brief Flush RX and enter receive mode (strobe RX). Then poll protocore_cc1101_recv().
- * @param work PROTOCORE_CC1101_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_CC1101_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  */
 void protocore_cc1101_set_rx(const uint8_t *work, const protocore_cc1101_bus *bus);
 /**
  * @brief If a packet is waiting, read it (length byte + payload + appended RSSI/LQI status).
- * @param work PROTOCORE_CC1101_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_CC1101_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @param buf Buf
  * @param cap Cap
@@ -118,7 +117,7 @@ int protocore_cc1101_recv(const uint8_t *work, const protocore_cc1101_bus *bus, 
                           int16_t *rssi_dbm);
 /**
  * @brief Convert a raw CC1101 RSSI register value to dBm (TI datasheet formula). Pure.
- * @param work PROTOCORE_CC1101_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_CC1101_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param raw Raw
  * @return The int16_t.
  */

@@ -13,6 +13,7 @@ protocore_add_module(server/web/edge_cache/edge_cache_proxy
     network_drivers/presentation/http/httpcache
     network_drivers/session
     network_drivers/transport/tcp
+    network_drivers/application/dns/dial
     network_drivers/transport/tcp/client
     network_drivers/transport/tcp/protocol
     server/clock

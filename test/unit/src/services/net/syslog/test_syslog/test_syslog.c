@@ -3,7 +3,9 @@
 //
 #include "network_drivers/transport/udp/udp.h"
 #include "services/net/syslog/syslog.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -126,7 +128,7 @@ void test_length_matches_strlen()
     SyslogV.record.msg = "payload";
     Syslog.format(protocore_syslog_span());
     size_t n = SyslogV.n;
-    TEST_ASSERT_EQUAL_UINT(strlen(buf), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 }
 
 void test_init_and_log_captured()
@@ -143,7 +145,7 @@ void test_init_and_log_captured()
     Syslog.log(protocore_syslog_span());
     TEST_ASSERT_TRUE(SyslogV.ok);
     const char *expect = "<134>1 - host1 myapp - - - hello";
-    TEST_ASSERT_EQUAL_UINT(strlen(expect), udp_cap_len());
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX), udp_cap_len());
     TEST_ASSERT_EQUAL_MEMORY(expect, udp_cap(), udp_cap_len());
 }
 
@@ -201,7 +203,7 @@ void test_init_truncates_long_fields()
 {
     protocore_net_host_udp_reset();
     char longname[PROTOCORE_SYSLOG_FIELD_MAX + 16];
-    memset(longname, 'H', sizeof(longname) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (uint8_t)('H'), .bytes = (sizeof(longname) - 1));
     longname[sizeof(longname) - 1] = '\0';
     SyslogV.collector.addr = "10.0.0.1";
     SyslogV.collector.port = 514;
@@ -214,7 +216,7 @@ void test_init_truncates_long_fields()
     Syslog.log(protocore_syslog_span());
     TEST_ASSERT_TRUE(SyslogV.ok);
     const char *sent = (const char *)udp_cap();
-    const char *host = strstr(sent, "1 - ") + 4;
+    const char *host = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent), .cap = MMGR_CARCER_MAX, .other = ("1 - "), .other_cap = MMGR_CARCER_MAX)) + 4;
     size_t hcount = 0;
     while (host[hcount] == 'H')
     {
@@ -291,7 +293,7 @@ void test_log_overflow_when_ready()
 {
     protocore_net_host_udp_reset();
     char longname[PROTOCORE_SYSLOG_FIELD_MAX + 16];
-    memset(longname, 'H', sizeof(longname) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (uint8_t)('H'), .bytes = (sizeof(longname) - 1));
     longname[sizeof(longname) - 1] = '\0';
     SyslogV.collector.addr = "10.0.0.1";
     SyslogV.collector.port = 514;
@@ -300,7 +302,7 @@ void test_log_overflow_when_ready()
     SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
     Syslog.init(protocore_syslog_span());
     char longmsg[240];
-    memset(longmsg, 'M', sizeof(longmsg) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longmsg), .val = (uint8_t)('M'), .bytes = (sizeof(longmsg) - 1));
     longmsg[sizeof(longmsg) - 1] = '\0';
 
     SyslogV.record.severity = SYSLOG_INFO;

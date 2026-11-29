@@ -12,16 +12,16 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/ntp_server/ntp_server.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 #include "endian/endian.h"
 EMBED_BEGIN_DECLS
 
 // memset, memcpy
 
-#include "network_drivers/transport/udp/server/server.h"      // UdpListener: the port 123 bind and the reply
-#include "server/clock/clock.h"                               // Clock.millis: the sub-second fraction
-#include "services/timing_position/time_source/time_source.h" // protocore_time_now: the seconds we serve
+#include "network_drivers/transport/udp/server/server.h" // UdpListener: the port 123 bind and the reply
+#include "server/clock/clock.h"                          // Clock.millis: the sub-second fraction
+#include "server/clock/time_source/time_source.h"        // protocore_time_now: the seconds we serve
 
 void protocore_ntp_server_build_response(const uint8_t *work)
 {
@@ -93,17 +93,17 @@ typedef struct
     uint32_t refid;
 } NtpServerCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define NTP_SERVER_OFF_CTX 0u
 static_assert(NTP_SERVER_OFF_CTX + sizeof(NtpServerCtx) <= PROTOCORE_NTP_SERVER_BORROW,
               "PROTOCORE_NTP_SERVER_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     NTP_SERVER_OFF_CTX % _Alignof(NtpServerCtx) == 0,
     "NTP_SERVER_OFF_CTX is not a multiple of alignof(NtpServerCtx) - NTP_SERVER_CTX() would return a misaligned "
@@ -125,12 +125,17 @@ typedef struct
 } NtpServerOwnCtx;
 static NtpServerOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ntp_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_NTP_SERVER_BORROW));
+LocusCarcerum(ntp_server_span_site, MMGR_MINIMUM_SECURITY(ntp_server_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ntp_server_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_NTP_SERVER_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&ntp_server_span_site.ntp_server_span_cells,
+                                                             PROTOCORE_NTP_SERVER_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         NTP_SERVER_CTX(s_own.span)->refid = PROTOCORE_NTP_REFID_LOCL;
         NTP_SERVER_CTX(s_own.span)->stratum = PROTOCORE_NTP_SERVER_STRATUM;
@@ -142,8 +147,8 @@ uint8_t *protocore_ntp_server_span(void)
 static void protocore_ntp_server_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer,
                                              void *ctx)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_ntp_server_span();
 
     (void)ctx;
@@ -153,7 +158,7 @@ static void protocore_ntp_server_udp_handler(const uint8_t *data, size_t len, co
         return;
     }
     // Sub-second fraction from the monotonic ms clock (best-effort; not phase-locked to the
-    // 1 Hz second boundary, so the sub-second component is approximate on this class of clock).
+    // 1 Hz second boundary. Thus the sub-second component is approximate on this class of clock).
     uint32_t frac = (uint32_t)(((uint64_t)(Clock.ms % 1000u) << 32) / 1000u);
 
     uint8_t resp[PROTOCORE_NTP_PACKET_LEN];

@@ -4,32 +4,31 @@
 
 ## What this example teaches
 
-This registers a WebSocket endpoint (RFC 6455) at `/ws` with three callbacks -
-connect, message, close - and echoes each text frame back with an `echo: `
-prefix. A tiny test page at `/` connects and lets you type.
+This registers a WebSocket endpoint (RFC 6455) at `/ws`, with a callback for connect, message and close.
+It sends each text frame back with an `echo: ` prefix. A tiny test page at `/` connects and lets you type.
 
-**One call, three callbacks.** `on_ws(path, connect, message, close)` wires the
-whole endpoint:
+**One call, three callback functions.** `on_ws(path, connect, message, close)` connects the whole
+endpoint:
 
 ```cpp
-server.on_ws("/ws", ws_connect, ws_message, ws_close);
+on_ws("/ws", ws_connect, ws_message, ws_close);
 ```
 
-**Reading the incoming frame.** When a message arrives, the payload is in
-`ws_pool[ws_id].buf` (null-terminated, up to `WS_FRAME_SIZE`). You reply with
+**Read the frame that comes in.** When a message arrives, the payload is in `ws_pool[ws_id].buf` (it ends
+with a NUL, up to `WS_FRAME_SIZE`). You reply with
 `ws_send_text()` (or `ws_send_binary()`):
 
 ```cpp
 void ws_message(uint8_t ws_id) {
     char out[WS_FRAME_SIZE + 8];
     snprintf(out, sizeof(out), "echo: %s", (const char *)ws_pool[ws_id].buf);
-    server.ws_send_text(ws_id, out);
+    ws_send_text(ws_id, out);
 }
 ```
 
-The connect callback greets the new client; the close callback is where you would
-release any per-connection state (none here). Each WebSocket occupies one
-connection slot (capped at `MAX_WS_CONNS`). For `wss://` over TLS see
+The connect callback sends a first message to the new client. The close callback is where you release the
+state of the connection (none here). Each WebSocket uses one connection slot (with the limit
+`MAX_WS_CONNS`). For `wss://` over TLS see
 [SecureWebSocket](../SecureWebSocket); for transparent compression see
 [WebSocketCompression](../WebSocketCompression).
 
@@ -41,16 +40,28 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/L6-Presentation/WebSocket/WebSocket.ino
 ```
 
-Flash, browse to `http://<ip>/`, and type - each line comes back echoed.
+Flash, browse to `http://<ip>/`, and type. Each line comes back to you.
 
 ## Annotated source
 
-The complete sketch ([WebSocket.ino](WebSocket.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`WebSocket.ino`](WebSocket.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file WebSocket.ino
+ * @brief Bidirectional WebSocket echo (RFC 6455) via on_ws().
+ *
+ * Registers a WebSocket endpoint at /ws: each text frame the browser sends is
+ * echoed back with an "echo: " prefix. The incoming message is read from
+ * ws_pool[ws_id].buf (null-terminated). A tiny test page is served at /.
+ *
+ * Flash, open Serial @ 115200 for the IP, then browse to http://<ip>/ and type.
+ */
+
+#define PROTOCORE_ENABLE_WEBSOCKET 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
@@ -58,30 +69,25 @@ with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
-// Test page: open a WebSocket to /ws, append messages, send on Enter.
 static const char PAGE[] = "<!doctype html><meta charset=utf-8><title>WS echo</title>"
                            "<input id=i autofocus><pre id=o></pre><script>"
                            "var w=new WebSocket('ws://'+location.host+'/ws');"
                            "w.onmessage=function(e){o.textContent+=e.data+'\\n'};"
                            "i.onkeydown=function(e){if(e.key=='Enter'){w.send(i.value);i.value=''}}</script>";
 
-// Fires when a client finishes the WebSocket handshake.
 void ws_connect(uint8_t ws_id)
 {
-    server.ws_send_text(ws_id, "connected to /ws - type something");
+    ws_send_text(ws_id, "connected to /ws - type something");
 }
 
-// Fires per inbound frame; the payload is in ws_pool[ws_id].buf (null-terminated).
 void ws_message(uint8_t ws_id)
 {
     char out[WS_FRAME_SIZE + 8];
     snprintf(out, sizeof(out), "echo: %s", (const char *)ws_pool[ws_id].buf);
-    server.ws_send_text(ws_id, out);
+    ws_send_text(ws_id, out);
 }
 
-// Fires on disconnect; release any per-connection state here (none in this demo).
 void ws_close(uint8_t ws_id)
 {
     (void)ws_id;
@@ -100,16 +106,16 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/html", PAGE); });
-    server.on_ws("/ws", ws_connect, ws_message, ws_close);
-    server.begin(80);
+    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
+    on_ws("/ws", ws_connect, ws_message, ws_close);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

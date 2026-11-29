@@ -19,7 +19,7 @@
  * names are pure and host-tested. The apply and the readback go through the L1 phy contract,
  * which reports failure when the part carries no radio backend.
  *
- * The module exports one symbol, @ref Radio. Everything in radio_power.c has internal linkage, so no
+ * The module exports one symbol, @ref Radio. Everything in radio_power.c has internal linkage. Thus no
  * name from this module reaches the library-wide symbol space and none of them can collide.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -113,8 +113,8 @@ extern RadioNs Radio;
 /**
  * @brief The PROTOCORE_RADIO_POWER_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where that
- * borrow comes from. Taken once from the end of the pool, so it lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool. Thus it lasts the life of the program.
  *
  * @return the span.
  */

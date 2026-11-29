@@ -6,7 +6,7 @@
  * @brief 32 MB PSRAM profile - the largest RAM-backed pools.
  *
  * Included before the chip profile (wins for memory-bound sizes). Same PSRAM-resident caveat
- * as 8mbpsram.h. `#ifndef`-guarded, so your -D overrides still win.
+ * as 8mbpsram.h. `#ifndef`-guarded. Thus your -D overrides still win.
  */
 
 #ifndef PROTOCORE_32MBPSRAM_H

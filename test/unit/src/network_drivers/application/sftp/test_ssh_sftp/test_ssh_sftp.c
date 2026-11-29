@@ -3,19 +3,22 @@
 //
 // Host tests for the SFTP version 3 wire codec (network_drivers/application/sftp/sftp.h).
 //
-// draft-ietf-secsh-filexfer-02 sec 3 states the framing in one sentence: "The `length' is the
-// length of the data area, and does not include the `length' field itself." Every packet this
-// module builds stands or falls on that one arithmetic, because an SFTP peer reads the next
-// packet's boundary from it - a length off by four resynchronizes the whole stream onto garbage.
-// test_packet_length_excludes_the_length_field is therefore the load-bearing case, checked against
-// a SSH_FXP_VERSION packet whose payload sec 4 fixes at exactly five octets.
+// The draft draft-ietf-secsh-filexfer-02 sec 3 states the framing in one sentence. The length is the length of the data
+// area, and does not include the length field itself. Every packet that this module builds depends on that arithmetic.
+// An SFTP peer reads the boundary of the next packet from it. A length that is off by four puts the whole stream out of
+// step.
 //
-// The rest is anchored on the draft's published constants (sec 3 packet types, sec 5 ATTRS flag
-// bits and field order, sec 6.3 pflags, sec 7 status codes and response layouts) and on POSIX.1
-// permission bits for the longname's mode column.
+// Thus the main case is test_packet_length_excludes_the_length_field. It checks a SSH_FXP_VERSION packet, whose payload
+// sec 4 fixes at exactly five octets.
+//
+// The other cases use the published constants of the draft. They are the sec 3 packet types, the sec 5 ATTRS flag bits
+// and field order, the sec 6.3 pflags, and the sec 7 status codes and layouts. They also use the POSIX.1 permission
+// bits for the mode column of the longname.
 
 #include "network_drivers/application/sftp/sftp/sftp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -28,9 +31,9 @@ void tearDown(void)
 {
 }
 
-// sec 3: "uint32 length / byte type / byte[length - 1] data payload". sec 4 gives SSH_FXP_VERSION
-// a single uint32 body, so its data area is 1 (type) + 4 (version) = 5 octets and the whole packet
-// is 4 + 5 = 9. A length field of 9 would be the count including itself, which the draft forbids.
+// Sec 3: "uint32 length / byte type / byte[length - 1] data payload". Sec 4 gives SSH_FXP_VERSION a single uint32 body.
+// Thus its data area is 1 (type) + 4 (version) = 5 octets, and the whole packet is 4 + 5 = 9. A length field of 9 is
+// the count with itself, which the draft forbids.
 void test_packet_length_excludes_the_length_field(void)
 {
     uint8_t out[32];
@@ -110,14 +113,17 @@ void test_protocol_constants(void)
     TEST_ASSERT_EQUAL_HEX32(0x00000020u, PROTOCORE_SSH_FXF_EXCL);
 }
 
-// sec 7: "uint32 id / uint32 error/status code / string error message / string language tag".
+// Sec 7: "uint32 id / uint32 error/status code / string error message / string language tag".
 // Octet by octet, with id 7 and SSH_FX_NO_SUCH_FILE:
+//
+// ```
 //   00 00 00 13   length = 19 = 1 type + 4 id + 4 code + (4+2) message + (4+0) language tag
 //   65            SSH_FXP_STATUS = 101
 //   00 00 00 07   id
 //   00 00 00 02   SSH_FX_NO_SUCH_FILE
 //   00 00 00 02 6E 6F   "no"
 //   00 00 00 00   the empty language tag, still a string
+// ```
 void test_status_response_layout(void)
 {
     uint8_t out[64];
@@ -147,9 +153,9 @@ void test_status_response_layout(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_EMPTY, out, n);
 }
 
-// sec 7: SSH_FXP_HANDLE is "uint32 id / string handle", SSH_FXP_DATA is "uint32 id / string data".
-// A string is a uint32 count followed by that many raw octets, so a handle containing a NUL is
-// carried whole rather than cut at it.
+// Sec 7: SSH_FXP_HANDLE is "uint32 id / string handle", and SSH_FXP_DATA is "uint32 id / string data". A string is a
+// uint32 count, then that many raw octets. Thus the codec carries a handle with a NUL whole, and does not cut it at the
+// NUL.
 void test_handle_and_data_responses(void)
 {
     uint8_t out[64];
@@ -189,13 +195,13 @@ void test_handle_and_data_responses(void)
     TEST_ASSERT_EQUAL_size_t(13, n); // 4 length + 1 type + 4 id + 4 string count
 }
 
-// sec 5 fixes the ATTRS field order: flags, then size, then uid and gid, then permissions, then
-// atime and mtime, each present only if its flag bit is set. With SIZE|PERMS set the uid/gid pair
-// is absent, so permissions must sit immediately after the eight octets of size.
+// Sec 5 fixes the ATTRS field order: flags, size, uid and gid, permissions, then atime and mtime. Each is present only
+// if its flag bit is 1. With SIZE|PERMS set, the uid/gid pair is absent. Thus permissions must come immediately after
+// the eight octets of size.
 void test_attrs_field_order_and_presence(void)
 {
     SftpAttrs a;
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     a.flags = PROTOCORE_SSH_FILEXFER_ATTR_SIZE | PROTOCORE_SSH_FILEXFER_ATTR_PERMS;
     a.size = 0x0102030405060708ULL;
     a.permissions = 0100644u; // S_IFREG | rw-r--r--, which is 33188 = 0x81A4
@@ -219,7 +225,7 @@ void test_attrs_field_order_and_presence(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, n);
 
     // With no flags set the blob is the flag word alone.
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     a.size = 999;
     a.permissions = 0777;
     SftpV.build_attrs_args.id = 0;
@@ -247,7 +253,7 @@ void test_attrs_round_trip(void)
     for (size_t i = 0; i < sizeof(FLAGS) / sizeof(FLAGS[0]); i++)
     {
         SftpAttrs a;
-        memset(&a, 0, sizeof(a));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
         a.flags = FLAGS[i];
         a.size = 0xDEADBEEFCAFEBABEULL;
         a.permissions = 0100755u;
@@ -283,23 +289,22 @@ void test_attrs_round_trip(void)
         TEST_ASSERT_EQUAL_HEX32((FLAGS[i] & PROTOCORE_SSH_FILEXFER_ATTR_PERMS) ? a.permissions : 0, got.permissions);
         TEST_ASSERT_EQUAL_HEX32((FLAGS[i] & PROTOCORE_SSH_FILEXFER_ATTR_ACMODTIME) ? a.atime : 0, got.atime);
         TEST_ASSERT_EQUAL_HEX32((FLAGS[i] & PROTOCORE_SSH_FILEXFER_ATTR_ACMODTIME) ? a.mtime : 0, got.mtime);
-        // The whole blob was consumed: no field was skipped and none was read twice.
+        // The reader consumed the whole blob: it skipped no field, and read none two times.
         TEST_ASSERT_EQUAL_size_t(n - 4, r.off);
     }
 }
 
-// sec 5: "Implementations SHOULD ignore extended data fields that they do not understand." An
-// ATTRS blob carrying SSH_FILEXFER_ATTR_EXTENDED must be walked past, leaving the reader positioned
-// at whatever follows the blob rather than inside it.
+// Sec 5: implementations SHOULD ignore extended data fields that they do not understand. The reader must walk past an
+// ATTRS blob with SSH_FILEXFER_ATTR_EXTENDED. It then stops at the data after the blob, and not inside it.
 void test_attrs_skips_extended_fields(void)
 {
     static const uint8_t BLOB[] = {
-        0x80, 0x00, 0x00, 0x01,                         // flags = EXTENDED | SIZE
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2A, // size = 42
-        0x00, 0x00, 0x00, 0x01,                         // extended_count = 1
-        0x00, 0x00, 0x00, 0x03, 'a',  '@',  'b',        // extended_type
-        0x00, 0x00, 0x00, 0x02, 0xAA, 0xBB,             // extended_data
-        0xC0, 0xDE                                      // a trailing field the caller reads next
+        0x80, 0x00, 0x00, 0x01,                         // The flags: EXTENDED | SIZE.
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2A, // The size: 42.
+        0x00, 0x00, 0x00, 0x01,                         // The extended_count: 1.
+        0x00, 0x00, 0x00, 0x03, 'a',  '@',  'b',        // The extended_type.
+        0x00, 0x00, 0x00, 0x02, 0xAA, 0xBB,             // The extended_data.
+        0xC0, 0xDE                                      // The next field, which the caller reads after the blob.
     };
     SftpReader r;
     SftpV.rd_init_args.r = &r;
@@ -328,7 +333,7 @@ void test_attrs_skips_extended_fields(void)
 void test_name_response_layout(void)
 {
     SftpAttrs a;
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     a.flags = PROTOCORE_SSH_FILEXFER_ATTR_PERMS;
     a.permissions = 0040755u; // S_IFDIR | rwxr-xr-x
 
@@ -375,7 +380,7 @@ void test_name_response_layout(void)
     SftpV.rd_string_args.out_len = &sl;
     Sftp.rd_string(sftp_work);
     TEST_ASSERT_TRUE(SftpV.ok);
-    TEST_ASSERT_EQUAL_UINT32(strlen("drwxr-xr-x 1 0 0 0 Jan 1 1970 /"), sl);
+    TEST_ASSERT_EQUAL_UINT32(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("drwxr-xr-x 1 0 0 0 Jan 1 1970 /"), .cap = MMGR_CARCER_MAX), sl);
 
     SftpAttrs got;
     SftpV.rd_attrs_args.r = &r;
@@ -387,10 +392,12 @@ void test_name_response_layout(void)
     TEST_ASSERT_EQUAL_size_t(n, r.off); // the packet ends exactly where its length said
 }
 
-// The framer sees the stream one read at a time. Fewer than four octets is "need more"; a complete
-// prefix gives 4 + the declared payload; a declared length past what the caller can hold, and a
-// zero length (a packet with no type octet, which sec 3 does not allow), are both unparseable and
-// come back as SIZE_MAX so the caller drops the connection rather than waiting forever.
+// The framer sees the stream one read at a time. Fewer than four octets give "need more". A complete prefix gives 4 +
+// the declared payload.
+//
+// Two lengths are unparseable, and come back as SIZE_MAX. One is a declared length past what the caller can hold. The
+// other is a zero length, a packet with no type octet, which sec 3 does not permit. Thus the caller drops the
+// connection, and does not wait forever.
 void test_frame_length(void)
 {
     static const uint8_t P[] = {0x00, 0x00, 0x00, 0x05, 0x02, 0x00, 0x00, 0x00, 0x03};
@@ -442,9 +449,8 @@ void test_frame_length(void)
     TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);
 }
 
-// The reader is the only thing standing between a hostile packet and the parser above it. Once a
-// read runs off the end it must stay failed, and every later read must return zero rather than
-// whatever lies past the buffer.
+// Only the reader is between a hostile packet and the parser above it. When a read runs off the end, it must stay
+// failed. Every later read must return zero, and not the data past the buffer.
 void test_reader_stays_failed_after_a_short_read(void)
 {
     static const uint8_t BUF[3] = {0x01, 0x02, 0x03};
@@ -463,13 +469,13 @@ void test_reader_stays_failed_after_a_short_read(void)
     TEST_ASSERT_FALSE(r.ok);
     SftpV.rd_u8_args.r = &r;
     Sftp.rd_u8(sftp_work);
-    TEST_ASSERT_EQUAL_HEX8(0, SftpV.value); // the remaining octet is not handed out
+    TEST_ASSERT_EQUAL_HEX8(0, SftpV.value); // The last octet does not go out.
     SftpV.rd_u64_args.r = &r;
     Sftp.rd_u64(sftp_work);
     TEST_ASSERT_EQUAL_UINT64(0, SftpV.u64);
     TEST_ASSERT_FALSE(r.ok);
 
-    // A u64 that needs eight octets from a seven-octet buffer fails without consuming any.
+    // A u64 that needs eight octets from a seven-octet buffer fails, and consumes none.
     static const uint8_t SEVEN[7] = {1, 2, 3, 4, 5, 6, 7};
     SftpV.rd_init_args.r = &r;
     SftpV.rd_init_args.payload = SEVEN;
@@ -481,8 +487,8 @@ void test_reader_stays_failed_after_a_short_read(void)
     TEST_ASSERT_FALSE(r.ok);
 }
 
-// A string whose declared count runs past the payload is the classic SFTP overread. It must be
-// refused on the count, before any pointer into the payload is handed back.
+// A string whose declared count runs past the payload is the classic SFTP overread. The reader must refuse it on the
+// count, before it gives back a pointer into the payload.
 void test_reader_refuses_a_string_longer_than_the_payload(void)
 {
     static const uint8_t BAD[6] = {0x00, 0x00, 0x00, 0x10, 0xAA, 0xBB}; // declares 16, carries 2
@@ -516,7 +522,7 @@ void test_reader_refuses_a_string_longer_than_the_payload(void)
     Sftp.rd_u8(sftp_work);
     TEST_ASSERT_EQUAL_HEX8(0xC0, SftpV.value);
 
-    // Reading an ATTRS blob out of a truncated payload fails rather than inventing fields.
+    // A read of an ATTRS blob out of a truncated payload fails, and does not make up fields.
     static const uint8_t SHORT_ATTRS[6] = {0x00, 0x00, 0x00, 0x01, 0x00, 0x00}; // SIZE set, 2 of 8 octets
     SftpV.rd_init_args.r = &r;
     SftpV.rd_init_args.payload = SHORT_ATTRS;
@@ -529,8 +535,8 @@ void test_reader_refuses_a_string_longer_than_the_payload(void)
     TEST_ASSERT_FALSE(SftpV.ok);
 }
 
-// A packet that does not fit reports zero rather than a truncated one, and the failure sticks: a
-// writer that overflowed midway must not produce a length prefix for the part that did fit.
+// A packet that does not fit reports zero, and not a truncated packet. The failure stays. A writer that overflowed in
+// the middle must not make a length prefix for the part that did fit.
 void test_writer_overflow_is_final(void)
 {
     uint8_t small[12];
@@ -568,7 +574,7 @@ void test_writer_overflow_is_final(void)
     Sftp.wr_finish(sftp_work);
     TEST_ASSERT_EQUAL_size_t(0, SftpV.n);
 
-    // Every builder inherits that: a nine-octet VERSION packet needs nine octets.
+    // Every builder has that rule: a nine-octet VERSION packet needs nine octets.
     uint8_t out[16];
     SftpV.build_version_args.out = out;
     SftpV.build_version_args.cap = 8;
@@ -594,9 +600,8 @@ void test_writer_overflow_is_final(void)
     TEST_ASSERT_EQUAL_size_t(0, SftpV.n);
 }
 
-// A READDIR reply cannot know its entry count until it has written the entries, so the count is
-// reserved and backfilled. The patch must land on the four octets wr_pos named and disturb nothing
-// around them.
+// A READDIR reply cannot know its entry count until it writes the entries. Thus the writer reserves the count, and
+// fills it in later. The patch must go on the four octets that wr_pos named, and change nothing around them.
 void test_patch_u32_backfills_a_reserved_count(void)
 {
     uint8_t buf[32];
@@ -657,7 +662,7 @@ void test_patch_u32_backfills_a_reserved_count(void)
 
     // A patch aimed past the buffer writes nothing.
     uint8_t guard[8];
-    memset(guard, 0x5A, sizeof(guard));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (guard), .val = (uint8_t)(0x5A), .bytes = (sizeof(guard)));
     SftpWriter g;
     SftpV.wr_init_args.w = &g;
     SftpV.wr_init_args.out = guard;
@@ -671,12 +676,16 @@ void test_patch_u32_backfills_a_reserved_count(void)
     TEST_ASSERT_EQUAL_HEX8(0x5A, guard[7]);
 }
 
-// sec 7's sample longname begins "-rwxr-xr-x", the ls-style rendering of a regular file with POSIX
-// mode 0755. Each character below is derived from the POSIX.1 permission bit it reports:
+// The sample longname of sec 7 begins "-rwxr-xr-x", the ls form of a regular file with POSIX mode
+// 0755. Each character below comes from the POSIX.1 permission bit that it reports:
+//
+// ```
 //   S_IRUSR 0400 S_IWUSR 0200 S_IXUSR 0100 S_IRGRP 0040 S_IWGRP 0020 S_IXGRP 0010
 //   S_IROTH 0004 S_IWOTH 0002 S_IXOTH 0001
-// so 0755 = r,w,x / r,-,x / r,-,x and 0644 = r,w,- / r,-,- / r,-,-. The leading character is 'd'
-// for a directory and '-' otherwise.
+// ```
+//
+// Thus 0755 = r,w,x / r,-,x / r,-,x, and 0644 = r,w,- / r,-,- / r,-,-. The first character is 'd'
+// for a directory, and '-' for each other type.
 void test_longname_permission_column(void)
 {
     struct
@@ -704,11 +713,11 @@ void test_longname_permission_column(void)
         size_t n = SftpV.n;
         TEST_ASSERT_TRUE(n > 10);
         TEST_ASSERT_EQUAL_STRING_LEN(CASES[i].want, out, 10);
-        TEST_ASSERT_EQUAL_CHAR(' ', out[10]); // sec 7: "Fields are separated by spaces"
+        TEST_ASSERT_EQUAL_CHAR(' ', out[10]); // Sec 7: spaces separate the fields.
     }
 }
 
-// The mode column reads only the nine permission bits, so the file-type bits a POSIX mode carries
+// The mode column reads only the nine permission bits. Thus the file-type bits a POSIX mode carries
 // above them (S_IFREG 0100000, S_IFDIR 0040000) must not leak into it.
 void test_longname_ignores_the_file_type_bits(void)
 {
@@ -738,7 +747,7 @@ void test_longname_ignores_the_file_type_bits(void)
 
 // sec 7 fixes the field order of the recommended longname: permissions, link count, owner, group,
 // size, modification time, then the file name last. The size and the name are the two fields this
-// module takes from its caller, so both must appear, in that order, with the name at the end.
+// module takes from its caller. Thus both must appear, in that order, with the name at the end.
 void test_longname_carries_the_size_and_ends_with_the_name(void)
 {
     char out[128];
@@ -751,19 +760,19 @@ void test_longname_carries_the_size_and_ends_with_the_name(void)
     SftpV.format_longname_args.cap = sizeof(out);
     Sftp.format_longname(sftp_work);
     size_t n = SftpV.n;
-    TEST_ASSERT_EQUAL_size_t(strlen(out), n);
-    TEST_ASSERT_NOT_NULL(strstr(out, " 348911 "));
-    TEST_ASSERT_EQUAL_STRING("t-filexfer", out + n - strlen("t-filexfer"));
-    TEST_ASSERT_EQUAL_CHAR(' ', out[n - strlen("t-filexfer") - 1]);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = (" 348911 "), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_EQUAL_STRING("t-filexfer", out + n - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("t-filexfer"), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_CHAR(' ', out[n - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("t-filexfer"), .cap = MMGR_CARCER_MAX) - 1]);
 }
 
-// longname is a display field, so a short buffer clips it rather than refusing: sec 7 says clients
-// "SHOULD NOT attempt to parse the longname field for file attributes", and an empty listing column
-// is worse than a short one. The result is always NUL-terminated inside the caller's buffer.
+// The field longname is a display field. Thus a short buffer clips it, and does not refuse it. Sec 7 says that clients
+// SHOULD NOT parse the longname field for file attributes. An empty listing column is worse than a short one. The
+// result is always NUL-terminated inside the buffer of the caller.
 void test_longname_clips_to_the_buffer(void)
 {
     char out[8];
-    memset(out, 0x7F, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0x7F), .bytes = (sizeof(out)));
     SftpV.format_longname_args.is_dir = EMBED_FALSE;
     SftpV.format_longname_args.perms = 0644;
     SftpV.format_longname_args.size = 1234;
@@ -774,6 +783,6 @@ void test_longname_clips_to_the_buffer(void)
     Sftp.format_longname(sftp_work);
     size_t n = SftpV.n;
     TEST_ASSERT_TRUE(n < sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(strlen(out), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_STRING_LEN("-rw-r--", out, n < 7 ? n : 7);
 }

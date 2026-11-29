@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # The directories below. A new module is a new directory and a line here - nothing central holds a
-# list of modules, so there is nothing else to keep in step.
+# list of modules. Thus there is nothing else to keep in step.
 
 add_subdirectory(binary_asset_blobs)
+add_subdirectory(dns)
 add_subdirectory(file_serving)
 add_subdirectory(http_range)
 add_subdirectory(mdns_adaptive)
@@ -14,8 +15,10 @@ add_subdirectory(ntp_server)
 add_subdirectory(ntp_service)
 add_subdirectory(nts)
 add_subdirectory(ptp)
+add_subdirectory(scp)
 add_subdirectory(sftp)
 add_subdirectory(smb)
+add_subdirectory(ssh_forward)
 add_subdirectory(upload_service)
 add_subdirectory(web_assets)
 add_subdirectory(webdav)

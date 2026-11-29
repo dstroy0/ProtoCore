@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Name the PHY dispatch table slots by matching the probe's dump against the build's ELF.
 
-The probe dumps the live table and nothing else, so the link is left exactly as the radio expects.
+The probe dumps the live table and nothing else. Thus the link is left exactly as the radio expects.
 The names come from here: the ELF the same build produced carries every linked symbol and its
-address, so each slot resolves by lookup rather than by inference.
+address. Thus each slot resolves by lookup and not by inference.
 
 Usage:  python parse_probe.py <serial-capture> <build.elf> [--nm <path>]
 """
@@ -38,7 +38,7 @@ def rom_symbols(chip):
     return out
 
 
-# ESP32-S3 windows, so a slot the ELF does not name still says where it points.
+# ESP32-S3 windows. Thus a slot the ELF does not name still says where it points.
 RANGES = [
     ("iram", 0x40370000, 0x403E0000),
     ("rom", 0x40000000, 0x40060000),

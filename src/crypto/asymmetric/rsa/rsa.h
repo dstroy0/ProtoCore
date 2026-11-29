@@ -87,8 +87,8 @@ typedef struct
  * @brief RSASSA-PKCS1-v1.5 over RSA-2048 (RFC 8017 §8.2).
  *
  * A caller sets the members a call takes, invokes it through ::Rsa with the bytes it runs out of, and
- * reads the outcome off the same handle. How those bytes are carved is this module's and is never
- * named here.
+ * reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never names
+ * it.
  *
  * @code{.c}
  *   Rsa.verify_args.n = n_be;
@@ -120,8 +120,8 @@ typedef struct
  * @c work is PROTOCORE_RSA_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the call,
  * so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes it,
  * holds it, releases it, nor wipes it. That is what keeps the private exponent and the encoded block a sign works in
- * from outliving the caller. The digest each entry takes runs out of those bytes too, so a verify costs one borrow and
- * no wipe.
+ * from outliving the caller. The digest each entry takes runs out of those bytes too. Thus a verify costs one borrow
+ * and no wipe.
  *
  * No storage member and no context: a caller sets operands and reads @ref RsaVars::ok, and that is all
  * the surface there is.
@@ -143,15 +143,15 @@ typedef struct
     void (*const sign)(uint8_t *work);
 } RsaNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in RsaV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in RsaV, or a region of the borrow at a fixed offset.
 void protocore_rsa_verify(uint8_t *work);
 void protocore_rsa_sign(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Rsa.verify(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Rsa.verify(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const RsaNs Rsa __attribute__((unused)) = {
     .verify = protocore_rsa_verify,
     .sign = protocore_rsa_sign,

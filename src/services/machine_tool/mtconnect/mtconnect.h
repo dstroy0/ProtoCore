@@ -7,7 +7,7 @@
  *
  * MTConnect (ANSI/MTC1.4) is the manufacturing-equipment read standard: an HTTP agent answers `probe`,
  * `current`, `sample`, and `asset` requests with XML documents. This builds those response documents
- * into a caller buffer, so the web server is an MTConnect agent over the existing HTTP stack:
+ * into a caller buffer. Thus the web server is an MTConnect agent over the existing HTTP stack:
  *
  *  - **MTConnectStreams** (the `current` / `sample` response): a header carrying the agent
  *    instanceId + nextSequence, then per-DataItem `<Samples>/<Events>/<Condition>` values.
@@ -38,7 +38,7 @@ EMBED_BEGIN_DECLS
 
 // PROTOCORE_MTCONNECT_BORROW - the bytes a document runs out of - is stated in protocore_config.h,
 // which sums it into the plaintext arena. A caller takes them once and passes the pointer to every
-// call. The borrow IS the document, so two documents are two borrows and never collide.
+// call. The borrow IS the document. Thus two documents are two borrows and never collide.
 
 /** @brief The MTConnect DataItem category (which stream element wraps the value). */
 EMBED_ENUM_BYTE(
@@ -150,8 +150,8 @@ typedef struct
  * @brief MTConnect (ANSI/MTC1.4) agent responses.
  *
  * A caller sets the members a call takes, invokes it through ::MtConnect with the bytes it runs out
- * of, and reads the outcome off the same handle. How those bytes are carved is this module's and is
- * never named here.
+ * of, and reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never
+ * names it.
  *
  * @code{.c}
  *   MtConnect.doc.out = buf;
@@ -230,13 +230,13 @@ typedef struct
  * @var MtConnectNs::ring_query
  *                                  replay a window of the ring as a streams document
  *
- * A ComponentStream is an xs:sequence of Samples, Events and Condition, each maxOccurs="1", so an
+ * A ComponentStream is an xs:sequence of Samples, Events and Condition, each maxOccurs="1". Thus an
  * observation is accumulated in the region its category owns and the three are written out in that
  * order when the component closes. The containers are therefore never opened in arrival order, and a
  * caller adds observations in whatever order it has them.
  *
  * @c work is PROTOCORE_MTCONNECT_BORROW plaintext bytes the CALLER took, at an address it knows. It
- * is not held past the call. The borrow IS the document and the ring, so two
+ * is not held past the call. The borrow IS the document and the ring. Thus two
  * agents are two borrows and never collide.
  */
 typedef struct
@@ -280,8 +280,8 @@ typedef struct
     void (*const ring_query)(uint8_t *work);
 } MtConnectNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in MtConnectV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in MtConnectV, or a region of the borrow at a fixed offset.
 void protocore_mt_connect_streams_begin(uint8_t *work);
 void protocore_mt_connect_streams_add(uint8_t *work);
 void protocore_mt_connect_streams_end(uint8_t *work);
@@ -298,10 +298,10 @@ void protocore_mt_connect_ring_init(uint8_t *work);
 void protocore_mt_connect_ring_add(uint8_t *work);
 void protocore_mt_connect_ring_query(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `MtConnect.streams_begin(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `MtConnect.streams_begin(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const MtConnectNs MtConnect __attribute__((unused)) = {
     .streams_begin = protocore_mt_connect_streams_begin,
     .streams_add = protocore_mt_connect_streams_add,
@@ -323,9 +323,9 @@ static const MtConnectNs MtConnect __attribute__((unused)) = {
 /**
  * @brief The bytes every entry here runs out of: the running document and the observation ring.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where that
- * borrow comes from. Taken once from the end of the plaintext pool, which no mark and no release
- * walks, because the ring outlives the documents replayed out of it.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the plaintext pool, which no mark and no release walks, because the ring outlives the
+ * documents replayed out of it.
  *
  * @return the span.
  */

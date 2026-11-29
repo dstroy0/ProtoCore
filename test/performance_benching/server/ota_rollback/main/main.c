@@ -3,18 +3,22 @@
 //
 // On-device CCOUNT microbenchmark for the OTA rollback decision core (server/update/ota_rollback):
 // OtaRollback.decide is the pure, branch-free-enough decision matrix that each tick maps
-// (image state, self-test result, uptime, confirm window) -> WAIT / COMMIT / ROLLBACK, so a bad
-// update self-heals instead of soft-bricking. It is a pure function (no partitions, no flash), so
+// (image state, self-test result, uptime, confirm window) -> WAIT / COMMIT / ROLLBACK. Thus a bad
+// update self-heals instead of soft-bricking. It is a pure function (no partitions, no flash). Thus
 // every call here exercises the real production decision path. Deliberately OUT OF SCOPE: the
 // OtaRollback.commit / .rollback / .tick hooks - on ESP32 they wrap esp_ota_ops
 // (esp_ota_mark_app_valid_cancel_rollback / esp_ota_mark_app_invalid_rollback_and_reboot, which
-// actually reboots into the previous image), so benching them would rewrite the OTA data partition
+// actually reboots into the previous image). Thus benching them would rewrite the OTA data partition
 // and reset the rig; only the deterministic CPU-side decision is ever timed here.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ota_rollback -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/update/ota_rollback/ota_rollback.h"
 

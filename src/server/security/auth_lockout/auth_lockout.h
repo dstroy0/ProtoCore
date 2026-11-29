@@ -7,7 +7,7 @@
  *
  * A small fixed table of buckets, one per recently-seen source address: consecutive failures
  * escalate a lockout, a success clears it, and the least recently used bucket is evicted when the
- * table is full. The window arithmetic is unsigned throughout, so a millisecond-counter rollover
+ * table is full. The window arithmetic is unsigned throughout. Thus a millisecond-counter rollover
  * cannot unlock an address early or lock one out forever.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -34,7 +34,7 @@ struct protocore_ip;
 typedef struct
 {
     const struct protocore_ip *ip; ///< the source address; unspecified addresses are untrackable
-    uint32_t now_ms;               ///< the caller's monotonic clock, so this module keeps none
+    uint32_t now_ms;               ///< the caller's monotonic clock. Thus this module keeps none
 } AuthLockoutArgs;
 
 /**
@@ -66,8 +66,8 @@ typedef struct
  *                                empty the whole table
  *
  * @c work is PROTOCORE_AUTH_LOCKOUT_BORROW secure bytes the CALLER took, at an address it knows. It
- * is not held past the call, so nothing here aliases it. The table is in
- * those bytes rather than in this module, so a caller takes them once for the life of the program
+ * is not held past the call. Thus nothing here aliases it. The table is in
+ * those bytes and not in this module. Thus a caller takes them once for the life of the program
  * and every call runs out of the same span. The caller releases it, and the pool wipes on release;
  * this module neither takes it, holds it, nor releases it.
  *
@@ -93,17 +93,17 @@ typedef struct
     void (*const reset)(uint8_t *work);
 } AuthLockoutNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in AuthLockoutV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in AuthLockoutV, or a region of the borrow at a fixed offset.
 void protocore_auth_lockout_remaining(uint8_t *work);
 void protocore_auth_lockout_fail(uint8_t *work);
 void protocore_auth_lockout_succeed(uint8_t *work);
 void protocore_auth_lockout_reset(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `AuthLockout.remaining(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `AuthLockout.remaining(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const AuthLockoutNs AuthLockout __attribute__((unused)) = {
     .remaining = protocore_auth_lockout_remaining,
     .fail = protocore_auth_lockout_fail,
@@ -114,9 +114,9 @@ static const AuthLockoutNs AuthLockout __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_AUTH_LOCKOUT_BORROW bytes the program's table lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where that
- * borrow comes from. Taken once from the end of the secure pool, which no mark and no release walks,
- * so the table lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the secure pool, which no mark and no release walks, so the table lasts the life of the
+ * program.
  *
  * @return the span.
  */

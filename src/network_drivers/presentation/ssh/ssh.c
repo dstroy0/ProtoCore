@@ -12,26 +12,26 @@
 
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/ssh.h"
-#include "server/core/worker/worker.h" // the persistent end this module's key material is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the key material of this module.
 
-// The connections' storage, owned by one instance (internal linkage). Reached only through
-// ssh_conn_slot(), at the offsets common.h names.
+// The base of the span of each connection, owned by one instance (internal linkage). Reached only through
+// ssh_conn_slot(). Each span is at the offsets common.h names, in a cellblock of its own.
 typedef struct
 {
-    uint8_t mem[MAX_SSH_CONNS][SSH_SLOT_BORROW];
+    uint8_t *slot[MAX_SSH_CONNS];
 } SshMemCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_OFF_CTX 0u
 static_assert(SSH_OFF_CTX + sizeof(SshMemCtx) <= PROTOCORE_SSH_BORROW,
               "PROTOCORE_SSH_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(SSH_OFF_CTX % _Alignof(SshMemCtx) == 0,
               "SSH_OFF_CTX is not a multiple of alignof(SshMemCtx) - SSH_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -52,14 +52,89 @@ typedef struct
 } SshOwnCtx;
 static SshOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_BORROW));
+LocusCarcerum(ssh_span_site, MMGR_MAXIMUM_SECURITY(ssh_span_cells));
+
+// The cellblock of each connection, apart from the secure arena and from each other. On a 32-bit word, a cellblock
+// holds MMGR_CARCER_BYTES_MAX bytes at most, and two connections together are larger.
+static_assert(MAX_SSH_CONNS >= 1 && MAX_SSH_CONNS <= 8,
+              "MAX_SSH_CONNS takes one cellblock for each connection, and the table below names 8 at most");
+#define SSH_CONN_CELLBLOCK(index_)                                                                                     \
+    ParsMemoriaeInternae(ssh_conn_##index_##_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SLOT_BYTES));              \
+    LocusCarcerum(ssh_conn_##index_##_site, MMGR_MAXIMUM_SECURITY(ssh_conn_##index_##_cells))
+SSH_CONN_CELLBLOCK(0);
+#if MAX_SSH_CONNS > 1
+SSH_CONN_CELLBLOCK(1);
+#endif
+#if MAX_SSH_CONNS > 2
+SSH_CONN_CELLBLOCK(2);
+#endif
+#if MAX_SSH_CONNS > 3
+SSH_CONN_CELLBLOCK(3);
+#endif
+#if MAX_SSH_CONNS > 4
+SSH_CONN_CELLBLOCK(4);
+#endif
+#if MAX_SSH_CONNS > 5
+SSH_CONN_CELLBLOCK(5);
+#endif
+#if MAX_SSH_CONNS > 6
+SSH_CONN_CELLBLOCK(6);
+#endif
+#if MAX_SSH_CONNS > 7
+SSH_CONN_CELLBLOCK(7);
+#endif
+
+// The cellblock of each connection, in the order of the connections.
+static const MaxSecurityGuard *const s_conn_cellblock[MAX_SSH_CONNS] = {
+    &ssh_conn_0_site.ssh_conn_0_cells,
+#if MAX_SSH_CONNS > 1
+    &ssh_conn_1_site.ssh_conn_1_cells,
+#endif
+#if MAX_SSH_CONNS > 2
+    &ssh_conn_2_site.ssh_conn_2_cells,
+#endif
+#if MAX_SSH_CONNS > 3
+    &ssh_conn_3_site.ssh_conn_3_cells,
+#endif
+#if MAX_SSH_CONNS > 4
+    &ssh_conn_4_site.ssh_conn_4_cells,
+#endif
+#if MAX_SSH_CONNS > 5
+    &ssh_conn_5_site.ssh_conn_5_cells,
+#endif
+#if MAX_SSH_CONNS > 6
+    &ssh_conn_6_site.ssh_conn_6_cells,
+#endif
+#if MAX_SSH_CONNS > 7
+    &ssh_conn_7_site.ssh_conn_7_cells,
+#endif
+};
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ssh_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_SSH_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&ssh_span_site.ssh_span_cells, PROTOCORE_SSH_BORROW);
     }
-    return s_own.span;
+    if (s_own.span == NULL)
+    {
+        return NULL;
+    }
+    // A connection that has no span takes it. Each cellblock holds one span. Thus a refused take refuses each later call too.
+    embed_bool taken = EMBED_TRUE;
+    for (uint8_t i = 0u; i < MAX_SSH_CONNS; i++)
+    {
+        if (SSH_CTX(s_own.span)->slot[i] == NULL)
+        {
+            SSH_CTX(s_own.span)->slot[i] =
+                (uint8_t *)protocore_secure_persist_from(s_conn_cellblock[i], PROTOCORE_SSH_SLOT_BYTES);
+        }
+        taken = taken && SSH_CTX(s_own.span)->slot[i] != NULL;
+    }
+    return taken ? s_own.span : NULL;
 }
 
 uint8_t *protocore_ssh_conn_slot(uint8_t *work, uint8_t i)
@@ -68,7 +143,7 @@ uint8_t *protocore_ssh_conn_slot(uint8_t *work, uint8_t i)
     {
         return NULL;
     }
-    return SSH_CTX(work)->mem[i];
+    return SSH_CTX(work)->slot[i];
 }
 
 #endif // PROTOCORE_ENABLE_SSH

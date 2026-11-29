@@ -1,15 +1,19 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the WebDAV 207 Multi-Status builder (RFC 4918) - the pure,
-// transport/filesystem-free hot op that runs on every PROPFIND response (one protocore_webdav_ms_entry per
-// directory child) plus the XML escaping on each href/property. The device number comes from the rig
-// /bench endpoint; this host ns/op + MB/s is a relative baseline (a fast RPi core), not the device
-// cost. The 207 builder is pure, so it links standalone. Build + run:
+// Host-side microbenchmark for the WebDAV 207 Multi-Status builder (RFC 4918). It is the pure,
+// transport/filesystem-free hot op that runs on every PROPFIND response. That is one protocore_webdav_ms_entry for each
+// directory child, plus the XML escape on each href/property. The device number comes from the rig /bench endpoint.
+// This host ns/op + MB/s is a relative baseline (a fast RPi core), and not the device cost. The 207 builder is pure.
+//
+// Thus it links standalone. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_WEBDAV=1
 //   test/performance_benching/network_drivers/application/webdav/host.c
 //   src/network_drivers/application/webdav/webdav.c -o /tmp/bw && /tmp/bw
+// ```
 
 #define PROTOCORE_ENABLE_FILE_SERVING 1
 #define PROTOCORE_ENABLE_WEBDAV 1
@@ -18,7 +22,6 @@
 #include "host_bench.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t webdav_work[16]; // the borrow an entry takes; Webdav never reads it
 
@@ -87,7 +90,7 @@ int main(void)
         (void)sink;
     }
 
-    // XML-escape an href containing the five escapable characters (per href / property tag).
+    // XML-escape an href with the five escapable characters (per href / property tag).
     {
         char esc[256];
         volatile size_t sink = 0;

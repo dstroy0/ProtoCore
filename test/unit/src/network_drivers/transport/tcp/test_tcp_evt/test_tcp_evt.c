@@ -4,23 +4,21 @@
 // Host tests for src/network_drivers/transport/tcp/evt.h - the event type and record that every
 // layer above the transport reads.
 //
-// This header is the whole of what the session and presentation layers see of a connection, and a
-// listener sizes its queue storage on ::TcpEvt. So what is checked is the shape: the enum stays one
-// byte, the four kinds stay distinct, a record survives a copy through a real platform queue with
-// every field intact, and the queue storage a listener reserves is actually big enough for the
-// depth it claims.
+// The session and presentation layers see only this header of a connection. A listener sizes its queue storage on
+// ::TcpEvt. Thus the cases check the shape. The enum stays one byte, and the four kinds stay distinct. A record
+// survives a copy through a real platform queue, with every field intact. The queue storage that a listener reserves is
+// big enough for the depth it claims.
 //
-// The header's own note that a record is "small enough (<=12 bytes on 32-bit)" is not asserted
-// here. It is a statement about a 32-bit target. On this host size_t is eight bytes, so the record
-// is larger and the claim says nothing checkable. The invariant that does hold on every target is
-// the one below: the reserved storage has to hold EVT_QUEUE_DEPTH records of whatever size the
-// record is on that target.
+// This file does not assert the header's own note that a record is "small enough (<=12 bytes on 32-bit)". It is a
+// statement about a 32-bit target. On this host size_t is eight bytes. Thus the record is larger, and the claim says
+// nothing checkable. The invariant below holds on every target. The reserved storage has to hold EVT_QUEUE_DEPTH
+// records of the record size on that target.
 
-#include "network_drivers/transport/tcp/common/common.h" // listener_pool: the rows whose queue storage is sized here
+#include "network_drivers/transport/tcp/common/common.h" // listener_pool: the rows whose queue storage this file sizes
 #include "network_drivers/transport/tcp/evt/evt.h"
 #include "network_drivers/transport/tcp/server/server.h"
 #include "network_drivers/transport/tcp/tcp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -31,7 +29,7 @@ static protocore_platform_queue g_queue;
 void setUp(void)
 {
     queue_stage_reset();
-    memset(g_storage, 0, sizeof(g_storage));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_storage), .val = (uint8_t)(0), .bytes = (sizeof(g_storage)));
     g_queue = protocore_platform_queue_create(EVT_QUEUE_DEPTH, sizeof(TcpEvt), g_storage, &g_ctrl);
 }
 
@@ -44,15 +42,15 @@ void tearDown(void)
 // The event type
 // ---------------------------------------------------------------------------
 
-// Every listener's queue storage is sized on a record containing this enum, so it staying one byte
-// is a storage-layout fact, not a style preference. The header asserts it at compile time; this
-// says the same thing where a failure names itself.
+// Every listener sizes its queue storage on a record with this enum. Thus the one-byte width of the enum is a
+// storage-layout fact, and not a style preference. The header asserts it at compile time. This case says the same thing
+// where a failure names itself.
 void test_the_event_type_is_one_byte(void)
 {
     TEST_ASSERT_EQUAL_UINT(1, sizeof(EvtType));
 }
 
-// The four kinds are what the session layer switches on, so no two may collide.
+// The four kinds are what the session layer switches on. Thus no two may collide.
 void test_the_four_event_kinds_are_distinct(void)
 {
     const EvtType all[] = {EVT_CONNECT, EVT_DATA, EVT_DISCONNECT, EVT_ERROR};
@@ -66,7 +64,7 @@ void test_the_four_event_kinds_are_distinct(void)
     }
 }
 
-// Every kind fits the byte the enum is stored in.
+// Every kind fits the byte of the enum.
 void test_every_event_kind_fits_one_byte(void)
 {
     TEST_ASSERT_TRUE((unsigned)EVT_CONNECT <= 0xFFu);
@@ -75,8 +73,8 @@ void test_every_event_kind_fits_one_byte(void)
     TEST_ASSERT_TRUE((unsigned)EVT_ERROR <= 0xFFu);
 }
 
-// A normal close and an abort are different kinds. RFC 9293 sec 3.6 MUST-12 requires the layer
-// above to be told which of the two happened, and this pair is how it is told.
+// A normal close and an abort are different kinds. RFC 9293 sec 3.6 MUST-12 requires that the layer above knows which
+// of the two happened. This pair tells it.
 void test_a_normal_close_and_an_abort_are_different_kinds(void)
 {
     TEST_ASSERT_NOT_EQUAL(EVT_DISCONNECT, EVT_ERROR);
@@ -86,24 +84,23 @@ void test_a_normal_close_and_an_abort_are_different_kinds(void)
 // The record
 // ---------------------------------------------------------------------------
 
-// The slot id is a byte. So it has to be able to name every slot in the pool - the reserved
-// internal slots included, since those also post through this record.
+// The connection id is a byte. Thus it has to name every entry in the pool, and the reserved internal entries too,
+// because those also post through this record.
 void test_the_slot_field_can_name_every_pool_slot(void)
 {
     TEST_ASSERT_TRUE(CONN_POOL_SLOTS <= 0x100);
 
     TcpEvt e;
-    memset(&e, 0, sizeof(e));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (uint8_t)(0), .bytes = (sizeof(e)));
     e.slot_id = (uint8_t)(CONN_POOL_SLOTS - 1);
     TEST_ASSERT_EQUAL_UINT8(CONN_POOL_SLOTS - 1, e.slot_id);
 }
 
-// The length field carries a whole ring's worth of bytes, which is the most one delivery can
-// report.
+// The length field carries the bytes of a whole ring, the most that one delivery can report.
 void test_the_length_field_holds_a_full_ring(void)
 {
     TcpEvt e;
-    memset(&e, 0, sizeof(e));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (uint8_t)(0), .bytes = (sizeof(e)));
     e.data_len = RX_BUF_SIZE;
     TEST_ASSERT_EQUAL_UINT(RX_BUF_SIZE, e.data_len);
 }
@@ -112,7 +109,7 @@ void test_the_length_field_holds_a_full_ring(void)
 void test_the_fields_are_independent(void)
 {
     TcpEvt e;
-    memset(&e, 0, sizeof(e));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (uint8_t)(0), .bytes = (sizeof(e)));
     e.type = EVT_DATA;
     e.slot_id = 5;
     e.data_len = 1234;
@@ -126,30 +123,30 @@ void test_the_fields_are_independent(void)
 // Queue storage
 // ---------------------------------------------------------------------------
 
-// A listener embeds its queue storage, sized EVT_QUEUE_DEPTH records. If the record grew past what
-// that reserves, a queue would write past its own backing store.
+// A listener embeds its queue storage, sized EVT_QUEUE_DEPTH records. If the record grew past that reserve, a queue
+// would write past its own store.
 void test_a_listener_reserves_storage_for_the_depth_it_claims(void)
 {
     TEST_ASSERT_EQUAL_UINT(EVT_QUEUE_DEPTH * sizeof(TcpEvt), sizeof(listener_pool[0]._queue_storage));
     TEST_ASSERT_TRUE(sizeof(listener_pool[0]._queue_storage) >= EVT_QUEUE_DEPTH * sizeof(TcpEvt));
 }
 
-// The depth absorbs a burst from every slot without blocking the stack's thread, which is what the
-// configuration sizes it for.
+// The depth absorbs a burst from every connection, and does not block the stack's thread. The configuration sizes it
+// for that purpose.
 void test_the_queue_depth_covers_a_burst_from_every_slot(void)
 {
     TEST_ASSERT_TRUE(EVT_QUEUE_DEPTH >= MAX_CONNS * 4);
 }
 
-// The queue copies a record by value, so nothing in it can be a pointer into a slot whose lifetime
-// ends before the record is drained. A round trip has to return every field unchanged.
+// The queue copies a record by value. Thus nothing in it can be a pointer into an entry whose life ends before the
+// queue drains the record. A round trip has to return every field unchanged.
 void test_a_record_survives_a_round_trip_through_a_queue(void)
 {
     TcpEvt sent = {EVT_DATA, 3, 4096};
     TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_send(g_queue, &sent, 0));
 
     TcpEvt got;
-    memset(&got, 0xFF, sizeof(got));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0xFF), .bytes = (sizeof(got)));
     TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_recv(g_queue, &got, 0));
 
     TEST_ASSERT_EQUAL(EVT_DATA, got.type);
@@ -157,7 +154,7 @@ void test_a_record_survives_a_round_trip_through_a_queue(void)
     TEST_ASSERT_EQUAL_UINT(4096, got.data_len);
 }
 
-// Records come back in the order they went in, so a connect is never drained after the data that
+// Records come back in the order they went in. Thus a connect is never drained after the data that
 // followed it.
 void test_records_are_drained_in_the_order_they_were_posted(void)
 {
@@ -171,7 +168,7 @@ void test_records_are_drained_in_the_order_they_were_posted(void)
     for (int i = 0; i < n; i++)
     {
         TcpEvt got;
-        memset(&got, 0, sizeof(got));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
         TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_recv(g_queue, &got, 0));
         TEST_ASSERT_EQUAL(in[i].type, got.type);
         TEST_ASSERT_EQUAL_UINT8(in[i].slot_id, got.slot_id);
@@ -179,7 +176,7 @@ void test_records_are_drained_in_the_order_they_were_posted(void)
     }
 }
 
-// Each of the four kinds survives the copy; none is folded into another by the queue's item size.
+// Each of the four kinds survives the copy. The queue's item size does not fold one into another.
 void test_every_event_kind_survives_the_queue(void)
 {
     const EvtType kinds[] = {EVT_CONNECT, EVT_DATA, EVT_DISCONNECT, EVT_ERROR};
@@ -189,7 +186,7 @@ void test_every_event_kind_survives_the_queue(void)
         TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_send(g_queue, &sent, 0));
 
         TcpEvt got;
-        memset(&got, 0, sizeof(got));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
         TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_recv(g_queue, &got, 0));
         TEST_ASSERT_EQUAL(kinds[i], got.type);
         TEST_ASSERT_EQUAL_UINT8((uint8_t)i, got.slot_id);
@@ -197,15 +194,14 @@ void test_every_event_kind_survives_the_queue(void)
     }
 }
 
-// An empty queue reports nothing rather than handing back a stale record.
+// An empty queue reports nothing, and does not hand back a stale record.
 void test_an_empty_queue_yields_nothing(void)
 {
     TcpEvt got;
-    memset(&got, 0xAB, sizeof(got));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0xAB), .bytes = (sizeof(got)));
     TEST_ASSERT_NOT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_recv(g_queue, &got, 0));
     TEST_ASSERT_EQUAL_UINT8(0xAB, got.slot_id); // untouched
 }
 
-// The runner is generated: Unity's auto/generate_test_runner.rb scans this file for
-// void test_*(void) and emits main() with every case registered, stamped with the line each test
-// is defined on. See test/gen_test_runners.py.
+// A script makes the runner. Unity's auto/generate_test_runner.rb scans this file for void test_*(void). It emits
+// main() with every case, and each case has the line of its test. Refer to test/gen_test_runners.py.

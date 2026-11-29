@@ -9,7 +9,8 @@
 // has to come back as its own entry.
 
 #include "network_drivers/application/binary_asset_blobs/binary_asset_blobs.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -36,7 +37,14 @@ void test_registry_is_sorted_by_name(void)
 {
     for (size_t i = 1; i < PROTOCORE_THEME_BLOB_COUNT; i++)
     {
-        TEST_ASSERT_TRUE(strcmp(PROTOCORE_THEME_BLOBS[i - 1].name, PROTOCORE_THEME_BLOBS[i].name) < 0);
+        const char *const left = PROTOCORE_THEME_BLOBS[i - 1].name;
+        const char *const right = PROTOCORE_THEME_BLOBS[i].name;
+        const size_t left_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = MMGR_CARCER_MAX);
+        const size_t right_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = MMGR_CARCER_MAX);
+        // The shorter name and its terminator bound the compare. Thus the first difference lies inside both.
+        const size_t at = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .other = right,
+                                     .cap = (left_len < right_len ? left_len : right_len) + 1u);
+        TEST_ASSERT_TRUE((uint8_t)left[at] < (uint8_t)right[at]);
     }
 }
 
@@ -44,7 +52,7 @@ void test_known_theme_is_minified_css(void)
 {
     const char *css = BinaryAssetBlobs.css(blobs_work, "amber-crt");
     TEST_ASSERT_NOT_NULL(css);
-    TEST_ASSERT_EQUAL_INT(0, strncmp(css, ":root{--bg:#0a0600;", 19));
+    TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (css), .other = (":root{--bg:#0a0600;"), .cap = (19), .ci = EMBED_FALSE) < (size_t)(19)));
 }
 
 void test_near_misses_do_not_match(void)
@@ -58,7 +66,7 @@ void test_near_misses_do_not_match(void)
 
 void test_name_longer_than_every_theme_does_not_match(void)
 {
-    // Longer than the longest embedded name, so the length scan stops at its cap and nothing
+    // Longer than the longest embedded name. Thus the length scan stops at its cap and nothing
     // compares equal, whatever the prefix.
     TEST_ASSERT_NULL(BinaryAssetBlobs.css(blobs_work, "amber-crt-amber-crt-amber-crt-amber-crt-amber-crt"));
 }

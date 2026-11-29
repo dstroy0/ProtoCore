@@ -38,7 +38,7 @@ struct SshServerStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_SERVER_OFF_CTX 0u
 static_assert(SSH_SERVER_OFF_CTX + sizeof(struct SshServerStorage) <= PROTOCORE_SSH_SERVER_BORROW,
@@ -61,12 +61,17 @@ typedef struct
 } SshServerOwnCtx;
 static SshServerOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SERVER_BORROW));
+LocusCarcerum(ssh_server_span_site, MMGR_MINIMUM_SECURITY(ssh_server_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ssh_server_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_SSH_SERVER_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&ssh_server_span_site.ssh_server_span_cells,
+                                                             PROTOCORE_SSH_SERVER_BORROW);
     }
     return s_own.span;
 }
@@ -86,8 +91,8 @@ static void net_close(uint8_t conn_slot);
 static void net_poll(uint8_t conn_slot);
 
 // The SSH connection ProtoHandler (Layer 5 dispatch seam), installed by
-// Session.proto->register_builtins() through the accessor, so this module carries no dependency on
-// the session layer. Designated, so a member's position does not decide what it binds to.
+// Session.proto->register_builtins() through the accessor. Thus this module carries no dependency on
+// the session layer. Designated. Thus a member's position does not decide what it binds to.
 static const ProtoHandler s_ssh_handler = {
     .on_accept = net_accept, .on_data = net_rx, .on_close = net_close, .on_poll = net_poll};
 
@@ -128,7 +133,7 @@ static void net_accept(uint8_t conn_slot)
 
     ssh_transport_init(j);
     ssh_pkt_init(j);
-    // Role is a property of what was acquired: this slot was claimed by an inbound accept, so it is
+    // Role is a property of what was acquired: this slot was claimed by an inbound accept. Thus it is
     // the server end. It selects which direction's keys each cipher and MAC site reads, and
     // ssh_pkt_init has already set it - the accepting role is the codec's default.
     SshConnectionV.chan.slot = j;
@@ -186,7 +191,12 @@ static void net_rx(uint8_t conn_slot)
 
     if (off < n)
     {
-        ssh_pkt_recv(j, buf + off, n - off, msg_handler, &ssh_sess[j].in);
+        const int received = ssh_pkt_recv(j, buf + off, n - off, msg_handler, &ssh_sess[j].in);
+        // RFC 4253 sec 6.4: a packet whose MAC does not check ends the connection.
+        if (received < 0)
+        {
+            SSH_SERVER_CTX(protocore_ssh_server_span())->close[j] = EMBED_TRUE;
+        }
     }
 
     mmgr_zero_buf(buf, n);
@@ -207,13 +217,29 @@ static void net_close(uint8_t conn_slot)
     uint8_t j = conn->proto_slot;
     if (j < MAX_SSH_CONNS)
     {
+        // Each file transfer on this SSH index closes its file now. The release below gives the index to a new
+        // connection, and the file must not go with it.
+#if PROTOCORE_ENABLE_SSH_SCP
+        const SshScpCloseCb scp_close = protocore_ssh_channel_scp_close_cb();
+        if (scp_close != NULL)
+        {
+            scp_close(j);
+        }
+#endif
+#if PROTOCORE_ENABLE_SSH_SFTP
+        const SshSftpCloseCb sftp_close = protocore_ssh_channel_sftp_close_cb();
+        if (sftp_close != NULL)
+        {
+            sftp_close(j);
+        }
+#endif
 #if PROTOCORE_SSH_PORT_FORWARD
         SshConnectionV.fwd.slot = j;
         SshConnection.forward_reset(
             protocore_ssh_connection_span()); // close any forwarded TCP sockets this connection owned
 #endif
         // Zero all key material and session state for this slot. The span holds every byte the
-        // connection used, so wiping it covers all four regions in one pass.
+        // connection used. Thus wiping it covers all four regions in one pass.
         ssh_keymat_wipe(j);
         SshAuthV.slot = j;
         SshAuth.reset(protocore_ssh_auth_span());
@@ -278,7 +304,8 @@ static void net_poll(uint8_t conn_slot)
 
     SshNetworkV.conn_slot = conn_slot;
     SshNetworkV.ssh_slot = j;
-    SshNetwork.tx_drain(protocore_ssh_network_span()); // after the codec, so a packet framed on this pass leaves on it
+    SshNetwork.tx_drain(
+        protocore_ssh_network_span()); // after the codec. Thus a packet framed on this pass leaves on it
 }
 
 // ---------------------------------------------------------------------------
@@ -304,7 +331,7 @@ static void rfwd_on_accept(uint8_t conn_slot)
         return;
     }
     // Originator address (advisory, RFC 4254 sec 7.2); the peer port is not exposed by the
-    // transport, so it is reported as 0.
+    // transport. Thus it is reported as 0.
     char orig[PROTOCORE_IP_STR_MAX];
     orig[0] = 0;
     protocore_ip rip;
@@ -369,7 +396,7 @@ static void rfwd_on_close(uint8_t conn_slot)
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;
     SshConnection.channel_send_eof(
-        protocore_ssh_connection_span()); // the socket is gone, so this direction sends no more
+        protocore_ssh_connection_span()); // the socket is gone. Thus this direction sends no more
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;
     SshConnection.channel_send_close(protocore_ssh_connection_span()); // then terminate the channel
@@ -380,7 +407,7 @@ static void rfwd_on_close(uint8_t conn_slot)
 
 static void rfwd_on_poll(uint8_t conn_slot)
 {
-    // The dispatch loop now polls every slot uniformly. It used to poll only ACTIVE slots, so preserve
+    // The dispatch loop now polls every slot uniformly. It used to poll only ACTIVE slots. Thus preserve
     // that gate here (a closing/free forward slot has nothing to pump).
     ConnPoolV.slot = conn_slot;
     ConnPool.active(protocore_conn_pool_span());
@@ -417,7 +444,7 @@ static const ProtoHandler s_rfwd_handler = {
     .on_accept = rfwd_on_accept, .on_data = rfwd_on_data, .on_close = rfwd_on_close, .on_poll = rfwd_on_poll};
 
 // RFC 4254 sec 7.1: the socket a binding accepts on. The pool and its dynamic create/stop are the
-// listening role's, so the connection protocol names a port and gets a handle back.
+// listening role's. Thus the connection protocol names a port and gets a handle back.
 void protocore_ssh_server_rfwd_listener_open(const uint8_t *work)
 {
     (void)work;
@@ -440,6 +467,8 @@ void protocore_ssh_server_rfwd_listener_open(const uint8_t *work)
     TcpListenerV.idx = (uint8_t)li;
     TcpListenerV.bind.port = bind_port;
     TcpListenerV.bind.proto = PROTO_SSH_RFWD;
+    // A forwarded connection carries the traffic of a session, and is quiet when that traffic is.
+    TcpListenerV.bind.idle_ms = PROTOCORE_SSH_IDLE_MS;
     TcpListener.add_dynamic(protocore_tcp_listener_span());
     if (TcpListenerV.i32 != 1)
     {
@@ -469,7 +498,7 @@ void protocore_ssh_server_rfwd_proto_handler(const uint8_t *work)
 
 #else
 
-// PROTOCORE_SSH_PORT_FORWARD is 0: the handle still carries the remote-forward calls, so they exist
+// PROTOCORE_SSH_PORT_FORWARD is 0: the handle still carries the remote-forward calls. Thus they exist
 // and report nothing bound.
 void protocore_ssh_server_rfwd_listener_open(const uint8_t *work)
 {
@@ -488,7 +517,7 @@ void protocore_ssh_server_rfwd_proto_handler(const uint8_t *work)
 
 #endif // PROTOCORE_SSH_PORT_FORWARD
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SshServerVars SshServerV;
 

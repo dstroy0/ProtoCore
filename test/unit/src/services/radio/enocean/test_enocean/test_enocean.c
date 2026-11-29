@@ -16,7 +16,7 @@
 // spec's own table, with the lookup chain written out.
 
 #include "services/radio/enocean/enocean.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -29,7 +29,7 @@ void tearDown(void)
 {
 }
 
-// ESP3 section 3.3 prints u8CRC8Table[256] verbatim. Entry i is the CRC-8 of the one octet i, so
+// ESP3 section 3.3 prints u8CRC8Table[256] verbatim. Entry i is the CRC-8 of the one octet i. Thus
 // each pair below is a value the specification publishes.
 void test_esp3_crc8_published_table(void)
 {
@@ -49,8 +49,8 @@ void test_esp3_crc8_published_table(void)
         TEST_ASSERT_EQUAL_HEX8(TABLE[i].crc, enocean_value);
     }
 
-    // The CRC catalogue's published check value for CRC-8/SMBUS: the CRC of the nine ASCII
-    // characters "123456789" is 0xF4.
+    // The published check value of the CRC catalog for CRC-8/SMBUS: the CRC of the nine ASCII characters "123456789" is
+    // 0xF4.
     uint8_t enocean_value = Enocean.esp3_crc8(enocean_work, (const uint8_t *)"123456789", 9);
     TEST_ASSERT_EQUAL_HEX8(0xF4, enocean_value);
 
@@ -65,6 +65,7 @@ void test_esp3_crc8_published_table(void)
 // The smallest RADIO_ERP1-typed telegram, with its CRC octets taken through the spec's own table
 // T (crc starts at 0, crc = T[crc XOR octet] per octet):
 //
+// ```
 //   header {0x00, 0x01, 0x00, 0x01}
 //     T[0x00 ^ 0x00] = T[0x00] = 0x00
 //     T[0x00 ^ 0x01] = T[0x01] = 0x07
@@ -72,6 +73,7 @@ void test_esp3_crc8_published_table(void)
 //     T[0x15 ^ 0x01] = T[0x14] = 0x6C   -> CRC8H
 //   data {0x00}
 //     T[0x00 ^ 0x00] = T[0x00] = 0x00   -> CRC8D
+// ```
 void test_esp3_published_crc_octets(void)
 {
     static const uint8_t DATA[1] = {0x00};
@@ -120,7 +122,7 @@ void test_esp3_build_parse_round_trip(void)
     const uint16_t n = enocean_u16;
 
     protocore_esp3_packet p;
-    memset(&p, 0, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
     int enocean_n = Enocean.esp3_parse(enocean_work, wire, n, &p);
     TEST_ASSERT_EQUAL_INT((int)n, enocean_n);
     TEST_ASSERT_EQUAL_HEX8(ESP3_RADIO_ERP1, p.type);
@@ -145,7 +147,7 @@ void test_esp3_build_parse_round_trip(void)
     }
 }
 
-// A telegram arrives one UART octet at a time, so the frame call reports "not yet" for every
+// A telegram arrives one UART octet at a time. Thus the frame call reports "not yet" for every
 // prefix and the whole length only once the last octet is in.
 void test_esp3_parse_waits_for_the_whole_telegram(void)
 {
@@ -175,7 +177,7 @@ void test_esp3_parse_waits_for_the_whole_telegram(void)
     TEST_ASSERT_EQUAL_INT(0, enocean_n);
 }
 
-// ESP3 section 1.6: a 0x55 whose header CRC does not check is not a SYNC BYTE, so the decoder
+// ESP3 section 1.6: a 0x55 whose header CRC does not check is not a SYNC BYTE. Thus the decoder
 // drops one octet and looks for the next 0x55. Each corruption below reports that, and the
 // telegram is still found after the junk is stepped over.
 void test_esp3_resynchronizes_on_a_bad_frame(void)
@@ -213,7 +215,7 @@ void test_esp3_resynchronizes_on_a_bad_frame(void)
     enocean_n = Enocean.esp3_parse(enocean_work, wire, m, &p);
     TEST_ASSERT_EQUAL_INT(-1, enocean_n);
 
-    // A DATA length past what this build accepts is implausible, so it resynchronizes rather than
+    // A DATA length past what this build accepts is implausible. Thus it resynchronizes and not
     // waiting forever for octets that will never arrive.
     static const uint8_t TOO_LONG[6] = {0x55, 0x02, 0x01, 0x00, 0x01, 0x00}; // DATA length 513
     enocean_n = Enocean.esp3_parse(enocean_work, TOO_LONG, sizeof(TOO_LONG), &p);
@@ -328,7 +330,7 @@ void test_erp1_fails_closed(void)
     TEST_ASSERT_EQUAL_UINT16(10, enocean_u16);
 }
 
-// An ERP1 telegram is the DATA field of a RADIO_ERP1 packet, so the two layers nest: build the
+// An ERP1 telegram is the DATA field of a RADIO_ERP1 packet. Thus the two layers nest: build the
 // radio telegram, wrap it, frame it back out and decode it again.
 void test_erp1_inside_an_esp3_packet(void)
 {

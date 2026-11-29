@@ -12,7 +12,7 @@
  * registers).
  *
  * The default records the three values and returns; the stub stops afterwards regardless. A trap
- * reached here is an instruction that could not execute, so continuing runs code whose
+ * reached here is an instruction that could not execute. Thus continuing runs code whose
  * preconditions do not hold.
  */
 
@@ -26,7 +26,7 @@ protocore_trap_record protocore_last_trap;
 /**
  * @brief What a machine-mode trap reaches.
  *
- * Weak, so a board overrides it by defining the name and may print, mark the image bad, or reset
+ * Weak. Thus a board overrides it by defining the name and may print, mark the image bad, or reset
  * instead. An override that returns still stops, in the reset stub.
  */
 __attribute__((weak)) void protocore_platform_trap(uint32_t mcause, uint32_t mepc, uint32_t mtval)

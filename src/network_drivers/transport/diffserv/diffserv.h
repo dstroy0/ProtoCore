@@ -8,7 +8,7 @@
  * Stamps the 6-bit DSCP into the DS field (the high 6 bits of the IPv4 TOS / IPv6 Traffic-Class byte) of
  * outbound TCP connections and UDP datagrams so a QoS-aware network - and the Wi-Fi driver's 802.11e WMM
  * access-category mapping - can prioritize real-time / safety packets over best-effort. The marking is applied
- * on the stack's own thread where the pcb is created (accept / connect / udp create), so nothing is added to
+ * on the stack's own thread where the pcb is created (accept / connect / udp create). Thus nothing is added to
  * the send hot path. This module owns the two server-wide DSCP defaults. The per-listener override lives with
  * its control block (tcp/server/server.c) but reads the defaults through here.
  *
@@ -16,7 +16,7 @@
  *   - DiffServ.set_default: every outbound TCP connection, accepted and client, starts here.
  *   - TcpListener.set_dscp: every connection accepted on one port, overriding that default.
  * A live connection has no third level. RFC 9293 sec 3.9.2 SHLD-23: an application should not change
- * the Diffserv field during a connection, so the port is the finest granularity.
+ * the Diffserv field during a connection. Thus the port is the finest granularity.
  * DiffServ.set_udp is the same default for outbound datagrams. A DSCP of 0 is best-effort: no
  * marking, TOS left 0.
  *
@@ -88,17 +88,17 @@ typedef struct
     void (*const udp_dscp)(uint8_t *work);
 } DiffServNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in DiffServV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in DiffServV, or a region of the borrow at a fixed offset.
 void protocore_diff_serv_set_default(uint8_t *work);
 void protocore_diff_serv_default_dscp(uint8_t *work);
 void protocore_diff_serv_set_udp(uint8_t *work);
 void protocore_diff_serv_udp_dscp(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `DiffServ.set_default(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `DiffServ.set_default(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const DiffServNs DiffServ __attribute__((unused)) = {
     .set_default = protocore_diff_serv_set_default,
     .default_dscp = protocore_diff_serv_default_dscp,
@@ -109,9 +109,9 @@ static const DiffServNs DiffServ __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_DIFFSERV_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

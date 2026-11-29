@@ -3,7 +3,7 @@
 
 A map, not an inventory. The stack on the left, the groups that hang off each layer on the right,
 every group carrying its count and a `click` that lands you on that section of the feature list.
-Mermaid renders a click as a real <a xlink:href> in the SVG, so the picture is navigation.
+Mermaid renders a click as a real <a xlink:href> in the SVG. Thus the picture is navigation.
 
 The features themselves are deliberately NOT in here. Putting all 254 in produced a 425 KB SVG that
 duplicated docs/FEATURES.md into a picture nobody could read - the data lives in FEATURES.md and in

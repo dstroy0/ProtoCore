@@ -2,21 +2,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Host-side microbenchmark for the PROFINET DCP codec (Discovery and Configuration Protocol, the raw-L2
-// device-discovery/naming layer): the 10-octet DCP header builder, the header parser, and the block walker
-// (`[option][suboption][blockLength][value]` TLVs - the fuzz-target receive op, where a block-length lie must
-// not over-read). Pure (no socket), links standalone. The device figure comes from the rig /bench op; this
-// host ns/op + MB/s is a relative baseline. Build + run:
+// device-discovery/naming layer). It covers the 10-octet DCP header builder, the header parser, and the block walker.
+// The walker reads `[option][suboption][blockLength][value]` TLVs. It is the fuzz-target receive op, where a
+// block-length lie must not over-read. Pure (no socket), links standalone. The device figure comes from the rig /bench
+// op; this host ns/op + MB/s is a relative baseline.
+//
+// Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_PROFINET=1 test/performance_benching/services/profinet/host.c
 //   src/services/fieldbus/profinet/profinet.c src/memoria_operor/memoria_operor.h.c
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 //   src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bp && /tmp/bp
+// ```
 
 #define PROTOCORE_ENABLE_PROFINET 1
 #include "services/fieldbus/profinet/profinet.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 static uint8_t profinet_work[16]; // the borrow an entry takes; Profinet never reads it
 
@@ -36,7 +41,7 @@ int main(void)
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
     ProfinetV.dcp_block_args.value = (const uint8_t *)name;
-    ProfinetV.dcp_block_args.value_len = strlen(name);
+    ProfinetV.dcp_block_args.value_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
     ProfinetV.dcp_block_args.out = blocks;
     ProfinetV.dcp_block_args.cap = sizeof(blocks);
     Profinet.dcp_block(profinet_work);

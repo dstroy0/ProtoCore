@@ -3,24 +3,23 @@
 //
 // Host tests for the MQTT Control Packet codec (services/iot/mqtt/mqtt.h).
 //
-// The governing document is "MQTT Version 3.1.1", an OASIS Standard of 29 October 2014, not an IETF
-// RFC. It publishes the octets of nearly everything asserted here: Table 2.1 the type values,
-// Table 2.2 the reserved flag bits, Table 2.4 the Remaining Length boundaries with their encodings,
-// Figures 3.2 and 3.3 the CONNECT Protocol Name and Level, Figure 3.6 a worked variable header,
-// Figure 3.11 a worked PUBLISH variable header, Figure 3.23 a worked SUBSCRIBE payload, and
-// Table 3.1 the Connect Return codes.
+// The document that governs these tests is "MQTT Version 3.1.1", an OASIS Standard of 29 October 2014, and not an IETF
+// RFC. It publishes the octets of almost all assertions here. Table 2.1 gives the type values, Table 2.2 the reserved
+// flag bits, and Table 2.4 the `Remaining Length` boundaries with their encodings. Figures 3.2 and 3.3 give the CONNECT
+// Protocol Name and Level. Figure 3.6 gives an example variable header, Figure 3.11 an example PUBLISH variable header,
+// and Figure 3.23 an example SUBSCRIBE payload. Table 3.1 gives the Connect Return codes.
 //
-// test_table_2_4_remaining_length_boundaries is load-bearing: sec 2.2.3 Table 2.4 prints each width's
-// first and last value with the exact octets beside it, and Remaining Length is what separates one
-// Control Packet from the next on a byte stream, so an off-by-one there desynchronizes the session.
+// The main case is `test_table_2_4_remaining_length_boundaries`. Sec 2.2.3 Table 2.4 prints the first and last value of
+// each width, with the exact octets beside it. The `Remaining Length` separates one Control Packet from the next on a
+// byte stream. Thus an off-by-one there puts the session out of step.
 
 #include "services/iot/mqtt/mqtt/mqtt.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
-// The borrow the entries take. Without a net stack this module holds no state and has no span, and
-// NULL is what a short pool hands over too, which every entry already refuses on.
+// The borrow that the entries take. Without a net stack, this module holds no state and has no span. A short pool also
+// gives NULL, and every entry already refuses it.
 static uint8_t *mqtt_work(void)
 {
 #if PROTOCORE_HAS_NET_STACK
@@ -47,11 +46,11 @@ static void bind_buffers(void)
     MqttV.buf.cap = sizeof(g_out);
     MqttV.buf.body = g_body;
     MqttV.buf.body_cap = sizeof(g_body);
-    memset(g_out, 0, sizeof(g_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (sizeof(g_out)));
 }
 
-// MQTT 3.1.1 sec 2.2.3 Table 2.4 "Size of Remaining Length field", verbatim: each row's From and To
-// value with the octets the table prints for it.
+// MQTT 3.1.1 sec 2.2.3 Table 2.4 "Size of `Remaining Length` field", verbatim: the From and To value of each row, with
+// the octets that the table prints for it.
 void test_table_2_4_remaining_length_boundaries(void)
 {
     struct
@@ -90,9 +89,9 @@ void test_table_2_4_remaining_length_boundaries(void)
     }
 }
 
-// sec 2.2.3 non normative comment: "the number 64 decimal is encoded as a single byte, decimal value
-// 64, hexadecimal 0x40. The number 321 decimal (= 65 + 2*128) is encoded as two bytes, least
-// significant first. The first byte is 65+128 = 193 ... The second byte is 2."
+// Sec 2.2.3 non normative comment: the encoding of the number 64 decimal is a single byte, decimal value 64,
+// hexadecimal 0x40. The encoding of the number 321 decimal (= 65 + 2*128) is two bytes, least significant first. The
+// first byte is 65+128 = 193, and the second byte is 2.
 void test_remaining_length_worked_examples(void)
 {
     bind_buffers();
@@ -109,8 +108,8 @@ void test_remaining_length_worked_examples(void)
     TEST_ASSERT_EQUAL_UINT8(2, g_out[1]);
 }
 
-// sec 2.2.3: "The maximum number of bytes in the Remaining Length field is four", and the decoder's
-// published algorithm throws on a fifth.
+// Sec 2.2.3: the maximum number of bytes in the `Remaining Length` field is four. The published algorithm of the
+// decoder throws on a fifth.
 void test_remaining_length_bounds(void)
 {
     bind_buffers();
@@ -126,7 +125,7 @@ void test_remaining_length_bounds(void)
     Mqtt.decode_remaining_length(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 
-    // A field whose continuation octet is the last one buffered is incomplete, not malformed.
+    // A field whose continuation octet is the last octet in the buffer is incomplete, and not malformed.
     static const uint8_t PARTIAL[1] = {0x80};
     MqttV.buf.in = PARTIAL;
     MqttV.buf.avail = 1;
@@ -147,17 +146,16 @@ void test_remaining_length_bounds(void)
     TEST_ASSERT_FALSE(MqttV.ok);
 }
 
-// sec 3.1.2.1 Figure 3.2: the Protocol Name is the UTF-8 encoded string "MQTT", so bytes 1..6 of the
-// variable header are 0x00 0x04 'M' 'Q' 'T' 'T'. sec 3.1.2.2 Figure 3.3: the Protocol Level for
-// version 3.1.1 is 4 (0x04). sec 3.1.2.3 Figure 3.6 prints a Connect Flags byte with User Name 1,
-// Password 1, Will Retain 0, Will QoS 01, Will Flag 1, Clean Session 1, Reserved 0 - so 0xCE - and a
-// Keep Alive of 10. sec 3.1.3 MQTT-3.1.3-1 fixes the payload order: Client Identifier, Will Topic,
-// Will Message, User Name, Password.
+// Sec 3.1.2.1 Figure 3.2: the Protocol Name is the UTF-8 encoded string "MQTT". Thus bytes 1..6 of the variable header
+// are 0x00 0x04 'M' 'Q' 'T' 'T'. Sec 3.1.2.2 Figure 3.3: the Protocol Level for version 3.1.1 is 4 (0x04). Sec 3.1.2.3
+// Figure 3.6 prints a Connect Flags byte of 0xCE, and a Keep Alive of 10. The flags are User Name 1, Password 1, Will
+// Retain 0, Will QoS 01, Will Flag 1, Clean Session 1, Reserved 0. Sec 3.1.3 MQTT-3.1.3-1 fixes the payload order:
+// Client Identifier, Will Topic, Will Message, User Name, Password.
 void test_connect_matches_figure_3_6(void)
 {
     static const uint8_t WILL[2] = {'w', 'm'};
     static const uint8_t WANT[29] = {
-        0x10, 0x1B,                         // CONNECT (type 1), Remaining Length 27
+        0x10, 0x1B,                         // CONNECT (type 1), `Remaining Length` 27
         0x00, 0x04, 0x4D, 0x51, 0x54, 0x54, // Protocol Name "MQTT"
         0x04,                               // Protocol Level 4
         0xCE,                               // Connect Flags
@@ -186,12 +184,12 @@ void test_connect_matches_figure_3_6(void)
     TEST_ASSERT_EQUAL_HEX8(0x04, PROTOCORE_MQTT_PROTOCOL_LEVEL);
 }
 
-// sec 3.1.2.5: a null Will Topic clears the Will Flag, and with it Will QoS and Will Retain.
-// sec 3.1.2.8 and sec 3.1.2.9: a null User Name or Password clears its flag and omits the field.
+// Sec 3.1.2.5: a null Will Topic clears the Will Flag, and with it Will QoS and Will Retain. Sec 3.1.2.8 and sec
+// 3.1.2.9: a null User Name or Password clears its flag, and omits the field.
 void test_connect_flags_follow_the_fields_present(void)
 {
     static const uint8_t WANT[14] = {
-        0x10, 0x0C,                         // Remaining Length 12
+        0x10, 0x0C,                         // `Remaining Length` 12
         0x00, 0x04, 0x4D, 0x51, 0x54, 0x54, // "MQTT"
         0x04,                               // Level 4
         0x00,                               // no flag set at all
@@ -215,7 +213,7 @@ void test_connect_flags_follow_the_fields_present(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
 
     // Will QoS 2 and Will Retain set, with a Will Topic present this time: bits 4-3 are 10 and bit 5
-    // is 1, so the flags byte is 0b0011_0100 = 0x34.
+    // is 1. Thus the flags byte is 0b0011_0100 = 0x34.
     bind_buffers();
     MqttV.will.topic = "t";
     Mqtt.build_connect(mqtt_work());
@@ -223,14 +221,14 @@ void test_connect_flags_follow_the_fields_present(void)
     TEST_ASSERT_EQUAL_HEX8(0x34, g_out[9]);
 }
 
-// sec 3.3.2.3 Figure 3.11 prints the variable header for a PUBLISH with Topic Name "a/b" and Packet
-// Identifier 10: 0x00 0x03 'a' '/' 'b' 0x00 0x0A. sec 3.3.1 Figure 3.10 puts the type nibble at 3
-// with DUP in bit 3, QoS in bits 2-1 and RETAIN in bit 0.
+// Sec 3.3.2.3 Figure 3.11 prints the variable header for a PUBLISH with Topic Name "a/b" and Packet Identifier 10. It
+// is 0x00 0x03 'a' '/' 'b' 0x00 0x0A. Sec 3.3.1 Figure 3.10 puts the type nibble at 3, with DUP in bit 3, QoS in bits
+// 2-1 and RETAIN in bit 0.
 void test_publish_matches_figure_3_11(void)
 {
     static const uint8_t WANT[9] = {
         0x32,                         // type 3, DUP 0, QoS 1, RETAIN 0
-        0x07,                         // Remaining Length 7
+        0x07,                         // `Remaining Length` 7
         0x00, 0x03, 0x61, 0x2F, 0x62, // Topic Name "a/b"
         0x00, 0x0A,                   // Packet Identifier 10
     };
@@ -292,7 +290,7 @@ void test_publish_fixed_header_flags(void)
 }
 
 // MQTT-3.3.2-2: "The Topic Name in the PUBLISH Packet MUST NOT contain wildcard characters." A
-// SUBSCRIBE Topic Filter may (sec 4.7.1), so the refusal is publish-only.
+// SUBSCRIBE Topic Filter may (sec 4.7.1). Thus the refusal is publish-only.
 void test_publish_refuses_wildcards(void)
 {
     static const char *const BAD[] = {"+", "#", "a/+", "a/#", "sport/+/player1", "a/b/#"};
@@ -308,7 +306,7 @@ void test_publish_refuses_wildcards(void)
         Mqtt.build_publish(mqtt_work());
         TEST_ASSERT_FALSE_MESSAGE(MqttV.ok, BAD[i]);
     }
-    // The same filters are accepted by a SUBSCRIBE.
+    // A SUBSCRIBE accepts the same filters.
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         bind_buffers();
@@ -320,13 +318,13 @@ void test_publish_refuses_wildcards(void)
     }
 }
 
-// sec 3.8.3.1 Figure 3.23 prints the payload for a SUBSCRIBE carrying Topic Name "a/b" at Requested
-// QoS 0x01. sec 3.8.1 Table 2.2 fixes the SUBSCRIBE fixed-header flags at 0,0,1,0.
+// Sec 3.8.3.1 Figure 3.23 prints the payload for a SUBSCRIBE with Topic Name "a/b" at Requested QoS 0x01. Sec 3.8.1
+// Table 2.2 fixes the SUBSCRIBE fixed-header flags at 0,0,1,0.
 void test_subscribe_matches_figure_3_23(void)
 {
     static const uint8_t WANT[10] = {
         0x82,                         // type 8 with the reserved flags 0010
-        0x08,                         // Remaining Length 8
+        0x08,                         // `Remaining Length` 8
         0x00, 0x0A,                   // Packet Identifier 10
         0x00, 0x03, 0x61, 0x2F, 0x62, // Topic Filter "a/b"
         0x01,                         // Requested QoS 1
@@ -363,9 +361,8 @@ void test_unsubscribe_reserved_flags(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
 }
 
-// sec 3.4 to sec 3.7: PUBACK, PUBREC, PUBREL and PUBCOMP are a fixed header plus a Packet Identifier
-// and nothing else, so four octets whole with a Remaining Length of 2. Table 2.2 gives PUBREL alone
-// the reserved flags 0,0,1,0.
+// Sec 3.4 to sec 3.7: PUBACK, PUBREC, PUBREL and PUBCOMP are only a fixed header plus a Packet Identifier. Thus four
+// octets in total, with a `Remaining Length` of 2. Table 2.2 gives only PUBREL the reserved flags 0,0,1,0.
 void test_ack_packets_are_four_octets(void)
 {
     struct
@@ -408,8 +405,8 @@ void test_ack_packets_are_four_octets(void)
     TEST_ASSERT_EQUAL_INT(14, MQTT_DISCONNECT);
 }
 
-// sec 3.12 and sec 3.14: PINGREQ and DISCONNECT have no variable header and no payload, so each is a
-// fixed header with a Remaining Length of 0.
+// Sec 3.12 and sec 3.14: PINGREQ and DISCONNECT have no variable header and no payload. Thus each is a fixed header
+// with a `Remaining Length` of 0.
 void test_pingreq_and_disconnect_are_two_octets(void)
 {
     bind_buffers();
@@ -427,8 +424,8 @@ void test_pingreq_and_disconnect_are_two_octets(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, g_out[1]);
 }
 
-// sec 2.2: the fixed header is byte 1's type and flags then the Remaining Length, and the parse
-// reports how many octets that took. A packet is not readable until the whole header is buffered.
+// Sec 2.2: the fixed header is the type and flags of byte 1, then the `Remaining Length`. The parse reports the count
+// of octets that took. A packet is not readable until the buffer has the whole header.
 void test_parse_fixed_header(void)
 {
     bind_buffers();
@@ -460,7 +457,7 @@ void test_parse_fixed_header(void)
     Mqtt.parse_fixed_header(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 
-    // A two-octet Remaining Length is read as two octets.
+    // The parse reads a two-octet `Remaining Length` as two octets.
     static const uint8_t LONG_HEADER[4] = {0x30, 0x80, 0x01, 0x00};
     MqttV.buf.in = LONG_HEADER;
     MqttV.buf.avail = sizeof(LONG_HEADER);
@@ -470,8 +467,8 @@ void test_parse_fixed_header(void)
     TEST_ASSERT_EQUAL_UINT32(128u, MqttV.packet.remaining_length);
 }
 
-// sec 3.3: the PUBLISH body is the Topic Name, the Packet Identifier when QoS is above 0, then the
-// Payload, whose length is what the Remaining Length leaves over.
+// Sec 3.3: the PUBLISH body is the Topic Name, the Packet Identifier when QoS is above 0, then the Payload. The length
+// of the Payload is what stays of the `Remaining Length`.
 void test_parse_publish_round_trip(void)
 {
     static const uint8_t PAYLOAD[3] = {0xde, 0xad, 0x01};
@@ -508,7 +505,7 @@ void test_parse_publish_round_trip(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(PAYLOAD), MqttV.message.payload_len);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(PAYLOAD, MqttV.message.payload, sizeof(PAYLOAD));
 
-    // sec 3.3.2.2: at QoS 0 there is no Packet Identifier, so the whole body past the Topic Name is
+    // sec 3.3.2.2: at QoS 0 there is no Packet Identifier. Thus the whole body past the Topic Name is
     // Payload.
     bind_buffers();
     MqttV.message.topic_name = "a";
@@ -530,8 +527,8 @@ void test_parse_publish_round_trip(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(PAYLOAD), MqttV.message.payload_len);
 }
 
-// MQTT-3.3.1-4: "A PUBLISH Packet MUST NOT have both QoS bits set to 1." MQTT-1.5.3-1 and
-// MQTT-1.5.3-2: a UTF-8 encoded string must be well-formed and must not encode U+0000.
+// MQTT-3.3.1-4: a PUBLISH Packet MUST NOT have both QoS bits set to 1. MQTT-1.5.3-1 and MQTT-1.5.3-2: a UTF-8 encoded
+// string must have a correct form, and must not encode U+0000.
 void test_parse_publish_refuses_a_malformed_body(void)
 {
     // Both QoS bits set.
@@ -545,7 +542,7 @@ void test_parse_publish_refuses_a_malformed_body(void)
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 
-    // A Topic Name that is not well-formed UTF-8.
+    // A Topic Name that is not correct UTF-8.
     static const uint8_t BAD_UTF8[3] = {0x00, 0x01, 0xFF};
     MqttV.buf.in = BAD_UTF8;
     MqttV.buf.avail = sizeof(BAD_UTF8);
@@ -562,7 +559,7 @@ void test_parse_publish_refuses_a_malformed_body(void)
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 
-    // A Topic Name longer than the Remaining Length allows.
+    // A Topic Name longer than the `Remaining Length` allows.
     static const uint8_t OVER[4] = {0x00, 0x40, 'a', 'b'};
     MqttV.buf.in = OVER;
     MqttV.buf.avail = sizeof(OVER);
@@ -601,9 +598,9 @@ void test_parse_publish_refuses_a_malformed_body(void)
     TEST_ASSERT_FALSE(MqttV.ok);
 }
 
-// sec 3.2.2.3 Table 3.1 "Connect Return code values": 0 accepted, 1 unacceptable protocol version,
-// 2 identifier rejected, 3 Server unavailable, 4 bad user name or password, 5 not authorized.
-// sec 3.2.2.2: Session Present is bit 0 of the Connect Acknowledge Flags.
+// Sec 3.2.2.3 Table 3.1 "Connect Return code values": 0 accepted, 1 unacceptable protocol version, 2 identifier
+// rejected. Then 3 Server unavailable, 4 bad user name or password, 5 not authorized. Sec 3.2.2.2: Session Present is
+// bit 0 of the Connect Acknowledge Flags.
 void test_parse_connack_table_3_1(void)
 {
     for (uint8_t code = 0; code <= 5; code++)
@@ -627,7 +624,7 @@ void test_parse_connack_table_3_1(void)
     TEST_ASSERT_TRUE(MqttV.session_present);
     TEST_ASSERT_EQUAL_INT32(0, MqttV.i32);
 
-    // A body shorter than the two octets sec 3.2.2 defines reports -1 rather than a code.
+    // A body shorter than the two octets sec 3.2.2 defines reports -1 and not a code.
     MqttV.packet.remaining_length = 1;
     Mqtt.parse_connack(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
@@ -635,8 +632,8 @@ void test_parse_connack_table_3_1(void)
     TEST_ASSERT_FALSE(MqttV.session_present);
 }
 
-// sec 3.9.3: a SUBACK payload return code is 0x00 (max QoS 0), 0x01 (max QoS 1), 0x02 (max QoS 2) or
-// 0x80 (Failure). sec 3.9.2: the variable header is the Packet Identifier of the SUBSCRIBE.
+// Sec 3.9.3: a SUBACK payload return code is 0x00 (max QoS 0), 0x01 (max QoS 1), 0x02 (max QoS 2) or 0x80 (Failure).
+// Sec 3.9.2: the variable header is the Packet Identifier of the SUBSCRIBE.
 void test_parse_suback_return_codes(void)
 {
     static const uint8_t CODE[] = {0x00, 0x01, 0x02, 0x80};
@@ -653,7 +650,7 @@ void test_parse_suback_return_codes(void)
         TEST_ASSERT_EQUAL_HEX8(CODE[i], MqttV.u8);
     }
 
-    // A SUBACK with no return code at all reports Failure rather than a subscription that took.
+    // A SUBACK with no return code at all reports Failure and not a subscription that took.
     static const uint8_t SHORT[2] = {0x00, 0x0A};
     MqttV.buf.in = SHORT;
     MqttV.buf.avail = sizeof(SHORT);
@@ -687,7 +684,7 @@ void test_parse_ack_packet_identifier(void)
     TEST_ASSERT_EQUAL_UINT16(0, MqttV.packet.packet_id);
 }
 
-// A build that cannot fit the whole Control Packet writes nothing and reports 0, so a truncated
+// A build that cannot fit the whole Control Packet writes nothing and reports 0. Thus a truncated
 // packet never reaches the Network Connection.
 void test_builds_refuse_short_buffers(void)
 {
@@ -704,7 +701,7 @@ void test_builds_refuse_short_buffers(void)
     TEST_ASSERT_FALSE(MqttV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, MqttV.n);
 
-    // The body scratch is checked before a single octet of it is used.
+    // The codec checks the body scratch before it uses one octet of it.
     bind_buffers();
     MqttV.buf.body_cap = 4;
     Mqtt.build_publish(mqtt_work()); // the body alone needs 7

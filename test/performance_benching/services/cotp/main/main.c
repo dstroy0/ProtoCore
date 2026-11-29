@@ -6,13 +6,17 @@
 // Request builder (plain, and with S7-style src/dst TSAP parameters appended), and the COTP
 // parser - all pure (no sockets, no heap). This is the ISO-on-TCP foundation under S7comm /
 // IEC 61850 MMS. Worked example for performance_benching/device/<service>/: a pure protocol codec with no
-// hardware involved, so every call here exercises the real production code path (contrast
+// hardware involved. Thus every call here exercises the real production code path (contrast
 // with performance_benching/device/ads1115, a peripheral driver where the bus transaction itself is stubbed).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/cotp -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/cotp/cotp.h"
 

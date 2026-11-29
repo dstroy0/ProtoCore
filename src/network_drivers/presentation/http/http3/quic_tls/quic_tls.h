@@ -14,7 +14,7 @@
  *
  * The transport engine (protocore_quic_conn) owns CRYPTO stream reassembly and packet protection; this module
  * is transport-free. It consumes an in-order byte run (protocore_quic_tls_recv_crypto returns how many bytes it
- * used) and exposes the outbound flight per encryption level (protocore_quic_tls_flight), so it is fully
+ * used) and exposes the outbound flight per encryption level (protocore_quic_tls_flight). Thus it is fully
  * host-testable by feeding it a captured ClientHello and inspecting the flight and derived keys.
  *
  * Profile: TLS_AES_128_GCM_SHA256, X25519 (or the X25519MLKEM768 PQ/T hybrid when PROTOCORE_ENABLE_PQC_KEX),
@@ -41,9 +41,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief QUIC encryption levels (RFC 9001 sec 4). 0-RTT is not supported. */
 #define QUIC_ENC_INITIAL 0
@@ -80,7 +79,7 @@ typedef struct
     Tls13KeySchedule ks;                         ///< TLS 1.3 key schedule, over @ref ks_store
     uint8_t ks_store[PROTOCORE_TLS13_KS_BORROW]; ///< the schedule's terms and its HKDF's bytes
     // The transcript hash and the one-off hashes taken beside it work out of these. Live and die with
-    // this connection, so no hash on the handshake path touches a pool.
+    // this connection. Thus no hash on the handshake path touches a pool.
     uint8_t hash_work[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
     uint8_t hash_work2[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
     uint8_t sign_work[PROTOCORE_SHA512_BORROW];    ///< the CertificateVerify signature's SHA-512
@@ -196,9 +195,8 @@ typedef struct
  * @var QuicTlsServerNs::peer_params
  *                                    the client's parsed transport parameters (valid once the ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -227,18 +225,18 @@ typedef struct
     void (*const peer_params)(const uint8_t *work);
 } QuicTlsServerNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in QuicTlsServerV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in QuicTlsServerV, or a region of the borrow at a fixed offset.
 void protocore_quic_tls_server_server_init(const uint8_t *work);
 void protocore_quic_tls_server_recv_crypto(uint8_t *work);
 void protocore_quic_tls_server_flight(const uint8_t *work);
 void protocore_quic_tls_server_keys(const uint8_t *work);
 void protocore_quic_tls_server_peer_params(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `QuicTlsServer.server_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `QuicTlsServer.server_init(work)` resolves to a
+// named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const QuicTlsServerNs QuicTlsServer __attribute__((unused)) = {
     .server_init = protocore_quic_tls_server_server_init,
     .recv_crypto = protocore_quic_tls_server_recv_crypto,

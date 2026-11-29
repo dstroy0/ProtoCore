@@ -16,7 +16,7 @@ page: a function and its derivative, or the same function at rising frequency.
 
   --x LOW HIGH   range of x, taken as the depth axis. Default -pi to pi.
   --y LOW HIGH   range of y, taken as the series axis. Default -pi to pi.
-  --n COUNT      samples on each axis. Default 96, so 9216 cells per expression.
+  --n COUNT      samples on each axis. Default 96. Thus 9216 cells per expression.
   --title TEXT   heading for the page. Default: the first expression.
   --out FILE     where to write. Default: plot_view.html beside this script.
 

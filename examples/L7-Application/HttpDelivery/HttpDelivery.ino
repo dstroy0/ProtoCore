@@ -7,12 +7,12 @@
 //     keep using its copy for max_age, then serve the stale copy for another swr seconds *while* it
 //     refreshes in the background. The page never blocks on this device.
 //   * A service worker - /sw.js precaches the shell listed in /precache.json and serves it
-//     stale-while-revalidate client-side, so a repeat visit paints with the device untouched (and
+//     stale-while-revalidate client-side. Thus a repeat visit paints with the device untouched (and
 //     still works while it is offline or asleep).
 //   * RFC 7233 byte ranges - already handled by the file server (PROTOCORE_ENABLE_RANGE): a client can
 //     fetch just the new tail of a growing log with `Range: bytes=N-` and get a 206.
 //
-// Files are served from SD, so the shell is real content rather than flash strings.
+// Files are served from SD. Thus the shell is real content rather than flash strings.
 //
 // Build flags (whole build): PROTOCORE_ENABLE_HTTP_DELIVERY=1 PROTOCORE_ENABLE_FILE_SERVING=1 PROTOCORE_ENABLE_RANGE=1
 
@@ -32,7 +32,7 @@ static const char *WIFI_SSID = "your-ssid";
 static const char *WIFI_PASS = "your-password";
 
 // The shell the service worker precaches. Bump SHELL_VERSION whenever these change: the worker
-// names its cache after it, so a new version invalidates the old shell exactly once.
+// names its cache after it. Thus a new version invalidates the old shell exactly once.
 static const char *const SHELL[] = {"/", "/index.html", "/app.css"};
 static const char *SHELL_VERSION = "1.0.0";
 

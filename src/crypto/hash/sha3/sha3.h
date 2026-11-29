@@ -79,15 +79,17 @@ typedef struct
  * @brief SHA3-256 / SHA3-512 / SHAKE128 / SHAKE256 (FIPS 202).
  *
  * A caller sets the members a call takes, invokes it through ::Sha3 with the bytes it runs out of, and
- * reads the outcome off the same handle. How those bytes are carved is this module's and is never
- * named here.
+ * reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never names
+ * it.
  *
  * The incremental XOF ML-KEM samples its matrix with:
  *
  * @code{.c}
+ *   // Absorb the seed.
  *   Sha3.shake128_absorb_args.in = seed;
  *   Sha3.shake128_absorb_args.inlen = sizeof(seed);
  *   Sha3.shake128_absorb(work);
+ *   // Squeeze the output.
  *   Sha3.squeeze_args.out = buf;
  *   Sha3.squeeze_args.outlen = sizeof(buf);
  *   Sha3.squeeze(work);
@@ -155,8 +157,8 @@ typedef struct
     void (*const shake128_absorb)(uint8_t *work);
 } Sha3Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Sha3V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Sha3V, or a region of the borrow at a fixed offset.
 void protocore_sha3_absorb(uint8_t *work);
 void protocore_sha3_squeeze(uint8_t *work);
 void protocore_sha3_sha3_256(uint8_t *work);
@@ -165,10 +167,10 @@ void protocore_sha3_shake128(uint8_t *work);
 void protocore_sha3_shake256(uint8_t *work);
 void protocore_sha3_shake128_absorb(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Sha3.absorb(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Sha3.absorb(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const Sha3Ns Sha3 __attribute__((unused)) = {
     .absorb = protocore_sha3_absorb,
     .squeeze = protocore_sha3_squeeze,

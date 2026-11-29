@@ -4,21 +4,20 @@
 
 ## What this example teaches
 
-If a web app served from another origin needs to call this device's JSON API from
-the browser, the device must send CORS headers. `set_cors(origin)` builds the
-`Access-Control-Allow-*` block once and injects it into every response - and
-answers the CORS preflight `OPTIONS` request automatically.
+A web app from another origin can need to call the JSON API of this device from the browser. Then the
+device must send CORS headers. `set_cors(origin)` builds the `Access-Control-Allow-*` block once, and puts
+it in each response. It also answers the CORS preflight `OPTIONS` request by itself.
 
-**One call enables it.** Configure the policy at setup; every handler's response
-then carries the headers, and preflights are handled for you:
+**One call turns it on.** Configure the policy at setup. Then the response of each handler carries the
+headers, and the server answers each preflight for you:
 
 ```cpp
-server.set_cors("*"); // allow any origin (tighten to your web app's origin in production)
-server.on("/api", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "application/json", "{\"ok\":true}"); });
+set_cors("*"); // allow any origin (tighten to your web app's origin in production)
+on_http("/api", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "application/json", "{\"ok\":true}"); });
 ```
 
-The header block is built once into `CORS_HDR_BUF_SIZE` and reused, so there is no
-per-request cost. Use a specific origin in production rather than `*`.
+The code builds the header block once, into `CORS_HDR_BUF_SIZE`, and uses it again. Thus there is no cost
+for each request. In production, use a specific origin, and not `*`.
 
 ## Build and run
 
@@ -31,12 +30,24 @@ From a page on another origin: `fetch('http://<ip>/api').then(r=>r.json()).then(
 
 ## Annotated source
 
-The complete sketch ([CORS.ino](CORS.ino)), reproduced verbatim with added
-explanatory comments:
+The complete sketch ([`CORS.ino`](CORS.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file CORS.ino
+ * @brief Cross-Origin Resource Sharing headers via set_cors().
+ *
+ * set_cors(origin) builds an Access-Control-Allow-* block once and injects it
+ * into every response (and answers CORS preflight OPTIONS requests). Thus a web
+ * app served from another origin can call this device's JSON API from the
+ * browser. Use a specific origin in production rather than "*".
+ *
+ * Flash, open Serial @ 115200 for the IP, then from a page on another origin:
+ *   fetch('http://<ip>/api').then(r=>r.json()).then(console.log)
+ */
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
@@ -44,7 +55,6 @@ explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 void setup()
 {
@@ -59,18 +69,17 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    // Builds the Access-Control-Allow-* block once and answers preflight OPTIONS.
-    server.set_cors("*"); // allow any origin (tighten to your web app's origin in production)
-    server.on("/api", HttpMethod::HTTP_GET,
-              [](uint8_t id, HttpReq *) { server.send(id, 200, "application/json", "{\"ok\":true}"); });
-    server.begin(80);
+    set_cors("*"); // allow any origin (tighten to your web app's origin in production)
+    on_http("/api", HTTP_GET,
+              [](uint8_t id, HttpReq *) { send_text(id, 200, "application/json", "{\"ok\":true}"); });
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

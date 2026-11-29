@@ -22,7 +22,7 @@ EMBED_BEGIN_DECLS
 
 // All gpio-map-routes state, owned by one instance (internal linkage): the server handle plus
 // the pin table pointer and count, grouped so it is one named owner, unreachable cross-TU.
-// (The route handlers are fixed-signature callbacks, so they reach this single owner directly.)
+// (The route handlers are fixed-signature callbacks. Thus they reach this single owner directly.)
 typedef struct
 {
     protocore_gpio_pin *pins;
@@ -42,7 +42,7 @@ static void gpio_get_handler(uint8_t slot_id, HttpReq *req)
     GpioMapV.out_args.cap = sizeof(buf);
     GpioMap.json(gpio_map_work);
     // No instance test: a handler only runs because this service registered the route, and the
-    // response goes out through the server's own entry point rather than a pointer to it.
+    // response goes out through the server's own entry point and not a pointer to it.
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, buf);
 }
 

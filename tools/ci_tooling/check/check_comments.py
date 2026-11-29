@@ -8,7 +8,7 @@ What it does and how it does it. Not why it exists, not why it works, not what i
 not, not what it used to be, not a justification, not a tradeoff, not a measurement.
 Nothing else ever goes in there."
 
-check_src_banned.py exempts comments by design, so until now nothing enforced this and
+check_src_banned.py exempts comments by design. Thus until now nothing enforced this and
 72 sites accumulated. Two families dominate and both are regex-shaped: a benchmark
 number quoted in a comment, and a sentence about code that is no longer there. A number
 goes stale the moment the code or the compiler moves; a history clause describes
@@ -41,7 +41,7 @@ SRC = os.path.join(ROOT, "src")
 #
 # A bare time unit is NOT enough. "a ~40-200 ms delayed-ACK stall" is a fact about TCP that
 # holds on every target, and "waits 2 ms" is what the code does; neither goes stale when the
-# compiler moves. What goes stale is a figure taken off a particular chip, so the pattern wants
+# compiler moves. What goes stale is a figure taken off a particular chip. Thus the pattern wants
 # either an explicit measurement word or a unit only a profiler produces (cycles), or a
 # comparison against another implementation.
 MEASURED = re.compile(
@@ -71,7 +71,7 @@ TRADEOFF = re.compile(
     re.I,
 )
 
-# Meta-commentary aimed at a reader rather than describing the code.
+# Meta-commentary aimed at a reader and not describing the code.
 META = re.compile(
     r"\b(?:see the handover|for now|read before applying|note to|beware|"
     r"the whole reason|which is why we|the real question)\b",
@@ -158,7 +158,7 @@ def findings():
 
 
 def key_of(f):
-    """Keyed without the line number, so unrelated edits above a site do not resurrect it."""
+    """Keyed without the line number. Thus unrelated edits above a site do not resurrect it."""
     return f"{f[0]}|{f[1]}|{f[3]}"
 
 

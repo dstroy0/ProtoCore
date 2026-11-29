@@ -11,7 +11,7 @@
 #if PROTOCORE_ENABLE_ESPNOW
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "services/radio/espnow/espnow.h"
 
 EMBED_BEGIN_DECLS
@@ -26,7 +26,7 @@ const uint8_t PROTOCORE_ESPNOW_BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF
 // ---------------------------------------------------------------------------
 // Envelope codec
 // ---------------------------------------------------------------------------
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -38,12 +38,17 @@ typedef struct
 } EspnowOwnCtx;
 static EspnowOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(espnow_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_ESPNOW_BORROW));
+LocusCarcerum(espnow_span_site, MMGR_MINIMUM_SECURITY(espnow_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_espnow_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_ESPNOW_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&espnow_span_site.espnow_span_cells, PROTOCORE_ESPNOW_BORROW);
     }
     return s_own.span;
 }
@@ -133,17 +138,17 @@ typedef struct
 #endif
 } EspnowCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define ESPNOW_OFF_CTX 0u
 static_assert(ESPNOW_OFF_CTX + sizeof(EspnowCtx) <= PROTOCORE_ESPNOW_BORROW,
               "PROTOCORE_ESPNOW_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(ESPNOW_OFF_CTX % _Alignof(EspnowCtx) == 0,
               "ESPNOW_OFF_CTX is not a multiple of alignof(EspnowCtx) - ESPNOW_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -251,8 +256,8 @@ static void on_recv(const esp_now_recv_info_t *info, const uint8_t *data, int le
 static void on_recv(const uint8_t *mac, const uint8_t *data, int len)
 {
 #endif
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_espnow_span();
 
     if (!ESPNOW_CTX(work)->recv || len < 0 || !mac)

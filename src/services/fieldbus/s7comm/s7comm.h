@@ -35,9 +35,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define S7_PROTOCOL_ID 0x32 ///< constant first octet of every S7comm PDU
 
@@ -191,7 +190,7 @@ typedef struct
  *   S7comm.build_setup_args.max_amq_called = ...;
  *   S7comm.build_setup_args.pdu_size = ...;
  *   S7comm.build_setup(work);
- *   // S7comm.n is what the call reports
+ *   // Result: S7comm.n
  * @endcode
  *
  * @var S7commVars::build_setup_args
@@ -219,9 +218,8 @@ typedef struct
  * @var S7commNs::read_next_item
  *                                read the next Read Var response data item from the data section
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -247,18 +245,18 @@ typedef struct
     void (*const read_next_item)(const uint8_t *work);
 } S7commNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in S7commV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in S7commV, or a region of the borrow at a fixed offset.
 void protocore_s7comm_build_setup(const uint8_t *work);
 void protocore_s7comm_build_read_request(const uint8_t *work);
 void protocore_s7comm_build_write_request(const uint8_t *work);
 void protocore_s7comm_parse_header(const uint8_t *work);
 void protocore_s7comm_read_next_item(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `S7comm.build_setup(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `S7comm.build_setup(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const S7commNs S7comm __attribute__((unused)) = {
     .build_setup = protocore_s7comm_build_setup,
     .build_read_request = protocore_s7comm_build_read_request,

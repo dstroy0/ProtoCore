@@ -5,7 +5,7 @@
 // reports for them. Regenerate with tools/dev_env/gen_x509_fixture.sh.
 //
 // A parser tested only against bytes its own author assembled proves the author's idea of DER
-// twice. These come from an independent encoder, so a field read wrong here is a disagreement with
+// twice. These come from an independent encoder. Thus a field read wrong here is a disagreement with
 // the implementation the rest of the world uses.
 
 #ifndef PROTOCORE_TEST_X509_FIXTURE_H
@@ -238,7 +238,7 @@ static const uint8_t X509_CA_RSA_DER[] = {
 #define X509_CA_RSA_NOT_BEFORE 1787080000ULL
 #define X509_CA_RSA_NOT_AFTER 2102440000ULL
 
-// The private seed of the Ed25519 leaf above, so a suite can sign as that certificate.
+// The private seed of the Ed25519 leaf above. Thus a suite can sign as that certificate.
 static const uint8_t X509_ED25519_LEAF_SEED[] = {
     0x5F, 0x16, 0x32, 0xDB, 0x23, 0x0A, 0xA1, 0x08, 0x86, 0xB5, 0x85, 0x8A, 0x8A, 0x95, 0x9A, 0x64,
     0x93, 0x1C, 0x9C, 0x85, 0x99, 0x55, 0x35, 0x3A, 0x50, 0x4A, 0x21, 0xFA, 0x78, 0xF5, 0x91, 0x81,

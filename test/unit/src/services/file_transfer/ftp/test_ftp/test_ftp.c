@@ -3,19 +3,21 @@
 //
 // Host tests for the FTP client wire codec (services/file_transfer/ftp/ftp.h).
 //
-// Two load-bearing cases. test_rfc959_multiline_reply_example uses the exact four-line reply RFC
-// 959 sec 4.2 prints, whose whole point is the padded intermediary line "  234 A line beginning
-// with numbers": a parser that stops at the first line starting with three digits and a space
-// terminates the reply early, desynchronizes the control channel, and reads the next command's
-// reply as this one's. test_rfc2428_published_eprt_examples reproduces the two EPRT command lines
-// RFC 2428 sec 2 prints verbatim, which fix the delimiter placement and the address family numbers.
+// Two cases are the main ones. The case test_rfc959_multiline_reply_example uses the exact four-line
+// reply that RFC 959 sec 4.2 prints. Its purpose is the padded intermediate line
+// `  234 A line beginning with numbers`. A parser can stop at the first line that starts with three
+// digits and a space. That parser ends the reply early, and puts the control channel out of step. It
+// then reads the reply of the next command as the reply of this one.
 //
-// The PASV tuple is derived rather than copied: RFC 959 sec 4.1.2 defines the argument as the host
-// address and TCP port broken into 8-bit fields, so p1 is the port's high octet, and the derivation
-// is written out at the case.
+// The case test_rfc2428_published_eprt_examples reproduces the two EPRT command lines that RFC 2428
+// sec 2 prints verbatim. They fix the delimiter placement and the address family numbers.
+//
+// The test derives the PASV tuple, and does not copy it. RFC 959 sec 4.1.2 defines the argument as the host address and
+// TCP port, broken into 8-bit fields. Thus p1 is the high octet of the port, and the case writes out the derivation.
 
 #include "services/file_transfer/ftp/ftp/ftp.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -28,14 +30,17 @@ void tearDown(void)
 {
 }
 
-// RFC 959 sec 4.2:
-//     "For example:
-//                     123-First line
-//                     Second line
-//                       234 A line beginning with numbers
-//                     123 The last line"
-// and: "The user-process then simply needs to search for the second occurrence of the same reply
-// code, followed by <SP> (Space), at the beginning of a line, and ignore all intermediary lines."
+// RFC 959 sec 4.2 gives this example reply:
+//
+// ```
+// 123-First line
+// Second line
+//   234 A line beginning with numbers
+// 123 The last line
+// ```
+//
+// The rule of the section: search for the second line that starts with the same reply code and
+// <SP>. Ignore all the lines between them.
 void test_rfc959_multiline_reply_example(void)
 {
     static const char REPLY[] = "123-First line\r\n"
@@ -54,8 +59,8 @@ void test_rfc959_multiline_reply_example(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(REPLY) - 1, consumed); // the whole reply, terminator line included
 }
 
-// The same reply arriving one octet at a time: every prefix short of the terminator line must
-// report "need more" rather than a code, or the client acts on a reply it has not fully read.
+// The same reply, one octet at a time. Every prefix short of the terminator line must report "need more" and not a
+// code. If not, the client acts on a reply that it did not fully read.
 void test_partial_multiline_reply_needs_more(void)
 {
     static const char REPLY[] = "123-First line\r\n"
@@ -76,8 +81,8 @@ void test_partial_multiline_reply_needs_more(void)
     }
 }
 
-// A single-line reply is NNN<SP>text<CRLF> (sec 4.2), and the consumed count stops at its LF so a
-// pipelined reply behind it is left in the buffer.
+// A single-line reply is NNN<SP>text<CRLF> (sec 4.2). The consumed count stops at its LF. Thus a pipelined reply behind
+// it stays in the buffer.
 void test_single_line_reply_and_pipelining(void)
 {
     static const char TWO[] = "220 Service ready\r\n331 User name okay\r\n";
@@ -101,7 +106,7 @@ void test_single_line_reply_and_pipelining(void)
     TEST_ASSERT_EQUAL_INT(331, code);
 }
 
-// A reply head that is not three digits followed by SP or '-' is malformed, not merely incomplete.
+// A reply head that is not three digits followed by SP or '-' is malformed. It is not only incomplete.
 void test_malformed_reply_heads_are_refused(void)
 {
     static const char *const BAD[] = {
@@ -117,7 +122,7 @@ void test_malformed_reply_heads_are_refused(void)
         int code = 0;
         size_t consumed = 0;
         FtpV.parse_reply_args.buf = BAD[i];
-        FtpV.parse_reply_args.len = strlen(BAD[i]);
+        FtpV.parse_reply_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX);
         FtpV.parse_reply_args.code = &code;
         FtpV.parse_reply_args.consumed = &consumed;
         Ftp.parse_reply(ftp_work);
@@ -140,8 +145,8 @@ void test_a_different_code_does_not_terminate(void)
     TEST_ASSERT_FALSE(FtpV.ok);
 }
 
-// RFC 2428 sec 2, "The following are sample EPRT commands", printed verbatim, plus the trailing
-// telnet end-of-line RFC 959 requires on every command.
+// The sample EPRT commands of RFC 2428 sec 2, verbatim. Each has the telnet end-of-line at its end, which RFC 959
+// requires on every command.
 void test_rfc2428_published_eprt_examples(void)
 {
     char buf[64];
@@ -164,12 +169,15 @@ void test_rfc2428_published_eprt_examples(void)
     TEST_ASSERT_EQUAL_STRING("EPRT |2|1080::8:800:200C:417A|5282|\r\n", buf);
 }
 
-// RFC 959 sec 4.1.2: "PORT h1,h2,h3,h4,p1,p2 ... where h1 is the high order 8 bits of the internet
-// host address", the same 8-bit-field split applied to the 16-bit port.
+// RFC 959 sec 4.1.2: in PORT h1,h2,h3,h4,p1,p2, h1 is the high order 8 bits of the internet host
+// address. The 16-bit port has the same 8-bit-field split.
 //
-// Reusing RFC 2428's published pair 132.235.1.2 : 6275, the port splits as
-//   6275 = 0x1883, so p1 = 0x18 = 24 and p2 = 0x83 = 131
-// giving PORT 132,235,1,2,24,131.
+// The case uses the published pair of RFC 2428, 132.235.1.2 : 6275. The port splits as follows:
+//
+// ```
+// 6275 = 0x1883, p1 = 0x18 = 24, p2 = 0x83 = 131
+// PORT 132,235,1,2,24,131
+// ```
 void test_port_command_splits_into_eight_bit_fields(void)
 {
     static const uint8_t IP[4] = {132, 235, 1, 2};
@@ -202,8 +210,8 @@ void test_port_command_splits_into_eight_bit_fields(void)
     TEST_ASSERT_EQUAL_STRING("PORT 255,255,255,255,255,255\r\n", buf);
 }
 
-// The 227 tuple decodes back to the address and port PORT would have encoded: the same split read
-// the other way. 132,235,1,2,24,131 is the pair derived above.
+// The 227 tuple decodes back to the address and port that PORT encodes: the same split, read the other way. The tuple
+// 132,235,1,2,24,131 is the pair that the case above derives.
 void test_pasv_tuple_decodes_to_the_same_pair(void)
 {
     static const char REPLY[] = "227 Entering Passive Mode (132,235,1,2,24,131)\r\n";
@@ -222,8 +230,8 @@ void test_pasv_tuple_decodes_to_the_same_pair(void)
     TEST_ASSERT_EQUAL_UINT16(6275, port);
 }
 
-// Every field of the tuple is one 8-bit field, so 256 in any of them is not a tuple. A missing
-// comma, a missing parenthesis and a short tuple are refused too.
+// Every field of the tuple is one 8-bit field. Thus 256 in any of them is not a tuple. The parser also refuses a tuple
+// without a comma, a tuple without a parenthesis, and a short tuple.
 void test_pasv_refuses_out_of_range_and_malformed_tuples(void)
 {
     static const char *const BAD[] = {
@@ -240,7 +248,7 @@ void test_pasv_refuses_out_of_range_and_malformed_tuples(void)
         uint8_t ip[4];
         uint16_t port = 0;
         FtpV.parse_pasv_args.buf = BAD[i];
-        FtpV.parse_pasv_args.len = strlen(BAD[i]);
+        FtpV.parse_pasv_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX);
         FtpV.parse_pasv_args.ip = ip;
         FtpV.parse_pasv_args.port = &port;
         Ftp.parse_pasv(ftp_work);
@@ -248,9 +256,11 @@ void test_pasv_refuses_out_of_range_and_malformed_tuples(void)
     }
 }
 
-// RFC 2428 sec 3: "An example response string follows:
-//     Entering Extended Passive Mode (|||6446|)"
-// with the reply code the section fixes at 229.
+// RFC 2428 sec 3 gives this example response string, with the reply code 229 that the section fixes:
+//
+// ```
+// Entering Extended Passive Mode (|||6446|)
+// ```
 void test_rfc2428_published_epsv_example(void)
 {
     static const char REPLY[] = "229 Entering Extended Passive Mode (|||6446|)\r\n";
@@ -272,8 +282,8 @@ void test_rfc2428_published_epsv_example(void)
     TEST_ASSERT_EQUAL_INT(229, code);
 }
 
-// sec 2: "The delimiter character MUST be one of the ASCII characters in range 33-126 inclusive.
-// The character "|" (ASCII 124) is recommended". The port reads the same whichever is used.
+// Sec 2: the delimiter character MUST be one of the ASCII characters in range 33-126 inclusive. The RFC recommends the
+// character "|" (ASCII 124). The port reads the same with any delimiter.
 void test_epsv_accepts_any_legal_delimiter(void)
 {
     static const char *const FORMS[] = {
@@ -286,7 +296,7 @@ void test_epsv_accepts_any_legal_delimiter(void)
     {
         uint16_t port = 0;
         FtpV.parse_epsv_args.buf = FORMS[i];
-        FtpV.parse_epsv_args.len = strlen(FORMS[i]);
+        FtpV.parse_epsv_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FORMS[i]), .cap = MMGR_CARCER_MAX);
         FtpV.parse_epsv_args.port = &port;
         Ftp.parse_epsv(ftp_work);
         TEST_ASSERT_TRUE_MESSAGE(FtpV.ok, FORMS[i]);
@@ -294,7 +304,7 @@ void test_epsv_accepts_any_legal_delimiter(void)
     }
 }
 
-// A port past the 16-bit field, a missing field and a missing parenthesis are refused.
+// The parser refuses a port past the 16-bit field, a reply without a field, and a reply without a parenthesis.
 void test_epsv_refuses_malformed_replies(void)
 {
     static const char *const BAD[] = {
@@ -306,15 +316,15 @@ void test_epsv_refuses_malformed_replies(void)
     {
         uint16_t port = 0;
         FtpV.parse_epsv_args.buf = BAD[i];
-        FtpV.parse_epsv_args.len = strlen(BAD[i]);
+        FtpV.parse_epsv_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX);
         FtpV.parse_epsv_args.port = &port;
         Ftp.parse_epsv(ftp_work);
         TEST_ASSERT_FALSE_MESSAGE(FtpV.ok, BAD[i]);
     }
 }
 
-// sec 4: a command is the verb, optionally SP and one argument, then the telnet end-of-line. A bare
-// verb carries no trailing space.
+// Sec 4: a command is the verb, optionally SP and one argument, then the telnet end-of-line. A bare verb has no space
+// at its end.
 void test_command_line_form(void)
 {
     char buf[64];
@@ -377,8 +387,8 @@ void test_reply_class_follows_the_first_digit(void)
     TEST_ASSERT_EQUAL_INT(0, protocore_ftp_reply_class(-1));
 }
 
-// The builders refuse rather than truncate: one octet short of the exact need, including the NUL,
-// reports 0. A truncated command line would be sent as a different command.
+// The builders refuse, and do not truncate. One octet short of the exact need, with the NUL, reports 0. A truncated
+// command line goes out as a different command.
 void test_builders_refuse_a_short_buffer(void)
 {
     static const uint8_t IP[4] = {132, 235, 1, 2};
@@ -426,7 +436,7 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, FtpV.n);
 }
 
-// Null and empty inputs are refused rather than written through.
+// The builders refuse null and empty inputs, and do not write through them.
 void test_builders_refuse_bad_arguments(void)
 {
     static const uint8_t IP[4] = {10, 0, 0, 1};
@@ -484,7 +494,7 @@ void test_builders_refuse_bad_arguments(void)
     TEST_ASSERT_EQUAL_UINT(0u, FtpV.n);
 }
 
-// The parsers refuse null arguments rather than dereferencing them.
+// The parsers refuse null arguments, and do not dereference them.
 void test_parsers_refuse_null_arguments(void)
 {
     static const char REPLY[] = "227 Entering Passive Mode (10,0,0,1,4,1)\r\n";

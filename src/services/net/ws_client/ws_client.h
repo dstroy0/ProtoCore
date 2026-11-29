@@ -15,7 +15,7 @@
  * Two halves behind one handle:
  *
  *  - The codec (RFC 6455 sec 4 and sec 5) reads and writes octets in the caller's buffer and holds
- *    nothing, so it is unit-tested on the host (env:native_ws_client).
+ *    nothing. Thus it is unit-tested on the host (env:native_ws_client).
  *  - The transport drives one connection over the outbound TCP client, and wss:// over the shared
  *    persistent client TLS session. No heap; one connection at a time.
  *
@@ -117,7 +117,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::WsClient, and reads the outcome off
  * the same handle. The connection and its buffers are internal.
  *
- * No slot member: this end drives one connection at a time, so no call names one.
+ * No slot member: this end drives one connection at a time. Thus no call names one.
  *
  * @var WsClientVars::handshake
  *                               the four URI terms and the three handshake fields (RFC 6455 sec 3, sec 4.1)
@@ -194,8 +194,8 @@ typedef struct
     void (*const close)(const uint8_t *work);
 } WsClientNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in WsClientV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in WsClientV, or a region of the borrow at a fixed offset.
 void protocore_ws_client_accept_for_key(const uint8_t *work);
 void protocore_ws_client_build_opening_handshake(const uint8_t *work);
 void protocore_ws_client_check_server_handshake(const uint8_t *work);
@@ -209,10 +209,10 @@ void protocore_ws_client_loop(const uint8_t *work);
 void protocore_ws_client_connected(const uint8_t *work);
 void protocore_ws_client_close(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `WsClient.accept_for_key(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `WsClient.accept_for_key(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const WsClientNs WsClient __attribute__((unused)) = {
     .accept_for_key = protocore_ws_client_accept_for_key,
     .build_opening_handshake = protocore_ws_client_build_opening_handshake,
@@ -231,9 +231,9 @@ static const WsClientNs WsClient __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_WS_CLIENT_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

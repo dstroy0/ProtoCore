@@ -3,7 +3,6 @@
 //
 #include "network_drivers/transport/tcp/common/common.h"
 #include "protocore.h"
-#include <stdio.h>
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"

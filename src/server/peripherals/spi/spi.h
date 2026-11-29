@@ -5,13 +5,13 @@
  * @file spi.h
  * @brief The one owner of the shared SPI bus for the peripheral drivers.
  *
- * The sibling of i2c.h, for the drivers whose part is on SPI rather than I2C (the interface
+ * The sibling of i2c.h, for the drivers whose part is on SPI and not I2C (the interface
  * bridge, the W5500 Ethernet, the radio modules). They share one bus and bring it up through
  * these verbs. The pins come from PROTOCORE_SPI_MOSI_PIN / PROTOCORE_SPI_MISO_PIN / PROTOCORE_SPI_SCLK_PIN (default
- * -1 = the platform's default host pins). Re-begin is idempotent, so per-driver calls are
+ * -1 = the platform's default host pins). Re-begin is idempotent. Thus per-driver calls are
  * harmless.
  *
- * SPI is symmetric: every clock shifts a bit out and a bit in, so one transfer verb covers the
+ * SPI is symmetric: every clock shifts a bit out and a bit in. Thus one transfer verb covers the
  * three shapes a driver needs. Pass a null @p rx to discard what comes back (a write), a null
  * @p tx to clock zeros out (a read), or both to exchange.
  *
@@ -20,7 +20,7 @@
  *
  * ::protocore_spi_txn_ext adds the framing a flash, a display controller or an ADC front end expects: a
  * command, an address, dummy clocks, and a data phase one, two or four bits wide. The controller
- * drives each phase, so the data buffer holds data alone.
+ * drives each phase. Thus the data buffer holds data alone.
  *
  * Chip select is the caller's: which pin selects a part is a board fact, and a driver often holds
  * it across several transfers. ::protocore_spi_cs_idle / ::protocore_spi_cs_select / ::protocore_spi_cs_release drive

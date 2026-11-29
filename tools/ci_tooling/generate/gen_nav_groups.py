@@ -6,15 +6,15 @@ Two problems in the tree as generated:
 1. Seven roots were duplicates - docs/sphinx/{architecture,languages,osi-model,tcp-ip,
    src-law,symbols,index} are Sphinx sources for a DIFFERENT site, and Doxygen was reading
    them as pages. They shadow the real docs/ pages under lowercase names ("architecture",
-   "symbols", a second "ProtoCore"). Excluded rather than grouped: they should never have
+   "symbols", a second "ProtoCore"). Excluded and not grouped: they should never have
    been input.
 
-2. The rest sat in whatever order Doxygen met them, so "Bug log" came third and "Examples"
+2. The rest sat in whatever order Doxygen met them. Thus "Bug log" came third and "Examples"
    ninth. Now five hub pages claim them with @subpage, which is what gives the tree its
    sections and its order - @subpage order is the order they appear.
 
 The grouping answers the question a reader actually arrives with: I am new / I need a fact /
-I want to know how it works / is it correct and safe / where is this going.
+I want to know how it works / is it correct and safe / where does it go next.
 """
 
 import sys
@@ -28,14 +28,14 @@ GROUPS = [
     (
         "1-start",
         "Start here",
-        "New to ProtoCore, or looking for something to run.",
+        "New to ProtoCore, or you want something to run.",
         [
             ("md_docs_2EXAMPLES", "Examples"),
-            ("md_docs_2HARDWARE__HOOKUP", "Hardware hookup and settings"),
-            ("md_docs_2learn_2README", "Learn: how networking actually works"),
+            ("md_docs_2HARDWARE__HOOKUP", "Hardware connections and settings"),
+            ("md_docs_2learn_2README", "Learn: how a network actually works"),
             ("md_docs_2learn_2osi-model", "The OSI model: the 7-layer map"),
             ("md_docs_2learn_2tcp-ip", "TCP/IP: the model the internet uses"),
-            ("md_docs_2learn_2languages", "A primer on every language here"),
+            ("md_docs_2learn_2languages", "An introduction to each language here"),
         ],
     ),
     (
@@ -45,12 +45,12 @@ GROUPS = [
         [
             ("md_docs_2FEATURES", "Feature reference"),
             ("md_docs_2FEATURE__PERFORMANCE", "Feature performance"),
-            ("md_docs_2FOOTPRINTS", "ESP32 build footprints"),
-            ("md_docs_2TUNING", "Performance tuning"),
+            ("md_docs_2FOOTPRINTS", "The footprint of each ESP32 build"),
+            ("md_docs_2TUNING", "Settings for performance"),
             ("md_docs_2SYMBOLS", "Symbols and naming"),
-            ("md_docs_2reference_2README", "Espressif SoC datasheets"),
-            ("md_docs_2THEMES", "Themes"),
-            ("md_docs_2FAVICONS", "Favicons"),
+            ("md_docs_2reference_2README", "Espressif SoC data sheets"),
+            ("md_docs_2THEMES", "Theme gallery"),
+            ("md_docs_2FAVICONS", "Favicon set"),
         ],
     ),
     (
@@ -58,16 +58,16 @@ GROUPS = [
         "How it works",
         "The shape of the library and the rules its source obeys.",
         [
-            ("md_docs_2ARCHITECTURE", "Architecture and internal data piping"),
+            ("md_docs_2ARCHITECTURE", "Architecture and the internal data path"),
             ("md_docs_2SRC__LAW", "The src/ law"),
-            ("md_docs_2SRCBANNED", "Banned in src/, and what to use instead"),
+            ("md_docs_2SRCBANNED", "Not allowed in src/, and what to use instead"),
             ("md_docs_2SSH", "SSH support"),
         ],
     ),
     (
         "4-correctness",
         "Correctness and security",
-        "How the claims are checked, and by what.",
+        "What checks each claim, and how.",
         [
             ("md_docs_2RFC", "RFC compliance"),
             ("md_docs_2AUDIT", "Standards conformance audit"),
@@ -83,7 +83,7 @@ GROUPS = [
     (
         "5-project",
         "Project",
-        "Where it has been and where it is going.",
+        "Where the project is now, and where it goes next.",
         [
             ("md_docs_2ROADMAP", "Roadmap"),
             ("md_docs_2TODO", "TODO / known fixes"),

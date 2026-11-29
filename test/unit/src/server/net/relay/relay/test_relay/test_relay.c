@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 #include "server/net/relay/relay/relay.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -37,7 +37,7 @@ static int msock_recv(void *c, uint8_t *buf, size_t cap)
         {
             n = cap;
         }
-        memcpy(buf, s->in + s->in_pos, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (s->in + s->in_pos), .bytes = (n));
         s->in_pos += n;
         return (int)n;
     }
@@ -60,7 +60,7 @@ static int msock_send(void *c, const uint8_t *buf, size_t len)
     {
         n = sizeof(s->out) - s->out_len;
     }
-    memcpy(s->out + s->out_len, buf, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->out + s->out_len), .src = (buf), .bytes = (n));
     s->out_len += n;
     return (int)n;
 }
@@ -72,10 +72,10 @@ static void msock_shutdown(void *c)
 
 static void sock_init(MockSock *s, const void *in, size_t in_len, embed_bool eof)
 {
-    memset(s, 0, sizeof(*s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (uint8_t)(0), .bytes = (sizeof(*s)));
     if (in_len)
     {
-        memcpy(s->in, in, in_len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->in), .src = (in), .bytes = (in_len));
     }
     s->in_len = in_len;
     s->in_eof = eof;

@@ -4,9 +4,9 @@
 
 ## What this example teaches
 
-The server is **already dual-stack**: the TCP and UDP listeners bind `IPADDR_TYPE_ANY`, so the
-moment the interface has an IPv6 address it answers over v6 as well as v4. All you add is
-turning IPv6 on for the network interface:
+The server is **already dual stack**. Each TCP and UDP listener binds `IPADDR_TYPE_ANY`. Thus when the
+interface has an IPv6 address, the server answers over v6 and v4. You only turn on IPv6 for the network
+interface:
 
 ```cpp
 PhysicalV.wifi.ssid = SSID;
@@ -17,22 +17,22 @@ Physical.ip6->init();            // enable IPv6 (SLAAC) on the Wi-Fi netif
 while (!Physical.ip6->ready()) delay(250); // waits for a global (routable) v6 address
 ```
 
-`PROTOCORE_ENABLE_IPV6` gates the bring-up. `Physical.ip6->init()` enables IPv6 on the netif
-(SLAAC gives a `fe80::` link-local address, plus a global one if a router advertises a prefix).
-`Physical.ip6->global_addr()` reads the acquired global address straight from lwIP into a `protocore_ip`.
+`PROTOCORE_ENABLE_IPV6` controls the start. `Physical.ip6->init()` turns on IPv6 on the `netif`. SLAAC
+gives a `fe80::` link-local address, and also a global address when a router sends a prefix.
+`Physical.ip6->global_addr()` reads the global address directly from lwIP into a `protocore_ip`.
 
 ## The protocore_ip address core
 
-`network_drivers/network/ip.h` is one family-tagged type for both v4 and v6, with:
+`network_drivers/network/ip.h` is one type for v4 and v6, with a tag for the family, and with:
 
-- **`protocore_ip_parse()`** - RFC 4291 text (dotted-quad; v6 with `::` zero-compression and the
-  embedded-v4 `::ffff:a.b.c.d` tail).
-- **`Ip.format()`** - the RFC 5952 canonical form (lower-case, no leading zeros, longest
-  zero run compressed, v4-mapped shown dotted).
-- **`Ip.classify()`** - loopback / link-local / private-ULA / multicast / global.
+- **`protocore_ip_parse()`** - RFC 4291 text (four decimal parts with dots for v4. For v6, the `::` in place
+  of zeros, and the `::ffff:a.b.c.d` end with a v4 address in it).
+- **`Ip.format()`** - the RFC 5952 canonical form: small letters, no leading zeros, the longest run of
+  zeros compressed, and a v4-mapped address with dots.
+- **`Ip.classify()`** - loopback / link-local / private ULA / multicast / global.
 
-It is pure and host-tested (`pio test -e native_ip`), so the address handling is verified
-off-device; the netif bring-up is ESP32-only.
+It is pure, and the host test `pio test -e native_ip` covers it. Thus the address code has its test away
+from the device. The start of the `netif` is for the ESP32 only.
 
 ## Try it
 
@@ -42,9 +42,9 @@ Flash, open Serial @ 115200 for the addresses, then (note the brackets and `curl
 curl -g "http://[2001:db8::abcd]/"     # your printed global address
 ```
 
-## Build-flag note
+## A note on the build flag
 
-The flag must reach the whole library build:
+The flag must get to the whole library build:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

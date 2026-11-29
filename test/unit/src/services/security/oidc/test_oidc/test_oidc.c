@@ -5,13 +5,15 @@
 //
 // RFC 7515 Appendix A.2 prints a complete RSASSA-PKCS1-v1_5 SHA-256 JWS together with the RSA key
 // that signed it, as a JWK. test_rfc7515_a2_signature is the load-bearing case: the token, the
-// modulus and the exponent all come from that appendix, so a real 2048-bit RSA verification is
+// modulus and the exponent all come from that appendix. Thus a real 2048-bit RSA verification is
 // performed against a signature this library did not produce. Everything else follows OpenID Connect
 // Core 1.0 sec 3.1.3.7 - step 7 `alg`, step 2 `iss`, step 3 `aud`, step 9 `exp` - and RFC 7517 sec 5
 // for the JWK Set scan.
 
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "services/security/oidc/oidc.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -48,7 +50,7 @@ static const char JWKS[] = "{\"keys\":[{\"kty\":\"RSA\",\"kid\":\"rfc7515-a2\",\
                            "MTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8"
                            "NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ\"}]}";
 
-// The appendix's `exp` is 1300819380, so anything before that instant is inside the window.
+// The appendix's `exp` is 1300819380. Thus anything before that instant is inside the window.
 #define BEFORE_EXP 1300819000u
 
 static protocore_oidc_result verify_a2(const char *token, const char *iss, const char *aud, uint32_t now)
@@ -59,7 +61,7 @@ static protocore_oidc_result verify_a2(const char *token, const char *iss, const
     TEST_ASSERT_TRUE(OidcV.ok);
 
     OidcV.token = token;
-    OidcV.token_len = strlen(token);
+    OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = MMGR_CARCER_MAX);
     OidcV.expect.iss = iss;
     OidcV.expect.aud = aud;
     OidcV.expect.now_unix = now;
@@ -85,7 +87,7 @@ void test_jwks_find_loads_the_rsa_key(void)
     TEST_ASSERT_TRUE(OidcV.key.rsa.loaded);
     static const uint8_t E[4] = {0x00, 0x01, 0x00, 0x01};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(E, OidcV.key.rsa.e, 4);
-    // The modulus of a 2048-bit key has its top bit set, so the leading octet is not zero.
+    // The modulus of a 2048-bit key has its top bit set. Thus the leading octet is not zero.
     TEST_ASSERT_TRUE(OidcV.key.rsa.n[0] >= 0x80);
 
     // A `kid` that is in no JWK selects nothing, and the key is left unloaded.
@@ -114,7 +116,7 @@ void test_jwks_find_loads_the_rsa_key(void)
 void test_token_kid(void)
 {
     OidcV.token = RFC7515_A2;
-    OidcV.token_len = strlen(RFC7515_A2);
+    OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX);
     Oidc.token_kid(oidc_work);
     TEST_ASSERT_FALSE(OidcV.ok);
     TEST_ASSERT_EQUAL_STRING("", OidcV.text);
@@ -122,7 +124,7 @@ void test_token_kid(void)
     // {"alg":"RS256","kid":"2011-04-29"} - the `kid` value RFC 7517 Appendix A.1 uses.
     static const char WITH_KID[] = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjIwMTEtMDQtMjkifQ.eyJpc3MiOiJqb2UifQ.AAAA";
     OidcV.token = WITH_KID;
-    OidcV.token_len = strlen(WITH_KID);
+    OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (WITH_KID), .cap = MMGR_CARCER_MAX);
     Oidc.token_kid(oidc_work);
     TEST_ASSERT_TRUE(OidcV.ok);
     TEST_ASSERT_EQUAL_STRING("2011-04-29", OidcV.text);
@@ -134,19 +136,19 @@ void test_token_kid(void)
 }
 
 // A full verify resolves the key from the token's own `kid` and then validates. Appendix A.2's
-// header carries no `kid`, so the sole RSA JWK of the set is used.
+// header carries no `kid`. Thus the sole RSA JWK of the set is used.
 void test_verify_resolves_the_key_itself(void)
 {
     OidcV.key.jwks = JWKS;
     OidcV.token = RFC7515_A2;
-    OidcV.token_len = strlen(RFC7515_A2);
+    OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX);
     OidcV.expect.iss = "joe";
     OidcV.expect.aud = NULL;
     OidcV.expect.now_unix = BEFORE_EXP;
     Oidc.verify(oidc_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, OidcV.result);
 
-    // A JWK Set that does not carry the key is a key failure, not a signature failure.
+    // A JWK Set that does not have the key gives a key failure, and not a signature failure.
     OidcV.key.jwks = "{\"keys\":[]}";
     Oidc.verify(oidc_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_KEY, OidcV.result);
@@ -156,15 +158,15 @@ void test_verify_resolves_the_key_itself(void)
 void test_tampered_token_fails_the_signature(void)
 {
     char bad[640];
-    const size_t n = strlen(RFC7515_A2);
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX);
 
     // The last character of the signature segment.
-    memcpy(bad, RFC7515_A2, n + 1);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A2), .bytes = (n + 1));
     bad[n - 1] = (bad[n - 1] == 'A') ? 'B' : 'A';
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_SIGNATURE, verify_a2(bad, "joe", NULL, BEFORE_EXP));
 
-    // A character of the payload segment: the signing input changes, so the digest does.
-    memcpy(bad, RFC7515_A2, n + 1);
+    // A character of the payload segment: the signing input changes. Thus the digest does.
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A2), .bytes = (n + 1));
     bad[30] = (bad[30] == 'A') ? 'B' : 'A';
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_SIGNATURE, verify_a2(bad, "joe", NULL, BEFORE_EXP));
 
@@ -194,12 +196,12 @@ void test_alg_must_be_rs256(void)
         "eyJhbGciOiJSUzUxMiJ9", // {"alg":"RS512"}
         "eyJ0eXAiOiJKV1QifQ",   // {"typ":"JWT"}, no alg at all
     };
-    const char *rest = strchr(RFC7515_A2, '.');
+    const char *rest = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
     for (size_t i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
     {
         char token[640];
-        strcpy(token, HEADERS[i]);
-        strcat(token, rest);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token), .src = (HEADERS[i]), .cap = MMGR_CARCER_MAX);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)), .src = (rest), .cap = sizeof(token) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)));
         TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_OIDC_ERR_ALG, verify_a2(token, "joe", NULL, BEFORE_EXP), HEADERS[i]);
     }
 }
@@ -230,7 +232,7 @@ void test_malformed_tokens(void)
     // No key loaded is a format refusal before anything is read.
     OidcV.key.rsa.loaded = EMBED_FALSE;
     OidcV.token = RFC7515_A2;
-    OidcV.token_len = strlen(RFC7515_A2);
+    OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX);
     Oidc.verify_with_key(oidc_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, OidcV.result);
 }
@@ -250,7 +252,7 @@ void test_issuer_must_match(void)
 }
 
 // OIDC Core sec 3.1.3.7 step 3: `aud` must contain the client_id. Appendix A.2's token carries no
-// `aud`, so demanding one is a refusal.
+// `aud`. Thus demanding one is a refusal.
 void test_audience_must_contain_the_client_id(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(RFC7515_A2, "joe", "client-1", BEFORE_EXP));

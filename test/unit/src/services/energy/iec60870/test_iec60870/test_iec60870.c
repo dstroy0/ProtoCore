@@ -3,7 +3,7 @@
 //
 // Host tests for the IEC 60870-5-101 / -104 telecontrol codec (services/energy/iec60870/iec60870.h).
 //
-// IEC 60870-5-104 is not freely distributable, so the -104 APCI expectations here follow the widely
+// IEC 60870-5-104 is not freely distributable. Thus the -104 APCI expectations here follow the widely
 // published control-field layout: an I-format octet 1 carries the low 7 bits of a 15-bit send
 // sequence number in bits 8-2 with bit 1 fixed at 0, octet 2 the high 8 bits, and octets 3-4 do the
 // same for the receive sequence number; the U-format commands are the one-hot bit pairs whose values
@@ -16,7 +16,7 @@
 // N(S) one bit off acknowledges the wrong telegram and silently drops or duplicates measurements.
 
 #include "services/energy/iec60870/iec60870.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -59,7 +59,7 @@ void test_iec104_i_format_field_layout(void)
 }
 
 // Both sequence numbers are 15 bits: 0 .. 32767. Octet 1 holds the low 7 in its top 7 bits, octet 2
-// the high 8, so 0x1234 becomes octet1 = (0x1234 << 1) & 0xFE = 0x68 and octet2 = 0x1234 >> 7 = 0x24.
+// the high 8. Thus 0x1234 becomes octet1 = (0x1234 << 1) & 0xFE = 0x68 and octet2 = 0x1234 >> 7 = 0x24.
 void test_iec104_sequence_numbers_span_fifteen_bits(void)
 {
     static const uint16_t SEQS[] = {0u, 1u, 127u, 128u, 0x1234u, 32766u, 32767u};
@@ -81,7 +81,7 @@ void test_iec104_sequence_numbers_span_fifteen_bits(void)
         TEST_ASSERT_EQUAL_UINT(6u, consumed);
         TEST_ASSERT_NULL(a.asdu);
     }
-    // The specific octet pair spelled out above.
+    // The specific octet pair that the comment above gives.
     uint8_t buf[16];
     TEST_ASSERT_EQUAL_UINT(6u, protocore_iec104_build_i(buf, sizeof(buf), 0x1234u, 0u, NULL, 0));
     TEST_ASSERT_EQUAL_HEX8(0x68u, buf[2]);
@@ -164,7 +164,7 @@ void test_iec104_build_refuses_oversized_or_unbuffered_apdus(void)
 {
     uint8_t big[250];
     uint8_t buf[300];
-    memset(big, 0x5A, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x5A), .bytes = (sizeof(big)));
 
     TEST_ASSERT_EQUAL_UINT(255u, protocore_iec104_build_i(buf, sizeof(buf), 0u, 0u, big, 249u));
     TEST_ASSERT_EQUAL_HEX8(253u, buf[1]);
@@ -233,7 +233,7 @@ void test_asdu_header_field_layout(void)
     TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(NULL, 6u, &got, NULL));
 }
 
-// The Information Object Address is three octets, little-endian, so it spans 0 .. 16777215.
+// The Information Object Address is three octets, little-endian. Thus it spans 0 .. 16777215.
 void test_information_object_address_is_three_octets_little_endian(void)
 {
     uint8_t buf[8];
@@ -245,7 +245,7 @@ void test_information_object_address_is_three_octets_little_endian(void)
 
     TEST_ASSERT_EQUAL_UINT(3u, protocore_iec_put_ioa(buf, sizeof(buf), 0xFFFFFFu));
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFFu, protocore_iec_get_ioa(buf));
-    // The field is three octets wide, so anything above it is dropped rather than overrunning.
+    // The field is three octets wide. Thus anything above it is dropped and not overrunning.
     TEST_ASSERT_EQUAL_UINT(3u, protocore_iec_put_ioa(buf, sizeof(buf), 0xAB123456u));
     TEST_ASSERT_EQUAL_HEX32(0x123456u, protocore_iec_get_ioa(buf));
 
@@ -376,7 +376,7 @@ void test_scaled_measured_value(void)
     TEST_ASSERT_FALSE(protocore_iec_io_parse_scaled(buf, 5u, NULL, &v, NULL));
 }
 
-// M_ME_NA_1: the normalized fraction stored as value * 32768 in a signed 16-bit field, so +1 has no
+// M_ME_NA_1: the normalized fraction stored as value * 32768 in a signed 16-bit field. Thus +1 has no
 // exact encoding and saturates at 32767 while -1 lands exactly on -32768.
 void test_normalized_measured_value(void)
 {
@@ -401,7 +401,7 @@ void test_normalized_measured_value(void)
     TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, 6u, NULL, &v, NULL));
     TEST_ASSERT_EQUAL_FLOAT(32767.0f / 32768.0f, v);
 
-    // Values beyond the interval clamp to the field rather than wrapping through it.
+    // Values beyond the interval clamp to the field and not wrapping through it.
     TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, -4.0f, 0u));
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);
     TEST_ASSERT_EQUAL_HEX8(0x80u, buf[4]);
@@ -497,7 +497,7 @@ void test_double_command_object(void)
     TEST_ASSERT_EQUAL_UINT8(3u, qu);
     TEST_ASSERT_TRUE(sel);
 
-    // The qualifier is five bits, so its widest value fills bits 3-7 without reaching S/E.
+    // The qualifier is five bits. Thus its widest value fills bits 3-7 without reaching S/E.
     TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_dc(buf, sizeof(buf), 0u, IEC_DP_OFF, 31u, EMBED_FALSE));
     TEST_ASSERT_EQUAL_HEX8(0x7Du, buf[3]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_dc(buf, 4u, NULL, &dcs, &qu, &sel));
@@ -533,7 +533,7 @@ void test_ft12_fixed_length_frame(void)
     TEST_ASSERT_NULL(f.asdu);
     TEST_ASSERT_EQUAL_UINT(5u, consumed);
 
-    // The sum wraps at 256, which is the only way the check octet can be reached from large fields.
+    // The sum wraps at 256. Only that wrap lets large fields give the check octet.
     TEST_ASSERT_EQUAL_UINT(5u, protocore_iec101_build_fixed(buf, sizeof(buf), 0xFFu, 0x02u));
     TEST_ASSERT_EQUAL_HEX8(0x01u, buf[3]);
     TEST_ASSERT_TRUE(protocore_iec101_parse(buf, 5u, &f, NULL));
@@ -555,7 +555,7 @@ void test_ft12_variable_length_frame(void)
     TEST_ASSERT_EQUAL_UINT(6u + 2u + sizeof(ASDU), n);
     TEST_ASSERT_EQUAL_HEX8(IEC_START_104, buf[0]); // the variable frame shares the 0x68 start octet
     TEST_ASSERT_EQUAL_HEX8(8u, buf[1]);            // L = 2 + 6
-    TEST_ASSERT_EQUAL_HEX8(8u, buf[2]);            // repeated, so a corrupted length is detectable
+    TEST_ASSERT_EQUAL_HEX8(8u, buf[2]);            // repeated. Thus a corrupted length is detectable
     TEST_ASSERT_EQUAL_HEX8(IEC_START_104, buf[3]);
     TEST_ASSERT_EQUAL_HEX8(0x73u, buf[4]);
     TEST_ASSERT_EQUAL_HEX8(0x01u, buf[5]);
@@ -628,12 +628,12 @@ void test_ft12_parse_rejects_corrupted_frames(void)
     TEST_ASSERT_FALSE(protocore_iec101_parse(buf, 5u, &f, NULL));
 }
 
-// L is a single octet counting the control and address octets too, so the ASDU cannot exceed 253.
+// L is a single octet counting the control and address octets too. Thus the ASDU cannot exceed 253.
 void test_ft12_build_refuses_oversized_or_unbuffered_frames(void)
 {
     uint8_t big[254];
     uint8_t buf[300];
-    memset(big, 0x5A, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x5A), .bytes = (sizeof(big)));
 
     TEST_ASSERT_EQUAL_UINT(261u, protocore_iec101_build_variable(buf, sizeof(buf), 0u, 0u, big, 253u));
     TEST_ASSERT_EQUAL_HEX8(255u, buf[1]);

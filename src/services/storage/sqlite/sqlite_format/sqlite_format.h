@@ -5,16 +5,15 @@
  * @file sqlite_format.h
  * @brief Reader for the SQLite3 on-disk file format (PROTOCORE_ENABLE_SQLITE).
  *
- * This is **file-format access**, not the SQLite library: the documented database file structure
- * (https://www.sqlite.org/fileformat2.html) parsed by hand - the 100-byte database header, the b-tree
- * page header, the record varint, and record serial types. It is read-first (a bounded writer is a later
- * step), pure (no I/O. You hand it page bytes), and host-testable against real files produced by the
- * sqlite3 CLI. It deliberately does not pull in the SQLite amalgamation, which needs a heap and stdio and
- * does not fit the no-stdlib zero-heap model.
+ * This is **file-format access**, and not the SQLite library. It parses the documented database file structure
+ * (https://www.sqlite.org/fileformat2.html) by hand. That is the 100-byte database header, the b-tree page header, the
+ * record varint, and record serial types. It reads first, and the bounded writer below is small. It is pure (no I/O;
+ * the caller gives it page bytes), and host-testable against real files from the sqlite3 CLI. It deliberately does not
+ * pull in the SQLite amalgamation, which needs a heap and stdio and does not fit the no-stdlib zero-heap model.
  *
- * A caller reads a page (::SqliteDbHeader::page_size bytes) from the backing store - e.g. via protocore_wal_fs /
- * fs::FS - and walks it with these parsers: page 1 begins with the database header (100 bytes) immediately
- * followed by the root b-tree page header of the schema table.
+ * A caller reads a page (::SqliteDbHeader::page_size bytes) from the store, e.g. through protocore_wal_fs / fs::FS. It
+ * walks the page with these parsers. Page 1 begins with the database header (100 bytes), and the root b-tree page
+ * header of the schema table comes immediately after it.
  */
 
 #ifndef PROTOCORE_SQLITE_FORMAT_H
@@ -27,8 +26,8 @@
 EMBED_BEGIN_DECLS
 
 /**
- * @brief Decode a SQLite variable-length integer (1-9 bytes, big-endian; the high bit of each of the first
- * 8 bytes is a continuation flag, the 9th byte contributes all 8 bits).
+ * @brief Decode a SQLite variable-length integer (1-9 bytes, big-endian). The high bit of each of the first
+ * 8 bytes is a continuation flag, and the 9th byte contributes all 8 bits.
  * @return the number of bytes consumed (1-9), or 0 if @p len is too short for a complete varint.
  */
 size_t protocore_sqlite_varint_decode(const uint8_t *buf, size_t len, uint64_t *out);
@@ -67,8 +66,8 @@ typedef struct
 embed_bool protocore_sqlite_parse_db_header(const uint8_t *buf, size_t len, SqliteDbHeader *out);
 
 /** @brief B-tree page types (the first byte of a b-tree page header). */
-// SQLite b-tree page types (the page-header first byte): wire/format values compared, so integer
-// constants in a namespacing struct.
+// SQLite b-tree page types (the first byte of the page header). The code compares these format values.
+// Thus they are integer constants.
 #define SQLITE_BTREE_INTERIOR_INDEX 2
 #define SQLITE_BTREE_INTERIOR_TABLE 5
 #define SQLITE_BTREE_LEAF_INDEX 10
@@ -98,8 +97,9 @@ embed_bool protocore_sqlite_parse_btree_header(const uint8_t *page, size_t page_
                                                SqliteBtreeHeader *out);
 
 /**
- * @brief In-page byte offset of the @p i-th cell (0-based) from the cell pointer array. @return 0 if @p i is
- * out of range or the pointer array runs past @p page_len. @p page_offset is 100 for page 1, else 0.
+ * @brief In-page byte offset of the @p i-th cell (0-based) from the cell pointer array.
+ * @return 0 if @p i is out of range, or if the pointer array runs past @p page_len. The value of
+ * @p page_offset is 100 for page 1, else 0.
  */
 uint32_t protocore_sqlite_cell_pointer(const uint8_t *page, size_t page_len, const SqliteBtreeHeader *bh,
                                        size_t page_offset, uint16_t i);
@@ -117,9 +117,10 @@ typedef struct
 /**
  * @brief Parse the leaf-table cell at in-page offset @p cell_off (payload-length varint, then rowid varint).
  *
- * Computes the local payload extent using the SQLite overflow threshold (@p page_size and @p reserved size
- * the usable area). Reading the overflow-page chain is a follow-up; @c has_overflow tells you when the
- * record is only partially present in this page. @return false on a truncated/invalid cell.
+ * Computes the local payload extent with the SQLite overflow threshold (@p page_size and @p reserved size
+ * the usable area). This call does not read the overflow-page chain. The flag @c has_overflow tells you
+ * when the record is only partially present in this page.
+ * @return false on a truncated/invalid cell.
  */
 embed_bool protocore_sqlite_parse_table_leaf_cell(const uint8_t *page, size_t page_len, uint32_t page_size,
                                                   uint8_t reserved, uint32_t cell_off, SqliteTableLeafCell *out);
@@ -155,29 +156,30 @@ double protocore_sqlite_column_float(const uint8_t *val, uint32_t val_len);
 
 /**
  * @brief Fetch page number @p pgno (1-based) into @p page (@p page_size bytes). @return true on success.
- * The table cursor pulls pages through this so it works over any backing store (a RAM image, protocore_wal_fs, or a
- * board driver's filesystem).
+ * The table cursor pulls pages through this. Thus it works over any store: a RAM image, protocore_wal_fs, or a
+ * board driver's filesystem.
  */
 typedef embed_bool (*SqlitePageReader)(void *ctx, uint32_t pgno, uint8_t *page, uint32_t page_size);
 
 /**
- * @brief Reassemble a row's full record payload, following the overflow-page chain (fileformat2.html 1.6).
+ * @brief Reassemble a row's full record payload, through the overflow-page chain (fileformat2.html 1.6).
  *
- * A row that does not fit its leaf page keeps its first @c local_len bytes in the leaf, followed by a 4-byte
- * big-endian first-overflow-page number; each overflow page is a 4-byte next-page pointer (0 = last) plus up
- * to `page_size - reserved - 4` content bytes. This copies the in-page prefix, then walks the chain until
- * @c payload_len bytes are gathered.
+ * A row that does not fit its leaf page keeps its first @c local_len bytes in the leaf. A 4-byte big-endian
+ * first-overflow-page number comes after them. Each overflow page is a 4-byte next-page pointer (0 = last),
+ * plus up to `page_size - reserved - 4` content bytes. This copies the in-page prefix, then walks the chain
+ * until it has @c payload_len bytes.
  *
  * @param read/ctx    page source (the same reader the table cursor uses).
  * @param page_size   page size in bytes; @p reserved the per-page reserved tail (usable = page_size - reserved).
  * @param reserved the number of reserved bytes at the end of each page (the database header, offset 20).
- * @param leaf_page   the leaf page the cell was parsed from (holds the local prefix + the overflow pointer).
+ * @param leaf_page   the leaf page of the parsed cell (holds the local prefix + the overflow pointer).
  * @param cell        the parsed leaf cell.
  * @param out         destination for the full payload; must hold at least @c payload_len bytes.
  * @param out_cap     capacity of @p out - a payload larger than this fails closed (no overrun).
  * @param work_page   a @p page_size scratch buffer for reading overflow pages (must not alias @p leaf_page).
- * @return true when @c payload_len bytes were reassembled into @p out. False on a short buffer, a read error,
- * or a broken / looping chain (the page count is bounded, so a corrupt pointer cannot spin forever).
+ * @return true when @p out holds the @c payload_len reassembled bytes. False on a short buffer, a read error,
+ * or a broken chain, or a chain with a loop. The page count has a bound. Thus a corrupt pointer cannot spin
+ * forever.
  */
 embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint32_t page_size, uint8_t reserved,
                                          const uint8_t *leaf_page, const SqliteTableLeafCell *cell, uint8_t *out,
@@ -186,13 +188,14 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
 /**
  * @brief A forward cursor over the rows of a table b-tree, in rowid order, across pages.
  *
- * It walks the interior/leaf table b-tree rooted at a table's `rootpage`, descending leftmost and yielding
- * each leaf cell as a row. It keeps only a bounded descent stack of page numbers (re-reading an interior
- * page when it returns to it) plus two page buffers - the current leaf and a scratch - so memory is fixed
- * regardless of table size. A row that overflows onto overflow pages yields only its in-page prefix by
- * default (and @c has_overflow flags it). Provide an overflow buffer with
- * ::protocore_sqlite_table_cursor_set_overflow_buf and the cursor transparently reassembles the full record for each
- * overflowing row instead.
+ * It walks the interior/leaf table b-tree from the `rootpage` of a table. It descends leftmost, and yields each leaf
+ * cell as a row. It keeps only a bounded descent stack of page numbers, and reads an interior page again when it
+ * returns to it. It also keeps two page buffers: the current leaf and a scratch. Thus memory stays fixed for any table
+ * size.
+ *
+ * A row that overflows onto overflow pages yields only its in-page prefix by default, and @c has_overflow flags it.
+ * With an overflow buffer from ::protocore_sqlite_table_cursor_set_overflow_buf, the cursor reassembles the full record
+ * of each such row.
  */
 typedef struct
 {
@@ -202,7 +205,7 @@ typedef struct
     uint8_t reserved;
     uint8_t *leaf;    ///< page_size buffer holding the current leaf page (values point into it)
     uint8_t *work;    ///< page_size scratch for interior-page reads during traversal
-    uint8_t *ovf_buf; ///< optional buffer to reassemble overflowing rows into (null = prefix-only)
+    uint8_t *ovf_buf; ///< optional buffer for the reassembly of rows that overflow (null = prefix-only)
     uint32_t ovf_cap; ///< capacity of ovf_buf in bytes
     uint32_t stack_pg[SQLITE_BTREE_MAX_DEPTH];
     uint16_t stack_idx[SQLITE_BTREE_MAX_DEPTH]; ///< next child index to descend at each interior frame
@@ -215,16 +218,20 @@ typedef struct
 } SqliteTableCursor;
 
 /**
- * @brief Opt in to full overflow-chain reassembly. @p buf (@p cap bytes, must outlive the cursor and be at
- * least as large as the biggest row) receives the reassembled record for each overflowing row; without it
- * ::protocore_sqlite_table_cursor_next yields only the in-page prefix of an overflowing row. Reuses the cursor's work
- * page as scratch, so it adds no other buffer. Call after ::protocore_sqlite_table_cursor_begin.
+ * @brief Opt in to full overflow-chain reassembly.
+ *
+ * The buffer @p buf has @p cap bytes, must outlive the cursor, and must hold the biggest row. It receives the
+ * reassembled record of each row that overflows. Without it, ::protocore_sqlite_table_cursor_next yields only
+ * the in-page prefix of such a row. The call uses the cursor's work page as scratch. Thus it adds no other
+ * buffer. Call after ::protocore_sqlite_table_cursor_begin.
  */
 void protocore_sqlite_table_cursor_set_overflow_buf(SqliteTableCursor *c, uint8_t *buf, uint32_t cap);
 
 /**
- * @brief Begin a table cursor at @p rootpage. @p leaf_buf and @p work_buf are each @p page_size bytes and
- * must outlive the cursor. @return false if the root page cannot be read/parsed as a table b-tree.
+ * @brief Begin a table cursor at @p rootpage.
+ *
+ * The buffers @p leaf_buf and @p work_buf are each @p page_size bytes, and must outlive the cursor.
+ * @return false if the read or the parse of the root page as a table b-tree fails.
  */
 embed_bool protocore_sqlite_table_cursor_begin(SqliteTableCursor *c, SqlitePageReader read, void *ctx,
                                                uint32_t page_size, uint8_t reserved, uint32_t rootpage,
@@ -239,11 +246,12 @@ embed_bool protocore_sqlite_table_cursor_next(SqliteTableCursor *c, uint64_t *ro
 // ---------------------------------------------------------------------------
 // Writer (bounded): build a fresh single-table SQLite database image.
 //
-// The inverse of the reader: it emits a byte-valid SQLite3 file that the sqlite3 CLI (or any reader) can
-// open. It is deliberately BOUNDED - it lays the schema row on page 1 and the table's rows into one leaf
-// b-tree page on page 2, and fails closed if a row would overflow the page or the rows do not fit (no page
-// splitting, no overflow pages, no interior maintenance). That covers the on-device small config / dataset
-// export case; a multi-page writer is a follow-up. Zero-heap: it writes straight into the caller's buffer.
+// The inverse of the reader: it emits a byte-valid SQLite3 file that the sqlite3 CLI (or any reader) can open. It is
+// deliberately BOUNDED. It lays the schema row on page 1, and the table's rows into one leaf b-tree page on page 2. It
+// fails closed if a row would overflow the page, or the rows do not fit. It writes no overflow pages and no interior
+// pages, and does not split a page.
+//
+// That covers the on-device small config / dataset export case. Zero-heap: it writes straight into the caller's buffer.
 // ---------------------------------------------------------------------------
 
 /** @brief Encode a SQLite varint for @p v into @p out. @return bytes written (1-9), or 0 if @p cap too small. */
@@ -252,7 +260,7 @@ size_t protocore_sqlite_varint_encode(uint64_t v, uint8_t *out, size_t cap);
 /** @brief Column value kind for the record writer. */
 EMBED_ENUM_BYTE(SqliteColType, SQLITE_COL_NULL, SQLITE_COL_INT, SQLITE_COL_FLOAT, SQLITE_COL_TEXT, SQLITE_COL_BLOB);
 
-/** @brief A typed column value to write (TEXT/BLOB bytes are referenced, not copied, until encode time). */
+/** @brief A typed column value to write. It points at TEXT/BLOB bytes, and copies them only at encode time. */
 typedef struct
 {
     SqliteColType type;
@@ -264,9 +272,9 @@ typedef struct
 
 /**
  * @brief Encode @p n columns as a record (row payload): the header (a length varint + one serial-type varint
- * per column) followed by the value bytes. Integer columns use the minimal serial type (0/1 -> the 8/9
- * constants, else a 1/2/3/4/6/8-byte big-endian int); TEXT/BLOB use 13+2n / 12+2n. @return bytes written, or
- * 0 on overflow / bad input.
+ * per column) followed by the value bytes. Integer columns use the minimal serial type: 0/1 -> the 8/9
+ * constants, else a 1/2/3/4/6/8-byte big-endian int. TEXT/BLOB use 13+2n / 12+2n.
+ * @return bytes written, or 0 on overflow / bad input.
  */
 uint32_t protocore_sqlite_encode_record(const SqliteValue *cols, uint32_t n, uint8_t *out, uint32_t out_cap);
 
@@ -285,12 +293,12 @@ typedef struct
  * @param page_size   512..65536, a power of two.
  * @param table_name  the table's name (stored as `protocore_sqlite_schema.name` and `.tbl_name`).
  * @param create_sql  the exact `CREATE TABLE ...` text stored in `protocore_sqlite_schema.sql`.
- * @param rows        the table rows, rowid-ascending; @p nrows may be 0 (empty table).
+ * @param rows        the table rows, in ascending rowid order; @p nrows may be 0 (empty table).
  * @param nrows       the number of rows in @p rows.
  * @param out         destination image buffer; @p out_cap must be at least 2 * @p page_size bytes.
  * @param out_cap     the capacity of @p out, in bytes.
- * @return the image length (2 * @p page_size), or 0 if a row would overflow a page, the rows do not fit one
- * leaf page (the bounded writer fails closed), or on bad input.
+ * @return the image length (2 * @p page_size), or 0 if a row would overflow a page. It is also 0 if the rows do
+ * not fit one leaf page (the bounded writer fails closed), or on bad input.
  */
 uint32_t protocore_sqlite_build_table_db(uint32_t page_size, const char *table_name, const char *create_sql,
                                          const SqliteRow *rows, uint32_t nrows, uint8_t *out, uint32_t out_cap);

@@ -83,7 +83,7 @@ static int pump(protocore_relay_end *src, protocore_relay_end *dst, uint8_t *buf
         // this block (right below), which can execute at most once per direction over a protocore_relay's
         // lifetime - *dir_done just went true on the line above, and the guard at the top of this
         // function (`if (*dir_done) return 0;`) skips this whole block on every later call for that
-        // direction. protocore_relay_init() zero-fills the struct, so *dst_shut_sent starts false, and
+        // direction. protocore_relay_init() zero-fills the struct. Thus *dst_shut_sent starts false, and
         // nothing outside this block (and outside protocore_relay_init's memset) ever writes it. So on
         // this - the only - entry, *dst_shut_sent cannot already be true.
         if (dst->shutdown && !*dst_shut_sent)
@@ -126,7 +126,7 @@ void protocore_relay_step(const uint8_t *work)
         RelayV.status = PROTOCORE_RELAY_ERROR;
         return;
     }
-    // a -> b: dst is b, so b's shutdown fires when this direction finishes
+    // a -> b: dst is b. Thus b's shutdown fires when this direction finishes
     if (pump(&r->a, &r->b, r->buf_a2b, &r->a2b_len, &r->a2b_off, &r->a_eof, &r->a2b_done, &r->b_shut_sent,
              &r->bytes_a2b) < 0)
     {

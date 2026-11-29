@@ -4,14 +4,14 @@
 
 ## What this example teaches
 
-A device running both a station link (your LAN) and a softAP (its own network) can
-expose different routes on each. This brings up AP+STA mode and gates a config
-page to the softAP and an app API to the station, so a first-boot setup page is
-never reachable from the LAN and vice versa.
+A device with a station link (your LAN) and a `softAP` (its own network) can give different routes on each.
+This starts AP+STA mode. It lets the configuration page work only on the `softAP`, and the application API
+work only on the station. Thus the LAN can never get to the setup page of the first boot, and the reverse
+is also true.
 
-**Tell the server which IP is the AP.** The interface is decided by comparing each
-connection's local IP to the softAP IP, so you must register it once after
-starting the AP:
+**Tell the server which IP is the AP.** The server finds the interface: it compares the
+local IP of each connection to the `softAP` IP. Thus you must register it one time, after you start the
+AP:
 
 ```cpp
 Physical.wifi->init_ap(AP_SSID, AP_PASS);
@@ -19,21 +19,20 @@ PhysicalV.wifi.ssid = SSID;
 PhysicalV.wifi.password = PASSWORD;
 Physical.wifi_init(protocore_physical_span());
 ...
-server.set_ap_ip(Physical.wifi->ap_ip());   // required for STA/AP classification
+set_ap_ip(protocore_physical_ap_ipv4()); // required for STA/AP classification
 ```
 
-**Gate routes by interface.** Pass `PROTOCORE_IF_WIFI_AP` or `PROTOCORE_IF_WIFI_STA` as the last
-`on()` argument; omit it for "any interface":
+**Routes for one interface.** Register the route with `on_http_iface()`, and give `PROTOCORE_IF_WIFI_AP`
+or `PROTOCORE_IF_WIFI_STA` as the last argument. Use `on_http()` for "each interface":
 
 ```cpp
-server.on("/setup",    HttpMethod::HTTP_GET, handle_setup, protocore_if_kind::PROTOCORE_IF_WIFI_AP);  // softAP only
-server.on("/api/data", HttpMethod::HTTP_GET, handle_api,   protocore_if_kind::PROTOCORE_IF_WIFI_STA); // station only
-server.on("/",         HttpMethod::HTTP_GET, handle_root);                // any interface
+on_http_iface("/setup", HTTP_GET, handle_setup, PROTOCORE_IF_WIFI_AP);   // softAP only
+on_http_iface("/api/data", HTTP_GET, handle_api, PROTOCORE_IF_WIFI_STA); // station only
+on_http("/", HTTP_GET, handle_root);                                     // each interface
 ```
 
-A request for `/setup` arriving on the station link is treated as unmatched (404),
-and `/api/data` on the softAP likewise - so each surface is isolated to its
-network.
+A request for `/setup` that arrives on the station link gets no route match (404). The same occurs for
+`/api/data` on the `softAP`. Thus each surface is only on its own network.
 
 ## Build and run
 
@@ -49,12 +48,27 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 
 ## Annotated source
 
-The complete sketch ([InterfaceFilter.ino](InterfaceFilter.ino)),
-reproduced verbatim with added explanatory comments:
+The complete sketch ([`InterfaceFilter.ino`](InterfaceFilter.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file InterfaceFilter.ino
+ * @brief Gate routes to the station or softAP interface (ON_STA / ON_AP style).
+ *
+ * Brings up WiFi in AP+STA mode and registers the same kinds of routes on
+ * different interfaces: a setup/config page visible only on the softAP, and an
+ * app API visible only on the station link. The interface is determined by
+ * comparing each connection's local IP to the softAP IP. Thus call
+ * set_ap_ip(protocore_physical_ap_ipv4()) once after starting the AP.
+ *
+ * Test from a station client (your LAN):    curl http://<sta-ip>/api/data   -> 200
+ *                                            curl http://<sta-ip>/setup      -> 404
+ * Test from a softAP client (join the AP):  curl http://192.168.4.1/setup   -> 200
+ *                                            curl http://192.168.4.1/api/data-> 404
+ */
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
@@ -64,24 +78,23 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 static const char *AP_SSID = "PC-Setup";
 static const char *AP_PASS = "configme123";
 
-PC server;
 
 void handle_setup(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
-    server.send(slot_id, 200, "text/html", "<h1>Setup</h1><p>softAP only</p>");
+    send_text(slot_id, 200, "text/html", "<h1>Setup</h1><p>softAP only</p>");
 }
 
 void handle_api(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
-    server.send(slot_id, 200, "application/json", "{\"data\":42,\"iface\":\"sta\"}");
+    send_text(slot_id, 200, "application/json", "{\"data\":42,\"iface\":\"sta\"}");
 }
 
 void handle_root(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
-    server.send(slot_id, 200, "text/plain", "available on both interfaces");
+    send_text(slot_id, 200, "text/plain", "available on both interfaces");
 }
 
 void setup()
@@ -89,32 +102,33 @@ void setup()
     Serial.begin(115200);
 
     // AP + STA so both interfaces exist simultaneously.
-    Physical.wifi->init_ap(AP_SSID, AP_PASS);
+    PhysicalV.wifi.ssid = AP_SSID;
+    PhysicalV.wifi.password = AP_PASS;
+    Physical.wifi_ap_init(protocore_physical_span()); // softAP (also enables AP+STA coexistence)
     PhysicalV.wifi.ssid = SSID;
     PhysicalV.wifi.password = PASSWORD;
-    Physical.wifi_init(protocore_physical_span());
+    Physical.wifi_init(protocore_physical_span());      // station link
     Serial.print("Connecting to WiFi");
     while (!protocore_physical_wifi_up())
     {
         delay(250);
         Serial.print('.');
     }
-    Serial.print("\nSTA IP: ");
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
-    Serial.print("AP  IP: ");
-    Serial.println(Physical.wifi->ap_ip());
+    uint32_t sta_ip = protocore_physical_egress_ipv4();
+    uint32_t ap_ip = protocore_physical_ap_ipv4();
+    Serial.printf("\nSTA IP: %u.%u.%u.%u\n", (unsigned)(sta_ip & 0xFF), (unsigned)((sta_ip >> 8) & 0xFF),
+                  (unsigned)((sta_ip >> 16) & 0xFF), (unsigned)((sta_ip >> 24) & 0xFF));
+    Serial.printf("AP  IP: %u.%u.%u.%u\n", (unsigned)(ap_ip & 0xFF), (unsigned)((ap_ip >> 8) & 0xFF),
+                  (unsigned)((ap_ip >> 16) & 0xFF), (unsigned)((ap_ip >> 24) & 0xFF));
 
+    // Required for STA/AP classification.
+    set_ap_ip(ap_ip);
 
-    // Required for STA/AP classification (IPAddress converts to uint32_t).
-    server.set_ap_ip(Physical.wifi->ap_ip());
+    on_http_iface("/setup", HTTP_GET, handle_setup, PROTOCORE_IF_WIFI_AP);   // softAP only
+    on_http_iface("/api/data", HTTP_GET, handle_api, PROTOCORE_IF_WIFI_STA); // station only
+    on_http("/", HTTP_GET, handle_root);                            // any interface
 
-    server.on("/setup", HttpMethod::HTTP_GET, handle_setup, protocore_if_kind::PROTOCORE_IF_WIFI_AP);   // softAP only
-    server.on("/api/data", HttpMethod::HTTP_GET, handle_api, protocore_if_kind::PROTOCORE_IF_WIFI_STA); // station only
-    server.on("/", HttpMethod::HTTP_GET, handle_root);                      // any interface
-
-    int32_t result = server.begin(80);
+    int32_t result = begin_http(80, NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
@@ -125,6 +139,6 @@ void setup()
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

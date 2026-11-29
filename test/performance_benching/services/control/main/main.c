@@ -11,13 +11,17 @@
 // example for performance_benching/device/<service>/ pure compute: unlike performance_benching/device/modbus (a pure
 // protocol codec) or performance_benching/device/ads1115 (a peripheral driver with the bus stubbed),
 // services/system/control has no hardware or transport dependency to stub at all - this rig has no plant/sensor
-// attached, so the "measurement" fed into each call below is a fixed stand-in value, not a real sample, but every call
-// is otherwise the real production code path.
+// attached. Thus the "measurement" fed into each call below is a fixed stand-in value, not a real sample, but every
+// call is otherwise the real production code path.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/control -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/system/control/control.h"
 
@@ -51,7 +55,7 @@ void dbench_run(void)
     ControlV.pid_set_feedforward_args.kff = 0.1f;
     Control.pid_set_feedforward(control_work);
 
-    // Fixed-rate loop: pid_set_rate() caches dt/inv_dt once, so pid_update_fixed() is all
+    // Fixed-rate loop: pid_set_rate() caches dt/inv_dt once. Thus pid_update_fixed() is all
     // multiplies (no per-call divide).
     Pid pf;
     ControlV.pid_init_args.p = &pf;

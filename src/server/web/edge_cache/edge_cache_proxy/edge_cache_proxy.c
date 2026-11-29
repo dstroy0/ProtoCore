@@ -13,17 +13,18 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
-#include "server/core/worker/worker.h" // the persistent end the cached bytes are taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the cached bytes.
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h"
 #include "services/storage/dbm/dbm.h"
 #include "shared/http_date/http_date.h"
 #include "verba_scribo/verba_scribo.h" // verba_scribo frame builder
 
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/presentation/http/http.h"                    // Http.set_edge_poll
 #include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq, http_get_header, http_pool
 #include "network_drivers/transport/tcp/client/client.h"               // TcpClient: the dialed connection
-#include "network_drivers/transport/tcp/protocol/protocol.h"           // ConnPool: the accepted slot
+#include "network_drivers/transport/tcp/protocol/protocol.h"           // ConnPool: the accepted connection
 #include "network_drivers/transport/tcp/tcp.h"                         // protocore_client_*
 #include "protocore.h"                                                 // PC, Middleware, MwResult, ChunkSource
 #include "server/clock/clock.h"                                        // protocore_millis
@@ -36,7 +37,7 @@
 #include "shared/mime/mime.h"                                  // PROTOCORE_MIME_TEXT_PLAIN
 #if PROTOCORE_ENABLE_EDGE_MESH
 #include "network_drivers/session/session.h"           // Protocols: the registry, owned by the session layer
-#include "server/core/proto_handler/proto_handler.h"   // ProtoHandler / Session.proto->add(PROTO_MESH serving)
+#include "server/core/proto_handler/proto_handler.h"   // ProtoHandler / Session.proto->add(PROTO_MESH server)
 #include "server/web/edge_cache/edge_mesh/edge_mesh.h" // mesh sibling-cache codec + peer-query engine
 #endif
 
@@ -60,17 +61,18 @@ typedef struct
     EdgeFetch f;
     uint8_t client_slot;
     embed_bool revalidate;
-    EdgeEntry *reval_entry;              // the stale entry being revalidated (nullptr for a plain miss)
+    EdgeEntry *reval_entry;              // the stale entry in revalidation (nullptr for a plain miss)
     const EdgeFetchTransport *transport; // plaintext or TLS transport, chosen per route at start_fetch
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    EdgeRouteMap
-        *route; // the origin route (stable in EDGE_CACHE_PROXY_CTX(work)->maps) - lets the origin fetch begin later
-    char path[MAX_PATH_LEN]; // request path/query captured at mw time (http_pool[slot] is reused by poll time)
+    // The origin route, stable in EDGE_CACHE_PROXY_CTX(work)->maps. With it, the origin fetch can begin later.
+    EdgeRouteMap *route;
+    // The request path/query, captured at mw time. By poll time, another request uses `http_pool[slot]`.
+    char path[MAX_PATH_LEN];
     char query[MAX_QUERY_LEN];
 #if PROTOCORE_ENABLE_EDGE_MESH
     EdgeFetchPhase phase;
     EdgeMeshFetch mf;
-    uint8_t peer_idx;                          // sibling currently being queried
+    uint8_t peer_idx;                          // the sibling of the current query
     uint8_t mreq[PROTOCORE_EDGE_MESH_REQ_MAX]; // the mesh request, built once (reused across peers)
     size_t mreq_len;
 #endif
@@ -82,7 +84,7 @@ typedef struct
     uint8_t fetch_idx;
 } EdgePending;
 
-// The ChunkSource ctx for a paged send; must outlive the response, so it lives in the owned Ctx.
+// The ChunkSource ctx for a paged send. It must last longer than the response. Thus it is in the owned Ctx.
 typedef struct
 {
     embed_bool active;
@@ -107,7 +109,7 @@ typedef struct
     uint8_t conn_slot;
     uint16_t req_len; // request bytes accumulated
     uint8_t reqbuf[PROTOCORE_EDGE_MESH_REQ_MAX];
-    embed_bool responded; // the whole response is built (out_len) and paging out
+    embed_bool responded; // the whole response is ready (out_len), and pages out
     uint16_t out_off, out_len;
     uint8_t outbuf[PROTOCORE_EDGE_MESH_RESP_MAX];
 } MeshConn;
@@ -125,9 +127,9 @@ typedef struct
     EdgeFetchTransport transport;
     char reqbuf[MAX_PATH_LEN + MAX_QUERY_LEN + 256]; // scratch for one origin request line (freed by send)
 #if PROTOCORE_ENABLE_RANGE
-    // The client's Range header, captured per slot at middleware time. serve_hit runs for a miss/stale
-    // entry from the poll loop *after* the async fetch has reused http_pool[slot], so the original request
-    // is no longer readable there - the window must be resolved against this captured copy.
+    // The Range header of the client, captured per connection at middleware time. For a miss/stale entry, serve_hit
+    // runs from the poll loop *after* the async fetch used `http_pool[slot]` again. Thus the original request is no
+    // longer readable there. The code must resolve the window against this captured copy.
     char range_hdr[MAX_CONNS][48];
 #endif
 #if PROTOCORE_ENABLE_DBM
@@ -137,22 +139,22 @@ typedef struct
 #if PROTOCORE_ENABLE_EDGE_MESH
     MeshPeer peers[PROTOCORE_MESH_MAX_PEERS]; // static sibling list queried on a full miss
     MeshConn mesh_conns[PROTOCORE_MESH_MAX_CONNS];
-    char mesh_hdrs[PROTOCORE_MESH_HDRS_MAX]; // scratch: a served request's header snapshot (serve is single-threaded)
-    embed_bool mesh_registered;              // the PROTO_MESH serving handler is installed
+    char mesh_hdrs[PROTOCORE_MESH_HDRS_MAX]; // scratch: the header snapshot of a request (one serve at a time)
+    embed_bool mesh_registered;              // true after the install of the PROTO_MESH server handler
 #endif
 } EdgeCacheProxyCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define EDGE_CACHE_PROXY_OFF_CTX 0u
 static_assert(EDGE_CACHE_PROXY_OFF_CTX + sizeof(EdgeCacheProxyCtx) <= PROTOCORE_EDGE_PROXY_BORROW,
               "PROTOCORE_EDGE_PROXY_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(EDGE_CACHE_PROXY_OFF_CTX % _Alignof(EdgeCacheProxyCtx) == 0,
               "EDGE_CACHE_PROXY_OFF_CTX is not a multiple of alignof(EdgeCacheProxyCtx) - EDGE_CACHE_PROXY_CTX() would "
               "return a misaligned "
@@ -168,8 +170,8 @@ static_assert(EDGE_CACHE_PROXY_OFF_CTX % _Alignof(EdgeCacheProxyCtx) == 0,
 // L1 write-back hook: spill an evicted victim to L2 (edge_sd_put skips no-validator / oversize entries).
 static void edge_on_evict(void *ctx, const EdgeEntry *victim)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     (void)ctx;
@@ -189,11 +191,15 @@ static void edge_on_evict(void *ctx, const EdgeEntry *victim)
 static int t_open(void *c, const char *host, uint16_t port, uint32_t timeout)
 {
     (void)c;
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = port;
-    TcpClientV.dial.timeout_ms = timeout;
-    TcpClient.open(protocore_tcp_client_span());
-    return TcpClientV.i32;
+    DialV.dial.host = host;
+    DialV.dial.port = port;
+    DialV.dial.timeout_ms = timeout;
+    Dial.open(protocore_tcp_client_span());
+    if (DialV.state == PROTOCORE_DNS_BUSY)
+    {
+        return PROTOCORE_EDGE_FETCH_OPEN_BUSY; // the name of the origin resolves; the caller asks again
+    }
+    return (DialV.i32 >= 0) ? DialV.i32 : -1;
 }
 static embed_bool t_connected(void *c, int cid)
 {
@@ -274,8 +280,8 @@ static int alloc_fetch(uint8_t *work)
 // transient passthrough entry (key ""). A dropped connection leaves the transient LRU-reclaimable.
 static size_t edge_chunk_source(uint8_t *buf, size_t cap, void *ctx)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     EdgeServeCursor *c = (EdgeServeCursor *)ctx;
@@ -287,7 +293,7 @@ static size_t edge_chunk_source(uint8_t *buf, size_t cap, void *ctx)
     if (remaining == 0)
     {
         c->active = EMBED_FALSE;
-        if (c->entry->key[0] == '\0') // transient passthrough entry -> free its slot
+        if (c->entry->key[0] == '\0') // transient passthrough entry -> free its store entry
         {
             EdgeCacheV.store_free_entry_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
             EdgeCacheV.store_free_entry_args.e = c->entry;
@@ -302,8 +308,8 @@ static size_t edge_chunk_source(uint8_t *buf, size_t cap, void *ctx)
     return n;
 }
 
-// Serve a cache entry, replaying its validators + Age, tagged with @p xcache. A client `Range` request
-// (PROTOCORE_ENABLE_RANGE) is answered with a 206 window (or 416 if unsatisfiable); otherwise a full 200.
+// Serve a cache entry, with its validators + Age again, tagged with @p xcache. The answer to a client `Range` request
+// (PROTOCORE_ENABLE_RANGE) is a 206 window, or 416 if unsatisfiable. For other requests, a full 200.
 static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, const char *xcache)
 {
     EdgeServeCursor *c = &EDGE_CACHE_PROXY_CTX(work)->serve[slot];
@@ -315,7 +321,7 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
 
 #if PROTOCORE_ENABLE_RANGE
     const char *range =
-        EDGE_CACHE_PROXY_CTX(work)->range_hdr[slot]; // captured at mw time (http_pool[slot] is stale post-fetch)
+        EDGE_CACHE_PROXY_CTX(work)->range_hdr[slot]; // captured at mw time (`http_pool[slot]` is stale after the fetch)
     if (range[0])
     {
         size_t rs = 0;
@@ -404,8 +410,8 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
     send_chunked(slot, status, ct, edge_chunk_source, c);
 }
 
-// Serve a non-cacheable / non-200 origin response through a transient unindexed store slot, so the
-// serve source outlives the fetch (which the caller frees) and no-store content is never re-served.
+// Serve a non-cacheable / non-200 origin response through a transient store entry with no index. Thus the serve source
+// lasts longer than the fetch (which the caller frees), and the cache never serves no-store content again.
 static void serve_passthrough(uint8_t *work, uint8_t slot, const EdgeFetch *f)
 {
     EdgeCacheV.store_alloc_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
@@ -673,9 +679,9 @@ static void on_fetch_done(uint8_t *work, uint8_t slot, EdgeFetchSlot *fs, uint32
 static MwResult edge_cache_mw(uint8_t slot, HttpReq *req);
 static embed_bool edge_cache_poll(uint8_t slot);
 
-// Build + begin the origin fetch for @p fs from its captured route/path/query (so it can begin either
-// immediately at mw time or later, after the mesh phase exhausts its peers). Picks the plaintext or TLS
-// transport; a revalidation adds the conditional headers. @return false if no fetch could start (fail open).
+// Build and begin the origin fetch for @p fs from its captured route/path/query. Thus it can begin immediately at mw
+// time, or later, after the mesh phase tried all its peers. Picks the plaintext or TLS transport. A revalidation adds
+// the conditional headers. @return false if no fetch could start (fail open).
 static embed_bool begin_origin_fetch(uint8_t *work, EdgeFetchSlot *fs, uint32_t now)
 {
     const EdgeRouteMap *m = fs->route;
@@ -741,7 +747,7 @@ static int mesh_peer_count(uint8_t *work)
     return n;
 }
 
-// The @p n-th used peer in slot order, or nullptr.
+// The @p n-th used peer in table order, or nullptr.
 static MeshPeer *mesh_peer_nth(uint8_t *work, int n)
 {
     for (int i = 0; i < PROTOCORE_MESH_MAX_PEERS; i++)
@@ -754,8 +760,8 @@ static MeshPeer *mesh_peer_nth(uint8_t *work, int n)
     return NULL;
 }
 
-// Snapshot the request headers as `name RS value US ...` so a peer can re-run the Vary matcher. Headers past
-// the cap are dropped (at worst a safe mesh miss, never wrong content).
+// Snapshot the request headers as `name RS value US ...`. Thus a peer can run the Vary matcher again. The code drops
+// the headers past the cap. At worst, that gives a safe mesh miss, and never wrong content.
 static void mesh_snapshot_headers(const HttpReq *req, char *out, size_t cap)
 {
     size_t pos = 0;
@@ -780,7 +786,8 @@ static void mesh_snapshot_headers(const HttpReq *req, char *out, size_t cap)
     out[pos] = '\0';
 }
 
-// The peer query reuses the slot's origin response buffer (the mesh and origin phases never run together).
+// The peer query uses the origin response buffer of the connection again, because the mesh and origin phases never run
+// together.
 #if PROTOCORE_EDGE_FETCH_BUF < PROTOCORE_EDGE_MESH_RESP_MAX
 #error "PROTOCORE_EDGE_FETCH_BUF must hold a mesh response (>= PROTOCORE_EDGE_MESH_RESP_MAX). It defaults to that "\
        "floor, so this only fires if you pinned it lower; raise PROTOCORE_EDGE_FETCH_BUF or lower PROTOCORE_EDGE_BODY_MAX."
@@ -807,8 +814,9 @@ static embed_bool mesh_begin_peer(uint8_t *work, EdgeFetchSlot *fs, uint32_t now
     return EMBED_TRUE;
 }
 
-// A peer HIT: rehydrate the entry into a fresh L1 slot, verify it matches the request, and serve it as fresh
-// (age propagated). @return true if it was served; false (freeing the slot) if corrupt / wrong / already stale.
+// A peer HIT: rehydrate the entry into a new L1 entry. Verify that it matches the request, and serve it as fresh (age
+// propagated). @return true after the serve. Returns false if it is corrupt / wrong / already stale, and frees the
+// entry.
 static embed_bool mesh_store_and_serve(uint8_t *work, uint8_t slot, EdgeFetchSlot *fs, uint32_t now)
 {
     EdgeCacheV.store_alloc_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
@@ -845,13 +853,13 @@ static embed_bool mesh_store_and_serve(uint8_t *work, uint8_t slot, EdgeFetchSlo
 }
 
 // The current peer query ended without a served hit: try the next sibling, else begin the origin fetch.
-// @return true if the slot still owns work (mesh continues or origin began); false = give up.
+// @return true if the connection still owns work (the mesh continues, or the origin began); false = stop.
 static embed_bool mesh_advance_or_origin(uint8_t *work, EdgeFetchSlot *fs, uint32_t now)
 {
     fs->peer_idx++;
     if (mesh_begin_peer(work, fs, now))
     {
-        return EMBED_TRUE; // querying the next sibling (still MESH phase)
+        return EMBED_TRUE; // query of the next sibling (still MESH phase)
     }
     EDGE_CACHE_PROXY_CTX(work)->store.stats.mesh_misses++;
     if (begin_origin_fetch(work, fs, now))
@@ -915,7 +923,7 @@ static embed_bool start_fetch(uint8_t *work, uint8_t slot, const HttpReq *req, E
 #endif
     if (!begin_origin_fetch(work, fs, now))
     {
-        return EMBED_FALSE; // fs->used stays false -> the slot is reclaimed
+        return EMBED_FALSE; // fs->used stays false -> the pool takes the entry back
     }
     fs->used = EMBED_TRUE;
     EDGE_CACHE_PROXY_CTX(work)->pending[slot].active = EMBED_TRUE;
@@ -924,8 +932,8 @@ static embed_bool start_fetch(uint8_t *work, uint8_t slot, const HttpReq *req, E
 }
 
 #if PROTOCORE_ENABLE_DBM
-// Promote a reboot-surviving entry from L2 into a fresh L1 slot, forced stale so the caller revalidates it
-// (the monotonic insert time is meaningless across a reboot). @return the promoted entry, or nullptr.
+// Promote an entry that survived a reboot from L2 into a new L1 entry. Force it stale, and thus the caller revalidates
+// it. The monotonic insert time has no sense across a reboot. @return the promoted entry, or nullptr.
 static EdgeEntry *try_promote_l2(uint8_t *work, const char *canon, uint32_t now)
 {
     uint8_t digest[32];
@@ -974,12 +982,12 @@ static EdgeEntry *try_promote_l2(uint8_t *work, const char *canon, uint32_t now)
 // fall through (fail open).
 static MwResult edge_cache_mw(uint8_t slot, HttpReq *req)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
-    // `registered` is the whole test now. It was always the real question, and the stored server
-    // pointer it was AND-ed with was set by the same call that set it.
+    // `registered` is the whole test. The call that sets it also stores the server pointer. Thus a second test of that
+    // pointer adds nothing.
     if (!EDGE_CACHE_PROXY_CTX(work)->registered || slot >= MAX_CONNS)
     {
         return MW_NEXT;
@@ -1024,8 +1032,8 @@ static MwResult edge_cache_mw(uint8_t slot, HttpReq *req)
     }
 
 #if PROTOCORE_ENABLE_RANGE
-    // Capture the Range header now, while http_pool[slot] is the client request: a miss serves from the
-    // poll after the async fetch reused that buffer, so serve_hit resolves the window against this copy.
+    // Capture the Range header now, while `http_pool[slot]` is the client request. A miss serves from the poll, after
+    // the async fetch used that buffer again. Thus serve_hit resolves the window against this copy.
     const char *http_parser_text3 = HttpParser.get_header(protocore_http_parser_span(), req, "Range");
     const char *rh = http_parser_text3;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = EDGE_CACHE_PROXY_CTX(work)->range_hdr[slot], .src = rh ? rh : "",
@@ -1051,7 +1059,7 @@ static MwResult edge_cache_mw(uint8_t slot, HttpReq *req)
     }
 #if PROTOCORE_ENABLE_DBM
     if (!e && EDGE_CACHE_PROXY_CTX(work)
-                  ->l2) // L1 miss: try promoting a reboot-surviving entry from L2 (force-stale -> revalidate)
+                  ->l2) // L1 miss: try to promote an entry from L2 that survived a reboot (force-stale -> revalidate)
     {
         e = try_promote_l2(work, canon, now);
     }
@@ -1062,17 +1070,17 @@ static MwResult edge_cache_mw(uint8_t slot, HttpReq *req)
     EdgeEntry *reval = (e && EdgeCacheV.ok) ? e : NULL;
     if (!start_fetch(work, slot, req, m, canon, reval, now))
     {
-        return MW_NEXT; // no fetch slot / origin open failed -> fail open to normal dispatch
+        return MW_NEXT; // no fetch entry / origin open failed -> fail open to normal dispatch
     }
     return MW_HALT; // client request suspended until the fetch completes
 }
 
-// Per-slot poll hook: drive an in-flight sibling query then origin fetch, then serve. Returns true while it
-// owns the slot.
+// Per-connection poll hook: drive an in-flight sibling query, then the origin fetch, then serve. Returns true while it
+// owns the connection.
 static embed_bool edge_cache_poll(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     if (slot >= MAX_CONNS || !EDGE_CACHE_PROXY_CTX(work)->pending[slot].active)
@@ -1104,7 +1112,7 @@ static embed_bool edge_cache_poll(uint8_t slot)
         EdgeMeshStatus ms = EdgeMeshV.status;
         if (ms == EDGE_MESH_STATUS_PENDING)
         {
-            return EMBED_TRUE; // still querying this sibling
+            return EMBED_TRUE; // the query of this sibling continues
         }
         embed_bool served = (ms == EDGE_MESH_STATUS_HIT) && mesh_store_and_serve(work, slot, fs, now);
         EdgeMeshV.fetch_end_args.m = &fs->mf;
@@ -1143,7 +1151,7 @@ static embed_bool edge_cache_poll(uint8_t slot)
     EdgeFetchStatus st = edge_fetcher_status;
     if (st == EDGE_FETCH_STATUS_PENDING)
     {
-        return EMBED_TRUE; // still receiving; owns the slot
+        return EMBED_TRUE; // the receive continues; owns the connection
     }
 
     if (st == EDGE_FETCH_STATUS_DONE)
@@ -1165,8 +1173,8 @@ static embed_bool edge_cache_poll(uint8_t slot)
 }
 
 #if PROTOCORE_ENABLE_EDGE_MESH
-// --- PROTO_MESH serving side: answer a sibling's query from the LOCAL cache only (one hop, never recurses to
-//     this node's own origin or peers, so the fleet cannot loop) -------------------------------------------
+// --- PROTO_MESH server side: answer the query of a sibling from the LOCAL cache only (one hop, never recurses to
+//     this node's own origin or peers. Thus the fleet cannot loop) -------------------------------------------
 
 // Case-insensitive compare of the first @p n bytes (header names).
 static embed_bool mesh_name_eq(const char *a, const char *b, size_t n)
@@ -1191,8 +1199,8 @@ static embed_bool mesh_name_eq(const char *a, const char *b, size_t n)
     return EMBED_TRUE;
 }
 
-// EdgeHdrLookup over a request-header snapshot blob (`name RS value US ...`); ctx is a MeshLookupCtx. The
-// returned pointer is valid until the next call (edge_vary_serialize copies each value before re-looking up).
+// EdgeHdrLookup over a request-header snapshot blob (`name RS value US ...`); ctx is a MeshLookupCtx. The returned
+// pointer is valid until the next call. edge_vary_serialize copies each value before the next lookup.
 typedef struct
 {
     const char *blob;
@@ -1200,8 +1208,8 @@ typedef struct
 } MeshLookupCtx;
 static const char *mesh_hdr_lookup(void *ctx, const char *name)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     MeshLookupCtx *lc = (MeshLookupCtx *)ctx;
@@ -1252,7 +1260,7 @@ static MeshConn *mesh_conn_by_slot(uint8_t *work, uint8_t slot)
     return NULL;
 }
 
-// Build the response for a parsed request into mc->outbuf: a HIT carrying a fresh local variant, else a MISS.
+// Build the response for a parsed request into mc->outbuf: a HIT with a fresh local variant, else a MISS.
 static void mesh_answer(uint8_t *work, MeshConn *mc, const uint8_t digest[32], const char *canon, uint32_t now)
 {
     embed_bool hit = EMBED_FALSE;
@@ -1393,10 +1401,10 @@ static void mesh_serve_pump(uint8_t *work, MeshConn *mc)
         }
         mc->out_off = (uint16_t)(mc->out_off + n);
     }
-    // Whole response queued: flush it out, then dwell in CONN_CLOSING until the peer ACKs (a plain
-    // Tcp.conn->close would RST and discard the response the peer has not read yet). Tcp.conn->send already
-    // COPY'd the bytes into the TCP buffer and the graceful finalize does not call on_close, so free the
-    // MeshConn now - the transport owns the drain from here.
+    // Whole response queued. Flush it out, then dwell in CONN_CLOSING until the peer ACKs. A plain Tcp.conn->close
+    // sends RST, and discards the response that the peer did not read yet. Tcp.conn->send already COPY'd the bytes into
+    // the TCP buffer, and the graceful finalize does not call on_close. Thus free the MeshConn now, because the
+    // transport owns the drain from here.
     ConnPoolV.slot = slot;
     ConnPool.flush(protocore_conn_pool_span());
     ConnPoolV.slot = slot;
@@ -1406,8 +1414,8 @@ static void mesh_serve_pump(uint8_t *work, MeshConn *mc)
 
 static void mesh_on_accept(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     for (int i = 0; i < PROTOCORE_MESH_MAX_CONNS; i++)
@@ -1425,13 +1433,13 @@ static void mesh_on_accept(uint8_t slot)
         }
     }
     ConnPoolV.slot = slot;
-    ConnPool.close(protocore_conn_pool_span()); // no free serve slot
+    ConnPool.close(protocore_conn_pool_span()); // no free serve entry
 }
 
 static void mesh_on_data(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     MeshConn *mc = mesh_conn_by_slot(work, slot);
@@ -1443,8 +1451,8 @@ static void mesh_on_data(uint8_t slot)
 
 static void mesh_on_poll(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     ConnPoolV.slot = slot;
@@ -1462,18 +1470,18 @@ static void mesh_on_poll(uint8_t slot)
 
 static void mesh_on_close(uint8_t slot)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     MeshConn *mc = mesh_conn_by_slot(work, slot);
     if (mc)
     {
-        mc->active = EMBED_FALSE; // the transport owns the closing slot
+        mc->active = EMBED_FALSE; // the transport owns the connection in its close
     }
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to. on_abort is
+// Designated. Thus a member's position in the struct does not decide what it binds to. on_abort is
 // unset: a null one falls back to on_close.
 static const ProtoHandler s_mesh_handler = {
     .on_accept = mesh_on_accept, .on_data = mesh_on_data, .on_close = mesh_on_close, .on_poll = mesh_on_poll};
@@ -1491,12 +1499,17 @@ typedef struct
 } EdgeProxyOwnCtx;
 static EdgeProxyOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(edge_proxy_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EDGE_PROXY_BORROW));
+LocusCarcerum(edge_proxy_span_site, MMGR_MINIMUM_SECURITY(edge_proxy_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_edge_cache_proxy_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_EDGE_PROXY_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&edge_proxy_span_site.edge_proxy_span_cells,
+                                                             PROTOCORE_EDGE_PROXY_BORROW);
     }
     return s_own.span;
 }
@@ -1576,7 +1589,7 @@ embed_bool protocore_edge_proxy_map(uint8_t *work, const char *path_prefix, cons
     HttpClientV.target.host_cap = sizeof(host);
     HttpClientV.target.path = ignore_path;
     HttpClientV.target.path_cap = sizeof(ignore_path);
-    // parse_target_uri reads the caller's buffer and holds nothing, so it takes no borrow.
+    // parse_target_uri reads the caller's buffer and holds nothing. Thus it takes no borrow.
     HttpClient.parse_target_uri(work);
     if (!HttpClientV.ok)
     {

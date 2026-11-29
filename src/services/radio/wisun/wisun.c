@@ -84,8 +84,8 @@ static embed_bool emit_option(uint8_t *out, size_t *o, size_t cap, uint16_t delt
     return EMBED_TRUE;
 }
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -256,7 +256,7 @@ size_t protocore_wisun_nodes_json(const uint8_t *work, const WisunFan *fan, char
             b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = ",");
         }
         char astr[PROTOCORE_IP_STR_MAX];
-        astr[0] = '\0'; // a family-less address formats to nothing rather than to stack contents
+        astr[0] = '\0'; // a family-less address formats to nothing and not to stack contents
         IpV.args.ip = &fan->nodes[i].addr;
         IpV.args.buf = astr;
         IpV.args.cap = sizeof(astr);

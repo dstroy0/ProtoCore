@@ -3,7 +3,7 @@
 //
 #include "server/clock/clock.h"
 #include "server/net/gateway/gateway.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -30,7 +30,7 @@ static embed_bool cap_uplink(const protocore_gateway_msg *m, void *)
     }
     UpMsg u;
     u.payload_len = (size_t)(m->len) < 512 ? (size_t)(m->len) : 512;
-    memcpy(u.payload, m->payload, u.payload_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (u.payload), .src = (m->payload), .bytes = (u.payload_len));
     u.seq = m->seq;
     u.src_addr = m->src_addr;
     u.len = m->len;
@@ -63,7 +63,7 @@ static embed_bool cap_tx(uint8_t port, uint16_t dst, const uint8_t *d, uint16_t 
     }
     DownMsg x;
     x.payload_len = (size_t)(n) < 512 ? (size_t)(n) : 512;
-    memcpy(x.payload, d, x.payload_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (x.payload), .src = (d), .bytes = (x.payload_len));
     x.dst = dst;
     x.port_id = port;
     if (g_down_n < 64)

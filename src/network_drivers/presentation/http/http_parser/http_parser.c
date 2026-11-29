@@ -5,9 +5,9 @@
  * @file http_parser.c
  * @brief Standalone HTTP/1.1 request parser - implementation.
  *
- * No dependency on transport, session, or lwIP.  Consumes one byte at a
- * time via http_parser_feed(); the presentation layer is responsible for
- * pulling bytes out of whatever transport buffer it uses.
+ * No dependency on transport, session, or lwIP. Consumes one byte at a
+ * time through http_parser_feed(). The presentation layer pulls the bytes
+ * out of its transport buffer.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -17,15 +17,15 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "http_parser.h"
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "shared/ip/ip.h"              // validate a recovered proxy client IP (v4/v6)
 
 HttpReq http_pool[CONN_POOL_SLOTS];
 
-// Streaming-body hooks (OTA / file upload), owned by one instance (internal linkage): null
-// unless the application installs them. One named owner, unreachable cross-TU. (The http_pool[]
-// request table is the shared cross-TU substrate.) Ungated, because storing them is what the setter
-// does in every build; PROTOCORE_ENABLE_STREAM_BODY decides only whether the feed path calls them.
+// Streaming-body hooks (OTA / file upload), owned by one instance (internal linkage). Null unless the application
+// installs them. One named owner, which other TUs cannot get to. The `http_pool[]` request table is the shared cross-TU
+// substrate. Not gated, because the setter stores them in every build. PROTOCORE_ENABLE_STREAM_BODY decides only if the
+// feed path calls them.
 typedef struct
 {
     HttpStreamBeginCb stream_begin;
@@ -33,17 +33,17 @@ typedef struct
     HttpStreamAbortCb stream_abort;
 } HttpParserCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HTTP_PARSER_OFF_CTX 0u
 static_assert(HTTP_PARSER_OFF_CTX + sizeof(HttpParserCtx) <= PROTOCORE_HTTP_PARSER_BORROW,
               "PROTOCORE_HTTP_PARSER_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     HTTP_PARSER_OFF_CTX % _Alignof(HttpParserCtx) == 0,
     "HTTP_PARSER_OFF_CTX is not a multiple of alignof(HttpParserCtx) - HTTP_PARSER_CTX() would return a misaligned "
@@ -65,17 +65,22 @@ typedef struct
 } HttpParserOwnCtx;
 static HttpParserOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(http_parser_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_PARSER_BORROW));
+LocusCarcerum(http_parser_span_site, MMGR_MINIMUM_SECURITY(http_parser_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_http_parser_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_HTTP_PARSER_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&http_parser_span_site.http_parser_span_cells,
+                                                             PROTOCORE_HTTP_PARSER_BORROW);
     }
     return s_own.span;
 }
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 void protocore_http_parser_set_stream_hooks(uint8_t *work, HttpStreamBeginCb begin, HttpStreamDataCb data,
                                             HttpStreamAbortCb abort)
@@ -89,13 +94,14 @@ void protocore_http_parser_set_stream_hooks(uint8_t *work, HttpStreamBeginCb beg
 // ---------------------------------------------------------------------------
 // FNV-1a hash constants for HTTP version validation
 // ---------------------------------------------------------------------------
-// The hash of the 8-byte version token ("HTTP/1.0" or "HTTP/1.1") is
-// compared against the accumulated _version_hash when CR terminates the
-// version field.
+
+// When CR terminates the version field, the parser compares the hash of the
+// 8-byte version token ("HTTP/1.0" or "HTTP/1.1") against the accumulated
+// _version_hash.
 //
-// Both tokens are fixed by RFC 7230, so their hashes are constants and are written as
-// constants. The fold is h = (h ^ byte) * PROTOCORE_FNV_PRIME over the 8 bytes, seeded with
-// PROTOCORE_FNV_OFFSET, which is the same fold the accumulator below runs per byte.
+// RFC 7230 sets both tokens. Thus their hashes are constants, and the code writes them as constants. The fold is h = (h
+// ^ byte) * PROTOCORE_FNV_PRIME over the 8 bytes, seeded with PROTOCORE_FNV_OFFSET. The accumulator below runs the same
+// fold on each byte.
 
 #define PROTOCORE_FNV_OFFSET 2166136261u
 #define PROTOCORE_FNV_PRIME 16777619u
@@ -107,22 +113,27 @@ void protocore_http_parser_set_stream_hooks(uint8_t *work, HttpStreamBeginCb beg
 // RFC 7230 character-class table (hot path)
 // ---------------------------------------------------------------------------
 //
-// The per-byte parser classifies every request byte, so the three character
-// classes below are folded into one 256-entry table built at compile time (it
-// lands in flash .rodata). A hot-path check is then a single table load + a mask
-// bit, instead of the range compares + 15-case switch it replaces:
+// The per-byte parser classifies every request byte. Thus the code folds the three character classes below into one
+// 256-entry table, built at compile time, in flash .rodata. A hot-path check is then a single table load + a mask bit.
+// It does not need range compares + a 15-case switch:
+//
+// ```
 //   0x01 tchar       - method + header field-name (RFC 7230 §3.2.6)
 //   0x02 vchar       - request-target path/query bytes (RFC 5234 VCHAR = %x21-7E)
 //   0x04 field-value - header field-value bytes (RFC 7230 §3.2: VCHAR/SP/HTAB/obs-text)
+// ```
 
 #define PROTOCORE_CC_TCHAR 0x01
 #define PROTOCORE_CC_VCHAR 0x02
 #define PROTOCORE_CC_FIELD_VALUE 0x04
 
 // The 256-entry class table, one const byte per input octet (lands in flash .rodata). Written out as a
-// literal, so it is data the compiler places rather than code it has to fold.
+// literal. Thus it is data the compiler places and not code it has to fold.
 // Each entry ORs the classes that octet belongs to. Regenerate via tools if the character classes ever change:
+//
+// ```
 //   tchar = ALPHA/DIGIT/"!#$%&'*+-.^_`|~"  vchar = %x21-7E  field-value = HTAB/%x20-7E/obs-text(%x80-FF)
+// ```
 static const uint8_t kCharClass[256] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x07, 0x06, 0x07, 0x07, 0x07,
@@ -156,9 +167,9 @@ static inline embed_bool is_field_value_char(uint8_t b)
 /**
  * @brief Split a raw query string into key=value pairs.
  *
- * Operates in-place on `req->query[]`.  Pairs are `&`-separated; key and
- * value are split on the first `=`.  Keys or values longer than their
- * respective limits are silently truncated - the path itself remains valid.
+ * Operates in place on `req->query[]`. An `&` separates the pairs, and the
+ * first `=` splits key and value. The code truncates keys or values longer
+ * than their limits, with no error. The path stays valid.
  */
 static void parse_query_params(HttpReq *req)
 {
@@ -208,17 +219,16 @@ void protocore_http_parser_reset(const uint8_t *work, HttpReq *req)
     uint8_t id = req->slot_id;
 
 #if PROTOCORE_ENABLE_STREAM_BODY
-    // A streamed body that never reached PARSE_COMPLETE is being torn down (peer
-    // reset / timeout / error): let the sink release its resource before we wipe
-    // the state. The normal-completion reset runs while parse_state==PARSE_COMPLETE
-    // (the handler already finished the sink), so this fires only on abort.
+    // A streamed body that never got to PARSE_COMPLETE stops here (peer reset / timeout / error). Let the sink release
+    // its resource before we wipe the state. The normal-completion reset runs while parse_state==PARSE_COMPLETE, and
+    // the handler already finished the sink. Thus this fires only on abort.
     if (req->body_streaming && req->parse_state != PARSE_COMPLETE && HTTP_PARSER_CTX(work)->stream_abort)
     {
         HTTP_PARSER_CTX(work)->stream_abort(req);
     }
 #endif
     *req = (HttpReq){0}; // zero all fields
-    req->slot_id = id;   // restore slot identity
+    req->slot_id = id;   // restore the connection identity
     req->parse_state = PARSE_METHOD;
     req->_version_hash = PROTOCORE_FNV_OFFSET; // seed the FNV-1a accumulator
 }
@@ -228,7 +238,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
     HttpReq *p = req;
 
     // Terminal states (PARSE_COMPLETE / PARSE_ERROR / PARSE_ENTITY_TOO_LARGE / PARSE_URI_TOO_LONG) have no case
-    // below, so they fall through to `default:` and no-op - no separate guard switch on the per-byte hot path.
+    // below. Thus they fall through to `default:` and no-op - no separate guard switch on the per-byte hot path.
     char c = (char)byte;
 
     switch (p->parse_state)
@@ -286,7 +296,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
         }
         else if (!is_vchar(byte))
         {
-            // Control chars and NUL are not valid query-string bytes
+            // Control chars and NUL are not valid bytes in a query string
             p->parse_state = PARSE_ERROR;
         }
         else if (p->query_idx < MAX_QUERY_LEN - 1)
@@ -347,15 +357,15 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
         }
         else if (c == ':')
         {
-            // Terminate the scratch key so Host / Content-Length detection works
-            // regardless of whether this header is stored (header_count < MAX).
+            // Terminate the scratch key. Thus Host / Content-Length detection works, also when the parser does not
+            // store this header (header_count < MAX).
             size_t k = p->current_token_idx < MAX_KEY_LEN ? p->current_token_idx : MAX_KEY_LEN - 1;
             p->cur_key[k] = '\0';
             p->parse_state = PARSE_HEADER_VAL;
             p->current_token_idx = 0;
 #if PROTOCORE_CAPTURE_AUTH_HEADER
-            // The Authorization value (Digest / JWT bearer) exceeds MAX_VAL_LEN,
-            // so capture it whole into a dedicated buffer independent of scratch.
+            // The Authorization value (Digest / JWT bearer) is longer than MAX_VAL_LEN. Thus capture it whole into a
+            // dedicated buffer, separate from scratch.
             p->cur_is_auth = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Authorization",
                                          .cap = MAX_KEY_LEN, .ci = EMBED_TRUE));
             if (p->cur_is_auth)
@@ -374,8 +384,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
             uint8_t h = p->header_count;
             if (p->current_token_idx < MAX_KEY_LEN - 1)
             {
-                // Always capture into the scratch key; also store into the
-                // header slot when one is still available.
+                // Always capture into the scratch key. Also store into the header entry when one is still available.
                 p->cur_key[p->current_token_idx] = c;
                 if (h < MAX_HEADERS)
                 {
@@ -383,11 +392,10 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
                 }
                 p->current_token_idx++;
             }
-            // An over-long key is silently capped (a capacity limit, not an
-            // error): the scratch/stored key is already full and the excess is
-            // ignored. A truncated key cannot match the short Host/Content-Length
-            // names, and not failing the request keeps long but valid header names
-            // (CORS, Sec-WebSocket-Extensions, ...) working. Mirrors the value path.
+            // The parser caps an over-long key with no error, because that is a capacity limit, and not an error. The
+            // scratch/stored key is already full, and the parser ignores the rest. A truncated key cannot match the
+            // short Host/Content-Length names. The request does not fail, and thus long but valid header names (CORS,
+            // Sec-WebSocket-Extensions, ...) continue to work. Mirrors the value path.
         }
         break;
 
@@ -401,9 +409,9 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
         {
             uint8_t h = p->header_count;
 
-            // Terminate the scratch value so detection sees a clean C string. RFC 9112 §5.1:
-            // field-line = field-name ":" OWS field-value OWS, and the OWS after the last
-            // non-whitespace octet is excluded from the value. The leading OWS is dropped above.
+            // Terminate the scratch value. Thus detection sees a clean C string. RFC 9112 §5.1: `field-line =
+            // field-name ":" OWS field-value OWS`. The value does not include the OWS after the last non-whitespace
+            // octet. The code above drops the OWS at the start.
             size_t vlen = p->current_token_idx < MAX_VAL_LEN ? p->current_token_idx : MAX_VAL_LEN - 1;
             while (vlen > 0 && (p->cur_val[vlen - 1] == ' ' || p->cur_val[vlen - 1] == '\t'))
             {
@@ -427,7 +435,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
             }
 #endif
 
-            // Host / Content-Length detection works off the scratch copies, so
+            // Host / Content-Length detection works off the scratch copies. Thus
             // it is correct even for headers past MAX_HEADERS (RFC 7230 §5.4,
             // §3.3.2).
             if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Host", .cap = MAX_KEY_LEN,
@@ -463,11 +471,10 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
                 p->content_length_count++;
             }
 
-            // RFC 9112 §6.1/§6.3: this server does not decode chunked request bodies,
-            // and a Transfer-Encoding present with (or instead of) Content-Length is a
-            // request-smuggling vector - the chunked octets would otherwise be left in
-            // the buffer and reparsed as the next request. Reject any request bearing
-            // Transfer-Encoding (fail closed).
+            // RFC 9112 §6.1/§6.3: this server does not decode chunked request bodies. A Transfer-Encoding with
+            // Content-Length, or in its place, is a request smuggle vector. If not refused, the chunked octets stay in
+            // the buffer, and the parser reads them as the next request. Reject each request with Transfer-Encoding
+            // (fail closed).
             if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Transfer-Encoding",
                            .cap = MAX_KEY_LEN, .ci = EMBED_TRUE))
             {
@@ -499,8 +506,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
 #endif
             if (p->current_token_idx < MAX_VAL_LEN - 1)
             {
-                // Always capture into the scratch value; also store into the
-                // header slot when one is still available.
+                // Always capture into the scratch value. Also store into the header entry when one is still available.
                 uint8_t h = p->header_count;
                 p->cur_val[p->current_token_idx] = c;
                 if (h < MAX_HEADERS)
@@ -509,7 +515,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
                 }
                 p->current_token_idx++;
             }
-            // Silently truncate the scratch/stored value - capacity limit, not an error.
+            // Truncate the scratch/stored value with no error. That is a capacity limit, and not an error.
         }
         break;
 
@@ -523,9 +529,9 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
          */
         if (c == '\n')
         {
-            // RFC 7230 §5.4: a request MUST NOT carry more than one Host header
-            // (always enforced); an HTTP/1.1 request MUST carry exactly one Host
-            // header (enforced only when PROTOCORE_ENFORCE_HOST_HEADER is set).
+            // RFC 7230 §5.4: a request MUST NOT carry more than one Host header, and the parser always enforces that.
+            // An HTTP/1.1 request MUST carry exactly one Host header. The parser enforces that only with
+            // PROTOCORE_ENFORCE_HOST_HEADER on.
             embed_bool host_violation = (p->host_count > 1);
 #if PROTOCORE_ENFORCE_HOST_HEADER
             if (p->version == HTTP_11 && p->host_count == 0)
@@ -538,10 +544,9 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
                 p->parse_state = PARSE_ERROR;
             }
 #if PROTOCORE_ENABLE_STREAM_BODY
-            // Streaming sink (OTA / upload): all headers are parsed here, so the
-            // hook can match method/path/Authorization and begin a sink (Update
-            // or a file). If it accepts, the body streams in chunks and the size
-            // cap is bypassed; the matching route handler still runs at COMPLETE.
+            // Streaming sink (OTA / upload): the parser has all headers here. Thus the hook can match
+            // method/path/Authorization, and begin a sink (Update or a file). If it accepts, the body streams in
+            // chunks, and the size cap does not apply. The matching route handler still runs at COMPLETE.
             else if (p->content_length > 0 && HTTP_PARSER_CTX(work)->stream_begin &&
                      HTTP_PARSER_CTX(work)->stream_begin(p))
             {
@@ -645,8 +650,8 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
         return EMBED_FALSE;
     }
 
-    // RFC 6265 4.2.1: the request "Cookie" header is "name1=value1; name2=value2".
-    // Names are case-sensitive; a value may be DQUOTE-wrapped.
+    // RFC 6265 4.2.1: the request "Cookie" header is "name1=value1; name2=value2". Names are case-sensitive. A value
+    // can have DQUOTE marks around it.
     const char *http_parser_text = HttpParser.get_header(work, req, "Cookie");
     const char *c = http_parser_text;
     if (c == NULL)
@@ -658,7 +663,7 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
                                    .cap = MAX_VAL_LEN); // a matchable cookie-name span cannot exceed a header value
 
     size_t at = 0;
-    for (size_t g = 0; g < clen && at < clen; ++g) // each pair consumes at least its ';', so clen bounds the trips
+    for (size_t g = 0; g < clen && at < clen; ++g) // each pair consumes at least its ';'. Thus clen bounds the trips
     {
         const char *semi = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = c + at, .cap = clen - at, .other = ";",
                                       .other_cap = sizeof(";"), .ci = EMBED_FALSE);
@@ -680,7 +685,7 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
             {
                 size_t v = eq + 1u;
                 size_t end = stop;
-                while (end > v && (c[end - 1] == ' ' || c[end - 1] == '\t')) // trailing OWS
+                while (end > v && (c[end - 1] == ' ' || c[end - 1] == '\t')) // OWS at the end
                 {
                     end--;
                 }
@@ -704,15 +709,14 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
     return EMBED_FALSE;
 }
 
-// Extract and validate a Forwarded / X-Forwarded-For client-address token from
-// [s, s+n) into out (canonical text). Accepts IPv4 with an optional ":port", a
-// bracketed IPv6 "[2001:db8::1]:port" (RFC 7239 §6), and a bare IPv6 (the de-facto
-// X-Forwarded-For form). The candidate is confirmed with protocore_ip_parse, so "unknown",
-// an obfuscated "_id" identifier (RFC 7239 §6.3), or any malformed token returns
-// false. Returns true and writes the RFC 5952 canonical address on success.
+// Extract and validate a Forwarded / X-Forwarded-For client-address token from [s, s+n) into out (canonical text).
+// Accepts IPv4 with an optional ":port", a bracketed IPv6 "[2001:db8::1]:port" (RFC 7239 §6), and a bare IPv6 (the
+// de-facto X-Forwarded-For form). protocore_ip_parse confirms the candidate. Thus "unknown", an obfuscated "_id"
+// identifier (RFC 7239 §6.3), or each malformed token returns false. Returns true, and writes the RFC 5952 canonical
+// address, on success.
 static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t cap)
 {
-    // Trim leading/trailing OWS and a wrapping DQUOTE (RFC 7239 quotes the v6+port form).
+    // Trim the OWS at both ends, and a DQUOTE pair around the value (RFC 7239 quotes the v6+port form).
     while (n > 0 && (*s == ' ' || *s == '\t'))
     {
         s++;
@@ -736,14 +740,14 @@ static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t 
     size_t tlen = 0;
     if (s[0] == '[')
     {
-        // Bracketed IPv6: take the text between '[' and ']'; a trailing ":port" is ignored.
-        // Reachable: n is bounded by MAX_VAL_LEN-1 (47) only when this is the whole stored
-        // header value. Via "Forwarded: for=[...]" the "for=" prefix consumes 4 of those 47
-        // bytes before n is even measured, capping bracket content at 43 - short of the 46
-        // needed to trip this guard. But fwd_extract_client() is also called directly on
-        // X-Forwarded-For (no "for=" prefix), so the full 47 bytes are available there:
-        // '[' + 46 non-']' content bytes drives tlen to sizeof(tok)-1 (45) and trips the guard
-        // on the 46th byte.
+        // Bracketed IPv6: take the text between '[' and ']', and ignore a ":port" after it. Reachable. MAX_VAL_LEN-1
+        // (47) bounds n only when this is the whole stored header value. Through "Forwarded: for=[...]", the "for="
+        // prefix uses 4 of those 47 bytes before the measure of n. That caps the bracket content at 43, short of the 46
+        // that trip this guard.
+        //
+        // But the code also calls fwd_extract_client() directly on X-Forwarded-For, with no "for=" prefix. Thus all 47
+        // bytes are available there. '[' + 46 non-']' content bytes drive tlen to sizeof(tok)-1 (45), and trip the
+        // guard on the 46th byte.
         size_t i = 1;
         for (; i < n && s[i] != ']'; i++)
         {
@@ -760,8 +764,8 @@ static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t 
     }
     else
     {
-        // A single colon means "IPv4:port" (address up to the colon); two or more colons
-        // mean a bare IPv6 literal (kept whole - no port stripping).
+        // A single colon means "IPv4:port" (the address is up to the colon). Two or more colons mean a bare IPv6
+        // literal. The code keeps it whole, and removes no port.
         int colons = 0;
         for (size_t i = 0; i < n; i++)
         {
@@ -806,9 +810,9 @@ static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t 
     return IpV.n > 0; // false if out is too small for the canonical text
 }
 
-// Index just past the DQUOTE that closes the one at @p i. RFC 7230 §3.2.6:
-// quoted-string = DQUOTE *( qdtext / quoted-pair ) DQUOTE and quoted-pair = "\" octet, so the
-// closing DQUOTE is the first one no backslash reached.
+// Index just after the DQUOTE that closes the one at @p i. RFC 7230 §3.2.6 gives the grammar:
+// `quoted-string = DQUOTE *( qdtext / quoted-pair ) DQUOTE`, and `quoted-pair = "\" octet`. Thus
+// the closing DQUOTE is the first one with no backslash before it.
 static size_t fwd_skip_quoted(const char *s, size_t n, size_t i)
 {
     size_t at = i + 1u;
@@ -833,8 +837,8 @@ static size_t fwd_skip_quoted(const char *s, size_t n, size_t i)
     return n;
 }
 
-// Index of the first @p stop octet outside a quoted-string, or @p n. @p stop is a one-octet
-// literal, so its needle capacity is the octet and its NUL.
+// Index of the first @p stop octet outside a `quoted-string`, or @p n. The parameter @p stop is a one-octet literal.
+// Thus its needle capacity is the octet and its NUL.
 static size_t fwd_split(const char *s, size_t n, const char *stop)
 {
     size_t at = 0;
@@ -861,7 +865,7 @@ static size_t fwd_split(const char *s, size_t n, const char *stop)
 
 // RFC 7239 §4: forwarded-element = [ forwarded-pair ] *( ";" [ forwarded-pair ] ),
 // forwarded-pair = token "=" value, and "the parameter names are case-insensitive". The ABNF puts
-// no OWS around "=" or ";", so the name is the whole span before "=" and a longer token ending in
+// no OWS around "=" or ";". Thus the name is the whole span before "=" and a longer token ending in
 // it never answers. The value span lands in @p vlen.
 static const char *fwd_param(const char *el, size_t n, const char *name, size_t nlen, size_t *vlen)
 {
@@ -882,7 +886,7 @@ static const char *fwd_param(const char *el, size_t n, const char *name, size_t 
     return NULL;
 }
 
-// RFC 7239 §4: value = token / quoted-string, so a parameter value can arrive quoted.
+// RFC 7239 §4: `value = token / quoted-string`. Thus a parameter value can arrive quoted.
 static embed_bool fwd_value_is(const char *v, size_t n, const char *lit, size_t litlen)
 {
     if (n >= 2u && v[0] == '"' && v[n - 1u] == '"')
@@ -908,13 +912,16 @@ embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const Htt
     ip_out[0] = '\0';
 
     // Prefer RFC 7239 "Forwarded" (the leftmost element is the original client):
+    //
+    // ```
     //   Forwarded: for=192.0.2.60;proto=https, for=198.51.100.1
+    // ```
     const char *http_parser_text = HttpParser.get_header(work, req, "Forwarded");
     const char *fwd = http_parser_text;
     if (fwd)
     {
-        // RFC 7239 §4: Forwarded = 1#forwarded-element, the leftmost holding what the first proxy
-        // added. A ',' inside a quoted-string does not end it.
+        // RFC 7239 §4: `Forwarded = 1#forwarded-element`, and the leftmost one holds what the first proxy added. A ','
+        // inside a `quoted-string` does not end it.
         const size_t hlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fwd, .cap = MAX_VAL_LEN);
         const size_t elen = fwd_split(fwd, hlen, ",");
         if (is_https)
@@ -988,7 +995,7 @@ embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *re
         return EMBED_FALSE;
     }
 
-    // Only urlencoded bodies (allow a trailing "; charset=..." suffix).
+    // Only urlencoded bodies (allow a "; charset=..." suffix at the end).
     const char *http_parser_text = HttpParser.get_header(work, req, "Content-Type");
     const char *ct = http_parser_text;
     if (ct == NULL || !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = ct,
@@ -1025,12 +1032,12 @@ embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *re
             }
             ve = i;
         }
-        // body[i] != '&' here is unreachable: if the first scan above stopped because
-        // body[i]=='&' (no '=' before it), that is already the '&' we're checking for. If it
-        // instead stopped on '=', the '=' block's own scan only ever stops early on '&' - it
-        // has no '=' check - so it too can only leave body[i]=='&' when i<len. The remaining
-        // stop condition for both scans, i==len, is excluded by the i<len test itself. So
-        // whenever i < len still holds at this point, body[i] can only be '&'.
+        // The code never gets to body[i] != '&' here. If the first scan above stopped because body[i]=='&' (no '='
+        // before it), that is already the '&' that we check for. If it stopped on '=', the own scan of the '=' block
+        // stops early only on '&', because it has no '=' check. Thus it also can only leave body[i]=='&' when i<len.
+        //
+        // The other stop condition for both scans is i==len, and the i<len test itself excludes it. Thus when i < len
+        // still holds at this point, body[i] can only be '&'.
         if (i < len && body[i] == '&')
         {
             i++;
@@ -1070,6 +1077,6 @@ const char *protocore_http_parser_get_param(const uint8_t *work, const HttpReq *
     return NULL;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 
 #endif // PROTOCORE_ENABLE_HTTP_PARSER

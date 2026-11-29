@@ -6,7 +6,7 @@
  * @brief AES-accelerator ownership: the exclusivity mutex and the direct-register bring-up.
  *
  * The sibling of esp_sha_hal.c, same construction. The exclusivity mutex must be ONE global instance
- * shared by every translation unit that drives the accelerator, so acquire/release live here (a
+ * shared by every translation unit that drives the accelerator. Thus acquire/release live here (a
  * header-only `static` would give each TU its own copy - not a lock). No `soc/` header, no `esp_aes_*`
  * / `aes_hal_*` / `aes_ll_*` symbol.
  */
@@ -37,7 +37,7 @@ static embed_bool aes_is_up(void)
 }
 
 // Bring the accelerator up by direct register writes: enable the bus clock, then pulse the AES reset.
-// The clock/reset registers are RMW-shared with other peripherals, so the caller holds s_aes.hw_mux.
+// The clock/reset registers are RMW-shared with other peripherals. Thus the caller holds s_aes.hw_mux.
 // Each RMW is an explicit read-modify-write of one bit.
 static void aes_bring_up(void)
 {
@@ -78,7 +78,7 @@ void protocore_aes_hw_release(void)
 {
     // Leave the peripheral clocked for the next operation; it is re-brought-up on the next acquire only
     // if some other user gated its clock meanwhile. The key bank is reloaded per operation by the
-    // caller, so nothing of this operation is left relied upon across the release.
+    // caller. Thus nothing of this operation is left relied upon across the release.
     (void)xSemaphoreGiveRecursive(s_aes.lock); // a give on a mutex this task holds has no failure to report
 }
 

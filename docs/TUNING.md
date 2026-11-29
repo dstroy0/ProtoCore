@@ -1,60 +1,63 @@
 # Performance tuning
 
-How to size the worker model for a given workload without giving up the library's
-determinism guarantees (no heap after `begin()`, fixed buffers, bounded latency).
-Every knob here is compile-time; the default build is the tested-deterministic
-path, so you only change these when you have a specific reason.
+How to set the size of the worker model for a given load, with no loss of the deterministic guarantees
+of the library. These are no heap after `begin()`, a fixed size for each buffer, and latency with a bound. Each setting here is a compile
+time setting. The default build is the deterministic path that the tests cover. Thus change these only
+when you have a specific reason.
 
-> Prefer a UI? The [interactive build configurator](https://dstroy0.github.io/ProtoCore/configurator.html)
-> lets you tick features, tune every knob, and copy out the `build_flags` / `#define`s.
-> It is generated from `src/protocore_config.h`, so it always matches the library.
+**Do you prefer a UI?** The [interactive build configurator](https://dstroy0.github.io/ProtoCore/configurator.html)
+lets you select features, set each value, and copy out the `build_flags` / `#define`s. The build makes it
+from `src/protocore_config.h`, and thus it always matches the library.
 
 ## The execution model in one paragraph
 
-The server runs in one or more dedicated FreeRTOS worker tasks, not the user's
-`loop()`. Each worker owns a disjoint partition of connection slots (slot `i` ->
-worker `i % PROTOCORE_WORKER_COUNT`) plus its own event queue and scratch arena, so no
-two workers ever touch the same state: there are no hot-path locks, and that
-keeps latency bounded (= deterministic) while cores run disjoint connections in
-parallel. A worker blocks on its FreeRTOS task notification and is woken the moment
-an event or a deferred callback is queued, so event latency is independent of the
-idle-sweep cadence. `PROTOCORE_WORKER_COUNT == 1` (the default) is byte-for-byte the
-original single-pipeline behavior. The lwIP callbacks that run on the tcpip thread
-(shared with WiFi on Core 0) are kept minimal: a received segment is bulk-copied
-into the slot's ring with a single SPSC publish, then one event is posted.
+The server runs in one or more FreeRTOS worker tasks for that purpose, and not in the `loop()` of the
+user. Each worker owns a separate part of the connections (connection `i` -> worker
+`i % PROTOCORE_WORKER_COUNT`), and its own event queue and work arena. Thus no two workers ever touch the
+same state. There are no locks on the hot path. That holds the latency in a bound (deterministic), while
+each core runs separate connections in parallel.
+
+A worker waits on its FreeRTOS task notification. It wakes at the moment that an event, or a callback that
+waits, goes into its queue. Thus the event latency does not depend on the interval of the idle sweep.
+`PROTOCORE_WORKER_COUNT == 1` (the default) is the single pipeline, byte for byte.
+
+Each lwIP callback that runs on the `tcpip` thread (which it shares with WiFi on Core 0) stays minimal. The
+code copies a received segment into the ring of the connection as one block, with a single SPSC publish. Then it
+puts one event in the queue.
 
 ## The memory model
 
-Every byte the library owns is BSS: allocated at link time, zero-initialized by the
-C runtime, never heap-allocated after `begin()`.
+Each byte that the library owns is BSS. The linker allocates it, the C run time sets it to zero, and the
+library never takes it from the heap after `begin()`.
 
-**Everything is bound in two places: at ingestion, and by mmgr.** A length is bound
-where bytes enter the library - the receive path refuses a segment that will not fit
-the ring, never truncating it, and every parser downstream carries an explicit
-run length instead of scanning for a terminator (`strlen` is banned in
-`src/`). Working memory is bound by the two pools below. Nothing between those two
-points re-derives a bound, and the footprint is a number you can
-compute before flashing. It is not a property you measure afterwards.
+**Each bound is in two places: at the input, and in `mmgr`.** A length has its bound where the bytes come
+into the library. The receive path refuses a segment that does not fit the ring, and it never cuts it.
+Each parser after that carries an explicit run length, and does not scan for a terminator (`src/` does
+not use `strlen`).
 
-Working memory is therefore not per-feature buffers but two **pools**, both the same
-mechanism (`LocusCarcerum`, `locus_carcerum/locus_carcerum.h`) instantiated twice, with one arena per slot -
-one per worker, plus the ghost, the library's own.
+The secure pool and the plaintext pool below put the bound on the work memory. Nothing between those two points makes a bound
+again. Thus the footprint is a number that you can calculate before you flash, and not a property that
+you measure after.
+
+Thus the work memory is not a buffer for each feature. It is the **secure pool** and the **plaintext pool**. Both use the same mechanism
+(`LocusCarcerum`, `locus_carcerum/locus_carcerum.h`), two times, with one arena for each partition. That is
+one for each worker, and also the ghost, the arena of the library itself.
 
 | Pool                                      | Holds                                                    | Reclaim                                                                                             |
 | ----------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | plaintext (`server/core/worker/worker.h`) | transient bytes that are not secret                      | `protocore_plain_guard()->persistent_buf_release(cell, protocore_plain_owner())`, one for each cell |
 | secure (`server/core/worker/worker.h`)    | key material: shared secrets, private scalars, schedules | same, and **the release wipes** before the position moves                                           |
 
-The two differ in exactly one thing: reclaiming the secure pool zeroes the region
-before it becomes available again. A secret cannot outlive its borrow. That makes
-the rule structural instead of a discipline every caller has to remember on every
-return path. The regions are also disjoint, so `protocore_secure_guard()->who_owns_buf()` and
-`protocore_plain_guard()->who_owns_buf()` are mutually exclusive by construction - a secure borrow can
-never be accepted where a plaintext one is expected, with no tagging and no
-per-allocation metadata.
+The secure pool and the plaintext pool are different in exactly one thing. The release of a secure borrow sets the region to zero
+before it becomes available again. Thus a secret cannot stay after its borrow. That makes the rule part of
+the structure, and not a discipline that each caller must remember on each return path.
 
-Lifetime is not what picks the pool. Both carry long-lived and ephemeral borrows; the
-only question is whether the bytes are secret.
+The regions are also separate. Thus `protocore_secure_guard()->who_owns_buf()` and
+`protocore_plain_guard()->who_owns_buf()` can never both be true, by construction. A plaintext function can
+never accept a secure borrow, with no tags and no metadata for each allocation.
+
+The life of the bytes does not select the pool. Each pool carries a borrow with a long life, or a borrow
+with a short life. The only question is whether the bytes are secret.
 
 ### Borrowing
 
@@ -64,93 +67,90 @@ uint8_t *k = protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AES128GCM_K
 protocore_secure_guard()->persistent_buf_release(k, protocore_secure_owner()); /* wipes, then reclaims */
 ```
 
-The caller asks for RAM and gets a pointer, and **the RAM is guaranteed to be there**.
-There is no fail-closed branch to write at a call site, because the size was settled
-before the compiler ran. The release controls the lifetime of the cell. On the secure
-side, the release also wipes the cell. The release does not handle a failure, because that failure cannot occur.
+The caller asks for RAM and gets a pointer, and **the RAM is always there**. A call site has no
+branch to write for a closed failure, because the build set the size before the compiler ran. The second argument
+is the owner of the cell. The release controls the life of the cell. On the secure side, the release also
+sets the cell to zero. The release does not handle a failure, because that failure cannot occur.
 
-The second argument is the alignment, and it is a **condition the core sets**, not a
-favor it does. The core publishes what it provides - storage of a declared span, at a
-declared alignment, for a declared lifetime - and a vendor backend meets those
-conditions or it does not ship. The obligation runs that way round, and it is settled
-in `test/core_setup/`, the only place a vendor type is named at all: the backend
-`static_assert`s that its context fits the span and satisfies the alignment. A
-vendor header that changes underneath us fails the build there, named, instead of
-becoming a run-time surprise in the core.
+The alignment is a **condition that the core sets**, and not a favor that it does. The core publishes what
+it gives: storage of a span that it states, at an alignment that it states, for a life that it states. A vendor backend meets
+those conditions, or it does not ship.
 
-Because they meet those conditions, **the core behaves as advertised**: the pointer is
-guaranteed, the footprint is a number you computed before flashing, and no call site
-has a check to write. A consumer writes `protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_WORK_AES128GCM, protocore_secure_owner())` and is
-done - the macro settles the size, the backend has already satisfied the requirement,
-and neither is restated at the point of use.
+The requirement goes in that direction, and `test/core_setup/` settles it. That is the only place that
+names a vendor type at all. The backend has `static_assert`s that its context fits the span and meets the
+alignment. Thus a vendor header that changes below the core fails the build there, with its name. It does
+not become a surprise at run time in the core.
 
-The arena's own base is the same argument one level down. The pool aligns allocation
-offsets, so the base must already satisfy the strictest alignment any caller can
-request; left an ordinary struct member it would inherit only 8, so it is declared
-`_Alignas(32)` where the storage lives - stated once. No borrow has to hope
-the base is good enough.
+Because each backend meets those conditions, **the core does what it says**. The pointer is always there,
+the footprint is a number that you calculated before the flash, and no call site has a check to write.
 
-C does not do this for you. On the secure side, **every** return path must
-reach `protocore_secure_guard()->persistent_buf_release()`. The early return paths for a malformed message
-from a peer must reach it too. The wipe occurs in that release.
+A user writes
+`protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_WORK_AES128GCM, protocore_secure_owner())`, and
+that is all. The macro sets the size, the backend already meets the requirement, and the point of use
+states neither again.
+
+The base of the arena itself follows the same argument, one level down. The pool sets the alignment of each
+allocation offset. Thus the base must already meet the most strict alignment that a caller can ask for. As a usual
+structure member, it would get only 8. Thus the code gives it `_Alignas(32)` where the storage lives,
+and states it once. No borrow has to hope that the base is good enough.
+
+C does not do this for you. On the secure side, **each** return path must get to
+`protocore_secure_guard()->persistent_buf_release()`. The early return paths for a malformed message from a
+peer must get to it too. The release sets the bytes to zero.
 
 ### Every TU precomputes, and mmgr knows
 
-The pool sizes are not chosen numbers. Each translation unit precomputes its span -
-the worst-case bytes it borrows in a single call - and declares it as a
-`PROTOCORE_WORK_<MODULE>` constant in [`protocore_config.h`](../src/protocore_config.h),
-the only place that can see them all, since every module header includes it.
+The pool sizes are not numbers that somebody selects. Each translation unit calculates its span before the
+build: the worst case number of bytes for a borrow in a single call. It gives that span as a
+`PROTOCORE_WORK_<MODULE>` constant in [`protocore_config.h`](../src/protocore_config.h). That is the only
+place that can see each span, because each module header includes it.
 
-**mmgr therefore has preknowledge of every TU's span before the build runs.** It is
-not handed a request at run time and asked whether it fits. The set of spans it will
-ever be asked for is an input to how it was sized. That is why the pointer is
-guaranteed and there is nothing to check.
+**Thus `mmgr` knows the span of each TU before the build runs.** Nothing gives it a request at run time
+and asks if it fits. The set of each span that it gets is an input to its size. Thus the pointer is always
+there, and there is nothing to check.
 
-**And every address is preknown too.** A module declares a span. It never declares an offset,
-so nothing couples one module to another - but mmgr resolves that set of spans into a
-layout at compile time, which makes each TU's base a constant, decided before any
-run-time bump. Two TUs that the time domain proves are never live
-together resolve to the _same_ base: that overlap is precisely why the peak-concurrent
-figure is smaller than the sum, and it costs nothing, because the exclusivity was
-already known.
+**The build also knows each address before the run.** A module states a span. It never states an offset,
+and thus nothing connects one module to another. But `mmgr` turns that set of span values into a layout
+at compile time. That makes the base of each TU a constant, which the build sets before each bump at run time.
 
-A borrow resolves to a known address in known storage. There is no search, no free
-list, no fragmentation, and no layout decision left to make while the device is
-running.
+The time domain can prove that two TUs are never live at the same time. Then they get the _same_ base.
+That overlap is the reason why the peak concurrent number is smaller than the sum. It costs nothing,
+because the build already knew that the two are never live together.
 
-Each span is **proved where the struct lives**, by a
-`static_assert(sizeof(X) <= PROTOCORE_WORK_X)` in the module that owns it. A working set
-that grows past its declaration fails the build naming itself. It never exhausts a
-pool at run time. The declaration and the truth cannot drift apart.
+A borrow goes to a known address in known storage. There is no search and no free list. There is also no
+fragmentation, and the device makes no layout decision while it runs.
 
-These are sizes, not offsets. Nothing couples one module to another: each is a term,
-order is irrelevant, and adding a module shifts no one - the difference from the
-`crypto_work` region map they replaced.
+**The module that owns each structure proves its span**, with a
+`static_assert(sizeof(X) <= PROTOCORE_WORK_X)`. When a work set becomes larger than its declaration, the
+build fails, and names it. It never uses all of a pool at run time. The declaration and the truth cannot
+drift apart.
 
-The two pools then resolve those terms differently, because their time domains differ:
+These are sizes, and not an offset each. Nothing connects one module to another. Each is a term, the order is not
+important, and a new module moves nothing else.
 
-- **Secure: the sum.** A strict upper bound, correct however those working sets nest
-  under one another, where a nest depth is only correct while the call graph stays as
-  it is. It buys certainty with a little slack.
-- **Plaintext: the peak concurrent.** A worker runs one event to completion before the
-  next and owns a disjoint partition of slots. A dispatch is doing HTTP _or_
-  WebSocket _or_ SSH - never two at once. The time domain is known, so the maximum is
-  a stated fact. Overlapping those buffers in one arena
-  cuts peak RAM without weakening the guarantee.
+The secure pool and the plaintext pool then combine those terms in different ways, because their time domains are different:
 
-Both are feature-gated. A build pays only for the code it compiled.
+- **Secure: the sum.** A strict upper bound, which is correct for each way that those work sets can be
+  inside one another. A depth value is correct only while the call graph does not change. The sum is
+  certain, for the cost of a small amount of extra space.
+- **Plaintext: the peak concurrent.** A worker runs one event to its end before the next, and it owns a
+  separate part of the connections. A dispatch does HTTP _or_ WebSocket _or_ SSH, and never two at the same
+  time. The build knows the time domain, and thus the maximum is a stated fact. When those work sets overlap
+  in one arena, the peak RAM is lower, and the guarantee stays the same.
+
+Feature flags control both. A build pays only for the code that it compiled.
 
 ## Knobs
 
 | Macro                            | Default              | What it does                                                                                                                                                                                                                                                               |
 | -------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PROTOCORE_WORKER_COUNT`         | 1                    | Number of worker tasks. `> 1` partitions slots across cores. Must be `<= MAX_CONNS`.                                                                                                                                                                                       |
+| `PROTOCORE_WORKER_COUNT`         | 1                    | Number of worker tasks. `> 1` partitions connections across cores. Must be `<= MAX_CONNS`.                                                                                                                                                                                 |
 | `PROTOCORE_WORKER_CORE`          | 1                    | Core that worker 0 pins to; worker `k` pins to `(PROTOCORE_WORKER_CORE + k) % cores`.                                                                                                                                                                                      |
 | `PROTOCORE_WORKER_TASK_PRIORITY` | 5                    | FreeRTOS priority of the worker task(s).                                                                                                                                                                                                                                   |
 | `PROTOCORE_WORKER_TASK_STACK`    | 8192                 | Per-worker task stack (bytes). A build guard requires `>= PROTOCORE_WORKER_STACK_RSA_MIN` when OIDC or SSH is enabled (RSA-2048 verify needs ~7 KB).                                                                                                                       |
 | `PROTOCORE_WORKER_STACK_RSA_MIN` | 8192                 | Enforced floor for `PROTOCORE_WORKER_TASK_STACK` once an RSA-2048 verifier (OIDC/SSH) is compiled in. Lower it only if you marshal RSA verifies off the worker.                                                                                                            |
 | `PROTOCORE_WORKER_POLL_TICKS`    | 1                    | Idle-sweep block timeout (ticks). Events wake the worker immediately regardless; this only sets how often an idle worker wakes to run the timeout sweep.                                                                                                                   |
-| `EVT_QUEUE_DEPTH`                | `MAX_CONNS * 4` (32) | Per-queue event slots; tracks `MAX_CONNS`. A raised pool never trips the `>= MAX_CONNS * 4` guard. Raise it to absorb larger connection bursts.                                                                                                                            |
+| `EVT_QUEUE_DEPTH`                | `MAX_CONNS * 4` (32) | Per-queue event entries; follows `MAX_CONNS`. A raised pool never trips the `>= MAX_CONNS * 4` guard. Raise it to absorb larger connection bursts.                                                                                                                         |
 | `MAX_CONNS`                      | 8                    | Connection pool size. The hard ceiling on concurrent connections.                                                                                                                                                                                                          |
 | `PROTO_WORD_BITS`                | 32                   | The target's natural register width. Every narrow value is carried in it and truncated at the boundary, because arithmetic narrower than the register costs the mask that keeps the unused half correct. Must be 16, 32 or 64.                                             |
 | `PROTO_INDEX_BITS`               | 32                   | Width of `proto_idx`, which is every offset, length and capacity the library declares (never `size_t`, whose width is inherited from the pointer and so differs between a device build and the host test). Must be 16 or 32, and `<= PROTO_WORD_BITS`.                     |
@@ -158,117 +158,122 @@ Both are feature-gated. A build pays only for the code it compiled.
 
 ## Feature buffer & limit knobs
 
-Every per-feature tuning knob (buffer sizes, table depths, message limits,
-thresholds) lives in one place: [`src/protocore_config.h`](../src/protocore_config.h),
-in the section **"Feature tuning knobs (grouped and gated by feature)"** at the end of
-the file. You never have to open a feature header to turn one. Each is an override-able
-default, so you set a new value in your `build_flags` (for example
-`-D PROTOCORE_OPCUA_READ_MAX=16` or `-D PROTOCORE_GQL_MAX_DEPTH=8`) and the owning module picks
-it up. A group is wrapped in its feature's `PROTOCORE_ENABLE_*` flag. A knob only exists
-when that feature is compiled in.
+Each setting of a feature is in one place, which [`src/protocore_config.h`](../src/protocore_config.h)
+includes. The settings are buffer sizes, table depths, message limits and threshold values. They are in the
+section **`Feature knobs (grouped and gated by feature)`**, at the end of
+[`src/config/features/feature_en_error.h`](../src/config/features/feature_en_error.h). You never have to open
+a feature header to change one.
 
-What is deliberately _not_ a knob and stays next to its code: protocol- and
-algorithm-fixed constants (wire opcodes, magic bytes, crypto digest/block sizes,
-spec-mandated PDU/field widths, and the deflate/inflate scratch sizes a `static_assert`
-pins to the table layout). Changing those breaks on-the-wire conformance, so they are
-not exposed as knobs.
+Each is a default that you can change. Thus you set a new value in your `build_flags` (for example
+`-D PROTOCORE_OPCUA_READ_MAX=16` or `-D PROTOCORE_GQL_MAX_DEPTH=8`), and the module that owns it uses it.
+The `PROTOCORE_ENABLE_*` flag of its feature contains each group. A setting exists only when the build
+includes that feature.
+
+Some constants are _not_ settings, by design, and they stay beside their code. These are the constants
+that a protocol or an algorithm fixes. They are the wire opcode values, magic bytes, and crypto digest and
+block sizes. They also include the PDU and field widths that a specification sets, and the
+`deflate`/`inflate` work sizes that a `static_assert` connects to the table layout. A change to them breaks the conformance on the wire, and thus they are not settings.
 
 ## Board profiles (per-variant defaults)
 
-The sizing defaults above are not one flat set. They used to be, tuned to fit the
-smallest classic-ESP32 DRAM ceiling. A board with far more RAM or flash silently
-inherited the same cramped numbers. Instead, [`vendor/board_profiles/`](../vendor/board_profiles/)
-layers defaults along three independent axes, selected in [`board_profile.h`](../vendor/board_profiles/board_profile.h)
-(included first thing in `protocore_config.h`):
+The default sizes above are not one flat set. Think of one flat set, made for the smallest DRAM limit of
+the classic ESP32. It would give a board with much more RAM or flash the same small numbers. Thus
+[`vendor/board_profiles/`](../vendor/board_profiles/) puts the default values in layers, along three separate
+axes. [`board_profile.h`](../vendor/board_profiles/board_profile.h) selects them, and
+`protocore_config.h` includes it first:
 
-- **chip** - one file per ESP-IDF die: `classic_defaults.h` (ESP32) beside `board_profile.h`,
-  and under [`vendor/board_profiles/esp/`](../vendor/board_profiles/esp/) the
-  `s2` / `s3` / `c2` / `c3` / `c5` / `c6` / `c61` / `h2` / `p4` `_defaults.h`, plus preview
-  targets `s31` / `h4` / `h21` (in ESP-IDF `master` only). Auto-selected from `CONFIG_IDF_TARGET_*`; classic ESP32
-  and host builds use the classic floor. Holds each die's chip-appropriate sizing and its
-  per-die HW-crypto flags - `PROTOCORE_HW_AES` / `_SHA` / `_RSA` / `_ECC` / `_ECDSA` / `_HMAC` /
-  `_DS` - which are genuinely different across the lineup (e.g. C2/C61 have no general-purpose
-  AES peripheral and no RSA/MPI; C6 has no ECDSA; H4 has no RSA/DS), so gate a HW path on the
-  specific flag, never on "it's an ESP32". Values track each target's ESP-IDF `soc_caps.h`.
-- **PSRAM size** - `esp/2mbpsram.h` / `4mbpsram.h` / `8mbpsram.h` / `16mbpsram.h` / `32mbpsram.h`.
-  A given chip ships with or without PSRAM, so this is its own axis. Scales the RAM-backed pools up.
-- **flash size** - `esp/2mbflash.h` / `4mbflash.h` / `8mbflash.h` / `16mbflash.h` / `32mbflash.h`.
-  Likewise independent; for flash-backed sizing.
+- **Chip**: one file for each ESP-IDF die.
+    - `classic_defaults.h` (ESP32) is beside `board_profile.h`. Under
+      [`vendor/board_profiles/esp/`](../vendor/board_profiles/esp/) are the `s2` / `s3` / `c2` / `c3` / `c5`
+      / `c6` / `c61` / `h2` / `p4` `_defaults.h` files. There are also the early targets `s31` / `h4` /
+      `h21` (in the ESP-IDF `master` only).
+    - `CONFIG_IDF_TARGET_*` selects one by itself. The classic ESP32 and the host builds use the classic
+      minimum.
+    - Each holds the sizes for its die, and its hardware crypto flags: `PROTOCORE_HW_AES` / `_SHA` /
+      `_RSA` / `_ECC` / `_ECDSA` / `_HMAC` / `_DS`. These are really different across the dies. For
+      example, C2/C61 have no AES peripheral for general use and no RSA/MPI, C6 has no ECDSA, and H4 has no
+      RSA/DS.
+    - Thus put a hardware path behind the specific flag, and never behind "it is an ESP32". The values
+      follow the `soc_caps.h` of ESP-IDF for each target.
+- **PSRAM size**: `esp/2mbpsram.h` / `4mbpsram.h` / `8mbpsram.h` / `16mbpsram.h` / `32mbpsram.h`. A given
+  chip ships with PSRAM or without it, and thus this is an axis of its own. It makes each pool in RAM
+  larger.
+- **Flash size**: `esp/2mbflash.h` / `4mbflash.h` / `8mbflash.h` / `16mbflash.h` / `32mbflash.h`. It is
+  also separate, and it is for the sizes that flash holds.
 
-Every profile default is `#ifndef`-guarded, so precedence is _first definition wins_:
+An `#ifndef` guard is around each profile default. Thus the order of precedence is that _the first
+definition wins_:
 
 ```
 your -D / build_opt.h override  >  PSRAM profile  >  flash profile  >  chip profile  >  classic floor
 ```
 
-Nothing here overrides a value you set yourself, and the classic ESP32 gets exactly the
-historical numbers, so no existing board regresses - larger variants just stop being
-capped to the smallest one. Piloted so far: the edge-cache and mesh pools
-(`PROTOCORE_EDGE_CACHE_SLOTS`, `PROTOCORE_EDGE_BODY_MAX`, `PROTOCORE_EDGE_FETCH_SLOTS`, `PROTOCORE_MESH_MAX_PEERS`,
-`PROTOCORE_MESH_MAX_CONNS`); more sizing knobs migrate into the profiles over time.
+Nothing here changes a value that you set yourself. The classic ESP32 gets exactly its classic numbers,
+and thus no current board gets worse. A larger variant no longer stops at the limit of the smallest one.
 
-The chip is detected automatically. PSRAM and flash size can't be read reliably from the
-Arduino core, so set them for your board (they default to "none / smallest"):
+The profiles control the edge cache and mesh pool sizes now (`PROTOCORE_EDGE_CACHE_SLOTS`,
+`PROTOCORE_EDGE_BODY_MAX`, `PROTOCORE_EDGE_FETCH_SLOTS`, `PROTOCORE_MESH_MAX_PEERS`,
+`PROTOCORE_MESH_MAX_CONNS`). More size settings go into the profiles later.
+
+The code finds the chip by itself. It cannot get a reliable value for the PSRAM and flash size from the Arduino core.
+Thus set them for your board (their default is "none / smallest"):
 
 ```ini
 ; platformio.ini - an S3 with 8 MB PSRAM and 16 MB flash
 build_flags = -DPROTOCORE_PSRAM_MB=8 -DPROTOCORE_FLASH_MB=16
 ```
 
-ESP-IDF builds fill both in automatically from `CONFIG_SPIRAM_SIZE` /
-`CONFIG_ESPTOOLPY_FLASHSIZE_*`. You can still pin any individual knob with a `-D` override,
-which always wins over the profile.
+ESP-IDF builds fill in both by themselves, from `CONFIG_SPIRAM_SIZE` / `CONFIG_ESPTOOLPY_FLASHSIZE_*`. You
+can still set each setting with a `-D` flag, and that always wins over the profile.
 
 ## Measured behavior (ESP32, esp32dev, COM3)
 
-**Event latency is decoupled from the idle-sweep cadence.** With WiFi power-save
-off to isolate scheduling, `GET /health` over 15 requests:
+**The event latency does not depend on the interval of the idle sweep.** With the WiFi power save off,
+to isolate the scheduler, `GET /health` over 15 requests:
 
 | `PROTOCORE_WORKER_POLL_TICKS` | avg     | min     | max     |
 | ----------------------------- | ------- | ------- | ------- |
 | 1                             | 27.2 ms | 12.4 ms | 35.1 ms |
 | 100                           | 28.0 ms | 12.5 ms | 42.2 ms |
 
-Identical at a 100x longer idle sweep. The pre-notification poll would have reached
-one full sweep per request (~50 ms average at `POLL_TICKS=100`).
+The result is the same with an idle sweep 100x longer. A poll with no task notification would wait up to
+one full sweep for each request (an average of ~50 ms at `POLL_TICKS=100`).
 
-**Idle worker wakeups scale as `tick_rate / PROTOCORE_WORKER_POLL_TICKS`.** At the
-Arduino 1 kHz tick that is `1000 / POLL_TICKS` wakeups per second with no traffic
-(1000/s at the default 1, 10/s at 100), each wakeup being one context switch plus
-one service pass over idle slots. Raising the knob cuts that idle service-loop CPU
-proportionally at no latency cost. Absolute idle CPU on a real build is dominated
-by WiFi/IDF housekeeping, so the headline benefit of a high value is fewer wakeups
-(CPU/power headroom), not a change to request latency.
+**The idle worker wakes `tick_rate / PROTOCORE_WORKER_POLL_TICKS` times each second.** At the 1 kHz tick of
+Arduino, that is `1000 / POLL_TICKS` wakes each second with no traffic. That is 1000/s at the default of
+1, and 10/s at 100. Each wake is one context switch, and one service pass over the idle connections.
 
-**Parallel throughput (existing benchmark).** A CPU-bound handler (~0.2 s) under
-4-way concurrency: `PROTOCORE_WORKER_COUNT=1` ~5.9 req/s vs `=2` ~9.1 req/s (~1.5x).
-It is not a full 2x because worker 1 shares Core 0 with WiFi/lwIP; single-request
-latency is unchanged.
+A higher value of this setting cuts that idle CPU of the service loop by the same ratio, with no cost in
+latency. On a real build, the routine tasks of WiFi and IDF use most of the idle CPU. Thus the main gain of a
+high value is fewer wakes (more CPU and power margin), and not a change to the request latency.
+
+**Parallel throughput (a current benchmark).** A handler that uses the CPU for ~0.2 s, with 4 requests at
+the same time: `PROTOCORE_WORKER_COUNT=1` gives ~5.9 requests each second, and `=2` gives ~9.1 (~1.5x). It is not a
+full 2x, because worker 1 shares Core 0 with WiFi/lwIP. The latency of a single request does not change.
 
 ## Recipes
 
-- **Default / low latency (most builds).** Leave everything at default. One worker
-  on Core 1, `loop()` freed, events serviced immediately.
-- **Battery / mostly idle.** Raise `PROTOCORE_WORKER_POLL_TICKS` (e.g. 100 for a ~10 Hz
-  idle sweep). Far fewer idle wakeups, and because events still wake the worker
-  immediately there is no latency cost. Keep it well below your connection timeout
-  so stale connections are still reaped promptly.
-- **CPU-bound handlers / throughput.** Set `PROTOCORE_WORKER_COUNT=2` to run handlers
-  on both cores. Expect ~1.5x, not 2x (Core 0 also runs WiFi/lwIP). Ensure
-  `MAX_CONNS >= PROTOCORE_WORKER_COUNT` and that handlers touch only their own slot's
-  state (the model already guarantees slot isolation).
-- **Bursty connection load.** Raise `EVT_QUEUE_DEPTH` to keep a burst of accepts/data
-  events cannot overflow a queue (an overflow is dropped, not blocked, to keep the
-  tcpip thread non-blocking). Raise `MAX_CONNS` for more concurrent connections
-  (BSS cost is fixed and linear).
-- **Pin away from a busy core.** Set `PROTOCORE_WORKER_CORE=0` only if your app keeps
-  Core 1 busy; by default Core 1 is the right home (Core 0 carries WiFi/lwIP).
+- **Default / low latency (most builds).** Leave everything at the default. One worker on Core 1,
+  `loop()` free, and the code services each event at once.
+- **Battery / mostly idle.** Make `PROTOCORE_WORKER_POLL_TICKS` higher (for example 100, for an idle sweep
+  of ~10 Hz). There are far fewer idle wakes. Events still wake the worker at once, and thus there is no
+  cost in latency. Keep it well below your connection time limit, and thus the code still removes old
+  connections quickly.
+- **A handler that uses much CPU / throughput.** Set `PROTOCORE_WORKER_COUNT=2` to run each handler on
+  Core 0 and on Core 1. Expect ~1.5x, and not 2x, because Core 0 also runs WiFi/lwIP. Make sure that
+  `MAX_CONNS >= PROTOCORE_WORKER_COUNT`, and that each handler touches only the state of its own
+  connection. The model already guarantees the isolation of the connections.
+- **Bursts of connections.** Make `EVT_QUEUE_DEPTH` higher, and thus a burst of accept and data events
+  cannot overflow a queue. The code drops an overflow, and does not block, to keep the `tcpip` thread free.
+  Make `MAX_CONNS` higher for more connections at the same time. The BSS cost is a fixed, linear value.
+- **Move away from a busy core.** Set `PROTOCORE_WORKER_CORE=0` only if your application holds Core 1
+  busy. By default, Core 1 is the correct place, because Core 0 carries WiFi/lwIP.
 
 ## Determinism notes
 
-- Every knob above changes fixed-size BSS or scheduling, never introduces a heap
-  allocation or an unbounded loop.
-- `PROTOCORE_WORKER_COUNT > 1` adds `PROTOCORE_PLAINTEXT_ARENA_SIZE` of BSS per extra worker
-  and one event queue per worker; all static.
-- The internal time base stays 1000 Hz regardless of `PROTOCORE_WORKER_POLL_TICKS`
-  (see `src/server/clock/clock.h`), so timeouts keep their tested 1 ms granularity.
+- Each setting above changes a fixed size of BSS, or the schedule. No setting adds a heap allocation or a
+  loop with no bound.
+- `PROTOCORE_WORKER_COUNT > 1` adds `PROTOCORE_PLAINTEXT_ARENA_SIZE` of BSS for each extra worker, and one
+  event queue for each worker. All of it is static.
+- The internal time base stays at 1000 Hz for each value of `PROTOCORE_WORKER_POLL_TICKS` (see
+  `src/server/clock/clock.h`). Thus each time limit holds its tested resolution of 1 ms.

@@ -7,7 +7,7 @@
  *
  * A compact canonical-Huffman INFLATE (the classic count[]/symbol[] decode, as
  * in Mark Adler's "puff" reference) written from RFC 1951. Decoding is bit by
- * bit - small and deterministic rather than fast, which suits the small messages
+ * bit - small and deterministic and not fast, which suits the small messages
  * this serves. All state is on the stack plus a caller-supplied table scratch;
  * the output buffer doubles as the LZ77 window (see inflate.h).
  */
@@ -416,7 +416,7 @@ void protocore_inflate_raw(const uint8_t *work)
     do
     {
         // Clean end-of-input at a block boundary: permessage-deflate streams have
-        // no final block, so this (not BFINAL) is the normal termination.
+        // no final block. Thus this (not BFINAL) is the normal termination.
         if (s.incnt >= s.inlen && s.bitcnt == 0)
         {
             break;

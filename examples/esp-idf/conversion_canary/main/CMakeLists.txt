@@ -1,7 +1,7 @@
 # The application component: one C source, and the library as its only requirement.
 #
-# The library component's name is the repo-root directory name, whatever the repo was checked out
-# as. Derive it the way the project CMakeLists derived the path (main is four levels below the root).
+# The name of the library component is the name of the root directory of the repo, for each name of the checkout. Derive
+# it the way the project CMakeLists derived the path (main is four levels below the root).
 get_filename_component(PROTOCORE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
 get_filename_component(PROTOCORE_NAME "${PROTOCORE_ROOT}" NAME)
 

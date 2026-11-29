@@ -13,10 +13,14 @@
 // so - exactly like the host test - we leave PROTOCORE_ENABLE_PROVISIONING at its default 0 and bench only
 // the parser (no stubbing required: the parser has no external dependency beyond the pure hex helper).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/provisioning_service -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/core/provisioning_service/provisioning_service.h"
 

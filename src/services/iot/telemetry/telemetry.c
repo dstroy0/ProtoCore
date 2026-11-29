@@ -6,7 +6,7 @@
  * @brief The sample aggregators (PROTOCORE_ENABLE_TELEMETRY): the window sums, the first difference,
  *        and the trapezoidal integral.
  *
- * A push folds the new sample into the running sums and folds the evicted one back out, so the mean
+ * A push folds the new sample into the running sums and folds the evicted one back out. Thus the mean
  * and the variance read straight off them. An update and an add both take the unsigned difference
  * of the millisecond counts, which subtracts correctly across a rollover.
  */
@@ -189,7 +189,7 @@ void protocore_telemetry_window_max(const uint8_t *work)
     TelemetryV.ok = EMBED_TRUE;
 }
 
-// Drop the prior sample, so the next update primes the tracker.
+// Drop the prior sample. Thus the next update primes the tracker.
 void protocore_telemetry_rate_init(const uint8_t *work)
 {
     (void)work;
@@ -299,8 +299,8 @@ void protocore_telemetry_totalizer_total(const uint8_t *work)
     TelemetryV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to. A reset zeroes
-// the total and drops the prior rate sample, which is the whole of an init, so both names bind to
+// Designated. Thus a member's position in the struct does not decide what it binds to. A reset zeroes
+// the total and drops the prior rate sample, which is the whole of an init. Thus both names bind to
 // the one function.
 /** @brief The operands and the outcome. */
 TelemetryVars TelemetryV;

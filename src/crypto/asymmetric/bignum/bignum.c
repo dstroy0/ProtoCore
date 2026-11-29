@@ -22,11 +22,11 @@
 EMBED_BEGIN_DECLS
 
 // The one definition of BignumCtx - private to this TU. It sits at BIGNUM_OFF_CTX in the caller's
-// borrow, so its size never leaves this file and no consumer can name it. An entry stages its operands
-// here and the helpers below read them, so a helper carries one parameter.
+// borrow. Thus its size never leaves this file and no consumer can name it. An entry stages its operands
+// here and the helpers below read them. Thus a helper carries one parameter.
 //
-// Only what is not derivable: p-1 lives at a fixed offset in the caller's borrow, so a macro computes
-// it from the pointer rather than the context storing it.
+// Only what is not derivable: p-1 lives at a fixed offset in the caller's borrow. Thus a macro computes
+// it from the pointer and not the context storing it.
 typedef struct BignumCtx
 {
     const uint32_t *a;            ///< left magnitude a compare reads
@@ -39,17 +39,17 @@ typedef struct BignumCtx
 } BignumCtx;
 
 // The caller's borrow, split: the staged operands, then the p-1 the DH check builds and compares
-// against. p-1 is 256 bytes and is built per call. So it lives here rather than on the stack.
+// against. p-1 is 256 bytes and is built per call. So it lives here and not on the stack.
 #define BIGNUM_OFF_CTX 0u
 #define BIGNUM_OFF_PM1 (BIGNUM_OFF_CTX + sizeof(struct BignumCtx))
 static_assert(BIGNUM_OFF_PM1 + sizeof(protocore_bignum) <= PROTOCORE_BIGNUM_BORROW,
               "PROTOCORE_BIGNUM_BORROW is short of the staged operands and p-1 - raise it in "
               "protocore_config.h, which sums it into the secure arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(BIGNUM_OFF_PM1 % _Alignof(protocore_bignum) == 0,
               "BIGNUM_OFF_PM1 is not a multiple of alignof(protocore_bignum) - BIGNUM_PM1() would return a misaligned "
               "pointer; pad the region ahead of it");

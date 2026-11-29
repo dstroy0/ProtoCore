@@ -9,12 +9,12 @@
 // restart, and sec 2.3.2 one normal-mode and one engineering-mode report frame.
 //
 // test_v102_published_report_frames is the load-bearing case: those two report frames are the only
-// published octets that exercise every field of the payload at once, so decoding them field by
+// published octets that exercise every field of the payload at once. Thus decoding them field by
 // field is what proves the offsets, the little-endian distances, and the engineering block are
-// where the document puts them rather than where the parser happens to look.
+// where the document puts them and not where the parser happens to look.
 
 #include "server/peripherals/ld2410/ld2410.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -26,18 +26,26 @@ void tearDown(void)
 }
 
 // V1.02 sec 2.3.2, "Report data in normal working mode":
+//
+// ```
 //   F4 F3 F2 F1 | 0D 00 | 02 AA 02 51 00 00 00 00 3B 00 00 55 00 | F8 F7 F6 F5
+// ```
+//
 // Payload per Table 9 / Table 11: data type 0x02, head 0xAA, target state, 2-octet moving distance,
 // moving energy, 2-octet stationary distance, stationary energy, 2-octet detection distance, tail
-// 0x55, check 0x00. Distances are little-endian, so 51 00 is 0x0051 = 81 cm.
+// 0x55, check 0x00. Distances are little-endian. Thus 51 00 is 0x0051 = 81 cm.
 static const uint8_t BASIC[23] = {0xF4, 0xF3, 0xF2, 0xF1, 0x0D, 0x00, 0x02, 0xAA, 0x02, 0x51, 0x00, 0x00,
                                   0x00, 0x00, 0x3B, 0x00, 0x00, 0x55, 0x00, 0xF8, 0xF7, 0xF6, 0xF5};
 
 // V1.02 sec 2.3.2, "Report data in engineering mode":
+//
+// ```
 //   F4 F3 F2 F1 | 23 00 | 01 AA 03 1E 00 3C 00 00 39 00 00 08 08
 //                         3C 22 05 03 03 04 03 06 05
 //                         00 00 39 10 13 06 06 08 04
 //                         03 05 55 00 | F8 F7 F6 F5
+// ```
+//
 // Table 13 appends the two maximum gate numbers, nine moving gate energies, nine stationary gate
 // energies and the retained octets to the basic payload.
 static const uint8_t ENGINEERING[45] = {0xF4, 0xF3, 0xF2, 0xF1, 0x23, 0x00, 0x01, 0xAA, 0x03, 0x1E, 0x00, 0x3C,
@@ -48,7 +56,7 @@ static const uint8_t ENGINEERING[45] = {0xF4, 0xF3, 0xF2, 0xF1, 0x23, 0x00, 0x01
 void test_v102_published_report_frames(void)
 {
     Ld2410Report r;
-    memset(&r, 0xEE, sizeof(r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (uint8_t)(0xEE), .bytes = (sizeof(r)));
     Ld2410.parse_report_args.frame = BASIC;
     Ld2410.parse_report_args.len = sizeof(BASIC);
     Ld2410.parse_report_args.out = &r;
@@ -67,7 +75,7 @@ void test_v102_published_report_frames(void)
     TEST_ASSERT_EQUAL_UINT8(0u, r.light);
     TEST_ASSERT_EQUAL_UINT8(0u, r.out_pin);
 
-    memset(&r, 0xEE, sizeof(r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (uint8_t)(0xEE), .bytes = (sizeof(r)));
     Ld2410.parse_report_args.frame = ENGINEERING;
     Ld2410.parse_report_args.len = sizeof(ENGINEERING);
     Ld2410.parse_report_args.out = &r;
@@ -111,7 +119,7 @@ void test_v102_frame_lengths(void)
 void test_v102_target_state_drives_presence_and_distance(void)
 {
     Ld2410Report r;
-    memset(&r, 0, sizeof(r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (uint8_t)(0), .bytes = (sizeof(r)));
     r.moving_cm = 111u;
     r.static_cm = 222u;
 
@@ -139,7 +147,7 @@ void test_v102_target_state_drives_presence_and_distance(void)
     Ld2410.distance_cm(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_UINT16(222u, Ld2410.cm);
 
-    // Both targets present: the moving one is the one being tracked.
+    // Both targets present: the sensor tracks the moving target.
     r.state = LD2410_STATE_BOTH;
     Ld2410.present_args.r = &r;
     Ld2410.present(protocore_ld2410_span());
@@ -186,7 +194,7 @@ void test_malformed_report_frames_are_refused(void)
 
     for (size_t k = 0; k < 4u; k++)
     {
-        memcpy(bad, BASIC, sizeof(BASIC));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
         bad[k] ^= 0xFFu; // header octet
         Ld2410.parse_report_args.frame = bad;
         Ld2410.parse_report_args.len = sizeof(BASIC);
@@ -194,7 +202,7 @@ void test_malformed_report_frames_are_refused(void)
         Ld2410.parse_report(protocore_ld2410_span());
         TEST_ASSERT_FALSE(Ld2410.ok);
 
-        memcpy(bad, BASIC, sizeof(BASIC));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
         bad[19u + k] ^= 0xFFu; // footer octet
         Ld2410.parse_report_args.frame = bad;
         Ld2410.parse_report_args.len = sizeof(BASIC);
@@ -203,7 +211,7 @@ void test_malformed_report_frames_are_refused(void)
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
 
-    memcpy(bad, BASIC, sizeof(BASIC));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
     bad[6] = 0x03u; // Table 10 defines only 0x01 and 0x02
     Ld2410.parse_report_args.frame = bad;
     Ld2410.parse_report_args.len = sizeof(BASIC);
@@ -211,7 +219,7 @@ void test_malformed_report_frames_are_refused(void)
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    memcpy(bad, BASIC, sizeof(BASIC));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
     bad[6] = 0x01u; // engineering type with the basic length
     Ld2410.parse_report_args.frame = bad;
     Ld2410.parse_report_args.len = sizeof(BASIC);
@@ -219,7 +227,7 @@ void test_malformed_report_frames_are_refused(void)
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    memcpy(bad, ENGINEERING, sizeof(ENGINEERING));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (ENGINEERING), .bytes = (sizeof(ENGINEERING)));
     bad[6] = 0x02u; // basic type with the engineering length
     Ld2410.parse_report_args.frame = bad;
     Ld2410.parse_report_args.len = sizeof(ENGINEERING);
@@ -227,7 +235,7 @@ void test_malformed_report_frames_are_refused(void)
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    memcpy(bad, BASIC, sizeof(BASIC));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
     bad[7] = 0x00u; // intra-frame head marker
     Ld2410.parse_report_args.frame = bad;
     Ld2410.parse_report_args.len = sizeof(BASIC);
@@ -235,7 +243,7 @@ void test_malformed_report_frames_are_refused(void)
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    memcpy(bad, BASIC, sizeof(BASIC));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
     bad[17] = 0x00u; // tail
     Ld2410.parse_report_args.frame = bad;
     Ld2410.parse_report_args.len = sizeof(BASIC);
@@ -243,7 +251,7 @@ void test_malformed_report_frames_are_refused(void)
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    memcpy(bad, ENGINEERING, sizeof(ENGINEERING));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (ENGINEERING), .bytes = (sizeof(ENGINEERING)));
     bad[39] = 0x00u; // engineering tail
     Ld2410.parse_report_args.frame = bad;
     Ld2410.parse_report_args.len = sizeof(ENGINEERING);
@@ -251,7 +259,7 @@ void test_malformed_report_frames_are_refused(void)
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    memcpy(bad, BASIC, sizeof(BASIC));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
     bad[4] = 0x0Cu; // the length no longer frames the buffer
     Ld2410.parse_report_args.frame = bad;
     Ld2410.parse_report_args.len = sizeof(BASIC);
@@ -319,7 +327,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
 }
 
 // A header partly repeated inside the noise must not desynchronize the search: F4 F3 F2 F1 has
-// distinct octets, so a false start restarts the match at most at the first one.
+// distinct octets. Thus a false start restarts the match at most at the first one.
 void test_stream_handles_a_partial_header_before_the_real_one(void)
 {
     Ld2410Stream s;
@@ -352,7 +360,7 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
     TEST_ASSERT_EQUAL_UINT16(81u, r.moving_cm);
 }
 
-// A length field larger than the reassembler's buffer is dropped rather than overrunning it, and
+// A length field larger than the reassembler's buffer is dropped and not overrunning it, and
 // the stream recovers to decode the next real frame.
 void test_stream_drops_an_absurd_length_and_recovers(void)
 {
@@ -388,14 +396,14 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
     TEST_ASSERT_TRUE(Ld2410.ok);
 }
 
-// A frame whose body fails the parser is dropped, and the reassembler resyncs rather than staying
+// A frame whose body fails the parser is dropped, and the reassembler resyncs and not staying
 // wedged on it.
 void test_stream_drops_a_bad_frame_and_keeps_going(void)
 {
     Ld2410Stream s;
     Ld2410Report r;
     uint8_t bad[sizeof(BASIC)];
-    memcpy(bad, BASIC, sizeof(BASIC));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
     bad[7] = 0x00u; // no 0xAA head marker
 
     Ld2410.stream_reset_args.s = &s;
@@ -610,7 +618,7 @@ void test_v102_published_ack_frames(void)
 
     // "0 success, 1 failure": a non-zero status is not an accepted command.
     uint8_t fail[14];
-    memcpy(fail, END_ACK, sizeof(END_ACK));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (fail), .src = (END_ACK), .bytes = (sizeof(END_ACK)));
     fail[8] = 0x01u;
     Ld2410.parse_ack_args.frame = fail;
     Ld2410.parse_ack_args.len = sizeof(fail);
@@ -627,7 +635,7 @@ void test_v102_published_ack_frames(void)
 }
 
 // The get-MAC reply is command word 0x01A5 with six address octets after the status. The document
-// does not print one, so the octets below are arbitrary and the property asserted is that they come
+// does not print one. Thus the octets below are arbitrary and the property asserted is that they come
 // back in wire order. Only a successful reply to that word yields a MAC at all.
 void test_get_mac_ack_yields_the_address(void)
 {
@@ -651,7 +659,7 @@ void test_get_mac_ack_yields_the_address(void)
 
     // A failed get-MAC, a different command word, and a short payload all yield nothing.
     uint8_t bad[20];
-    memcpy(bad, MAC_ACK, sizeof(MAC_ACK));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MAC_ACK), .bytes = (sizeof(MAC_ACK)));
     bad[8] = 0x01u; // status failure
     Ld2410.parse_ack_args.frame = bad;
     Ld2410.parse_ack_args.len = sizeof(bad);
@@ -663,7 +671,7 @@ void test_get_mac_ack_yields_the_address(void)
     Ld2410.ack_mac(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    memcpy(bad, MAC_ACK, sizeof(MAC_ACK));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MAC_ACK), .bytes = (sizeof(MAC_ACK)));
     bad[6] = 0xA4u; // the Bluetooth-enable ACK, not get-MAC
     Ld2410.parse_ack_args.frame = bad;
     Ld2410.parse_ack_args.len = sizeof(bad);
@@ -686,7 +694,7 @@ void test_get_mac_ack_yields_the_address(void)
 }
 
 // Table 4: header, an intra-frame length that frames the buffer exactly, and the MFR footer. An
-// ACK also carries at least the command word and the status, so its length is at least 4.
+// ACK also carries at least the command word and the status. Thus its length is at least 4.
 void test_malformed_ack_frames_are_refused(void)
 {
     static const uint8_t GOOD[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xFE,
@@ -717,7 +725,7 @@ void test_malformed_ack_frames_are_refused(void)
 
     for (size_t k = 0; k < 4u; k++)
     {
-        memcpy(bad, GOOD, sizeof(GOOD));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (sizeof(GOOD)));
         bad[k] ^= 0xFFu;
         Ld2410.parse_ack_args.frame = bad;
         Ld2410.parse_ack_args.len = sizeof(GOOD);
@@ -725,7 +733,7 @@ void test_malformed_ack_frames_are_refused(void)
         Ld2410.parse_ack(protocore_ld2410_span());
         TEST_ASSERT_FALSE(Ld2410.ok);
 
-        memcpy(bad, GOOD, sizeof(GOOD));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (sizeof(GOOD)));
         bad[10u + k] ^= 0xFFu;
         Ld2410.parse_ack_args.frame = bad;
         Ld2410.parse_ack_args.len = sizeof(GOOD);
@@ -734,7 +742,7 @@ void test_malformed_ack_frames_are_refused(void)
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
 
-    memcpy(bad, GOOD, sizeof(GOOD));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (sizeof(GOOD)));
     bad[4] = 0x03u; // below the command word plus status
     Ld2410.parse_ack_args.frame = bad;
     Ld2410.parse_ack_args.len = sizeof(GOOD);
@@ -742,7 +750,7 @@ void test_malformed_ack_frames_are_refused(void)
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    memcpy(bad, GOOD, sizeof(GOOD));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (sizeof(GOOD)));
     bad[4] = 0x06u; // a length the buffer cannot hold
     Ld2410.parse_ack_args.frame = bad;
     Ld2410.parse_ack_args.len = sizeof(GOOD);

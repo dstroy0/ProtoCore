@@ -72,7 +72,7 @@ typedef struct
  *                           serialNumber's content, as it was encoded (sec 4.1.2.2 allows 20 octets)
  * @var X509Cert::issuer
  *                           the issuer Name, whole and encoded: a chain matches it against a
- *                           subject byte for byte, so it is not decoded
+ *                           subject byte for byte. Thus it is not decoded
  * @var X509Cert::subject
  *                           the subject Name, likewise
  * @var X509Cert::spki

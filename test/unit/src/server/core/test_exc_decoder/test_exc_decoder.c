@@ -6,15 +6,17 @@
 // Two published formats govern this module. The input is the ESP-IDF panic dump, whose exact shape
 // is printed in the Espressif "Fatal Errors" API guide: the "Guru Meditation Error: Core N
 // panic'ed (Cause)." line, the register dump naming PC and EXCVADDR, and the "Backtrace:" line of
-// pc:sp pairs. The output is JSON, so RFC 8259 sec 4 fixes the object form and sec 7 fixes which
+// pc:sp pairs. The output is JSON. Thus RFC 8259 sec 4 fixes the object form and sec 7 fixes which
 // characters inside a string MUST be escaped.
 //
 // test_espressif_published_panic is the load-bearing case: the input is that guide's own example
-// dump, character for character, so the fields this extracts are the fields a real part prints
-// rather than the ones a hand-written sample happened to contain.
+// dump, character for character. Thus the fields this extracts are the fields a real part prints
+// and not the ones a hand-written sample happened to contain.
 
 #include "server/core/exc_decoder/exc_decoder.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -77,7 +79,7 @@ void test_espressif_published_panic(void)
 }
 
 // RFC 8259 sec 4: an object is members separated by ',', each a string name, ':', then a value.
-// Every address is a string, so a 32-bit value above 2^31 needs no JSON number discussion at the
+// Every address is a string. Thus a 32-bit value above 2^31 needs no JSON number discussion at the
 // panel that reads it, and each is written to a fixed eight hex digits.
 void test_json_of_the_published_panic(void)
 {
@@ -87,7 +89,7 @@ void test_json_of_the_published_panic(void)
                              "\"excvaddr\":\"0x00000000\","
                              "\"backtrace\":[\"0x400e14ed\",\"0x400d0802\"]}",
                              s);
-    TEST_ASSERT_EQUAL_size_t(strlen(s), ExcV.n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX), ExcV.n);
 }
 
 // A dump with no register section still names the faulting address: the outermost backtrace frame
@@ -123,7 +125,7 @@ void test_core_number_is_decimal(void)
     TEST_ASSERT_EQUAL_INT(12, g_info.core);
 }
 
-// The register values are C hex literals, so both spellings of the marker are read, a run stops at
+// The register values are C hex literals. Thus both spellings of the marker are read, a run stops at
 // the first character that is not a hex digit, and 32 bits is where the value ends.
 void test_hex_literals(void)
 {
@@ -139,12 +141,12 @@ void test_hex_literals(void)
     TEST_ASSERT_FALSE(decode("PC      : 0x\n"));    // the marker with no digits is not a literal
     TEST_ASSERT_FALSE(decode("PC      : 01234\n")); // decimal-looking, no marker
     TEST_ASSERT_FALSE(decode("PC      : zz\n"));
-    TEST_ASSERT_FALSE(decode("PC 400d1234\n")); // no colon, so no value to read
+    TEST_ASSERT_FALSE(decode("PC 400d1234\n")); // no colon. Thus no value to read
     TEST_ASSERT_EQUAL_HEX32(0u, g_info.pc);
 }
 
 // A backtrace entry is a pc and its stack pointer joined by ':'. Anything that is not that pair
-// ends the list rather than being read as a frame.
+// ends the list and not being read as a frame.
 void test_a_frame_is_a_pc_colon_sp_pair(void)
 {
     TEST_ASSERT_FALSE(decode("Backtrace: 0x400d1234 0x3ffb2200\n")); // a space where the ':' belongs
@@ -153,12 +155,12 @@ void test_a_frame_is_a_pc_colon_sp_pair(void)
     TEST_ASSERT_TRUE(decode("Core 0 panic'ed (BadSP). Backtrace: 0x400d1000:0xZZ\n"));
     TEST_ASSERT_EQUAL_size_t(0u, g_info.frame_count);
 
-    // the guide's corruption marker is not a pair, so the frames ahead of it are kept and it is not
+    // the guide's corruption marker is not a pair. Thus the frames ahead of it are kept and it is not
     TEST_ASSERT_TRUE(decode("Backtrace: 0x400d1000:0x3ffb0000 |<-CORRUPTED\n"));
     TEST_ASSERT_EQUAL_size_t(1u, g_info.frame_count);
 }
 
-// Append " 0x400dXXXX:0x3ffbXXXX" for frame @p i, so the cap can be driven past without stdio.
+// Append " 0x400dXXXX:0x3ffbXXXX" for frame @p i. Thus the cap can be driven past without stdio.
 static size_t put_frame(char *dst, size_t at, unsigned i)
 {
     static const char HEX[] = "0123456789abcdef";
@@ -188,7 +190,7 @@ static size_t put_frame(char *dst, size_t at, unsigned i)
 void test_the_frame_list_stops_at_its_capacity(void)
 {
     char text[2048];
-    memcpy(text, "Backtrace:", 11);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text), .src = ("Backtrace:"), .bytes = (11));
     size_t at = 10;
     for (unsigned i = 0; i < PROTOCORE_EXC_MAX_FRAMES + 3u; i++)
     {
@@ -201,12 +203,12 @@ void test_the_frame_list_stops_at_its_capacity(void)
                             g_info.frames[PROTOCORE_EXC_MAX_FRAMES - 1].pc);
 }
 
-// The cause is copied into a fixed field, so a long one is truncated and terminated, and one whose
+// The cause is copied into a fixed field. Thus a long one is truncated and terminated, and one whose
 // closing parenthesis never arrives stops at the end of the text.
 void test_the_cause_is_bounded(void)
 {
     TEST_ASSERT_TRUE(decode("panic'ed (ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789).\n"));
-    TEST_ASSERT_EQUAL_size_t(sizeof(g_info.cause) - 1u, strlen(g_info.cause));
+    TEST_ASSERT_EQUAL_size_t(sizeof(g_info.cause) - 1u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_info.cause), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_STRING("ABCDEFGHIJKLMNOPQRSTUVWXYZ01234", g_info.cause);
 
     TEST_ASSERT_TRUE(decode("Core 0 panic'ed (Trunc"));

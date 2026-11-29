@@ -3,16 +3,17 @@
 //
 // Host tests for the TLS 1.3 record layer (network_drivers/tls/record/record.h).
 //
-// RFC 8448 sec 3 prints complete protected records from one real connection together with the
-// traffic secrets they were sealed under. test_rfc8448_protected_records reseals three of them -
-// the client Finished, the client's 50-octet application_data, and the client's close_notify - from
-// nothing but those secrets and the plaintext the trace prints, and compares the whole record byte
-// for byte. That pins the header, the TLSInnerPlaintext content-type trailer, the key and iv
-// expansion of sec 7.3, and above all the sec 5.3 nonce: the alert is the second record under the
-// application key, so it only matches if the sequence number advanced and entered the nonce.
+// RFC 8448 sec 3 prints complete protected records from one real connection, with the traffic secrets that sealed them.
+// The case test_rfc8448_protected_records seals three of them again: the client Finished, the client's 50-octet
+// application_data, and the client's close_notify. It uses only those secrets and the plaintext that the trace prints,
+// and compares the whole record byte for byte.
+//
+// That pins the header, the TLSInnerPlaintext content-type trailer, and the key and iv expansion of sec 7.3. Above all,
+// it pins the sec 5.3 nonce: the alert is the second record under the application key. Thus it only matches if the
+// sequence number advanced and entered the nonce.
 
 #include "network_drivers/tls/record/record.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -21,8 +22,8 @@ static uint8_t g_out[512];
 
 void setUp(void)
 {
-    memset(&g_keys, 0, sizeof(g_keys));
-    memset(g_out, 0xAA, sizeof(g_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_keys), .val = (uint8_t)(0), .bytes = (sizeof(g_keys)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_out)));
 }
 void tearDown(void)
 {
@@ -145,8 +146,8 @@ void test_rfc8448_protected_records(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(APP_RECORD), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(APP_RECORD, g_out, sizeof(APP_RECORD));
 
-    // Record 1 under the same key: close_notify. RFC 8446 sec 5.3 never sends the sequence number,
-    // so this only matches if the counter advanced into the nonce.
+    // Record 1 under the same key: close_notify. RFC 8446 sec 5.3 never sends the sequence number. Thus this only
+    // matches if the counter advanced into the nonce.
     TEST_ASSERT_EQUAL_UINT64(1u, g_keys.seq);
     n = protect(PROTOCORE_TLS_CT_ALERT, ALERT_PAYLOAD, sizeof(ALERT_PAYLOAD), sizeof(g_out));
     TEST_ASSERT_EQUAL_UINT(sizeof(ALERT_RECORD), n);
@@ -154,8 +155,8 @@ void test_rfc8448_protected_records(void)
     TEST_ASSERT_EQUAL_UINT64(2u, g_keys.seq);
 }
 
-// The receiving side of the same three records: the peer opens them with the same secrets and
-// recovers the inner content type RFC 8446 sec 5.2 hides inside the encryption.
+// The receive side of the same three records. The peer opens them with the same secrets, and recovers the inner content
+// type that RFC 8446 sec 5.2 hides inside the encryption.
 void test_rfc8448_records_open_again(void)
 {
     uint8_t pt[128];
@@ -180,8 +181,8 @@ void test_rfc8448_records_open_again(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ALERT_PAYLOAD, pt, sizeof(ALERT_PAYLOAD));
     TEST_ASSERT_EQUAL_UINT64(2u, g_keys.seq);
 
-    // Opening the same record again is a different sequence number. So it no longer verifies: this
-    // is what makes the counter part of the authentication rather than bookkeeping.
+    // A second open of the same record uses a different sequence number. Thus it no longer verifies. That makes the
+    // counter part of the authentication, and not bookkeeping.
     TEST_ASSERT_FALSE(unprotect(ALERT_RECORD, sizeof(ALERT_RECORD), pt, sizeof(pt), &info));
     TEST_ASSERT_EQUAL_UINT64(2u, g_keys.seq); // a failed open does not advance the count
 }
@@ -213,8 +214,8 @@ void test_rfc8446_5_1_plaintext_record(void)
     TEST_ASSERT_EQUAL_HEX8(0x02, view.fragment[0]); // the ServerHello handshake type
 }
 
-// sec 5.1 gives the length field 16 bits, so a record longer than the stream has delivered is not
-// yet a record; a header alone is not either. Neither is an error, but neither parses.
+// Sec 5.1 gives the length field 16 bits. Thus a record longer than the bytes from the stream is not yet a record; a
+// header alone is not either. Neither is an error, but neither parses.
 void test_plaintext_parse_waits_for_the_whole_record(void)
 {
     TlsPlaintext view;
@@ -232,17 +233,16 @@ void test_plaintext_parse_waits_for_the_whole_record(void)
 
     // Extra bytes after the record belong to the next one: the parse reports only its own length.
     uint8_t stream[sizeof(SH_RECORD) + 8];
-    memcpy(stream, SH_RECORD, sizeof(SH_RECORD));
-    memset(stream + sizeof(SH_RECORD), 0x16, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream), .src = (SH_RECORD), .bytes = (sizeof(SH_RECORD)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (stream + sizeof(SH_RECORD)), .val = (uint8_t)(0x16), .bytes = (8));
     TlsRecordV.sealed.rec = stream;
     TlsRecordV.sealed.rec_len = sizeof(stream);
     TlsRecord.plaintext_parse(NULL);
     TEST_ASSERT_EQUAL_UINT(sizeof(SH_RECORD), TlsRecordV.n);
 }
 
-// sec 5.1: "implementations MUST NOT send zero-length fragments of Handshake ... types" but a
-// zero-length plaintext record is still buildable for application_data, and sec 5.1 caps a fragment
-// at 2^14 octets.
+// Sec 5.1: implementations MUST NOT send zero-length fragments of Handshake types. A zero-length plaintext record is
+// still buildable for application_data. Sec 5.1 caps a fragment at 2^14 octets.
 void test_plaintext_build_bounds(void)
 {
     TlsRecordV.content_type = PROTOCORE_TLS_CT_APPLICATION_DATA;
@@ -276,8 +276,8 @@ void test_plaintext_build_bounds(void)
     TEST_ASSERT_EQUAL_UINT(0u, TlsRecordV.n);
 }
 
-// RFC 8446 sec 5.2: the TLSCiphertext header carries "opaque_type: The outer opaque_type field ...
-// is always set to the value 23 (application_data)", and the true type rides inside the encryption.
+// RFC 8446 sec 5.2: the outer opaque_type field of the TLSCiphertext header is always 23 (application_data). The true
+// type goes inside the encryption.
 void test_rfc8446_5_2_outer_type_is_always_application_data(void)
 {
     derive(C_AP_SECRET);
@@ -292,24 +292,23 @@ void test_rfc8446_5_2_outer_type_is_always_application_data(void)
         TEST_ASSERT_EQUAL_HEX8(0x03, g_out[2]);
         TEST_ASSERT_EQUAL_UINT(n - PROTOCORE_TLS_PLAINTEXT_HDR_LEN, ((size_t)g_out[3] << 8) | g_out[4]);
         // The sealed body reveals nothing of the real type in the clear.
-        TEST_ASSERT_NOT_EQUAL(0, memcmp(g_out + PROTOCORE_TLS_PLAINTEXT_HDR_LEN, MSG, sizeof(MSG)));
+        TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_out + PROTOCORE_TLS_PLAINTEXT_HDR_LEN), .other = (MSG), .bytes = (sizeof(MSG)))));
     }
 }
 
-// RFC 8446 sec 5.2: "the receiving implementation scans the field from the end toward the beginning
-// until it finds a non-zero octet. This non-zero octet is the content type"; the zeros before it
-// are padding and are not part of the content.
+// RFC 8446 sec 5.2: the receiver scans the field from the end toward the start, until it finds a non-zero octet. That
+// octet is the content type. The zeros that the scan passes are padding, and are not part of the content.
 void test_rfc8446_5_2_padding_is_stripped(void)
 {
-    // Sealing "abc" || 0x17 with an outer content type of 0x00 lays down the inner plaintext
-    // "abc" || application_data || 0x00 - the same octets a peer that padded by one would send.
+    // A seal of "abc" || 0x17 with an outer content type of 0x00 lays down the inner plaintext "abc" ||
+    // application_data || 0x00. A peer that pads by one sends the same octets.
     static const uint8_t INNER[4] = {'a', 'b', 'c', PROTOCORE_TLS_CT_APPLICATION_DATA};
     derive(C_AP_SECRET);
     size_t n = protect(0x00, INNER, sizeof(INNER), sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0);
 
     uint8_t rec[128];
-    memcpy(rec, g_out, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (g_out), .bytes = (n));
 
     uint8_t pt[128];
     TlsCiphertext info;
@@ -320,9 +319,9 @@ void test_rfc8446_5_2_padding_is_stripped(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY("abc", pt, 3);
 }
 
-// RFC 8446 sec 5.4: "Implementations MUST NOT send Handshake and Alert records that have a
-// zero-length TLSInnerPlaintext.content", and "If the resulting scan finds no non-zero octet ... the
-// receiver MUST terminate the connection with an 'unexpected_message' alert." Both directions here.
+// RFC 8446 sec 5.4: implementations MUST NOT send Handshake and Alert records with a zero-length
+// TLSInnerPlaintext.content. If the scan finds no non-zero octet, the receiver MUST terminate the connection with an
+// unexpected_message alert. This case tests both directions.
 void test_rfc8446_5_4_zero_length_inner_content(void)
 {
     derive(C_AP_SECRET);
@@ -335,7 +334,7 @@ void test_rfc8446_5_4_zero_length_inner_content(void)
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_TLS_PLAINTEXT_HDR_LEN + 1 + PROTOCORE_TLS_TAG_LEN, n);
 
     uint8_t rec[64];
-    memcpy(rec, g_out, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (g_out), .bytes = (n));
     uint8_t pt[64];
     TlsCiphertext info;
     derive(C_AP_SECRET);
@@ -343,21 +342,21 @@ void test_rfc8446_5_4_zero_length_inner_content(void)
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_APPLICATION_DATA, info.content_type);
     TEST_ASSERT_EQUAL_UINT(0u, info.pt_len);
 
-    // An inner plaintext that is all zeros names no content type at all: sealing 0x00 with an outer
-    // type of 0x00 produces exactly that record, and opening it must fail.
+    // An inner plaintext that is all zeros names no content type at all. A seal of 0x00 with an outer type of 0x00
+    // produces exactly that record, and the open of it must fail.
     static const uint8_t ZERO = 0x00;
     derive(C_AP_SECRET);
     n = protect(0x00, &ZERO, 1, sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0);
-    memcpy(rec, g_out, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (g_out), .bytes = (n));
     derive(C_AP_SECRET);
     TEST_ASSERT_FALSE(unprotect(rec, n, pt, sizeof(pt), &info));
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
 }
 
-// RFC 8446 sec 5.2 names the record header as the AEAD's additional data, so every octet of the
-// record is covered. A single flipped bit anywhere in it must be refused, and the sequence number
-// must not move: a peer that could burn a counter with garbage would desynchronize the connection.
+// RFC 8446 sec 5.2 names the record header as the AEAD's additional data. Thus the AEAD covers every octet of the
+// record. The open must refuse a single flipped bit anywhere in it, and the sequence number must not move. A peer that
+// could burn a counter with garbage would put the connection out of step.
 void test_a_tampered_record_is_refused(void)
 {
     uint8_t rec[sizeof(APP_RECORD)];
@@ -366,7 +365,7 @@ void test_a_tampered_record_is_refused(void)
 
     for (size_t i = 0; i < sizeof(APP_RECORD); i++)
     {
-        memcpy(rec, APP_RECORD, sizeof(rec));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (APP_RECORD), .bytes = (sizeof(rec)));
         rec[i] ^= 0x01;
         derive(C_AP_SECRET);
         TEST_ASSERT_FALSE_MESSAGE(unprotect(rec, sizeof(rec), pt, sizeof(pt), &info), "a flipped bit must not verify");
@@ -404,20 +403,20 @@ void test_malformed_ciphertext_is_refused(void)
                                                        sizeof(APP_PAYLOAD), sizeof(APP_RECORD)));
 }
 
-// An unkeyed direction protects and unprotects nothing: the record layer fails closed rather than
-// emitting a record in the clear under a header that claims it is encrypted.
+// An unkeyed direction protects and unprotects nothing. The record layer fails closed. It does not send a record in the
+// clear under a header that claims encryption.
 void test_unkeyed_direction_fails_closed(void)
 {
     uint8_t pt[128];
     TlsCiphertext info;
-    memset(&g_keys, 0, sizeof(g_keys));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_keys), .val = (uint8_t)(0), .bytes = (sizeof(g_keys)));
     TEST_ASSERT_FALSE(g_keys.ready);
 
     TEST_ASSERT_EQUAL_UINT(0u,
                            protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out)));
     TEST_ASSERT_FALSE(unprotect(APP_RECORD, sizeof(APP_RECORD), pt, sizeof(pt), &info));
 
-    // Wiping a keyed direction returns it to that state, and resets the counter (sec 5.3).
+    // A wipe of a keyed direction returns it to that state, and resets the counter (sec 5.3).
     derive(C_AP_SECRET);
     TEST_ASSERT_TRUE(g_keys.ready);
     (void)protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
@@ -435,17 +434,17 @@ void test_unkeyed_direction_fails_closed(void)
                            protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out)));
 }
 
-// sec 5.3: "Each sequence number is set to zero at the beginning of a connection and whenever the
-// key is changed", so a rederive starts a new key generation and reproduces record 0 exactly.
+// Sec 5.3: each sequence number goes to zero at the start of a connection, and at each key change. Thus a rederive
+// starts a new key generation, and reproduces record 0 exactly.
 void test_rederiving_restarts_the_sequence(void)
 {
     derive(C_AP_SECRET);
     size_t first = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
     uint8_t saved[sizeof(APP_RECORD)];
-    memcpy(saved, g_out, first);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (saved), .src = (g_out), .bytes = (first));
 
     (void)protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(saved, g_out, first)); // record 1 differs: the nonce moved
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (saved), .other = (g_out), .bytes = (first)))); // record 1 differs: the nonce moved
 
     derive(C_AP_SECRET);
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
@@ -456,9 +455,9 @@ void test_rederiving_restarts_the_sequence(void)
 
 // ---- TLS_AES_256_GCM_SHA384 (0x1302) --------------------------------------
 //
-// RFC 8448's trace is 0x1301 throughout, so the cases above pin that suite and these pin the other.
-// The AEAD itself is AES-256-GCM, already vector-tested against NIST/McGrew in its own suite. What is
-// new here is the record layer picking it and expanding sec 7.3's key and iv at SHA-384.
+// RFC 8448's trace is 0x1301 throughout. Thus the cases above pin that suite and these pin the other. The AEAD itself
+// is AES-256-GCM, already vector-tested against NIST/McGrew in its own suite. The new part here is that the record
+// layer selects it, and expands the sec 7.3 key and iv at SHA-384.
 
 // A 48-octet traffic secret, and the "key" and "iv" HKDF-Expand-Label produces from it at SHA-384.
 // Same secret and same answers as test/vectors/openssl_hkdf_sha384_label.json rows 7 and 8, which
@@ -469,9 +468,9 @@ static const uint8_t AP_SECRET_384[48] = {0x03, 0x0a, 0x11, 0x18, 0x1f, 0x26, 0x
                                           0xff, 0x06, 0x0d, 0x14, 0x1b, 0x22, 0x29, 0x30, 0x37, 0x3e, 0x45, 0x4c};
 static const uint8_t AP_IV_384[12] = {0x56, 0xcb, 0x24, 0xb5, 0xcf, 0x79, 0xfc, 0xc2, 0x21, 0xef, 0x63, 0xfc};
 
-// The write IV the record layer expands must be the one openssl expands from the same secret. The
-// key is not readable back - key_init consumes it and only the schedule stays resident - so the iv
-// is the term this can compare directly, and the round trip below covers the key.
+// The write IV that the record layer expands must equal the IV that openssl expands from the same secret. The key is
+// not readable back, because key_init consumes it and only the schedule stays resident. Thus the iv is the term that
+// this case can compare directly. The round trip below covers the key.
 void test_sha384_suite_expands_the_published_iv(void)
 {
     derive384(AP_SECRET_384);
@@ -488,7 +487,7 @@ void test_sha384_suite_round_trips_a_record(void)
     TEST_ASSERT_TRUE(n > sizeof(APP_PAYLOAD));
 
     uint8_t sealed[512];
-    memcpy(sealed, g_out, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (sealed), .src = (g_out), .bytes = (n));
 
     uint8_t opened[512];
     TlsCiphertext info;
@@ -499,19 +498,19 @@ void test_sha384_suite_round_trips_a_record(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(APP_PAYLOAD, opened, sizeof(APP_PAYLOAD));
 }
 
-// The two suites are different keys over different AEADs, so a record sealed under one must not open
+// The two suites are different keys over different AEADs. Thus a record sealed under one must not open
 // under the other. Without this a build that ignored TlsRecordKeys::cipher would still round-trip.
 void test_the_two_suites_do_not_open_each_other(void)
 {
     derive384(AP_SECRET_384);
     size_t n384 = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
     uint8_t sealed384[512];
-    memcpy(sealed384, g_out, n384);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (sealed384), .src = (g_out), .bytes = (n384));
 
     derive(C_AP_SECRET);
     size_t n256 = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
     uint8_t sealed256[512];
-    memcpy(sealed256, g_out, n256);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (sealed256), .src = (g_out), .bytes = (n256));
 
     uint8_t opened[512];
     TlsCiphertext info;
@@ -523,10 +522,10 @@ void test_the_two_suites_do_not_open_each_other(void)
     TEST_ASSERT_FALSE(unprotect(sealed256, n256, opened, sizeof(opened), &info));
 
     // And the two seals of the same plaintext are not the same bytes.
-    TEST_ASSERT_TRUE(n384 != n256 || memcmp(sealed384, sealed256, n384) != 0);
+    TEST_ASSERT_TRUE(n384 != n256 || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sealed384), .other = (sealed256), .bytes = (n384))) != 0);
 }
 
-// The suite rides on the key, so wiping one leaves it refusing exactly as the other does.
+// The suite goes with the key. Thus a wipe of one leaves it with the same refusals as the other.
 void test_sha384_suite_fails_closed_when_unkeyed(void)
 {
     derive384(AP_SECRET_384);

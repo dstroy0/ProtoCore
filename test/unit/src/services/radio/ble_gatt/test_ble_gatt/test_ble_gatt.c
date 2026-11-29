@@ -12,14 +12,15 @@
 // written 0x25 0x00 and not 0x00 0x25 is what makes the difference between addressing the intended
 // attribute and addressing an unrelated one.
 //
-// The Core Specification is not an IETF document and is not cached in this repository, so the
+// The Core Specification is not an IETF document and is not cached in this repository. Thus the
 // opcode and error-code values were checked against the published spec's own numbering as it is
 // reproduced in an independent implementation of it. The characteristic property bits are the
 // Vol 3 Part G sec 3.3.1.1 Characteristic Properties field, and 0x2A37 / 0x2A6E are Bluetooth SIG
 // assigned numbers (Heart Rate Measurement, Temperature).
 
 #include "services/radio/ble_gatt/ble_gatt.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -33,7 +34,7 @@ void tearDown(void)
 }
 
 // Vol 3 Part F sec 3.4.8: opcode first, then the PDU's fixed fields, the Attribute Handle
-// little-endian. Handle 0x1234 makes both octets distinct, so an endianness slip cannot pass.
+// little-endian. Handle 0x1234 makes both octets distinct. Thus an endianness slip cannot pass.
 void test_core_spec_att_pdu_layout(void)
 {
     uint8_t out[16];
@@ -82,7 +83,7 @@ void test_core_spec_opcode_values(void)
     TEST_ASSERT_EQUAL_HEX8(0x1B, ATT_OP_HANDLE_VALUE_NTF);
 
     // Vol 3 Part F sec 3.3.1 splits the opcode into a 6-bit Method with the Command Flag at bit 6
-    // and the Authentication Signature Flag at bit 7, so every request and response above has both
+    // and the Authentication Signature Flag at bit 7. Thus every request and response above has both
     // high bits clear.
     static const uint8_t OPS[] = {ATT_OP_ERROR_RSP, ATT_OP_READ_REQ,  ATT_OP_READ_RSP,
                                   ATT_OP_WRITE_REQ, ATT_OP_WRITE_RSP, ATT_OP_HANDLE_VALUE_NTF};
@@ -93,7 +94,7 @@ void test_core_spec_opcode_values(void)
 }
 
 // Vol 3 Part G sec 3.3.1.1: the Characteristic Properties field is a bit field, one bit per
-// permitted operation, so a characteristic that is both readable and notifiable carries both bits
+// permitted operation. Thus a characteristic that is both readable and notifiable carries both bits
 // and no other.
 void test_core_spec_characteristic_property_bits(void)
 {
@@ -223,7 +224,7 @@ void test_parse_value_absent_and_unknown_opcode(void)
     TEST_ASSERT_NULL(p.value);
 }
 
-// The parsed value points into the caller's own octets rather than into a copy, so the codec owns
+// The parsed value points into the caller's own octets and not into a copy. Thus the codec owns
 // no storage for it.
 void test_parsed_value_points_into_the_input(void)
 {
@@ -236,7 +237,7 @@ void test_parsed_value_points_into_the_input(void)
 }
 
 // Every builder writes whole PDUs only: a region shorter than the PDU, or a missing region or
-// value, yields nothing rather than a partial PDU the peer would misparse.
+// value, yields nothing and not a partial PDU the peer would misparse.
 void test_builders_fail_closed(void)
 {
     uint8_t out[16];
@@ -269,7 +270,7 @@ void test_builders_fail_closed(void)
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
 
     // A zero-length Attribute Value is legal: Vol 3 Part F sec 3.2.9 allows an attribute value of
-    // length zero, so the PDU is just its fixed fields.
+    // length zero. Thus the PDU is just its fixed fields.
     ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, NULL, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(1, ble_gatt_n);
     TEST_ASSERT_EQUAL_HEX8(ATT_OP_READ_RSP, out[0]);
@@ -291,14 +292,14 @@ void test_characteristic_table_json(void)
     const size_t n = ble_gatt_n;
     TEST_ASSERT_EQUAL_STRING(
         "[{\"handle\":37,\"uuid\":\"0x2a37\",\"props\":18},{\"handle\":49,\"uuid\":\"0x2a6e\",\"props\":2}]", out);
-    TEST_ASSERT_EQUAL_size_t(strlen(out), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 
-    // An empty table is the empty array, not an empty string.
+    // An empty table gives the empty array, and not an empty string.
     ble_gatt_n = BleGatt.char_json(ble_gatt_work, NULL, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(2, ble_gatt_n);
     TEST_ASSERT_EQUAL_STRING("[]", out);
 
-    // The UUID field is always four hex digits, so a low assigned number keeps its leading zeros.
+    // The UUID field is always four hex digits. Thus a low assigned number keeps its leading zeros.
     static const GattChar ONE = {0x0001, 0x002A, GATT_PROP_WRITE};
     ble_gatt_n = BleGatt.char_json(ble_gatt_work, &ONE, 1, out, sizeof(out));
     TEST_ASSERT_TRUE(ble_gatt_n > 0);

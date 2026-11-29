@@ -180,7 +180,7 @@ static void test_all_byte_values_round_trip(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, sizeof(src));
 }
 
-// Bytes that are not a zlib stream are refused rather than decoded into the caller's buffer.
+// Bytes that are not a zlib stream are refused and not decoded into the caller's buffer.
 static void test_garbage_input_is_refused(void)
 {
     uint8_t junk[32];

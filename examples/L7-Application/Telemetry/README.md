@@ -4,14 +4,14 @@
 
 ## What this example teaches
 
-A raw sensor reading is rarely what a dashboard wants. The telemetry helpers turn
-a periodic sample into derived figures with zero heap: a moving-window
-mean/stddev/min/max, the rate of change (slope) of the signal, and a run-time
-totalizer that integrates the reading over time (an odometer). `GET /telemetry`
+A dashboard almost never wants a raw sensor value. The telemetry helper functions turn a periodic sample
+into derived values, with no heap. They give the mean, `stddev`, min and max over a moving window, and the
+rate of change (slope) of the signal. They also give a totalizer of the run time, which adds up the value
+over time. `GET /telemetry`
 returns them as JSON for a dashboard or an alert rule.
 
-**Caller-owned storage, three accumulators.** The window's ring buffer is yours
-(no heap); each helper is initialized once:
+**Storage that the caller owns, and three accumulator structures.** The ring buffer of the window is yours
+(no heap). You start each helper once:
 
 ```cpp
 static float g_window_buf[16];   // caller-owned window storage
@@ -34,8 +34,8 @@ protocore_totalizer_add(&g_total, sample, now);            // integrate over tim
 ```
 
 The handler reads back `protocore_window_mean/stddev/min/max/count`, the last rate, and
-`protocore_totalizer_total` and serializes them. The example samples an ADC pin; swap
-in any sensor.
+`protocore_totalizer_total`, and writes them as JSON. The example samples an ADC pin. Use each other sensor
+in its place as you need.
 
 ## Build and run
 
@@ -51,12 +51,26 @@ curl http://<ip>/telemetry   # {"samples":..,"mean":..,"stddev":..,"rate_per_s":
 
 ## Annotated source
 
-The complete sketch ([Telemetry.ino](Telemetry.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`Telemetry.ino`](Telemetry.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file Telemetry.ino
+ * @brief Moving-window stats, rate-of-change, and a totalizer (PROTOCORE_ENABLE_TELEMETRY).
+ *
+ * Turns a periodic sensor reading into dashboard figures with zero heap: a
+ * moving-window mean/stddev/min/max, the rate of change (slope) of the signal,
+ * and a run-time totalizer that integrates the reading over time (an odometer).
+ * GET /telemetry returns them as JSON for a dashboard or alert rule.
+ *
+ * NOTE: enable the helpers for the whole build (a .ino #define does not reach the
+ * separately compiled library). In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_TELEMETRY=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_TELEMETRY 1
 
@@ -67,12 +81,12 @@ with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 static float g_window_buf[16]; // caller-owned window storage (no heap)
-static protocore_window g_window;
-static protocore_rate g_rate;
-static protocore_totalizer g_total;
+static TelemetryWindow g_window;
+static TelemetryRate g_rate;
+static TelemetryTotalizer g_total;
+static uint8_t telemetry_work[16]; // the borrow an entry takes; Telemetry never reads it
 static float g_last_rate = 0.0f;
 
 void setup()
@@ -88,30 +102,47 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    protocore_window_init(&g_window, g_window_buf, 16);
-    protocore_rate_init(&g_rate);
-    protocore_totalizer_init(&g_total);
+    TelemetryV.window.w = &g_window;
+    TelemetryV.window.buf = g_window_buf;
+    TelemetryV.window.cap = 16;
+    Telemetry.window_init(telemetry_work);
+    TelemetryV.rate.r = &g_rate;
+    Telemetry.rate_init(telemetry_work);
+    TelemetryV.totalizer.t = &g_total;
+    Telemetry.totalizer_init(telemetry_work);
 
-    server.on("/telemetry", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/telemetry", HTTP_GET, [](uint8_t id, HttpReq *) {
+        TelemetryV.window.w = &g_window;
+        Telemetry.window_count(telemetry_work);
+        const unsigned samples = TelemetryV.u16;
+        Telemetry.window_mean(telemetry_work);
+        const float mean = TelemetryV.f32;
+        Telemetry.window_stddev(telemetry_work);
+        const float stddev = TelemetryV.f32;
+        Telemetry.window_min(telemetry_work);
+        const float min = TelemetryV.f32;
+        Telemetry.window_max(telemetry_work);
+        const float max = TelemetryV.f32;
+        TelemetryV.totalizer.t = &g_total;
+        Telemetry.totalizer_total(telemetry_work);
+        const double total = TelemetryV.f64;
         char body[192];
         snprintf(body, sizeof(body),
                  "{\"samples\":%u,\"mean\":%.3f,\"stddev\":%.3f,\"min\":%.3f,\"max\":%.3f,"
                  "\"rate_per_s\":%.3f,\"total\":%.3f}",
-                 (unsigned)protocore_window_count(&g_window), protocore_window_mean(&g_window), protocore_window_stddev(&g_window),
-                 protocore_window_min(&g_window), protocore_window_max(&g_window), g_last_rate,
-                 protocore_totalizer_total(&g_total));
-        server.send(id, 200, "application/json", body);
+                 samples, mean, stddev, min, max, g_last_rate, total);
+        send_text(id, 200, "application/json", body);
     });
 
-    server.begin(80);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 
     // Sample once a second and fold it into the telemetry helpers.
     static uint32_t last_ms = 0;
@@ -121,9 +152,18 @@ void loop()
         last_ms = now;
         float sample = (float)analogRead(34) * (3.3f / 4095.0f); // example: ADC voltage
 
-        protocore_window_push(&g_window, sample);                  // stats over the last 16 readings
-        g_last_rate = protocore_rate_update(&g_rate, sample, now); // slope (units/s)
-        protocore_totalizer_add(&g_total, sample, now);            // integrate the reading over time
+        TelemetryV.window.w = &g_window; // stats over the last 16 readings
+        TelemetryV.window.sample = sample;
+        Telemetry.window_push(telemetry_work);
+        TelemetryV.rate.r = &g_rate; // slope (units/s)
+        TelemetryV.rate.value = sample;
+        TelemetryV.rate.now_ms = now;
+        Telemetry.rate_update(telemetry_work);
+        g_last_rate = TelemetryV.f32;
+        TelemetryV.totalizer.t = &g_total; // integrate the reading over time
+        TelemetryV.totalizer.rate = sample;
+        TelemetryV.totalizer.now_ms = now;
+        Telemetry.totalizer_add(telemetry_work);
     }
 }
 ```

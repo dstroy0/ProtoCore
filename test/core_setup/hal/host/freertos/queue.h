@@ -4,8 +4,8 @@
 // FreeRTOS queue mock for native host builds
 
 #pragma once
+#include "memoria_operor/memoria_operor.h"
 #include "FreeRTOS.h"
-#include <stdlib.h>
 
 inline QueueHandle_t xQueueCreate(uint32_t, size_t)
 {
@@ -78,7 +78,7 @@ inline void queue_stage_raw(const void *item, int sz)
     _QueueStageBuf &b = _queue_stage_buf();
     if (sz > 0 && sz <= 32 && b.count < 16)
     {
-        memcpy(b.items[b.count], item, (size_t)sz);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b.items[b.count]), .src = (item), .bytes = ((size_t)sz));
         b.item_sz[b.count] = sz;
         b.count++;
     }
@@ -96,7 +96,7 @@ inline int xQueueReceive(QueueHandle_t, void *buf, uint32_t)
     _QueueStageBuf &b = _queue_stage_buf();
     if (b.idx < b.count)
     {
-        memcpy(buf, b.items[b.idx], (size_t)b.item_sz[b.idx]);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (b.items[b.idx]), .bytes = ((size_t)b.item_sz[b.idx]));
         b.idx++;
         return pdTRUE;
     }

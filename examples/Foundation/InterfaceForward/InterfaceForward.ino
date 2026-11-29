@@ -17,9 +17,13 @@
 // a real build would send B out Wi-Fi / Ethernet / a bus (or another DMA channel).
 //
 // Build flags (whole build):
+//
+// ```
 //   PROTOCORE_ENABLE_DMA=1 MMGR_ENABLE_DMA=1 PROTOCORE_ENABLE_PREEMPT_QUEUE=1 PROTOCORE_ENABLE_FORWARD=1 PROTOCORE_DMA_SIMULATE=1
+// ```
 
 #include "protocore.h" // discovers the library (adds src/ to the include path)
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/network/forward/forward.h"
 #include "memoriam_praetereo/memoriam_praetereo.h"
 #include "server/core/preempt_queue/preempt_queue.h"
@@ -78,7 +82,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     it.msg.src = IF_A;
     it.msg.len = ev->bytes;
     uint16_t n = (ev->bytes < sizeof(it.msg.bytes)) ? ev->bytes : sizeof(it.msg.bytes);
-    memcpy(it.msg.bytes, ev->data, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (it.msg.bytes), .src = (ev->data), .bytes = (n));
     PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
     PreemptQueueV.post_args.item = &it;
     PreemptQueue.post_from_isr(protocore_preempt_queue_span());
@@ -100,7 +104,7 @@ void setup()
     PreemptQueue.start(protocore_preempt_queue_span());
 
     // Interface A ingress: a DMA channel fed by the simulator.
-    // Looped back on itself, so a frame this sketch submits arrives as the receive a line would bring.
+    // Looped back on itself. Thus a frame this sketch submits arrives as the receive a line would bring.
     static const PraetCallbackCfg dma_complete = {on_dma_complete, nullptr};
     const PraetCfg a = {IF_A, DMA_PERIPHERAL_UART, true, &dma_complete};
     praet.open(&a);

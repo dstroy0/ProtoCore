@@ -2,14 +2,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """OpenADR 3.0 interop: read the device's demand-response objects as a spec consumer.
 
-Role: the *device is the server* (an OpenADR 3.0 VEN, per openadr.h). The rig serves the two core OpenADR 3.0
-JSON objects over HTTP: an EVENT at /openadr/event (a program + named event + an `intervals` array of typed
-payload points - a demand-response signal) and a REPORT at /openadr/report (a resource reading answering an
-event - the VEN's telemetry). This peer acts as an independent OpenADR 3.0 consumer: it GETs each object with
-the stdlib JSON parser and validates the 3.0 object model - `objectType`, `programID`, the intervals /
-interval / payloads / values nesting, and the report's `resources` array - plus the semantic values. That
-validates the device's OpenADR 3.0 codec against a spec-conformant reader, written fresh and independent of
-the library.
+Role: the *device is the server* (an OpenADR 3.0 VEN, per openadr.h). The rig serves the two core OpenADR 3.0 JSON
+objects over HTTP. The EVENT at /openadr/event is a demand-response signal: a program, a named event, and an `intervals`
+array of typed payload points. The REPORT at /openadr/report is the telemetry of the VEN: a resource reading that
+answers an event.
+
+This peer is an independent OpenADR 3.0 consumer. It GETs each object with the stdlib JSON parser, and validates the 3.0
+object model and the semantic values. The model is `objectType`, `programID`, the intervals / interval / payloads /
+values tree, and the `resources` array of the report. That validates the OpenADR 3.0 codec of the device against a
+reader that follows the spec, written apart from the library.
 
 The OpenADR 3.0 OpenAPI (the VTN/VEN REST contract) + openleadr are the production references; this peer
 encodes the same 3.0 object model. Served over plain HTTP here; production OpenADR 3.0 rides HTTPS + OAuth2.

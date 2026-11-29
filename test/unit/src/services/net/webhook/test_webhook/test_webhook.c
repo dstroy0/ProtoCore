@@ -3,7 +3,7 @@
 //
 // Host tests for the outbound webhook builders (services/net/webhook/webhook.h).
 //
-// No standard defines "webhook" and the IFTTT Maker path shape is one service's own convention, so
+// No standard defines "webhook" and the IFTTT Maker path shape is one service's own convention. Thus
 // the URI cases here are properties of that shape (scheme, segment order, segment content) rather
 // than values a spec publishes. What the content builder emits IS governed: RFC 8259 sec 4 fixes
 // the object grammar and sec 7 states that the quotation mark and the reverse solidus MUST be
@@ -14,7 +14,9 @@
 // the receiver.
 
 #include "services/net/webhook/webhook.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -56,10 +58,10 @@ void test_target_uri_carries_event_then_key_as_segments(void)
 {
     const int n = build_url("button_pressed", "abc123", g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("https://maker.ifttt.com/trigger/button_pressed/with/key/abc123", g_out);
-    TEST_ASSERT_EQUAL_INT((int)strlen(g_out), n);
-    TEST_ASSERT_EQUAL_INT(0, strncmp(g_out, "https://", 8));
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (g_out), .other = ("https://"), .cap = (8), .ci = EMBED_FALSE) < (size_t)(8)));
 
-    // Swapping the two values swaps the two segments and nothing else: neither is baked in.
+    // A swap of the two values swaps only the two segments: neither is baked in.
     (void)build_url("abc123", "button_pressed", g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("https://maker.ifttt.com/trigger/abc123/with/key/button_pressed", g_out);
 }
@@ -72,7 +74,7 @@ void test_rfc8259_object_grammar(void)
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"a\",\"value2\":\"b\",\"value3\":\"c\"}", g_out);
 }
 
-// An absent value omits its member entirely, so the separators land only between the members that
+// An absent value omits its member entirely. Thus the separators land only between the members that
 // are present and an object with none is the empty object.
 void test_absent_values_omit_their_member(void)
 {
@@ -106,7 +108,7 @@ void test_rfc8259_escapes_quote_and_reverse_solidus(void)
     // The reported count is the octets written, which the escapes make longer than the input.
     const int n = build_payload("\"", NULL, NULL, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"\\\"\"}", g_out);
-    TEST_ASSERT_EQUAL_INT((int)strlen(g_out), n);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 }
 
 // A value that does not fit leaves the region empty and reports nothing written: half an object is
@@ -141,8 +143,8 @@ void test_exact_capacity_boundary(void)
     TEST_ASSERT_EQUAL_STRING("", buf);
 }
 
-// Every field of the object is a separate bounded write, so a capacity that stops the build at any
-// one of them still yields nothing rather than a partial object.
+// Every field of the object is a separate bounded write. Thus a capacity that stops the build at any
+// one of them still yields nothing and not a partial object.
 void test_every_field_fails_closed(void)
 {
     char buf[16];
@@ -153,7 +155,7 @@ void test_every_field_fails_closed(void)
         TEST_ASSERT_EQUAL_INT(0, build_payload("y", NULL, NULL, buf, CAPS[i]));
         TEST_ASSERT_EQUAL_STRING("", buf);
     }
-    // "{\"value1\":\"a\"" is 13 octets, so at cap 14 the value-separator before value2 is what
+    // "{\"value1\":\"a\"" is 13 octets. Thus at cap 14 the value-separator before value2 is what
     // does not fit.
     buf[0] = 'x';
     TEST_ASSERT_EQUAL_INT(0, build_payload("a", "b", NULL, buf, 14));
@@ -178,7 +180,7 @@ void test_builder_argument_guards(void)
     TEST_ASSERT_EQUAL_INT(0, build_payload("a", NULL, NULL, buf, 0));
 }
 
-// This build carries no outbound HTTP client, so a POST reports a transport error rather than a
+// This build carries no outbound HTTP client. Thus a POST reports a transport error and not a
 // status code: RFC 9110 sec 15.1 status codes are three digits, and a negative value is not one.
 void test_post_reports_no_transport(void)
 {
@@ -202,7 +204,7 @@ void test_trigger_builds_then_posts(void)
     TEST_ASSERT_EQUAL_INT(-1, WebhookV.i32);
 
     char long_event[200];
-    memset(long_event, 'e', 190);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_event), .val = (uint8_t)('e'), .bytes = (190));
     long_event[190] = '\0';
     WebhookV.ifttt.event = long_event; // the URI frame is 160 octets
     Webhook.ifttt_trigger(webhook_work);
@@ -210,7 +212,7 @@ void test_trigger_builds_then_posts(void)
     TEST_ASSERT_EQUAL_INT(0, WebhookV.n);
 
     char long_value[400];
-    memset(long_value, 'v', 350);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_value), .val = (uint8_t)('v'), .bytes = (350));
     long_value[350] = '\0';
     WebhookV.ifttt.event = "evt";
     WebhookV.ifttt.value1 = long_value; // the content frame is 256 octets
@@ -221,7 +223,7 @@ void test_trigger_builds_then_posts(void)
     TEST_ASSERT_EQUAL_INT(0, WebhookV.n);
 }
 
-// A POST with no target URI or no content names nothing to send, so it never reaches a transport.
+// A POST with no target URI or no content names nothing to send. Thus it never reaches a transport.
 void test_post_argument_guards(void)
 {
     WebhookV.request.target_uri = NULL;

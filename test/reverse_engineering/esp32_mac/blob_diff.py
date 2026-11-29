@@ -7,14 +7,14 @@ instruction streams.
 
 Three verdicts per function, in decreasing strength:
 
-  identical    the encoded bytes and the relocation targets are the same, so the two builds
+  identical    the encoded bytes and the relocation targets are the same. Thus the two builds
                emitted the same machine code
   equivalent   the mnemonics, operands and relocation targets match once addresses are masked.
                Code that moved to a different offset lands here: a branch displacement or a
                literal-pool reference is written differently while the instruction is the same
-  different    the instruction streams disagree, so the two builds do not do the same thing
+  different    the instruction streams disagree. Thus the two builds do not do the same thing
 
-Addresses are masked rather than compared because the whole point is that placement moves.
+Addresses are masked and not compared because the whole point is that placement moves.
 Relocation targets are NOT masked: which symbol a call reaches is functional.
 
 Usage:  python -m test.reverse_engineering.esp32_mac.blob_diff [--lib libphy.a] [--chip esp32] [--full]
@@ -41,7 +41,7 @@ SECTION = re.compile(r"^Disassembly of section (\S+):")
 RELOC = re.compile(r"^\s+([0-9a-f]+): (R_\S+)\s+(\S+)")
 
 # objdump lays a disassembly line out tab-separated: "  64:\t01a136        \tentry\ta1, 208".
-# The byte column runs its hex together for an instruction and space-separates it for data, so
+# The byte column runs its hex together for an instruction and space-separates it for data. Thus
 # matching on the byte spelling drops one of the two. Splitting on the tabs reads both.
 OFFSET = re.compile(r"^\s*([0-9a-f]+):$")
 HEXRUN = re.compile(r"^[0-9a-f]{2}(?:[0-9a-f]| )*$")
@@ -84,7 +84,7 @@ SYMLINE = re.compile(r"^([0-9a-f]{8})\s+(.{7})\s+(\S+)\s+([0-9a-f]{8})\s+(\S+)\s
 def functions(objdump, ar, archive, work):
     """{function name: (raw byte string, normalized instruction stream)} for a whole archive.
 
-    Located from the symbol table rather than from section names. Only some functions get their
+    Located from the symbol table and not from section names. Only some functions get their
     own `.text.<name>` section; the rest share `.text`, `.iram1` or a `.phyiram.N`, and keying on
     section names alone silently drops every one of those.
     """
@@ -107,7 +107,7 @@ def functions(objdump, ar, archive, work):
             if m and "F" in m.group(2):
                 syms.append((m.group(3), int(m.group(1), 16), int(m.group(4), 16), m.group(5)))
 
-        # Every section's instructions once, in order, so each function is a slice of one.
+        # Every section's instructions once, in order. Thus each function is a slice of one.
         secs = {}
         cur = None
         for line in subprocess.run(
@@ -122,7 +122,7 @@ def functions(objdump, ar, archive, work):
                 continue
             m = RELOC.match(line)
             if m:
-                # Which symbol a call or a literal resolves to is behavior, so it is compared.
+                # Which symbol a call or a literal resolves to is behavior. Thus it is compared.
                 tag = f"@{m.group(2)}:{m.group(3)}"
                 secs[cur].append((int(m.group(1), 16), None, tag, tag))
                 continue
@@ -137,7 +137,7 @@ def functions(objdump, ar, archive, work):
                 continue
             ops = ANNOT.sub("", parts[3] if len(parts) > 3 else "").strip()
             # Two forms: one with addresses masked, for the identical/equivalent verdict, and
-            # one left alone, so a caller can see which immediates actually changed.
+            # one left alone. Thus a caller can see which immediates actually changed.
             secs[cur].append(
                 (
                     int(mo.group(1), 16),

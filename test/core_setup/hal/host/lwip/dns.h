@@ -5,7 +5,7 @@
 // is the path a host test compiles and runs.
 //
 // A resolve answers from g_mock_dns_answer: set it to a host-order IPv4 for success, leave it 0 for
-// the "no answer" case. The callback fires inline, so the resolve loop sees its done flag on the
+// the "no answer" case. The callback fires inline. Thus the resolve loop sees its done flag on the
 // first poll and never spins on the deadline.
 
 #pragma once
@@ -15,7 +15,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// The injected answer: host-order IPv4, 0 meaning the name does not resolve. Weak, so the test and
+// The injected answer: host-order IPv4, 0 meaning the name does not resolve. Weak. Thus the test and
 // the resolver reach the same word - see the note on linkage in protocore_net_host.h.
 // One definition per name across every TU that includes this, kept by the linker: selectany on
 // PE/COFF, weak on ELF.

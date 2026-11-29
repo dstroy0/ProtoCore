@@ -5,7 +5,7 @@
  * @file InterfaceBridge.ino
  * @brief Turn the ESP32 into a network<->hardware-bus device server (PROTOCORE_ENABLE_IFACE_BRIDGE).
  *
- * Map a listen `x.x.x.x:nnnn` to a UART, an SPI chip-select, or an I2C address, so a network client
+ * Map a listen `x.x.x.x:nnnn` to a UART, an SPI chip-select, or an I2C address. Thus a network client
  * that connects to the port is transparently bridged onto that bus. Two payload models:
  *
  *   - STREAM (UART): raw bidirectional passthrough - a classic serial-device server / ser2net. Bytes
@@ -25,7 +25,7 @@
  * SECURITY: a published port is a direct pipe to the bus, with no authentication at this layer. Only
  * expose it on a trusted interface / behind an upstream ACL.
  *
- * NOTE (PlatformIO): the bridge is compiled into the *library*, so the flag must reach the whole
+ * NOTE (PlatformIO): the bridge is compiled into the *library*. Thus the flag must reach the whole
  * build: `build_flags = -DPROTOCORE_ENABLE_IFACE_BRIDGE=1`. In the Arduino IDE it is set in build_opt.h.
  */
 

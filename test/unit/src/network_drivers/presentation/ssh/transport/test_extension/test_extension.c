@@ -8,7 +8,9 @@
 #include "network_drivers/presentation/ssh/transport/extension/extension.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -105,7 +107,7 @@ void test_sec3_1_extension_name_is_server_sig_algs(void)
     TEST_ASSERT_TRUE(body_equals(name, nlen, "server-sig-algs"));
 }
 
-// A name-list is comma-separated with no empty entries (RFC 4251 sec 5), so no leading, trailing or
+// A name-list is comma-separated with no empty entries (RFC 4251 sec 5). Thus no leading, trailing or
 // doubled comma may appear in the value.
 void test_sec3_1_value_is_a_well_formed_name_list(void)
 {
@@ -132,7 +134,7 @@ void test_sec3_1_value_is_a_well_formed_name_list(void)
     }
 }
 
-// The list names the algorithms a "publickey" request may be signed with, so every one this end can
+// The list names the algorithms a "publickey" request may be signed with. Thus every one this end can
 // verify is present regardless of which host key it happens to hold.
 void test_sec3_1_value_names_every_verifiable_algorithm(void)
 {
@@ -141,7 +143,7 @@ void test_sec3_1_value_names_every_verifiable_algorithm(void)
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
-    // The value body, NUL-terminated into a scratch buffer so a substring search is well defined.
+    // The value body, NUL-terminated into a scratch buffer. Thus a substring search is well defined.
     size_t off = 5u;
     uint32_t nlen = 0;
     (void)take_str(out, &off, &nlen);
@@ -155,10 +157,10 @@ void test_sec3_1_value_names_every_verifiable_algorithm(void)
     }
     buf[vlen] = 0;
 
-    TEST_ASSERT_NOT_NULL(strstr(buf, "ssh-ed25519"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "ecdsa-sha2-nistp256"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "rsa-sha2-256"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "rsa-sha2-512"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("ssh-ed25519"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("ecdsa-sha2-nistp256"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("rsa-sha2-256"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX, .other = ("rsa-sha2-512"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // The one branch in the file: preference reorders the list without changing its membership. RFC
@@ -179,7 +181,7 @@ void test_sec3_1_preference_reorders_but_keeps_the_same_members(void)
     ssh_kex_set_prefer_rsa(EMBED_FALSE); // leave the module as it was found
 
     TEST_ASSERT_EQUAL_UINT32((uint32_t)alen, (uint32_t)blen); // same names, same total length
-    TEST_ASSERT_NOT_EQUAL(0, memcmp(a, b, alen));             // different order
+    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (alen))));             // different order
 }
 
 void test_sec3_1_rsa_preference_puts_rsa_first(void)
@@ -223,7 +225,7 @@ void test_sec3_1_default_preference_puts_ed25519_first(void)
 // The failure path
 // ---------------------------------------------------------------------------
 
-// A buffer too small for the whole message fails rather than emitting a truncated one, which the
+// A buffer too small for the whole message fails and not emitting a truncated one, which the
 // peer would read as a malformed extension list.
 void test_undersized_buffer_is_refused(void)
 {

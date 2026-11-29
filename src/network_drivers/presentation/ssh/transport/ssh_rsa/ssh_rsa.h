@@ -38,9 +38,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_SSH_RSA_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. A caller takes them once and passes the pointer to every call. How they
-// are carved is this module's and is never named here.
+// PROTOCORE_SSH_RSA_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its arena. A
+// caller takes them once, and passes the pointer to every call. This module alone sets their layout, and this
+// file never names it.
 
 /** @brief Maximum DER size for a PKCS#1 RSAPrivateKey with 2048-bit fields. */
 #define SSH_RSA_KEY_DER_MAX 1700
@@ -103,7 +103,7 @@ typedef struct
  *
  * @code{.c}
  *   SshRsa.load_pubkey(work);
- *   // SshRsa.n is what the call reports
+ *   // Result: SshRsa.n
  * @endcode
  *
  * @var SshRsaVars::sign_args
@@ -121,8 +121,8 @@ typedef struct
  * @var SshRsaNs::encode_pubkey
  *                               encode ssh_host_pubkey as the RFC 4253 §6.6 "ssh-rsa" public-key ...
  *
- * @c work is PROTOCORE_SSH_RSA_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
- * nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_SSH_RSA_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
+ * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  */
 typedef struct
 {
@@ -143,16 +143,16 @@ typedef struct
     void (*const encode_pubkey)(const uint8_t *work);
 } SshRsaNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SshRsaV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SshRsaV, or a region of the borrow at a fixed offset.
 void protocore_ssh_rsa_load_pubkey(uint8_t *work);
 void protocore_ssh_rsa_sign(uint8_t *work);
 void protocore_ssh_rsa_encode_pubkey(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SshRsa.load_pubkey(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SshRsa.load_pubkey(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SshRsaNs SshRsa __attribute__((unused)) = {
     .load_pubkey = protocore_ssh_rsa_load_pubkey,
     .sign = protocore_ssh_rsa_sign,
@@ -162,7 +162,7 @@ static const SshRsaNs SshRsa __attribute__((unused)) = {
 /**
  * @brief The RSA host key's public half: modulus and exponent, and whether they are loaded.
  *
- * Public by definition, so it is read directly rather than through the namespace; only the private
+ * Public by definition. Thus it is read directly and not through the namespace; only the private
  * exponent lives in the borrow. The transport reads @c loaded to decide whether an RSA host-key
  * algorithm can be offered at all.
  */
@@ -171,9 +171,9 @@ extern SshRsaPubKey ssh_host_pubkey;
 /**
  * @brief The PROTOCORE_SSH_RSA_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

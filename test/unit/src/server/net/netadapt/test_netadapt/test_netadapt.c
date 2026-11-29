@@ -3,11 +3,11 @@
 //
 // Host tests for the network adaptation decisions (server/net/netadapt/netadapt.h).
 //
-// No standard governs either decision, so every expectation here is PROPERTIES: arithmetic derived
+// No standard governs either decision. Thus every expectation here is PROPERTIES: arithmetic derived
 // from the two formulas the header itself publishes, plus the invariants that hold whatever the
 // implementation. test_window_stays_inside_the_stated_bounds is the load-bearing case: a window
-// outside [min_win, max_win] is handed straight to an lwIP netif, so the clamp is the property the
-// caller relies on and it is swept across the whole reserve boundary rather than sampled.
+// outside [min_win, max_win] is handed straight to an lwIP netif. Thus the clamp is the property the
+// caller relies on and it is swept across the whole reserve boundary and not sampled.
 
 #include "server/net/netadapt/netadapt.h"
 
@@ -22,7 +22,7 @@ void tearDown(void)
 {
 }
 
-// Header: "min_win if the heap at/below the reserve". The boundary is inclusive, so a heap of
+// Header: "min_win if the heap at/below the reserve". The boundary is inclusive. Thus a heap of
 // exactly the reserve is still the floor and reserve+1 is the first heap with spare.
 void test_window_floor_at_and_below_the_reserve(void)
 {
@@ -44,7 +44,7 @@ void test_window_floor_at_and_below_the_reserve(void)
     NetadaptV.window_args.max_win = 16384u;
     Netadapt.window(netadapt_work);
     TEST_ASSERT_EQUAL_UINT32(1024u, NetadaptV.u32);
-    // one octet of spare: (8001-8000)/4 = 0, below the floor, so still the floor
+    // one octet of spare: (8001-8000)/4 = 0, below the floor. Thus still the floor
     NetadaptV.window_args.free_heap = 8001u;
     NetadaptV.window_args.reserve = 8000u;
     NetadaptV.window_args.min_win = 1024u;
@@ -70,7 +70,7 @@ void test_window_is_a_quarter_of_the_spare_heap(void)
     NetadaptV.window_args.max_win = 16384u;
     Netadapt.window(netadapt_work);
     TEST_ASSERT_EQUAL_UINT32(1024u, NetadaptV.u32);
-    // (12092 - 8000) / 4 = 4092 / 4 = 1023, one below the floor, so the floor wins
+    // (12092 - 8000) / 4 = 4092 / 4 = 1023, one below the floor. Thus the floor wins
     NetadaptV.window_args.free_heap = 12092u;
     NetadaptV.window_args.reserve = 8000u;
     NetadaptV.window_args.min_win = 1024u;
@@ -236,7 +236,7 @@ void test_dhcp_fallback_attempt_budget(void)
     TEST_ASSERT_FALSE(NetadaptV.ok);
 }
 
-// Neither counter runs backwards on a device, so once the fallback is due it stays due: no
+// Neither counter runs backwards on a device. Thus once the fallback is due it stays due: no
 // oscillation between DHCP and the static address.
 void test_dhcp_fallback_latches_as_the_counters_advance(void)
 {

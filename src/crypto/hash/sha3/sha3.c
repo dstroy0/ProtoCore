@@ -15,7 +15,7 @@
 EMBED_BEGIN_DECLS
 
 // The one definition of KeccakCtx - private to this TU. It sits at SHA3_OFF_CTX in the caller's
-// borrow, so its size never leaves this file and no consumer can name it. `out_pos` is how many
+// borrow. Thus its size never leaves this file and no consumer can name it. `out_pos` is how many
 // octets of the current block are spent; `absorbed` says the sponge has been padded and can squeeze.
 typedef struct KeccakCtx
 {
@@ -25,17 +25,17 @@ typedef struct KeccakCtx
     uint8_t absorbed;
 } KeccakCtx;
 
-// The caller's borrow: one sponge. The borrow IS the sponge, so a streaming XOF and a one-shot are
+// The caller's borrow: one sponge. The borrow IS the sponge. Thus a streaming XOF and a one-shot are
 // two borrows and neither disturbs the other.
 #define SHA3_OFF_CTX 0u
 static_assert(SHA3_OFF_CTX + sizeof(struct KeccakCtx) <= PROTOCORE_SHA3_BORROW,
               "PROTOCORE_SHA3_BORROW is short of the sponge - raise it in protocore_config.h, "
               "which sums it into the secure arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(SHA3_OFF_CTX % _Alignof(KeccakCtx) == 0,
               "SHA3_OFF_CTX is not a multiple of alignof(KeccakCtx) - SHA3_SPONGE() would return a misaligned "
               "pointer; pad the region ahead of it");

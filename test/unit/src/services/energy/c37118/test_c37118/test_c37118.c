@@ -14,7 +14,6 @@
 // 0xAA and byte 1 = (type << 4) | version. The STAT bit assignments are Table 6 of C37.118.2-2011.
 
 #include "services/energy/c37118/c37118.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -30,7 +29,7 @@ void test_crc_ccitt_published_check_value(void)
 {
     static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     TEST_ASSERT_EQUAL_HEX16(0x29B1u, protocore_c37118_crc(CHECK, sizeof(CHECK)));
-    // init 0xFFFF, so the empty message is the initial register, not 0.
+    // init 0xFFFF. Thus the empty message is the initial register, not 0.
     TEST_ASSERT_EQUAL_HEX16(0xFFFFu, protocore_c37118_crc(CHECK, 0));
 }
 
@@ -243,7 +242,7 @@ void test_stat_all_ones(void)
     TEST_ASSERT_EQUAL_UINT8(0x0Fu, s.trigger_reason); // bits 3-0
 }
 
-// One bit at a time: each flag moves alone, so no two share a mask.
+// One bit at a time: each flag moves alone. Thus no two share a mask.
 void test_stat_flags_are_independent(void)
 {
     C37118Stat s;

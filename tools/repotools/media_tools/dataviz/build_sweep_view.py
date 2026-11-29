@@ -1,6 +1,6 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Sweeps the analysis and draws every setting at once, so an artifact of the analysis is visible.
+"""Sweeps the analysis and draws every setting at once. Thus an artifact of the analysis is visible.
 
 A spectrogram is a picture of a signal and a picture of the window that made it, and nothing in the
 picture says which is which. This runs the same signal through a whole range of settings, puts each
@@ -21,7 +21,7 @@ that moves, or appears at one setting and not the next, is the analysis talking 
   --top HZ       highest frequency drawn. Default 8000.
   --average M    frames averaged per setting. Default 16, which steadies the noise floor.
   --exact BITS   run the sweep in extended precision as well, at frame sizes small enough to
-                 afford it, so the arithmetic's own floor is below anything being looked for.
+                 afford it. Thus the arithmetic's own floor is below anything being looked for.
   --synth        use a generated signal: two tones beating at 3 Hz, a sweep from 1 kHz to 3 kHz, a
                  quiet 7 kHz tone and white noise.
   --out FILE     where to write.

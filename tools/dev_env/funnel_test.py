@@ -79,7 +79,7 @@ check("chain: and its caller's caller", "static int outer(uint8_t *restrict work
 check("chain: both call sites pass it", "inner(work, k)" in chain and "middle(work, k)" in chain)
 
 # An initialized context is state, and its default would be lost in a zeroed borrow: seen, and
-# refused, rather than reported as a module that holds nothing.
+# refused, and not reported as a module that holds nothing.
 INIT = (
     "typedef struct\n{\n    const char *prefix;\n} GwCtx;\n"
     'static GwCtx s_gw = {.prefix = "pc"};\n\n'
@@ -94,7 +94,7 @@ check("and the file is left alone", iout == INIT)
 
 # A vendor callback whose signature changed between SDK versions is two heads in `#if` / `#else`
 # arms over ONE body. espnow's on_recv is that shape: the borrow was declared twice, both times
-# inside the first arm, so the SDK-5 build had a redefinition and the older build had none.
+# inside the first arm. Thus the SDK-5 build had a redefinition and the older build had none.
 ARMS = """\
 typedef struct
 {

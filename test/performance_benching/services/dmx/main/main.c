@@ -9,10 +9,15 @@
 // driver where the bus transaction itself is stubbed) - the break + RS-485 direction toggling are
 // the application's job and are out of scope here.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/dmx -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "server/peripherals/dmx/dmx.h"
 
@@ -34,7 +39,7 @@ void dbench_run(void)
 
     // Build a GET DEVICE_INFO RDM packet (no parameter data) - see test_rdm_get_roundtrip().
     RdmPacket get_p;
-    memset(&get_p, 0, sizeof(get_p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&get_p), .val = (uint8_t)(0), .bytes = (sizeof(get_p)));
     DmxV.rdm_uid_args.manufacturer = 0x4444;
     DmxV.rdm_uid_args.device = 0x00000001;
     Dmx.rdm_uid(dmx_work);
@@ -54,7 +59,7 @@ void dbench_run(void)
     // Build a SET DMX_START_ADDRESS RDM packet with 2 octets of parameter data - see
     // test_rdm_set_with_data().
     RdmPacket set_p;
-    memset(&set_p, 0, sizeof(set_p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&set_p), .val = (uint8_t)(0), .bytes = (sizeof(set_p)));
     DmxV.rdm_uid_args.manufacturer = 0x4444;
     DmxV.rdm_uid_args.device = 0x00000001;
     Dmx.rdm_uid(dmx_work);

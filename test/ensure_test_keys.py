@@ -3,13 +3,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # PlatformIO pre-build hook for the envs that provision an SSH host key: put
-# test/fixtures/ssh_test_host_key/ssh_test_keys.h in place before anything compiles, so a bare
+# test/fixtures/ssh_test_host_key/ssh_test_keys.h in place before anything compiles. Thus a bare
 # `pio test -e native_ssh` builds from a clean checkout.
 #
-# --if-absent, so a full run's one fresh key (the runner generates it up front) is the key every
+# --if-absent. Thus a full run's one fresh key (the runner generates it up front) is the key every
 # env in that run compiles against.
 #
-# PlatformIO exec()s a hook as a file named in extra_scripts, so this stays a file. The work itself
+# PlatformIO exec()s a hook as a file named in extra_scripts. Thus this stays a file. The work itself
 # is test/harness.py `keys ensure`.
 
 import os

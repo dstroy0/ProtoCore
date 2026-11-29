@@ -18,7 +18,7 @@ is what a naive fixed/branching implementation is trading away.
 ## Techniques implemented
 
   - **Activity-envelope segmentation** - a moving-energy envelope thresholded (via Otsu's
-    method, so no hand-tuned magic number) into alternating burst/gap runs. Otsu, "A
+    method. Thus no hand-tuned magic number) into alternating burst/gap runs. Otsu, "A
     Threshold Selection Method from Gray-Level Histograms" (IEEE SMC, 1979) - a 1-D
     image-processing technique applied here to a power/EM envelope instead of pixel
     intensities; the bimodal "on vs off" structure is the same problem.

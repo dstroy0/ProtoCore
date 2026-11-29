@@ -9,12 +9,12 @@
 // value. Nothing here asserts a command octet, a field offset, or a checksum rule as a fact about
 // the wire: the previous file's TEST_ASSERT_EQUAL_HEX8(0x01u, CCLINK_CMD_REFRESH) and its two
 // companions compared cclink.h's own macros against copies of themselves and are gone. Every
-// command byte in this file is a literal argument chosen not to collide with any of the macros, so
+// command byte in this file is a literal argument chosen not to collide with any of the macros. Thus
 // changing a macro cannot change a result here.
 //
 // The properties asserted:
 //   - the checksum is added up in the comment that carries it, from the arithmetic cclink.h
-//     documents (low byte of the sum), so an XOR or two's-complement checksum fails these;
+//     documents (low byte of the sum). Thus an XOR or two's-complement checksum fails these;
 //   - build then parse recovers the station, the command and the payload octets unchanged;
 //   - flipping any single octet of a built frame makes parse refuse it;
 //   - the bit accessors agree with the index arithmetic they document (byte index/8, bit index%8)
@@ -28,11 +28,11 @@
 // CC-Link layout. It locks the API against silent drift. It cannot show the wire form is right, and
 // no test in this file can until the specification is obtained. One trade-press article
 // (control.com, "Understanding the Industrial Network Protocol CC-Link") describes classic CC-Link
-// data frames as HDLC, which has flags, bit stuffing and an FCS rather than a station/command/sum
-// layout; that is a secondary source with no field table, so nothing here asserts it either.
+// data frames as HDLC, which has flags, bit stuffing and an FCS and not a station/command/sum
+// layout; that is a secondary source with no field table. Thus nothing here asserts it either.
 
 #include "services/fieldbus/cclink/cclink.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -51,12 +51,15 @@ void tearDown(void)
 
 // cclink.h: the checksum is the low byte of the arithmetic sum of the framed bytes. Each expected
 // value is that sum, added up here:
+//
+// ```
 //   0x01 + 0x01 + 0xFE = 1 + 1 + 254 = 256 -> 256 - 256          = 0x00
 //   0xFF + 0x01        = 255 + 1     = 256 -> 256 - 256          = 0x00
 //   0xFF + 0xFF        = 255 + 255   = 510 -> 510 - 256 = 254    = 0xFE
 //   empty run          = 0                                       = 0x00
 //   0x05 + 0x5A + 0xA5 + 0x00 + 0x34 + 0x12 + 0x78 + 0x56
 //     = 5 + 90 + 165 + 0 + 52 + 18 + 120 + 86 = 536 -> 536 - 512 = 0x18
+// ```
 void test_checksum_is_the_low_byte_of_the_sum(void)
 {
     static const uint8_t WRAPS[3] = {0x01, 0x01, 0xFE};
@@ -97,7 +100,7 @@ void test_frame_is_the_arguments_in_order_plus_the_checksum(void)
     static const uint8_t BITS[2] = {0xA5, 0x00};
     static const uint8_t WORDS[4] = {0x34, 0x12, 0x78, 0x56};
     uint8_t buf[16];
-    memset(buf, 0xEE, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
 
     CclinkV.build_args.station = 5;
     CclinkV.build_args.command = CMD_A;
@@ -228,7 +231,7 @@ void test_any_single_octet_change_fails_verification(void)
     for (size_t i = 0; i < n; i++)
     {
         uint8_t bad[16];
-        memcpy(bad, buf, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
         bad[i] ^= 0x01;
         CclinkV.parse_args.frame = bad;
         CclinkV.parse_args.len = n;
@@ -238,7 +241,7 @@ void test_any_single_octet_change_fails_verification(void)
     }
 }
 
-// cclink.h places bit @p index at byte index/8, bit index%8. 0xA5 = 1010 0101, so reading index 0
+// cclink.h places bit @p index at byte index/8, bit index%8. 0xA5 = 1010 0101. Thus reading index 0
 // upward with that arithmetic gives 1,0,1,0,0,1,0,1; index 8 is bit 0 of byte 1 (0x01) and index 15
 // is bit 7 of byte 1 (0x80). Clearing index 8 leaves 0x80 and byte 0 untouched.
 void test_bit_addressing_matches_the_documented_index_arithmetic(void)
@@ -283,12 +286,12 @@ void test_bit_addressing_matches_the_documented_index_arithmetic(void)
     TEST_ASSERT_EQUAL_HEX8(0xA5u, bits[0]);
 }
 
-// set then get is the identity over the whole block, and clearing every bit reaches all-zero, so no
+// set then get is the identity over the whole block, and clearing every bit reaches all-zero. Thus no
 // index aliases another.
 void test_bit_accessors_round_trip_over_a_block(void)
 {
     uint8_t bits[4];
-    memset(bits, 0, sizeof(bits));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bits), .val = (uint8_t)(0), .bytes = (sizeof(bits)));
     for (size_t i = 0; i < 32; i++)
     {
         CclinkV.set_bit_args.bits = bits;
@@ -320,10 +323,14 @@ void test_bit_accessors_round_trip_over_a_block(void)
 }
 
 // cclink.h: word @p index is little-endian, i.e. words[2i] | (words[2i+1] << 8):
+//
+// ```
 //   word 0: 0x34 | (0x12 << 8) = 0x1234
 //   word 1: 0xFF | (0xFF << 8) = 0xFFFF
 //   word 2: 0x00 | (0x80 << 8) = 0x8000
-// The three differ under the opposite byte order (0x3412, 0xFFFF, 0x0080), so word 1 alone would
+// ```
+//
+// The three differ under the opposite byte order (0x3412, 0xFFFF, 0x0080). Thus word 1 alone would
 // not distinguish them and word 2 pins which octet carries the high bit.
 void test_word_accessor_is_little_endian(void)
 {
@@ -407,8 +414,8 @@ void test_accessors_refuse_out_of_range(void)
     TEST_ASSERT_EQUAL_HEX16(0u, CclinkV.u16);
 }
 
-// cclink.h bounds the station at 0..63 and returns 0 rather than writing past @p cap. The smallest
-// frame is 2 + 0 + 0 + 1 = 3 octets; the 4+4 payload frame is 2 + 4 + 4 + 1 = 11, so cap 10 refuses
+// cclink.h bounds the station at 0..63 and returns 0 and not writing past @p cap. The smallest
+// frame is 2 + 0 + 0 + 1 = 3 octets; the 4+4 payload frame is 2 + 4 + 4 + 1 = 11. Thus cap 10 refuses
 // and cap 11 fits exactly.
 void test_build_refusals(void)
 {

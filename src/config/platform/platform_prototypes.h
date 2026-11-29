@@ -16,12 +16,12 @@
 // Execution context identity
 // ---------------------------------------------------------------------------
 //
-// "Which execution context is running me" is a platform question, not a core one, so the core asks
+// "Which execution context is running me" is a platform question, not a core one. Thus the core asks
 // here instead of naming an RTOS. Used by the pools' debug owner tripwire to catch a borrow crossing
 // tasks; it is only ever compared for equality, never interpreted.
 //
-// Returns 0 where there is no such concept (host builds): a single context, so every comparison
-// trivially agrees and the tripwire is a no-op rather than a false alarm.
+// Returns 0 where there is no such concept (host builds): a single context. Thus every comparison
+// trivially agrees and the tripwire is a no-op and not a false alarm.
 uintptr_t protocore_platform_context_id(void);
 
 #endif // PROTOCORE_PLATFORM_PROTOTYPES_H

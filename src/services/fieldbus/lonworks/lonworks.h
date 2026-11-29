@@ -16,7 +16,7 @@
  * and the remaining six bits join the second octet to form the 14-bit selector that addresses the bound
  * network variable. The value is the SNVT-encoded data. It also provides the two most-common
  * SNVT scalar encodings from the LONMARK SNVT master list: **SNVT_temp** (index 39, tenths of a degree
- * Celsius above -274) and **SNVT_switch** (index 95, a level 0..100 % in 0.5 % steps + a state), so an
+ * Celsius above -274) and **SNVT_switch** (index 95, a level 0..100 % in 0.5 % steps + a state). Thus an
  * app reads/writes those without a full SNVT table. Pure, zero heap, no stdlib, host-testable; the
  * LON/IP UDP transport is the shipped UDP layer.
  */
@@ -30,11 +30,10 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
-// LonTalk NV header fields: wire values, so integer constants in a struct.
+// LonTalk NV header fields: wire values. Thus integer constants in a struct.
 #define LON_NV_HDR_LEN 2           ///< the NV APDU header is two octets.
 #define LON_NV_TYPE_MASK 0xC0      ///< octet 0 bits 7..6: the message bit and the direction bit.
 #define LON_NV_SEL_HI_MASK 0x3F    ///< octet 0 bits 5..0: selector bits 13..8.
@@ -113,7 +112,7 @@ typedef struct
  *   Lonworks.build_nv_args.out = ...;
  *   Lonworks.build_nv_args.cap = ...;
  *   Lonworks.build_nv(work);
- *   // Lonworks.n is what the call reports
+ *   // Result: Lonworks.n
  * @endcode
  *
  * @var LonworksVars::build_nv_args
@@ -147,9 +146,8 @@ typedef struct
  * @var LonworksNs::snvt_switch_decode
  *                                      decode a SNVT_switch 2-byte value (percent out via percent, state ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -178,8 +176,8 @@ typedef struct
     void (*const snvt_switch_decode)(const uint8_t *work);
 } LonworksNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in LonworksV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in LonworksV, or a region of the borrow at a fixed offset.
 void protocore_lonworks_build_nv(const uint8_t *work);
 void protocore_lonworks_parse_nv(const uint8_t *work);
 void protocore_lonworks_snvt_temp_encode(const uint8_t *work);
@@ -187,10 +185,10 @@ void protocore_lonworks_snvt_temp_decode(const uint8_t *work);
 void protocore_lonworks_snvt_switch_encode(const uint8_t *work);
 void protocore_lonworks_snvt_switch_decode(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Lonworks.build_nv(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Lonworks.build_nv(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const LonworksNs Lonworks __attribute__((unused)) = {
     .build_nv = protocore_lonworks_build_nv,
     .parse_nv = protocore_lonworks_parse_nv,

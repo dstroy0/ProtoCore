@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # The directories below. A new suite is a new directory and a line here - nothing central holds a
-# list of suites, so there is nothing else to keep in step.
+# list of suites. Thus there is nothing else to keep in step.
 
 add_subdirectory(h3_conn)
 add_subdirectory(h3_server)
@@ -17,5 +17,3 @@ add_subdirectory(test_quic_packet)
 add_subdirectory(test_quic_tls)
 add_subdirectory(test_quic_tp)
 add_subdirectory(test_quic_varint)
-add_subdirectory(test_tls13_msg)
-add_subdirectory(test_tls13_rpk)

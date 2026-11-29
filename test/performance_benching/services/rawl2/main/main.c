@@ -5,8 +5,11 @@
 // and 802.1Q VLAN frame builders, the frame parser, and the IEEE 802.3 FCS (CRC-32). All pure
 // (no NIC / no DMA) - this is the per-frame CPU cost of framing a captured or forwarded L2 frame.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/rawl2 -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "services/fieldbus/rawl2/rawl2.h"
 

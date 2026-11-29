@@ -14,6 +14,7 @@
 #define PROTOCORE_ENABLE_SSE 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -60,7 +61,7 @@ void loop()
     {
         last = millis();
         char buf[24];
-        snprintf(buf, sizeof(buf), "%lu", n++);
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
         protocore_sse_broadcast("/events", buf, "tick", NULL);
     }
 }

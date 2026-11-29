@@ -19,17 +19,16 @@ EMBED_BEGIN_DECLS
  * little-endian; text is UTF-16LE. Pure, zero heap. This builds the raw NTLMSSP tokens; the
  * SPNEGO/GSS wrapping + the SESSION_SETUP framing are the next increment.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_NTLMSSP_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief NTLMSSP NegotiateFlags (MS-NLMP §2.2.2.5), the subset a basic NTLMv2 client uses. */
 #define NTLMSSP_NEGOTIATE_UNICODE 0x00000001
@@ -66,7 +65,7 @@ typedef struct
     uint16_t target_info_len;
 } NtlmChallenge;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*build_negotiate)(const uint8_t *, uint8_t *, size_t, uint32_t);
@@ -78,7 +77,7 @@ PROTOCORE_NS_LAYOUT(NtlmsspNs, build_negotiate, parse_challenge, build_authentic
 
 /**
  * @brief Build a NEGOTIATE_MESSAGE (type 1) with flags and empty .
- * @param work PROTOCORE_NTLMSSP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_NTLMSSP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param flags Flags
@@ -88,7 +87,7 @@ size_t protocore_ntlmssp_build_negotiate(const uint8_t *work, uint8_t *buf, size
 /**
  * @brief Parse a CHALLENGE_MESSAGE (type 2): extract the flags, the 8-byte server challenge, and
  *        the target-info AV_PAIRs (bounds-checked into @p msg).
- * @param work PROTOCORE_NTLMSSP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_NTLMSSP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg Msg
  * @param len Len
  * @param out Out
@@ -97,7 +96,7 @@ size_t protocore_ntlmssp_build_negotiate(const uint8_t *work, uint8_t *buf, size
 embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t *msg, size_t len, NtlmChallenge *out);
 /**
  * @brief Build an AUTHENTICATE_MESSAGE (type 3) carrying the LM + NT responses and the identity.
- * @param work PROTOCORE_NTLMSSP_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_NTLMSSP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param lm_resp / lm_len the LM(v2) response (may be null/0)

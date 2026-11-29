@@ -30,7 +30,7 @@
 EMBED_BEGIN_DECLS
 
 /** @brief TASE.2 quality flags (DataFlags, the common bits). */
-// TASE.2 quality/state wire values + the 2-bit quality mask, so integer constants in a struct.
+// TASE.2 quality/state wire values + the 2-bit quality mask. Thus integer constants in a struct.
 #define ICCP_QUAL_VALID 0x00    ///< value is valid.
 #define ICCP_QUAL_HELD 0x01     ///< value is held (frozen).
 #define ICCP_QUAL_SUSPECT 0x02  ///< value is suspect.

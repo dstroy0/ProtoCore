@@ -9,7 +9,7 @@ src/protocore_config.h (a new gate), test/test_matrix.json (a new env) and the g
 platformio.ini - and a name-only diff can only treat those as "runs everything". But
 a feature's change to each is *additive*: a new default-off `#define PROTOCORE_ENABLE_X 0`
 gate, a new `native_x` env object, a new `[env:native_x]` section. None of that alters
-how any EXISTING env/example compiles, so it must not force a whole-matrix rebuild.
+how any EXISTING env/example compiles. Thus it must not force a whole-matrix rebuild.
 
 These helpers diff the OLD vs NEW content of those files and decide whether the change
 is additive (-> select only the new env(s) / ignore) or genuinely shared (-> FULL).

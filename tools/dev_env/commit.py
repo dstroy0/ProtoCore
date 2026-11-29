@@ -8,7 +8,7 @@ flag. Filtering on a leading `--` anywhere in the argument list drops such a par
 saying so, which this tool did to the commit that introduced it.
 
 Each argument after the subject is one paragraph. They are wrapped and joined with blank lines, and
-the whole message goes to `git commit -F -` down a PIPE, so no temporary file is created and no
+the whole message goes to `git commit -F -` down a PIPE. Thus no temporary file is created and no
 heredoc is needed - which matters because a heredoc is exactly what a `-m` with embedded newlines
 turns into, and this environment bans them.
 
@@ -23,7 +23,7 @@ anything this file could be told to write. There is no way to name a different a
 which is the point: a commit's attribution is the person running it.
 
 A line that is indented, or that starts a list or a table, is left exactly as written. Only prose
-is re-wrapped, so a command example keeps its shape and a wrapped `git commit ...` does not become
+is re-wrapped. Thus a command example keeps its shape and a wrapped `git commit ...` does not become
 two broken halves.
 """
 
@@ -114,7 +114,7 @@ def main():
         print(text)
         return 0
 
-    # The message goes down the pipe, so it never touches the filesystem and never has to survive
+    # The message goes down the pipe. Thus it never touches the filesystem and never has to survive
     # a shell's quoting on the way.
     r = subprocess.run(cmd, input=text, text=True, encoding="utf-8")
     if r.returncode != 0:

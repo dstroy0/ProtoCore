@@ -6,14 +6,14 @@
  * @brief Advertise the device over mDNS / DNS-SD (PROTOCORE_ENABLE_MDNS).
  *
  * protocore_mdns_begin(hostname, port) makes the device reachable at
- * `<hostname>.local` and advertises an `_http._tcp` service, so clients on the
+ * `<hostname>.local` and advertises an `_http._tcp` service. Thus clients on the
  * LAN can find it without knowing its IP.
  *
  * NOTE: this service is compiled into the library only when PROTOCORE_ENABLE_MDNS
  * is set for the whole build (a .ino #define does not reach the separately
  * compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_MDNS=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  *
  * Flash, then browse to http://pc-demo.local/.
  */

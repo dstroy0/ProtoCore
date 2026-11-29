@@ -10,7 +10,7 @@
 // Electrical Manufacturers Association (NEMA). An OID that does not start with those arcs is not
 // addressing an NTCIP device at all, whatever the rest of it says.
 //
-// The NTCIP 1202 and 1203 object trees are paid NEMA standards and were not obtainable here, so the
+// The NTCIP 1202 and 1203 object trees are paid NEMA standards and were not obtainable here. Thus the
 // column arcs below the device-class node are asserted structurally only (distinct, self-consistent
 // lengths, correctly extended by the builder), never against an invented published number.
 
@@ -47,7 +47,7 @@ void test_roots_sit_under_the_nema_enterprise_arc(void)
 }
 
 // The arc after 1206.4.2 selects the device class: NTCIP 1202 signal controllers hang off .1, NTCIP
-// 1203 dynamic message signs off .3, so a controller object can never be read as a sign object.
+// 1203 dynamic message signs off .3. Thus a controller object can never be read as a sign object.
 void test_device_class_arc_separates_1202_from_1203(void)
 {
     const size_t k = sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]); // index of the device-class arc
@@ -89,7 +89,7 @@ void test_every_root_is_distinct(void)
     }
 }
 
-// The builder copies the root and appends one instance arc, so the result is root_len + 1 arcs.
+// The builder copies the root and appends one instance arc. Thus the result is root_len + 1 arcs.
 void test_oid_builder_appends_the_instance(void)
 {
     uint32_t out[24];
@@ -137,7 +137,7 @@ void test_oid_builder_refuses_a_short_buffer(void)
         need, protocore_ntcip_oid(NTCIP_1203_DMS_MESSAGE_MULTI, NTCIP_1203_DMS_MESSAGE_MULTI_LEN, 1, out, need));
 }
 
-// Null pointers and an empty root are refused rather than dereferenced.
+// Null pointers and an empty root are refused and not dereferenced.
 void test_oid_builder_null_guards(void)
 {
     uint32_t out[24];
@@ -155,7 +155,7 @@ void test_lengths_are_self_consistent(void)
     TEST_ASSERT_EQUAL_UINT(12u, NTCIP_1203_DMS_MAX_LENGTH_LEN);
     TEST_ASSERT_EQUAL_UINT(14u, NTCIP_1203_DMS_MESSAGE_MULTI_LEN);
 
-    // a table column carries entry + column arcs below the table node, so it is longer than a scalar
+    // a table column carries entry + column arcs below the table node. Thus it is longer than a scalar
     TEST_ASSERT_TRUE(NTCIP_1202_PHASE_MIN_GREEN_LEN > NTCIP_1202_MAX_PHASES_LEN);
     TEST_ASSERT_TRUE(NTCIP_1203_DMS_MESSAGE_MULTI_LEN > NTCIP_1203_DMS_MAX_LENGTH_LEN);
 }

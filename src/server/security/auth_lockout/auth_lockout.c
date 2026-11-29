@@ -5,7 +5,7 @@
  * @file auth_lockout.c
  * @brief Per-peer brute-force lockout state machine (PROTOCORE_ENABLE_AUTH_LOCKOUT).
  *
- * A bounded BSS table of buckets keyed by the source address (a protocore_ip, so IPv4 and IPv6 peers are
+ * A bounded BSS table of buckets keyed by the source address (a protocore_ip. Thus IPv4 and IPv6 peers are
  * each their own bucket - never a lossy hash that a colliding address could poison). Each bucket
  * holds the consecutive-failure count and, once the threshold is crossed, the start and duration
  * of the current lockout (exponential backoff, capped). Compiled only when PROTOCORE_ENABLE_AUTH_LOCKOUT
@@ -31,7 +31,7 @@ typedef struct
     uint16_t fails;         ///< consecutive failures from this address.
 } LockoutBucket;
 
-// The one definition, private to this TU. It sits at LOCKOUT_OFF_CTX in the caller's borrow, so its
+// The one definition, private to this TU. It sits at LOCKOUT_OFF_CTX in the caller's borrow. Thus its
 // size never leaves this file and no consumer can name it.
 typedef struct
 {
@@ -44,10 +44,10 @@ static_assert(LOCKOUT_OFF_CTX + sizeof(LockoutCtx) <= PROTOCORE_AUTH_LOCKOUT_BOR
               "PROTOCORE_AUTH_LOCKOUT_BORROW is short of the bucket table - raise it in protocore_config.h, "
               "which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(LOCKOUT_OFF_CTX % _Alignof(LockoutCtx) == 0,
               "LOCKOUT_OFF_CTX is not a multiple of alignof(LockoutCtx) - LOCKOUT_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -75,7 +75,7 @@ static embed_bool ip_none(const protocore_ip *ip)
     return IpV.ok;
 }
 
-// Returns a mutable bucket (callers mutate it), so it takes the owner by non-const reference.
+// Returns a mutable bucket (callers mutate it). Thus it takes the owner by non-const reference.
 LockoutBucket *find_bucket(LockoutCtx *c, const protocore_ip *ip)
 {
     for (int i = 0; i < PROTOCORE_AUTH_LOCKOUT_SLOTS; i++)
@@ -103,11 +103,16 @@ typedef struct
 } LockoutOwnCtx;
 static LockoutOwnCtx s_own;
 
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(auth_lockout_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_AUTH_LOCKOUT_BORROW));
+LocusCarcerum(auth_lockout_span_site, MMGR_MAXIMUM_SECURITY(auth_lockout_span_cells));
+
 uint8_t *protocore_auth_lockout_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_AUTH_LOCKOUT_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&auth_lockout_span_site.auth_lockout_span_cells,
+                                                              PROTOCORE_AUTH_LOCKOUT_BORROW);
     }
     return s_own.span;
 }

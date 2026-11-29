@@ -108,7 +108,7 @@ typedef struct
  * A caller sets the members a call takes, invokes it through ::Wamp, and reads the outcome off the
  * same handle.
  *
- * No slot member: the codec owns no rows, so a build names its buffer and a read names its message.
+ * No slot member: the codec owns no rows. Thus a build names its buffer and a read names its message.
  *
  * @var WampVars::out
  *                          the buffer a build writes into
@@ -195,8 +195,8 @@ typedef struct
     void (*const get_uri)(const uint8_t *work);
 } WampNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in WampV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in WampV, or a region of the borrow at a fixed offset.
 void protocore_wamp_build_hello(const uint8_t *work);
 void protocore_wamp_build_goodbye(const uint8_t *work);
 void protocore_wamp_build_subscribe(const uint8_t *work);
@@ -211,10 +211,10 @@ void protocore_wamp_get_type(const uint8_t *work);
 void protocore_wamp_get_id(const uint8_t *work);
 void protocore_wamp_get_uri(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Wamp.build_hello(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Wamp.build_hello(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const WampNs Wamp __attribute__((unused)) = {
     .build_hello = protocore_wamp_build_hello,
     .build_goodbye = protocore_wamp_build_goodbye,

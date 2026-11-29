@@ -3,12 +3,13 @@
 """HTTP/2 interop: negotiate ALPN h2 with the device's HTTPS listener and drive real HTTP/2 traffic
 through an independent, spec-compliant stack (httpx, backed by the `h2` library).
 
-Role: the *device is the server*. It terminates TLS on :443 (static-pool mbedTLS, ALPN offers `h2`)
-and serves its routes over HTTP/2. This peer proves the binary framing works end to end against a
-mature client - the connection negotiates HTTP/2, requests return 200 over HEADERS/DATA frames with
-HPACK-compressed headers, and several streams multiplex over the one connection. The device cert is
-self-signed, so verification is disabled; the check is the h2 framing + request/response cycle, not
-the PKI chain. HTTP/2 on the device is PSRAM-gated (PROTOCORE_ENABLE_HTTP2 + PROTOCORE_H2_POOL_IN_PSRAM).
+Role: the *device is the server*. It terminates TLS on :443 (static-pool mbedTLS, and ALPN offers `h2`), and it serves
+its routes over HTTP/2. This peer proves that the binary framing works end to end against a mature client. The
+connection selects HTTP/2, and each request returns 200 over HEADERS/DATA frames with HPACK headers. Several streams
+share the one connection. The device signs its own cert.
+
+Thus the peer does not verify it. The check is the h2 framing and the request/response cycle, and it is not the PKI
+chain. HTTP/2 on the device needs PSRAM (PROTOCORE_ENABLE_HTTP2 + PROTOCORE_H2_POOL_IN_PSRAM).
 """
 
 from __future__ import annotations

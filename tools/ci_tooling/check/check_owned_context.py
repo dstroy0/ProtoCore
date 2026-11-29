@@ -3,22 +3,25 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Owner-context guard: fail if a library .c carries a loose file-scope mutable.
 
-The library's security model (least privilege / object-capability) is that every
-subsystem's mutable state lives in ONE owned, feature-gated context struct with internal
-linkage (`static <name>_ctx s_x;` or the same inside an anonymous namespace), threaded
-explicitly through the call graph. The only ambient symbols allowed at file scope are:
+The security model of the library is least privilege / object-capability. The mutable state of
+every subsystem is in ONE owned, feature-gated context struct with internal linkage:
+`static <name>_ctx s_x;`, or the same inside an anonymous namespace. The call graph passes it
+explicitly. The only ambient symbols that the guard permits at file scope are:
 
+```
   * the single rooted owner instance(s)  -> a variable whose TYPE ends in `_ctx`
   * immutable data                       -> `const` / `constexpr`
   * functions, structs/enums, typedefs, using, templates, externs
   * the documented cross-TU shared substrate (the protocol-homogeneous pools), allow-listed
+```
 
-Anything else at file scope (a loose `static int s_foo;`, a scattered `Foo g_bar[N];`) is an
-outlier and fails this check. Uniformity is the point: it is how the outliers get caught.
+All other text at file scope is an outlier, and fails this check. Examples are a loose
+`static int s_foo;`, or a scattered `Foo g_bar[N];`. The purpose is uniformity, because it shows
+the outliers.
 
-Heuristic, not a full C++ parser: file-scope definitions in this codebase sit at column 0
-(whether `static` or inside an anonymous `namespace {`); struct members and function bodies
-are indented, so a column-0 anchor separates them cleanly.
+A heuristic, and not a full C++ parser. In this codebase, file-scope definitions are at column 0,
+for `static` and inside an anonymous `namespace {`. Struct members and function bodies have an
+indent. Thus a column-0 anchor separates them cleanly.
 """
 
 import os
@@ -29,19 +32,20 @@ from pathlib import Path
 from tools import findroot
 from tools.ci_tooling.lib import baseline as bl
 
-# `.parent.parent.parent` counted to tools/, so SRC was tools/src - nonexistent, and the guard
-# scanned nothing and passed vacuously. findroot walks to the real root regardless of depth.
+# findroot walks to the real root at each depth. A count of `.parent` levels from this file stops
+# at tools/, and then SRC names no directory, and the guard scans nothing.
 ROOT = Path(findroot.root())
 SRC = ROOT / "src"
 
-# The linkage half of the rule is ratcheted, not absolute: it was never enforced, so the tree
-# carries contexts that are named right and linked wrong. Recorded so the count can only fall -
-# same contract as the ban 19 / 20 sweeps. The struct half stays absolute and fails on sight.
+# The linkage half of the rule has a ratchet, and is not absolute. The tree carries contexts with
+# the right name and the wrong linkage. The baseline records them, and thus the count can only
+# decrease. That is the same contract as the ban 19 / 20 sweeps. The struct half stays absolute,
+# and fails on sight.
 BASELINE = bl.path_for(__file__, "owned_context_baseline")
 
 # Cross-TU shared substrate: intentionally external-linkage, indexed by every ProtoHandler
 # through the L5 seam (see docs/ARCHITECTURE.md). These are the documented "one seam", not
-# scattered outliers, so they are exempt. Keyed by the exact variable name.
+# scattered outliers. Thus they are exempt. Keyed by the exact variable name.
 SHARED_SUBSTRATE = {
     "conn_pool",  # transport/tcp/protocol/protocol.c - the TCP connection pool (extern in tcp/common.h)
     "protocore_conn_slots",  # transport/tcp/protocol/protocol.c - the slot ring (extern in tcp/common.h)
@@ -57,7 +61,7 @@ SHARED_SUBSTRATE = {
     "protocore_sse_pool",  # presentation/http/sse/sse.c - the SSE connection pool (extern in sse.h)
     "listener_pool",  # transport/tcp/server/server.c - the listener pool (extern in tcp/common.h)
     "http_req_count",  # presentation/presentation.c - per-slot request counter (extern in presentation.h)
-    # SSH per-connection substrate: one row per SSH slot, indexed cross-TU by the SSH layers.
+    # SSH per-connection substrate: one row per SSH connection, indexed cross-TU by the SSH layers.
     "ssh_chan",  # ssh/connection/connection.c - the SSH channel table
     "ssh_keys",  # ssh/transport/transport.c - per-conn key material
     "ssh_dh",  # ssh/transport/transport.c - per-conn DH state
@@ -66,10 +70,10 @@ SHARED_SUBSTRATE = {
     "ssh_host_pubkey",  # ssh/transport/ssh_rsa.c - the loaded RSA host public key
     "crypto_work",  # a SshPacketState member (ssh/transport/transport.h); no file-scope definition in src/
     "protocore_ap_ip",  # transport/tcp/protocol/protocol.c - the softAP IP (extern in tcp/common.h)
-    # ssh/transport/transport.c - KEX timing counters, and the only one here that does not exist in a
-    # production build: the whole definition sits under `#ifdef PROTOCORE_SSH_KEX_BENCH`. It is
-    # extern because reading it is the point - the pentest rig's firmware prints it from another TU -
-    # and a bench run has one active connection, so a plain instance suffices.
+    # ssh/transport/transport.c - KEX timing counters. It is the only one here that a production
+    # build does not have, because the whole definition is under `#ifdef PROTOCORE_SSH_KEX_BENCH`.
+    # It is extern, because its purpose is the read: the firmware of the pentest rig prints it from
+    # another TU. A bench run has one active connection. Thus a plain instance is enough.
     "protocore_ssh_kex_bench",
 }
 
@@ -142,75 +146,75 @@ def _last_type_token(type_str: str) -> str:
 
 
 def is_ctx_type(type_str: str) -> bool:
-    """True if the declared type is an owned-context type, including a pointer to one: a context
-    whose storage is an mmgr borrow is the module's one owner held as `static <Name>Ctx *`, so the
-    pointer tokens are stripped before the last type token is read.
+    """True if the declared type is an owned-context type, or a pointer to one.
 
-    `Storage` and `Internal` are the pimpl spelling of the same thing. A converted module keeps its
-    state in `static struct <Name>Storage s_store;` and reaches it through
-    `static struct <Name>Internal s_x = {.store = &s_store, .ns = &X};` - one owner per module,
-    internal linkage, exactly what a `*Ctx` was. The suffix changed; the rule did not."""
+    A context whose storage is an mmgr borrow is the single owner of the module, as
+    `static <Name>Ctx *`. Thus the code strips the pointer tokens before it reads the last type
+    token.
+
+    `Storage` and `Internal` are the pimpl form of the same thing. A converted module keeps its
+    state in `static struct <Name>Storage s_store;`, and gets to it through
+    `static struct <Name>Internal s_x = {.store = &s_store, .ns = &X};`. That is one owner per
+    module, with internal linkage, the same as a `*Ctx`. The suffix is different, and the rule is
+    the same."""
     return _last_type_token(type_str).endswith(("_ctx", "Ctx", "Storage", "Internal"))
 
 
 def is_ns_type(type_str: str) -> bool:
     """True if the declared type is a module's namespace table (`<Name>Ns`).
 
-    This is the ONE definition a pimpl module exports, and it carries external linkage because that
-    is what it is for: a caller sets its argument members, invokes a member through it, and reads
-    the outcome off it. Requiring internal linkage here would forbid the calling convention. What
-    the guard still enforces is that the state behind it - Storage and Internal - stays static."""
+    This is the ONLY definition that a pimpl module exports. It carries external linkage, because
+    that is its purpose. A caller sets its argument members, calls a member through it, and reads
+    the outcome from it. A rule of internal linkage here forbids that call convention. The guard
+    still makes the state behind it, Storage and Internal, stay static."""
     return _last_type_token(type_str).endswith("Ns")
 
 
 def is_vars_type(type_str: str) -> bool:
     """True if the declared type is a module's operands object (`<Name>Vars`).
 
-    The sibling of `<Name>Ns`, and external for the same reason. The handle reshape split what the
-    table used to carry in two: the ENTRIES stayed in `<Name>Ns` and became a `static const` the
-    header initialises, while the OPERANDS moved to `<Name>Vars <Name>V;` - the one object the .c
-    still defines and the header still externs. The calling convention is what makes it external:
+    The sibling of `<Name>Ns`, and external for the same reason. The ENTRIES are in `<Name>Ns`, a
+    `static const` that the header initializes. The OPERANDS are in `<Name>Vars <Name>V;`, the one
+    object that the .c defines and the header externs. The call convention makes it external:
 
+    ```
         Sha256V.args.data = p;          // the caller writes the operands
         Sha256.hash(work);              // and invokes the entry
         n = Sha256V.n;                  // and reads the outcome off the same handle
+    ```
 
-    Requiring internal linkage here forbids that, the same way it would have forbidden the table.
-    The state BEHIND it - Storage, Internal, the OwnCtx holding the module's span - is what the
-    guard still holds to static, and does.
+    A rule of internal linkage here forbids that, as it forbids it for the table. The guard keeps
+    the state BEHIND it static: Storage, Internal, and the OwnCtx that holds the span of the module.
 
-    Without this the guard reports 293 modules including sha256, which is the shape every one of
-    them is converted TOWARD: a check that fails the reference implementation measures the
-    wrong thing, and its number is unactionable rather than merely large."""
+    With no such test, the guard fails sha256, the reference shape of every converted module. A
+    check that fails the reference implementation measures the wrong thing, and its count gives
+    no action."""
     return _last_type_token(type_str).endswith("Vars")
 
 
 def classify(name: str, type_str: str, in_anon_ns: bool) -> bool:
-    """True if this file-scope definition is allowed (owner / const / substrate / seam)."""
+    """True if the guard permits this file-scope definition (owner / const / substrate / seam)."""
     if name in SHARED_SUBSTRATE:
         return True
     if name.startswith("_test"):  # external test-vector seam (accessed from test/)
         return True
     if "::" in type_str:  # an out-of-line CLASS static-member definition - the class owns it
         return True
-    # immutable / per-thread, not ambient. _Thread_local is the C11 spelling of thread_local. The
-    # tree uses it since the C conversion, and matching only the C++ one reads a per-task slot as a
-    # loose global.
+    # Immutable or per-thread, and not ambient. _Thread_local is the C11 form of thread_local, and
+    # the tree uses it. A match of only the C++ form reads per-task storage as a loose global.
     if re.search(r"\b(const|constexpr|thread_local|_Thread_local)\b", type_str):
         return True
     # The single rooted owner: its type ends in `_ctx` (protocore_coap_ctx, protocore_client_ctx, ...).
-    # `Ctx` is also accepted so a stray PascalCase holdout still passes rather than
-    # reading as a loose global; docs/SYMBOLS.md makes `protocore_snake_case` the law.
+    # The guard also accepts `Ctx`. Thus a stray PascalCase holdout passes, and does not read as a
+    # loose global. docs/SYMBOLS.md makes `protocore_snake_case` the law.
     #
-    # Naming the type `*Ctx` is NOT what makes state owned - INTERNAL LINKAGE is. A context with
-    # external linkage is reachable by `extern` from any TU, which is the condition the owner rule
-    # exists to prevent, and it reads as compliant because the type name looks right. `SendCtx
-    # s_send;` in protocore.cpp was exactly that: two unrelated per-slot arrays in one struct,
-    # defined in a TU that used neither, `extern`'d into a shared header and reached by two others.
+    # The name `*Ctx` does NOT make state owned. INTERNAL LINKAGE does. Each TU can get to a
+    # context with external linkage through `extern`, and the owner rule exists to prevent that.
+    # Such a context also reads as compliant, because its type name looks right.
     if is_ctx_type(type_str):
         return bool(re.search(r"\bstatic\b", type_str)) or in_anon_ns
-    # The exported namespace table, and the operands object beside it: external linkage is the
-    # point of both, because the calling convention writes one and reads the other.
+    # The exported namespace table, and the operands object beside it. Both need external linkage,
+    # because the call convention writes one and reads the other.
     if is_ns_type(type_str) or is_vars_type(type_str):
         return True
     return False
@@ -223,7 +227,7 @@ EXTERN_CTX_RE = re.compile(r"^\s*extern\s+(?P<type>[A-Za-z_]\w*)\s+(?P<name>[A-Z
 
 
 def scan_extern_ctx():
-    """Headers must not publish a context type by `extern` - that is shared state, not an owner."""
+    """Headers must not publish a context type through `extern`, because that makes it shared state."""
     out = []
     for hdr in sorted(SRC.rglob("*.h")):
         for i, line in enumerate(hdr.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
@@ -249,25 +253,25 @@ def main(argv) -> int:
                 name, type_str = d
                 if not classify(name, type_str, anon_depth >= 0):
                     rel = str(cpp.relative_to(ROOT)).replace(os.sep, "/")
-                    # A context named right but linked wrong is the ratcheted half. Anything that is
-                    # not a context at all was already failing before and stays absolute.
+                    # A context with the right name and the wrong linkage is in the ratcheted half.
+                    # Each definition that is not a context stays absolute.
                     (linkage if is_ctx_type(type_str) else loose).append((rel, i, name, line.strip()))
             depth += line.count("{") - line.count("}")
             if anon_depth >= 0 and depth <= anon_depth:
                 anon_depth = -1
 
     externs = [(str(p).replace(os.sep, "/"), i, n, t) for p, i, n, t in scan_extern_ctx()]
-    # Loose globals ride the ratchet too while the pimpl conversion runs. The ones left are state
-    # the conversion has not reached, in modules whose callers still read them by name; recording
-    # them keeps the gate doing the job it can still do - refusing a NEW ambient global - instead of
-    # failing on every run and being read past. Each conversion drops the count, and the baseline is
-    # prefix-closed under removal, so it never rises.
+    # Loose globals are also on the ratchet while the pimpl conversion runs. The ones that stay are
+    # state that the conversion did not get to yet, in modules whose callers still read them by
+    # name. The record keeps the gate on the job that it can still do: it refuses a NEW ambient
+    # global. A gate that fails on every run is a gate that readers ignore. Each conversion drops
+    # the count, and the baseline stays prefix-closed under removal. Thus it never increases.
     ratcheted = linkage + externs + loose
 
-    # Key by file + name + OCCURRENCE ORDINAL. Without the ordinal, config_store.cpp's two `s_cfg`
-    # definitions collapse to one key and a re-added third would pass unseen - the same trap
-    # check_src_banned records from ecdsa.cpp's three `t[8]`. Ordinals keep the recorded set
-    # prefix-closed under removal, so the count falls and never rises.
+    # Key by file + name + OCCURRENCE ORDINAL. With no ordinal, the two `s_cfg` definitions of
+    # config_store.cpp become one key. A third one that comes back then passes with no report.
+    # check_src_banned records the same trap from the three `t[8]` of ecdsa.cpp. Ordinals keep the
+    # recorded set prefix-closed under removal. Thus the count decreases, and never increases.
     seen = {}
     keys = {}
     for v in ratcheted:

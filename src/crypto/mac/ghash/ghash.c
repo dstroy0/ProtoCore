@@ -5,14 +5,14 @@
  * @file ghash.c
  * @brief GHASH implementation (NIST SP 800-38D sec 6.3), 4-bit table. See ghash.h.
  *
- * One set of entries and one arm: no die in the list carries a GF(2^128) multiply, so the table build
+ * One set of entries and one arm: no die in the list carries a GF(2^128) multiply. Thus the table build
  * and the folds below are the whole implementation.
  *
  * The 128-bit state is held as FOUR uint32 words (z[0] most significant), NOT two uint64: on a 32-bit
  * machine a uint64 >>4 / <<60 compiles to a libgcc call, where the 32-bit-word shifts are native
  * register ops.
  *
- * The context is this file's. The module's own borrow carries the table a bound subkey builds, so the
+ * The context is this file's. The module's own borrow carries the table a bound subkey builds. Thus the
  * entries reach it without a caller naming it. The accumulator a fold runs in is the caller's, named by
  * the args members.
  */
@@ -26,7 +26,7 @@
 
 EMBED_BEGIN_DECLS
 
-// The one definition, private to this TU. It sits at GHASH_OFF_CTX in the caller's borrow, so its size
+// The one definition, private to this TU. It sits at GHASH_OFF_CTX in the caller's borrow. Thus its size
 // never leaves this file and no consumer can name it. The table is what a key_init leaves behind and
 // what every fold reads. So it is all the context carries: M[i] = i*H as four big-endian uint32 words.
 typedef struct
@@ -41,10 +41,10 @@ static_assert(GHASH_OFF_END <= PROTOCORE_GHASH_BORROW,
               "PROTOCORE_GHASH_BORROW is short of the 4-bit table - raise it in protocore_config.h, "
               "which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(GHASH_OFF_CTX % _Alignof(GhashCtx) == 0,
               "GHASH_OFF_CTX is not a multiple of alignof(GhashCtx) - GHASH_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -83,7 +83,7 @@ static void gf_key_init(uint8_t *work)
         z3 = (z3 >> 1) | (z2 << 31);
         z2 = (z2 >> 1) | (z1 << 31);
         z1 = (z1 >> 1) | (z0 << 31);
-        z0 = (z0 >> 1) ^ (0xe1000000u & (0u - lsb)); // lsb is 0 or 1, so the negation is the mask
+        z0 = (z0 >> 1) ^ (0xe1000000u & (0u - lsb)); // lsb is 0 or 1. Thus the negation is the mask
         t->M[i][0] = z0;
         t->M[i][1] = z1;
         t->M[i][2] = z2;
@@ -103,7 +103,7 @@ static void gf_key_init(uint8_t *work)
 }
 
 // acc = acc * H in GF(2^128) with the GCM reduction, under the table in the borrow. The accumulator is
-// the caller's own buffer, so it is the one operand that stays a parameter.
+// the caller's own buffer. Thus it is the one operand that stays a parameter.
 static void gf_mul(uint8_t *work, uint8_t *acc)
 {
     const GhashCtx *t = GHASH_CTX(work);

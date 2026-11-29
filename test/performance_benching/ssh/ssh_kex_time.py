@@ -8,7 +8,7 @@
 #
 #   python3 performance_benching/ssh/ssh_kex_time.py <server-ip> [runs] [kex-name]
 #
-# BatchMode=yes: after the KEX the server's auth fails fast (no password hang) - the KEX still completes, so
+# BatchMode=yes: after the KEX the server's auth fails fast (no password hang) - the KEX still completes. Thus
 # we get its timing without authenticating. ssh -vv stderr is timestamped with a monotonic clock and the KEX
 # phase boundaries are extracted from the debug markers.
 import subprocess, sys, time, statistics

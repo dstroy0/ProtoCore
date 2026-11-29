@@ -11,10 +11,9 @@
 //
 // test_rfc5952_canonical_output is therefore the load-bearing case: each input below is a legal
 // spelling from RFC 4291 and each expected output is the canonical spelling RFC 5952 requires,
-// taken from the rules rather than from what this formatter happens to emit.
+// taken from the rules and not from what this formatter happens to emit.
 
 #include "shared/ip/ip.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -102,7 +101,7 @@ void test_rfc5952_canonical_output(void)
     }
 }
 
-// RFC 5952 sec 5: an IPv4-mapped address keeps its dotted tail rather than becoming hex.
+// RFC 5952 sec 5: an IPv4-mapped address keeps its dotted tail and not becoming hex.
 void test_v4_mapped(void)
 {
     protocore_ip ip;
@@ -118,7 +117,7 @@ void test_v4_mapped(void)
     TEST_ASSERT_FALSE(protocore_ip_is_v4_mapped(&v4));
 }
 
-// Malformed text is refused rather than partially accepted.
+// Malformed text is refused and not partially accepted.
 void test_malformed_text_is_refused(void)
 {
     static const char *const BAD[] = {
@@ -216,7 +215,7 @@ void test_classify_v4(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_PRIVATE, scope_of("192.168.0.1"));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_MULTICAST, scope_of("224.0.0.1"));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("8.8.8.8"));
-    // 172.15 and 172.32 sit either side of the RFC 1918 /12, so they are global
+    // 172.15 and 172.32 sit either side of the RFC 1918 /12. Thus they are global
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("172.15.255.255"));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("172.32.0.0"));
 }
@@ -262,7 +261,7 @@ void test_prefix_match(void)
     TEST_ASSERT_TRUE(IpV.ok);
 }
 
-// A buffer too small for the canonical text reports 0 rather than writing a truncated address.
+// A buffer too small for the canonical text reports 0 and not writing a truncated address.
 void test_format_refuses_a_short_buffer(void)
 {
     protocore_ip ip;

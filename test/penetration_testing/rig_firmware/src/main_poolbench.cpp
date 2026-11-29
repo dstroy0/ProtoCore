@@ -9,36 +9,36 @@
 // worth nothing until a cycle counter says so:
 //
 //   1. borrowing from a pool is cheap - it is a bump allocation behind an accessor
-//   2. ownership testing is "virtually free": the slot count and slot size are compile-time, so it is
+//   2. ownership testing is "virtually free": the slot count and slot size are compile-time. Thus it is
 //      one unsigned subtract and compare with no bookkeeping and no loop
 //   3. wipe-on-release is the ONLY real cost difference between the two pools, and it is linear in
 //      the bytes reclaimed
 //
-// Claim 3 is the one that matters for the design: the two pools are the same mechanism, so releasing
+// Claim 3 is the one that matters for the design: the two pools are the same mechanism. Thus releasing
 // the same byte count from each isolates the wipe exactly.
 //
-// This lives in the rig firmware rather than examples/ because the pools are private - their state
+// This lives in the rig firmware and not examples/ because the pools are private - their state
 // has internal linkage and the accessor headers are not reachable from a user sketch. A shipped
 // example calling them would hand every user the capability the design exists to withhold.
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 
 #include "mmgr/plaintext/plaintext.h"
 #include "mmgr/secure/secure.h"
 
 #include "device_bench.h" // DBENCH_CYCLES
-#include <stdlib.h>       // malloc/free/qsort for the traditional comparison
 
 static inline uint32_t cyc_now()
 {
     return ESP.getCycleCount();
 }
 
-// CCOUNT ticks at the CPU clock, which differs per die (S3 240 MHz, P4 360 MHz), so the conversion
+// CCOUNT ticks at the CPU clock, which differs per die (S3 240 MHz, P4 360 MHz). Thus the conversion
 // must read the live frequency. The raw cycle counts are frequency-independent.
 static double g_mhz = 240.0;
 
-// Per-call op. Warm once, then N iters, average cycles. These calls are tens of cycles, so N is large
+// Per-call op. Warm once, then N iters, average cycles. These calls are tens of cycles. Thus N is large
 // and the loop overhead is measured separately by BENCH_BASELINE below and reported alongside.
 #define BENCH_OP(label, N, expr)                                                                                       \
     do                                                                                                                 \
@@ -75,7 +75,7 @@ static void bench_borrow()
 }
 
 // Where does a pool operation's time actually go? mark+alloc+release is three trivial offset
-// updates, so ~413 cycles has to be something else. The debug owner tripwire calls
+// updates. Thus ~413 cycles has to be something else. The debug owner tripwire calls
 // xTaskGetCurrentTaskHandle() on EVERY entry point, and this build has no NDEBUG - so time that call
 // on its own and see how much of the 413 it explains.
 static void bench_probe()
@@ -110,12 +110,12 @@ static void bench_owns()
     BENCH_OP("protocore_secure_slot_of", BENCH_ITERS, g_isink = protocore_secure_slot_of(sec.buf));
 }
 
-// Same mechanism on both sides, so the difference at equal byte counts IS the wipe.
+// Same mechanism on both sides. Thus the difference at equal byte counts IS the wipe.
 static void bench_release(size_t n)
 {
     char label[48];
 
-    snprintf(label, sizeof(label), "protocore_plaintext_release %uB", (unsigned)n);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("protocore_plaintext_release ") - 1u), "protocore_plaintext_release "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B") - 1u), "B"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (size_t)(sizeof(label)), .spec = spec, .vals = values, .nvals = 1u); }());
     uint32_t c0 = cyc_now();
     for (uint32_t i = 0; i < BENCH_ITERS; i++)
     {
@@ -127,7 +127,7 @@ static void bench_release(size_t n)
     Serial.printf("PB %-34s cyc=%-9.1f ns=%.1f\n", label, plain, plain * 1000.0 / g_mhz);
     vTaskDelay(1);
 
-    snprintf(label, sizeof(label), "secure_release %uB (wipes)", (unsigned)n);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("secure_release ") - 1u), "secure_release "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B (wipes)") - 1u), "B (wipes)"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (size_t)(sizeof(label)), .spec = spec, .vals = values, .nvals = 1u); }());
     c0 = cyc_now();
     for (uint32_t i = 0; i < BENCH_ITERS; i++)
     {
@@ -145,9 +145,10 @@ static void bench_release(size_t n)
 }
 
 // Per-sample timing, reported as min/median/max. A mean would hide the property actually under test:
-// the pool claims a bounded, repeatable cost, and the heap does not. Spread is the evidence.
+// the pool claims a bounded, repeatable cost. Spread is the evidence.
 #define SPREAD_N 256
 static uint32_t g_spread[SPREAD_N];
+static uint32_t g_spread_scratch[SPREAD_N]; // the room that the merges of memor.sort write
 
 static int cmp_u32(const void *a, const void *b)
 {
@@ -166,16 +167,17 @@ static int cmp_u32(const void *a, const void *b)
             expr;                                                                                                      \
             g_spread[_i] = cyc_now() - _a;                                                                             \
         }                                                                                                              \
-        qsort(g_spread, SPREAD_N, sizeof(g_spread[0]), cmp_u32);                                                       \
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_spread, .bytes = sizeof(g_spread[0]),                       \
+                         .scratch = g_spread_scratch, .count = SPREAD_N, .order = cmp_u32);                           \
         Serial.printf("PB %-30s min=%-7u med=%-7u max=%-7u spread=%ux\n", label, g_spread[0], g_spread[SPREAD_N / 2],  \
                       g_spread[SPREAD_N - 1], g_spread[0] ? (unsigned)(g_spread[SPREAD_N - 1] / g_spread[0]) : 0u);    \
         vTaskDelay(1);                                                                                                 \
     } while (0)
 
-// Op-for-op against what the pool displaced. Same payload size, same work, one borrow+release each.
+// Op-for-op against a stack local. Same payload size, same work, one borrow+release each.
 static void bench_vs_traditional()
 {
-    Serial.println("PB -- our access method vs traditional allocation (256 B, per-sample spread) --");
+    Serial.println("PB -- our access method vs a stack local (256 B, per-sample spread) --");
 
     // The baseline rule 19 took away: a stack local costs a stack-pointer adjustment and nothing else.
     // This is the honest cost of moving off the stack, and it should be stated plainly.
@@ -199,40 +201,15 @@ static void bench_vs_traditional()
         g_sink = protocore_span_ok(b.span());
     });
 
-    BENCH_SPREAD("malloc+free", {
-        void *p = malloc(256);
-        g_sink = (p != nullptr);
-        free(p);
-    });
-
-    // The secure pool's extra duty is the wipe. The fair comparison is a heap block wiped by hand,
-    // which is what a caller must do today to get the same guarantee.
+    // The secure pool also wipes each borrow on its release.
     BENCH_SPREAD("secure borrow+release (wipes)", {
         SecureScope s;
         protocore_span sp = protocore_secure_span(256, 16);
         g_sink = protocore_span_ok(sp);
     });
 
-    BENCH_SPREAD("malloc+wipe+free", {
-        void *p = malloc(256);
-        if (p != nullptr)
-        {
-            protocore_secure_wipe(p, 256);
-        }
-        g_sink = (p != nullptr);
-        free(p);
-    });
-
-    // Fragmentation is the reason a deterministic system cannot use the heap at all. Interleave two
-    // sizes so the allocator cannot simply hand back the same block every time.
-    Serial.println("PB -- heap under interleaved sizes (fragmentation pressure) --");
-    BENCH_SPREAD("malloc+free 256/2048 alternating", {
-        static bool _big = false;
-        void *p = malloc(_big ? 2048 : 256);
-        g_sink = (p != nullptr);
-        free(p);
-        _big = !_big;
-    });
+    // Two sizes in turn. Thus the pool cannot give back the same block each time.
+    Serial.println("PB -- pool under interleaved sizes --");
     BENCH_SPREAD("pool borrow 256/2048 alternating", {
         static bool _big2 = false;
         PlaintextScope s;

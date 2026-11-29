@@ -1,10 +1,11 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "protocore.h"
-#include <stdio.h>
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
@@ -56,7 +57,7 @@ static embed_bool hit(const char *method, const char *path)
     tcp_capture_reset();
     g_called = EMBED_FALSE;
     char req[160];
-    snprintf(req, sizeof(req), "%s %s HTTP/1.1\r\n\r\n", method, path);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.1\r\n\r\n") - 1u), " HTTP/1.1\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path))}, .nvals = 2u));
     push_str(0, req);
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -129,7 +130,7 @@ void test_method_still_enforced()
     on_regex("/sensor/[0-9]+", HTTP_GET, h_ok);
 
     TEST_ASSERT_FALSE(hit("POST", "/sensor/42"));
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "405"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("405"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_pathological_pattern_terminates_no_match()

@@ -96,7 +96,7 @@ void protocore_rtps_parse(const uint8_t *work)
     RtpsV.ok = EMBED_FALSE;
     // sec 8.3.6.3: a Header is invalid with fewer octets than the PSM's 20, with a protocol that is
     // not PROTOCOL_RTPS, or with a major version above the one this implementation supports. The
-    // minor version is not one of the three, so every minor parses.
+    // minor version is not one of the three. Thus every minor parses.
     if (!msg || len < RTPS_HEADER_LEN)
     {
         return;
@@ -143,7 +143,7 @@ void protocore_rtps_parse(const uint8_t *work)
         // A run to the end of the Message lands off at len, which fails the loop test.
         off = contents_off + contents_len;
     }
-    // Octets left over are fewer than a SubmessageHeader, so rule 1 refuses the rest of the
+    // Octets left over are fewer than a SubmessageHeader. Thus rule 1 refuses the rest of the
     // Message. Landing exactly at len is the clean end of the walk.
     if (off != len)
     {
@@ -152,7 +152,7 @@ void protocore_rtps_parse(const uint8_t *work)
     RtpsV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 RtpsVars RtpsV;
 

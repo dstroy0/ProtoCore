@@ -19,10 +19,17 @@
 // openssl-signed RSA-2048 RS256 material, known-good and spec-conformant (K_TOK_VALID verifies
 // against K_JWKS at NOW).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/oidc -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "services/security/oidc/oidc.h"
 
@@ -59,13 +66,13 @@ void dbench_run(void)
     key.loaded = false;
     bool key_ok = pc_oidc_jwks_find(K_JWKS, "test-key-1", &key);
 
-    const size_t tok_len = strlen(K_TOK_VALID);
+    const size_t tok_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (K_TOK_VALID), .cap = MMGR_CARCER_MAX);
     char kid[PROTOCORE_OIDC_KID_LEN];
 
     for (;;)
     {
         DBENCH_BANNER("oidc");
-        printf("DB key_resolved=%d (0 would mean the verify blocks measure the fail path)\n", (int)key_ok);
+        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB key_resolved=") - 1u), "DB key_resolved="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (0 would mean the verify blocks measure the fail path)\n") - 1u), " (0 would mean the verify blocks measure the fail path)\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)((int)key_ok))}, 1u);
 
         volatile int sink = 0;
 

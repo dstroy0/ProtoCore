@@ -12,13 +12,13 @@ without ever needing to see the comparison's result. This is the attack from Koc
 1996 timing-attacks paper, made remotely practical by Brumley & Boneh, "Remote Timing Attacks
 Are Practical" (USENIX Security 2003); Crosby, Wallach & Riedi, "Opportunities and Limits of
 Remote Timing Attacks" (2009) is the reference for the min-of-many-trials noise filter used
-below (network jitter only ever ADDS delay, so the minimum observed time across repeated
+below (network jitter only ever ADDS delay. Thus the minimum observed time across repeated
 trials is the best estimate of the true underlying cost).
 
 ## The fix
 
 Compare EVERY byte regardless of earlier mismatches (no early exit) and combine the result
-with OR-of-XOR rather than a branch, so total execution time depends only on the guess's
+with OR-of-XOR and not a branch. Thus total execution time depends only on the guess's
 LENGTH, never its content. `hmac.compare_digest` is Python's version of this;
 `services/jwt`'s `jwt_verify_hs256` in this repository's C++ library already does the same for
 exactly this reason.
@@ -144,7 +144,7 @@ def _timed_request(sock: socket.socket, guess: bytes) -> float:
 
 def _measure_latencies(host: str, port: int, guesses, trials: int = DEFAULT_TRIALS):
     """One persistent connection, pipelining `trials` timed round trips for EACH guess in
-    `guesses` - minimum-of-trials per guess (jitter only adds delay, so the minimum is the
+    `guesses` - minimum-of-trials per guess (jitter only adds delay. Thus the minimum is the
     least-biased estimate of the true underlying cost). Returns a dict {guess: min_latency}."""
     out = {}
     with socket.create_connection((host, port), timeout=5) as s:

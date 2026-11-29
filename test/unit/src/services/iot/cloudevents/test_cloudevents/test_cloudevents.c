@@ -9,7 +9,7 @@
 // with `ce-`" - and sec 3.1.4 prints a whole POST that obeys it, headers and all. Feeding that
 // request through the parser and reading the attributes back off it is the only way to show the
 // mapping is the specification's and not this module's, and the `Content-Type` half matters just as
-// much: sec 3.1.1 puts `datacontenttype` there and nowhere else, so a reader that looks for a
+// much: sec 3.1.1 puts `datacontenttype` there and nowhere else. Thus a reader that looks for a
 // `ce-datacontenttype` header finds nothing on a conforming message.
 //
 // The structured-mode cases use the attribute values the JSON Event Format v1.0.2 sec 3 examples
@@ -17,7 +17,9 @@
 // specversion the core specification fixes at `1.0`.
 
 #include "services/iot/cloudevents/cloudevents.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -29,7 +31,7 @@ static char g_out[512];
 void setUp(void)
 {
     HttpParser.reset(protocore_http_parser_span(), &g_req);
-    memset(g_out, 0, sizeof(g_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (sizeof(g_out)));
     CloudEventsV.attr.id = NULL;
     CloudEventsV.attr.source = NULL;
     CloudEventsV.attr.type = NULL;
@@ -82,7 +84,7 @@ void test_binary_mode_published_request(void)
     TEST_ASSERT_EQUAL_STRING("com.example.someevent", CloudEventsV.attr.type);
     // sec 3.1.1: datacontenttype rides in Content-Type, never in a ce- header
     TEST_ASSERT_EQUAL_STRING("application/json", CloudEventsV.attr.datacontenttype);
-    // sec 3.1.2: the payload is the body, so no attribute carries it
+    // sec 3.1.2: the payload is the body. Thus no attribute carries it
     TEST_ASSERT_NULL(CloudEventsV.data.json);
     TEST_ASSERT_NULL(CloudEventsV.data.str);
     TEST_ASSERT_EQUAL_UINT(0u, CloudEventsV.n);
@@ -124,7 +126,7 @@ void test_binary_mode_optional_subject(void)
 }
 
 // CloudEvents 1.0.2, "REQUIRED Attributes": `id`, `source` and `type` are required and each "MUST
-// be a non-empty string". A message missing any one of them is not an event, so the read reports
+// be a non-empty string". A message missing any one of them is not an event. Thus the read reports
 // failure even though the message parsed.
 void test_binary_mode_requires_id_source_and_type(void)
 {
@@ -144,7 +146,7 @@ void test_binary_mode_requires_id_source_and_type(void)
         TEST_ASSERT_FALSE_MESSAGE(CloudEventsV.ok, MISSING[i]);
     }
 
-    // no message at all clears every attribute rather than leaving the last read's values behind
+    // no message at all clears every attribute and not leaving the last read's values behind
     CloudEventsV.attr.id = "stale";
     CloudEventsV.msg.req = NULL;
     CloudEvents.read_binary(cloudevents_work);
@@ -169,7 +171,7 @@ void test_structured_mode_required_attributes(void)
                              "\"source\":\"/mycontext\","
                              "\"type\":\"com.example.someevent\"}",
                              g_out);
-    TEST_ASSERT_EQUAL_UINT(strlen(g_out), CloudEventsV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), CloudEventsV.n);
     TEST_ASSERT_EQUAL_STRING("1.0", PROTOCORE_CLOUDEVENTS_SPECVERSION);
 }
 
@@ -237,8 +239,8 @@ void test_structured_mode_stated_datacontenttype(void)
                              g_out);
 }
 
-// The core specification: `subject` "MUST be a non-empty string" when present, so an empty string is
-// the same as absent and the member is omitted rather than emitted empty.
+// The core specification: `subject` "MUST be a non-empty string" when present. Thus an empty string is
+// the same as absent and the member is omitted and not emitted empty.
 void test_structured_mode_optional_attributes(void)
 {
     CloudEventsV.attr.id = "A234-1234-1234";
@@ -257,15 +259,15 @@ void test_structured_mode_optional_attributes(void)
     CloudEventsV.attr.subject = "";
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_TRUE(CloudEventsV.ok);
-    TEST_ASSERT_NULL(strstr(g_out, "subject"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("subject"), .other_cap = MMGR_CARCER_MAX)));
 
     // a datacontenttype with no data at all still describes the (absent) payload
     CloudEventsV.attr.subject = NULL;
     CloudEventsV.attr.datacontenttype = "text/plain";
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_TRUE(CloudEventsV.ok);
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "\"datacontenttype\":\"text/plain\""));
-    TEST_ASSERT_NULL(strstr(g_out, "\"data\":"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"datacontenttype\":\"text/plain\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"data\":"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // A build with a REQUIRED attribute absent or empty reports 0 and writes no object: half an
@@ -299,7 +301,7 @@ void test_structured_mode_refuses_missing_required(void)
     }
 }
 
-// An envelope that does not fit reports 0 rather than a truncated object, and one byte more than
+// An envelope that does not fit reports 0 and not a truncated object, and one byte more than
 // the object needs is enough.
 void test_structured_mode_refuses_a_short_buffer(void)
 {
@@ -331,7 +333,7 @@ void test_structured_mode_refuses_a_short_buffer(void)
 }
 
 // RFC 8259 sec 7: the quotation mark, the reverse solidus and the control characters U+0000 through
-// U+001F must be escaped, so an attribute carrying one cannot break out of its JSON string. An
+// U+001F must be escaped. Thus an attribute carrying one cannot break out of its JSON string. An
 // envelope that could would let a producer inject members into its own event.
 void test_attribute_values_are_json_escaped(void)
 {

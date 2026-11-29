@@ -11,7 +11,7 @@
  */
 
 #include "services/iot/coap/coap/coap.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 #if PROTOCORE_ENABLE_COAP
 
@@ -53,9 +53,9 @@ typedef struct
 /**
  * @brief One cached exchange (RFC 7252 sec 4.5).
  *
- * Keyed by the whole source endpoint and the Message ID, never a hash, so two endpoints cannot land
- * on one row and read each other's response. A repeated Confirmable message that hits a fresh row is
- * answered from @c resp without running the handler again.
+ * The key is the whole source endpoint and the Message ID, and never a hash. Thus two endpoints cannot share one row,
+ * and cannot read the response of the other. When a repeated Confirmable message hits a fresh row, the server answers
+ * it from @c resp, and does not run the handler again.
  */
 typedef struct
 {
@@ -86,7 +86,7 @@ typedef struct
 /**
  * @brief The server's compile-time storage: the resource table, the codec scratch, and the caches.
  *
- * All of it BSS, so answering a request costs no heap and nothing lands on a task stack.
+ * All of it is BSS. Thus the answer to a request costs no heap, and puts nothing on a task stack.
  */
 struct CoapStorage
 {
@@ -112,14 +112,14 @@ struct CoapStorage
 #endif
 
 #if PROTOCORE_ENABLE_COAP_BLOCK
-    uint8_t b1[PROTOCORE_COAP_BLOCK1_MAX]; ///< the one Block1 body being reassembled (RFC 7959 sec 2.5)
+    uint8_t b1[PROTOCORE_COAP_BLOCK1_MAX]; ///< the one Block1 body that the server assembles (RFC 7959 sec 2.5)
     size_t b1_len;                         ///< octets reassembled, which is also the next expected offset
     uint8_t b1_szx;                        ///< the block-size exponent this transfer fixed
 #endif
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define COAP_OFF_CTX 0u
 static_assert(COAP_OFF_CTX + sizeof(struct CoapStorage) <= PROTOCORE_COAP_BORROW,
@@ -142,12 +142,16 @@ typedef struct
 } CoapOwnCtx;
 static CoapOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(coap_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_COAP_BORROW));
+LocusCarcerum(coap_span_site, MMGR_MINIMUM_SECURITY(coap_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_coap_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_COAP_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&coap_span_site.coap_span_cells, PROTOCORE_COAP_BORROW);
     }
     return s_own.span;
 }
@@ -156,8 +160,8 @@ uint8_t *protocore_coap_span(void)
 // Pure helpers: they read what they are given and hold nothing
 // ---------------------------------------------------------------------------
 
-// Two NUL-terminated runs are the same string within nul_cap bytes. The compare is bounded by the
-// measured length, so neither side is read past its own terminator. An absent run matches nothing.
+// Two NUL-terminated runs are the same string within nul_cap bytes. The measured length bounds the compare. Thus the
+// compare reads neither side past its own terminator. An absent run matches nothing.
 static embed_bool text_eq(const char *a, const char *b, size_t nul_cap)
 {
     if (!a || !b)
@@ -180,8 +184,8 @@ static uint32_t opt_uint(const uint8_t *v, size_t n)
     return r;
 }
 
-// Append one Uri-Path or Uri-Query segment behind sep ('\0' for none), keeping the buffer terminated.
-// False when the segment would not fit.
+// Append one Uri-Path or Uri-Query segment behind sep ('\0' for none), and keep the terminator of the buffer. False
+// when the segment does not fit.
 static embed_bool seg_append(char *buf, size_t cap, size_t *len, char sep, const uint8_t *seg, size_t seglen)
 {
     size_t need = (sep ? 1u : 0u) + seglen + 1u; // separator, segment, terminator
@@ -199,8 +203,8 @@ static embed_bool seg_append(char *buf, size_t cap, size_t *len, char sep, const
     return EMBED_TRUE;
 }
 
-// Write the 4-byte header and the Token (RFC 7252 sec 3), and nothing else. Returns the length, or 0
-// when the buffer cannot hold that much.
+// Write only the 4-byte header and the Token (RFC 7252 sec 3). Returns the length, or 0 when the buffer cannot hold
+// that much.
 static size_t emit_header(uint8_t *out, size_t cap, CoapType type, uint8_t code, uint16_t mid, const uint8_t *token,
                           uint8_t tkl)
 {
@@ -239,10 +243,10 @@ static uint8_t enc_uint_minimal(uint32_t v, uint8_t out[3])
     return k;
 }
 
-// Append one option of number opt_num (at or above *last_opt) carrying vlen bytes, as the Option
-// Delta / Option Length pair of RFC 7252 sec 3.1 with one extension byte when the delta reaches 13.
-// Every value this server emits is shorter than 13 bytes, so no extended length is written. Writes
-// nothing when it would not fit. Returns the new length.
+// Append one option of number opt_num (at or above *last_opt) with vlen bytes. It is the Option Delta / Option Length
+// pair of RFC 7252 sec 3.1, with one extension byte when the delta gets to 13. Every value that this server writes is
+// shorter than 13 bytes. Thus the call writes no extended length. Writes nothing when it does not fit. Returns the new
+// length.
 static size_t append_opt(uint8_t *resp, size_t cap, size_t n, uint32_t *last_opt, uint32_t opt_num, const uint8_t *val,
                          uint8_t vlen)
 {
@@ -266,11 +270,12 @@ static size_t append_opt(uint8_t *resp, size_t cap, size_t n, uint32_t *last_opt
     return n;
 }
 
-// Append the options in ascending Option Number order (Observe, Content-Format, Block2, Block1) and
-// then the Payload Marker and the payload, to a message already holding n header and Token bytes.
-// observe_seq below 0 omits Observe, which is also omitted unless code is a 2.xx (RFC 7641 sec 4.2);
-// block2_val / block1_val below 0 omit their option, whose value is the (NUM<<4)|(M<<3)|SZX of
-// RFC 7959 sec 2.2. Stops with what fits rather than overrunning cap. Returns the new length.
+// Append the options in ascending Option Number order (Observe, Content-Format, Block2, Block1), then the Payload
+// Marker and the payload. The message already holds n header and Token bytes.
+//
+// An observe_seq below 0 omits Observe. The call also omits Observe if code is not a 2.xx (RFC 7641 sec 4.2). A
+// block2_val / block1_val below 0 omits its option. Its value is the (NUM<<4)|(M<<3)|SZX of RFC 7959 sec 2.2. Stops
+// with what fits, and does not go past cap. Returns the new length.
 static size_t emit_options_payload(uint8_t *resp, size_t cap, size_t n, uint8_t code, int32_t observe_seq,
                                    CoapContentFormat content_format, int32_t block2_val, int32_t block1_val,
                                    const uint8_t *payload, size_t payload_len)
@@ -383,8 +388,8 @@ void protocore_coap_process_observe(uint8_t *work)
 
     CoapV.n = 0;
 #if PROTOCORE_ENABLE_COAP_OBSERVE
-    // Cleared before any early return, so a request that never reaches the option walk cannot leave
-    // the previous one's Code, Token and Observe value standing for it.
+    // Cleared before each early return. Thus a request that never gets to the option walk cannot keep the Code, Token
+    // and Observe value of the previous request.
     COAP_CTX(work)->last_observe = -1;
     COAP_CTX(work)->last_code = 0;
     COAP_CTX(work)->last_tkl = 0;
@@ -409,9 +414,9 @@ void protocore_coap_process_observe(uint8_t *work)
     }
     CoapType rsp_type = (type == COAP_TYPE_CON) ? COAP_TYPE_ACK : COAP_TYPE_NON;
 
-    // An unknown version is silently ignored and a reserved TKL is a message format error (RFC 7252
-    // sec 3). Rejecting a Confirmable message is a matching Reset, which is Empty (sec 4.2); a
-    // Non-confirmable one is dropped.
+    // The server ignores an unknown version with no report, and a reserved TKL is a message format error (RFC 7252 sec
+    // 3). The rejection of a Confirmable message is a matching Reset, which is Empty (sec 4.2). The server drops a
+    // Non-confirmable one.
     if (ver != 1 || tkl > COAP_MAX_TOKEN)
     {
         if (type == COAP_TYPE_CON)
@@ -453,7 +458,7 @@ void protocore_coap_process_observe(uint8_t *work)
     }
 #endif
 
-    // Walk the options, rejoining Uri-Path and Uri-Query and reading Content-Format.
+    // Walk the options. Join Uri-Path and Uri-Query again, and read Content-Format.
     size_t path_len = 0;
     size_t query_len = 0;
     COAP_CTX(work)->path[0] = '\0';
@@ -581,7 +586,7 @@ void protocore_coap_process_observe(uint8_t *work)
         default:
             // RFC 7252 sec 5.4.1: an unrecognized option of class critical, which is an odd Option
             // Number, answers 4.02 Bad Option; an elective one is silently ignored. Block1 and Block2
-            // are critical, so a build without them rejects them here.
+            // are critical. Thus a build without them rejects them here.
             if (opt_num & 1)
             {
                 unknown_critical = EMBED_TRUE;
@@ -687,8 +692,8 @@ void protocore_coap_process_observe(uint8_t *work)
             uint8_t szx = (uint8_t)(b & 7);         // SZX, the size exponent
             if (szx == COAP_SZX_RESERVED)
             {
-                // RFC 7959 sec 2.2: SZX 7 "MUST NOT be sent and MUST lead to a 4.00 Bad Request
-                // response code upon reception in a request".
+                // RFC 7959 sec 2.2: a sender MUST NOT send SZX 7. When it arrives in a request, it MUST cause a 4.00
+                // Bad Request response code.
                 CoapV.n = emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_BAD_REQUEST, mid, token, tkl);
                 return;
             }
@@ -698,8 +703,8 @@ void protocore_coap_process_observe(uint8_t *work)
                 COAP_CTX(work)->b1_len = 0;
                 COAP_CTX(work)->b1_szx = szx;
             }
-            // The size is fixed for one transfer and each block starts at NUM << (SZX + 4). A gap
-            // means a block was lost or reordered, which sec 2.5 answers 4.08.
+            // The size does not change in one transfer, and each block starts at NUM << (SZX + 4). A gap means that a
+            // block did not arrive, or came out of order. Sec 2.5 answers that with 4.08.
             if (szx != COAP_CTX(work)->b1_szx || (size_t)num * bsize != COAP_CTX(work)->b1_len)
             {
                 COAP_CTX(work)->b1_len = 0;
@@ -723,8 +728,8 @@ void protocore_coap_process_observe(uint8_t *work)
 
             if (more)
             {
-                // RFC 7959 sec 2.5: every success response to a non-final block is 2.31 Continue,
-                // echoing Block1. The handler runs only on the final block.
+                // RFC 7959 sec 2.5: every success response to a non-final block is 2.31 Continue, and echoes Block1.
+                // The handler runs only on the final block.
                 size_t cn = emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_CONTINUE, mid, token, tkl);
                 if (cn == 0)
                 {
@@ -764,8 +769,8 @@ void protocore_coap_process_observe(uint8_t *work)
         COAP_CTX(work)->b1_len = 0; // the reassembled body reached the handler
     }
 
-    // Block2 (RFC 7959 sec 2.4): serve a representation one block at a time, either because the
-    // client asked with a Block2 option or because the body outgrew one block. Success bodies only.
+    // Block2 (RFC 7959 sec 2.4): serve a representation one block at a time. The client asked with a Block2 option, or
+    // the body is larger than one block. Success bodies only.
     if ((cresp.code >> 5) == 2)
     {
         uint8_t szx = PROTOCORE_COAP_BLOCK_SZX_MAX;
@@ -790,7 +795,7 @@ void protocore_coap_process_observe(uint8_t *work)
         }
         else if (cresp.payload_len > (size_t)(1u << (szx + 4)))
         {
-            block_wise = EMBED_TRUE; // too large for one block, so start at block number 0
+            block_wise = EMBED_TRUE; // too large for one block. Thus start at block number 0
         }
         if (block_wise)
         {
@@ -864,14 +869,14 @@ void protocore_coap_dedup_lookup(uint8_t *work)
     }
 }
 
-// Keep the response sent for ns->exchange so its repeat is answered without the handler.
+// Keep the response sent for ns->exchange. Thus the server answers its repeat without the handler.
 void protocore_coap_dedup_store(uint8_t *work)
 {
     CoapV.ok = EMBED_FALSE;
     if (!CoapV.exchange.src_ip || !CoapV.exchange.resp || CoapV.exchange.resp_len == 0 ||
         CoapV.exchange.resp_len > PROTOCORE_COAP_DEDUP_RESP_MAX)
     {
-        return; // an over-long response is not cached, so its repeat is processed again
+        return; // The cache does not keep a response that is too long. Thus the server processes its repeat again.
     }
     const uint32_t now = Clock.ms;
     // The row already holding this key, then a free or expired one, then the oldest.
@@ -914,7 +919,7 @@ void protocore_coap_dedup_store(uint8_t *work)
 // The UDP binding
 // ---------------------------------------------------------------------------
 
-// Send len octets back to the peer a handler was given.
+// Send len octets back to the peer of the handler.
 static void peer_reply(const struct protocore_udp_peer *peer, const uint8_t *data, size_t len)
 {
     UdpListenerV.peer_args.peer = peer;
@@ -955,7 +960,7 @@ static uint16_t dgram_mid(const uint8_t *data)
 // The list of observers and its notifications (RFC 7641)
 // ---------------------------------------------------------------------------
 
-// The entry's Token is the one the request in flight carried (RFC 7641 sec 4.1).
+// The Token of the entry is the Token of the request in flight (RFC 7641 sec 4.1).
 static embed_bool same_token(const uint8_t *work, const CoapObserver *o)
 {
     return o->tkl == COAP_CTX(work)->last_tkl &&
@@ -963,15 +968,15 @@ static embed_bool same_token(const uint8_t *work, const CoapObserver *o)
                                       .bytes = o->tkl) == 0);
 }
 
-// The entry is this endpoint's (RFC 7641 sec 4.1: the list is keyed by client endpoint and Token).
+// The entry belongs to this endpoint (RFC 7641 sec 4.1: the key of the list is client endpoint and Token).
 static embed_bool same_endpoint(const uint8_t *work, const CoapObserver *o)
 {
     return o->port == CoapV.exchange.src_port && text_eq(o->ip, CoapV.exchange.src_ip, sizeof(o->ip));
 }
 
-// Add the request in flight to the list of observers of resource @p res_idx, or refresh the entry
-// already there (sec 4.1: a matching endpoint/token pair updates rather than adds). Returns the slot,
-// or -1 when the list is full, which leaves the GET answered without an Observe option.
+// Add the request in flight to the list of observers of resource @p res_idx, or refresh the entry that is already
+// there. Sec 4.1: a matching endpoint/token pair updates, and does not add. Returns the entry index, or -1 when the
+// list is full. The GET answer then has no Observe option.
 static int32_t obs_register(uint8_t *work, int32_t res_idx)
 {
     for (int32_t i = 0; i < PROTOCORE_COAP_MAX_OBSERVERS; i++)
@@ -1004,7 +1009,7 @@ static int32_t obs_register(uint8_t *work, int32_t res_idx)
     return -1;
 }
 
-// Remove the endpoint's entry carrying the request's Token (sec 4.1, a deregister GET).
+// Remove the entry of the endpoint with the Token of the request (sec 4.1, a deregister GET).
 static void obs_drop_token(uint8_t *work)
 {
     for (int32_t i = 0; i < PROTOCORE_COAP_MAX_OBSERVERS; i++)
@@ -1017,7 +1022,7 @@ static void obs_drop_token(uint8_t *work)
     }
 }
 
-// Remove every entry of an endpoint (sec 4.5: a Reset rejecting a notification ends the observation).
+// Remove every entry of an endpoint (sec 4.5: a Reset that rejects a notification ends the observation).
 static void obs_drop_endpoint(uint8_t *work)
 {
     for (int32_t i = 0; i < PROTOCORE_COAP_MAX_OBSERVERS; i++)
@@ -1083,7 +1088,7 @@ void protocore_coap_notify(uint8_t *work)
         Ip.parse(work);
         if (!n || !IpV.ok)
         {
-            o->active = EMBED_FALSE; // unreachable, so the entry goes
+            o->active = EMBED_FALSE; // unreachable. Thus the entry goes
             continue;
         }
         UdpListenerV.port = COAP_CTX(work)->port;
@@ -1128,7 +1133,7 @@ static void coap_udp_handler(const uint8_t *data, size_t len, const struct proto
     CoapV.msg.resp_cap = sizeof(COAP_CTX(work)->tx);
 
 #if PROTOCORE_COAP_DEDUP_ENTRIES > 0
-    // A repeated Confirmable message is answered from the cache, without the handler (sec 4.5).
+    // The server answers a repeated Confirmable message from the cache, without the handler (sec 4.5).
     if (confirmable)
     {
         CoapV.exchange.mid = dgram_mid(data);
@@ -1158,8 +1163,8 @@ static void coap_udp_handler(const uint8_t *data, size_t len, const struct proto
             int32_t slot = obs_register(work, ridx);
             if (slot >= 0)
             {
-                // Re-encode the same response carrying the Observe option, which is what tells the
-                // client the entry was added (sec 3.1).
+                // Encode the same response again with the Observe option. That option tells the client that the server
+                // added the entry (sec 3.1).
                 CoapV.observe.seq = (int32_t)COAP_CTX(work)->obs[slot].seq;
                 protocore_coap_process_observe(work);
                 if (CoapV.n)
@@ -1186,7 +1191,7 @@ static void coap_udp_handler(const uint8_t *data, size_t len, const struct proto
     peer_reply(peer, COAP_CTX(work)->tx, rn);
 }
 
-// Bind ns->bind.port and route its datagrams into the server, emptying the list of observers first.
+// First empty the list of observers. Then bind ns->bind.port, and send its datagrams into the server.
 void protocore_coap_begin(uint8_t *work)
 {
     COAP_CTX(work)->port = CoapV.bind.port;
@@ -1259,7 +1264,7 @@ void protocore_coap_begin(uint8_t *work)
 
 #endif // PROTOCORE_ENABLE_COAP_OBSERVE
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 CoapVars CoapV;
 

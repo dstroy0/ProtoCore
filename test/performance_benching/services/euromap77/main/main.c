@@ -9,14 +9,18 @@
 // every call here is pure struct-field lookup / table walk / byte packing (no heap, no sockets).
 // Worked-example precedent: like performance_benching/device/modbus (a pure protocol codec), everything benched here
 // runs the real production code path. Contrast performance_benching/device/ads1115, where the hardware-facing half is
-// out of scope. This rig has no OPC UA client attached, so the TCP transport half of services/fieldbus/opcua
+// out of scope. This rig has no OPC UA client attached. Thus the TCP transport half of services/fieldbus/opcua
 // (protocore_opcua_rx and friends, compiled in by the Library Dependency Finder because euromap77.h pulls in
 // opcua.h) is never exercised - only the deterministic model + codec calls above are ever benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/euromap77 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/opcua/models/euromap77/euromap77.h"
 #include "services/opcua/opcua.h"
@@ -66,7 +70,7 @@ void dbench_run(void)
     g_imm.active_job_values.job_good_parts_counter = 19000000003ULL;
     g_imm.active_job_values.job_bad_parts_counter = 1000000001ULL;
     g_imm.active_job_values.job_status = EM_JOB_IN_PRODUCTION;
-    // Install rather than bind: the resolvers answer the server's handler contract, so they are
+    // Install and not bind: the resolvers answer the server's handler contract. Thus they are
     // reached the way the server reaches them.
     Euromap77V.install_args.imm = &g_imm;
     Euromap77.install(protocore_euromap77_span());

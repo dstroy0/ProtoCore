@@ -4,10 +4,10 @@
 
 ## What this example teaches
 
-For high-frequency metrics you often do not want the cost or back-pressure of TCP.
-This builds an InfluxDB line-protocol record and casts it to a collector over UDP
-once a second - zero-heap, no ACK, no retry. Point it at Telegraf or InfluxDB's UDP
-listener (or just `nc -u -l 8094` to watch the packets).
+For metrics at a high rate, you often do not want the cost or the backpressure of TCP. This builds an
+InfluxDB line protocol record, and sends it to a collector over UDP once each second. It uses no heap. It
+waits for no ACK, and does not send a record again. Point it at Telegraf or at the UDP listener of InfluxDB, or only at `nc -u -l 8094` to
+see the packets.
 
 **Set the destination once:**
 
@@ -15,9 +15,9 @@ listener (or just `nc -u -l 8094` to watch the packets).
 protocore_udp_telemetry_begin(COLLECTOR_IP, COLLECTOR_PORT);
 ```
 
-**Build a line into a caller-owned buffer, then cast it.** `protocore_line_*` appends
-typed fields (the `i` suffix InfluxDB uses for integers comes from the `_int`/`_uint`
-helpers); `protocore_udp_telemetry_write()` sends one datagram:
+**Build a line into a buffer that the caller owns, then send it.** `protocore_line_*` adds typed fields.
+The `i` at the end of an integer, which InfluxDB uses, comes from the `_int`/`_uint` helper functions.
+`protocore_udp_telemetry_write()` sends one datagram:
 
 ```cpp
 char buf[PROTOCORE_UDP_TELEMETRY_BUF];
@@ -46,12 +46,26 @@ nc -u -l 8094   # watch the line-protocol datagrams (set COLLECTOR_PORT to match
 
 ## Annotated source
 
-The complete sketch ([UdpTelemetry.ino](UdpTelemetry.ino)), reproduced
-verbatim with added explanatory comments:
+The complete sketch ([`UdpTelemetry.ino`](UdpTelemetry.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file UdpTelemetry.ino
+ * @brief Fire-and-forget UDP telemetry cast (PROTOCORE_ENABLE_UDP_TELEMETRY).
+ *
+ * Builds an InfluxDB line-protocol record (`esp32 heap=...i,rssi=...i,temp=...`)
+ * and casts it to a collector over UDP once a second - zero-heap, no ACK, no
+ * retry. Point it at Telegraf/InfluxDB's UDP listener, or just watch the packets:
+ *     nc -u -l 8094        # then run this sketch casting to your host:8094
+ *
+ * NOTE: enable it for the whole build (a .ino #define does not reach the
+ * separately compiled library). In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_UDP_TELEMETRY=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_UDP_TELEMETRY 1
 
@@ -79,10 +93,12 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    protocore_udp_telemetry_begin(COLLECTOR_IP, COLLECTOR_PORT);
+    UdpTelemetryV.collector.addr = COLLECTOR_IP;
+    UdpTelemetryV.collector.port = COLLECTOR_PORT;
+    UdpTelemetry.begin(protocore_udp_telemetry_span());
 }
 
 void loop()
@@ -92,13 +108,25 @@ void loop()
     {
         last = millis();
         char buf[PROTOCORE_UDP_TELEMETRY_BUF];
-        protocore_line line;
-        protocore_line_init(&line, buf, sizeof(buf), "esp32");
-        protocore_line_add_uint(&line, "heap", ESP.getFreeHeap());
-        protocore_line_add_int(&line, "rssi", Physical.wifi->rssi());
-        protocore_line_add_float(&line, "temp", temperatureRead(), 1);
-        if (protocore_udp_telemetry_cast(&line))
+        UdpTelemetryV.line.buf = buf;
+        UdpTelemetryV.line.cap = sizeof(buf);
+        UdpTelemetryV.line.measurement = "esp32";
+        UdpTelemetry.measurement(protocore_udp_telemetry_span());
+        UdpTelemetryV.fields.key = "heap";
+        UdpTelemetryV.fields.u64 = ESP.getFreeHeap();
+        UdpTelemetry.field_uint(protocore_udp_telemetry_span());
+        UdpTelemetryV.fields.key = "rssi";
+        UdpTelemetryV.fields.i64 = protocore_physical_rssi();
+        UdpTelemetry.field_int(protocore_udp_telemetry_span());
+        UdpTelemetryV.fields.key = "temp";
+        UdpTelemetryV.fields.f32 = temperatureRead();
+        UdpTelemetryV.fields.decimals = 1;
+        UdpTelemetry.field_float(protocore_udp_telemetry_span());
+        UdpTelemetry.write(protocore_udp_telemetry_span());
+        if (UdpTelemetryV.ok)
+        {
             Serial.printf("cast: %s\n", buf);
+        }
     }
 }
 ```

@@ -18,12 +18,12 @@ EMBED_BEGIN_DECLS
  * implements the @ref protocore_mnt_backend contract that server/storage/mnt registers, and it is
  * one of several things that can - a board layer wraps a real fs::FS the same way.
  *
- * Directories are a flag on a name-table entry rather than a tree: the table already holds whole
- * paths, so "what is in this directory" is a prefix scan of names that are already there. A tree
+ * Directories are a flag on a name-table entry and not a tree: the table already holds whole
+ * paths. Thus "what is in this directory" is a prefix scan of names that are already there. A tree
  * would add nodes, links, and a second lifetime to maintain in order to answer a question the flat
  * table already answers.
  *
- * The module publishes its vtable rather than mounting itself, so the mount stays one decision in
+ * The module publishes its vtable and not mounting itself. Thus the mount stays one decision in
  * one place:
  *
  * MntRam.backend(work);
@@ -38,10 +38,10 @@ EMBED_BEGIN_DECLS
  */
 
 // PROTOCORE_MNT_RAM_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     const protocore_mnt_backend *(*backend)(const uint8_t *);
@@ -51,13 +51,13 @@ PROTOCORE_NS_LAYOUT(MntRamNs, backend, format);
 
 /**
  * @brief Publish the vtable, for the caller to mount.
- * @param work PROTOCORE_MNT_RAM_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MNT_RAM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return The const protocore_mnt_backend *.
  */
 const protocore_mnt_backend *protocore_mnt_ram_backend(const uint8_t *work);
 /**
  * @brief Empty the pool and close every handle.
- * @param work PROTOCORE_MNT_RAM_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MNT_RAM_BORROW bytes the caller took. The call does not keep it after it returns.
  */
 void protocore_mnt_ram_format(const uint8_t *work);
 

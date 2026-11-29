@@ -19,9 +19,9 @@
 #include "protocore_config.h" // the entry point: protocore_types.h for the widths
 
 // No enable gate. A translation unit gets this table by INCLUDING this header, and it only includes
-// it if it uses it, so the gate decided nothing the include had not already decided - while making
+// it if it uses it. Thus the gate decided nothing the include had not already decided - while making
 // the header unusable from a module that has no gate of its own. aes_block is on MMgr's shape and
-// has none, so its body compiles everywhere, and a build with AES_BLOCK on and AES_SBOX off asked
+// has none. Thus its body compiles everywhere, and a build with AES_BLOCK on and AES_SBOX off asked
 // what PROTOCORE_AES_SBOX was.
 
 EMBED_BEGIN_DECLS

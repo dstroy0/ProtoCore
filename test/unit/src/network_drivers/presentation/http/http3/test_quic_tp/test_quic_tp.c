@@ -11,7 +11,7 @@
 // sec 18 figure so the parser is checked against the spec's byte layout, not against our encoder.
 
 #include "network_drivers/presentation/http/http3/quic_tp/quic_tp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -25,6 +25,8 @@ void tearDown(void)
 }
 
 // RFC 9000 sec 18.2, one clause per line:
+//
+// ```
 //   "Transport parameters have a default value of 0 if the transport parameter is absent, unless
 //    otherwise stated."
 //   max_udp_payload_size: "The default for this parameter is the maximum permitted UDP payload
@@ -32,10 +34,11 @@ void tearDown(void)
 //   ack_delay_exponent:   "If this value is absent, a default value of 3 is assumed".
 //   max_ack_delay:        "If this value is absent, a default of 25 milliseconds is assumed."
 //   active_connection_id_limit: "If this transport parameter is absent, a default of 2 is assumed."
+// ```
 void test_rfc9000_18_2_defaults(void)
 {
     QuicTransportParams tp;
-    memset(&tp, 0xAA, sizeof(tp));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tp), .val = (uint8_t)(0xAA), .bytes = (sizeof(tp)));
     QuicTp.defaults(quic_tp_work, &tp);
 
     TEST_ASSERT_EQUAL_UINT64(0u, tp.max_idle_timeout);
@@ -68,6 +71,8 @@ void test_rfc9000_18_2_defaults(void)
 // Length (i), Transport Parameter Value (..) }", every (i) field a sec 16 varint.
 //
 // Written out by hand from that figure and the sec 18.2 identifier list:
+//
+// ```
 //   0x01 0x02 0x67 0x10   max_idle_timeout      = varint(0x2710)  = 10000 ms
 //   0x03 0x02 0x45 0xc0   max_udp_payload_size  = varint(0x05c0)  = 1472
 //   0x04 0x04 0x80 0x01 0x00 0x00
@@ -77,6 +82,7 @@ void test_rfc9000_18_2_defaults(void)
 //   0x0c 0x00             disable_active_migration, "a zero-length value"
 //   0x0e 0x01 0x04        active_connection_id_limit = varint(4)
 //   0x0f 0x04 de ad be ef initial_source_connection_id (4 octets)
+// ```
 //
 // The two-byte varints follow Table 4: 0x6710 is prefix 01 over 0x2710, 0x45c0 is prefix 01 over
 // 0x05c0. The four-byte one is prefix 10 over 0x00010000.
@@ -137,7 +143,7 @@ void test_encode_parse_round_trip(void)
     out.retry_scid[0] = 0x5a;
 
     out.max_idle_timeout = 30000;
-    out.max_udp_payload_size = 1200; // sec 18.2: "Values below 1200 are invalid", so 1200 is legal
+    out.max_udp_payload_size = 1200; // sec 18.2: "Values below 1200 are invalid". Thus 1200 is legal
     out.initial_max_data = 1048576;
     out.initial_max_sd_bidi_local = 262144;
     out.initial_max_sd_bidi_remote = 131072;
@@ -179,7 +185,7 @@ void test_encode_parse_round_trip(void)
 }
 
 // sec 18.2: disable_active_migration "is included if the endpoint does not support active
-// connection migration". Absent from the encoding when the flag is clear, so the peer's parse of
+// connection migration". Absent from the encoding when the flag is clear. Thus the peer's parse of
 // our own output leaves the flag false.
 void test_migration_flag_is_absent_when_clear(void)
 {
@@ -279,13 +285,13 @@ void test_oversized_connection_id_is_rejected(void)
 
     wire[0] = QUIC_TP_INITIAL_SCID;
     wire[1] = QUIC_MAX_CID_LEN; // varint(20), one byte
-    memset(wire + 2, 0x11, QUIC_MAX_CID_LEN);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wire + 2), .val = (uint8_t)(0x11), .bytes = (QUIC_MAX_CID_LEN));
     embed_bool quic_tp_ok = QuicTp.parse(quic_tp_work, wire, 2 + QUIC_MAX_CID_LEN, &tp);
     TEST_ASSERT_TRUE(quic_tp_ok);
     TEST_ASSERT_EQUAL_UINT8(QUIC_MAX_CID_LEN, tp.initial_scid_len);
 
     wire[1] = QUIC_MAX_CID_LEN + 1;
-    memset(wire + 2, 0x11, QUIC_MAX_CID_LEN + 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wire + 2), .val = (uint8_t)(0x11), .bytes = (QUIC_MAX_CID_LEN + 1));
     quic_tp_ok = QuicTp.parse(quic_tp_work, wire, 3 + QUIC_MAX_CID_LEN, &tp);
     TEST_ASSERT_FALSE(quic_tp_ok);
 
@@ -319,7 +325,7 @@ void test_duplicate_parameter_is_rejected(void)
 }
 
 // A Length field that runs past the end of the string, and a value whose varint does not fill the
-// declared length, are both malformed rather than partly accepted.
+// declared length, are both malformed and not partly accepted.
 void test_malformed_encoding_is_rejected(void)
 {
     QuicTransportParams tp;
@@ -345,7 +351,7 @@ void test_malformed_encoding_is_rejected(void)
     TEST_ASSERT_FALSE(quic_tp_ok);
 }
 
-// A destination too small for the whole parameter set writes nothing rather than a truncated one:
+// A destination too small for the whole parameter set writes nothing and not a truncated one:
 // half a transport-parameter string is a different set of limits.
 void test_encode_refuses_a_short_buffer(void)
 {
@@ -353,7 +359,7 @@ void test_encode_refuses_a_short_buffer(void)
     QuicTp.defaults(quic_tp_work, &tp);
     tp.has_original_dcid = EMBED_TRUE;
     tp.original_dcid_len = QUIC_MAX_CID_LEN;
-    memset(tp.original_dcid, 0x22, QUIC_MAX_CID_LEN);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (tp.original_dcid), .val = (uint8_t)(0x22), .bytes = (QUIC_MAX_CID_LEN));
 
     uint8_t big[256];
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &tp, big, sizeof(big));

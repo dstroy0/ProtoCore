@@ -3,16 +3,18 @@
 //
 // Host tests for the IPsec policy and SA databases (services/system/esp/ipsec_db.h).
 //
-// RFC 4301 sec 4.4.1 makes the SPD an ORDERED list matched against a packet's selectors, where the
-// first matching entry decides PROTECT, BYPASS or DISCARD and nothing later is consulted; sec 4.4.4.1
-// makes an unmatched packet a discard. test_rfc4301_spd_is_ordered_first_match is the load-bearing
-// case: the whole security posture of the stack is that ordering, and a lookup that returned any
-// match other than the earliest would silently bypass traffic a policy above it protects. The SAD
-// side is sec 4.4.2's SPI-keyed lookup, with RFC 4303 sec 3.3.3 fixing the outbound sequence number
-// at 1 for the first packet and forbidding a cycle.
+// RFC 4301 sec 4.4.1 makes the SPD an ORDERED list, which the lookup matches against a packet's selectors. The first
+// entry that matches decides PROTECT, BYPASS or DISCARD, and the lookup reads no later entry. Sec 4.4.4.1 makes a
+// packet with no match a discard.
+//
+// The main case is `test_rfc4301_spd_is_ordered_first_match`. That order is the whole security posture of the stack. A
+// lookup that returned any match other than the earliest would silently bypass traffic that a policy above it protects.
+//
+// The SAD side is the SPI-keyed lookup of sec 4.4.2. RFC 4303 sec 3.3.3 fixes the outbound sequence number at 1 for the
+// first packet, and forbids a cycle.
 
 #include "services/system/esp/ipsec_db/ipsec_db.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -40,22 +42,22 @@ static void v4(uint8_t out[4], uint8_t a, uint8_t b, uint8_t c, uint8_t d)
 static void sel_v4(IpsecSelector *s, const uint8_t *src_lo, const uint8_t *src_hi, const uint8_t *dst_lo,
                    const uint8_t *dst_hi, uint8_t proto)
 {
-    memset(s, 0, sizeof(*s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (uint8_t)(0), .bytes = (sizeof(*s)));
     s->addr_len = 4;
     s->ip_protocol = proto;
-    memcpy(s->src_lo, src_lo, 4);
-    memcpy(s->src_hi, src_hi, 4);
-    memcpy(s->dst_lo, dst_lo, 4);
-    memcpy(s->dst_hi, dst_hi, 4);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->src_lo), .src = (src_lo), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->src_hi), .src = (src_hi), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->dst_lo), .src = (dst_lo), .bytes = (4));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->dst_hi), .src = (dst_hi), .bytes = (4));
     s->src_port_lo = 0;
     s->src_port_hi = 65535;
     s->dst_port_lo = 0;
     s->dst_port_hi = 65535;
 }
 
-// The load-bearing case: three policies whose selectors overlap, matched in the order they were
-// added. 10.0.0.5 falls inside all three ranges, so only the first may answer for it; deleting the
-// ordering would hand back BYPASS or DISCARD for traffic the first policy protects.
+// The main case: three policies whose selectors overlap, matched in the order of their adds. 10.0.0.5 falls inside all
+// three ranges. Thus only the first may answer for it. Without the order, the lookup would hand back BYPASS or DISCARD
+// for traffic that the first policy protects.
 void test_rfc4301_spd_is_ordered_first_match(void)
 {
     uint8_t any_lo[4];
@@ -175,7 +177,7 @@ void test_spd_lookup_reports_no_match(void)
     TEST_ASSERT_NULL(IpsecDbV.ptr);
 }
 
-// sec 4.4.1.1: a selector's address and port fields are inclusive ranges, so both endpoints match
+// sec 4.4.1.1: a selector's address and port fields are inclusive ranges. Thus both endpoints match
 // and the value just outside does not. The protocol is "any" when zero.
 void test_selector_ranges_are_inclusive(void)
 {
@@ -268,8 +270,8 @@ void test_selector_ranges_are_inclusive(void)
     TEST_ASSERT_TRUE(IpsecDbV.ok);
 }
 
-// An address range compares whole addresses, not octets: 10.0.1.255 is above 10.0.2.0 in no
-// ordering, and a v4 flow never matches a v6 selector.
+// An address range compares whole addresses, and not octets. 10.0.1.255 is above 10.0.2.0 in no order, and a v4 flow
+// never matches a v6 selector.
 void test_selector_compares_whole_addresses_and_families(void)
 {
     uint8_t slo[4];
@@ -329,7 +331,7 @@ void test_selector_compares_whole_addresses_and_families(void)
 void test_selector_matches_ipv6_ranges(void)
 {
     IpsecSelector s;
-    memset(&s, 0, sizeof(s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&s), .val = (uint8_t)(0), .bytes = (sizeof(s)));
     s.addr_len = 16;
     s.ip_protocol = 0;
     // 2001:db8:: through 2001:db8::ffff, any destination.
@@ -338,10 +340,10 @@ void test_selector_matches_ipv6_ranges(void)
     static const uint8_t ANY_LO[16] = {0};
     static const uint8_t ANY_HI[16] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
                                        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-    memcpy(s.src_lo, LO, 16);
-    memcpy(s.src_hi, HI, 16);
-    memcpy(s.dst_lo, ANY_LO, 16);
-    memcpy(s.dst_hi, ANY_HI, 16);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s.src_lo), .src = (LO), .bytes = (16));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s.src_hi), .src = (HI), .bytes = (16));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s.dst_lo), .src = (ANY_LO), .bytes = (16));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s.dst_hi), .src = (ANY_HI), .bytes = (16));
     s.src_port_hi = 65535;
     s.dst_port_hi = 65535;
 
@@ -349,23 +351,23 @@ void test_selector_matches_ipv6_ranges(void)
     uint8_t dst[16] = {0};
     IpsecFlow f = {16, 6, src, dst, 0, 0};
 
-    memcpy(src, LO, 16);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (src), .src = (LO), .bytes = (16));
     IpsecDbV.protocore_ipsec_selector_match_args.sel = &s;
     IpsecDbV.protocore_ipsec_selector_match_args.flow = &f;
     IpsecDb.protocore_ipsec_selector_match(ipsec_db_work);
     TEST_ASSERT_TRUE(IpsecDbV.ok);
-    memcpy(src, HI, 16);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (src), .src = (HI), .bytes = (16));
     IpsecDbV.protocore_ipsec_selector_match_args.sel = &s;
     IpsecDbV.protocore_ipsec_selector_match_args.flow = &f;
     IpsecDb.protocore_ipsec_selector_match(ipsec_db_work);
     TEST_ASSERT_TRUE(IpsecDbV.ok);
-    memcpy(src, HI, 16);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (src), .src = (HI), .bytes = (16));
     src[13] = 0x01; // 2001:db8::1:ffff, past the high endpoint
     IpsecDbV.protocore_ipsec_selector_match_args.sel = &s;
     IpsecDbV.protocore_ipsec_selector_match_args.flow = &f;
     IpsecDb.protocore_ipsec_selector_match(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
-    memcpy(src, LO, 16);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (src), .src = (LO), .bytes = (16));
     src[3] = 0xb7; // 2001:db7::, below the low endpoint
     IpsecDbV.protocore_ipsec_selector_match_args.sel = &s;
     IpsecDbV.protocore_ipsec_selector_match_args.flow = &f;
@@ -373,8 +375,8 @@ void test_selector_matches_ipv6_ranges(void)
     TEST_ASSERT_FALSE(IpsecDbV.ok);
 }
 
-// The SPD is bounded storage: it takes exactly PROTOCORE_IPSEC_SPD_MAX policies and refuses the
-// next one rather than overwriting an earlier, higher-priority entry.
+// The storage of the SPD has a bound. It takes exactly PROTOCORE_IPSEC_SPD_MAX policies, and refuses the next one. It
+// does not overwrite an earlier entry of higher priority.
 void test_spd_is_bounded(void)
 {
     uint8_t lo[4];
@@ -406,8 +408,8 @@ void test_spd_is_bounded(void)
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_IPSEC_SPD_MAX, (uint32_t)spd.count);
 }
 
-// RFC 4301 sec 4.4.1.2 builds an SPD entry from the traffic selectors IKEv2 negotiated: the local
-// TS becomes the source range and the peer TS the destination range, with the protocol carried over.
+// RFC 4301 sec 4.4.1.2 builds an SPD entry from the traffic selectors that IKEv2 negotiated. The local TS becomes the
+// source range, and the peer TS the destination range. The protocol goes across unchanged.
 void test_selector_from_ikev2_traffic_selectors(void)
 {
     static const uint8_t SRC_LO[4] = {10, 0, 0, 0};
@@ -417,8 +419,8 @@ void test_selector_from_ikev2_traffic_selectors(void)
 
     IkeTrafficSelector tsi;
     IkeTrafficSelector tsr;
-    memset(&tsi, 0, sizeof(tsi));
-    memset(&tsr, 0, sizeof(tsr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tsi), .val = (uint8_t)(0), .bytes = (sizeof(tsi)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tsr), .val = (uint8_t)(0), .bytes = (sizeof(tsr)));
     tsi.ip_protocol = 6;
     tsi.start_port = 0;
     tsi.end_port = 65535;
@@ -493,8 +495,8 @@ void test_selector_from_ikev2_traffic_selectors(void)
 static const uint8_t SA_KEY[PROTOCORE_ESP_KEY_LEN] = {1};
 static const uint8_t SA_SALT[PROTOCORE_ESP_SALT_LEN] = {0xde, 0xad, 0xbe, 0xef};
 
-// RFC 4301 sec 4.4.2: the SAD is keyed by SPI, and an inbound ESP packet is demuxed to its SA by
-// that key alone. SPIs are unique within the database.
+// RFC 4301 sec 4.4.2: the SPI is the key of the SAD. The demux finds the SA of an inbound ESP packet by that key alone.
+// SPIs are unique within the database.
 void test_rfc4301_sad_is_keyed_by_spi(void)
 {
     uint8_t dst[4];
@@ -553,7 +555,7 @@ void test_rfc4301_sad_is_keyed_by_spi(void)
     IpsecDb.protocore_ipsec_sad_find(ipsec_db_work);
     TEST_ASSERT_NULL(IpsecDbV.sa);
 
-    // A duplicate SPI is refused: two SAs answering one demux key would be ambiguous.
+    // The database refuses a duplicate SPI. Two SAs that answer one demux key would be ambiguous.
     IpsecDbV.protocore_ipsec_sad_add_args.sad = &sad;
     IpsecDbV.protocore_ipsec_sad_add_args.spi = 0x1000u;
     IpsecDbV.protocore_ipsec_sad_add_args.dst = dst;
@@ -566,7 +568,7 @@ void test_rfc4301_sad_is_keyed_by_spi(void)
     TEST_ASSERT_EQUAL_UINT32(2, (uint32_t)sad.count);
 }
 
-// An IKE DELETE removes an SA; its SPI then names nothing, and the slot can be reused.
+// An IKE DELETE removes an SA. Its SPI then names nothing, and the entry is free for a new SA.
 void test_sad_remove(void)
 {
     uint8_t dst[4];
@@ -630,7 +632,7 @@ void test_sad_remove(void)
     TEST_ASSERT_NOT_NULL(IpsecDbV.sa);
 }
 
-// The SAD is bounded storage and refuses the entry past its capacity.
+// The storage of the SAD has a bound, and the SAD refuses the entry past its capacity.
 void test_sad_is_bounded(void)
 {
     uint8_t dst[4];
@@ -669,9 +671,8 @@ void test_sad_is_bounded(void)
     }
 }
 
-// RFC 4303 sec 3.3.3: "The sender's counter is initialized to 0 when an SA is established ... Thus,
-// the first packet sent using a given SA will contain a sequence number of 1", and the sender MUST
-// NOT send a packet that would cause the counter to cycle.
+// RFC 4303 sec 3.3.3: the sender's counter starts at 0 when the SA starts. Thus the first packet on a given SA contains
+// a sequence number of 1. The sender MUST NOT send a packet that would cause the counter to cycle.
 void test_rfc4303_outbound_sequence_starts_at_one_and_never_cycles(void)
 {
     uint8_t dst[4];
@@ -705,8 +706,8 @@ void test_rfc4303_outbound_sequence_starts_at_one_and_never_cycles(void)
         TEST_ASSERT_EQUAL_HEX32(expect, seq);
     }
 
-    // One short of the wrap issues the last legal number. The next call refuses and the counter is
-    // left where it was, so a repeated sequence number can never reach the wire.
+    // One short of the wrap issues the last legal number. The next call refuses, and the counter stays where it was.
+    // Thus a repeated sequence number can never reach the wire.
     sa->seq = 0xFFFFFFFEu;
     IpsecDbV.protocore_ipsec_sad_next_seq_args.sa = sa;
     IpsecDbV.protocore_ipsec_sad_next_seq_args.seq_out = &seq;
@@ -726,7 +727,7 @@ void test_rfc4303_outbound_sequence_starts_at_one_and_never_cycles(void)
     TEST_ASSERT_FALSE(IpsecDbV.ok); // still refused
 }
 
-// Two SAs count independently: the sequence number belongs to the SA, not the database.
+// Two SAs count independently: the sequence number belongs to the SA, and not to the database.
 void test_sequence_numbers_are_per_sa(void)
 {
     uint8_t dst[4];
@@ -812,7 +813,7 @@ void test_inbound_sa_carries_its_replay_window(void)
     TEST_ASSERT_TRUE(esp_ok);
 }
 
-// Null arguments are reported rather than followed.
+// The call reports null arguments, and does not follow them.
 void test_null_arguments_are_refused(void)
 {
     uint8_t lo[4];
@@ -876,7 +877,7 @@ void test_null_arguments_are_refused(void)
     IpsecDb.protocore_ipsec_sad_next_seq(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
 
-    // A flow with no address octets cannot be matched against anything.
+    // A flow with no address octets cannot match anything.
     IpsecFlow f = {4, 6, NULL, NULL, 0, 0};
     IpsecDbV.protocore_ipsec_selector_match_args.sel = &s;
     IpsecDbV.protocore_ipsec_selector_match_args.flow = &f;

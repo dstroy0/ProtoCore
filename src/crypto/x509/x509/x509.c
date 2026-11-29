@@ -47,7 +47,7 @@ static const uint8_t OID_BASIC_CONSTRAINTS[] = {0x55, 0x1D, 0x13}; // { id-ce 19
 // Reading, one field at a time
 // ---------------------------------------------------------------------------
 
-// One value at @p pos in @p der. The reader is stateless, so every step names its own bytes.
+// One value at @p pos in @p der. The reader is stateless. Thus every step names its own bytes.
 static embed_bool at(const uint8_t *work, const uint8_t *der, size_t len, size_t pos)
 {
     DerV.read_args.buf = der;
@@ -71,8 +71,8 @@ static embed_bool oid_is(const uint8_t *work, const uint8_t *der, size_t len, si
 }
 
 // The AlgorithmIdentifier at @p pos as one of the signature algorithms this profile verifies
-// (RFC 5280 sec 4.1.1.2). An algorithm this build cannot check reads as UNKNOWN rather than as
-// something close to it, so a caller refuses rather than verifying under the wrong scheme.
+// (RFC 5280 sec 4.1.1.2). An algorithm this build cannot check reads as UNKNOWN and not as
+// something close to it. Thus a caller refuses and not verifying under the wrong scheme.
 static protocore_x509_sig_alg sig_alg_at(uint8_t *work, const uint8_t *der, size_t len, size_t pos)
 {
     DerV.read_args.buf = der;
@@ -83,7 +83,7 @@ static protocore_x509_sig_alg sig_alg_at(uint8_t *work, const uint8_t *der, size
     {
         return PROTOCORE_X509_SIG_UNKNOWN;
     }
-    // enter leaves the position on the value it stepped to, so the OID is named by that rather than
+    // enter leaves the position on the value it stepped to. Thus the OID is named by that and not
     // by backing up over its header - which would assume the header's width.
     const size_t alg = DerV.read_args.pos;
     if (oid_is(work, der, len, alg, OID_RSA_SHA256, sizeof(OID_RSA_SHA256)))
@@ -195,7 +195,7 @@ static embed_bool extension_read(uint8_t *work, const uint8_t *der, size_t len, 
     const size_t oid_pos = p;
     p = DerV.tlv.next;
 
-    // critical is DEFAULT FALSE, so it is present only when TRUE (X.690 sec 11.5).
+    // critical is DEFAULT FALSE. Thus it is present only when TRUE (X.690 sec 11.5).
     if (p < end && at(work, der, len, p) && DerV.tlv.tag == PROTOCORE_DER_BOOLEAN)
     {
         p = DerV.tlv.next;
@@ -335,7 +335,7 @@ void protocore_x509_parse(uint8_t *work)
         c->version = 0; // absent means v1
     }
 
-    // serialNumber (sec 4.1.2.2): up to 20 octets, so it is kept as it was encoded rather than
+    // serialNumber (sec 4.1.2.2): up to 20 octets. Thus it is kept as it was encoded and not
     // read into a number.
     if (!at(work, der, len, t) || DerV.tlv.tag != PROTOCORE_DER_INTEGER)
     {
@@ -562,7 +562,7 @@ static embed_bool dns_match(const uint8_t *pres, size_t pn, const char *ref, siz
         return EMBED_FALSE;
     }
 
-    // sec 6.4.3 rule 2: the wildcard label matches exactly one label of the reference name, so the
+    // sec 6.4.3 rule 2: the wildcard label matches exactly one label of the reference name. Thus the
     // reference's left-most label is compared against the presented one and the rests must be equal.
     size_t ref_dot = rn;
     for (size_t i = 0; i < rn; i++)
@@ -591,7 +591,7 @@ static embed_bool dns_match(const uint8_t *pres, size_t pn, const char *ref, siz
         }
     }
 
-    // sec 6.4.3 rule 3: the wildcard may be part of the label, so the text either side of it must
+    // sec 6.4.3 rule 3: the wildcard may be part of the label. Thus the text either side of it must
     // bracket the reference's left-most label.
     const size_t pre_len = star;
     const size_t post_len = first_dot - star - 1u;
@@ -676,7 +676,7 @@ void protocore_x509_name_match(const uint8_t *work)
     }
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 X509Vars X509V;
 

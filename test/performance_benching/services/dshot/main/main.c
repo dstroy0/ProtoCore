@@ -7,15 +7,19 @@
 // protocore_dshot_bit_ns()/protocore_esc_pwm_ns() are the pure bit-timing / throttle->pulse-width math a
 // driver needs to program the RMT peripheral or MCPWM. All four are pure integer math - no heap,
 // no stdlib, no RMT/MCPWM touched. Worked example for performance_benching/device/<service>/: like
-// performance_benching/device/modbus, this is a pure protocol codec with no hardware involved, so every call here
+// performance_benching/device/modbus, this is a pure protocol codec with no hardware involved. Thus every call here
 // exercises the real production code path; there is nothing to stub because dshot.cpp never
 // references the RMT/MCPWM peripherals it is meant to feed - it only computes the numbers a
 // caller would hand to them.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/dshot -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/peripherals/dshot/dshot.h"
 
@@ -44,7 +48,7 @@ void dbench_run(void)
         volatile bool sinkb = false;
 
         // Every entry call stays inside DBENCH_OP so the timed loop measures the codec, not the
-        // read that follows it. The args do not vary across iterations, so they are staged once.
+        // read that follows it. The args do not vary across iterations. Thus they are staged once.
         DshotV.encode_args.value11 = kValue;
         DshotV.encode_args.telemetry = EMBED_FALSE;
         DshotV.encode_args.bidirectional = EMBED_FALSE;

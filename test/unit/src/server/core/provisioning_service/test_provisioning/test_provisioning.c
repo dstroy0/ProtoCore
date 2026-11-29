@@ -3,15 +3,16 @@
 //
 // Host tests for the captive-portal form reader (server/core/provisioning_service/provisioning_service.h).
 //
-// Two documents govern the body this parses. RFC 1866 sec 8.2.1 defines application/x-www-form-
-// urlencoded: space becomes '+', every other escaped character becomes "%HH" holding its ASCII
-// code, a name is separated from its value by '=', and pairs from each other by '&'. RFC 3986
-// sec 2.1 defines the triplet itself, pct-encoded = "%" HEXDIG HEXDIG, and states that the
-// uppercase hex digits are equivalent to the lowercase ones.
+// Two documents govern the body that this parses. RFC 1866 sec 8.2.1 defines application/x-www-form- urlencoded. A
+// space becomes '+', and every other escaped character becomes "%HH" with its ASCII code. An '=' separates a name from
+// its value, and an '&' separates the pairs.
 //
-// test_the_specs_own_worked_escapes is the load-bearing case: both documents print an escape and
-// say what octet it stands for - RFC 3986's "%20" for the space and RFC 1866's "%0D%0A" for a line
-// break - and a decoder that reproduces those two is decoding, not guessing.
+// RFC 3986 sec 2.1 defines the triplet itself, pct-encoded = "%" HEXDIG HEXDIG. It states that the uppercase hex digits
+// are equivalent to the lowercase ones.
+//
+// The main case is test_the_specs_own_worked_escapes. Both documents print an escape, and say what octet it stands for.
+// They are RFC 3986's "%20" for the space and RFC 1866's "%0D%0A" for a line break. A decoder that reproduces those two
+// decodes, and does not guess.
 
 #include "server/core/provisioning_service/provisioning_service.h"
 
@@ -19,7 +20,8 @@
 #include "network_drivers/transport/udp/server/server.h" // the port the catch-all DNS bound
 #include "test/core_setup/hal/nvs.h"                     // the store the save / load / clear paths use
 
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -32,7 +34,7 @@ void tearDown(void)
 
 static char g_val[64];
 
-// Read @p key out of @p body and return the decoded value, so each case reads as one assertion.
+// Read @p key out of @p body and return the decoded value. Thus each case reads as one assertion.
 static const char *field(const char *body, const char *key)
 {
     embed_bool prov_ok = Prov.form_field(protocore_provisioning_service_span(), body, key, g_val, sizeof(g_val));
@@ -40,32 +42,31 @@ static const char *field(const char *body, const char *key)
     return g_val;
 }
 
-// RFC 3986 sec 2.1: "%20 is the percent-encoding for the binary octet 00100000 (ABNF: %x20), which
-// in US-ASCII corresponds to the space character (SP)".
-// RFC 1866 sec 8.2.1: "Line breaks ... are represented as CR LF pairs, i.e. `%0D%0A'".
+// RFC 3986 sec 2.1: %20 is the percent form of the binary octet 00100000 (ABNF: %x20), which in US-ASCII is the space
+// character (SP). RFC 1866 sec 8.2.1: a line break is a CR LF pair, i.e. `%0D%0A`.
 void test_the_specs_own_worked_escapes(void)
 {
     TEST_ASSERT_EQUAL_STRING("a b", field("ssid=a%20b", "ssid"));
     TEST_ASSERT_EQUAL_STRING("a\r\nb", field("note=a%0D%0Ab", "note"));
 }
 
-// RFC 1866 sec 8.2.1 rule 1: "space characters are replaced by `+'".
+// RFC 1866 sec 8.2.1 rule 1: a `+` takes the place of each space character.
 void test_plus_decodes_to_a_space(void)
 {
     TEST_ASSERT_EQUAL_STRING("My AP", field("ssid=My+AP", "ssid"));
     TEST_ASSERT_EQUAL_STRING("   ", field("ssid=+++", "ssid"));
 }
 
-// RFC 3986 sec 2.1: the triplet holds "the two hexadecimal digits representing that octet's numeric
-// value". Each expectation below is that octet's US-ASCII code written in hex.
+// RFC 3986 sec 2.1: the triplet holds the two hexadecimal digits of the numeric value of that octet. Each expectation
+// below is that octet's US-ASCII code written in hex.
 void test_a_triplet_is_the_octets_numeric_value(void)
 {
     TEST_ASSERT_EQUAL_STRING("A", field("k=%41", "k"));           // 'A' is 0x41
     TEST_ASSERT_EQUAL_STRING("~", field("k=%7E", "k"));           // '~' is 0x7E
-    TEST_ASSERT_EQUAL_STRING("%", field("k=%25", "k"));           // '%' is 0x25, so an escaped percent survives
+    TEST_ASSERT_EQUAL_STRING("%", field("k=%25", "k"));           // '%' is 0x25. Thus an escaped percent survives
     TEST_ASSERT_EQUAL_STRING("&", field("k=%26", "k"));           // '&' is 0x26, and it does not split the field
     TEST_ASSERT_EQUAL_STRING("=", field("k=%3D", "k"));           // '=' is 0x3D
-    TEST_ASSERT_EQUAL_STRING("+", field("k=%2B", "k"));           // '+' is 0x2B, so a literal plus is not a space
+    TEST_ASSERT_EQUAL_STRING("+", field("k=%2B", "k"));           // '+' is 0x2B. Thus a literal plus is not a space
     TEST_ASSERT_EQUAL_STRING("p@ss!", field("k=p%40ss%21", "k")); // '@' 0x40, '!' 0x21
 }
 
@@ -88,8 +89,8 @@ void test_pairs_are_separated_by_ampersand(void)
     TEST_ASSERT_EQUAL_STRING("6", field(BODY, "chan"));
 }
 
-// A field present with nothing after its '=' has the empty value, which is not the same answer as a
-// field that is not there at all.
+// A field present with nothing after its '=' has the empty value. That is not the same answer as a field that is not
+// there at all.
 void test_an_empty_value_is_still_a_present_field(void)
 {
     char v[8];
@@ -101,8 +102,8 @@ void test_an_empty_value_is_still_a_present_field(void)
     TEST_ASSERT_EQUAL_STRING("", v);
 }
 
-// A name runs from the start of the body or from a '&' up to its '=', so neither a longer name
-// ending in the key nor a longer name starting with it is that field.
+// A name runs from the start of the body or from a '&' up to its '='. Thus a longer name that ends in the key is not
+// that field. A longer name that starts with the key is not that field either.
 void test_a_name_matches_only_a_whole_field(void)
 {
     TEST_ASSERT_EQUAL_STRING("right", field("myssid=wrong&ssid=right", "ssid"));
@@ -110,8 +111,8 @@ void test_a_name_matches_only_a_whole_field(void)
     TEST_ASSERT_EQUAL_STRING("right", field("xssid=wrong&ssid=right", "ssid"));
 }
 
-// RFC 3986 sec 2.1: pct-encoded = "%" HEXDIG HEXDIG. Anything else after a '%' is not a triplet, so
-// the octets stay as they were written rather than becoming some other byte.
+// RFC 3986 sec 2.1: pct-encoded = "%" HEXDIG HEXDIG. Anything else after a '%' is not a triplet. Thus the octets stay
+// as they are, and do not become some other byte.
 void test_an_incomplete_triplet_is_not_decoded(void)
 {
     TEST_ASSERT_EQUAL_STRING("a%zzb", field("k=a%zzb", "k")); // neither digit is a HEXDIG
@@ -120,15 +121,15 @@ void test_an_incomplete_triplet_is_not_decoded(void)
     TEST_ASSERT_EQUAL_STRING("a%", field("k=a%", "k"));
 }
 
-// The value is bounded by the destination and always terminated, so a long passphrase truncates
-// instead of running past the buffer.
+// The destination bounds the value, and the call always terminates it. Thus a long passphrase truncates, and does not
+// run past the buffer.
 void test_the_value_is_bounded_and_terminated(void)
 {
     char v[4];
     embed_bool prov_ok = Prov.form_field(protocore_provisioning_service_span(), "ssid=abcdef", "ssid", v, sizeof(v));
     TEST_ASSERT_TRUE(prov_ok);
     TEST_ASSERT_EQUAL_STRING("abc", v);
-    TEST_ASSERT_EQUAL_size_t(3u, strlen(v));
+    TEST_ASSERT_EQUAL_size_t(3u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX));
 
     char one[1];
     embed_bool prov_ok2 =
@@ -154,8 +155,8 @@ void test_null_arguments_and_zero_capacity_are_refused(void)
     TEST_ASSERT_EQUAL_CHAR('x', v[0]); // zero capacity writes nothing, not even a terminator
 }
 
-// An empty store reports no stored credentials and empties both destinations rather than leaving
-// whatever the caller had there. clear() first, so this does not depend on what ran before it.
+// An empty store reports no stored credentials, and empties both destinations. It does not leave the old bytes of the
+// caller there. The case calls clear() first. Thus it does not depend on what ran before it.
 void test_an_empty_credential_store_reports_nothing(void)
 {
     Prov.clear(protocore_provisioning_service_span());
@@ -167,8 +168,8 @@ void test_an_empty_credential_store_reports_nothing(void)
     TEST_ASSERT_EQUAL_STRING("", psk);
 }
 
-// A destination is only written through when it has both a pointer and room, so each of the two
-// buffers is cleared independently of the other.
+// The call writes through a destination only when it has both a pointer and room. Thus the call clears each of the two
+// buffers independently of the other.
 void test_load_writes_only_the_destinations_it_was_given(void)
 {
     char psk[8] = "y";
@@ -186,13 +187,12 @@ void test_load_writes_only_the_destinations_it_was_given(void)
 // The portal half
 // ---------------------------------------------------------------------------
 //
-// These were unreachable until the module stopped being keyed on PROTOCORE_HAS_VENDOR_NVS: every
-// seam it uses already had a host arm (hal/nvs.h -> host_nvs.c, Physical.wifi_ap_* ->
-// physical_mock.c, protocore_platform_restart -> the host counter), so the vendor condition was
-// compiling working code out of the host build and putting a stub in its place.
+// The module keys on no vendor condition. Every seam it uses has a host arm: hal/nvs.h -> host_nvs.c,
+// Physical.wifi_ap_* -> physical_mock.c, and protocore_platform_restart -> the host counter. Thus the host build runs
+// the real code, and not a stub.
 
 // What the save path stores is what the load path returns. The store is the same hal/nvs.h the
-// ESP arm uses, so this is the round trip and not a stand-in for it.
+// ESP arm uses. Thus this is the round trip and not a stand-in for it.
 void test_saved_credentials_load_back(void)
 {
     Prov.clear(protocore_provisioning_service_span());
@@ -207,8 +207,8 @@ void test_saved_credentials_load_back(void)
     TEST_ASSERT_EQUAL_STRING("a secret", psk);
 }
 
-// An open access point has no passphrase, so a stored SSID on its own is still a usable credential
-// and the PSK destination comes back empty rather than stale.
+// An open access point has no passphrase. Thus a stored SSID on its own is still a usable credential
+// and the PSK destination comes back empty and not stale.
 void test_an_ssid_without_a_passphrase_still_loads(void)
 {
     Prov.clear(protocore_provisioning_service_span());
@@ -222,8 +222,8 @@ void test_an_ssid_without_a_passphrase_still_loads(void)
     TEST_ASSERT_EQUAL_STRING("", psk);
 }
 
-// clear() drops the namespace, so credentials that loaded a moment ago stop loading. This is what
-// puts a device back into provisioning.
+// The call clear() drops the namespace. Thus credentials that loaded a moment ago stop the load. This puts a device
+// back into provisioning.
 void test_clear_takes_the_credentials_away(void)
 {
     TEST_ASSERT_TRUE(protocore_nvs_put_str(PROTOCORE_PROV_NVS_NAMESPACE, PROTOCORE_PROV_KEY_SSID, "some-network"));
@@ -237,8 +237,8 @@ void test_clear_takes_the_credentials_away(void)
     TEST_ASSERT_EQUAL_STRING("", ssid);
 }
 
-// begin() brings the softAP up under the name it was given and binds the catch-all DNS. The host
-// arm of Physical records the AP it was asked for, so the name that reached the radio is assertable.
+// The call begin() brings the softAP up under the name from its arguments, and binds the catch-all DNS. The host arm of
+// Physical records the AP of the request. Thus the name that reached the radio is assertable.
 void test_begin_raises_the_softap_under_the_name_it_was_given(void)
 {
     Prov.begin(protocore_provisioning_service_span(), "ProtoCore-Setup");
@@ -246,8 +246,8 @@ void test_begin_raises_the_softap_under_the_name_it_was_given(void)
     TEST_ASSERT_NULL(PhysicalV.wifi.password); // a provisioning AP is open, or nobody can reach it
 }
 
-// The catch-all DNS binds UDP/53: that is the whole hijack, and a portal that bound anything else
-// would leave a client's queries going to the real resolver it cannot reach.
+// The catch-all DNS binds UDP/53, and that bind is all of the hijack. A portal that bound anything else would send a
+// client's queries to the real resolver, which the client cannot reach.
 void test_begin_binds_the_catch_all_dns_on_port_53(void)
 {
     Prov.begin(protocore_provisioning_service_span(), "ProtoCore-Setup");

@@ -3,15 +3,17 @@
 //
 // Host tests for the MD-family digests NTLM needs (crypto/hash/md.h): MD4, MD5 and HMAC-MD5.
 //
-// The load-bearing cases are the three published test suites, reproduced whole rather than sampled:
+// The load-bearing cases are the three published test suites, reproduced whole and not sampled:
 // RFC 1321 Appendix A.5 for MD5, RFC 1320 Appendix A.5 for MD4, and RFC 2202 section 2 for
-// HMAC-MD5. Each RFC suite runs from the empty message up past the 64-octet block, so the padding
+// HMAC-MD5. Each RFC suite runs from the empty message up past the 64-octet block. Thus the padding
 // and the length field are covered at both sides of the boundary, and RFC 2202's cases 6 and 7 are
 // the ones with an 80-octet key, where RFC 2104 requires the key be hashed down before it is
 // padded - the branch a short key never reaches.
 
 #include "crypto/hash/md/md.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -83,7 +85,7 @@ void test_rfc1321_md5_suite(void)
     {
         uint8_t d[16];
         char got[33];
-        md5_of((const uint8_t *)SUITE[i], strlen(SUITE[i]), d);
+        md5_of((const uint8_t *)SUITE[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), d);
         tohex(d, got);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(WANT[i], got, SUITE[i]);
     }
@@ -100,21 +102,21 @@ void test_rfc1320_md4_suite(void)
     {
         uint8_t d[16];
         char got[33];
-        md4_of((const uint8_t *)SUITE[i], strlen(SUITE[i]), d);
+        md4_of((const uint8_t *)SUITE[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), d);
         tohex(d, got);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(WANT[i], got, SUITE[i]);
     }
 }
 
 // RFC 2202 section 2, all seven HMAC-MD5 cases. Cases 6 and 7 carry an 80-octet key, longer than
-// MD5's 64-octet block, so RFC 2104 requires the key be replaced by its own digest first.
+// MD5's 64-octet block. Thus RFC 2104 requires the key be replaced by its own digest first.
 void test_rfc2202_hmac_md5_cases(void)
 {
     uint8_t key[80], data[80], d[16];
     char got[33];
 
     // case 1: key 0x0b x16, data "Hi There"
-    memset(key, 0x0b, 16);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0x0b), .bytes = (16));
     hmac_md5_of(key, 16, (const uint8_t *)"Hi There", 8, d);
     tohex(d, got);
     TEST_ASSERT_EQUAL_STRING("9294727a3638bb1c13f48ef8158bfc9d", got);
@@ -125,8 +127,8 @@ void test_rfc2202_hmac_md5_cases(void)
     TEST_ASSERT_EQUAL_STRING("750c783e6ab0b503eaa86e310a5db738", got);
 
     // case 3: key 0xaa x16, data 0xdd x50
-    memset(key, 0xaa, 16);
-    memset(data, 0xdd, 50);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0xaa), .bytes = (16));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (uint8_t)(0xdd), .bytes = (50));
     hmac_md5_of(key, 16, data, 50, d);
     tohex(d, got);
     TEST_ASSERT_EQUAL_STRING("56be34521d144c88dbb8c733f0e8b3f6", got);
@@ -136,19 +138,19 @@ void test_rfc2202_hmac_md5_cases(void)
     {
         key[i] = (uint8_t)(i + 1);
     }
-    memset(data, 0xcd, 50);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (uint8_t)(0xcd), .bytes = (50));
     hmac_md5_of(key, 25, data, 50, d);
     tohex(d, got);
     TEST_ASSERT_EQUAL_STRING("697eaf0aca3a3aea3a75164746ffaa79", got);
 
     // case 5: key 0x0c x16, data "Test With Truncation"
-    memset(key, 0x0c, 16);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0x0c), .bytes = (16));
     hmac_md5_of(key, 16, (const uint8_t *)"Test With Truncation", 20, d);
     tohex(d, got);
     TEST_ASSERT_EQUAL_STRING("56461ef2342edc00f9bab995690efd4c", got);
 
     // case 6: key 0xaa x80 (longer than the block)
-    memset(key, 0xaa, 80);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0xaa), .bytes = (80));
     hmac_md5_of(key, 80, (const uint8_t *)"Test Using Larger Than Block-Size Key - Hash Key First", 54, d);
     tohex(d, got);
     TEST_ASSERT_EQUAL_STRING("6b1ab7fe4bd7bf8f0b62e6ce61b9d0cd", got);
@@ -166,7 +168,7 @@ void test_rfc2202_hmac_md5_cases(void)
 void test_long_key_is_its_own_digest(void)
 {
     uint8_t key[80], hashed[16], a[16], b[16];
-    memset(key, 0xaa, sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0xaa), .bytes = (sizeof(key)));
     md5_of(key, sizeof(key), hashed);
 
     static const char MSG[] = "Test Using Larger Than Block-Size Key - Hash Key First";
@@ -176,7 +178,7 @@ void test_long_key_is_its_own_digest(void)
 }
 
 // The streaming contexts must agree with the one-shots at every split of a message that spans the
-// 64-octet block, so a caller that feeds a socket a chunk at a time gets the published digest.
+// 64-octet block. Thus a caller that feeds a socket a chunk at a time gets the published digest.
 void test_streaming_matches_one_shot(void)
 {
     static const char MSG[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
@@ -219,9 +221,9 @@ void test_md4_and_md5_are_distinct(void)
     for (int i = 0; i < 7; i++)
     {
         uint8_t a[16], b[16];
-        md5_of((const uint8_t *)SUITE[i], strlen(SUITE[i]), a);
-        md4_of((const uint8_t *)SUITE[i], strlen(SUITE[i]), b);
-        TEST_ASSERT_TRUE_MESSAGE(memcmp(a, b, 16) != 0, SUITE[i]);
+        md5_of((const uint8_t *)SUITE[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), a);
+        md4_of((const uint8_t *)SUITE[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), b);
+        TEST_ASSERT_TRUE_MESSAGE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0, SUITE[i]);
     }
 
     uint8_t got[16];
@@ -256,7 +258,7 @@ void test_block_boundary_lengths(void)
     md5_of(msg, 56, d56);
     md5_of(msg, 63, d63);
     md5_of(msg, 64, d64);
-    TEST_ASSERT_TRUE(memcmp(d55, d56, 16) != 0);
-    TEST_ASSERT_TRUE(memcmp(d63, d64, 16) != 0);
-    TEST_ASSERT_TRUE(memcmp(d56, d64, 16) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d55), .other = (d56), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d63), .other = (d64), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d56), .other = (d64), .bytes = (16))) != 0);
 }

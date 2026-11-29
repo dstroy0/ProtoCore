@@ -5,8 +5,11 @@
 // Syslog.format builds one `<PRI>1 - HOST APP - - - MSG` line into a caller buffer - the
 // per-log-line hot op before each UDP send. Pure; no socket.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/syslog -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "services/net/syslog/syslog.h"
 

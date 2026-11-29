@@ -33,9 +33,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define PN532_TFI_HOST 0xD4
 
@@ -89,7 +88,7 @@ typedef struct
  *   Pn532.build_frame_args.out = ...;
  *   Pn532.build_frame_args.cap = ...;
  *   Pn532.build_frame(work);
- *   // Pn532.len is what the call reports
+ *   // Result: Pn532.len
  * @endcode
  *
  * @var Pn532Vars::build_frame_args
@@ -115,9 +114,8 @@ typedef struct
  * @var Pn532Ns::build_ack
  *                          write the 6-byte ACK frame into out. 6, or 0 if cap < 6
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -142,17 +140,17 @@ typedef struct
     void (*const build_ack)(const uint8_t *work);
 } Pn532Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Pn532V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Pn532V, or a region of the borrow at a fixed offset.
 void protocore_pn532_build_frame(const uint8_t *work);
 void protocore_pn532_parse_frame(const uint8_t *work);
 void protocore_pn532_is_ack(const uint8_t *work);
 void protocore_pn532_build_ack(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Pn532.build_frame(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Pn532.build_frame(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const Pn532Ns Pn532 __attribute__((unused)) = {
     .build_frame = protocore_pn532_build_frame,
     .parse_frame = protocore_pn532_parse_frame,

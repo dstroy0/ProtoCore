@@ -15,7 +15,7 @@
 // width or order desynchronizes the stream on the very first frame.
 
 #include "services/iot/grpcweb/grpcweb.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -60,7 +60,7 @@ static embed_bool parse(const uint8_t *data, size_t len)
 }
 
 // PROTOCOL-HTTP2.md "Requests": Compressed-Flag is 1 byte, Message-Length is 4 bytes big endian.
-// 258 = 0x00000102, so the four octets are 00 00 00 01 02 and not the little-endian spelling.
+// 258 = 0x00000102. Thus the four octets are 00 00 00 01 02 and not the little-endian spelling.
 void test_message_length_is_four_octets_big_endian(void)
 {
     static uint8_t body[258];
@@ -153,7 +153,7 @@ void test_trailer_section_is_lower_case_field_lines(void)
 }
 
 // PROTOCOL-HTTP2.md "Responses": `Status -> "grpc-status" 1*DIGIT`. The values are the gRPC status
-// code registry, so each is written as decimal digits with no leading zero and read back exactly.
+// code registry. Thus each is written as decimal digits with no leading zero and read back exactly.
 void test_status_round_trips_the_published_code_values(void)
 {
     // The gRPC status codes, by name and number, as the project publishes them.
@@ -187,7 +187,7 @@ void test_status_round_trips_the_published_code_values(void)
     TEST_ASSERT_EQUAL_MEMORY("grpc-status:12\r\n", g_buf + 5, 16);
 }
 
-// Status-Message is Percent-Encoded on the wire (PROTOCOL-HTTP2.md "Responses"), so the read hands
+// Status-Message is Percent-Encoded on the wire (PROTOCOL-HTTP2.md "Responses"). Thus the read hands
 // back the field-value slice as it stands, ending at the field-line's CR.
 void test_message_slice_stays_percent_encoded(void)
 {
@@ -198,8 +198,8 @@ void test_message_slice_stays_percent_encoded(void)
     TEST_ASSERT_TRUE(GrpcWebV.ok);
     TEST_ASSERT_EQUAL_UINT(11u, GrpcWebV.text_len);
     TEST_ASSERT_EQUAL_MEMORY("not%20found", GrpcWebV.text, 11);
-    // The slice points into the caller's octets rather than a copy: "grpc-status:2\r\n" is 15
-    // octets and "grpc-message:" is 13, so the field-value starts at offset 28.
+    // The slice points into the caller's octets and not a copy: "grpc-status:2\r\n" is 15
+    // octets and "grpc-message:" is 13. Thus the field-value starts at offset 28.
     TEST_ASSERT_EQUAL_PTR(SECTION + 28, GrpcWebV.text);
 
     GrpcWeb.trailers_status(grpcweb_work);
@@ -207,7 +207,7 @@ void test_message_slice_stays_percent_encoded(void)
     TEST_ASSERT_EQUAL_INT32(2, GrpcWebV.i32);
 }
 
-// A field-name is only a field-name at the start of a field-line (RFC 9112 sec 5), so the same text
+// A field-name is only a field-name at the start of a field-line (RFC 9112 sec 5). Thus the same text
 // inside another field's value is not read as the Status.
 void test_a_key_inside_a_value_is_not_a_field_name(void)
 {
@@ -277,12 +277,12 @@ void test_a_stream_walks_frame_by_frame(void)
     size_t n = 0;
 
     n += frame_message(A, sizeof(A), EMBED_FALSE);
-    memcpy(stream, g_buf, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream), .src = (g_buf), .bytes = (n));
     size_t part = frame_message(B, sizeof(B), EMBED_TRUE);
-    memcpy(stream + n, g_buf, part);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream + n), .src = (g_buf), .bytes = (part));
     n += part;
     part = frame_trailers(0, NULL);
-    memcpy(stream + n, g_buf, part);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream + n), .src = (g_buf), .bytes = (part));
     n += part;
 
     size_t off = 0;
@@ -303,7 +303,7 @@ void test_a_stream_walks_frame_by_frame(void)
     TEST_ASSERT_EQUAL_UINT(n, off);
 }
 
-// A caller-set frame byte is written through untouched, so a flag combination the codec has no named
+// A caller-set frame byte is written through untouched. Thus a flag combination the codec has no named
 // constant for still reaches the wire.
 void test_frame_writes_the_given_frame_byte(void)
 {
@@ -324,7 +324,7 @@ void test_builders_refuse_a_short_buffer(void)
 {
     static const uint8_t BODY[4] = {1, 2, 3, 4};
     uint8_t small[8];
-    memset(small, 0xAA, sizeof(small));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)(0xAA), .bytes = (sizeof(small)));
 
     GrpcWebV.out.buf = small;
     GrpcWebV.out.cap = 8; // one short of the prefix plus four octets
@@ -365,7 +365,7 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_FALSE(GrpcWebV.ok);
 }
 
-// A negative Status has no 1*DIGIT spelling, so the trailers frame is refused rather than written
+// A negative Status has no 1*DIGIT spelling. Thus the trailers frame is refused and not written
 // with a sign the grammar does not allow.
 void test_a_negative_status_is_refused(void)
 {

@@ -4,19 +4,20 @@
 // Host tests for the IEC 61784-3 black-channel Safety Communication Layer primitives
 // (services/machine_tool/safety_scl/safety_scl.h).
 //
-// IEC 61784-3 is a paid IEC standard and is NOT obtainable here, so no published vector backs this
-// suite. What the standard names, and what safety_scl.h states it implements, is the set of failure
-// modes a black channel may exhibit - corruption, loss, unacceptable delay, duplication, insertion
-// and incorrect sequence - so every case below is a PROPERTY: each of those failures must be
-// detected, and the fail-safe state must latch. The CRC is deliberately not this module's (the
-// profile computes it and hands the verdict in), so nothing here asserts a polynomial.
+// IEC 61784-3 is a paid IEC standard, and this project has NO copy. Thus no published vector backs this suite. The
+// standard names a set of failure modes that a black channel may exhibit, and safety_scl.h states that it implements
+// them. They are corruption, loss, unacceptable delay, duplication, insertion and incorrect sequence. Thus every case
+// below is a PROPERTY: the layer must detect each of those failures, and the fail-safe state must latch.
 //
-// test_every_black_channel_failure_is_detected is the load-bearing case: it drives one connection
-// through each failure mode in turn and requires each to be caught with the right diagnosis. A
-// safety layer that catches four of the five is not four fifths as safe, it is unsafe.
+// The CRC is deliberately not this module's: the profile computes it and gives the verdict. Thus nothing here asserts a
+// polynomial.
+//
+// The main case is `test_every_black_channel_failure_is_detected`. It drives one connection through each failure mode
+// in turn, and requires the right diagnosis of each. A safety layer that catches four of the five is not four fifths as
+// safe; it is unsafe.
 
 #include "services/machine_tool/safety_scl/safety_scl.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -33,11 +34,11 @@ static void arm(SclConn *c)
     protocore_scl_init(c, 1, 0, 100, 1000);
 }
 
-// A fresh connection is neither running nor faulted: it is starting up.
+// A fresh connection is neither running nor faulted: it is in its start-up state.
 void test_init_starts_in_init_with_no_fault(void)
 {
     SclConn c;
-    memset(&c, 0xEE, sizeof(c));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (uint8_t)(0xEE), .bytes = (sizeof(c)));
     arm(&c);
     TEST_ASSERT_EQUAL_INT(SCL_STATE_INIT, protocore_scl_state(&c));
     TEST_ASSERT_EQUAL_INT(SCL_FAULT_PROTOCORE_NONE, protocore_scl_fault(&c));
@@ -47,7 +48,7 @@ void test_init_starts_in_init_with_no_fault(void)
     TEST_ASSERT_EQUAL_UINT32(1u, c.expected);
 }
 
-// The first frame carrying the armed counter, with a good signature, starts the connection.
+// The first frame with the armed counter, and with a good signature, starts the connection.
 void test_first_valid_frame_runs_the_connection(void)
 {
     SclConn c;
@@ -65,9 +66,9 @@ void test_first_valid_frame_runs_the_connection(void)
     TEST_ASSERT_EQUAL_UINT32(0u, c.rejected);
 }
 
-// Each way a black channel misbehaves, on its own connection, with the fault it must be diagnosed
-// as. Corruption is the caller's signature verdict; the other four all present as a counter that is
-// not the expected next value.
+// Each way that a black channel misbehaves, on its own connection, with the fault that the diagnosis must name.
+// Corruption is the caller's signature verdict. The other four all show as a counter that is not the expected next
+// value.
 void test_every_black_channel_failure_is_detected(void)
 {
     SclConn c;
@@ -78,7 +79,7 @@ void test_every_black_channel_failure_is_detected(void)
     TEST_ASSERT_FALSE(protocore_scl_on_frame(&c, EMBED_FALSE, 2, 1020));
     TEST_ASSERT_EQUAL_INT(SCL_FAULT_SIGNATURE, protocore_scl_fault(&c));
 
-    // loss: frame 2 never arrived, so 3 turns up where 2 was expected
+    // loss: frame 2 never arrived. Thus 3 turns up in the place of 2
     arm(&c);
     TEST_ASSERT_TRUE(protocore_scl_on_frame(&c, EMBED_TRUE, 1, 1010));
     TEST_ASSERT_FALSE(protocore_scl_on_frame(&c, EMBED_TRUE, 3, 1020));
@@ -110,8 +111,8 @@ void test_every_black_channel_failure_is_detected(void)
     TEST_ASSERT_EQUAL_INT(SCL_FAULT_TIMEOUT, protocore_scl_fault(&c));
 }
 
-// A corrupt frame's counter is not trusted either: the diagnosis is SIGNATURE even when the counter
-// is also wrong, because a frame that failed its CRC carries no meaningful counter.
+// The layer does not trust the counter of a corrupt frame either. The diagnosis is SIGNATURE even when the counter is
+// also wrong. A frame that failed its CRC carries no counter of value.
 void test_corruption_is_diagnosed_before_the_counter(void)
 {
     SclConn c;
@@ -121,8 +122,8 @@ void test_corruption_is_diagnosed_before_the_counter(void)
     TEST_ASSERT_EQUAL_INT(SCL_FAULT_SIGNATURE, protocore_scl_fault(&c));
 }
 
-// Once fail-safe, a perfectly good frame does not bring the connection back, and the first fault
-// stands: recovering on its own is what would let an intermittent fault look like a working link.
+// Once fail-safe, a perfectly good frame does not bring the connection back, and the first fault stands. A recovery on
+// its own would let an intermittent fault look like a working link.
 void test_failsafe_never_self_heals(void)
 {
     SclConn c;
@@ -132,7 +133,7 @@ void test_failsafe_never_self_heals(void)
     TEST_ASSERT_EQUAL_INT(SCL_STATE_FAILSAFE, protocore_scl_state(&c));
     TEST_ASSERT_FALSE(protocore_scl_ok(&c));
 
-    // the frame that should have arrived, arriving correctly, is still refused
+    // the correct arrival of the frame that was due still gets a refusal
     TEST_ASSERT_FALSE(protocore_scl_on_frame(&c, EMBED_TRUE, 2, 1030));
     TEST_ASSERT_EQUAL_INT(SCL_STATE_FAILSAFE, protocore_scl_state(&c));
     TEST_ASSERT_EQUAL_INT(SCL_FAULT_SIGNATURE, protocore_scl_fault(&c)); // not overwritten
@@ -144,7 +145,7 @@ void test_failsafe_never_self_heals(void)
     TEST_ASSERT_EQUAL_INT(SCL_FAULT_SIGNATURE, protocore_scl_fault(&c));
 }
 
-// The watchdog fires exactly at the limit, not one millisecond early.
+// The watchdog fires exactly at the limit, and not one millisecond early.
 void test_watchdog_fires_at_the_limit(void)
 {
     SclConn c;
@@ -164,7 +165,7 @@ void test_watchdog_fires_at_the_limit(void)
     TEST_ASSERT_FALSE(protocore_scl_poll(&c, 1190));
 }
 
-// A connection that has not yet received a frame is starting up, not silent, so it never times out.
+// A connection with no frame yet is in its start-up state, and not silent. Thus it never times out.
 void test_watchdog_does_not_run_before_the_first_frame(void)
 {
     SclConn c;
@@ -185,8 +186,8 @@ void test_zero_watchdog_disables_the_check(void)
     TEST_ASSERT_EQUAL_INT(SCL_STATE_RUNNING, protocore_scl_state(&c));
 }
 
-// The elapsed test is an unsigned difference, so a millis() rollover between the last frame and the
-// poll yields the true interval rather than a huge one that trips instantly.
+// The elapsed test is an unsigned difference. Thus a millis() rollover between the last frame and the
+// poll yields the true interval and not a huge one that trips instantly.
 void test_watchdog_is_rollover_safe(void)
 {
     SclConn c;
@@ -202,8 +203,8 @@ void test_watchdog_is_rollover_safe(void)
     TEST_ASSERT_EQUAL_INT(SCL_FAULT_TIMEOUT, protocore_scl_fault(&c));
 }
 
-// A narrow counter wraps at its modulus, and sender and receiver wrap the same way: walking a full
-// cycle plus one keeps the connection accepted throughout.
+// A narrow counter wraps at its modulus, and sender and receiver wrap the same way. A walk of a full cycle plus one
+// keeps the connection accepted throughout.
 void test_counter_wraps_at_the_modulus(void)
 {
     SclConn c;
@@ -228,13 +229,13 @@ void test_counter_wraps_at_the_modulus(void)
     TEST_ASSERT_EQUAL_UINT32(1u, protocore_scl_next_counter(0, 0));
     TEST_ASSERT_EQUAL_UINT32(0u, protocore_scl_next_counter(0xFFFFFFFFu, 0));
 
-    // an armed counter above the modulus is itself wrapped, so the two sides cannot disagree
+    // an armed counter above the modulus is itself wrapped. Thus the two sides cannot disagree
     protocore_scl_init(&c, 6, 4, 0, 0);
     TEST_ASSERT_EQUAL_UINT32(2u, c.expected);
     TEST_ASSERT_TRUE(protocore_scl_on_frame(&c, EMBED_TRUE, 6, 0)); // 6 mod 4 == 2
 }
 
-// A wrapped counter still catches a skip: with modulus 4, jumping two ahead is not the next value.
+// A wrapped counter still catches a skip: with modulus 4, a jump of two ahead is not the next value.
 void test_a_narrow_counter_still_catches_a_skip(void)
 {
     SclConn c;
@@ -244,8 +245,8 @@ void test_a_narrow_counter_still_catches_a_skip(void)
     TEST_ASSERT_EQUAL_INT(SCL_FAULT_COUNTER, protocore_scl_fault(&c));
 }
 
-// Re-establishing is explicit and it arms a fresh counter, but the session tallies are preserved so
-// a flapping link stays visible instead of being reset away.
+// A new start of the connection is explicit, and it arms a fresh counter. The session tallies stay. Thus a link that
+// goes up and down stays visible, and a reset does not hide it.
 void test_reset_re_establishes_and_keeps_the_tallies(void)
 {
     SclConn c;
@@ -270,7 +271,7 @@ void test_reset_re_establishes_and_keeps_the_tallies(void)
     TEST_ASSERT_EQUAL_UINT32(2u, c.accepted);
 }
 
-// A missing connection is never a usable one, and no call writes through the null.
+// A null connection is never a usable one, and no call writes through the null.
 void test_a_null_connection_is_not_usable(void)
 {
     TEST_ASSERT_FALSE(protocore_scl_ok(NULL));
@@ -282,7 +283,7 @@ void test_a_null_connection_is_not_usable(void)
     protocore_scl_reset(NULL, 1, 0);
 }
 
-// The reset arms the counter through the same modulus the connection was initialized with.
+// The reset arms the counter through the same modulus as the init of the connection.
 void test_reset_honours_the_counter_modulus(void)
 {
     SclConn c;

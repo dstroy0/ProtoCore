@@ -10,7 +10,7 @@
  * Binary, memcpy-framed, no text formatting anywhere in the per-window hot path (an
  * snprintf-built header would burn 3x the cycles a raw struct copy does - the packet is
  * built once, per completed window, not per sample, but the DMA-chunk copy upstream of it
- * runs at the sample rate, so the whole path stays snprintf-free end to end). Every window
+ * runs at the sample rate. Thus the whole path stays snprintf-free end to end). Every window
  * is fully self-describing (sample width, trigger split, per-sample physical scaling) so
  * the Python side never hardcodes a front end's assumptions - a SCPI oscilloscope pull and
  * a raw ADC/DMA capture look identical on the wire past this header.
@@ -78,7 +78,7 @@ struct DaqPacketHeader
  * @brief On-wire packet layout: [DaqPacketHeader][payload_len bytes of samples][uint16_t
  *        payload_crc16, little-endian]. header_crc16 covers only the header (computed with
  *        that field itself zeroed); payload_crc16 covers only the payload - two independently
- *        checkable pieces, so a receiver can reject a corrupt header before it even trusts
+ *        checkable pieces. Thus a receiver can reject a corrupt header before it even trusts
  *        payload_len enough to size a read.
  */
 #define DAQ_TRAILER_SIZE 2u

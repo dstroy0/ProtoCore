@@ -15,7 +15,7 @@
 // 1.3's "tls13 derived" step feeds to HKDF-Expand-Label.
 
 #include "crypto/hash/sha256/sha256.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -42,7 +42,7 @@ static void tohex(const uint8_t *d, size_t n, char *out)
 }
 
 // The namespace, called the way the vectors below read: operands in, one call, digest out. A running
-// digest is its borrow, so a streaming case feeds g_ctx_work and never carries a handle of its own.
+// digest is its borrow. Thus a streaming case feeds g_ctx_work and never carries a handle of its own.
 static void sha_update(const void *data, size_t len)
 {
     Sha256.update(g_ctx_work, (const uint8_t *)data, len);
@@ -80,7 +80,7 @@ void test_rfc6234_published_vectors(void)
     char buf[640];
     for (int i = 0; i < 10; i++)
     {
-        memcpy(buf + i * 64, TEST4, 64);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf + i * 64), .src = (TEST4), .bytes = (64));
     }
     one_shot_hex(buf, sizeof(buf), got);
     TEST_ASSERT_EQUAL_STRING("594847328451bdfa85056225462cc1d867d877fb388df0ce35f25ab5562bfbb5", got);
@@ -91,7 +91,7 @@ void test_rfc6234_published_vectors(void)
 void test_rfc6234_one_million_a(void)
 {
     uint8_t chunk[1000];
-    memset(chunk, 'a', sizeof(chunk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (uint8_t)('a'), .bytes = (sizeof(chunk)));
 
     Sha256.init(g_ctx_work);
     for (int i = 0; i < 1000; i++)
@@ -134,7 +134,7 @@ void test_chunk_boundaries_do_not_change_the_digest(void)
     }
 }
 
-// A zero-length update is a no-op, so it may not disturb a running digest.
+// A zero-length update is a no-op. Thus it may not disturb a running digest.
 void test_empty_update_is_a_no_op(void)
 {
     uint8_t d[PROTOCORE_SHA256_DIGEST_LEN];
@@ -150,7 +150,7 @@ void test_empty_update_is_a_no_op(void)
     TEST_ASSERT_EQUAL_STRING("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", got);
 }
 
-// The header's contract: final() pads into a copy of the state, so the running hash is untouched and
+// The header's contract: final() pads into a copy of the state. Thus the running hash is untouched and
 // the context keeps taking data. Reading the digest after "abc" must give the published "abc" value,
 // and continuing with the rest of the 56-octet message must then give that message's published one.
 void test_final_leaves_the_context_running(void)
@@ -199,11 +199,11 @@ void test_distinct_messages_hash_differently(void)
     uint8_t a[PROTOCORE_SHA256_DIGEST_LEN], b[PROTOCORE_SHA256_DIGEST_LEN];
     Sha256.hash(g_work, (const uint8_t *)"abc", 3, a);
     Sha256.hash(g_work, (const uint8_t *)"abd", 3, b);
-    TEST_ASSERT_TRUE(memcmp(a, b, sizeof(a)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (sizeof(a)))) != 0);
 
     Sha256.hash(g_work, (const uint8_t *)"abc", 3, a);
     Sha256.hash(g_work, (const uint8_t *)"abc\0", 4, b);
-    TEST_ASSERT_TRUE(memcmp(a, b, sizeof(a)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (sizeof(a)))) != 0);
 }
 
 // The block size the header states is what the padding rule is built on: a message of exactly one
@@ -218,5 +218,5 @@ void test_block_length_constants(void)
     uint8_t full[PROTOCORE_SHA256_DIGEST_LEN], short_[PROTOCORE_SHA256_DIGEST_LEN];
     Sha256.hash(g_work, (const uint8_t *)TEST4, 64, full);
     Sha256.hash(g_work, (const uint8_t *)TEST4, 63, short_);
-    TEST_ASSERT_TRUE(memcmp(full, short_, sizeof(full)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (full), .other = (short_), .bytes = (sizeof(full)))) != 0);
 }

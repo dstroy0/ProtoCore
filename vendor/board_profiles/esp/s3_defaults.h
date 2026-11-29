@@ -5,7 +5,7 @@
  * @file s3_defaults.h
  * @brief ESP32-S3 die profile - dual Xtensa LX7, 512 KB SRAM, Wi-Fi 4 + BLE 5.0, Octal PSRAM.
  *
- * Roomier usable DRAM than the classic ESP32 plus AI/vector DSP instructions, so the RAM-backed
+ * Roomier usable DRAM than the classic ESP32 plus AI/vector DSP instructions. Thus the RAM-backed
  * pools get a modest bump even with no PSRAM fitted (a PSRAM profile, included first, scales them
  * further). Crypto HW: AES, SHA, RSA/MPI, HMAC, DS (no ECC/ECDSA). classic_defaults.h is pulled
  * in last as the sizing floor. Every macro is `#ifndef`-guarded so a -D override wins.
@@ -37,11 +37,10 @@
 #define PROTOCORE_HW_DS 1
 #endif
 
-// --- SHA accelerator register map ---
-// The die is identified here, so the values are stated here and crypto/ reads only these names. The
-// block register offsets are shared across every die that carries the unified SHA peripheral and are
-// stated once beside the driver. What differs per die is the peripheral base and the clock, reset and
-// hold-clear bits below. Reset holds SHA while the sibling DS and HMAC resets are set, so both clear.
+// --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and crypto/ reads only
+// these names. The block register offsets are shared across every die that carries the unified SHA peripheral and are
+// stated once beside the driver. What differs per die is the peripheral base and the clock, reset and hold-clear bits
+// below. Reset holds SHA while the reset bits of the sibling DS and HMAC are on. Thus both clear.
 #ifndef PROTOCORE_SHA_BASE
 #define PROTOCORE_SHA_BASE 0x6003B000u
 #endif
@@ -84,10 +83,10 @@
 
 // --- Vector unit ---
 // The LX7's PIE (Processor Instruction Extensions): 128-bit vector registers with their own
-// load/store path and byte-lane compares, which is a real unit rather than the wider GPR the classic
+// load/store path and byte-lane compares, which is a real unit and not the wider GPR the classic
 // die offers. Declared here because which silicon is present is this file's subject. What any of it
 // is worth belongs to whatever consumes the flag and to a cycle counter, not to this header. A PIE
-// load wants its pointer 16-byte aligned, so a consumer states that at its own boundary.
+// load wants its pointer 16-byte aligned. Thus a consumer states that at its own boundary.
 #ifndef PROTOCORE_HW_SIMD
 #define PROTOCORE_HW_SIMD 1
 #endif

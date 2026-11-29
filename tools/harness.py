@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """harness.py - the one entry point for tools/.
 
-Everything under tools/ is reachable from here, so `harness.py help` is the whole surface and
+Everything under tools/ is reachable from here. Thus `harness.py help` is the whole surface, and
 `harness.py list` is the whole inventory:
 
+```
   list          every script under tools/, grouped, with its flags and what it writes
   help          every command's help in one call, or one command's
 
@@ -20,111 +21,127 @@ Everything under tools/ is reachable from here, so `harness.py help` is the whol
   build         THE BUILD: modules, suites, cmake, split - plus envs, ccache, psram
   selftest      run the tools' own self-tests
   doc gen       regenerate the derived tables in tools/TOOLS.md
+```
 
-The point is discovery. Half these scripts have names that do not say what they do, which is how
-the same tool gets written twice - and a tool nobody can find gets written a second time. One entry
-point means what a session learns about driving the tooling does not have to be re-derived.
+The purpose is discovery. Half these scripts have names that do not tell what they do. Thus the
+same tool gets written two times, and a tool that nobody can find gets written a second time. With
+one entry point, nobody has to find again how to drive the tools.
 
-HOW THIS TREE BUILDS - READ THIS BEFORE TOUCHING A BUILD FILE
+HOW THIS TREE BUILDS - READ THIS BEFORE YOU CHANGE A BUILD FILE
 
   A MODULE DECLARES ITSELF. Every CMakeLists.txt under src/ states what its module is, what gates
-  it and what it needs, and is EDITED BY HAND - it is the source, not output. `build modules` no
-  longer writes them; it reads the sources the compiler reads and reports where a declaration and
-  its .c disagree: a dependency included but not declared, a gate the source carries and the
-  declaration does not, a declared dependency nothing includes.
+  it, and what it needs. You EDIT IT BY HAND, because it is the source, and not output. `build
+  modules` reads the sources that the compiler reads, and writes no CMakeLists.txt. It reports
+  where a declaration and its .c disagree:
 
-  A MODULE IS A DIRECTORY. One .c, the .h beside it, and the CMakeLists.txt declaring it. A new
-  .c/.h pair dropped beside an existing one is wrong - `build split` moves it into its own
-  directory and rewrites every reference.
+  - a dependency that the source includes, and the declaration does not declare;
+  - a gate that the source carries, and the declaration does not;
+  - a declared dependency that nothing includes.
 
-  A SUITE IS A DIRECTORY TOO, and declares itself the same way: its test file, whatever sits beside
-  it, and whether it writes its own main() or takes the generated Unity runner. An env names the
-  suite it runs; it does not repeat that suite's files.
+  A MODULE IS A DIRECTORY. One .c, the .h beside it, and the CMakeLists.txt that declares it. A new
+  .c/.h pair beside an old one is wrong. `build split` moves it into its own directory, and
+  rewrites every reference.
 
+  A SUITE IS A DIRECTORY TOO, and declares itself in the same way. It names its test file, the
+  files beside it, and if it writes its own main() or takes the generated Unity runner. An env
+  names the suite that it runs, and does not repeat the files of that suite.
+
+```
     build modules    check every declaration under src/, vendor/, include/ and test/core_setup
     build suites     check every declaration under test/unit and test/env
     build cmake      test/CMakeLists.txt: one target and one ctest per env
     build split      a pair still sharing a directory (dry run by default)
+```
 
-  Dependencies are read out of what each module includes, split by WHICH FILE included it: a
-  header's includes are PUBLIC (they propagate, and only they can close a cycle), a .c's are
-  PRIVATE. Two .c files calling each other's published handle is ordinary C, not a cycle.
+  The dependencies come from the includes of each module, split by the FILE that includes them.
+  The includes of a header are PUBLIC: they propagate, and only they can close a cycle. The
+  includes of a .c are PRIVATE. Two .c files that call the published handles of each other are
+  ordinary C, and not a cycle.
 
   CTEST RUNS THE TESTS. Every one of them, every time, at 0.06 s per test:
 
+```
     tools/harness.py build cmake                                  regenerate test/CMakeLists.txt
     cmake -S test -B build/native
     cmake --build build/native -j                                 incremental; -- -k for every failure
     ctest --test-dir build/native -j                              the whole matrix
     ctest --test-dir build/native -R native_<env> --output-on-failure    one env
+```
 
-  `test/harness.py run <env>` compiles an env from scratch by itself and does not read the CMake.
-  A from-scratch single-env compile is slower than building and running the WHOLE matrix here, so
-  it is never the faster check and never the right first move. Build with cmake, run with ctest.
+  `test/harness.py run <env>` compiles an env from scratch by itself, and does not read the CMake.
+  A from-scratch single-env compile is slower than a build and run of the WHOLE matrix here. Thus
+  it is never the faster check, and never the right first step. Build with cmake, run with ctest.
 
-A HWCAP IS NEVER REMOVED. NOT ONCE, NOT TO MAKE A LINK SUCCEED.
+A HWCAP IS NEVER REMOVED. NOT ONE TIME, AND NOT TO MAKE A LINK SUCCEED.
 
   A capability arm is a `#if PROTOCORE_HAS_HW_<X>` half and a `#if !PROTOCORE_HAS_HW_<X>` half.
-  Both ship. When an env fails to link a symbol a hw arm defines, that is the CAP BEING OFF, and
-  the fix is to turn it on and build the arm - never to swap in the portable half, never to delete
-  the hw source from the env, never to drop the flag.
+  Both ship. An env can fail to link a symbol that a hw arm defines. That failure is the CAP OFF.
+  The fix is to turn it on, and build the arm. Never swap in the portable half, never delete the
+  hw source from the env, and never drop the flag.
 
-  A hw arm that lives in src/ and calls vendor silicon MOVES to test/core_setup/hal/<vendor>/ and
-  is guarded there. It does not get deleted: moving it is what keeps the vendor cap testable on
-  the host. Both arms always stay.
+  A hw arm in src/ that calls vendor silicon MOVES to test/core_setup/hal/<vendor>/, and gets a
+  guard there. Do not delete it, because the move keeps the vendor cap testable on the host. Both
+  arms always stay.
 
-  THE HOST DRIVES EVERYTHING - BOTH ARMS. The two halves are mutually exclusive, so one env cannot
-  hold both: give each its own env, same suite in both.
+  THE HOST DRIVES EVERYTHING - BOTH ARMS. The two halves are mutually exclusive. Thus one env
+  cannot hold both. Give each its own env, with the same suite in both.
 
+```
     env add native_x_sw --after native_x --clone native_x
     env update native_x_sw --drop-src <host arm> --src <portable arm> \
                            --drop-flags=-DPROTOCORE_HAS_HW_X=1 --flags=-DPROTOCORE_HAS_HW_X=0
+```
 
-  Audit before finishing any matrix work. Every hit must be a path rename, not a removal:
+  Audit before the end of each matrix change. Every hit must be a path rename, and not a removal:
 
+```
     git diff test/test_matrix.json | grep "^-" | grep -iE "hal/|_hw|HW_"
+```
 
 THE TWO THINGS THAT COST THE MOST TIME
 
-  1. `--dry` FIRST, ALWAYS, on every writing subcommand. `convert gen`, `convert pimpl`,
-     `convert funnel` and `convert nsmap` all take it, and it prints the diff it WOULD apply while
-     writing nothing. The dry run is what catches a wrong result-member name, a mangled include,
-     and a benchmark that would silently stop measuring anything. Read it before it lands, not
-     after.
+  1. `--dry` FIRST, ALWAYS, on every subcommand that writes. `convert gen`, `convert pimpl`,
+     `convert funnel` and `convert nsmap` all take it. It prints the diff that it WOULD apply, and
+     writes nothing.
   2. NEVER hand-edit a generated region. Every generator under ci_tooling/generate/ takes
-     `--check`, which is what CI gates on, so a hand edit inside a region is reverted by the next
-     `harness.py ci gen` and reported as drift in between. Change the generator.
+     `--check`, and CI gates on it.
+
+  The dry run catches a wrong result-member name, a mangled include, and a benchmark that stops its
+  measure with no error. Read it before it lands, and not after. The next `harness.py ci gen`
+  reverts a hand edit inside a region, and the check reports it as drift until then. Change the
+  generator.
 
 WHERE A TOOL GOES
 
+```
   ci_tooling/check/       fails CI on a violation, writes nothing
   ci_tooling/generate/    writes into a tracked file, always through lib/doc_region.py
   ci_tooling/lib/         imported, never run
   ci_tooling/coverage/    coverage planning, running, report merging
   crypto/                 test DATA: vectors and keys
-  dev_env/                the conversion tools and the readers, for a session, not for CI
+  dev_env/                the conversion tools and the readers, for a person, not for CI
   git-hooks/              the hooks themselves
+```
 
-  Read tools/ci_tooling/README.md before adding anything to ci_tooling: three generators had
-  already solved the prettier collision with `prettier-ignore` fences when a fourth was written,
-  did not know, and invented a second mechanism that silently disabled the drift detection it was
-  meant to provide.
+  Read tools/ci_tooling/README.md before you add a file to ci_tooling. Three generators use
+  `prettier-ignore` fences for the prettier collision. A new generator must use the same fences.
+  A second mechanism can disable the drift detection with no error.
 
 ADDING A TOOL IS THREE STEPS
 
-  1. write it in the directory above that matches what it does
-  2. add one line to the table in this file, with a usage and a hint that says the thing a first
-     run gets wrong - the hint is the whole reason this file is worth reading
-  3. `harness.py doc gen` - tools/TOOLS.md's tables are derived from the code, so the flags, the
-     write primitives and the external commands come out of the file itself, not out of a
-     docstring. A docstring is a claim; treat one that disagrees with the table as the thing that
-     is wrong. Forgetting this step is caught rather than silent: CI runs the same generator as
-     `ci gen --check tools_inventory` on every pull request, and regenerates it on push to main.
+  1. Write it in the directory above that matches what it does.
+  2. Add one line to the table in this file, with a usage and a hint.
+  3. Run `harness.py doc gen`. The tables of tools/TOOLS.md come from the code.
 
-THIS IS NOT THE TEST HARNESS. test/harness.py owns the test matrix, the native runs, bare metal
-and the benchmarks, and it is the one entry point for all of those. Nothing here writes
-test/test_matrix.json, and nothing here should: a whole-file re-render is valid JSON and reformats
-all 400 envs, so the diff stops naming what changed.
+  The hint tells the error that a first run makes, and it is the reason to read this file. The
+  flags, the write primitives and the external commands come from the file itself, and not from a
+  docstring. A docstring is a claim. If one disagrees with the table, the docstring is wrong. CI
+  catches a skipped step 3. It runs the same generator as `ci gen --check tools_inventory` on every
+  pull request, and regenerates it on push to main.
+
+THIS IS NOT THE TEST HARNESS. The file test/harness.py owns the test matrix, the native runs, bare metal and the
+benchmarks. It is the single entry point for all of those. Nothing here writes test/test_matrix.json, and nothing here
+must. A whole-file render is valid JSON, but it reformats all 400 envs. Thus the diff no longer shows what changed.
 """
 
 import argparse
@@ -153,7 +170,7 @@ DOC = findroot.at("tools", "TOOLS.md")
 
 
 class Tool(object):
-    """One runnable entry: where it lives, how it is called, and what a first run gets wrong."""
+    """One runnable entry: its location, its call form, and the error of a first run."""
 
     __slots__ = ("path", "usage", "hint", "argv", "fn")
 
@@ -765,9 +782,9 @@ TABLES = {name: table for name, table, _blurb in GROUPS}
 
 
 def run_py(path, argv):
-    """Run one Python tool in-process, as if it had been invoked directly.
+    """Run one Python tool in-process, as a direct call does.
 
-    `python x.py` puts the script's own directory on sys.path and runpy does not, so a tool that
+    `python x.py` puts the script's own directory on sys.path and runpy does not. Thus a tool that
     imports a sibling (uatree -> uaspace, goldenize -> pimpl) fails under run_path without this.
     """
     here = os.path.dirname(path)
@@ -799,7 +816,7 @@ GIT_BASH = r"C:\Program Files\Git\bin\bash.exe"
 def find_bash():
     """Git Bash before WSL's bash.
 
-    On Windows `bash` resolves to System32\\bash.exe, which is WSL: it takes Linux paths, so a
+    On Windows `bash` resolves to System32\\bash.exe, which is WSL: it takes Linux paths. Thus a
     Windows path handed to it is a file that does not exist and the script dies on its first line.
     """
     found = shutil.which("bash")
@@ -844,7 +861,7 @@ def group_runner(table):
 
 
 # ---------------------------------------------------------------------------
-# hooks: the two entries that are this file rather than a script
+# hooks: the two entries that are this file and not a script
 # ---------------------------------------------------------------------------
 
 HOOKS_PATH = "tools/git-hooks"
@@ -869,7 +886,7 @@ def cmd_hooks_install(rest):
 
 
 def cmd_hooks_status(rest):
-    """What git is pointed at, and what is there."""
+    """The target of git, and what is there."""
     now = git("config", CORE_HOOKSPATH).stdout.strip()
     print("core.hooksPath = %s" % (now or "(unset - git uses .git/hooks)"))
     d = findroot.at(*HOOKS_PATH.split("/"))
@@ -890,15 +907,15 @@ HOOKS["status"].fn = cmd_hooks_status
 # what the tree holds: derived from the code, not from the docstrings
 # ---------------------------------------------------------------------------
 
-# A write primitive: the file can change the tree. Deleting a build artifact is not one - a tool
-# that only unlinks its own .gcda is read-only as far as the tree is concerned.
+# A write primitive: the file can change the tree. A delete of a build artifact is not one. A tool that only unlinks its
+# own .gcda is read-only for the tree.
 PY_WRITE = re.compile(
     r"""open\s*\([^)]*?["'][wax]b?\+?["']|\.write_text\(|\.write_bytes\(|json\.dump\s*\(|"""
     r"""shutil\.(?:copy|copy2|copyfile|copytree|move)\s*\(|os\.(?:replace|rename)\s*\("""
 )
 SH_WRITE = re.compile(r"(?m)(?:^|[^0-9<>&])>>?\s*[^&\s]|(?:^|[|;&(]\s*|\s)(?:cp|mv|tee|install|mkdir)\s")
 
-# Flags the file itself READS. A flag it merely hands to something else is that tool's flag, so
+# Flags the file itself READS. A flag it merely hands to something else is that tool's flag. Thus
 # only a declaration or a comparison counts: argparse declares one, and `!=` / `in argv` reads one.
 PY_FLAG = re.compile(
     r"""add_argument\(\s*["'](--[a-z0-9][a-z0-9-]*)["']"""
@@ -915,7 +932,7 @@ PY_EXEC = re.compile(
     r"""|\brun\(\s*\[\s*["']([^"']+)["']"""
 )
 
-# A shell script names its commands bare, so the column is filtered to what is actually external.
+# A shell script names its commands bare. Thus the code filters the column to the real external commands.
 EXTERNALS = {
     "arduino-cli",
     "awk",
@@ -965,9 +982,9 @@ EXTERNALS = {
     "zip",
 }
 SH_WORD = re.compile(r"(?m)(?:^|[|;&(]|\$\(|`|\bthen\b|\bdo\b|&&|\|\|)\s*([A-Za-z][\w.+-]*)")
-# A shell script names the tool three ways: at a command position, held in a variable, and listed
-# in a for. pimpl_bench loops `for CC in gcc cc`, build_envs holds pio in PIO="$HOME/.../pio", and
-# compile_examples holds the whole ssh command line in one local.
+# A shell script names the tool in three ways: at a command position, in a variable, and in the list of a for. The
+# script pimpl_bench loops `for CC in gcc cc`. The script build_envs keeps pio in PIO="$HOME/.../pio". The script
+# compile_examples keeps the whole ssh command line in one local.
 SH_ASSIGN = re.compile(r"(?m)^\s*(?:local\s+|export\s+|declare\s+)?[A-Za-z_]\w*=[\"']?([^\"'\n]*)")
 SH_FOR = re.compile(r"(?m)\bfor\s+\w+\s+in\s+([^;\n]+)")
 
@@ -1007,8 +1024,7 @@ def header_comment(src):
 def first_line(path, src):
     """The file's own one-line summary: its docstring's first sentence, or its header comment.
 
-    A file with neither says nothing about itself, and prints blank rather than borrowing a
-    sentence from somewhere else.
+    A file with neither says nothing about itself. It prints blank, and does not take a sentence from another place.
     """
     text = ""
     if path.endswith(".py"):
@@ -1029,8 +1045,7 @@ def first_line(path, src):
 
 
 def scan_file(path):
-    """What one file is, read out of the file: does it write, what flags does it take, what does
-    it shell out to."""
+    """What one file is, from the file itself: if it writes, its flags, and its shell commands."""
     src = read(path)
     rel = findroot.rel(path)
     py = path.endswith(".py")
@@ -1069,8 +1084,8 @@ DIRS = [
     (
         "tools/ci_tooling",
         "ci_tooling",
-        "One entry point for CI: `harness.py ci` hands off to it "
-        "unread, so `harness.py ci help` is its whole surface.",
+        "One entry point for CI: `harness.py ci` passes the arguments to it "
+        "as they are. Thus `harness.py ci help` is its whole surface.",
         "",
     ),
     (
@@ -1084,8 +1099,8 @@ DIRS = [
         "tools/ci_tooling/generate",
         "generate/ - writes into tracked files",
         "",
-        "Every one takes `--check` to assert the tracked file already matches, which is how CI "
-        "detects drift. Reachable as `harness.py ci gen <name>`.",
+        "Every one takes `--check` to assert that the tracked file already matches. CI uses that "
+        "to detect drift. Reachable as `harness.py ci gen <name>`.",
     ),
     (
         "tools/ci_tooling/coverage",
@@ -1113,8 +1128,8 @@ DIRS = [
         "tools/git-hooks",
         "git-hooks/",
         "",
-        "Installed by pointing git at the directory (`harness.py hooks install`), never by copying "
-        "into .git/hooks, so what runs is what is tracked.",
+        "Installed when git points at the directory (`harness.py hooks install`), and never as a copy "
+        "into .git/hooks. Thus the hooks that run are the tracked ones.",
     ),
     ("tools/psram", "psram/", "", ""),
 ]
@@ -1192,7 +1207,7 @@ def wrap(text, indent, width=98):
 
 
 def table_help(table):
-    """One tool per entry: how it is called, then the hint."""
+    """One tool per entry: its call form, then the hint."""
     out = []
     for name, tool in table.items():
         out.extend(["  %s" % tool.usage, wrap(tool.hint, 6), ""])
@@ -1228,9 +1243,9 @@ def cmd_list(a):
 def cmd_ci(a):
     """Hand off to tools/ci_tooling/ci.py with whatever followed `ci`.
 
-    Same reason test/harness.py hands `bare` and `bench` off to their own files: CI operations are
-    their own matrix with their own surface, and nothing should have to know that to run them. Its
-    own help is the authority - `harness.py ci help`.
+    For the same reason, test/harness.py gives `bare` and `bench` to their own files. CI operations are their own
+    matrix, with their own surface. A caller does not need to know that to run them. Its own help is the authority:
+    `harness.py ci help`.
     """
     return run_py(findroot.at("tools", "ci_tooling", "ci.py"), a.rest or ["help"])
 
@@ -1255,11 +1270,11 @@ def cmd_selftest(a):
 def doc_gen(check=False):
     """Rewrite the derived tables in tools/TOOLS.md from the code.
 
-    The "I need to..." table and the prose above the region are hand-written and stay that way;
-    everything below it is what the files actually are. `check` is the CI form.
+    The "I need to..." table and the prose above the region are hand-written, and stay that way. All text below it comes
+    from the real files. `check` is the CI form.
 
-    ci_tooling/generate/gen_tools_inventory.py is the same call under the name CI knows it by, so
-    the region is gated the way every other generated region is.
+    ci_tooling/generate/gen_tools_inventory.py is the same call, under the name that CI uses. Thus the region has the
+    same gate as every other generated region.
     """
     sys.path.insert(0, findroot.at("tools", "ci_tooling", "lib"))
     import doc_region as dr  # noqa: E402  (path set above)
@@ -1283,8 +1298,8 @@ def _subcommands(parser):
 def cmd_help(a):
     """Every command's own help in one call, or one command's.
 
-    `-h` prints usage one level at a time, so reading the whole surface means invoking it once per
-    subcommand. This prints all of it, and the inventory after it, so one call is the whole tool.
+    `-h` prints usage one level at a time. Thus a read of the whole surface needs one call per subcommand. This prints
+    all of it, and the inventory after it. Thus one call is the whole tool.
     """
     subs = _subcommands(build_parser())
     if a.command:

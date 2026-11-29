@@ -11,7 +11,7 @@
 #if PROTOCORE_ENABLE_WIFI_SNIFFER
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "services/radio/wifi_sniffer/wifi_sniffer.h"
 #include "shared/pcap/pcap.h"
 
@@ -20,10 +20,10 @@
 EMBED_BEGIN_DECLS
 
 #if PROTOCORE_ENABLE_PROMISC
-#include "services/radio/promisc/promisc.h" // the promiscuous-capture owner
+#include "network_drivers/datalink/promisc/promisc.h" // the promiscuous-capture owner
 #endif
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -35,12 +35,17 @@ typedef struct
 } WifiSnifferOwnCtx;
 static WifiSnifferOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(wifi_sniffer_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WIFI_SNIFFER_BORROW));
+LocusCarcerum(wifi_sniffer_span_site, MMGR_MINIMUM_SECURITY(wifi_sniffer_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_wifi_sniffer_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_WIFI_SNIFFER_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&wifi_sniffer_span_site.wifi_sniffer_span_cells,
+                                                             PROTOCORE_WIFI_SNIFFER_BORROW);
     }
     return s_own.span;
 }
@@ -350,17 +355,17 @@ typedef struct
 } WifiSnifferCtx;
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define WIFI_SNIFFER_OFF_CTX 0u
 static_assert(WIFI_SNIFFER_OFF_CTX + sizeof(WifiSnifferCtx) <= PROTOCORE_WIFI_SNIFFER_BORROW,
               "PROTOCORE_WIFI_SNIFFER_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     WIFI_SNIFFER_OFF_CTX % _Alignof(WifiSnifferCtx) == 0,
     "WIFI_SNIFFER_OFF_CTX is not a multiple of alignof(WifiSnifferCtx) - WIFI_SNIFFER_CTX() would return a misaligned "
@@ -374,12 +379,12 @@ static_assert(
 
 #if PROTOCORE_ENABLE_PROMISC
 
-// The promisc sink: decode, tally, survey. Runs in the WiFi driver's callback context, so it only
+// The promisc sink: decode, tally, survey. Runs in the WiFi driver's callback context. Thus it only
 // touches the owned context - no allocation, no blocking.
 static void sniffer_sink(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t channel)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_wifi_sniffer_span();
 
     WifiFrame f;
@@ -473,8 +478,8 @@ void protocore_wifi_sniffer_scan(uint8_t *work)
 
 #else // no promiscuous capture: the tables are here, nothing feeds them
 
-// The schedule and the tables are set up the same way, so a caller reads the same shape either
-// way. There is no source to put in promiscuous mode, so the sniff does not start.
+// The schedule and the tables are set up the same way. Thus a caller reads the same shape either
+// way. There is no source to put in promiscuous mode. Thus the sniff does not start.
 void protocore_wifi_sniffer_begin(uint8_t *work)
 {
     uint8_t first_chan = WifiSnifferV.begin_args.first_chan;
@@ -499,7 +504,7 @@ void protocore_wifi_sniffer_begin(uint8_t *work)
     WifiSnifferV.ok = EMBED_FALSE;
 }
 
-// Hopping moves a capture that is not running, so the dwell schedule stands still.
+// Hopping moves a capture that is not running. Thus the dwell schedule stands still.
 void protocore_wifi_sniffer_tick(uint8_t *work)
 {
     (void)work;

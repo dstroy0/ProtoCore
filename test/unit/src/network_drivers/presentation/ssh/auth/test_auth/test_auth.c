@@ -22,7 +22,7 @@ static int auth_parse_request(const uint8_t *payload, size_t len, SshAuthReq *re
 }
 
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
-// RFC 4256 sec 3.4. The member exists only when the method is compiled in, so the helper is gated
+// RFC 4256 sec 3.4. The member exists only when the method is compiled in. Thus the helper is gated
 // the same way the calls to it are.
 static int auth_handle_info_response(uint8_t slot, const uint8_t *payload, size_t len, uint8_t *out, size_t *out_len,
                                      size_t cap)
@@ -201,7 +201,7 @@ static void clock_past_cooldown(void)
     s_clock += PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS + 1u;
     set_millis(s_clock);
     // auth.c judges the cooldown against Clock.ms, the stamp one read of the source leaves behind.
-    // The dispatch loop refreshes it once a pass. There is no loop here, so moving the mock counter
+    // The dispatch loop refreshes it once a pass. There is no loop here. Thus moving the mock counter
     // alone leaves the library reading the previous instant.
     Clock.millis(Clock.internal);
 }
@@ -685,7 +685,7 @@ static void test_sec8_change_outcome_round_trip(void)
     TEST_ASSERT_TRUE(s_change_seen);
 
     // Now that a change is in flight the outcome is accepted, and taking it consumes it so one
-    // change produces one reply rather than a reply on every poll.
+    // change produces one reply and not a reply on every poll.
     auth_pw_change_report(0, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_OK, protocore_ssh_auth_pw_change_take(0));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));

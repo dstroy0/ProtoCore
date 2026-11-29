@@ -5,7 +5,7 @@
  * @file mnt_ram.c
  * @brief The built-in RAM filesystem backend. See mnt_ram.h.
  *
- * Every function here has internal linkage except the two the table binds, so nothing in this
+ * Every function here has internal linkage except the two the table binds. Thus nothing in this
  * file can collide with a name anywhere else. The vtable entries are fixed-signature and reach
  * the pool directly.
  */
@@ -36,10 +36,10 @@ typedef struct
 } RamHandle;
 
 // All RAM-disk state in one owner with internal linkage: the file pool and the handle table. The RAM
-// ops are fixed-signature vtable entries, so they reach it directly.
+// ops are fixed-signature vtable entries. Thus they reach it directly.
 typedef struct
 {
-    // Which pool entries hold a file, one bit each, so the whole pool's answer fits in a register
+    // Which pool entries hold a file, one bit each. Thus the whole pool's answer fits in a register
     // and a free entry is one bit scan.
     uint32_t used;
     RamFile rf[PROTOCORE_MNT_RAM_FILES];
@@ -314,8 +314,8 @@ static embed_bool ram_rmdir(const char *path)
     return EMBED_TRUE;
 }
 
-// The RAM pool keeps no clock, so mtime is 0 - which protocore_mnt_stat states as the contract. A listing
-// then formats a stable epoch rather than an invented time.
+// The RAM pool keeps no clock. Thus mtime is 0 - which protocore_mnt_stat states as the contract. A listing
+// then formats a stable epoch and not an invented time.
 static void ram_fill_stat(const RamFile *f, protocore_mnt_stat *out)
 {
     out->is_dir = f->is_dir;
@@ -389,7 +389,7 @@ static embed_bool ram_readdir(int h, protocore_mnt_stat *out, char *name, size_t
         size_t rl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rest, .cap = name_cap);
         if (rl >= name_cap)
         {
-            continue; // the caller's buffer cannot hold this name - skip it rather than truncate
+            continue; // the caller's buffer cannot hold this name - skip it and not truncate
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = rest, .bytes = rl);
         name[rl] = '\0';
@@ -401,8 +401,8 @@ static embed_bool ram_readdir(int h, protocore_mnt_stat *out, char *name, size_t
     return EMBED_FALSE;
 }
 
-// sync is NULL: the RAM disk has no medium to push bytes to, so it cannot promise durability and
-// says so rather than reporting a barrier it did not perform.
+// sync is NULL: the RAM disk has no medium to push bytes to. Thus it cannot promise durability and
+// says so and not reporting a barrier it did not perform.
 static const protocore_mnt_backend s_ram_backend = {ram_open,  ram_read,   ram_write,   ram_close,   ram_seek,
                                                     ram_size,  ram_exists, ram_remove,  ram_rename,  ram_mkdir,
                                                     ram_rmdir, ram_stat,   ram_opendir, ram_readdir, NULL};
@@ -417,7 +417,7 @@ void protocore_mnt_ram_format(const uint8_t *work)
 {
     (void)work;
 
-    s_mnt.used = 0; // the whole pool, one store rather than a loop
+    s_mnt.used = 0; // the whole pool, one store and not a loop
     for (int h = 0; h < PROTOCORE_MNT_MAX_OPEN; h++)
     {
         s_mnt.rh[h].open = EMBED_FALSE;

@@ -6,10 +6,10 @@
  * @brief Toolchain macros in, one PROTOCORE_VENDOR_* out.
  *
  * The only place a toolchain's own target macro is read. Every layer downstream keys off
- * `PROTOCORE_VENDOR_*` instead of `CONFIG_IDF_TARGET_*` / `STM32*` / `PICO_*`, so nothing under
- * src/ names a vendor and adding one is a subdirectory here rather than an edit across the tree.
+ * `PROTOCORE_VENDOR_*` instead of `CONFIG_IDF_TARGET_*` / `STM32*` / `PICO_*`. Thus nothing under
+ * src/ names a vendor and adding one is a subdirectory here and not an edit across the tree.
  *
- * Exactly one is 1; every other is defined 0, so `#if PROTOCORE_VENDOR_ESP` is always valid and
+ * Exactly one is 1; every other is defined 0. Thus `#if PROTOCORE_VENDOR_ESP` is always valid and
  * never relies on an undefined-macro-is-0 fallback.
  *
  *   - `PROTOCORE_VENDOR_ESP` - any Espressif target (ESP-IDF `ESP_PLATFORM` / Arduino-ESP32 `ARDUINO_ARCH_ESP32`).
@@ -20,7 +20,7 @@
  *     portable software everywhere. The test envs state it; otherwise it is what no detected vendor means.
  *
  * A file with a device path and a host path selects on `PROTOCORE_HOST`, never on a vendor's own macro:
- * `ARDUINO` names one vendor's toolchain, so keying on it drops every other vendor down the host path.
+ * `ARDUINO` names one vendor's toolchain. Thus keying on it drops every other vendor down the host path.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026

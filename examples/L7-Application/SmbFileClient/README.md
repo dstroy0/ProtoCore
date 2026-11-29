@@ -1,58 +1,54 @@
 # SmbFileClient - read a file off a Windows / Samba share
 
-This sketch makes your ESP32 log in to a file server the way a Windows PC does
-(SMB2 + NTLMv2), open a file on a shared folder, and print it to the serial
-monitor. The motivating use case is a CNC machine controller: the shop keeps its
-`.nc` part programs on a file server, and the device pulls the one it needs.
+This sketch makes your ESP32 log in to a file server, as a Windows PC does (SMB2 + NTLMv2). It opens a file
+in a shared directory, and writes it to the serial monitor. The use case is a CNC machine controller. The
+shop holds its `.nc` part programs on a file server, and the device gets the program that it needs.
 
-You do not need to know anything about Windows networking. Part 1 walks you,
-from nothing, through turning a spare Raspberry Pi (or any Linux box) into a file
-server that serves one folder.
+You do not need to know Windows networks. Part 1 starts from nothing. It shows how to make a spare
+Raspberry Pi (or a different Linux computer) a file server, which serves one directory.
 
 ## What is going on here? (the big picture)
 
-"SMB" (Server Message Block, also called CIFS) is the protocol Windows uses for
-"shared folders" - the `\\server\folder` paths you see in File Explorer. macOS
-and Linux speak it too (Linux via **Samba**). It runs over TCP port 445.
+"SMB" (Server Message Block, also called CIFS) is the protocol that Windows uses for each shared
+directory. Those are the `\\server\folder` paths that you see in File Explorer. macOS and Linux also use it (Linux
+through **Samba**). It runs over TCP port 445.
 
 To read a file, a client walks a fixed sequence:
 
 1. **NEGOTIATE** - agree on a protocol version (dialect).
-2. **SESSION_SETUP** - log in. This library uses **NTLMv2**, the challenge /
-   response scheme Windows uses: the server sends a random challenge, the client
-   proves it knows the password by hashing it together with that challenge (the
-   password itself never crosses the wire). It takes two round trips.
+2. **SESSION_SETUP** - log in. This library uses **NTLMv2**, the challenge / response method of Windows.
+   The server sends a random challenge. The client makes a hash of the password with that challenge,
+   and thus proves that it knows the password. The password itself never goes on the wire. It takes two
+   round trips.
 3. **TREE_CONNECT** - pick which share (`\\server\programs`).
-4. **CREATE** - open a file in that share; the server hands back a file handle.
+4. **CREATE** - open a file in that share. The server gives back a file handle.
 5. **READ** / **WRITE** - move the bytes.
 6. **CLOSE** - release the handle.
 
 `smb_open()` does steps 1-4 for you and returns an `SmbHandle`; `smb_read()` /
 `smb_write()` do step 5; `smb_close()` does step 6.
 
-> **Security note.** NTLM relies on the MD4 and MD5 hashes, which are old and
-> cryptographically broken. They are included here only because the NTLM
-> handshake requires them on the wire - never use MD4/MD5 for anything new. SMB
-> is fine on a trusted LAN; do not expose port 445 to the internet.
+**Security note.** NTLM uses the MD4 and MD5 hashes, which are old, and broken in cryptography. The library
+has them only because the NTLM handshake needs them on the wire. Never use MD4/MD5 for new work. SMB is
+safe on a trusted LAN. Do not open port 445 to the internet.
 
 ## What you will need
 
 - An ESP32 board.
-- A file server on the same network. Part 1 sets one up on a Raspberry Pi; if you
-  already have a Windows PC with a shared folder, skip to Part 2.
-- The server's IP address, a username + password, the share name, and a file in
-  it to read.
+- A file server on the same network. Part 1 sets one up on a Raspberry Pi. If you
+  already have a Windows PC with a shared directory, go to Part 2.
+- The IP address of the server, a user name and a password, the share name, and a file in it to read.
 
 ## Part 1 - Set up a file server (Samba on a Raspberry Pi)
 
-On the Pi (or any Debian/Ubuntu machine):
+On the Pi (or each `Debian`/Ubuntu machine):
 
 ```bash
 sudo apt update
 sudo apt install -y samba
 ```
 
-Make a folder to share and put a test file in it:
+Make a directory to share, and put a test file in it:
 
 ```bash
 sudo mkdir -p /srv/programs
@@ -63,7 +59,7 @@ N30 M30" | sudo tee /srv/programs/PART001.NC
 sudo chmod -R 0777 /srv/programs
 ```
 
-Add the share to Samba's config. Append this to `/etc/samba/smb.conf`:
+Add the share to the configuration of Samba. Add this at the end of `/etc/samba/smb.conf`:
 
 ```ini
 [programs]
@@ -74,8 +70,8 @@ Add the share to Samba's config. Append this to `/etc/samba/smb.conf`:
 ```
 
 Create a Samba user (this is a **separate** password from the Linux login). Use
-an existing Linux account name, e.g. `cnc` - create the Linux user first if
-needed with `sudo adduser cnc`:
+the name of a Linux account that is already there, for example `cnc`. If necessary, create the Linux user
+first with `sudo adduser cnc`:
 
 ```bash
 sudo smbpasswd -a cnc      # type a password when prompted
@@ -93,7 +89,7 @@ You should see `PART001.NC` listed.
 
 ## Part 2 - Tell the ESP32 about your server
 
-Open `SmbFileClient.ino` and edit the lines marked **CHANGE ME**:
+Open `SmbFileClient.ino`, and change the lines marked **CHANGE ME**:
 
 | Line         | Set it to                                                         |
 | ------------ | ----------------------------------------------------------------- |
@@ -124,7 +120,7 @@ N30 M30
 
 ## Troubleshooting
 
-The sketch prints `SmbResult` codes; here is what each means.
+The sketch writes `SmbResult` codes. Here is what each means.
 
 | Code | Name               | Likely cause                                                                                                |
 | ---- | ------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -140,18 +136,18 @@ the server is unreachable on port 445. From another machine, test with
 
 ## Going further
 
-- **Read a bigger file.** `smb_read()` fills your buffer up to its capacity;
-  loop it with a growing offset until it returns 0 bytes to stream a whole file.
+- **Read a bigger file.** `SmbClient.smb_read()` fills your buffer up to its capacity. To stream a whole
+  file, call it in a loop, with a larger offset each time, until it returns 0 bytes.
 - **Upload a file.** Open with `desired_access = SMB2_FILE_GENERIC_WRITE` and
   `disposition = SMB2_FILE_OVERWRITE_IF`, then call
-  `smb_write(&h, 0, data, len, &wrote, cl_send, cl_recv, &x)`.
+  `SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, len, &wrote, cl_send, cl_recv, &x)`.
 - **Throughput.** Each READ / WRITE round trip carries up to `PROTOCORE_SMB_BUF`
   bytes; raise `PROTOCORE_SMB_BUF` (default 1024) in `protocore_config.h` for bigger
   transfers, at the cost of stack.
 
 ## Build and run (PlatformIO)
 
-SMB lives inside the library, so the flag must reach the whole build:
+SMB lives inside the library. Thus the flag must reach the whole build:
 
 ```bash
 pio ci examples/L7-Application/SmbFileClient \
@@ -166,20 +162,19 @@ pio ci examples/L7-Application/SmbFileClient \
 
 ## How it works under the hood (for the curious)
 
-`smb_client` is deliberately transport-agnostic: it moves bytes only through a
-**send/recv seam** - two function pointers you supply. That is why the whole
-protocol is unit-tested on a PC against a scripted mock server, with no real
-network. To run it on a real device you provide the glue that connects the seam
-to a socket. In this sketch that glue is `cl_send` / `cl_recv`, which sit on top
-of `protocore_client`, the library's shared outbound TCP transport:
+`smb_client` works with each transport, and that is the design. It moves bytes only through a **send and
+receive interface**: two function addresses that you give. Thus the host test `native_smb` covers
+the whole protocol against a mock server with a script, with no real network.
+
+To run it on a real device, you give the code that connects the interface to a socket. In this sketch,
+that code is `cl_send` / `cl_recv`. They are on top of `protocore_client`, the shared outbound TCP transport
+of the library:
 
 - `cl_send` writes all the bytes with `Tcp.client->send`.
-- `cl_recv` polls `Tcp.client->read` until data arrives, the peer closes, or a
-  deadline passes (SMB's messages are length-prefixed, and the engine reads
-  exactly one message at a time).
+- `cl_recv` calls `Tcp.client->read` again and again until data arrives, the peer closes, or a deadline
+  passes. Each SMB message has its length first, and the engine reads exactly one message at a time.
 
-Everything else - the Direct-TCP length framing, building the NTLMv2 response,
-wrapping the tokens in SPNEGO, threading the session / tree / file identifiers -
-happens inside `smb_open` / `smb_read` / `smb_close`. Point the seam at a
-TLS session, a serial link, or a test harness instead, and the same engine runs
-unchanged.
+All other work occurs in `smb_open` / `smb_read` / `smb_close`. That is the Direct-TCP length frame, the
+build of the NTLMv2 response, the SPNEGO wrapper of the tokens, and the session / tree / file identifiers.
+Point the interface at a TLS session, a serial link or a test harness in its place, and the same engine
+runs with no change.

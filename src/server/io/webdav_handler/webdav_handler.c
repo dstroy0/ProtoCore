@@ -5,10 +5,9 @@
  * @file webdav_handler.c
  * @brief WebDAV (RFC 4918) filesystem-backed request handling.
  *
- * The pure core - method classification, the 207 Multi-Status XML builder, header parsing - lives
- * in network_drivers/application/webdav/; this file is the half that needs a real filesystem
- * (PROPFIND/PUT/COPY/MOVE over a mounted subtree). WEBDAV requires FILE_SERVING, so the
- * file-serving helpers it calls are always present.
+ * The pure core is in network_drivers/application/webdav/. It has the method classes, the 207 Multi-Status XML builder,
+ * and the header parser. This file is the half that needs a real filesystem (PROPFIND/PUT/COPY/MOVE over a mounted
+ * subtree). WEBDAV requires FILE_SERVING. Thus the file helpers that it calls are always present.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -25,29 +24,30 @@
 #include "network_drivers/transport/tcp/tcp.h"
 #include "protocore.h"
 #include "server/clock/clock.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "server/io/webdav_handler/webdav_handler.h"
 #include "shared/mime/mime.h"
 #include "verba_scribo/verba_scribo.h"
 
 EMBED_BEGIN_DECLS
 
-// The parser's streaming-body sink is a single global hook (http_parser_set_stream_hooks): the last
-// registrar wins, so an OTA or upload service registering after dav() takes the sink away and a
-// bodied PUT to a DAV route buffers (bounded by BODY_BUF_SIZE) instead of streaming. The
-// buffered-PUT fallback below assumes that cannot happen, so the combination is rejected here.
+// The stream-body sink of the parser is a single global hook (http_parser_set_stream_hooks), and the last registrar
+// wins. An OTA or upload service that registers after dav() takes the sink away. A PUT with a body to a DAV route then
+// goes into a buffer (with the bound BODY_BUF_SIZE), and does not stream. The buffered-PUT fallback below assumes that
+// this cannot occur. Thus the build refuses the combination here.
 #if PROTOCORE_ENABLE_OTA || PROTOCORE_ENABLE_UPLOAD
 #error                                                                                                                 \
     "PROTOCORE_ENABLE_WEBDAV cannot be combined with PROTOCORE_ENABLE_OTA or PROTOCORE_ENABLE_UPLOAD: the parser's \
 streaming-body sink is a single global hook, so whichever registers last silently disables the others."
 #endif
 
-// Floor on the bytes one <D:response> costs. The fixed text of protocore_webdav_ms_entry is 204 (27 href
-// prologue + 66 prop/resourcetype opening + 18 resourcetype close + 93 propstat/response close) and
-// the href adds at least one more, so 192 under-states every real element. That makes
-// BUF_SIZE / 192 an over-estimate of how many entries the buffer holds, and the assert below still
-// requires it to come out under MAX_ENTRIES - which is what keeps the buffer, not the count, the
-// bound the Depth-1 PROPFIND listing loop stops on.
+// The minimum bytes of one <D:response>. The fixed text of protocore_webdav_ms_entry is 204: 27 href prologue + 66
+// prop/resourcetype open + 18 resourcetype close + 93 propstat/response close. The href adds at least one more. Thus
+// 192 is less than every real element.
+//
+// Thus BUF_SIZE / 192 is more than the count of entries that the buffer holds. The assert below still requires that
+// value to be under MAX_ENTRIES. Thus the buffer, and not the count, is the bound where the Depth-1 PROPFIND list loop
+// stops.
 #define PROTOCORE_WEBDAV_MIN_ENTRY_BYTES 192u
 static_assert(PROTOCORE_WEBDAV_BUF_SIZE / PROTOCORE_WEBDAV_MIN_ENTRY_BYTES < PROTOCORE_WEBDAV_MAX_ENTRIES,
               "PROTOCORE_WEBDAV_BUF_SIZE is large enough to hold PROTOCORE_WEBDAV_MAX_ENTRIES entries: raise "
@@ -55,12 +55,12 @@ static_assert(PROTOCORE_WEBDAV_BUF_SIZE / PROTOCORE_WEBDAV_MIN_ENTRY_BYTES < PRO
               "binding one (see the PROPFIND listing loop).");
 
 #if PROTOCORE_ENABLE_STREAM_BODY
-// Per-connection streaming-PUT state: each slot streams its body to its own file, so concurrent
-// PUTs never clobber one another and a transfer is never bounded by BODY_BUF_SIZE. Indexed by the
-// request's slot (req - http_pool).
+// Per-connection streaming-PUT state: each connection streams its body to its own file. Thus concurrent PUTs never
+// overwrite one another, and BODY_BUF_SIZE never bounds a transfer. Indexed by the connection of the request (req -
+// http_pool).
 typedef struct
 {
-    int fh;             ///< accessor handle for this slot's destination file; only valid while active.
+    int fh;             ///< accessor handle for the destination file of this connection; only valid while active.
     embed_bool active;  ///< file opened for the current PUT.
     embed_bool error;   ///< a write (or the open) failed.
     embed_bool existed; ///< target existed before this PUT (204 vs 201).
@@ -69,48 +69,46 @@ typedef struct
 } DavPut;
 #endif // PROTOCORE_ENABLE_STREAM_BODY
 
-// All WebDAV state, owned by one instance (internal linkage): the accessor root, the 207
-// Multi-Status build buffer, one directory entry's name, the per-slot streaming-PUT table, and
-// the lock table.
+// All WebDAV state, owned by one instance (internal linkage). It has the accessor root, the 207 Multi-Status build
+// buffer, and the name of one directory entry. It also has the per-connection streaming-PUT table, and the lock table.
 typedef struct
 {
     // The accessor root every operation here resolves against, bound in dav(). It is the whole
-    // mount: a DAV route carries its own subtree as a request-path piece (the mount point), so
+    // mount: a DAV route carries its own subtree as a request-path piece (the mount point). Thus
     // the subtree is part of the request and one root serves every mount registered.
     int root;
     embed_bool bound; ///< dav() ran; until it has, the root reports -1
 
     char buf[PROTOCORE_WEBDAV_BUF_SIZE];
 
-    // One directory entry's own name, for the Depth-1 PROPFIND listing - the only thing here that
-    // walks anything, and it walks exactly one level. Removing and copying a tree are the
-    // accessor's operations (protocore_fs_remove, protocore_fs_copy), so neither needs a stack here.
+    // The own name of one directory entry, for the Depth-1 PROPFIND list. That list is the only walk here, and it walks
+    // exactly one level. The accessor owns the remove and the copy of a tree (protocore_fs_remove, protocore_fs_copy).
+    // Thus neither needs a stack here.
     char child[PROTOCORE_FILESYSTEM_PATH_MAX];
 
 #if PROTOCORE_ENABLE_STREAM_BODY
-    // One streaming-PUT destination per connection slot, so concurrent PUTs never clobber one
-    // another. The only file handle held across calls: opened by one callback, written by another,
-    // and closed by the handler.
+    // One streaming-PUT destination for each connection. Thus concurrent PUTs never overwrite one another. The only
+    // file handle that lasts across calls. One callback opens it, another writes it, and the handler closes it.
     DavPut put[MAX_CONNS];
 #endif
 
-    // The server-global lock table (RFC 4918 sections 6-7). Zeroed, so every slot starts inactive
-    // and nothing is locked until a LOCK stores a token.
+    // The server-global lock table (RFC 4918 sections 6-7). Zeroed. Thus every entry starts inactive, and no lock
+    // exists until a LOCK stores a token.
     DavLockTable table;
 } DavCtx;
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define WEBDAV_HANDLER_OFF_CTX 0u
 static_assert(WEBDAV_HANDLER_OFF_CTX + sizeof(DavCtx) <= PROTOCORE_WEBDAV_BORROW,
               "PROTOCORE_WEBDAV_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     WEBDAV_HANDLER_OFF_CTX % _Alignof(DavCtx) == 0,
     "WEBDAV_HANDLER_OFF_CTX is not a multiple of alignof(DavCtx) - WEBDAV_HANDLER_CTX() would return a misaligned "
@@ -122,9 +120,9 @@ static_assert(
         const uint8_t *: (const DavCtx *)(const void *)((w) + WEBDAV_HANDLER_OFF_CTX),                                 \
         default: (DavCtx *)(void *)((w) + WEBDAV_HANDLER_OFF_CTX))
 
-// The accessor root, or -1 for "not bound yet". Stated here rather than as an initializer so the
-// context carries none and can live in a borrow that arrives zeroed. It takes a flag rather than a
-// sentinel value because root 0 is a valid root, so zero cannot mean unset - a zeroed field would
+// The accessor root, or -1 for "not bound yet". Stated here and not as an initializer so the
+// context carries none and can live in a borrow that arrives zeroed. It takes a flag and not a
+// sentinel value because root 0 is a valid root. Thus zero cannot mean unset - a zeroed field would
 // otherwise resolve every path against somebody else's storage before dav() ever ran.
 static int dav_root(uint8_t *work)
 {
@@ -148,29 +146,27 @@ static embed_bool dav_join(const char *root, const char *sub, char *out, size_t 
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = sep);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = sub);
     int wn = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
-    // wn <= 0 cannot fire: snprintf only returns negative on an encoding error, which "%s%s%s"
-    // cannot raise, and sep is "/" whenever root and sub are both empty, so the shortest join is
-    // one byte. The truncation half (wn >= cap) is exercised.
+    // wn <= 0 cannot fire. snprintf returns negative only on an encoding error, and "%s%s%s" cannot cause one. Also,
+    // sep is "/" when root and sub are both empty. Thus the shortest join is one byte. The tests cover the truncation
+    // half (wn >= cap).
     return wn > 0 && wn < (int)cap;
 }
 
-// Map a WebDAV request path to its on-disk path under the mount @p r. Strips the
-// mount prefix, rejects traversal, joins onto the FS root, and drops a trailing
-// '/'. Returns 0 on success, else the HTTP error code (403 traversal, 414 too
-// long) - the single source of truth for the path check, shared by the request
-// handler and the streaming-PUT begin hook.
+// Map a WebDAV request path to its on-disk path under the mount @p r. Strips the mount prefix, rejects traversal, joins
+// onto the FS root, and drops a '/' at the end. Returns 0 on success, else the HTTP error code (403 traversal, 414 too
+// long). It is the single source of the path check. The request handler and the streaming-PUT begin hook share it.
 static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, size_t cap)
 {
     size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN);
     // plen == 0 is unreachable: dav() always stores at least "*" - it appends the wildcard when the
-    // prefix lacks one, so even dav("") yields a one-character pattern.
+    // prefix lacks one. Thus even dav("") yields a one-character pattern.
     if (plen > 0 && r->path[plen - 1] == '*')
     {
         plen--;
     }
-    // Http.path_matches() against this same route, which already required reqpath to carry the mount
-    // prefix, so the length test always holds. Kept so a future caller that resolves without
-    // matching first still cannot index past the end of reqpath.
+    // Http.path_matches() against this same route, which already required reqpath to carry the mount prefix. Thus the
+    // length test always holds. It stays, because a caller that resolves with no match first must still not index past
+    // the end of reqpath.
     const char *sub =
         (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reqpath, .cap = MAX_PATH_LEN) >= plen) ? reqpath + plen : "";
     if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN - plen, .other = "..",
@@ -194,10 +190,10 @@ static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, 
 }
 
 #if PROTOCORE_ENABLE_STREAM_BODY
-// The server-global lock table (RFC 4918 §6-7). Zero-initialized, so every slot starts inactive and
+// The server-global lock table (RFC 4918 §6-7). Zero-initialized. Thus every entry starts inactive and
 
-// True if a write to the URL @p path is blocked by a lock the request does not present a token for. The
-// token, if any, comes from the request's If header (RFC 4918 §10.4 / §7).
+// True if a lock blocks a write to the URL @p path, and the request does not present its token. The token, if there is
+// one, comes from the If header of the request (RFC 4918 §10.4 / §7).
 static embed_bool dav_write_blocked(uint8_t *work, HttpReq *req, const char *path)
 {
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "If");
@@ -249,16 +245,16 @@ static embed_bool dav_coded_url_token(const char *coded, char *out, size_t cap)
 // Registered with http_parser_set_stream_hooks in dav().
 static void dav_put_abort_tramp(HttpReq *req)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_webdav_handler_span();
 
-    // The PUT was torn down before the handler ran: close the half-written file so
-    // the handle is not leaked (a leak eventually exhausts the filesystem's open slots).
+    // The PUT stopped before the handler ran. Close the half-written file. Thus the handle does not leak. A leak at
+    // last fills all the open-file entries of the filesystem.
     uint8_t slot = (uint8_t)(req - http_pool);
-    // long, but the streaming-body hooks are driven only by the HTTP/1.x byte parser, which never
-    // parses for the internal dispatch slots at and above MAX_CONNS. WEBDAV_HANDLER_CTX(work)->put[] is MAX_CONNS
-    // long, so the bound still has to be tested here.
+    // long. But only the HTTP/1.x byte parser drives the streaming-body hooks, and it never parses for the internal
+    // dispatch entries at and above MAX_CONNS. WEBDAV_HANDLER_CTX(work)->put[] is MAX_CONNS long. Thus the code must
+    // still test the bound here.
     if (slot < MAX_CONNS && WEBDAV_HANDLER_CTX(work)->put[slot].active)
     {
         Fs.io.handle = WEBDAV_HANDLER_CTX(work)->put[slot].fh;
@@ -269,8 +265,8 @@ static void dav_put_abort_tramp(HttpReq *req)
 
 static embed_bool dav_stream_put_begin(HttpReq *req)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_webdav_handler_span();
 
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "PUT", .cap = sizeof("PUT"),
@@ -284,8 +280,8 @@ static embed_bool dav_stream_put_begin(HttpReq *req)
     {
         HttpRoute *http_routes_ptr = HttpRoutes.at(protocore_http_route_span(), i);
         HttpRoute *r = http_routes_ptr;
-        // The !is_active half cannot fire: every entry below route_count was filled by
-        // fill_route_base, which sets is_active, and nothing ever clears it again.
+        // The !is_active half cannot fire. fill_route_base filled every entry below route_count, and it sets is_active.
+        // Nothing ever clears it again.
         if (!r->is_active || r->type != ROUTE_DAV)
         {
             continue;
@@ -316,8 +312,8 @@ static embed_bool dav_stream_put_begin(HttpReq *req)
         d->written = 0;
         if (dav_write_blocked(work, req, req->path))
         {
-            // Locked by another principal: consume the body but open no file, so the resource is not
-            // touched; the PUT handler answers 423 (RFC 4918 §7).
+            // Another principal holds the lock. Consume the body, but open no file. Thus the resource does not change.
+            // The PUT handler answers 423 (RFC 4918 §7).
             d->locked = EMBED_TRUE;
             return EMBED_TRUE;
         }
@@ -340,15 +336,15 @@ static embed_bool dav_stream_put_begin(HttpReq *req)
         {
             d->error = EMBED_TRUE;
         }
-        return EMBED_TRUE; // stream regardless so the body is consumed and the handler replies
+        return EMBED_TRUE; // stream in all cases; thus the parser takes the body, and the handler replies
     }
     return EMBED_FALSE;
 }
 
 static void dav_stream_put_data(HttpReq *req, const uint8_t *data, size_t len)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_webdav_handler_span();
 
     uint8_t slot = (uint8_t)(req - http_pool);
@@ -377,8 +373,8 @@ static void dav_stream_put_data(HttpReq *req, const uint8_t *data, size_t len)
 
 void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const char *fs_root)
 {
-    // Public API with a signature protocore.h fixes, so the borrow comes from the accessor rather
-    // than a parameter - the same way a callback reaches it.
+    // Public API with a signature that protocore.h sets. Thus the borrow comes from the accessor, and not from a
+    // parameter. A callback gets to it in the same way.
     uint8_t *work = protocore_webdav_handler_span();
     HttpRoute *http_routes_ptr = HttpRoutes.add(protocore_http_route_span());
     HttpRoute *r = http_routes_ptr;
@@ -416,11 +412,11 @@ void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const ch
     r->method = HTTP_GET; // unused: WebDAV dispatch keys off the raw method token
     MntV.args.backend = file_sys;
     MntV.args.root = fs_root;
-    Mnt.point_add(protocore_webdav_handler_span()); // null backend is legal: whatever is mounted
+    Mnt.point_add(protocore_webdav_handler_span()); // a null backend is legal: it uses the current mount
     r->mnt_id = MntV.u8;
 
-    // Bind the root every operation in this file resolves against. Re-binding a name already bound
-    // hands back the same handle, so a second mount costs nothing and both see the same storage.
+    // Bind the root that every operation in this file resolves against. A new bind of a name already bound gives back
+    // the same handle. Thus a second mount costs nothing, and both see the same storage.
     Fs.mount = "/";
     Fs.begin(protocore_filesystem_span());
     WEBDAV_HANDLER_CTX(work)->root = Fs.i32;
@@ -488,12 +484,17 @@ typedef struct
 } DavOwnCtx;
 static DavOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(webdav_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WEBDAV_BORROW));
+LocusCarcerum(webdav_span_site, MMGR_MAXIMUM_SECURITY(webdav_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_webdav_handler_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_WEBDAV_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_secure_persist_from(&webdav_span_site.webdav_span_cells, PROTOCORE_WEBDAV_BORROW);
     }
     return s_own.span;
 }
@@ -508,8 +509,8 @@ void protocore_dav_try_serve_dav(uint8_t *work)
     {
         HttpRoute *http_routes_ptr = HttpRoutes.at(protocore_http_route_span(), i);
         HttpRoute *r = http_routes_ptr;
-        // The !is_active half cannot fire: every entry below route_count was filled by
-        // fill_route_base, which sets is_active, and nothing ever clears it again.
+        // The !is_active half cannot fire. fill_route_base filled every entry below route_count, and it sets is_active.
+        // Nothing ever clears it again.
         if (!r->is_active || r->type != ROUTE_DAV)
         {
             continue;
@@ -556,7 +557,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
     Mnt.root_of(work);
     const char *root = MntV.text;
 
-    // Expire any timed-out locks (RFC 4918 §6.6) before this request consults the table, so a stale lock
+    // Expire any timed-out locks (RFC 4918 §6.6) before this request consults the table. Thus a stale lock
     // never gates a write. The clock is protocore_millis() (pluggable); seconds are enough for lock lifetimes.
     uint32_t dav_now_s = (uint32_t)(Clock.ms / 1000u);
     Webdav.lock_sweep(work, &WEBDAV_HANDLER_CTX(work)->table, dav_now_s);
@@ -608,12 +609,12 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
 #if PROTOCORE_ENABLE_STREAM_BODY
         if (req->body_streaming)
         {
-            // The body was written to this slot's file as it arrived (dav_stream_put_*).
+            // The body went to the file of this connection as it arrived (dav_stream_put_*).
             DavPut *d = &WEBDAV_HANDLER_CTX(work)->put[slot_id];
             if (d->locked)
             {
                 d->locked = EMBED_FALSE;
-                dav_send_status(slot_id, 423, ""); // Locked: the body was consumed but nothing was written
+                dav_send_status(slot_id, 423, ""); // Locked: the parser took the body, but the code wrote nothing
                 return;
             }
             if (d->active)
@@ -624,7 +625,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             }
             else
             {
-                dav_send_status(slot_id, 409, ""); // parent missing / not writable
+                dav_send_status(slot_id, 409, ""); // parent absent / not writable
                 return;
             }
             if (d->error)
@@ -642,14 +643,15 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             dav_send_status(slot_id, 423, ""); // Locked: no / wrong lock token in the If header
             return;
         }
-        // One call creates, writes, and closes, so no handle is held across a statement here.
+        // One call creates, writes, and closes. Thus no handle lasts across a statement here.
         //
-        // Only an empty CL:0 PUT reaches this buffered path, so body_len is normally 0: a bodied PUT
-        // to a DAV route always streams (dav() registers the sink, and the #error at the top of this
-        // file is what makes that hold - no other service can have taken the single global hook), and
-        // stream_begin's only decline reasons for a matched DAV route are the ones that also fail the
-        // top-level resolve above. The body is written anyway so a caller that somehow does arrive
-        // buffered stores it instead of having it silently dropped.
+        // Only an empty CL:0 PUT gets to this buffered path. Thus body_len is normally 0. A PUT with a body to a DAV
+        // route always streams, because dav() registers the sink. The #error at the top of this file makes that hold,
+        // because no other service can take the single global hook.
+        //
+        // For a matched DAV route, the only reasons that stream_begin declines also fail the top-level resolve above.
+        // The code still writes the body. Thus a caller that arrives buffered stores it, and does not lose it with no
+        // error.
         Fs.path.root = dav_root(work);
         Fs.path.dir = fs_path;
         Fs.path.name = "";
@@ -663,7 +665,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         Fs.write_file(protocore_filesystem_span());
         if (!Fs.ok)
         {
-            dav_send_status(slot_id, 409, ""); // parent missing / not writable
+            dav_send_status(slot_id, 409, ""); // parent absent / not writable
             return;
         }
         dav_send_status(slot_id, existed ? 204 : 201, "");
@@ -685,8 +687,8 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             dav_send_status(slot_id, 404, "");
             return;
         }
-        // A collection and its members go in one call: the accessor owns the walk, so the target
-        // being a file or a tree does not change what DELETE does here.
+        // A collection and its members go in one call, because the accessor owns the walk. Thus DELETE does the same
+        // here for a file and for a tree.
         Fs.path.root = dav_root(work);
         Fs.path.dir = fs_path;
         Fs.path.name = "";
@@ -747,8 +749,8 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             dav_send_status(slot_id, 403, "");
             return;
         }
-        // Both COPY and MOVE write the destination; MOVE additionally removes the source. Each locked
-        // target needs the matching token in the If header (RFC 4918 §7).
+        // Both COPY and MOVE write the destination. MOVE also removes the source. Each locked target needs the matching
+        // token in the If header (RFC 4918 §7).
         WebDavMethod webdav_value = Webdav.method(work, req->method);
         embed_bool is_move = webdav_value == DAV_M_MOVE;
         if (dav_write_blocked(work, req, dest_url) || (is_move && dav_write_blocked(work, req, req->path)))
@@ -856,8 +858,8 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         const uint32_t timeout_s = 3600; // the lock lifetime advertised in <D:timeout> below
         uint32_t expiry_s = dav_now_s + timeout_s;
 
-        // A LOCK carrying the token in its If header is a refresh (RFC 4918 §9.10.2): extend the held
-        // lock's timeout rather than taking a new one.
+        // A LOCK with the token in its If header is a refresh (RFC 4918 §9.10.2). Extend the timeout of the current
+        // lock, and do not take a new one.
         const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "If");
         const char *if_hdr = http_parser_text;
         char iftok[PROTOCORE_DAV_LOCK_TOKEN_MAX];
@@ -876,7 +878,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
 
         char token[PROTOCORE_DAV_LOCK_TOKEN_MAX];
         embed_bool shared, depth_inf;
-        if (lk) // refreshed an existing lock: echo its stored scope / depth / token
+        if (lk) // refreshed a current lock: echo its stored scope / depth / token
         {
             size_t sb_token = 0;
             sb_token = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = token, .cap = sizeof(token), .at = sb_token,
@@ -917,7 +919,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
                                                             /*exclusive=*/!shared, depth_inf, expiry_s);
             if (!webdav_ptr)
             {
-                dav_send_status(slot_id, 423, ""); // a conflicting lock already holds this resource / subtree
+                dav_send_status(slot_id, 423, ""); // a lock in conflict already holds this resource / subtree
                 return;
             }
         }
@@ -986,7 +988,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
 
     case DAV_M_PROPFIND: {
         // Every property reported for the target - collection or not, size, mtime - is a field of
-        // one directory record, so one stat reads all three.
+        // one directory record. Thus one stat reads all three.
         protocore_mnt_stat fst;
         Fs.path.root = dav_root(work);
         Fs.path.dir = fs_path;
@@ -1006,10 +1008,9 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         int webdav_i32 = Webdav.depth(work, http_parser_text, 1);
         int depth = webdav_i32;
 
-        // RFC 4918 9.1.1: this server lists at most one level, so a Depth: infinity
-        // PROPFIND is rejected with 403 + the propfind-finite-depth precondition rather
-        // than silently returning a partial (one-level) 207 the client would read as
-        // complete. Clients wanting a listing use Depth: 0 or 1.
+        // RFC 4918 9.1.1: this server lists at most one level. Thus it rejects a Depth: infinity PROPFIND with 403 and
+        // the propfind-finite-depth precondition. It does not return a partial (one-level) 207 that the client reads as
+        // complete. A client that wants a list uses Depth: 0 or 1.
         if (depth == PROTOCORE_DAV_DEPTH_INFINITY)
         {
             static const char body[] = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
@@ -1018,7 +1019,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             return;
         }
 
-        // Self href: the request path, with a trailing '/' for a collection.
+        // Self href: the request path, with a '/' at the end for a collection.
         char self_href[MAX_PATH_LEN + 2];
         size_t sb_self_href = 0;
         sb_self_href = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = self_href, .cap = sizeof(self_href),
@@ -1029,7 +1030,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             self_href[0] = '\0';
         }
         size_t sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = self_href, .cap = sizeof(self_href));
-        // HttpReq::path[MAX_PATH_LEN] and the parser always leaves at least "/" in it, so sl is
+        // HttpReq::path[MAX_PATH_LEN] and the parser always leaves at least "/" in it. Thus sl is
         // between 1 and MAX_PATH_LEN-1. That makes `sl == 0` impossible, and makes the room test
         // below always true (self_href is MAX_PATH_LEN+2). Both are kept as bounds on an index.
         if (isdir && (sl == 0 || self_href[sl - 1] != '/'))
@@ -1069,7 +1070,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             int count = 0;
             for (;;)
             {
-                // One readdir hands back the entry's facts and its own name together, so a child
+                // One readdir hands back the entry's facts and its own name together. Thus a child
                 // costs one call and the name it writes is already the leaf.
                 protocore_mnt_stat cst;
                 Fs.io.handle = d;
@@ -1124,9 +1125,8 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
     }
 
     case DAV_M_PROPPATCH: {
-        // Read-only properties (no dead-property store): answer 207 with each
-        // requested property refused 403, rather than 405 - keeps Explorer/Finder,
-        // which PROPPATCH a timestamp right after a PUT, from erroring.
+        // Read-only properties (no dead-property store). Answer 207, with a 403 refusal for each requested property,
+        // and not 405. Explorer/Finder PROPPATCH a timestamp just after a PUT, and this keeps them from an error.
         Fs.path.root = dav_root(work);
         Fs.path.dir = fs_path;
         Fs.path.name = "";

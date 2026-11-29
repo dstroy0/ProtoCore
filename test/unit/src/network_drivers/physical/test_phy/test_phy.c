@@ -3,23 +3,25 @@
 //
 // Host tests for layer 1 driven through a real backend (network_drivers/physical/physical.h).
 //
-// The env declares PROTOCORE_PHYSICAL_HAS_BACKEND=1, so test/core_setup/hal/host/physical stands in for silicon
+// The env declares PROTOCORE_PHYSICAL_HAS_BACKEND=1. Thus test/core_setup/hal/host/physical stands in for silicon
 // and the link can actually be up. That is what makes the readouts checkable: the no-op stubs
-// answer every one of them with an empty value, so a caller that mishandles a live link reads
+// answer every one of them with an empty value. Thus a caller that mishandles a live link reads
 // exactly like one that works.
 //
 // test_i_egress_mac_tracks_the_route is the load-bearing case. RFC 826 sizes a hardware address at
 // ar$hln = 6 octets and RFC 1122 sec 3.3.1.2 makes the default route the interface traffic leaves
-// by, so the address a peer will see is the address of THAT interface - not of whichever radio the
+// by. Thus the address a peer will see is the address of THAT interface - not of whichever radio the
 // device also has. Only a build with a link up can tell the two readouts apart.
 //
-// The backend holds one static link state with no reset, so bring-up is monotonic and the cases run
+// The backend holds one static link state with no reset. Thus bring-up is monotonic and the cases run
 // in the order the file lists them.
 
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/physical/radio_power/radio_power.h"
 
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -89,7 +91,7 @@ static embed_bool ps_set(protocore_phy_ps mode)
 
 // ---- nothing up -----------------------------------------------------------
 
-// Before any bring-up there is no default route, so egress names no interface and no address.
+// Before any bring-up there is no default route. Thus egress names no interface and no address.
 void test_a_no_link_reports_no_route(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IF_ANY, egress());
@@ -108,7 +110,7 @@ void test_a_no_link_reports_no_route(void)
 
     // No route means no egress address, even before any interface has one of its own.
     uint8_t mac[6];
-    memset(mac, 0xFF, sizeof(mac));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mac), .val = (uint8_t)(0xFF), .bytes = (sizeof(mac)));
     PhysicalV.read.mac = mac;
     Physical.egress_mac(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok);
@@ -141,10 +143,10 @@ void test_b_station_bring_up_is_live(void)
 void test_c_ssid_reads_back(void)
 {
     char out[64];
-    memset(out, 0x7F, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0x7F), .bytes = (sizeof(out)));
 
     size_t n = read_ssid(out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(strlen("protocore-net"), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("protocore-net"), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_STRING("protocore-net", out);
     TEST_ASSERT_EQUAL_CHAR('\0', out[n]);
 }
@@ -153,7 +155,7 @@ void test_c_ssid_reads_back(void)
 void test_d_ssid_truncates_to_the_callers_cap(void)
 {
     char small[6];
-    memset(small, 0x7F, sizeof(small));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)(0x7F), .bytes = (sizeof(small)));
 
     size_t n = read_ssid(small, sizeof(small));
     TEST_ASSERT_EQUAL_size_t(sizeof(small) - 1u, n);
@@ -169,7 +171,7 @@ void test_d_ssid_truncates_to_the_callers_cap(void)
     TEST_ASSERT_EQUAL_STRING("y", untouched);
 }
 
-// IEEE 802.11-2020 9.4.2.2: an SSID element carries at most 32 octets, so a longer one is cut to
+// IEEE 802.11-2020 9.4.2.2: an SSID element carries at most 32 octets. Thus a longer one is cut to
 // the standard's limit and never reported past it.
 void test_e_ssid_is_capped_at_the_802_11_limit(void)
 {
@@ -190,7 +192,7 @@ void test_e_ssid_is_capped_at_the_802_11_limit(void)
 void test_f_station_mac_is_locally_administered_unicast(void)
 {
     uint8_t mac[6];
-    memset(mac, 0, sizeof(mac));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mac), .val = (uint8_t)(0), .bytes = (sizeof(mac)));
 
     PhysicalV.read.mac = mac;
     Physical.wifi_mac(protocore_physical_span());
@@ -248,8 +250,8 @@ void test_i_egress_mac_tracks_the_route(void)
 {
     uint8_t sta[6];
     uint8_t out[6];
-    memset(sta, 0, sizeof(sta));
-    memset(out, 0, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sta), .val = (uint8_t)(0), .bytes = (sizeof(sta)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
 
     PhysicalV.read.mac = sta;
     Physical.wifi_mac(protocore_physical_span());
@@ -259,7 +261,7 @@ void test_i_egress_mac_tracks_the_route(void)
     Physical.egress_mac(protocore_physical_span());
     TEST_ASSERT_TRUE(PhysicalV.ok);
 
-    TEST_ASSERT_TRUE(memcmp(sta, out, 6) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sta), .other = (out), .bytes = (6))) != 0);
     TEST_ASSERT_EQUAL_HEX8(0x02, out[0] & 0x02u);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[0] & 0x01u);
 }
@@ -271,7 +273,7 @@ void test_i_egress_mac_tracks_the_route(void)
 void test_j_ipv6_global_address(void)
 {
     protocore_ip addr;
-    memset(&addr, 0, sizeof(addr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&addr), .val = (uint8_t)(0), .bytes = (sizeof(addr)));
 
     Physical.ip6_ready(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok); // ready() is not init()
@@ -286,7 +288,7 @@ void test_j_ipv6_global_address(void)
     TEST_ASSERT_TRUE(PhysicalV.ok);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_V6, addr.family);
 
-    // RFC 3849 reserves 2001:db8::/32 for documentation, which is what the backend answers with.
+    // RFC 3849 reserves 2001:db8::/32 for documentation, and the backend answers with an address from it.
     TEST_ASSERT_EQUAL_HEX8(0x20, addr.bytes[0]);
     TEST_ASSERT_EQUAL_HEX8(0x01, addr.bytes[1]);
     TEST_ASSERT_EQUAL_HEX8(0x0D, addr.bytes[2]);
@@ -382,7 +384,7 @@ void test_n_monitor_mode_tunes_and_refuses_a_null_sink(void)
 }
 
 // The mode names are the layer's own vocabulary, not a vendor's, and an unknown value renders as
-// the active mode of 802.11-2020 11.2.3.2 rather than as a made-up name.
+// the active mode of 802.11-2020 11.2.3.2 and not as a made-up name.
 void test_o_power_save_names(void)
 {
     Radio.ps.mode = PROTOCORE_PHY_PS_NONE;

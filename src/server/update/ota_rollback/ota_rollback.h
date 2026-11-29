@@ -26,7 +26,7 @@
 EMBED_BEGIN_DECLS
 
 /** @brief OTA image states, mirroring PROTOCORE_PLATFORM_IMG_* so the core is host-pure. These arrive
- *  from the platform seam as a uint8_t and are compared, so integer constants - cast-free. */
+ *  from the platform seam as a uint8_t and are compared. Thus integer constants - cast-free. */
 #define PROTOCORE_OTA_IMG_NEW 0
 #define PROTOCORE_OTA_IMG_PENDING_VERIFY 1
 #define PROTOCORE_OTA_IMG_VALID 2
@@ -102,18 +102,18 @@ typedef struct
     void (*const tick)(const uint8_t *work);
 } OtaRollbackNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in OtaRollbackV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in OtaRollbackV, or a region of the borrow at a fixed offset.
 void protocore_ota_rollback_decide(const uint8_t *work);
 void protocore_ota_rollback_state(const uint8_t *work);
 void protocore_ota_rollback_commit(const uint8_t *work);
 void protocore_ota_rollback_rollback(const uint8_t *work);
 void protocore_ota_rollback_tick(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `OtaRollback.decide(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `OtaRollback.decide(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const OtaRollbackNs OtaRollback __attribute__((unused)) = {
     .decide = protocore_ota_rollback_decide,
     .state = protocore_ota_rollback_state,

@@ -18,8 +18,8 @@
 
 EMBED_BEGIN_DECLS
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -440,7 +440,7 @@ void protocore_sdi12_check_crc(const uint8_t *work)
     }
     size_t data_len = len - SDI12_CRC_CHARS;
     char enc[SDI12_CRC_CHARS];
-    // The checksum is captured before the encode runs: both report through the one namespace, so
+    // The checksum is captured before the encode runs: both report through the one namespace. Thus
     // nesting them would have the encode read its own outcome.
     Sdi12V.crc16_args.data = (const uint8_t *)resp;
     Sdi12V.crc16_args.len = data_len;

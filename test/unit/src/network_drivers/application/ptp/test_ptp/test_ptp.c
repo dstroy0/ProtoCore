@@ -3,43 +3,49 @@
 //
 // Host tests for the PTPv2 message codec (network_drivers/application/ptp/ptp.h).
 //
-// IEEE 1588-2008 is a paid document and is not in this tree. The wire format tested here is taken
-// from IEEE Std 802.1AS-2020, a published profile of IEEE Std 1588 that reproduces the PTP data
-// types and the common message header verbatim, downloaded and read in this session
-// (standards.ieee.org GET program). Its clause numbers are cited on every case that uses it.
+// IEEE 1588-2008 is a paid document, and is not in this tree. The tested wire format comes from
+// IEEE Std 802.1AS-2020 (standards.ieee.org GET program). That is a published profile of IEEE Std
+// 1588, and it reproduces the PTP data types and the common message header verbatim. Every case
+// that uses it cites its clause numbers.
 //
-// The two load-bearing cases rest on values that document prints in full:
+// The two main cases rest on values that the document prints in full:
+//
+// ```
 //   test_correction_field_published_example - 802.1AS-2020 6.4.3.3: "2.5 ns is expressed as
 //     0x0000 0000 0002 8000", repeated in 11.4.2.6.
 //   test_timestamp_published_example - 802.1AS-2020 6.4.3.4: "+2.000000001 seconds is represented
 //     by seconds = 0x0000 0000 0002 and nanoseconds = 0x0000 0001".
-// The header and body offsets come from Table 10-7 (PTP message header), Table 10-11 (Announce),
-// Table 11-8 (Sync), Table 11-10 (Follow_Up), Table 11-12 (Pdelay_Req), Table 11-13 (Pdelay_Resp)
-// and Table 11-14 (Pdelay_Resp_Follow_Up). Octet order is 6.4.4.3 / 6.4.4.4 (most significant octet
-// nearest the beginning of the PDU). The 48-bit-seconds + 32-bit-nanoseconds timestamp is also
-// published in RFC 8877 sec 4.3 ("PTP uses an 80-bit timestamp format ... Nanoseconds ... in the
-// range 0 to (10^9)-1"). The E2E offset and delay equations are derived from RFC 5905 sec 8
-// (docs/learn/rfc/text/rfc5905.txt), the derivation is written out on the case. The P2P link delay
-// is 802.1AS-2020 Equation (11-1). Ports 319 and 320 are the IANA Service Name and Transport
-// Protocol Port Number Registry assignments ptp-event and ptp-general.
+// ```
 //
-// What could not be sourced. 802.1AS uses only the peer-delay mechanism, so it publishes no
-// messageType number for Delay_Req or Delay_Resp and no body layout for them; IEEE 1588-2008
-// Table 19 and Tables 27 to 31 would, and could not be obtained. Those two enumerators are
-// therefore asserted only through the published event/general rule of 11.4.2.2, and the Delay_Resp
-// body is asserted as the PortIdentity structure of 6.4.3.7 plus a round trip, never as a number
-// read off ptp.h. Nothing about a negative nanosecond input to a host helper is published anywhere,
-// so test_a_negative_instant_still_yields_a_well_formed_timestamp asserts only that the output is a
+// The header and body offsets come from Table 10-7 (PTP message header), Table 10-11
+// (Announce), Table 11-8 (Sync), Table 11-10 (Follow_Up), Table 11-12 (Pdelay_Req), Table 11-13
+// (Pdelay_Resp) and Table 11-14 (Pdelay_Resp_Follow_Up). The octet order is 6.4.4.3 / 6.4.4.4: the
+// most significant octet is nearest the start of the PDU.
+//
+// RFC 8877 sec 4.3 also publishes the 48-bit-seconds + 32-bit-nanoseconds timestamp, an 80-bit
+// format with Nanoseconds from 0 to (10^9)-1. The E2E offset and delay equations come from RFC 5905
+// sec 8 (docs/learn/rfc/text/rfc5905.txt), with the derivation on the case. The P2P link delay is
+// 802.1AS-2020 Equation (11-1). Ports 319 and 320 are the ptp-event and ptp-general assignments in
+// the IANA Service Name and Transport Protocol Port Number Registry.
+//
+// What has no source. 802.1AS uses only the peer-delay mechanism. Thus it publishes no messageType
+// number for Delay_Req or Delay_Resp, and no body layout for them. IEEE 1588-2008 Table 19 and Tables
+// 27 to 31 have them, and are not available. Thus the test asserts those two enumerators only through
+// the published event/general rule of 11.4.2.2. It asserts the Delay_Resp body as the PortIdentity
+// structure of 6.4.3.7 plus a round trip, and never as a number from ptp.h.
+//
+// No document says anything about a negative nanosecond input to a host helper. Thus
+// test_a_negative_instant_still_yields_a_well_formed_timestamp asserts only that the output is a
 // legal Timestamp.
 //
-// Scope note: the module implements plain IEEE 1588-2008, not the gPTP profile, so the profile-only
-// additions of 802.1AS (minorVersionPTP = 1, the 32-octet Follow_Up information TLV, the path trace
-// TLV, majorSdoId = 0x1) are not asserted here.
+// Scope note: the module implements plain IEEE 1588-2008, and not the gPTP profile. Thus the test
+// does not assert the profile-only additions of 802.1AS: minorVersionPTP = 1, the 32-octet Follow_Up
+// information TLV, the path trace TLV, and majorSdoId = 0x1.
 //
 // test_pdelay_req_frame_is_fifty_four_octets FAILS. See its comment.
 
 #include "network_drivers/application/ptp/ptp.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -57,10 +63,10 @@ static const uint8_t REQ_ID[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x11, 0x22
 
 static void base_header(protocore_ptp_header *h)
 {
-    memset(h, 0, sizeof(*h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (h), .val = (uint8_t)(0), .bytes = (sizeof(*h)));
     h->version = 2;
     h->domain = 0;
-    memcpy(h->clock_identity, CLOCK_ID, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h->clock_identity), .src = (CLOCK_ID), .bytes = (8));
     h->port_number = 1;
     h->sequence_id = 0x1234;
     h->log_interval = -3;
@@ -73,7 +79,11 @@ static uint16_t be16(const uint8_t *p)
 }
 
 // 802.1AS-2020 6.4.3.4 prints one example of the Timestamp type:
+//
+// ```
 //   "+2.000000001 seconds is represented by seconds = 0x0000 0000 0002 and nanoseconds = 0x0000 0001"
+// ```
+//
 // 2.000000001 s in signed nanoseconds is 2 * 10^9 + 1 = 2000000001.
 void test_timestamp_published_example(void)
 {
@@ -88,7 +98,7 @@ void test_timestamp_published_example(void)
     TEST_ASSERT_EQUAL_INT64(2000000001LL, PtpV.value);
 
     // 6.4.3.4 struct Timestamp {UInteger48 seconds; UInteger32 nanoseconds;}, written per 6.4.4.5
-    // (first member nearest the start, no padding) and 6.4.4.4, so 6 octets then 4 octets.
+    // (first member nearest the start, no padding) and 6.4.4.4. Thus 6 octets then 4 octets.
     uint8_t w[PROTOCORE_PTP_TS_LEN];
     PtpV.ts_write_args.p = w;
     PtpV.ts_write_args.ts = &ts;
@@ -97,8 +107,8 @@ void test_timestamp_published_example(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, w, sizeof(WANT));
 }
 
-// RFC 8877 sec 4.3: "PTP uses an 80-bit timestamp format", 80 bits = 10 octets, of which the low 32
-// are Nanoseconds, leaving 48 for Seconds. 802.1AS-2020 6.4.3.4 gives the same split by type.
+// RFC 8877 sec 4.3: PTP uses an 80-bit timestamp format. 80 bits = 10 octets. The low 32 bits are
+// Nanoseconds, and the other 48 are Seconds. 802.1AS-2020 6.4.3.4 gives the same split by type.
 void test_timestamp_octet_layout(void)
 {
     TEST_ASSERT_EQUAL_size_t(10, (size_t)PROTOCORE_PTP_TS_LEN);
@@ -133,7 +143,7 @@ void test_timestamp_octet_layout(void)
     TEST_ASSERT_EQUAL_UINT32(999999999U, back.nanoseconds);
 }
 
-// 802.1AS-2020 6.4.3.4: "The nanoseconds member is always less than 10^9", so the split of an
+// 802.1AS-2020 6.4.3.4: "The nanoseconds member is always less than 10^9". Thus the split of an
 // instant into (seconds, nanoseconds) is unique and the conversion is invertible.
 void test_nanosecond_conversion_is_exact_and_carries_at_one_second(void)
 {
@@ -159,9 +169,9 @@ void test_nanosecond_conversion_is_exact_and_carries_at_one_second(void)
     TEST_ASSERT_EQUAL_UINT32(500000000U, ts.nanoseconds);
 }
 
-// 6.4.3.4 makes Timestamp "a positive time with respect to the epoch" over unsigned members, so a
-// negative instant has no representation and no document states what a converter owes for one.
-// Only the well-formedness of the output is asserted: whatever it does, it must not hand back a
+// 6.4.3.4 makes Timestamp a positive time with respect to the epoch, over unsigned members. Thus a
+// negative instant has no representation, and no document states what a converter must give for
+// one. The test asserts only that the output has a correct form. The converter must not give back a
 // nanoseconds member of one second or more.
 void test_a_negative_instant_still_yields_a_well_formed_timestamp(void)
 {
@@ -183,11 +193,14 @@ void test_a_negative_instant_still_yields_a_well_formed_timestamp(void)
     TEST_ASSERT_TRUE(ts.nanoseconds < 1000000000U);
 }
 
-// 802.1AS-2020 6.4.3.3: "The TimeInterval type represents time intervals, in units of 2^-16 ns. ...
-// For example: 2.5 ns is expressed as: 0x0000 0000 0002 8000", and 11.4.2.6 repeats it of the
-// correctionField itself. 2.5 * 65536 = 163840 = 0x28000, which is that value.
-// The negative of the same interval, as an Integer64 in twos complement (6.4.2):
+// 802.1AS-2020 6.4.3.3: the TimeInterval type is a time interval in units of 2^-16 ns. Its example
+// gives 2.5 ns as 0x0000 0000 0002 8000, and 11.4.2.6 repeats it for the correctionField.
+// 2.5 * 65536 = 163840 = 0x28000, which is that value. The negative of the same interval, as an
+// Integer64 in twos complement (6.4.2):
+//
+// ```
 //   2^64 - 0x28000 = 0xFFFFFFFFFFFD8000.
+// ```
 void test_correction_field_published_example(void)
 {
     protocore_ptp_header h;
@@ -234,6 +247,8 @@ void test_correction_field_published_example(void)
 }
 
 // 802.1AS-2020 Table 10-7 (PTP message header), octets and offset:
+//
+// ```
 //   majorSdoId (bits 7..4) + messageType (bits 3..0)   1   0
 //   minorVersionPTP (bits 7..4) + versionPTP (3..0)    1   1
 //   messageLength                                      2   2
@@ -246,9 +261,11 @@ void test_correction_field_published_example(void)
 //   sequenceId                                         2   30
 //   controlField                                       1   32
 //   logMessageInterval                                 1   33
-// 33 + 1 = 34 octets. sourcePortIdentity is a PortIdentity (6.4.3.7): ClockIdentity, which is an
-// Octet8 (6.4.3.6), then UInteger16 portNumber, laid out first member first with no padding
-// (6.4.4.5), so the clock identity is 20..27 and the port number is 28..29.
+// ```
+//
+// 33 + 1 = 34 octets. sourcePortIdentity is a PortIdentity (6.4.3.7). That is a ClockIdentity, an
+// Octet8 (6.4.3.6), then the UInteger16 portNumber. The layout is first member first, with no
+// padding (6.4.4.5). Thus the clock identity is 20..27, and the port number is 28..29.
 void test_common_header_field_offsets(void)
 {
     protocore_ptp_header h;
@@ -272,22 +289,22 @@ void test_common_header_field_offsets(void)
     Ptp.build_header(ptp_work);
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_PTP_HEADER_LEN, PtpV.n);
 
-    // 6.4.4.4: "one octet contains multiple fields ... the bit positions within the octet ... shall
-    // be preserved", so octet 0 is (majorSdoId << 4) | messageType = (0x1 << 4) | 0xB = 0x1B.
+    // 6.4.4.4: when one octet holds several fields, the bit positions in the octet stay as they are.
+    // Thus octet 0 is (majorSdoId << 4) | messageType = (0x1 << 4) | 0xB = 0x1B.
     TEST_ASSERT_EQUAL_HEX8(0x1B, buf[0]);
-    // 10.6.2.2.4: versionPTP "shall be 2". The module is IEEE 1588-2008, where the nibble above it
-    // is reserved and transmitted 0, so octet 1 is 0x02.
+    // 10.6.2.2.4: versionPTP is 2. The module is IEEE 1588-2008, where the nibble above it is a
+    // reserved field, and goes out as 0. Thus octet 1 is 0x02.
     TEST_ASSERT_EQUAL_HEX8(0x02, buf[1]);
     // 10.6.2.2.5: messageLength is "the total number of octets that form the PTP message",
     // 34 + 30 = 64.
     TEST_ASSERT_EQUAL_UINT16(64, be16(buf + 2));
     TEST_ASSERT_EQUAL_HEX8(0x2A, buf[4]);
-    // 8.1: "The value of minorSdoId for a gPTP domain shall be 0x00"; NOTE 2 there records that the
-    // same octet was a reserved field "transmitted as 0" before minorSdoId existed.
+    // 8.1: the value of minorSdoId for a gPTP domain is 0x00. Its NOTE 2 records that the same octet
+    // was a reserved field, sent as 0, before minorSdoId existed.
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[5]);
     TEST_ASSERT_EQUAL_UINT16(0x0208, be16(buf + 6));
-    // 10.6.2.2.10: messageTypeSpecific "is transmitted with all bits of the field 0". Octets 16..19
-    // being zero is also what fixes correctionField ending at 15 and sourcePortIdentity at 20.
+    // 10.6.2.2.10: messageTypeSpecific goes out with all bits of the field 0. Zero in octets 16..19
+    // also fixes the end of correctionField at 15, and the start of sourcePortIdentity at 20.
     for (int i = 16; i < 20; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x00, buf[i]);
@@ -300,7 +317,7 @@ void test_common_header_field_offsets(void)
     TEST_ASSERT_EQUAL_HEX8(0xFD, buf[33]);
 }
 
-// Every header field survives a build/parse pair unchanged, including the extremes of each width.
+// Every header field survives a build/parse pair with no change, also the extremes of each width.
 void test_header_round_trip(void)
 {
     protocore_ptp_header h;
@@ -344,7 +361,11 @@ void test_header_round_trip(void)
 }
 
 // 802.1AS-2020 Table 11-5 (Values for messageType field):
+//
+// ```
 //   Sync 0x0, Pdelay_Req 0x2, Pdelay_Resp 0x3, Follow_Up 0x8, Pdelay_Resp_Follow_Up 0xA.
+// ```
+//
 // Table 10-8 adds Announce 0xB.
 void test_message_type_values(void)
 {
@@ -356,11 +377,10 @@ void test_message_type_values(void)
     TEST_ASSERT_EQUAL_UINT8(0xB, PROTOCORE_PTP_ANNOUNCE);
 }
 
-// 11.4.2.2: "The most significant bit of the message ID field divides this field in half between
-// event and general messages, i.e., it is 0 for event messages and 1 for general messages."
-// Table 10-10 classes Delay_Req as an Event message; Delay_Resp answers it and so is General, as
-// every reply in the request-response pair is. 802.1AS publishes no number for either, so this
-// class bit is all that is asserted of them.
+// 11.4.2.2: the most significant bit of the message ID field divides the field in half. It is 0 for
+// event messages, and 1 for general messages. Table 10-10 puts Delay_Req in the Event class.
+// Delay_Resp answers it, and thus is General, as every reply in the request-response pair is.
+// 802.1AS publishes no number for either. Thus the test asserts only this class bit for them.
 void test_event_and_general_message_classes(void)
 {
     TEST_ASSERT_EQUAL_UINT8(0, PROTOCORE_PTP_SYNC & 0x8);
@@ -372,7 +392,7 @@ void test_event_and_general_message_classes(void)
     TEST_ASSERT_EQUAL_UINT8(8, PROTOCORE_PTP_PDELAY_RESP_FOLLOW_UP & 0x8);
     TEST_ASSERT_EQUAL_UINT8(8, PROTOCORE_PTP_ANNOUNCE & 0x8);
 
-    // No two enumerators share a number, so a parsed low nibble names one message.
+    // No two enumerators share a number. Thus a parsed low nibble names one message.
     static const uint8_t ALL[8] = {PROTOCORE_PTP_SYNC,
                                    PROTOCORE_PTP_DELAY_REQ,
                                    PROTOCORE_PTP_PDELAY_REQ,
@@ -391,24 +411,28 @@ void test_event_and_general_message_classes(void)
     }
 }
 
-// Message sizes summed from the octet columns of the 802.1AS-2020 tables, and 10.6.2.2.5, which
-// makes messageLength the total octet count of the message:
+// Message sizes, from the sum of the octet columns of the 802.1AS-2020 tables. 10.6.2.2.5 makes
+// messageLength the total octet count of the message:
+//
+// ```
 //   Table 11-8  Sync (twoStep)          34 header + 10 = 44
 //   Table 11-10 Follow_Up               34 header + 10 preciseOriginTimestamp = 44 fixed fields
 //   Table 11-12 Pdelay_Req              34 + 10 + 10 = 54
 //   Table 11-13 Pdelay_Resp             34 + 10 requestReceiptTimestamp + 10 PortIdentity = 54
 //   Table 11-14 Pdelay_Resp_Follow_Up   34 + 10 responseOriginTimestamp + 10 PortIdentity = 54
 //   Table 10-11 Announce                34 + 10 + 2 + 1 + 1 + 4 + 1 + 8 + 2 + 1 = 64
-// Delay_Req and Delay_Resp are not in 802.1AS. Their lengths are asserted only as equal to the
-// same-shaped messages above: Delay_Req carries one Timestamp like Sync, Delay_Resp carries a
-// Timestamp plus a PortIdentity like Pdelay_Resp.
+// ```
+//
+// Delay_Req and Delay_Resp are not in 802.1AS. The test asserts only that their lengths equal those
+// of the messages above with the same shape. Delay_Req carries one Timestamp, as Sync does.
+// Delay_Resp carries a Timestamp plus a PortIdentity, as Pdelay_Resp does.
 void test_message_lengths(void)
 {
     protocore_ptp_header h;
     base_header(&h);
     protocore_ptp_timestamp ts = {12, 500};
     protocore_ptp_announce a;
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     a.origin = ts;
     uint8_t buf[128];
 
@@ -506,8 +530,8 @@ void test_timestamp_message_build_and_parse(void)
     protocore_ptp_timestamp ts = {0x0000000012345678ULL, 987654321U};
     uint8_t buf[64];
 
-    // An entry takes the borrow and reports on the namespace, so the three builders cannot sit in
-    // one function-pointer table: each is invoked in its own arm and the loop compares the results.
+    // An entry takes the borrow, and reports on the namespace. Thus the three builders cannot be in
+    // one function-pointer table. The loop calls each in its own arm, and compares the results.
     static const uint8_t TYPES[] = {PROTOCORE_PTP_SYNC, PROTOCORE_PTP_DELAY_REQ, PROTOCORE_PTP_FOLLOW_UP};
     for (size_t i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
     {
@@ -559,9 +583,9 @@ void test_timestamp_message_build_and_parse(void)
         TEST_ASSERT_EQUAL_UINT32(ts.nanoseconds, got.nanoseconds);
     }
 
-    // An Announce is not one of the three, so the single-timestamp parse must refuse it.
+    // An Announce is not one of the three. Thus the single-timestamp parse must refuse it.
     protocore_ptp_announce a;
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     PtpV.build_announce_args.buf = buf;
     PtpV.build_announce_args.cap = sizeof(buf);
     PtpV.build_announce_args.h = &h;
@@ -578,10 +602,10 @@ void test_timestamp_message_build_and_parse(void)
     TEST_ASSERT_FALSE(PtpV.ok);
 }
 
-// IEEE 1588-2008 Table 30, the Delay_Resp body, could not be obtained. What is asserted is the
-// PortIdentity structure of 802.1AS-2020 6.4.3.7 (ClockIdentity Octet8, then UInteger16 portNumber,
-// first member first and no padding per 6.4.4.5) sitting after a 10-octet Timestamp, which is
-// exactly the pair Table 11-13 publishes at offsets 34 and 44 for Pdelay_Resp, plus a round trip.
+// IEEE 1588-2008 Table 30, the Delay_Resp body, is not available. The test asserts the PortIdentity
+// structure of 802.1AS-2020 6.4.3.7 after a 10-octet Timestamp, plus a round trip. The structure is
+// ClockIdentity Octet8, then UInteger16 portNumber, first member first and no padding per 6.4.4.5.
+// Table 11-13 publishes exactly that pair at offsets 34 and 44 for Pdelay_Resp.
 void test_delay_resp_body(void)
 {
     protocore_ptp_header h;
@@ -630,10 +654,10 @@ void test_delay_resp_body(void)
 }
 
 // Table 11-12: a Pdelay_Req is header(34) + reserved(10) at offset 34 + reserved(10) at offset 44.
-// 11.4.1: "Reserved fields shall be transmitted with all bits of the field 0".
-// Table 11-13 and Table 11-14 put requestReceiptTimestamp / responseOriginTimestamp at offset 34
-// and requestingPortIdentity at offset 44, and 11.4.6.2.2 / 11.4.7.2.2 make that identity the
-// sourcePortIdentity of the Pdelay_Req being answered.
+// 11.4.1: reserved fields go out with all bits of the field 0. Table 11-13 and Table 11-14 put
+// requestReceiptTimestamp / responseOriginTimestamp at offset 34, and requestingPortIdentity at
+// offset 44. 11.4.6.2.2 / 11.4.7.2.2 make that identity the sourcePortIdentity of the Pdelay_Req
+// that the message answers.
 void test_peer_delay_messages(void)
 {
     protocore_ptp_header h;
@@ -688,7 +712,7 @@ void test_peer_delay_messages(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(REQ_ID, pr.req_clock_id, 8);
     TEST_ASSERT_EQUAL_UINT16(0x0042, pr.req_port);
 
-    // 0x3 and 0xA are different messages, so neither parse accepts the other's frame.
+    // 0x3 and 0xA are different messages. Thus neither parse accepts the other's frame.
     PtpV.parse_pdelay_resp_follow_up_args.s = buf;
     PtpV.parse_pdelay_resp_follow_up_args.len = n;
     PtpV.parse_pdelay_resp_follow_up_args.h = &g;
@@ -724,13 +748,15 @@ void test_peer_delay_messages(void)
 }
 
 // FAILING, and the failure is the finding.
-// 802.1AS-2020 Table 11-12 fixes the Pdelay_Req message at header(34) + reserved(10) at 34 +
-// reserved(10) at 44, so the message is 54 octets and a 53-octet frame is truncated. ptp.h says
-// protocore_ptp_parse_pdelay_req returns "False on a short / wrong-type frame", and
-// protocore_ptp_build_pdelay_req refuses a capacity below 54, but ptp.c line 358 tests only
-// len < PROTOCORE_PTP_HEADER_LEN + PROTOCORE_PTP_TS_LEN, i.e. 44, so it accepts a frame missing up
-// to the whole second reserved field. Its two siblings, parse_pdelay_resp and
-// parse_pdelay_resp_follow_up, require the full 54 for the identically sized message.
+// 802.1AS-2020 Table 11-12 sets the Pdelay_Req message at header(34) + reserved(10) at 34 +
+// reserved(10) at 44. Thus the message is 54 octets, and a 53-octet frame is short. The header
+// ptp.h says that protocore_ptp_parse_pdelay_req returns "False on a short / wrong-type frame".
+// Also, protocore_ptp_build_pdelay_req refuses a capacity below 54.
+//
+// But ptp.c line 358 tests only len < PROTOCORE_PTP_HEADER_LEN + PROTOCORE_PTP_TS_LEN, that is 44.
+// Thus it accepts a frame without part or all of the second reserved field. Its two siblings,
+// parse_pdelay_resp and parse_pdelay_resp_follow_up, require the full 54 for a message of the same
+// size.
 void test_pdelay_req_frame_is_fifty_four_octets(void)
 {
     protocore_ptp_header h;
@@ -765,6 +791,8 @@ void test_pdelay_req_frame_is_fifty_four_octets(void)
 }
 
 // 802.1AS-2020 Table 10-11 (Announce message fields), octets and offset:
+//
+// ```
 //   header                  34  0
 //   reserved                10  34
 //   currentUtcOffset        2   44
@@ -775,16 +803,18 @@ void test_pdelay_req_frame_is_fifty_four_octets(void)
 //   grandmasterIdentity     8   53
 //   stepsRemoved            2   61
 //   timeSource              1   63
+// ```
+//
 // grandmasterClockQuality is a ClockQuality (6.4.3.8): UInteger8 clockClass, Enumeration8
-// clockAccuracy, UInteger16 offsetScaledLogVariance, so 48, 49, and 50..51.
-// The gPTP profile reserves octets 34..43; IEEE 1588-2008 places originTimestamp there and that is
-// what the module writes, so those ten octets are only round-tripped here, not pinned to a value.
+// clockAccuracy, UInteger16 offsetScaledLogVariance. Thus 48, 49, and 50..51. The gPTP profile
+// reserves octets 34..43. IEEE 1588-2008 puts originTimestamp there, and the module writes it. Thus
+// the test only does a round trip of those ten octets, and does not pin them to a value.
 void test_announce_body_offsets(void)
 {
     protocore_ptp_header h;
     base_header(&h);
     protocore_ptp_announce a;
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     a.origin.seconds = 0x0000AABBCCDDULL;
     a.origin.nanoseconds = 0x11223344U;
     a.utc_offset = 37;
@@ -793,7 +823,7 @@ void test_announce_body_offsets(void)
     a.gm_clock_accuracy = 0x21;
     a.gm_variance = 0x436A;
     a.gm_priority2 = 128;
-    memcpy(a.gm_identity, REQ_ID, 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (a.gm_identity), .src = (REQ_ID), .bytes = (8));
     a.steps_removed = 3;
     a.time_source = 0x20;
 
@@ -838,14 +868,14 @@ void test_announce_body_offsets(void)
     TEST_ASSERT_EQUAL_UINT8(0x20, got.time_source);
 }
 
-// 10.6.3.2.1 types currentUtcOffset as Integer16, and 6.4.2 puts signed integers in twos complement,
-// so -1 is 2^16 - 1 = 0xFFFF over the two octets at offset 44.
+// 10.6.3.2.1 gives currentUtcOffset the type Integer16, and 6.4.2 puts signed integers in twos
+// complement. Thus -1 is 2^16 - 1 = 0xFFFF over the two octets at offset 44.
 void test_announce_utc_offset_is_signed(void)
 {
     protocore_ptp_header h;
     base_header(&h);
     protocore_ptp_announce a;
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     a.utc_offset = -1;
     uint8_t buf[80];
     PtpV.build_announce_args.buf = buf;
@@ -872,10 +902,10 @@ void test_announce_utc_offset_is_signed(void)
 void test_builders_stamp_version_two(void)
 {
     protocore_ptp_header h;
-    memset(&h, 0, sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
     protocore_ptp_timestamp ts = {1, 2};
     protocore_ptp_announce a;
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     uint8_t buf[80];
 
     PtpV.build_sync_args.buf = buf;
@@ -943,24 +973,41 @@ void test_builders_stamp_version_two(void)
 }
 
 // RFC 5905 sec 8 (docs/learn/rfc/text/rfc5905.txt lines 1597-1604) publishes the two-way exchange
-// equations, for A the requester and B the responder, T1 = A transmit, T2 = B receive, T3 = B
-// transmit, T4 = A receive:
+// equations. A is the requester, and B is the responder:
+//
+// ```
+//     T1 = A transmit, T2 = B receive, T3 = B transmit, T4 = A receive
 //     theta = T(B) - T(A) = 1/2 * [(T2-T1) + (T3-T4)]
 //     delta = T(ABA)      = (T4-T1) - (T3-T2)
-// PTP names the same four instants t1 = Sync egress at the master, t2 = Sync ingress at the slave,
-// t3 = Delay_Req egress at the slave, t4 = Delay_Req ingress at the master. Taking the slave as A
-// and the master as B, the Delay_Req is the A-to-B leg and the Sync is the B-to-A leg:
+// ```
+//
+// PTP names the same four instants. The instant t1 is the Sync egress at the master, and t2 the
+// Sync ingress at the slave. The instant t3 is the Delay_Req egress at the slave, and t4 the
+// Delay_Req ingress at the master.
+// With the slave as A and the master as B, the Delay_Req is the A-to-B leg, and the Sync is the
+// B-to-A leg. The substitution gives:
+//
+// ```
 //     T1 = t3, T2 = t4, T3 = t1, T4 = t2
-// Substituting,
 //     theta = 1/2 * [(t4-t3) + (t1-t2)] = -1/2 * [(t2-t1) - (t4-t3)]
 //     delta =        (t2-t3) - (t1-t4)  =        (t2-t1) + (t4-t3)
-// theta is master minus slave, so offsetFromMaster, which is slave minus master, is -theta:
+// ```
+//
+// theta is master minus slave. Thus offsetFromMaster, which is slave minus master, is -theta. And
+// meanPathDelay is half of the round trip:
+//
+// ```
 //     offsetFromMaster = ((t2-t1) - (t4-t3)) / 2
-// and meanPathDelay is the one-way half of the round trip:
 //     meanPathDelay    = ((t2-t1) + (t4-t3)) / 2
-// Each case below builds t2 and t4 from a chosen delay d and offset o, so the two results are known
-// before the call: t2 = t1 + d + o and t4 = t3 + d - o give (t2-t1) = d+o and (t4-t3) = d-o, hence
-// offset = ((d+o) - (d-o))/2 = o and delay = ((d+o) + (d-o))/2 = d.
+// ```
+//
+// Each case below builds t2 and t4 from a chosen delay d and offset o. Thus the test knows the two
+// results before the call:
+//
+// ```
+//     t2 = t1 + d + o and t4 = t3 + d - o give (t2-t1) = d+o and (t4-t3) = d-o, hence
+//     offset = ((d+o) - (d-o))/2 = o and delay = ((d+o) + (d-o))/2 = d.
+// ```
 void test_offset_and_delay_from_the_four_timestamps(void)
 {
     struct
@@ -990,12 +1037,15 @@ void test_offset_and_delay_from_the_four_timestamps(void)
     }
 }
 
-// The same two equations on four literal instants, so the arithmetic is visible without the loop:
+// The same two equations on four literal instants. Thus the arithmetic is visible without the loop:
+//
+// ```
 //   t1 = 1000000000, t2 = 1001239000, t3 = 1002000000, t4 = 1000771000
 //   (t2-t1) =  1239000
 //   (t4-t3) = -1229000
 //   offset  = ( 1239000 - (-1229000)) / 2 = 2468000 / 2 = 1234000
 //   delay   = ( 1239000 + (-1229000)) / 2 =   10000 / 2 =    5000
+// ```
 void test_offset_and_delay_worked_example(void)
 {
     protocore_ptp_sync s;
@@ -1009,13 +1059,16 @@ void test_offset_and_delay_worked_example(void)
     TEST_ASSERT_EQUAL_INT64(5000LL, s.delay_ns);
 }
 
-// 802.1AS-2020 11.1.2, Equation (11-1), for t1 = Pdelay_Req egress, t2 = its ingress at the peer,
-// t3 = Pdelay_Resp egress at the peer, t4 = its ingress:
+// 802.1AS-2020 11.1.2, Equation (11-1). The instant t1 is the Pdelay_Req egress, and t2 its
+// ingress at the peer. The instant t3 is the Pdelay_Resp egress at the peer, and t4 its ingress:
+//
+// ```
 //     D = ((t4 - t1) - (t3 - t2)) / 2
 // With t2 = t1 + d + o and t4 = t3 + d - o for any peer offset o:
 //     (t4 - t1) = t3 + d - o - t1
 //     (t3 - t2) = t3 - t1 - d - o
-//     difference = 2d, so D = d whatever o is.
+//     difference = 2d. Thus D = d whatever o is.
+// ```
 void test_peer_link_delay_is_independent_of_the_peer_offset(void)
 {
     const int64_t d = 7500LL;
@@ -1054,7 +1107,7 @@ void test_short_buffers_are_refused(void)
     base_header(&h);
     protocore_ptp_timestamp ts = {1, 2};
     protocore_ptp_announce a;
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     uint8_t buf[80];
 
     PtpV.build_header_args.buf = buf;
@@ -1228,8 +1281,11 @@ void test_short_buffers_are_refused(void)
 }
 
 // IANA Service Name and Transport Protocol Port Number Registry, entries registered 2010-07-27:
+//
+// ```
 //   ptp-event   319 udp  PTP Event
 //   ptp-general 320 udp  PTP General
+// ```
 void test_transport_ports(void)
 {
     TEST_ASSERT_EQUAL_UINT16(319, PROTOCORE_PTP_EVENT_PORT);

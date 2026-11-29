@@ -3,19 +3,17 @@
 //
 // Host tests for the DMX512 + RDM codec (server/peripherals/dmx/dmx.h).
 //
-// The governing document is ANSI E1.20-2010 (RDM over DMX512). Table 6-2 fixes the packet format,
-// 6.2.3 defines the Message Length as "the number of slots in the RDM Packet including the START
-// Code and excluding the Checksum", 6.2.11 defines the Checksum as the modulo-0x10000 additive sum
-// of that same span, Tables 7-1 and 7-2 give the DISC_UNIQUE_BRANCH response encoding and decoding,
-// 10.5.1 gives the 0x13-octet DEVICE_INFO block, and Appendix A gives every constant.
+// The standard is ANSI E1.20-2010 (RDM over DMX512). Table 6-2 fixes the packet format. Sec 6.2.3 defines the Message
+// Length as the count of octets in the RDM Packet, with the START Code and without the Checksum. Sec 6.2.11 defines the
+// Checksum as the modulo-0x10000 additive sum of that same span. Tables 7-1 and 7-2 give the DISC_UNIQUE_BRANCH
+// response encode and decode. Sec 10.5.1 gives the 0x13-octet DEVICE_INFO block, and Appendix A gives every constant.
 //
-// test_e120_table_6_6_checksum_example is the load-bearing case: E1.20 Table 6-6 prints a whole
-// packet slot by slot together with its checksum, 0x066A. Reproducing those 27 octets exactly is
-// what makes the builder trustworthy, because a wrong field offset, a wrong endianness, or a
-// checksum over the wrong span all move that number.
+// The main case is test_e120_table_6_6_checksum_example. E1.20 Table 6-6 prints a whole packet, octet by octet, with
+// its checksum 0x066A. An exact copy of those 27 octets makes the builder trustworthy. A wrong field offset, a wrong
+// endianness, or a checksum over the wrong span all move that number.
 
 #include "server/peripherals/dmx/dmx.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -28,13 +26,16 @@ void tearDown(void)
 {
 }
 
-// ANSI E1.20-2010 Table 6-6, "Checksum Usage Example", slot for slot:
+// ANSI E1.20-2010 Table 6-6, "Checksum Usage Example", octet by octet:
+//
+// ```
 //   0 START Code 0xCC   1 Sub START Code 0x01   2 Message Length 0x19
 //   3-8   Destination UID 0x123456789abc
 //   9-14  Source UID      0xcba987654321
 //   15 TN 0x00   16 Port ID 0x01   17 Message Count 0x00   18-19 Sub-Device 0x0000
 //   20 Command Class 0x20 (GET_COMMAND)   21-22 PID 0x0030 (STATUS_MESSAGES)
 //   23 PDL 0x01   24 PD 0x04 (STATUS_ERROR)   25-26 Checksum 0x066A
+// ```
 void test_e120_table_6_6_checksum_example(void)
 {
     static const uint8_t WANT[27] = {0xCC, 0x01, 0x19, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xCB, 0xA9, 0x87, 0x65, 0x43,
@@ -42,7 +43,7 @@ void test_e120_table_6_6_checksum_example(void)
     static const uint8_t PD[1] = {0x04};
 
     RdmPacket p;
-    memset(&p, 0, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
     p.dest_uid = 0x123456789ABCULL;
     p.src_uid = 0xCBA987654321ULL;
     p.tn = 0x00u;
@@ -63,7 +64,7 @@ void test_e120_table_6_6_checksum_example(void)
     TEST_ASSERT_EQUAL_size_t(27u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 27u);
 
-    // 6.2.11: the checksum is the additive sum of slots 0 through 24.
+    // 6.2.11: the checksum is the additive sum of octets 0 through 24.
     DmxV.rdm_checksum_args.buf = WANT;
     DmxV.rdm_checksum_args.len = 25u;
     Dmx.rdm_checksum(dmx_work);
@@ -119,16 +120,16 @@ void test_e120_appendix_a_constants(void)
     TEST_ASSERT_EQUAL_HEX16(0x1000u, RDM_PID_IDENTIFY_DEVICE);
 }
 
-// 6.2.3: "The Message Length field points to the Checksum High Slot", and its range is 24 to 255.
-// So slot 2 is 24 + PDL, the packet is that plus the two checksum slots, and the checksum lands at
-// exactly the slot the length names.
+// Sec 6.2.3: the Message Length field points to the `Checksum High Slot`, and its range is 24 to 255. Thus octet 2 is
+// 24 + PDL, and the packet is that plus the two checksum octets. The checksum lands at exactly the octet that the
+// length names.
 void test_e120_message_length_points_at_the_checksum_high_slot(void)
 {
     static const uint8_t PD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     for (uint8_t pdl = 0u; pdl <= 8u; pdl++)
     {
         RdmPacket p;
-        memset(&p, 0, sizeof(p));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
         p.cc = RDM_CC_SET;
         p.pid = RDM_PID_DMX_START_ADDRESS;
 
@@ -171,8 +172,8 @@ void test_e120_message_length_points_at_the_checksum_high_slot(void)
     }
 }
 
-// A UID is 48 bits, the 16-bit Manufacturer ID above the 32-bit Device ID (E1.20 sec 5.1), and it
-// rides the wire big-endian (6.1 Byte Ordering: most significant byte first).
+// A UID is 48 bits: the 16-bit Manufacturer ID above the 32-bit Device ID (E1.20 sec 5.1). It goes on the wire
+// big-endian (6.1 Byte Ordering: most significant byte first).
 void test_e120_uid_is_manufacturer_above_device(void)
 {
     DmxV.rdm_uid_args.manufacturer = 0x1234u;
@@ -189,7 +190,7 @@ void test_e120_uid_is_manufacturer_above_device(void)
     TEST_ASSERT_EQUAL_HEX64(0x7A70FFFFFFFFULL, DmxV.uid); // ALL_DEVICES_ID for 0x7A70
 
     RdmPacket p;
-    memset(&p, 0, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
     DmxV.rdm_uid_args.manufacturer = 0x1234u;
     DmxV.rdm_uid_args.device = 0x56789ABCu;
     Dmx.rdm_uid(dmx_work);
@@ -214,13 +215,16 @@ void test_e120_uid_is_manufacturer_above_device(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SRC, buf + 9, 6u);
 }
 
-// E1.20 Table 7-1: preamble of 0xFE, a 0xAA separator, then each UID octet MSB first as a pair
-// (byte | 0xAA, byte | 0x55), then the 16-bit additive sum of those 12 encoded octets sent the
-// same way. For UID 0x123456789ABC that is, worked out octet by octet:
+// E1.20 Table 7-1: a preamble of 0xFE, a 0xAA separator, then each UID octet MSB first as a pair
+// (byte | 0xAA, byte | 0x55). Then comes the 16-bit additive sum of those 12 encoded octets, sent the
+// same way. For UID 0x123456789ABC, the octets are as follows:
+//
+// ```
 //   0x12 -> BA 57   0x34 -> BE 75   0x56 -> FE 57
 //   0x78 -> FA 7D   0x9A -> BA DF   0xBC -> BE FD
 //   sum = BA+57+BE+75+FE+57+FA+7D+BA+DF+BE+FD = 0x0864
 //   0x08 -> AA 5D   0x64 -> EE 75
+// ```
 void test_e120_table_7_1_discovery_response_encoding(void)
 {
     static const uint8_t EUID_ECS[16] = {0xBA, 0x57, 0xBE, 0x75, 0xFE, 0x57, 0xFA, 0x7D,
@@ -228,7 +232,7 @@ void test_e120_table_7_1_discovery_response_encoding(void)
     const uint64_t uid = 0x123456789ABCULL;
 
     uint8_t buf[32];
-    // Table 7-1 shows the full seven preamble slots; 7.5 allows 0 to 7.
+    // Table 7-1 shows the full seven preamble octets; 7.5 allows 0 to 7.
     DmxV.rdm_build_disc_response_args.buf = buf;
     DmxV.rdm_build_disc_response_args.cap = sizeof(buf);
     DmxV.rdm_build_disc_response_args.uid = uid;
@@ -243,7 +247,7 @@ void test_e120_table_7_1_discovery_response_encoding(void)
     TEST_ASSERT_EQUAL_HEX8(0xAAu, buf[7]);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(EUID_ECS, buf + 8, 16u);
 
-    // The checksum slots carry the sum of the twelve encoded UID octets, 0x0864.
+    // The checksum octets carry the sum of the twelve encoded UID octets, 0x0864.
     DmxV.rdm_checksum_args.buf = EUID_ECS;
     DmxV.rdm_checksum_args.len = 12u;
     Dmx.rdm_checksum(dmx_work);
@@ -265,11 +269,11 @@ void test_e120_table_7_1_discovery_response_encoding(void)
     }
 }
 
-// E1.20 Table 7-2: the decoded octets are recovered by bit-wise AND of each encoded pair, and
-// "A valid response shall require the recovered checksum to match that of the EUID."
+// E1.20 Table 7-2: a bit-wise AND of each encoded pair gives the decoded octets. A valid response requires that the
+// recovered checksum matches the checksum of the EUID.
 void test_e120_table_7_2_discovery_response_decoding(void)
 {
-    // The Table 7-1 response for 0x123456789ABC, written out rather than rebuilt.
+    // The Table 7-1 response for 0x123456789ABC, written out and not rebuilt.
     static const uint8_t RESP[24] = {0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xAA, 0xBA, 0x57, 0xBE, 0x75,
                                      0xFE, 0x57, 0xFA, 0x7D, 0xBA, 0xDF, 0xBE, 0xFD, 0xAA, 0x5D, 0xEE, 0x75};
     uint64_t uid = 0u;
@@ -292,11 +296,11 @@ void test_e120_table_7_2_discovery_response_decoding(void)
         TEST_ASSERT_EQUAL_HEX64(0x123456789ABCULL, uid);
     }
 
-    // A single flipped encoded octet breaks the sum, so the response is discarded.
+    // A single flipped encoded octet breaks the sum. Thus the decoder discards the response.
     for (size_t i = 8u; i < 20u; i++)
     {
         uint8_t bad[24];
-        memcpy(bad, RESP, sizeof(RESP));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RESP), .bytes = (sizeof(RESP)));
         bad[i] ^= 0x10u;
         DmxV.rdm_decode_disc_response_args.buf = bad;
         DmxV.rdm_decode_disc_response_args.len = sizeof(bad);
@@ -355,8 +359,8 @@ void test_discovery_response_round_trips(void)
     }
 }
 
-// 7.5 allows 0 to 7 preamble slots, so 8 has no encoding, and a buffer that cannot hold the whole
-// response gets nothing.
+// Sec 7.5 allows 0 to 7 preamble octets. Thus 8 has no encoding, and a buffer that cannot hold the whole response gets
+// nothing.
 void test_discovery_response_builder_guards(void)
 {
     uint8_t buf[32];
@@ -392,11 +396,11 @@ void test_discovery_response_builder_guards(void)
     TEST_ASSERT_EQUAL_size_t(24u, DmxV.n);
 }
 
-// E1.20 sec 10.5.1: the DEVICE_INFO GET response carries PDL 0x13 = 19 octets, in the order
-// RDM Protocol Version (16), Device Model ID (16), Product Category (16), Software Version ID (32),
-// DMX512 Footprint (16), DMX512 Personality (16), DMX512 Start Address (16), Sub-Device Count (16),
-// Sensor Count (8) - all big-endian per 6.1. "The version of this standard is 1.0", so an E1.20
-// responder reports protocol version major 1, minor 0.
+// E1.20 sec 10.5.1: the DEVICE_INFO GET response carries PDL 0x13 = 19 octets. The first fields are RDM Protocol
+// Version (16), Device Model ID (16), Product Category (16) and Software Version ID (32). The next fields are DMX512
+// Footprint (16), DMX512 Personality (16), DMX512 Start Address (16), Sub-Device Count (16) and Sensor Count (8). All
+// are big-endian, as 6.1 requires. The version of this standard is 1.0. Thus an E1.20 responder reports protocol
+// version major 1, minor 0.
 void test_e120_device_info_block(void)
 {
     TEST_ASSERT_EQUAL_INT(0x13, PROTOCORE_RDM_DEVICE_INFO_PDL);
@@ -432,7 +436,7 @@ void test_e120_device_info_block(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, pd, 19u);
 
     RdmDeviceInfo out;
-    memset(&out, 0, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
     DmxV.rdm_parse_device_info_args.pdata = WANT;
     DmxV.rdm_parse_device_info_args.pdl = 19u;
     DmxV.rdm_parse_device_info_args.out = &out;
@@ -450,7 +454,7 @@ void test_e120_device_info_block(void)
     TEST_ASSERT_EQUAL_UINT16(0u, out.sub_device_count);
     TEST_ASSERT_EQUAL_UINT8(2u, out.sensor_count);
 
-    // 10.6.3: 0xFFFF is the start address of a device that uses no DMX512 slots.
+    // 10.6.3: 0xFFFF is the start address of a device that uses no DMX512 data octets.
     in.dmx_start_address = 0xFFFFu;
     DmxV.rdm_build_device_info_args.pdata = pd;
     DmxV.rdm_build_device_info_args.cap = sizeof(pd);
@@ -498,7 +502,7 @@ void test_e120_device_info_block(void)
 void test_device_info_rides_a_get_response_packet(void)
 {
     RdmDeviceInfo in;
-    memset(&in, 0, sizeof(in));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&in), .val = (uint8_t)(0), .bytes = (sizeof(in)));
     in.proto_major = 1u;
     in.device_model_id = 0xBEEFu;
     in.dmx_footprint = 512u;
@@ -514,7 +518,7 @@ void test_device_info_rides_a_get_response_packet(void)
     TEST_ASSERT_EQUAL_size_t(19u, DmxV.n);
 
     RdmPacket p;
-    memset(&p, 0, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
     DmxV.rdm_uid_args.manufacturer = 0x7A70u;
     DmxV.rdm_uid_args.device = 0x000000AAu;
     Dmx.rdm_uid(dmx_work);
@@ -557,12 +561,12 @@ void test_device_info_rides_a_get_response_packet(void)
     TEST_ASSERT_EQUAL_UINT16(512u, out.dmx_footprint);
 }
 
-// 6.2.11: "If the checksum field in the packet does not match the calculated checksum, then the
-// packet shall be discarded", and 6.2.1/6.2.2 require the two start codes.
+// Sec 6.2.11: if the checksum field in the packet does not match the calculated checksum, the receiver discards the
+// packet. Sec 6.2.1 and 6.2.2 require the two start codes.
 void test_e120_parse_discards_malformed_packets(void)
 {
     RdmPacket p;
-    memset(&p, 0, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
     p.cc = RDM_CC_GET;
     p.pid = RDM_PID_IDENTIFY_DEVICE;
     uint8_t good[64];
@@ -578,7 +582,7 @@ void test_e120_parse_discards_malformed_packets(void)
     size_t c;
     uint8_t bad[64];
 
-    memcpy(bad, good, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
     bad[n - 1u] ^= 0xFFu; // checksum low corrupted
     DmxV.rdm_parse_args.buf = bad;
     DmxV.rdm_parse_args.len = n;
@@ -587,7 +591,7 @@ void test_e120_parse_discards_malformed_packets(void)
     Dmx.rdm_parse(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
 
-    memcpy(bad, good, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
     bad[n - 2u] ^= 0xFFu; // checksum high corrupted
     DmxV.rdm_parse_args.buf = bad;
     DmxV.rdm_parse_args.len = n;
@@ -596,7 +600,7 @@ void test_e120_parse_discards_malformed_packets(void)
     Dmx.rdm_parse(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
 
-    memcpy(bad, good, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
     bad[0] = 0x00u; // not SC_RDM
     DmxV.rdm_parse_args.buf = bad;
     DmxV.rdm_parse_args.len = n;
@@ -605,7 +609,7 @@ void test_e120_parse_discards_malformed_packets(void)
     Dmx.rdm_parse(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
 
-    memcpy(bad, good, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
     bad[1] = 0xAAu; // not SC_SUB_MESSAGE
     DmxV.rdm_parse_args.buf = bad;
     DmxV.rdm_parse_args.len = n;
@@ -614,7 +618,7 @@ void test_e120_parse_discards_malformed_packets(void)
     Dmx.rdm_parse(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
 
-    memcpy(bad, good, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
     bad[2] = 23u; // 6.2.3: the message length range starts at 24
     DmxV.rdm_parse_args.buf = bad;
     DmxV.rdm_parse_args.len = n;
@@ -623,7 +627,7 @@ void test_e120_parse_discards_malformed_packets(void)
     Dmx.rdm_parse(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
 
-    memcpy(bad, good, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
     bad[23] = 5u; // PDL claims 5 octets the message length does not account for
     DmxV.rdm_parse_args.buf = bad;
     DmxV.rdm_parse_args.len = n;
@@ -632,7 +636,7 @@ void test_e120_parse_discards_malformed_packets(void)
     Dmx.rdm_parse(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
 
-    memcpy(bad, good, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
     bad[2] = 40u; // a length that agrees with its PDL but runs past the buffer
     bad[23] = 16u;
     DmxV.rdm_parse_args.buf = bad;
@@ -671,7 +675,7 @@ void test_e120_parse_discards_malformed_packets(void)
 void test_rdm_build_guards(void)
 {
     RdmPacket p;
-    memset(&p, 0, sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
     p.cc = RDM_CC_GET;
     p.pid = RDM_PID_DEVICE_INFO;
     uint8_t buf[64];
@@ -721,8 +725,8 @@ void test_rdm_build_guards(void)
     TEST_ASSERT_EQUAL_size_t(0u, DmxV.n);
 }
 
-// ANSI E1.11 (DMX512-A): the packet body is a start code followed by up to 512 slots, and the NULL
-// start code 0x00 is dimmer data. Slot numbering is 1-based, so channel n is at offset n.
+// ANSI E1.11 (DMX512-A): the packet body is a start code followed by up to 512 data octets. The NULL start code 0x00
+// marks dimmer data. Channel numbers start at 1. Thus channel n is at offset n.
 void test_e111_slot_array(void)
 {
     static const uint8_t CH[4] = {10u, 20u, 30u, 255u};
@@ -757,14 +761,14 @@ void test_e111_slot_array(void)
     DmxV.get_channel_args.len = n;
     DmxV.get_channel_args.ch = 0u;
     Dmx.get_channel(dmx_work);
-    TEST_ASSERT_EQUAL_UINT8(0u, DmxV.u8); // slot 0 is the start code
+    TEST_ASSERT_EQUAL_UINT8(0u, DmxV.u8); // octet 0 is the start code
     DmxV.get_channel_args.buf = buf;
     DmxV.get_channel_args.len = n;
     DmxV.get_channel_args.ch = 5u;
     Dmx.get_channel(dmx_work);
     TEST_ASSERT_EQUAL_UINT8(0u, DmxV.u8); // past the packet
 
-    // A start code other than 0x00 is carried through: RDM rides the same wire as SC 0xCC.
+    // A start code other than 0x00 goes through unchanged: RDM uses the same wire as SC 0xCC.
     DmxV.build_args.buf = buf;
     DmxV.build_args.cap = sizeof(buf);
     DmxV.build_args.start_code = RDM_SC;
@@ -775,7 +779,7 @@ void test_e111_slot_array(void)
     TEST_ASSERT_EQUAL_HEX8(0xCCu, buf[0]);
 }
 
-// A full universe is 512 slots, so 512 builds and 513 does not.
+// A full universe is 512 data octets. Thus 512 builds and 513 does not.
 void test_e111_universe_is_512_slots(void)
 {
     static uint8_t src[DMX_MAX_CHANNELS];
@@ -843,7 +847,7 @@ void test_dmx_build_guards(void)
     Dmx.build(dmx_work);
     TEST_ASSERT_EQUAL_size_t(0u, DmxV.n);
 
-    // No slots at all is a legal packet: the start code alone.
+    // A packet with no data octets is legal: the start code alone.
     DmxV.build_args.buf = buf;
     DmxV.build_args.cap = sizeof(buf);
     DmxV.build_args.start_code = DMX_SC_DIMMER;

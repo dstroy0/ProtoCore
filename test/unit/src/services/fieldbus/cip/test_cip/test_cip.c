@@ -11,10 +11,10 @@
 //   logical type (bits 4..2) = class 000 / instance 001 / attribute 100 -> 0x00 / 0x04 / 0x10
 //   logical format (bits 1..0) = 8-bit 00 / 16-bit 01
 // so class-8-bit is 0x20, instance-8-bit is 0x24 and attribute-8-bit is 0x30. Each expected octet
-// below is assembled from those bit fields rather than copied out of the encoder.
+// below is assembled from those bit fields and not copied out of the encoder.
 
 #include "services/fieldbus/cip/cip.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -55,16 +55,19 @@ void test_logical_segment_constants(void)
 }
 
 // Get_Attribute_Single, Identity Object (class 1), instance 1, attribute 1 (Vendor ID):
+//
+// ```
 //   0E    service = Get_Attribute_Single
 //   03    request path size = 3 words = 6 octets
 //   20 01 logical class,     8-bit format, class 0x01
 //   24 01 logical instance,  8-bit format, instance 1
 //   30 01 logical attribute, 8-bit format, attribute 1
+// ```
 void test_identity_vendor_id_request(void)
 {
     static const uint8_t WANT[8] = {0x0E, 0x03, 0x20, 0x01, 0x24, 0x01, 0x30, 0x01};
     uint8_t buf[16];
-    memset(buf, 0xEE, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
     CipV.build_get_attr_single_args.buf = buf;
     CipV.build_get_attr_single_args.cap = sizeof(buf);
     CipV.build_get_attr_single_args.class_id = 0x0001u;
@@ -77,7 +80,7 @@ void test_identity_vendor_id_request(void)
     TEST_ASSERT_EQUAL_HEX8(0xEEu, buf[8]);
 }
 
-// Get_Attributes_All over the same object drops the attribute segment, so the path is 2 words.
+// Get_Attributes_All over the same object drops the attribute segment. Thus the path is 2 words.
 void test_get_attributes_all_has_no_attribute_segment(void)
 {
     static const uint8_t WANT[6] = {0x01, 0x02, 0x20, 0x01, 0x24, 0x01};
@@ -92,7 +95,7 @@ void test_get_attributes_all_has_no_attribute_segment(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 6);
 }
 
-// An id above 0xFF cannot fit the 8-bit format, so the segment switches to the 16-bit form: the
+// An id above 0xFF cannot fit the 8-bit format. Thus the segment switches to the 16-bit form: the
 // format bits become 01, a pad octet keeps the value 16-bit aligned, and the value is
 // little-endian. Class 0x0100 therefore encodes as 21 00 00 01.
 void test_wide_ids_use_the_sixteen_bit_segment_form(void)
@@ -216,7 +219,7 @@ void test_set_attribute_single_appends_the_value(void)
 }
 
 // A response is `Service|0x80  reserved(0)  GeneralStatus  AdditionalStatusSize(words)` then the
-// service data, so the reply to Get_Attribute_Single (0x0E) is 0x8E.
+// service data. Thus the reply to Get_Attribute_Single (0x0E) is 0x8E.
 void test_parse_successful_response(void)
 {
     // Vendor ID 0x004D returned as a UINT, little-endian.
@@ -246,7 +249,7 @@ void test_parse_successful_response(void)
 }
 
 // The additional-status field is counted in 16-bit words and sits between the header and the
-// service data, so a parser that reads it as octets slices the data at the wrong offset.
+// service data. Thus a parser that reads it as octets slices the data at the wrong offset.
 void test_additional_status_is_counted_in_words(void)
 {
     // General status 0x1F (vendor specific error) with two words of additional status.
@@ -314,7 +317,7 @@ void test_response_refusals(void)
 }
 
 // A path that is not a whole number of 16-bit words, or one too long for the word count field, is
-// refused rather than emitted with a rounded size.
+// refused and not emitted with a rounded size.
 void test_request_refuses_a_misaligned_or_oversized_path(void)
 {
     static const uint8_t EPATH[6] = {0x20, 0x01, 0x24, 0x01, 0x30, 0x01};
@@ -377,7 +380,7 @@ void test_request_refuses_a_misaligned_or_oversized_path(void)
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
 }
 
-// A buffer too small for the segments being written yields 0 rather than a half-formed path.
+// A buffer too small for the segments being written yields 0 and not a half-formed path.
 void test_epath_refuses_a_short_buffer(void)
 {
     uint8_t epath[16];

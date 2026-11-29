@@ -3,17 +3,19 @@
 //
 // Host tests for the GraphQL executor (services/iot/graphql/graphql.h).
 //
-// The governing standard is the GraphQL specification, October 2021 release (spec.graphql.org), not
-// an IETF RFC. Every query text below is copied from a numbered Example in that release, and the
-// expected response is the response map sec 7.1 defines around the JSON the same Example publishes.
+// The standard is the GraphQL specification, October 2021 release (spec.graphql.org), and not an IETF RFC. Every query
+// text below is a copy of a numbered Example in that release. The expected response is the response map that sec 7.1
+// defines around the JSON of the same Example.
 //
-// test_spec_example_3_produces_example_4 is load-bearing: sec 1 Example No. 3 is the query
-// `{ user(id: 4) { name } }` and Example No. 4 is its result, `{"user": {"name": "Mark Zuckerberg"}}`.
-// Reproducing that pair, wrapped in the sec 7.1.1 `data` entry, is what makes the parser, the
-// argument scope, the resolver path and the sec 7.2.1 serializer trustworthy together.
+// The main case is test_spec_example_3_produces_example_4. The sec 1 Example No. 3 is the query `{ user(id: 4) { name }
+// }`, and Example No. 4 is its result, `{"user": {"name": "Mark Zuckerberg"}}`. An exact copy of that pair, inside the
+// sec 7.1.1 `data` entry, makes four parts trustworthy together. They are the parser, the argument scope, the resolver
+// path and the sec 7.2.1 serializer.
 
 #include "services/iot/graphql/graphql.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -26,7 +28,7 @@ void tearDown(void)
 
 static char g_out[512];
 
-// The dotted path the resolver was last called with, so the sec 6.4.2 path can be asserted.
+// The dotted path of the last resolver call. Thus a case can assert the sec 6.4.2 path.
 static char g_last_path[128];
 
 // Read the named Int argument out of the values in scope (spec sec 6.4.1).
@@ -42,12 +44,12 @@ static embed_bool arg_int(const struct protocore_gql_args *args, const char *nam
 // ResolveFieldValue (spec sec 6.4.2) for the Examples this suite executes.
 static embed_bool resolver(const char *path, const struct protocore_gql_args *args, protocore_gql_value *out)
 {
-    size_t n = strlen(path);
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX);
     if (n < sizeof(g_last_path))
     {
-        memcpy(g_last_path, path, n + 1);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_last_path), .src = (path), .bytes = (n + 1));
     }
-    if (strcmp(path, "user.name") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.name"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         long long id = 0;
         if (!arg_int(args, "id", &id) || id != 4)
@@ -58,7 +60,7 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         out->s = "Mark Zuckerberg";
         return EMBED_TRUE;
     }
-    if (strcmp(path, "user.id") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.id"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         long long id = 0;
         (void)arg_int(args, "id", &id);
@@ -66,8 +68,8 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         out->i = id;
         return EMBED_TRUE;
     }
-    // Example No. 10: `profilePic(size: 100)` under `user(id: 4)`, so both are in scope here.
-    if (strcmp(path, "user.profilePic") == 0)
+    // Example No. 10: `profilePic(size: 100)` under `user(id: 4)`. Thus both are in scope here.
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.profilePic"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         long long size = 0, id = 0;
         (void)arg_int(args, "id", &id);
@@ -80,7 +82,7 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         return EMBED_TRUE;
     }
     // Example No. 12 and No. 13: the same two arguments in either syntactic order.
-    if (strcmp(path, "picture") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("picture"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         long long w = 0, h = 0;
         if (!arg_int(args, "width", &w) || !arg_int(args, "height", &h))
@@ -92,80 +94,80 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         return EMBED_TRUE;
     }
     // Example No. 7: a flat selection set of scalar leaves.
-    if (strcmp(path, "id") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("id"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 4;
         return EMBED_TRUE;
     }
-    if (strcmp(path, "firstName") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("firstName"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "Mark";
         return EMBED_TRUE;
     }
-    if (strcmp(path, "lastName") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("lastName"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "Zuckerberg";
         return EMBED_TRUE;
     }
-    // Example No. 8: nesting down to scalars.
-    if (strcmp(path, "me.birthday.month") == 0)
+    // Example No. 8: nested sets down to scalars.
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.birthday.month"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 5;
         return EMBED_TRUE;
     }
-    if (strcmp(path, "me.birthday.day") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.birthday.day"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 14;
         return EMBED_TRUE;
     }
-    if (strcmp(path, "me.name") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.name"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "Mark";
         return EMBED_TRUE;
     }
     // The sec 3.5 scalar kinds, one leaf each.
-    if (strcmp(path, "anInt") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("anInt"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = -9007199254740993LL;
         return EMBED_TRUE;
     }
-    if (strcmp(path, "aFloat") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFloat"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_FLOAT;
         out->f = 1.5;
         return EMBED_TRUE;
     }
-    if (strcmp(path, "aTrue") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aTrue"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_BOOL;
         out->b = EMBED_TRUE;
         return EMBED_TRUE;
     }
-    if (strcmp(path, "aFalse") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFalse"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_BOOL;
         out->b = EMBED_FALSE;
         return EMBED_TRUE;
     }
-    if (strcmp(path, "aString") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aString"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "he said \"hi\"\tand\\left\n";
         return EMBED_TRUE;
     }
-    if (strcmp(path, "aNull") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aNull"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_NULL;
         return EMBED_TRUE;
     }
-    // Every other path fails to resolve, so the field completes as null.
+    // Every other path fails to resolve. Thus the field completes as null.
     return EMBED_FALSE;
 }
 
@@ -175,7 +177,7 @@ static const char *run(const char *doc)
     g_last_path[0] = '\0';
     g_out[0] = '\0';
     GraphQLV.request.document = doc;
-    GraphQLV.request.len = strlen(doc);
+    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = resolver;
     GraphQLV.response.out = g_out;
     GraphQLV.response.cap = sizeof(g_out);
@@ -183,9 +185,8 @@ static const char *run(const char *doc)
     return g_out;
 }
 
-// GraphQL spec sec 1, Example No. 3 and Example No. 4. Example No. 4 is the "resulting data (in
-// JSON)"; sec 7.1.1 says the response map's `data` entry is that result, and sec 7.2.2 keeps map
-// entries in the order the selection set listed them.
+// GraphQL spec sec 1, Examples 3 and 4. Example 4 is the result data in JSON. Sec 7.1.1 says that the `data` entry of
+// the response map is that result. Sec 7.2.2 keeps map entries in the order that the selection set gives them.
 void test_spec_example_3_produces_example_4(void)
 {
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"user\":{\"name\":\"Mark Zuckerberg\"}}}", run("{\n"
@@ -195,14 +196,14 @@ void test_spec_example_3_produces_example_4(void)
                                                                                          "}\n"));
     TEST_ASSERT_TRUE(GraphQLV.ok);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_OK, GraphQLV.result);
-    TEST_ASSERT_EQUAL_UINT(strlen(g_out), GraphQLV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), GraphQLV.n);
     // sec 6.4.2 hands the resolver the field, reached here as the dotted path from the root.
     TEST_ASSERT_EQUAL_STRING("user.name", g_last_path);
 }
 
-// sec 2.3 "Query shorthand": a document with one query operation defining no variables and no
-// directives may omit the `query` keyword and the operation name. All three spellings are the same
-// operation, so all three must produce the same response map.
+// Sec 2.3 "Query shorthand": a document with one query operation, with no variables and no directives, may omit the
+// `query` keyword and the operation name. All three forms are the same operation. Thus all three must produce the same
+// response map.
 void test_query_shorthand_matches_the_long_form(void)
 {
     static const char *const SPELLING[] = {
@@ -228,8 +229,8 @@ void test_selection_set_keeps_document_order(void)
                              run("{ lastName id firstName }"));
 }
 
-// sec 2.5 Example No. 8: a field carrying a SelectionSet is completed by executing that set, so the
-// response is shaped like the request all the way down to the scalar leaves.
+// Sec 2.5 Example No. 8: the execution of its SelectionSet completes a field with that set. Thus the response has the
+// shape of the request, all the way down to the scalar leaves.
 void test_nested_selection_sets_shape_the_response(void)
 {
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"me\":{\"name\":\"Mark\",\"birthday\":{\"month\":5,\"day\":14}}}}",
@@ -237,15 +238,15 @@ void test_nested_selection_sets_shape_the_response(void)
     TEST_ASSERT_EQUAL_STRING("me.birthday.day", g_last_path);
 }
 
-// sec 2.6 Example No. 10: `user(id: 4) { profilePic(size: 100) }`. sec 6.4.1 coerces a field's
-// arguments before it is resolved, and an argument met along the path stays in scope beneath it.
+// Sec 2.6 Example No. 10: `user(id: 4) { profilePic(size: 100) }`. Sec 6.4.1 coerces a field's arguments before the
+// resolve, and an argument on the path stays in scope beneath it.
 void test_arguments_reach_the_leaf_that_needs_them(void)
 {
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"user\":{\"id\":4,\"name\":\"Mark Zuckerberg\",\"profilePic\":4100}}}",
                              run("{ user(id: 4) { id name profilePic(size: 100) } }"));
 }
 
-// sec 2.6 "Arguments are unordered": Example No. 12 and Example No. 13 are semantically identical.
+// Sec 2.6: arguments have no order. Example No. 12 and Example No. 13 are semantically identical.
 void test_arguments_are_unordered(void)
 {
     const char *a = "{ picture(width: 200, height: 100) }";
@@ -288,12 +289,12 @@ static embed_bool probe_resolver(const char *path, const struct protocore_gql_ar
     g_probe.bool_ok = GraphQLV.ok;
     g_probe.b = GraphQLV.b;
 
-    // sec 2.1.9: Names are case-sensitive, so "Count" is not "count".
+    // sec 2.1.9: Names are case-sensitive. Thus "Count" is not "count".
     GraphQLV.argument.name = "Count";
     GraphQL.arg_int(protocore_graphql_span());
     g_probe.wrong_case_ok = GraphQLV.ok;
 
-    // "label" is a String, so reading it as an Int reports absence.
+    // "label" is a String. Thus reading it as an Int reports absence.
     GraphQLV.argument.name = "label";
     GraphQL.arg_int(protocore_graphql_span());
     g_probe.wrong_type_ok = GraphQLV.ok;
@@ -310,9 +311,9 @@ static embed_bool probe_resolver(const char *path, const struct protocore_gql_ar
 // sec 3.5 scalar kind the accessor asks for.
 void test_argument_accessors_are_named_and_typed(void)
 {
-    memset(&g_probe, 0, sizeof(g_probe));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (uint8_t)(0), .bytes = (sizeof(g_probe)));
     GraphQLV.request.document = "{ probe(count: 7, label: \"kw\", flag: true) }";
-    GraphQLV.request.len = strlen(GraphQLV.request.document);
+    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = probe_resolver;
     GraphQLV.response.out = g_out;
     GraphQLV.response.cap = sizeof(g_out);
@@ -334,7 +335,7 @@ void test_argument_accessors_are_named_and_typed(void)
 void test_no_resolver_completes_every_leaf_as_null(void)
 {
     GraphQLV.request.document = "{ user(id: 4) { name } id }";
-    GraphQLV.request.len = strlen(GraphQLV.request.document);
+    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = NULL;
     GraphQLV.response.out = g_out;
     GraphQLV.response.cap = sizeof(g_out);
@@ -348,46 +349,47 @@ void test_scalar_serialization_forms(void)
 {
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aTrue\":true,\"aFalse\":false}}", run("{ aTrue aFalse }"));
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aNull\":null}}", run("{ aNull }"));
-    // -9007199254740993 is 2^53 + 1 negated: it needs the full 64-bit Int this module carries, and
-    // a JSON number written through a double would come back as -9007199254740992.
+    // The value -9007199254740993 is the negative of 2^53 + 1. It needs the full 64-bit Int that this module carries. A
+    // JSON number written through a double would come back as -9007199254740992.
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"anInt\":-9007199254740993}}", run("{ anInt }"));
-    // 1.5 is exact in binary64, so its shortest decimal form is "1.5" whatever the formatter.
+    // 1.5 is exact in binary64. Thus its shortest decimal form is "1.5" whatever the formatter.
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aFloat\":1.5}}", run("{ aFloat }"));
 }
 
-// sec 7.2.1 serializes a String as a JSON string, so the quotation mark, the reverse solidus and the
+// sec 7.2.1 serializes a String as a JSON string. Thus the quotation mark, the reverse solidus and the
 // control characters must leave escaped or the response is not parseable JSON.
 void test_string_values_are_json_escaped(void)
 {
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aString\":\"he said \\\"hi\\\"\\tand\\\\left\\n\"}}", run("{ aString }"));
 }
 
-// sec 7.1.2 "Request errors": raised before execution begins, so the `data` entry must not be
-// present and the `errors` entry must hold at least one error map carrying a `message`.
+// Sec 7.1.2 "Request errors": they come before execution begins. Thus the `data` entry must not be present, and the
+// `errors` entry must hold at least one error map with a `message`.
 void test_request_error_carries_errors_and_no_data(void)
 {
     static const char *const BAD[] = {
-        "",                      // no operation at all
-        "{",                     // an unterminated selection set
-        "{ user(id: 4 ) { name", // an unterminated inner set
-        "{ user(id) { name } }", // an Argument with no `: Value`
-        "{ a } { b }",           // a second definition
-        "{ a } trailing",        // trailing junk past the operation
-        "notquery { a }",        // sec 2.3: only the query OperationType is executed
+        "",                      // No operation at all.
+        "{",                     // An unterminated selection set.
+        "{ user(id: 4 ) { name", // An unterminated inner set.
+        "{ user(id) { name } }", // An Argument with no `: Value`.
+
+        "{ a } { b }",    // A second definition.
+        "{ a } trailing", // Junk past the end of the operation.
+        "notquery { a }", // Sec 2.3: the server executes only the query OperationType.
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         const char *got = run(BAD[i]);
         TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, BAD[i]);
         TEST_ASSERT_NOT_EQUAL_MESSAGE(PROTOCORE_GQL_OK, GraphQLV.result, BAD[i]);
-        TEST_ASSERT_NULL_MESSAGE(strstr(got, "\"data\""), BAD[i]);
-        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(got, "\"errors\""), BAD[i]);
-        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(got, "\"message\""), BAD[i]);
+        TEST_ASSERT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)), BAD[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"errors\""), .other_cap = MMGR_CARCER_MAX)), BAD[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"message\""), .other_cap = MMGR_CARCER_MAX)), BAD[i]);
     }
 }
 
-// The grammar this module declares out of scope: each construct is legal GraphQL but parses as a
-// sec 7.1.2 request error rather than being silently ignored.
+// The grammar that this module declares out of scope. Each construct is legal GraphQL, but parses as a sec 7.1.2
+// request error, and the parser does not silently ignore it.
 void test_out_of_scope_grammar_is_a_request_error(void)
 {
     static const char *const OUT[] = {
@@ -405,12 +407,12 @@ void test_out_of_scope_grammar_is_a_request_error(void)
         const char *got = run(OUT[i]);
         TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, OUT[i]);
         TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, OUT[i]);
-        TEST_ASSERT_NULL_MESSAGE(strstr(got, "\"data\""), OUT[i]);
+        TEST_ASSERT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)), OUT[i]);
     }
 }
 
-// sec 2.1.4 comments run to the line terminator and sec 2.1.5 commas are insignificant, so both are
-// Ignored tokens (sec 2.1.7) and neither changes the operation. Example No. 9 carries a comment.
+// Sec 2.1.4 comments run to the line terminator, and sec 2.1.5 commas are insignificant. Thus both are `Ignored` tokens
+// (sec 2.1.7), and neither changes the operation. Example No. 9 carries a comment.
 void test_comments_and_commas_are_ignored(void)
 {
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"id\":4,\"firstName\":\"Mark\",\"lastName\":\"Zuckerberg\"}}",
@@ -419,7 +421,7 @@ void test_comments_and_commas_are_ignored(void)
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"picture\":2000100}}", run("{ picture(width: 200 height: 100) } # tail"));
 }
 
-// A leaf whose resolver declines completes as null (sec 6.4.3 with a failed value resolution), so an
+// A leaf whose resolver declines completes as null (sec 6.4.3 with a failed value resolution). Thus an
 // unknown field never breaks the shape of the response.
 void test_unresolved_leaf_completes_as_null(void)
 {
@@ -430,7 +432,7 @@ void test_unresolved_leaf_completes_as_null(void)
 // The compile-time bounds are request errors (sec 7.1.2), not truncated results.
 void test_bounds_are_request_errors(void)
 {
-    // PROTOCORE_GQL_MAX_DEPTH nesting levels parse; one more does not. The root set is level 1.
+    // PROTOCORE_GQL_MAX_DEPTH levels of nested sets parse; one more does not. The root set is level 1.
     char deep[256];
     size_t n = 0;
     for (int d = 0; d < PROTOCORE_GQL_MAX_DEPTH; d++)
@@ -479,12 +481,12 @@ void test_bounds_are_request_errors(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result);
 }
 
-// A response that does not fit reports the overflow instead of emitting a truncated map.
+// A response that does not fit reports the overflow, and does not send a truncated map.
 void test_short_buffer_reports_overflow(void)
 {
     char small[8];
     GraphQLV.request.document = "{ user(id: 4) { name } }";
-    GraphQLV.request.len = strlen(GraphQLV.request.document);
+    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = resolver;
     GraphQLV.response.out = small;
     GraphQLV.response.cap = sizeof(small);
@@ -494,7 +496,7 @@ void test_short_buffer_reports_overflow(void)
     TEST_ASSERT_EQUAL_UINT(0u, GraphQLV.n);
 }
 
-// A missing document or a missing response buffer is refused rather than written through.
+// The call refuses a null document or a null response buffer, and does not write through it.
 void test_null_inputs_are_refused(void)
 {
     GraphQLV.request.document = NULL;

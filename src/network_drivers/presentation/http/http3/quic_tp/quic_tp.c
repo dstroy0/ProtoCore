@@ -15,8 +15,8 @@
 
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -83,7 +83,7 @@ size_t protocore_quic_tp_encode(uint8_t *work, const QuicTransportParams *tp, ui
     embed_bool ok = EMBED_TRUE;
     if (tp->has_original_dcid)
     {
-        // This is the first assignment in the ok-chain (ok is still its line-64 default), so the
+        // This is the first assignment in the ok-chain (ok is still its line-64 default). Thus the
         // "ok already false" arm of this && can never fire.
         ok = ok && put_param(work, out, cap, &p, QUIC_TP_ORIGINAL_DCID, tp->original_dcid, tp->original_dcid_len);
     }

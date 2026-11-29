@@ -3,7 +3,9 @@
 //
 #include "network_drivers/network/forward/forward.h"
 #include "server/clock/clock.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -22,7 +24,7 @@ static Cap g_cap[CAP_IFACES];
 
 static void cap_reset(void)
 {
-    memset(g_cap, 0, sizeof(g_cap));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cap), .val = (uint8_t)(0), .bytes = (sizeof(g_cap)));
     for (size_t i = 0; i < CAP_IFACES; i++)
     {
         g_cap[i].accept = EMBED_TRUE;
@@ -40,7 +42,7 @@ static embed_bool cap_send(uint8_t id, const uint8_t *d, uint16_t n, void *ctx)
     if (c->count < CAP_FRAMES)
     {
         uint16_t k = (n < CAP_FRAME_MAX) ? n : CAP_FRAME_MAX;
-        memcpy(c->buf[c->count], d, k);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (c->buf[c->count]), .src = (d), .bytes = (k));
         c->len[c->count] = k;
         c->count++;
     }
@@ -61,7 +63,7 @@ static uint8_t ingress(uint8_t src, const char *s)
 {
     ForwardV.src_if = src;
     ForwardV.frame.data = (const uint8_t *)s;
-    ForwardV.frame.len = (uint16_t)strlen(s);
+    ForwardV.frame.len = (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
     Forward.ingress(protocore_forward_span());
     return ForwardV.n;
 }

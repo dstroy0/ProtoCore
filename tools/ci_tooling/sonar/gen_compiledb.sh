@@ -2,10 +2,10 @@
 # Generate the merged compile_commands.json for the SonarQube C/C++ analyzer.
 # Run from anywhere with cmake on PATH and the host libraries installed (`test/harness.py libs`).
 #
-# No single env enables all PROTOCORE_ENABLE_* features, so a feature-gated source file is only
+# No single env enables all PROTOCORE_ENABLE_* features. Thus a feature-gated source file is only
 # compiled in the env that turns its flag on. The native envs are CMake targets (test/CMakeLists.txt,
 # generated from test/test_matrix.json), and one configure writes a command for every translation
-# unit of every env. merge_compiledb.py keeps the first command per file, so each file is analyzed
+# unit of every env. merge_compiledb.py keeps the first command per file. Thus each file is analyzed
 # under an env that actually enables it. Nothing is compiled: the configure alone writes the database.
 #
 # Outputs:

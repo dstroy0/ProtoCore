@@ -5,17 +5,21 @@
 // alongside Physical.wifi->init() - a thin wrapper over the Arduino ETH library for an RMII
 // PHY (LAN8720 / TLK110 / RTL8201 / DP83848). Once the link has an IP the server accepts on
 // it with no other change: the egress reporting already classifies a wired route as
-// protocore_if_kind::PROTOCORE_IF_ETH, so per-route interface filters and everything else just work.
+// protocore_if_kind::PROTOCORE_IF_ETH. Thus per-route interface filters and everything else just work.
 //
 // The PHY pins / type / clock come from the standard ETH_PHY_* build flags (below) - set
 // them for your board. Needs an ESP32 with an Ethernet PHY to run.
 //
 // Build flags (whole build), tuned here for a LAN8720 board:
+//
+// ```
 //   PROTOCORE_ENABLE_ETHERNET=1
 //   ETH_PHY_TYPE=ETH_PHY_LAN8720 ETH_PHY_ADDR=1 ETH_PHY_POWER=-1
 //   ETH_PHY_MDC=23 ETH_PHY_MDIO=18 ETH_CLK_MODE=ETH_CLOCK_GPIO0_IN
+// ```
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 
@@ -31,8 +35,7 @@ void handle_status(uint8_t slot_id, HttpReq *)
 {
     request_count++;
     char body[128];
-    snprintf(body, sizeof(body), "{\"link\":\"ethernet\",\"count\":%lu,\"uptime_ms\":%lu,\"free_heap\":%u}",
-             request_count, millis(), ESP.getFreeHeap());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"link\":\"ethernet\",\"count\":") - 1u), "{\"link\":\"ethernet\",\"count\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"uptime_ms\":") - 1u), ",\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(request_count)), MMGR_VU64((uint64_t)(millis())), MMGR_VU64((uint64_t)(ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 

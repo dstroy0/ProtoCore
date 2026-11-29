@@ -3,25 +3,27 @@
 //
 // Host tests for the rotating log ring (server/core/logbuf.h).
 //
-// No standard governs an in-RAM log ring, so every expectation here is a PROPERTY of what the
+// No standard governs an in-RAM log ring. Thus every expectation here is a PROPERTY of what the
 // module publishes, stated as such: the ring keeps the newest PROTOCORE_LOG_LINES lines and prunes
 // the oldest, a lookup indexes oldest-first, a line is its severity letter then a space then the
 // message, and the trap fires for a level at or above its threshold.
 //
 // test_the_oldest_is_pruned_on_overflow is the load-bearing case: a fixed ring is only useful if
 // what it drops is the oldest line and what it keeps is contiguous and in order. A wrong cursor
-// there reads back a line that was already overwritten, so a /logs panel shows the failure that
+// there reads back a line that was already overwritten. Thus a /logs panel shows the failure that
 // preceded the one being investigated.
 
 #include "server/core/logbuf/logbuf.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
 void setUp(void)
 {
     Logbuf.reset(protocore_logbuf_span());
-    LogbufV.trap.threshold = 0xFF; // the trap outlives a reset, so each case starts with it off
+    LogbufV.trap.threshold = 0xFF; // the trap outlives a reset. Thus each case starts with it off
     LogbufV.trap.cb = NULL;
     Logbuf.set_trap(protocore_logbuf_span());
 }
@@ -76,12 +78,12 @@ static void on_trap(uint8_t level, const char *line)
     g_trap_line[0] = '\0';
     if (line)
     {
-        size_t n = strlen(line);
+        size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX);
         if (n >= sizeof(g_trap_line))
         {
             n = sizeof(g_trap_line) - 1;
         }
-        memcpy(g_trap_line, line, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_trap_line), .src = (line), .bytes = (n));
         g_trap_line[n] = '\0';
     }
 }
@@ -96,7 +98,7 @@ static void arm_trap(uint8_t threshold)
     Logbuf.set_trap(protocore_logbuf_span());
 }
 
-// A stored line is its severity letter, one space, then the message, so a reader can sort or filter
+// A stored line is its severity letter, one space, then the message. Thus a reader can sort or filter
 // on the first octet without parsing the rest.
 void test_the_severity_letter_leads_the_line(void)
 {
@@ -110,7 +112,7 @@ void test_the_severity_letter_leads_the_line(void)
     TEST_ASSERT_EQUAL_STRING("E e", at(3));
 }
 
-// The levels are compared with >=, so they have to be ordered low to high with no ties.
+// The levels are compared with >=. Thus they have to be ordered low to high with no ties.
 void test_the_levels_are_ordered(void)
 {
     TEST_ASSERT_TRUE(PROTOCORE_LOG_DEBUG < PROTOCORE_LOG_INFO);
@@ -135,7 +137,7 @@ void test_lines_come_back_oldest_first(void)
 // newest, still in the order they were logged.
 void test_the_oldest_is_pruned_on_overflow(void)
 {
-    // one letter per line, so each is "I <c>" and its own identity
+    // one letter per line. Thus each is "I <c>" and its own identity
     for (unsigned i = 0; i < PROTOCORE_LOG_LINES + 3u; i++)
     {
         char msg[2] = {(char)('a' + (i % 26u)), '\0'};
@@ -144,13 +146,13 @@ void test_the_oldest_is_pruned_on_overflow(void)
     TEST_ASSERT_EQUAL_UINT16(PROTOCORE_LOG_LINES, held());
     for (unsigned i = 0; i < PROTOCORE_LOG_LINES; i++)
     {
-        // the first three (a, b, c) were pruned, so the oldest held is the fourth logged
+        // the first three (a, b, c) were pruned. Thus the oldest held is the fourth logged
         char want[4] = {'I', ' ', (char)('a' + ((i + 3u) % 26u)), '\0'};
         TEST_ASSERT_EQUAL_STRING(want, at((uint16_t)i));
     }
 }
 
-// A lookup outside the held range names no line rather than a stale slot.
+// A lookup outside the held range names no line and not a stale slot.
 void test_a_lookup_past_the_end_reports_nothing(void)
 {
     TEST_ASSERT_NULL(at(0));
@@ -160,7 +162,7 @@ void test_a_lookup_past_the_end_reports_nothing(void)
     TEST_ASSERT_NULL(at(PROTOCORE_LOG_LINES));
 }
 
-// A line with no message still carries its severity, so the entry is not lost.
+// A line with no message still carries its severity. Thus the entry is not lost.
 void test_a_null_message_renders_the_letter_alone(void)
 {
     put(PROTOCORE_LOG_ERROR, NULL);
@@ -173,7 +175,7 @@ void test_a_null_message_renders_the_letter_alone(void)
 void test_a_line_that_does_not_fit_is_empty(void)
 {
     char big[PROTOCORE_LOG_LINE_LEN + 8];
-    memset(big, 'x', sizeof(big) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('x'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
     put(PROTOCORE_LOG_WARN, big);
     TEST_ASSERT_EQUAL_UINT16(1, held());
@@ -188,7 +190,7 @@ void test_dump_joins_the_held_lines_with_a_newline(void)
     put(PROTOCORE_LOG_ERROR, "c");
     TEST_ASSERT_EQUAL_STRING("E a\nE b\nE c", dump());
     TEST_ASSERT_EQUAL_INT(11, LogbufV.n);
-    TEST_ASSERT_EQUAL_INT((int)strlen(g_out), LogbufV.n);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), LogbufV.n);
 }
 
 // The whole dump plus its terminator is what fits. One octet less writes nothing, because a partial
@@ -223,7 +225,7 @@ void test_dump_refuses_null_and_zero_capacity(void)
     TEST_ASSERT_EQUAL_CHAR('x', buf[0]);
 }
 
-// The trap is the forwarding hook, so it fires for a line at its threshold and for anything above
+// The trap is the forwarding hook. Thus it fires for a line at its threshold and for anything above
 // it, and for nothing below.
 void test_the_trap_fires_at_or_above_its_threshold(void)
 {
@@ -243,7 +245,7 @@ void test_the_trap_fires_at_or_above_its_threshold(void)
     TEST_ASSERT_EQUAL_STRING("E above it", g_trap_line);
 }
 
-// The trap sees the stored line, so what is forwarded is what /logs would show.
+// The trap sees the stored line. Thus what is forwarded is what /logs would show.
 void test_the_trap_sees_the_stored_line(void)
 {
     arm_trap(PROTOCORE_LOG_DEBUG);

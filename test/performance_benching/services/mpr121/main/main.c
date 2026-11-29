@@ -7,13 +7,17 @@
 // combining an LSB/MSB register pair into a 10-bit filtered/baseline value (protocore_mpr121_word10),
 // and emitting the whole register bring-up sequence as (register, value) byte pairs
 // (protocore_mpr121_build_init) - all pure, all host-tested. This rig has no MPR121 breakout wired to
-// the I2C bus, so the Wire binding (protocore_mpr121_begin / read_touched / read_filtered) is out of
+// the I2C bus. Thus the Wire binding (protocore_mpr121_begin / read_touched / read_filtered) is out of
 // scope everywhere - only the deterministic CPU-side codec is ever benched here.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/mpr121 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/peripherals/mpr121/mpr121.h"
 
@@ -32,7 +36,7 @@ void dbench_run(void)
     const uint8_t filt_lsb = 0x2A;
     const uint8_t filt_msb = 0x01;
     static uint8_t initbuf[MPR121_INIT_MAX];
-    // The bytes the module runs out of, taken once. Every entry below is called with it.
+    // The bytes of the module, taken once. Every entry below gets them.
     uint8_t *w = protocore_mpr121_span();
 
     for (;;)
@@ -42,15 +46,15 @@ void dbench_run(void)
         volatile uint32_t sinkb = 0;
         volatile size_t sinksz = 0;
 
-        // The arguments are set outside the timed expression and the entry is called inside it, so
-        // what is timed is one call and not the staging that precedes it.
+        // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
+        // time of one call, and not of the work before it.
         Mpr121V.touched_args.status_lo = status_lo;
         Mpr121V.touched_args.status_hi = status_hi;
         DBENCH_OP("Mpr121.touched decode", 200000, (Mpr121.touched(w), sink16 += Mpr121V.value));
         Mpr121V.is_touched_args.mask = (uint16_t)(status_lo | (status_hi << 8));
         Mpr121V.is_touched_args.e = 7;
         DBENCH_OP("Mpr121.is_touched e7", 200000, (Mpr121.is_touched(w), sinkb += Mpr121V.ok ? 1u : 0u));
-        // Two entries in one timed expression, so this reads as the pair and not as either alone.
+        // Two entries in one timed expression. Thus this reads as the pair and not as either alone.
         Mpr121V.proximity_args.status_hi = status_hi;
         Mpr121V.overcurrent_args.status_hi = status_hi;
         DBENCH_OP(

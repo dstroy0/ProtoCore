@@ -4,31 +4,32 @@
 
 ## What this example teaches
 
-This is a build-time defense, not an API. When enabled, the accept callback
-rejects new connections once more than `PROTOCORE_ACCEPT_THROTTLE_MAX` have been
-accepted within `PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS` - a global fixed window using
-two counters, no per-IP table. It bounds connection churn (reconnect/brute-force
-floods) on top of the already-bounded connection pool. The sketch's only job is
-to show that enabling the flag is all it takes.
+This is a defense that the build sets, and not an API. When it is on, the accept callback rejects new
+connections after it accepts more than `PROTOCORE_ACCEPT_THROTTLE_MAX` in
+`PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS`. That is a global fixed window with two counters, and no table for
+each IP.
 
-**Zero runtime surface.** There is nothing to call - the throttle lives in the
-accept path. The handler is a plain route; the defense is active simply because
-the flag was compiled in:
+It puts a limit on the rate of new connections (a flood of new connections, or of brute force attempts). The
+connection pool already has its own bound. The only work of the sketch is to show that the flag is all
+that you need.
+
+**No run time surface.** There is nothing to call, because the throttle is in the accept path. The handler
+is a plain route. The defense is active only because the build has the flag:
 
 ```cpp
-server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "throttled server"); });
-server.begin(80); // the accept throttle is active automatically when the flag is built in
+on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "throttled server"); });
+begin_http(80, NULL); // the accept throttle is active automatically when the flag is built in
 ```
 
-**Tuning.** Set the two knobs as build flags alongside the enable flag - for
-example a window of 1000 ms and a cap of 20 accepts/window:
+**Adjustment.** Set the two values as build flags, with the flag that turns it on. For example, a window
+of 1000 ms and a cap of 20 accepts in each window:
 
 ```text
 build_flags = -DPROTOCORE_ENABLE_ACCEPT_THROTTLE=1 -DPROTOCORE_ACCEPT_THROTTLE_MAX=20 -DPROTOCORE_ACCEPT_THROTTLE_WINDOW_MS=1000
 ```
 
-For a per-source-IP throttle (so one noisy host cannot starve everyone), see
-[PerIpThrottle](../PerIpThrottle).
+For a throttle for each source IP (thus one host with too many connections cannot stop all other hosts),
+see [PerIpThrottle](../PerIpThrottle).
 
 ## Build and run
 
@@ -38,17 +39,36 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/L4-Transport/AcceptThrottle/AcceptThrottle.ino
 ```
 
-Hammer it with many rapid connections (e.g. `ab -n 500 -c 50 http://<ip>/`) and
-watch excess connections get refused at accept time.
+Send many fast connections to it (for example `ab -n 500 -c 50 http://<ip>/`). Then the device rejects
+each connection above the cap at accept time.
 
 ## Annotated source
 
-The complete sketch ([AcceptThrottle.ino](AcceptThrottle.ino)), reproduced
-verbatim with added explanatory comments:
+The complete sketch ([`AcceptThrottle.ino`](AcceptThrottle.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file AcceptThrottle.ino
+ * @brief Connection-flood defense via the accept-rate throttle (PROTOCORE_ENABLE_ACCEPT_THROTTLE).
+ *
+ * When enabled, the accept callback rejects new connections once more than
+ * PROTOCORE_ACCEPT_THROTTLE_MAX have been accepted within
+ * PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS (a global fixed window, two counters, no per-IP
+ * table). It bounds connection churn (e.g. reconnect brute force) on top of the
+ * bounded connection pool. There is no runtime API - it is purely a build-time
+ * defense; this sketch just shows enabling it.
+ *
+ * NOTE: this feature is compiled into the library only when the flag is set for
+ * the whole build (a .ino #define does not reach the separately compiled
+ * library). In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_ACCEPT_THROTTLE=1
+ *                   -DPROTOCORE_ACCEPT_THROTTLE_MAX=20
+ *                   -DPROTOCORE_ACCEPT_THROTTLE_WINDOW_MS=1000
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_ACCEPT_THROTTLE 1
 
@@ -58,7 +78,6 @@ verbatim with added explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 void setup()
 {
@@ -73,15 +92,16 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.send(id, 200, "text/plain", "throttled server"); });
-    server.begin(80); // accept throttle is active automatically when the flag is built in
+    on_http("/", HTTP_GET,
+              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "throttled server"); });
+    begin_http(80, NULL); // accept throttle is active automatically when the flag is built in
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

@@ -6,7 +6,7 @@
  * @brief The HTTP root: the parts of the protocol that do not belong to one version.
  *
  * A status code, a method token, a route path match and an Allow list read the same on HTTP/1.1,
- * HTTP/2 and HTTP/3, so they sit here and each version module calls them.
+ * HTTP/2 and HTTP/3. Thus they sit here and each version module calls them.
  *
  * The one symbol this module exports is @ref Http.
  */
@@ -145,8 +145,8 @@ typedef struct
     void (*const set_edge_poll)(uint8_t *work);
 } HttpNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in HttpV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in HttpV, or a region of the borrow at a fixed offset.
 void protocore_http_status_text(const uint8_t *work);
 void protocore_http_parse_method(const uint8_t *work);
 void protocore_http_method_name(const uint8_t *work);
@@ -160,10 +160,10 @@ void protocore_http_poll_slot(uint8_t *work);
 void protocore_http_reset(uint8_t *work);
 void protocore_http_set_edge_poll(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Http.status_text(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Http.status_text(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const HttpNs Http __attribute__((unused)) = {
     .status_text = protocore_http_status_text,
     .parse_method = protocore_http_parse_method,
@@ -182,9 +182,9 @@ static const HttpNs Http __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_HTTP_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

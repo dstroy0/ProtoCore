@@ -10,7 +10,7 @@
 
 #if PROTOCORE_ENABLE_SEN0192
 
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/sen0192/sen0192.h"
 
 #if !PROTOCORE_HAS_GPIO
@@ -25,7 +25,7 @@
 
 #include "server/clock/clock.h" // Clock.millis
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -37,12 +37,17 @@ typedef struct
 } Sen0192OwnCtx;
 static Sen0192OwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(sen0192_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SEN0192_BORROW));
+LocusCarcerum(sen0192_span_site, MMGR_MINIMUM_SECURITY(sen0192_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_sen0192_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_SEN0192_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&sen0192_span_site.sen0192_span_cells, PROTOCORE_SEN0192_BORROW);
     }
     return s_own.span;
 }
@@ -125,17 +130,17 @@ typedef struct
     embed_bool begun; ///< begin() ran; until it has, the pin reports -1
 } Sen0192Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SEN0192_OFF_CTX 0u
 static_assert(SEN0192_OFF_CTX + sizeof(Sen0192Ctx) <= PROTOCORE_SEN0192_BORROW,
               "PROTOCORE_SEN0192_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(SEN0192_OFF_CTX % _Alignof(Sen0192Ctx) == 0,
               "SEN0192_OFF_CTX is not a multiple of alignof(Sen0192Ctx) - SEN0192_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -147,9 +152,9 @@ static_assert(SEN0192_OFF_CTX % _Alignof(Sen0192Ctx) == 0,
         default: (Sen0192Ctx *)(void *)((w) + SEN0192_OFF_CTX))
 
 // The pin, or -1 for "there is none" - which is what a failed or absent begin() reports, the way a
-// main() reports failure. Stated here rather than as an initializer on the declaration so the
-// context carries none and can live in a borrow that arrives zeroed. It takes a flag rather than a
-// sentinel value because pin 0 is a real pin, so zero cannot mean "unset".
+// main() reports failure. Stated here and not as an initializer on the declaration so the
+// context carries none and can live in a borrow that arrives zeroed. It takes a flag and not a
+// sentinel value because pin 0 is a real pin. Thus zero cannot mean "unset".
 static int dev_pin(uint8_t *work)
 {
     return SEN0192_CTX(work)->begun ? SEN0192_CTX(work)->pin : -1;

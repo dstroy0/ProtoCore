@@ -1,113 +1,112 @@
 # The OSI model: the 7-layer map of a network
 
-> New here? Start with the [learn index](README.md). This page assumes no prior
-> networking knowledge.
+**New here?** Start with the [learn index](README.md). This page does not think that you know anything
+about networks.
 
-When you load a web page, an astonishing amount happens between "click" and "page
-appears". To keep it understandable, engineers split the work into **layers**. Each
-layer has one job, and only talks to the layer directly above and below it. This
-layered map is called the **OSI model** (Open Systems Interconnection) - seven layers,
-numbered 1 (closest to the hardware) to 7 (closest to you).
+When you load a web page, very much occurs between "click" and "the page comes into view". To keep it
+clear, engineers split the work into **layers**. Each layer has one task, and it talks only to the layer
+directly above it and the layer directly below it. The name of this map of layers is the **OSI model**
+(Open Systems Interconnection). It has seven layers, with numbers from 1 (nearest to the hardware) to 7
+(nearest to you).
 
-You do not need to memorize it. You need the **intuition**: a message is built up
-layer by layer as it leaves one computer, and taken apart layer by layer as it
-arrives at the other.
+You do not need to remember it. You need the **idea**. When a message leaves one computer, each layer adds
+a part to it. When it arrives at the other computer, each layer takes its part off again.
 
 ## An analogy: sending a physical letter
 
-Imagine mailing a birthday card to a friend in another country:
+Think of a birthday card that you send to a friend in another country:
 
-1. **You write the card** (the actual message - this is the top layer).
-2. **You put it in an envelope** and write the address.
-3. **Your local post office** sorts it and decides which city it goes to.
-4. **The national postal service** routes it across the country / world.
-5. **A truck, plane, and mail carrier** physically move it (the bottom layer - real
-   atoms moving through space).
+1. **You write the card.** This is the actual message, and the top layer.
+2. **You put it in an envelope**, and write the address.
+3. **Your local post office** sorts it, and decides the city that it goes to.
+4. **The national postal service** sends it across the country or the world.
+5. **A truck, an airplane and a mail carrier** physically move it. This is the bottom layer: real atoms
+   that move through space.
 
-At the other end, the same steps happen **in reverse**: the carrier delivers it, your
-friend takes it out of the envelope, and reads the card. Each step only cares about
-its own job. The mail carrier does not read your card; you do not drive the truck.
+At the other end, the same steps occur **in the opposite order**. The carrier delivers the card, and your
+friend takes it out of the envelope and reads it. Each step does only its own task. The mail carrier does
+not read your card, and you do not drive the truck.
 
-Networking works exactly like this. Each layer **wraps** the data from the layer
-above (adds its own "envelope", called a **header**) and hands it down. This wrapping
-is called **encapsulation**.
+A network works exactly like this. Each layer adds its own "envelope" to the data from the layer above
+it, and gives the result down. The name of that envelope is a **header**. The name of this process is
+**encapsulation**.
 
 ## The seven layers (top to bottom)
 
-We will go top-down, because that is the order data is created when you _send_.
+We go from the top down, because that is the order in which the data comes into existence when you _send_.
 
 ### Layer 7 - Application
 
-The program you actually use, and the rules it speaks. A web browser speaks **HTTP**;
-an email app speaks SMTP. This layer is about _meaning_: "GET me the page `/index.html`".
+The program that you actually use, and the rules of its language. A web browser uses **HTTP**, and an email
+program uses SMTP. This layer is about _sense_: "GET me the page `/index.html`".
 
-In this library, Layer 7 is the web server you write - your routes and handlers.
-Code: [`src/network_drivers/application/`](../../src/network_drivers/application/) and
-the public API in [`protocore.h`](../../include/protocore.h).
+In this library, Layer 7 is the web server that you write: your routes and each handler. Code:
+[`src/network_drivers/application/`](../../src/network_drivers/application/) and the public API in
+[`protocore.h`](../../include/protocore.h).
 
 ### Layer 6 - Presentation
 
-Turns the application's _meaning_ into a precise sequence of **bytes** on the wire, and
-back again - the "grammar" of the conversation. Parsing an HTTP request's text into
-fields, framing a WebSocket message, encoding JSON: all Layer 6.
+It turns the _sense_ of the application into an exact sequence of **bytes** on the wire, and back again.
+It is the "grammar" of the conversation. Examples are the parse of the text of an HTTP request into fields,
+the frame of a WebSocket message, and the encoding of JSON. All of these are Layer 6.
 
-Code: [`src/network_drivers/presentation/`](../../src/network_drivers/presentation/)
-(the HTTP parser, WebSocket framing, SSE, etc.).
+Code: [`src/network_drivers/presentation/`](../../src/network_drivers/presentation/) (the HTTP parser,
+the WebSocket frames, SSE, and more).
 
 ### Layer 5 - Session
 
-Manages the _conversation_ itself: who is talking, starting and ending exchanges, and
-deciding _when_ work happens. In this library that is the worker task that picks up
-incoming data and runs the right handler.
+It manages the _conversation_ itself: who talks, the start and the end of each exchange, and _when_ the
+work occurs. In this library, that is the worker task that gets the data that comes in, and runs the
+correct handler.
 
 Code: [`src/server/core/`](../../src/server/core/).
 
 ### Layer 4 - Transport
 
-Delivers a **reliable stream of bytes** between two specific programs. Two key ideas
-live here:
+It delivers a **reliable stream of bytes** between two specific programs. Two important ideas are here:
 
-- **Ports**: a single computer runs many programs. A **port number** says _which_
-  program a message is for (a web server usually listens on port 80, or 443 for the
-  encrypted version). Think of it as the apartment number after the street address.
-- **TCP vs UDP**: **TCP** guarantees every byte arrives, in order, with nothing lost
-  (like a phone call where you confirm you heard each word). **UDP** just fires
-  messages off with no guarantee (like shouting across a room - fast, but some words
-  may be missed). We cover this in detail in [TCP/IP](tcp-ip.md).
+- **Ports**: a single computer runs many programs. A **port number** tells _which_ program a message is
+  for. A web server usually listens on port 80, or on 443 for the encrypted version. Think of it as the
+  number of a room in a house, after the street address.
+- **TCP and UDP**: **TCP** makes sure that each byte arrives, in order, with nothing lost. It is as a
+  telephone call where you confirm that you heard each word. **UDP** only sends messages, with no
+  guarantee. It is as a call with a loud voice across a room: fast, but a listener can miss some
+  words. The
+  [TCP/IP](tcp-ip.md) page gives the details.
 
-Code: [`src/network_drivers/transport/`](../../src/network_drivers/transport/) - this
-is where the library owns all socket I/O.
+Code: [`src/network_drivers/transport/`](../../src/network_drivers/transport/). The library owns all the
+socket I/O here.
 
 ### Layer 3 - Network
 
-Gets a message **across networks** - from your house to a server on the other side of
-the planet, hopping through many routers along the way. The hero here is the **IP
-address** (like `192.168.1.85`), the unique-ish number that identifies a machine on
-the network. Routing is "which direction do I forward this to get it closer?".
+It gets a message **across networks**: from your house to a server on the other side of the planet,
+through many routers on the way. The most important item here is the **IP address** (for example
+`192.168.1.85`). It is a number that identifies a machine on the network, and it is almost always unique.
+A route answers the question "in which direction do I send this, to get it nearer?".
 
-Code: [`src/network_drivers/network/`](../../src/network_drivers/network/) (IPv4,
-choosing which interface - e.g. Wi-Fi station vs access point - a message goes out).
+Code: [`src/network_drivers/network/`](../../src/network_drivers/network/) (IPv4, and the selection of the
+interface that a message goes out on, for example the Wi-Fi station or the access point).
 
 ### Layer 2 - Data Link
 
-Moves data between two devices on the **same local link** (e.g. your laptop and your
-home router) and wraps it in a **frame**. It deals with hardware addresses (**MAC
-addresses**) and detecting garbled data on that one hop.
+It moves data between two devices on the **same local link**, for example your laptop and your home
+router. It puts the data in a **frame**. It uses hardware addresses (**MAC addresses**), and it detects
+data that becomes bad on that one hop.
 
 Code: [`src/network_drivers/datalink/`](../../src/network_drivers/datalink/).
 
 ### Layer 1 - Physical
 
-The actual physical thing: radio waves for Wi-Fi, electrical pulses in an Ethernet
-cable, light in a fiber. Pure 1s and 0s becoming real-world signals.
+The actual physical medium: radio waves for Wi-Fi, electrical pulses in an Ethernet cable, or light in a
+fiber. Here the 1s and 0s become real signals.
 
-Code: [`src/network_drivers/physical/`](../../src/network_drivers/physical/) (bringing
-the Wi-Fi / Ethernet hardware up and tracking whether the link is alive).
+Code: [`src/network_drivers/physical/`](../../src/network_drivers/physical/). It starts the Wi-Fi /
+Ethernet hardware, and it tracks if the link is alive.
 
 ## How data flows: down one side, up the other
 
-Here is the whole journey of one web request, from a browser to this server and back.
-Notice how each layer adds a header going **down**, and removes it going **up**:
+Here is the full path of one web request, from a browser to this server and back. Look at how each layer
+adds a header on the way **down**, and removes it on the way **up**:
 
 ```
    BROWSER (sending)                         ESP32 SERVER (receiving)
@@ -124,29 +123,30 @@ Notice how each layer adds a header going **down**, and removes it going **up**:
             DOWN                                              (then back up)
 ```
 
-Going down, the message gets wrapped in more and more headers (envelopes). Going up,
-each layer reads and strips off _its_ header, then hands the rest upward. The browser's
-Layer 4 talks "logically" to the server's Layer 4, even though physically everything
-travels all the way down to Layer 1 and back up. That illusion - each layer chatting
-with its twin on the other machine - is the heart of the OSI model.
+On the way down, the message gets one more header (an envelope) at each layer. On the way up, each layer reads and
+removes _its_ header, and then gives the rest up. Layer 4 of the browser talks "logically" to Layer 4 of
+the server. But physically, everything goes all the way down to Layer 1 and back up.
+
+Each layer seems to talk with its twin on the other machine. That view is the core of the OSI model.
 
 ## OSI vs reality
 
-The OSI model is the **teaching map**. The internet itself runs on a simpler,
-4-layer cousin called **TCP/IP**, which merges some OSI layers together. They describe
-the same reality at different zoom levels. Once the 7 layers make sense, read
-**[TCP/IP](tcp-ip.md)** to see the version your devices actually use - and why this
-library still keeps the layers cleanly separated.
+The OSI model is the **map for learners**. The internet itself runs on a simpler relative with 4 layers,
+which has the name **TCP/IP**. It combines some OSI layers. The two models describe the same reality at
+different levels of detail.
+
+When the 7 layers are clear to you, read **[TCP/IP](tcp-ip.md)**. It shows the version that your devices
+actually use, and why this library still holds the layers cleanly separate.
 
 ## Why this library is built in layers
 
-Most embedded web servers blend all of this together. This one keeps each layer in its
-own folder with a clean boundary, on purpose:
+Many embedded web servers mix all of this together. This one holds each layer in its own directory, with a
+clean boundary, on purpose:
 
-- You can **read** one layer without understanding the others.
-- A bug usually lives in exactly one layer, so it is easier to find and fix.
-- You can **swap** a layer (say, Wi-Fi for Ethernet at Layer 1) without touching the
+- You can **read** one layer, and you do not need to understand the others.
+- A bug is usually in exactly one layer. Thus it is easier to find and fix.
+- You can **replace** a layer (for example, Wi-Fi with Ethernet at Layer 1), and you do not touch the
   rest.
-- And - for learners - the textbook diagram above _is_ the source tree.
+- And for learners, the textbook diagram above _is_ the source tree.
 
 Next: **[TCP/IP: the model the internet actually uses](tcp-ip.md)**.

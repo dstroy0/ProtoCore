@@ -1,7 +1,7 @@
 """The hwcap refusal still refuses the edit it exists to refuse.
 
 Loosening a guard is the easy half; proving it still fires is the half that matters. The change
-teaches hwcap_orphaned what the env's base already carries, so the four cases are: a bare removal
+teaches hwcap_orphaned what the env's base already carries. Thus the four cases are: a bare removal
 with no base (still refused), the same removal where the base supplies the arm (allowed), a swap
 (allowed, as before), and a removal of something that is not a capability arm at all (allowed).
 """

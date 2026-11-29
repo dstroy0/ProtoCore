@@ -20,8 +20,8 @@
 
 EMBED_BEGIN_DECLS
 
-// The scan for the password's end stops here, so a password that carries no terminator cannot be
-// read past. The derivation repeats whatever it finds, so a shorter password is not rejected.
+// The scan for the password's end stops here. Thus a password that carries no terminator cannot be
+// read past. The derivation repeats whatever it finds. Thus a shorter password is not rejected.
 #define PROTOCORE_SNMP_USM_PASS_MAX 256
 
 // The password-to-key input length: RFC 7860 sec 9.3 repeats the password to 1,048,576 octets.
@@ -203,7 +203,7 @@ void protocore_snmp_crypto_aes_cfb128(const uint8_t *work)
         {
             bl = 16;
         }
-        // The ciphertext block is captured before the XOR writes over it, so out may be in.
+        // The ciphertext block is captured before the XOR writes over it. Thus out may be in.
         uint8_t cipher[16];
         if (encrypt)
         {
@@ -234,7 +234,7 @@ void protocore_snmp_crypto_aes_cfb128(const uint8_t *work)
     SnmpCryptoV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SnmpCryptoVars SnmpCryptoV;
 

@@ -17,10 +17,14 @@
 // deterministic CPU-side document framing is timed. Sample data is copied verbatim from the
 // known-good, spec-conformant vectors in test/test_mtconnect/test_mtconnect.cpp.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/mtconnect -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/machine_tool/mtconnect/mtconnect.h"
 
@@ -53,7 +57,7 @@ void dbench_run(void)
     MtConnect.ring_add(w);
 
     // What every timed document carries. Staged once above the loop: none of it varies across
-    // iterations, so hoisting it keeps the macro timing the framing and not the assignments.
+    // iterations. Thus hoisting it keeps the macro timing the framing and not the assignments.
     MtConnectV.doc.out = buf;
     MtConnectV.doc.cap = sizeof(buf);
     MtConnectV.doc.instance_id = 1500;

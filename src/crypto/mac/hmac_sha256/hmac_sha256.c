@@ -5,17 +5,17 @@
  * @file hmac_sha256.c
  * @brief HMAC-SHA2-256 implementation (RFC 2104).
  *
- * Implemented in terms of the @ref Sha256Ns entries, so which arm compresses the inner hash is not
+ * Implemented in terms of the @ref Sha256Ns entries. Thus which arm compresses the inner hash is not
  * visible here and this file is the same on every target.
  *
  * RFC 2104 construction: HMAC(K, m) = H((K XOR opad) || H((K XOR ipad) || m)), H = SHA-256, ipad = 0x36
  * repeated, opad = 0x5c repeated. Keys > 64 bytes are pre-hashed; keys <= 64 are zero-padded to the
- * 64-byte block. SSH-derived MAC keys are 32 bytes, so they are padded, not pre-hashed.
+ * 64-byte block. SSH-derived MAC keys are 32 bytes. Thus they are padded, not pre-hashed.
  *
  * Nothing here owns storage or touches the pool. The caller hands over PROTOCORE_HMAC_SHA256_BORROW bytes and
  * this file splits them by offset: the context, the inner hash's own bytes, the outer key block, and
  * the transient set init and final work in. A connection takes those bytes once for its slot and
- * reuses them for every packet, so a MAC on the packet path costs no borrow and no wipe.
+ * reuses them for every packet. Thus a MAC on the packet path costs no borrow and no wipe.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -45,10 +45,10 @@ static_assert(HMAC_OFF_HASH + PROTOCORE_SHA256_BORROW <= PROTOCORE_HMAC_SHA256_B
               "PROTOCORE_HMAC_SHA256_BORROW is short of the split - raise it in protocore_config.h, which "
               "sums it into the secure arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(HMAC_OFF_WORK % _Alignof(HmacWork) == 0,
               "HMAC_OFF_WORK is not a multiple of alignof(HmacWork) - HMAC_WORK() would return a misaligned "
               "pointer; pad the region ahead of it");

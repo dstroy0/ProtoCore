@@ -4,10 +4,10 @@
 
 ## What this example teaches
 
-A **Thread** mesh plugged into the [gateway](../RadioGateway/README.md) through an
-OpenThread **radio co-processor** (RCP - an nRF52840 / EFR32), which speaks **spinel** over
-**HDLC-lite** framing on a UART. This decodes the HDLC frames and bridges each spinel
-payload northbound - the basis of a Thread / Matter border router.
+A **Thread** mesh connected to the [gateway](../RadioGateway/README.md), through an OpenThread **radio
+co-processor** (RCP: an nRF52840 / EFR32). The RCP uses **spinel** over **HDLC-lite** frames on a UART.
+This reads the HDLC frames, and sends each spinel payload through the bridge to the network side. That is
+the base of a Thread / Matter border router.
 
 ```
 Thread RCP --UART--> protocore_spinel_frame_decode() --> spinel payload -> protocore_gateway_uplink()
@@ -17,8 +17,8 @@ Thread RCP --UART--> protocore_spinel_frame_decode() --> spinel payload -> proto
                                                        northbound publish (MQTT/HTTP/WS)
 ```
 
-HDLC-lite wraps each spinel frame with an **FCS** (CRC-16/X-25), byte-stuffs the reserved
-bytes, and terminates with a Flag `0x7E`. `services/thread` does the framing:
+HDLC-lite puts an **FCS** (CRC-16/X-25) on each spinel frame. It does the stuffing of the reserved bytes,
+and ends with a Flag `0x7E`. `services/radio/thread` does the frame format:
 
 ```cpp
 uint8_t payload[256]; uint16_t plen;
@@ -27,17 +27,17 @@ if (n > 0)
     protocore_gateway_uplink(0, tid, payload, plen, 0);
 ```
 
-`protocore_spinel_frame_encode()` builds a frame the same way (this sketch sends a spinel RESET at
-boot). Note the FCS is CRC-16/**X-25** (reflected, final XOR), transmitted low byte first -
-distinct from Zigbee's ASH CRC. The codec is host-tested against the X-25 catalog check
-value (`0x906E`) and the byte-stuffing in `test/test_thread`.
+`Thread.spinel_frame_encode()` builds a frame in the same way (this sketch sends a spinel RESET at boot).
+The FCS is CRC-16/**X-25** (reflected, final XOR), with the low byte first. That is different from the
+ASH CRC of Zigbee. The host test `native_radio_thread` checks the codec against the X-25 catalog check
+value (`0x906E`) and the byte stuffing.
 
 ## Reading the spinel command inside a frame
 
-`services/thread` also does the spinel **command** layer and the **property registry / value
-semantics**, so the sketch reads each frame's meaning, not just its bytes. A frame's payload is
-`header | command | property | value`; `protocore_thread_spinel_command_parse()` splits it, the registry names
-the property, and a typed cursor decodes the value by the property's datatype:
+`services/radio/thread` also does the spinel **command** layer and the **property registry and value
+semantics**. Thus the sketch reads what each frame means, and not only its bytes. The payload of a frame is
+`header | command | property | value`. `Thread.spinel_command_parse()` splits it, and the registry names
+the property. A typed cursor reads the value by the data type of the property:
 
 ```cpp
 uint8_t hdr; uint32_t cmd, prop; const uint8_t *val; uint16_t vlen;
@@ -50,12 +50,14 @@ if (cmd == SpinelCmd::SPINEL_CMD_PROP_VALUE_IS && prop == SpinelProp::SPINEL_PRO
 }
 ```
 
-The cursor has an accessor per spinel datatype (`get_bool` / `get_u8` / `get_i8` / `get_u16` /
-`get_u32` / `get_uint` (packed) / `get_eui64` / `get_ipv6` / `get_utf8` / `get_data` /
-`get_data_wlen`) and matching `put_*` builders; an out-of-bounds read latches an error you check
-once with `protocore_thread_spinel_reader_ok()`. This sketch GETs `PROTOCOL_VERSION`, `NCP_VERSION`, and
-`HWADDR` at boot and prints each inbound `PROP_VALUE_IS` by name. `protocore_thread_spinel_status_name()` maps
-a `LAST_STATUS` code to text (e.g. a reset cause `0x70` -> `RESET`).
+The cursor has a read function for each spinel data type (`get_bool` / `get_u8` / `get_i8` / `get_u16` /
+`get_u32` / `get_uint` (packed) / `get_eui64` / `get_ipv6` / `get_utf8` / `get_data` / `get_data_wlen`). It
+has a matching `put_*` function for each. A read out of bounds sets an error flag that stays set. Check it
+once with `Thread.spinel_reader_ok()`.
+
+At boot, this sketch sends a GET for `PROTOCOL_VERSION`, `NCP_VERSION` and `HWADDR`. It writes each inbound
+`PROP_VALUE_IS` by name. `Thread.spinel_status_name()` maps a `LAST_STATUS` code to text (for example a
+reset cause `0x70` -> `RESET`).
 
 ## Wiring (ESP32 host <-> Thread RCP)
 
@@ -66,17 +68,18 @@ a `LAST_STATUS` code to text (e.g. a reset cause `0x70` -> `RESET`).
 | VCC | 3V3          |
 | GND | GND          |
 
-460800 8N1 (the OpenThread RCP default). The RCP is any spinel radio co-processor: an nRF52840
-dongle flashed with the OpenThread RCP firmware, an EFR32, or an **ESP32-C6 flashed with ESP-IDF's
-`ot_rcp`** (the C6 is a native 802.15.4 radio, so that route needs no external module - the host
-UART wires to the C6's RCP UART pins).
+460800 8N1 (the OpenThread RCP default). The RCP is each spinel radio co-processor. It can be an
+nRF52840 dongle with the OpenThread RCP firmware, an EFR32, or an **ESP32-C6 with the `ot_rcp` of
+ESP-IDF**. The C6 has a native 802.15.4 radio, and thus that path needs no external module. The host UART
+connects to the RCP UART pins of the C6.
 
 ## Verified on real hardware (ESP32-C6 RCP)
 
-**HW-verified (2026-07-19)** against a real **ESP32-C6 running ESP-IDF `ot_rcp`** - genuine
-OpenThread RCP firmware on a native 802.15.4 radio. The shipped codec built every byte sent and
-decoded every byte received (`protocore_spinel_frame_encode`/`_decode`, `protocore_spinel_command_build`/`_parse`,
-the property registry and typed accessors); nothing hand-rolled HDLC or spinel:
+**Verified on hardware**, against a real **ESP32-C6 that runs the `ot_rcp` of ESP-IDF**. That is real
+OpenThread RCP firmware on a native 802.15.4 radio. The codec of the library builds each sent byte, and
+does the decode of each received byte. It uses `Thread.spinel_frame_encode`/`_decode`,
+`Thread.spinel_command_build`/`_parse`, the property registry and the typed read functions. No other code
+makes HDLC or spinel by hand:
 
 ```
 -- reset --
@@ -93,29 +96,31 @@ the property registry and typed accessors); nothing hand-rolled HDLC or spinel:
 == 8/8 properties decoded by the PC codec ==
 ```
 
-`HWADDR` is that chip's real factory EUI64 and `CAPS` includes `513`, which only decodes correctly
-if the packed-uint reader handles a multi-byte value. `MAC_15_4_LADDR` is all-zero because the radio
-had not been brought up - the RCP is answering honestly, and the codec reports it faithfully.
+`HWADDR` is the real factory EUI64 of that chip. `CAPS` has `513`, which is correct only if the reader of
+packed integers reads a value of more than one byte correctly. `MAC_15_4_LADDR` is all zeros, because the
+radio is not on yet. The RCP answers correctly, and the codec reports exactly that.
 
-**Transport note (important):** stock `ot_rcp` puts spinel on **UART0's GPIO pins**, which a devkit
-whose only host link is the native USB-Serial-JTAG cannot expose without external wiring - a host
-write to that port just times out. For this test the RCP was rebuilt with its spinel fd pointed at
-`/dev/usbserjtag` instead, so the stream rides USB. That changes only the **transport** the RCP
-firmware uses; the spinel/HDLC bytes on the wire are unchanged, which is what this codec is being
-verified against.
+**Transport note (important):** the usual `ot_rcp` puts spinel on the **GPIO pins of UART0**. On a
+development board whose only host link is the native USB-Serial-JTAG, those pins need external wires. Else
+a host write to that port has a timeout.
+
+For this test, the RCP build points its spinel fd at `/dev/usbserjtag`, and thus the stream goes over USB.
+That changes only the **transport** of the RCP firmware. The spinel/HDLC bytes on the wire do not change,
+and this codec checks those bytes.
 
 ## Also verified against the OpenThread reference RCP
 
-For protocol conformance against the reference implementation, the same codec was driven over a
-raw-mode pty against OpenThread's own `ot-rcp` (POSIX/simulation build), decoding 7/7 properties
-including `NCP_VERSION` `OPENTHREAD/5808cb4; SIMULATION; ...` and `HWADDR` `18B4300000000001`.
-Because that peer is OpenThread's own implementation rather than a re-encode of our own bytes, it
-is a real conformance check and not a self-round-trip. See the `## Thread` section of
-[FEATURES.md](../../../docs/FEATURES.md).
+For the conformance against the reference implementation, a test drives the same codec over a raw
+terminal against the `ot-rcp` of OpenThread itself (POSIX/simulation build). It reads each of the 7
+properties, with `NCP_VERSION` `OPENTHREAD/5808cb4; SIMULATION; ...` and `HWADDR` `18B4300000000001`.
 
-## Build-flag note
+That peer is the implementation of OpenThread itself, and not a new encode of our own bytes. Thus it is a
+real conformance check, and not a round trip in our own code. See the `## Thread` section of
+[`FEATURES.md`](../../../docs/FEATURES.md).
 
-The flags must reach the library build, so pass them as build flags:
+## A note on the build flag
+
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

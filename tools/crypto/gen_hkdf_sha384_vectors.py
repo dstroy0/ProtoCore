@@ -4,7 +4,7 @@
 # HKDF-SHA384 and TLS 1.3 HKDF-Expand-Label answers from openssl, for crypto/kdf/hkdf_sha384.h.
 #
 # RFC 5869 tabulates HKDF only for SHA-256 and SHA-1, and RFC 8448's worked TLS 1.3 trace is
-# SHA-256 throughout, so there is no published SHA-384 vector to read. The inputs here are still
+# SHA-256 throughout. Thus there is no published SHA-384 vector to read. The inputs here are still
 # the RFC's - Appendix A's three SHA-256 input triples, re-run at SHA-384 - and the answers come
 # from openssl, an implementation outside this tree.
 #
@@ -68,7 +68,7 @@ LABELS = [
 ]
 
 # The inputs to one whole RFC 8446 sec 7.1 schedule at SHA-384: an X25519 shared secret and the three
-# Transcript-Hash values a handshake feeds it. Arbitrary but fixed, so the trace is reproducible.
+# Transcript-Hash values a handshake feeds it. Arbitrary but fixed. Thus the trace is reproducible.
 SCHED_ECDHE = "".join("%02x" % ((i * 13 + 1) & 0xFF) for i in range(32))
 SCHED_CH_SH = "".join("%02x" % ((i * 3 + 17) & 0xFF) for i in range(48))
 SCHED_CH_CV = "".join("%02x" % ((i * 5 + 29) & 0xFF) for i in range(48))

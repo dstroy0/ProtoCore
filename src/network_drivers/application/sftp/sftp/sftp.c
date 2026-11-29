@@ -23,8 +23,8 @@ EMBED_BEGIN_DECLS
 
 // --- reader (big-endian, bounds-checked) ---------------------------------------------------------
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -631,17 +631,17 @@ void protocore_sftp_format_longname(const uint8_t *work)
     TimeCompatV.args.epoch = (time_t)mtime; // mtime==0 -> epoch, a harmless placeholder date
     TimeCompatV.args.out = &tmv;
     TimeCompat.gmtime(work);
-    // mtime is a uint32_t, so t is always inside the range every gmtime implementation accepts and the
-    // conversion yields tm_mon in [0,11] by definition; tmv is zeroed above, so even a failed conversion
+    // mtime is a uint32_t. Thus t is always inside the range every gmtime implementation accepts and the
+    // conversion yields tm_mon in [0,11] by definition; tmv is zeroed above. Thus even a failed conversion
     // leaves month 0. The range test is purely a bounds guard on the kMonths[] index below.
     int mon = (tmv.tm_mon >= 0 && tmv.tm_mon < 12) ? tmv.tm_mon : 0;
 
     // Clipping appenders here, not the fail-closed ones. `longname` is the
     // draft-ietf-secsh-filexfer display field ("an expanded format for the file name, similar to
-    // what is returned by ls -l"), so a short rendering is correct where a refused one would leave
+    // what is returned by ls -l"). Thus a short rendering is correct where a refused one would leave
     // a directory listing with an empty column. The wire framing is the separate length-prefixed
     // string written by protocore_sftp_wr_string, and that is never clipped. The date is appended in
-    // place rather than staged: the two column widths are what `ls -l` alignment means, and
+    // place and not staged: the two column widths are what `ls -l` alignment means, and
     // verba_numerus.u64_clip states them directly.
     size_t sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = mode);

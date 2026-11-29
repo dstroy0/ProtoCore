@@ -6,12 +6,14 @@
 // RFC 7515 Appendix A.1 prints a complete HS256 JWS: the JOSE Header, the JWS Payload, the symmetric
 // key as a JWK, the MAC octets, and the finished Compact Serialization. test_rfc7515_a1_example is
 // therefore the load-bearing case: it feeds the RFC's own token and the RFC's own key to the
-// verifier, so nothing here depends on this HMAC being right about itself. The `alg` cases come from
+// verifier. Thus nothing here depends on this HMAC being right about itself. The `alg` cases come from
 // RFC 7515 sec 4.1.1 and RFC 8725 sec 3.1, the Bearer cases from RFC 6750 sec 2.1, the time claims
 // from RFC 7519 sec 4.1.4 and 4.1.5, and the scope syntax from RFC 6749 sec 3.3.
 
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "services/security/jwt/jwt.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -43,7 +45,7 @@ static const uint8_t RFC7515_A1_KEY[64] = {0x03, 0x23, 0x35, 0x4B, 0x2B, 0x0F, 0
 static embed_bool verify(const char *jws, const uint8_t *key, size_t key_len)
 {
     JwtV.token.jws = jws;
-    JwtV.token.jws_len = strlen(jws);
+    JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (jws), .cap = MMGR_CARCER_MAX);
     JwtV.key.secret = key;
     JwtV.key.secret_len = key_len;
     Jwt.verify_mac(jwt_work);
@@ -60,7 +62,7 @@ void test_rfc7515_a1_example(void)
 void test_wrong_key_is_refused(void)
 {
     uint8_t bad[sizeof(RFC7515_A1_KEY)];
-    memcpy(bad, RFC7515_A1_KEY, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A1_KEY), .bytes = (sizeof(bad)));
     bad[0] = (uint8_t)(bad[0] ^ 0x01);
     TEST_ASSERT_FALSE(verify(RFC7515_A1, bad, sizeof(bad)));
 
@@ -68,11 +70,11 @@ void test_wrong_key_is_refused(void)
     TEST_ASSERT_FALSE(verify(RFC7515_A1, NULL, sizeof(RFC7515_A1_KEY)));
 }
 
-// RFC 7515 sec 5.2: the signature is validated over the JWS Signing Input, so a change to any
+// RFC 7515 sec 5.2: the signature is validated over the JWS Signing Input. Thus a change to any
 // character of any of the three segments must fail.
 void test_any_altered_character_is_refused(void)
 {
-    const size_t n = strlen(RFC7515_A1);
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
     for (size_t i = 0; i < n; i++)
     {
         if (RFC7515_A1[i] == '.')
@@ -80,7 +82,7 @@ void test_any_altered_character_is_refused(void)
             continue; // moving a delimiter is a different serialization, tested separately
         }
         char bad[256];
-        memcpy(bad, RFC7515_A1, n + 1);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A1), .bytes = (n + 1));
         bad[i] = (bad[i] == 'A') ? 'B' : 'A';
         TEST_ASSERT_FALSE_MESSAGE(verify(bad, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)), bad);
     }
@@ -97,12 +99,12 @@ void test_alg_must_name_hs256(void)
         "eyJhbGciOiJIUzM4NCJ9", // {"alg":"HS384"}
         "eyJ0eXAiOiJKV1QifQ",   // {"typ":"JWT"}, no alg at all
     };
-    const char *rest = strchr(RFC7515_A1, '.');
+    const char *rest = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
     for (size_t i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
     {
         char token[256];
-        strcpy(token, HEADERS[i]);
-        strcat(token, rest);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token), .src = (HEADERS[i]), .cap = MMGR_CARCER_MAX);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)), .src = (rest), .cap = sizeof(token) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)));
         TEST_ASSERT_FALSE_MESSAGE(verify(token, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)), HEADERS[i]);
     }
 }
@@ -122,16 +124,16 @@ void test_malformed_serializations_are_refused(void)
         TEST_ASSERT_FALSE_MESSAGE(verify(BAD[i], RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)), BAD[i]);
     }
 
-    // A fourth segment is the JWE serialization, not a JWS one.
+    // A fourth segment is the JWE serialization, and not a JWS serialization.
     char four[256];
-    strcpy(four, RFC7515_A1);
-    strcat(four, ".AAAA");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (four), .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (four) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (four), .cap = sizeof(four)), .src = (".AAAA"), .cap = sizeof(four) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (four), .cap = sizeof(four)));
     TEST_ASSERT_FALSE(verify(four, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)));
 
     // A signature segment that is not the 43 characters an unpadded base64url 256-bit MAC takes.
     char short_sig[256];
-    const size_t n = strlen(RFC7515_A1);
-    memcpy(short_sig, RFC7515_A1, n);
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (short_sig), .src = (RFC7515_A1), .bytes = (n));
     short_sig[n - 1] = '\0';
     TEST_ASSERT_FALSE(verify(short_sig, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)));
 
@@ -143,15 +145,15 @@ void test_malformed_serializations_are_refused(void)
 }
 
 // RFC 6750 sec 2.1: credentials = "Bearer" 1*SP b64token. RFC 7235 sec 2.1 makes the scheme name a
-// case-insensitive token, so every spelling of it is the same scheme.
+// case-insensitive token. Thus every spelling of it is the same scheme.
 void test_bearer_credentials(void)
 {
     static const char *const SCHEMES[] = {"Bearer ", "bearer ", "BEARER ", "BeArEr ", "Bearer    "};
     for (size_t i = 0; i < sizeof(SCHEMES) / sizeof(SCHEMES[0]); i++)
     {
         char field[256];
-        strcpy(field, SCHEMES[i]);
-        strcat(field, RFC7515_A1);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field), .src = (SCHEMES[i]), .cap = MMGR_CARCER_MAX);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)), .src = (RFC7515_A1), .cap = sizeof(field) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)));
         JwtV.token.credentials = field;
         JwtV.key.secret = RFC7515_A1_KEY;
         JwtV.key.secret_len = sizeof(RFC7515_A1_KEY);
@@ -181,7 +183,7 @@ void test_bearer_credentials(void)
 void test_rfc7515_a1_claims(void)
 {
     JwtV.token.jws = RFC7515_A1;
-    JwtV.token.jws_len = strlen(RFC7515_A1);
+    JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
 
     JwtV.claim.name = "exp";
     Jwt.claim_int(jwt_work);
@@ -196,7 +198,7 @@ void test_rfc7515_a1_claims(void)
     TEST_ASSERT_TRUE(JwtV.ok);
     TEST_ASSERT_EQUAL_STRING("joe", out);
 
-    // An absent claim is reported, not invented.
+    // The parse reports an absent claim, and does not make one up.
     JwtV.claim.name = "sub";
     Jwt.claim_int(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
@@ -215,9 +217,12 @@ void test_rfc7515_a1_claims(void)
     TEST_ASSERT_FALSE(JwtV.ok);
 }
 
-// A payload carrying every time claim, so the window can be walked without a MAC:
+// A payload carrying every time claim. Thus the window can be walked without a MAC:
+//
+// ```
 //   {"sub":"1234567890","exp":2000000000,"nbf":1000000000,"iat":1000000001,
 //    "scope":"read write admin","role":"a\"b"}
+// ```
 static const char TIMED[] = "eyJhbGciOiJIUzI1NiJ9"
                             ".eyJzdWIiOiIxMjM0NTY3ODkwIiwiZXhwIjoyMDAwMDAwMDAwLCJuYmYiOjEwMDAwMDAwMDAs"
                             "ImlhdCI6MTAwMDAwMDAwMSwic2NvcGUiOiJyZWFkIHdyaXRlIGFkbWluIiwicm9sZSI6ImFc"
@@ -227,7 +232,7 @@ static const char TIMED[] = "eyJhbGciOiJIUzI1NiJ9"
 static embed_bool time_valid(long now, long leeway)
 {
     JwtV.token.jws = TIMED;
-    JwtV.token.jws_len = strlen(TIMED);
+    JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TIMED), .cap = MMGR_CARCER_MAX);
     JwtV.time.now = now;
     JwtV.time.leeway_s = leeway;
     Jwt.time_claims_valid(jwt_work);
@@ -246,14 +251,14 @@ void test_time_claims_window(void)
     TEST_ASSERT_FALSE(time_valid(2000000001L, 0)); // one second after exp
     TEST_ASSERT_TRUE(time_valid(2000000001L, 1));  // the same instant, one second of skew allowed
 
-    // now <= 0 states there is no wall clock, so neither claim can be judged.
+    // now <= 0 states there is no wall clock. Thus neither claim can be judged.
     TEST_ASSERT_TRUE(time_valid(0, 0));
     TEST_ASSERT_TRUE(time_valid(-1, 0));
 
     // A payload with no time claims is unconstrained by them: RFC 7515 A.1 carries no nbf, and its
-    // exp of 1300819380 is in the past, so only exp can refuse it.
+    // exp of 1300819380 is in the past. Thus only exp can refuse it.
     JwtV.token.jws = RFC7515_A1;
-    JwtV.token.jws_len = strlen(RFC7515_A1);
+    JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
     JwtV.time.now = 1300819379L;
     JwtV.time.leeway_s = 0;
     Jwt.time_claims_valid(jwt_work);
@@ -267,7 +272,7 @@ void test_time_claims_window(void)
 void test_verify_mac_at_needs_both(void)
 {
     JwtV.token.jws = RFC7515_A1;
-    JwtV.token.jws_len = strlen(RFC7515_A1);
+    JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
     JwtV.key.secret = RFC7515_A1_KEY;
     JwtV.key.secret_len = sizeof(RFC7515_A1_KEY);
     JwtV.time.leeway_s = 0;
@@ -281,8 +286,8 @@ void test_verify_mac_at_needs_both(void)
     TEST_ASSERT_FALSE(JwtV.ok);
 
     char field[256];
-    strcpy(field, "Bearer ");
-    strcat(field, RFC7515_A1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field), .src = ("Bearer "), .cap = MMGR_CARCER_MAX);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)), .src = (RFC7515_A1), .cap = sizeof(field) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)));
     JwtV.token.credentials = field;
     JwtV.time.now = 1300819379L;
     Jwt.verify_bearer_at(jwt_work);
@@ -298,7 +303,7 @@ void test_claim_str_escapes_and_bounds(void)
 {
     char out[64];
     JwtV.token.jws = TIMED;
-    JwtV.token.jws_len = strlen(TIMED);
+    JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TIMED), .cap = MMGR_CARCER_MAX);
     JwtV.claim.name = "role";
     JwtV.claim.out = out;
     JwtV.claim.out_cap = sizeof(out);
@@ -378,7 +383,7 @@ void test_scope_claim_then_check(void)
 {
     char scope[64];
     JwtV.token.jws = TIMED;
-    JwtV.token.jws_len = strlen(TIMED);
+    JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TIMED), .cap = MMGR_CARCER_MAX);
     JwtV.claim.name = "scope";
     JwtV.claim.out = scope;
     JwtV.claim.out_cap = sizeof(scope);

@@ -5,7 +5,7 @@
 # Emit the two RSA host keys the SSH and OIDC suites provision NVS with. The RSA half of the pairing
 # test/support/baseline_keys.h and test/support/throwaway_key.h already make for Ed25519 - a fixed
 # committed key for deterministic regression, and a fresh one per run so nothing passes by matching
-# one key. RSA-2048 keygen is not something a test can do in C, so this runs at build time instead:
+# one key. RSA-2048 keygen is not something a test can do in C. Thus this runs at build time instead:
 #
 #   baseline   the committed fixture key (test/fixtures/ssh_test_host_key/ssh_test_host_key.h)
 #   throwaway  a new RSA-2048 key on every run of test/harness.py run

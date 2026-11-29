@@ -4,16 +4,17 @@
 
 ## What this example teaches
 
-CoAP Observe (RFC 7641) turns request/response into publish/subscribe: a client
-sends a GET with the Observe option and the server keeps pushing updates as the
-resource changes - the CoAP equivalent of server-sent events, but over UDP. This
-serves an observable `/count` resource; every second it increments the counter and
-notifies all observers. It builds on the plain CoAP server in
+CoAP Observe (RFC 7641) turns request and response into publish and subscribe. A client sends a GET with
+the Observe option. The server then pushes an update each time that the resource changes. That is the CoAP
+equivalent of Server-Sent Events, but over UDP.
+
+This serves an observable `/count` resource. Each second,
+it adds one to the counter, and sends a notification to all observers. It builds on the plain CoAP server in
 [CoAP](../CoAP).
 
-**Register an ordinary resource, then notify on change.** The handler is the same
-shape as any CoAP handler. What makes it observable is that observers are tracked
-by the library and you call `protocore_coap_notify()` when the representation changes:
+**Register a usual resource, then send a notification on a change.** The handler has the same shape as
+each other CoAP handler. The library holds the list of observers, and you call `protocore_coap_notify()`
+when the representation changes. That makes it observable:
 
 ```cpp
 protocore_coap_server_add_resource("/count", CoapMethodMask::COAP_ALLOW_GET, h_count);
@@ -29,8 +30,8 @@ void loop() {
 }
 ```
 
-Each notification carries an increasing Observe sequence number so a client can
-detect reordering. Observe with `coap-client -m get -s 30 coap://<ip>/count` or
+Each notification carries an Observe sequence number that goes up. Thus a client can detect a change of
+order. Observe with `coap-client -m get -s 30 coap://<ip>/count` or
 `aiocoap-client --observe coap://<ip>/count`.
 
 ## Build and run
@@ -48,12 +49,29 @@ aiocoap-client --observe coap://<ip>/count
 
 ## Annotated source
 
-The complete sketch ([CoapObserve.ino](CoapObserve.ino)), reproduced
-verbatim with added explanatory comments:
+The complete sketch ([`CoapObserve.ino`](CoapObserve.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file CoapObserve.ino
+ * @brief CoAP resource observation (RFC 7641): the server pushes updates.
+ *
+ * Serves an observable "/count" resource over CoAP/UDP. A client that sends a GET
+ * with the Observe option is registered as an observer; every second the sketch
+ * increments the counter and calls protocore_coap_notify("/count"), pushing the new value to
+ * all observers (a CoAP notification from the server port with an increasing
+ * Observe sequence). Try it with:
+ *     coap-client -m get -s 30 coap://<ip>/count      # libcoap, -s = observe
+ *     aiocoap-client --observe coap://<ip>/count
+ *
+ * NOTE: optional services are gated by a compile flag the *library* sources must
+ * also see; for PlatformIO enable it for the whole build, e.g.:
+ *     build_flags = -DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_COAP_OBSERVE=1
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_COAP 1
 #define PROTOCORE_ENABLE_COAP_OBSERVE 1
@@ -67,14 +85,13 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 static uint32_t g_count = 0;
 
-// GET /count -> the current counter value (also pushed to observers on change).
 void h_count(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
     int n = snprintf((char *)resp->payload, resp->payload_cap, "%lu", (unsigned long)g_count);
     resp->payload_len = (n > 0) ? (size_t)n : 0;
-    resp->content_format = CoapContentFormat::COAP_CF_TEXT;
-    resp->code = (uint8_t)CoapResponseCode::COAP_RSP_CONTENT;
+    resp->content_format = COAP_CF_TEXT;
+    resp->code = (uint8_t)COAP_RSP_CONTENT;
 }
 
 void setup()
@@ -91,12 +108,16 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    protocore_coap_server_reset();
-    protocore_coap_server_add_resource("/count", CoapMethodMask::COAP_ALLOW_GET, h_count);
-    protocore_coap_server_begin(5683);
+        Coap.reset(protocore_coap_span());
+    CoapV.resource.path = "/count";
+    CoapV.resource.methods = COAP_ALLOW_GET;
+    CoapV.resource.handler = h_count;
+    Coap.add_resource(protocore_coap_span());
+    CoapV.bind.port = 5683;
+    Coap.begin(protocore_coap_span());
     Serial.println("CoAP server on :5683, observe coap://<ip>/count");
 }
 
@@ -107,7 +128,8 @@ void loop()
     {
         last = millis();
         g_count++;
-        protocore_coap_notify("/count"); // push the new value to every observer
+        CoapV.observe.path = "/count";
+        Coap.notify(protocore_coap_span()); // push the new value to every observer
     }
 }
 ```

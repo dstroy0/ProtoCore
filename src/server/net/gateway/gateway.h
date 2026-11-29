@@ -32,9 +32,8 @@ northbound bridge.
  * Per-port uplink rate cap (fail-closed), a routing-key helper (protocore_gateway_topic() formats
  * `<prefix>/<port>/<addr>`), and static tables (zero heap): PROTOCORE_GW_MAX_PORTS ports.
  *
- * @c work is PROTOCORE_GATEWAY_BORROW bytes the CALLER took, at an address it knows. It is not held past the call, so
-nothing here aliases it. How those bytes are
- * carved is this module's and is never named here.
+ * @c work is PROTOCORE_GATEWAY_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
+nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -95,7 +94,7 @@ typedef struct
     uint32_t down_dropped; ///< downlinks dropped (bad port / no tx / refused)
 } protocore_gateway_stats;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*reset)(uint8_t *);
@@ -111,32 +110,32 @@ PROTOCORE_NS_LAYOUT(GatewayNs, reset, add_port, set_uplink_cb, set_topic_prefix,
 
 /**
  * @brief Clear all ports, the uplink sink, the topic prefix, and stats.
- * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  */
 void protocore_gateway_reset(uint8_t *work);
 /**
  * @brief Register a southbound port.
- * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param cfg Cfg
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_gateway_add_port(uint8_t *work, const protocore_gateway_port_config *cfg);
 /**
  * @brief Install the northbound publish callback (required to publish anything).
- * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param fn Fn
  * @param ctx Ctx
  */
 void protocore_gateway_set_uplink_cb(uint8_t *work, protocore_gateway_uplink_fn fn, void *ctx);
 /**
  * @brief Set the topic prefix used by protocore_gateway_topic() (caller-owned string; default "gw").
- * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param prefix Prefix
  */
 void protocore_gateway_set_topic_prefix(uint8_t *work, const char *prefix);
 /**
  * @brief Bridge a received southbound frame northbound: envelope it and publish.
- * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param port_id Port id
  * @param src_addr Src addr
  * @param payload Payload
@@ -148,7 +147,7 @@ embed_bool protocore_gateway_uplink(uint8_t *work, uint8_t port_id, uint16_t src
                                     uint16_t len, int16_t rssi);
 /**
  * @brief Bridge a northbound command southbound: transmit it on port_id's .
- * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param port_id Port id
  * @param dst_addr Dst addr
  * @param payload Payload
@@ -159,16 +158,16 @@ embed_bool protocore_gateway_downlink(uint8_t *work, uint8_t port_id, uint16_t d
                                       uint16_t len);
 /**
  * @brief Format a northbound routing key `<prefix>/<port>/<addr>` for msg .
- * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg Msg
  * @param buf Buf
  * @param buflen Buflen
- * @return the string length written (excluding the NUL), or 0 if @p buf is too small.
+ * @return the string length written (without the NUL), or 0 if @p buf is too small.
  */
 uint16_t protocore_gateway_topic(uint8_t *work, const protocore_gateway_msg *msg, char *buf, uint16_t buflen);
 /**
  * @brief Copy the current gateway counters into out. The uplink rate window .
- * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  */
 void protocore_gateway_get_stats(uint8_t *work, protocore_gateway_stats *out);
@@ -181,9 +180,9 @@ typedef embed_bool (*protocore_gateway_uplink_fn)(const protocore_gateway_msg *m
 /**
  * @brief The PROTOCORE_GATEWAY_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

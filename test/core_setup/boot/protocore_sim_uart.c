@@ -5,7 +5,7 @@
  * @file protocore_sim_uart.c
  * @brief The one output an image booted under QEMU has: bytes into UART0's transmit FIFO.
  *
- * An image loaded with -kernel runs before any driver exists, so the only way it can say anything
+ * An image loaded with -kernel runs before any driver exists. Thus the only way it can say anything
  * is the register the ROM already left usable. Writing a byte to the FIFO register queues it for
  * transmission, and QEMU forwards it to whatever -serial names.
  *

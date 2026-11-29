@@ -175,7 +175,7 @@ void protocore_ike_natt_is_keepalive(const uint8_t *work)
 }
 
 // The Non-ESP Marker is four zero octets aligned with the ESP SPI, and that SPI is never zero
-// (RFC 3948 sec 2.1, sec 2.2), so a leading zero word means the datagram carries IKE.
+// (RFC 3948 sec 2.1, sec 2.2). Thus a leading zero word means the datagram carries IKE.
 void protocore_ike_natt_is_ike(const uint8_t *work)
 {
     (void)work;
@@ -188,7 +188,7 @@ void protocore_ike_natt_is_ike(const uint8_t *work)
     IkeNattV.ok = p[0] == 0 && p[1] == 0 && p[2] == 0 && p[3] == 0;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 IkeNattVars IkeNattV;
 

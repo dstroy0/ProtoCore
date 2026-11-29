@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 #include "services/radio/cc1101/cc1101.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -131,7 +131,7 @@ static protocore_cc1101_config default_cfg()
 
 void setUp()
 {
-    memset(&g, 0, sizeof(g));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g), .val = (uint8_t)(0), .bytes = (sizeof(g)));
     g.version = 0x14;
 }
 void tearDown()
@@ -204,7 +204,7 @@ void test_recv_reads_packet_and_rssi(void)
 
     uint8_t payload[3] = {0x11, 0x22, 0x33};
     g.rxfifo[0] = 3;
-    memcpy(g.rxfifo + 1, payload, 3);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g.rxfifo + 1), .src = (payload), .bytes = (3));
     g.rxfifo[4] = 0x50;
     g.rxfifo[5] = 0x80;
     g.rxcount = 6;

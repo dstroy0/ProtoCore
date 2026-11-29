@@ -3,17 +3,19 @@
 //
 // Host tests for the SQLite3 on-disk file-format reader (services/storage/sqlite/sqlite_format.h).
 //
-// The format is published as a field-offset table (sqlite.org/fileformat2.html sec 1.3 for the
-// 100-byte database header, sec 1.6 for the b-tree page header, sec 2.1 for the varint and the
-// record serial-type chart). test_fileformat_database_header_offsets is the load-bearing case: it
-// reads every field of a database an authoritative sqlite3 build wrote and checks each against the
-// offset, width and meaning that table assigns it, so a field read from the wrong offset or with the
-// wrong endianness fails even though the file parses.
+// The publisher gives the format as a field-offset table (sqlite.org/fileformat2.html). Sec 1.3 is the 100-byte
+// database header, and sec 1.6 is the b-tree page header. Sec 2.1 is the varint and the record serial-type chart.
+//
+// The main case is test_fileformat_database_header_offsets. It reads every field of a database that an authoritative
+// sqlite3 build wrote. It checks each against the offset, width and sense that the table gives it. Thus a field read
+// from the wrong offset or with the wrong endianness fails, even when the file parses.
 
 #include "db_multipage.h"
 #include "db_overflow.h"
 #include "services/storage/sqlite/sqlite_format/sqlite_format.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -24,8 +26,8 @@ void tearDown(void)
 {
 }
 
-// sec 1.3.1: "Every valid SQLite database file begins with the following 16 bytes (in hex):
-// 53 51 4c 69 74 65 20 66 6f 72 6d 61 74 20 33 00", the UTF-8 "SQLite format 3" plus its NUL.
+// Sec 1.3.1: every valid SQLite database file begins with these 16 bytes (in hex): 53 51 4c 69 74 65 20 66 6f 72 6d 61
+// 74 20 33 00. That is the UTF-8 "SQLite format 3" plus its NUL.
 void test_fileformat_magic_header_string(void)
 {
     static const uint8_t MAGIC[16] = {0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66,
@@ -35,11 +37,11 @@ void test_fileformat_magic_header_string(void)
 
     SqliteDbHeader h;
     uint8_t bad[100];
-    memcpy(bad, DB_MULTIPAGE, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (DB_MULTIPAGE), .bytes = (sizeof(bad)));
     TEST_ASSERT_TRUE(protocore_sqlite_parse_db_header(bad, sizeof(bad), &h));
-    bad[15] = 0x01; // the trailing NUL is part of the magic
+    bad[15] = 0x01; // the NUL at the end is part of the magic
     TEST_ASSERT_FALSE(protocore_sqlite_parse_db_header(bad, sizeof(bad), &h));
-    memcpy(bad, DB_MULTIPAGE, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (DB_MULTIPAGE), .bytes = (sizeof(bad)));
     bad[0] = 0x73; // lowercase 's'
     TEST_ASSERT_FALSE(protocore_sqlite_parse_db_header(bad, sizeof(bad), &h));
 
@@ -48,8 +50,8 @@ void test_fileformat_magic_header_string(void)
     TEST_ASSERT_FALSE(protocore_sqlite_parse_db_header(DB_MULTIPAGE, 0, &h));
 }
 
-// Big-endian field readers, so each expectation below can be stated as "the value at the offset the
-// published table names", independently of what the parser did.
+// Big-endian field readers. Thus each expectation below is the value at the offset that the published table names,
+// whatever the parser did.
 static uint16_t be16(const uint8_t *p, size_t off)
 {
     return (uint16_t)((p[off] << 8) | p[off + 1]);
@@ -60,7 +62,7 @@ static uint32_t be32(const uint8_t *p, size_t off)
     return ((uint32_t)p[off] << 24) | ((uint32_t)p[off + 1] << 16) | ((uint32_t)p[off + 2] << 8) | (uint32_t)p[off + 3];
 }
 
-// The load-bearing case: sec 1.3's Database Header Format table, field by field, over a real file.
+// The main case: sec 1.3's Database Header Format table, field by field, over a real file.
 void test_fileformat_database_header_offsets(void)
 {
     SqliteDbHeader h;
@@ -81,24 +83,24 @@ void test_fileformat_database_header_offsets(void)
     TEST_ASSERT_EQUAL_UINT32(be32(DB_MULTIPAGE, 68), h.application_id);
     TEST_ASSERT_EQUAL_UINT32(be32(DB_MULTIPAGE, 96), h.protocore_sqlite_version);
 
-    // sec 1.3 also fixes what several of those values may be: the page size is what the fixture was
-    // built with, the encoding value 1 means UTF-8, and the schema format is one of 1..4.
+    // Sec 1.3 also fixes what several of those values may be. The page size is the page size of the fixture build. The
+    // encoding value 1 means UTF-8, and the schema format is one of 1..4.
     TEST_ASSERT_EQUAL_UINT32(DB_MP_PAGE_SIZE, h.page_size);
     TEST_ASSERT_EQUAL_UINT32(1u, h.text_encoding);
     TEST_ASSERT_TRUE(h.schema_format >= 1u && h.schema_format <= 4u);
-    // offsets 21/22/23 are fixed by the format at 64 / 32 / 32.
+    // The format fixes offsets 21/22/23 at 64 / 32 / 32.
     TEST_ASSERT_EQUAL_UINT8(64, DB_MULTIPAGE[21]);
     TEST_ASSERT_EQUAL_UINT8(32, DB_MULTIPAGE[22]);
     TEST_ASSERT_EQUAL_UINT8(32, DB_MULTIPAGE[23]);
 }
 
-// sec 1.3.2: the page size is a power of two from 512 to 32768, and the value 1 is the magic number
-// standing for 65536 (which does not fit the two-byte field).
+// Sec 1.3.2: the page size is a power of two from 512 to 32768. The value 1 is the magic number for 65536, which does
+// not fit the two-byte field.
 void test_fileformat_page_size_encoding(void)
 {
     uint8_t hdr[100];
     SqliteDbHeader h;
-    memcpy(hdr, DB_MULTIPAGE, sizeof(hdr));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hdr), .src = (DB_MULTIPAGE), .bytes = (sizeof(hdr)));
 
     static const uint32_t VALID[7] = {512, 1024, 2048, 4096, 8192, 16384, 32768};
     for (unsigned i = 0; i < 7; i++)
@@ -143,10 +145,10 @@ void test_fileformat_varint_decoding(void)
         {{0xFF, 0xFF, 0x7F}, 3, 2097151ull, "2^21-1"},
         {{0x81, 0x80, 0x80, 0x00}, 4, 2097152ull, "(1<<21)"},
         {{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F}, 8, 0x00FFFFFFFFFFFFFFull, "2^56-1"},
-        // The ninth byte contributes all eight of its bits, so eight 0x7f septets plus 0xff is 2^64-1.
+        // The ninth byte contributes all eight of its bits. Thus eight 0x7f septets plus 0xff is 2^64-1.
         {{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}, 9, 0xFFFFFFFFFFFFFFFFull, "2^64-1"},
-        // In a nine-byte varint the first byte's septet is the most significant, sitting above the
-        // seven septets and the whole ninth byte below it: 7*7 + 8 = 57 bits, so its low bit is 2^57.
+        // In a nine-byte varint, the first byte's septet is the most significant. It is above the seven septets and the
+        // whole ninth byte below it: 7*7 + 8 = 57 bits. Thus its low bit is 2^57.
         {{0x81, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00}, 9, 0x0200000000000000ull, "1<<57"},
     };
     for (unsigned i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
@@ -165,7 +167,7 @@ void test_fileformat_varint_decoding(void)
     TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_sqlite_varint_decode(TRUNC, 0, &v));
 }
 
-// sec 2.1: "A varint is between 1 and 9 bytes in length ... whichever is shorter", so a value below
+// sec 2.1: "A varint is between 1 and 9 bytes in length ... whichever is shorter". Thus a value below
 // 2^(7n) takes n bytes for n up to 8 and anything at or above 2^56 takes nine. Encode then decode
 // must be the identity at each of those boundaries.
 void test_fileformat_varint_length_boundaries(void)
@@ -191,7 +193,7 @@ void test_fileformat_varint_length_boundaries(void)
         TEST_ASSERT_EQUAL_UINT32((uint32_t)n, (uint32_t)protocore_sqlite_varint_decode(enc, n, &back));
         TEST_ASSERT_EQUAL_UINT64(CASES[i].value, back);
 
-        // A buffer one byte short of the encoding is refused rather than written into.
+        // The call refuses a buffer one byte short of the encoding, and does not write into it.
         TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_sqlite_varint_encode(CASES[i].value, enc, n - 1));
     }
 }
@@ -221,8 +223,8 @@ void test_fileformat_serial_type_content_sizes(void)
     TEST_ASSERT_EQUAL_UINT64(494ull, protocore_sqlite_serial_type_size(1001)); // (1001-13)/2
 }
 
-// sec 1.6's B-tree Page Header Format table, read off page 1 of a real file (where the b-tree header
-// starts at 100, after the database header) and off a real interior root page.
+// Sec 1.6's B-tree Page Header Format table, read off page 1 of a real file and off a real interior root page. On page
+// 1, the b-tree header starts at 100, after the database header.
 void test_fileformat_btree_page_header_offsets(void)
 {
     SqliteBtreeHeader b;
@@ -251,7 +253,7 @@ void test_fileformat_btree_page_header_offsets(void)
 void test_fileformat_btree_page_type_domain(void)
 {
     uint8_t page[512];
-    memcpy(page, OVF_PAGES[OVF_ROOTPAGE - 1], sizeof(page));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (page), .src = (OVF_PAGES[OVF_ROOTPAGE - 1]), .bytes = (sizeof(page)));
     SqliteBtreeHeader b;
     for (unsigned t = 0; t < 256; t++)
     {
@@ -270,11 +272,11 @@ void test_fileformat_btree_page_type_domain(void)
     TEST_ASSERT_TRUE(protocore_sqlite_parse_btree_header(page, 8, 0, &b));
 }
 
-// sec 1.6: "A zero value for this integer is interpreted as 65536" for the cell content area start.
+// Sec 1.6: for the cell content area start, a zero value means 65536.
 void test_fileformat_cell_content_start_zero_means_65536(void)
 {
     uint8_t page[512];
-    memcpy(page, OVF_PAGES[OVF_ROOTPAGE - 1], sizeof(page));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (page), .src = (OVF_PAGES[OVF_ROOTPAGE - 1]), .bytes = (sizeof(page)));
     page[5] = 0x00;
     page[6] = 0x00;
     SqliteBtreeHeader b;
@@ -326,7 +328,7 @@ static uint32_t schema_rootpage(const uint8_t *page1, uint32_t page_size, const 
         TEST_ASSERT_EQUAL_UINT64((uint64_t)(13 + 2 * 5), st); // TEXT of 5 bytes
 
         TEST_ASSERT_TRUE(protocore_sqlite_record_next(&row, &st, &val, &vlen)); // name
-        if (vlen != strlen(want_name) || memcmp(val, want_name, vlen) != 0)
+        if (vlen != EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want_name), .cap = MMGR_CARCER_MAX) || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (val), .other = (want_name), .bytes = (vlen))) != 0)
         {
             continue;
         }
@@ -351,8 +353,8 @@ void test_fileformat_schema_row(void)
     TEST_ASSERT_EQUAL_UINT32((uint32_t)OVF_ROOTPAGE, schema_rootpage(OVF_PAGE1, OVF_PAGE_SIZE, "big"));
 }
 
-// sec 2.1: serial types 1-6 are big-endian twos-complement integers of 1/2/3/4/6/8 bytes, and 8 and
-// 9 are the constants 0 and 1 carrying no content bytes.
+// Sec 2.1: serial types 1-6 are big-endian twos-complement integers of 1/2/3/4/6/8 bytes. Types 8 and 9 are the
+// constants 0 and 1, with no content bytes.
 void test_fileformat_column_int_is_signextended_big_endian(void)
 {
     static const uint8_t NEG1[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
@@ -413,12 +415,12 @@ static embed_bool mem_read(void *ctx, uint32_t pgno, uint8_t *page, uint32_t pag
     {
         return EMBED_FALSE;
     }
-    memcpy(page, db->image + (size_t)(pgno - 1) * page_size, page_size);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (page), .src = (db->image + (size_t)(pgno - 1) * page_size), .bytes = (page_size));
     return EMBED_TRUE;
 }
 
-// The multipage fixture holds 40 rows of t(a INTEGER, b TEXT) with a = 1..40 and b built from a, so
-// walking the table must yield rowids 1..40 in order with the first column equal to the rowid.
+// The multipage fixture holds 40 rows of t(a INTEGER, b TEXT), with a = 1..40 and b built from a. Thus a walk of the
+// table must yield rowids 1..40 in order, with the first column equal to the rowid.
 void test_table_cursor_walks_every_row_in_rowid_order(void)
 {
     MemDb db = {DB_MULTIPAGE, sizeof(DB_MULTIPAGE) / DB_MP_PAGE_SIZE};
@@ -460,13 +462,13 @@ static embed_bool ovf_read(void *ctx, uint32_t pgno, uint8_t *page, uint32_t pag
     {
         return EMBED_FALSE;
     }
-    memcpy(page, OVF_PAGES[pgno - 1], OVF_PAGE_SIZE);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (page), .src = (OVF_PAGES[pgno - 1]), .bytes = (OVF_PAGE_SIZE));
     return EMBED_TRUE;
 }
 
-// sec 1.6: a row too large for its leaf page keeps a prefix there and continues on a chain of
-// overflow pages, each a 4-byte next-page pointer plus content. With a reassembly buffer the cursor
-// must hand back the whole value; without one it flags the row and yields only the prefix.
+// Sec 1.6: a row too large for its leaf page keeps a prefix there. It continues on a chain of overflow pages, each a
+// 4-byte next-page pointer plus content. With a reassembly buffer, the cursor must hand back the whole value. Without
+// one, it flags the row and yields only the prefix.
 void test_overflow_chain_reassembly(void)
 {
     uint8_t leaf[OVF_PAGE_SIZE];
@@ -516,8 +518,8 @@ void test_overflow_chain_reassembly(void)
     TEST_ASSERT_EQUAL_UINT32(3, i);
 }
 
-// Without a reassembly buffer an overflowing row still parses, but only its in-page prefix is
-// present, so the value is shorter than the serial type announces.
+// Without a reassembly buffer, a row that overflows still parses, but only its in-page prefix is present. Thus the
+// value is shorter than the length of its serial type.
 void test_overflow_without_a_buffer_yields_the_prefix(void)
 {
     uint8_t leaf[OVF_PAGE_SIZE];
@@ -548,7 +550,7 @@ void test_overflow_without_a_buffer_yields_the_prefix(void)
     TEST_ASSERT_TRUE(saw_truncated);
 }
 
-// A page reader that fails leaves the cursor unopened rather than reading uninitialized memory.
+// A page reader that fails leaves the cursor unopened and not reading uninitialized memory.
 void test_table_cursor_refuses_an_unreadable_root(void)
 {
     MemDb db = {DB_MULTIPAGE, sizeof(DB_MULTIPAGE) / DB_MP_PAGE_SIZE};
@@ -558,8 +560,8 @@ void test_table_cursor_refuses_an_unreadable_root(void)
     TEST_ASSERT_FALSE(protocore_sqlite_table_cursor_begin(&c, mem_read, &db, DB_MP_PAGE_SIZE, 0, 999, leaf, work));
 }
 
-// sec 1.2: page 1 is always a table b-tree, the root of sqlite_schema, and its b-tree header sits
-// after the 100-byte database header. Rooting the cursor there walks the schema table itself.
+// Sec 1.2: page 1 is always a table b-tree, the root of sqlite_schema, and its b-tree header sits after the 100-byte
+// database header. A cursor with its root there walks the schema table itself.
 void test_table_cursor_walks_the_schema_table_on_page_one(void)
 {
     MemDb db = {DB_MULTIPAGE, sizeof(DB_MULTIPAGE) / DB_MP_PAGE_SIZE};
@@ -699,8 +701,8 @@ void test_encode_record_picks_the_narrowest_integer_type(void)
     }
 }
 
-// The writer's own output must satisfy the published format: the magic string, the page size at
-// offset 16, a schema row on page 1 and a leaf-table b-tree on page 2 carrying the rows.
+// The writer's own output must satisfy the published format. That is the magic string, the page size at offset 16, and
+// a schema row on page 1. It is also a leaf-table b-tree on page 2 with the rows.
 void test_build_table_db_writes_a_readable_file(void)
 {
     static const uint8_t B[4] = {1, 2, 3, 4};
@@ -764,8 +766,8 @@ void test_build_table_db_writes_a_readable_file(void)
     TEST_ASSERT_FALSE(protocore_sqlite_table_cursor_next(&c, &rowid, &row));
 }
 
-// The writer is bounded by contract: an output buffer smaller than two pages, a page size that is
-// not a power of two in range, and rows that will not fit one leaf page all fail closed.
+// The contract bounds the writer. These all fail closed: an output buffer smaller than two pages, and a page size that
+// is not a power of two in range. Rows that will not fit one leaf page fail closed too.
 void test_build_table_db_fails_closed(void)
 {
     SqliteValue col;
@@ -783,7 +785,7 @@ void test_build_table_db_fails_closed(void)
 
     // One 512-byte leaf page cannot hold a row far larger than itself.
     static uint8_t huge[4000];
-    memset(huge, 'x', sizeof(huge));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (huge), .val = (uint8_t)('x'), .bytes = (sizeof(huge)));
     SqliteValue big;
     big.type = SQLITE_COL_TEXT;
     big.data = huge;
@@ -797,8 +799,8 @@ void test_build_table_db_fails_closed(void)
         1024u, protocore_sqlite_build_table_db(512, "t", "CREATE TABLE t(a)", NULL, 0, image, sizeof(image)));
 }
 
-// A record whose header size varint points past the record, or whose columns run past its end, is
-// refused rather than read out of bounds.
+// The parser refuses a record whose header size varint points past the record, or whose columns run past its end. It
+// does not read out of bounds.
 void test_record_cursor_refuses_a_malformed_record(void)
 {
     SqliteRecordCursor c;
@@ -817,12 +819,12 @@ void test_record_cursor_refuses_a_malformed_record(void)
     TEST_ASSERT_FALSE(protocore_sqlite_record_next(&c, &st, &val, &vlen));
 }
 
-// A leaf cell whose varints or payload run past the page is refused.
+// The parser refuses a leaf cell whose varints or payload run past the page.
 void test_leaf_cell_refuses_a_truncated_cell(void)
 {
     SqliteTableLeafCell cell;
     uint8_t page[512];
-    memset(page, 0, sizeof(page));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (page), .val = (uint8_t)(0), .bytes = (sizeof(page)));
 
     // A payload length far larger than the page, at the very end of it.
     page[510] = 0xFF;

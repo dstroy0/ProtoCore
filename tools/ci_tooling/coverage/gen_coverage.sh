@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Run the native Unity test envs with gcov instrumentation and emit a merged
 # SonarQube coverage report (src/ only) for the SonarCloud scan. Coverage needs
-# the tests to actually RUN (not just compiledb), so this builds + runs them.
+# the tests to actually RUN (not just compiledb). Thus this builds + runs them.
 #
 # One tracefile PER ENV, unioned afterwards: gcov cannot merge the same source
 # compiled with different -D flags across envs in a single pass (it throws a
-# worker exception), so each env is gcovr'd on its own build dir and gcovr
+# worker exception). Thus each env is gcovr'd on its own build dir and gcovr
 # unions the tracefiles into coverage.xml with --add-tracefile.
 #
 # A dedicated build dir (.pio_cov) + the coverage build flags keep this separate
@@ -29,7 +29,7 @@ mkdir -p coverage_reports
 for e in $envs; do
     echo "::group::coverage $e"
     pio test -e "$e" || echo "WARN: test env failed: $e"
-    # gcovr 8.x anchors --filter to the FULL relative path, so a bare 'src/'
+    # gcovr 8.x anchors --filter to the FULL relative path. Thus a bare 'src/'
     # matches nothing (silently emptied every report -> SonarCloud 0% coverage);
     # 'src/.*' matches src/... and still excludes test/ and the Unity libdep.
     gcovr --root . --filter 'src/.*' --gcov-ignore-parse-errors --json "coverage_reports/${e}.json" \
@@ -39,7 +39,7 @@ done
 
 gcovr --add-tracefile "coverage_reports/*.json" --sonarqube test/coverage.xml
 # A header's inline lines arrive once per translation unit that included it. The generic format
-# requires each line once per file, so the union folds them before SonarQube reads it.
+# requires each line once per file. Thus the union folds them before SonarQube reads it.
 python3 -m tools.ci_tooling.coverage.dedupe_sonar_cov test/coverage.xml
 rm -rf coverage_reports
 echo "wrote test/coverage.xml"

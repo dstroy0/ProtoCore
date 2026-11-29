@@ -14,7 +14,7 @@
 // both public points, and the single shared X coordinate the two sides must agree on.
 
 #include "crypto/asymmetric/ecdsa/ecdsa.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -167,22 +167,22 @@ void test_verify_refuses_tampering(void)
     unhex(SAMPLE_R, sig);
     unhex(SAMPLE_S, sig + 32);
 
-    memcpy(bad, sig, 64);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (sig), .bytes = (64));
     bad[0] ^= 0x01;
     TEST_ASSERT_FALSE(ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad));
 
-    memcpy(bad, sig, 64);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (sig), .bytes = (64));
     bad[63] ^= 0x01;
     TEST_ASSERT_FALSE(ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad));
 
     uint8_t badpub[65];
-    memcpy(badpub, pub, 65);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (badpub), .src = (pub), .bytes = (65));
     badpub[1] ^= 0x01;
     TEST_ASSERT_FALSE(ec_verify(badpub, g_work, (const uint8_t *)"sample", 6, sig));
 }
 
 // RFC 5656 sec 3.1 carries Q as 0x04 || X || Y. A compressed-point prefix is a form this module does
-// not accept, so it must be refused rather than read as if the 0x04 were there.
+// not accept. Thus it must be refused and not read as if the 0x04 were there.
 void test_verify_refuses_a_non_uncompressed_point(void)
 {
     uint8_t priv[32], pub[65], sig[64];
@@ -197,7 +197,7 @@ void test_verify_refuses_a_non_uncompressed_point(void)
     TEST_ASSERT_FALSE(ec_verify(pub, g_work, (const uint8_t *)"sample", 6, sig));
 }
 
-// A coordinate of 2^256-1 is above the field prime, so the point cannot be decoded at all - a
+// A coordinate of 2^256-1 is above the field prime. Thus the point cannot be decoded at all - a
 // different refusal from an in-range coordinate that is simply off the curve.
 void test_verify_refuses_an_out_of_field_coordinate(void)
 {
@@ -207,17 +207,17 @@ void test_verify_refuses_an_out_of_field_coordinate(void)
     unhex(SAMPLE_R, sig);
     unhex(SAMPLE_S, sig + 32);
 
-    memcpy(bad, pub, 65);
-    memset(bad + 1, 0xFF, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (pub), .bytes = (65));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bad + 1), .val = (uint8_t)(0xFF), .bytes = (32));
     TEST_ASSERT_FALSE(ec_verify(bad, g_work, (const uint8_t *)"sample", 6, sig));
 
-    memcpy(bad, pub, 65);
-    memset(bad + 33, 0xFF, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (pub), .bytes = (65));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bad + 33), .val = (uint8_t)(0xFF), .bytes = (32));
     TEST_ASSERT_FALSE(ec_verify(bad, g_work, (const uint8_t *)"sample", 6, sig));
 }
 
 // ECDSA verification requires 1 <= r < n and 1 <= s < n. Zero and n itself sit either side of that
-// window, so both must be refused before any curve math runs.
+// window. Thus both must be refused before any curve math runs.
 void test_verify_refuses_r_or_s_outside_one_to_n_minus_one(void)
 {
     uint8_t priv[32], pub[65], base[64], bad[64], n[32];
@@ -227,20 +227,20 @@ void test_verify_refuses_r_or_s_outside_one_to_n_minus_one(void)
     unhex(SAMPLE_S, base + 32);
     unhex(N, n);
 
-    memcpy(bad, base, 64);
-    memset(bad, 0, 32); // r = 0
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (base), .bytes = (64));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bad), .val = (uint8_t)(0), .bytes = (32)); // r = 0
     TEST_ASSERT_FALSE(ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad));
 
-    memcpy(bad, base, 64);
-    memcpy(bad, n, 32); // r = n
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (base), .bytes = (64));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (n), .bytes = (32)); // r = n
     TEST_ASSERT_FALSE(ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad));
 
-    memcpy(bad, base, 64);
-    memset(bad + 32, 0, 32); // s = 0
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (base), .bytes = (64));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bad + 32), .val = (uint8_t)(0), .bytes = (32)); // s = 0
     TEST_ASSERT_FALSE(ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad));
 
-    memcpy(bad, base, 64);
-    memcpy(bad + 32, n, 32); // s = n
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (base), .bytes = (64));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad + 32), .src = (n), .bytes = (32)); // s = n
     TEST_ASSERT_FALSE(ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad));
 }
 
@@ -250,12 +250,12 @@ void test_private_scalar_bounds_are_enforced(void)
     uint8_t priv[32], pub[65], sig[64], shared[32], peer[65];
     mkpub(peer, GRX, GRY);
 
-    memset(priv, 0, 32); // d = 0
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (priv), .val = (uint8_t)(0), .bytes = (32)); // d = 0
     TEST_ASSERT_FALSE(ec_pubkey(pub, priv));
     TEST_ASSERT_FALSE(ec_sign(sig, g_work, (const uint8_t *)"x", 1, priv));
     TEST_ASSERT_FALSE(ec_ecdh(shared, peer, priv));
 
-    memset(priv, 0xFF, 32); // d = 2^256-1, above n
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (priv), .val = (uint8_t)(0xFF), .bytes = (32)); // d = 2^256-1, above n
     TEST_ASSERT_FALSE(ec_pubkey(pub, priv));
     TEST_ASSERT_FALSE(ec_sign(sig, g_work, (const uint8_t *)"x", 1, priv));
     TEST_ASSERT_FALSE(ec_ecdh(shared, peer, priv));
@@ -337,7 +337,7 @@ void test_sign_verify_round_trip_over_many_keys(void)
             st ^= st << 17;
             priv[i] = (uint8_t)(st >> 24);
         }
-        priv[0] &= 0x7F; // n has 0xFF as its top octet, so clearing the high bit keeps d < n
+        priv[0] &= 0x7F; // n has 0xFF as its top octet. Thus clearing the high bit keeps d < n
         priv[31] |= 0x01;
 
         TEST_ASSERT_TRUE(ec_pubkey(pub, priv));

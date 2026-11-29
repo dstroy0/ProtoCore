@@ -1,4 +1,5 @@
 #pragma once
+#include "memoria_operor/memoria_operor.h"
 #include <stdint.h>
 
 typedef int8_t err_t;
@@ -149,7 +150,7 @@ inline void tcp_err(struct tcp_pcb *p, tcp_err_fn fn)
 
 // What the stack does to the transport, which the mock has to do itself: deliver an arrival, an
 // ack, a fault. A suite calls these to drive a connection the way lwIP would. Each reports whether
-// there was a callback registered to take it, so a test can tell "the transport refused it" from
+// there was a callback registered to take it. Thus a test can tell "the transport refused it" from
 // "nothing was listening".
 inline err_t mock_tcp_fire_accept(struct tcp_pcb *listener, struct tcp_pcb *newpcb, err_t e)
 {
@@ -266,7 +267,7 @@ inline err_t tcp_write(struct tcp_pcb *, const void *data, uint16_t len, uint8_t
         size_t n = (len < avail) ? (size_t)len : avail;
         if (n > 0)
         {
-            memcpy(c.buf + c.len, data, n);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (c.buf + c.len), .src = (data), .bytes = (n));
             c.len += n;
             c.buf[c.len] = '\0';
         }

@@ -1,16 +1,19 @@
 # RFC Compliance
 
-This document details the standards conformance of ProtoCore's
-HTTP/1.1 (request parsing, response generation, keep-alive, Range), authentication
-(Basic / Digest / JWT), WebSocket (server and client), TLS / mTLS, CoAP, SNMP, Modbus
-TCP, OPC UA, syslog, the outbound HTTP and MQTT clients, and error-handling behavior.
-(SSH conformance lives in [SSH.md](SSH.md); the TLS posture is in [SECURITY.md](SECURITY.md).)
-HTTP/2 (RFC 9113 / HPACK) and the HTTP/3 stack in progress (QUIC RFC 9000, QUIC-TLS
-RFC 9001, HTTP/3 RFC 9114, QPACK RFC 9204) are tracked in [STANDARDS.md](STANDARDS.md).
+This document gives the standards conformance of ProtoCore for these parts:
+
+- HTTP/1.1: the request parse, the response build, keep-alive and Range.
+- Authentication: Basic, Digest and JWT.
+- WebSocket (server and client), TLS, CoAP, SNMP, Modbus TCP, OPC UA and syslog.
+- The outbound HTTP and MQTT clients, and the behavior on errors.
+
+The SSH conformance is in [SSH.md](SSH.md), and the TLS posture is in [SECURITY.md](SECURITY.md).
+[STANDARDS.md](STANDARDS.md) tracks HTTP/2 (RFC 9113 / HPACK) and the HTTP/3 stack (QUIC RFC 9000,
+QUIC-TLS RFC 9001, HTTP/3 RFC 9114, QPACK RFC 9204).
 
 ## HTTP/1.1 request parsing (RFC 7230)
 
-The parser enforces these rules byte-by-byte during parsing:
+The parser enforces these rules, byte by byte, while it reads the request:
 
 <details>
 <summary><b>HTTP/1.1 Parsing Conformance Table</b></summary>
@@ -32,26 +35,31 @@ The parser enforces these rules byte-by-byte during parsing:
 
 Additional behaviors:
 
-- CR mid header field-name → 400
-- Leading SP/HTAB in header values stripped per OWS rules (§3.2.3)
-- Excess headers beyond [`MAX_HEADERS`](@ref MAX_HEADERS) are consumed and discarded, not rejected
-- Query string overflow silently truncates (capacity limit, not a protocol error)
-- Host enforcement is governed by [`PROTOCORE_ENFORCE_HOST_HEADER`](@ref PROTOCORE_ENFORCE_HOST_HEADER) (default `1`); set to
-  `0` to accept HTTP/1.1 requests without a Host header. The "more than one Host"
-  and Content-Length rules are always active. `Host` detection is independent of
-  the `MAX_HEADERS` storage cap.
+- A CR in the middle of a header `field-name` → 400
+- The parser removes a leading SP/HTAB in a header value, as the OWS rules say (§3.2.3).
+- The parser reads and drops each header after [`MAX_HEADERS`](@ref MAX_HEADERS), and it does not
+  reject the request.
+- A query string that is too long gets a cut, with no signal. That is a capacity limit, and not a
+  protocol error.
+- [`PROTOCORE_ENFORCE_HOST_HEADER`](@ref PROTOCORE_ENFORCE_HOST_HEADER) (default `1`) controls the Host
+  rule. Set it to `0` to accept HTTP/1.1 requests with no Host header. The rules for more than one Host
+  and for Content-Length are always on. The detection of `Host` does not depend on the `MAX_HEADERS`
+  storage cap.
 
 ## HTTP/1.1 response generation (RFC 7230 §3.3, §4.1)
 
-**HTTP keep-alive** ([`PROTOCORE_ENABLE_KEEPALIVE`](@ref PROTOCORE_ENABLE_KEEPALIVE), default
-on) answers a cleanly-parsed request with `Connection: keep-alive` and reuses the
-connection for the next request (persistent connections, RFC 7230
-§6.3): HTTP/1.1 persists unless the client sends `Connection: close`, HTTP/1.0
-closes unless it sends `Connection: keep-alive`, and any error or non-complete
-parse (400/413/414) always closes since the next request boundary is unknown.
-Each connection serves at most [`PROTOCORE_KEEPALIVE_MAX_REQUESTS`](@ref PROTOCORE_KEEPALIVE_MAX_REQUESTS)
-requests (a fairness bound) and idle ones are still reclaimed by the timeout
-sweep; pipelined requests already in the buffer are drained in order.
+**HTTP keep-alive** ([`PROTOCORE_ENABLE_KEEPALIVE`](@ref PROTOCORE_ENABLE_KEEPALIVE), default on)
+answers a request with a clean parse with `Connection: keep-alive`. It uses the connection again for the
+next request (persistent connections, RFC 7230 §6.3).
+
+- HTTP/1.1 stays open unless the client sends `Connection: close`.
+- HTTP/1.0 closes unless the client sends `Connection: keep-alive`.
+- An error or a parse that does not complete (400/413/414) always closes, because the server does not know the start
+  of the next request.
+
+Each connection serves [`PROTOCORE_KEEPALIVE_MAX_REQUESTS`](@ref PROTOCORE_KEEPALIVE_MAX_REQUESTS)
+requests at most, as a fairness bound. The time limit sweep still takes back each idle connection. The
+server reads the pipelined requests that are already in the buffer, in order.
 
 <details>
 <summary><b>Response Conformance Table</b></summary>
@@ -64,16 +72,15 @@ sweep; pipelined requests already in the buffer are drained in order.
 
 </details>
 
-Note the deliberate asymmetry: an inbound **request** carrying `Transfer-Encoding`
-is **rejected** (501, §3.3.1 - the server does not de-chunk request bodies),
-whereas an outbound **response** may use chunked transfer via
-`send_chunked()`.
+The two directions are different on purpose. The server **rejects** an inbound **request** that has
+`Transfer-Encoding` (501, §3.3.1), because it does not decode a chunked request body. But an outbound
+**response** can use a chunked transfer, through `send_chunked()`.
 
 ## HTTP authentication (RFC 7235)
 
-A route registered with credentials challenges unauthenticated requests with
-`401 Unauthorized` + `WWW-Authenticate` and `Connection: close` (a client gets
-exactly one guess per TCP connection - a built-in brute-force bound).
+A route with credentials answers each request with no authentication with `401 Unauthorized`,
+`WWW-Authenticate` and `Connection: close`. Thus a client gets exactly one guess for each TCP connection,
+which is a bound against brute force.
 
 <details>
 <summary><b>Authentication Conformance Table</b></summary>
@@ -85,9 +92,9 @@ exactly one guess per TCP connection - a built-in brute-force bound).
 
 </details>
 
-Digest nonce-count (`nc`) replay tracking is not implemented (it needs per-client
-state that conflicts with the single shared server nonce on a 1-2 client device);
-the per-`begin()` nonce rotation bounds the replay window.
+The code does not track the Digest nonce count (`nc`) against a replay. That needs a state for each
+client, which does not agree with the single shared server nonce on a device with 1-2 clients. The new
+nonce at each `begin()` puts a bound on the replay window.
 
 ## WebSocket framing (RFC 6455)
 
@@ -107,297 +114,322 @@ the per-`begin()` nonce rotation bounds the replay window.
 
 </details>
 
-Fragmented data messages (continuation frames, §5.4) are reassembled into the
-per-connection buffer and delivered once the FIN frame arrives; control frames
-may be interleaved between fragments. The reassembled message must fit in
-`WS_FRAME_SIZE` (else Close 1009).
+The server puts the fragments of a data message (continuation frames, §5.4) together in the buffer of the
+connection. It delivers the message when the FIN frame arrives. Control frames can come between the
+fragments. The complete message must fit in `WS_FRAME_SIZE`, or the server sends Close 1009.
 
 ### permessage-deflate (RFC 7692)
 
-Optional inbound message compression ([`PROTOCORE_ENABLE_WS_DEFLATE`](@ref PROTOCORE_ENABLE_WS_DEFLATE),
-default off). When the client offers `permessage-deflate`, the server accepts it
-with `client_no_context_takeover; server_no_context_takeover`, so every message
-decompresses independently. A compressed message (RSV1 set on its first frame) is
-INFLATEd before delivery via a bounded RFC 1951 decompressor whose tables come
-from the shared per-dispatch scratch arena; the 0x00 0x00 0xff 0xff marker
-(§7.2.2) is appended internally. Both the compressed input and the decompressed
-output must fit `WS_FRAME_SIZE` (else Close 1009); a malformed stream closes 1002.
-Outbound frames are sent uncompressed (§6 permits this).
+Optional message compression ([`PROTOCORE_ENABLE_WS_DEFLATE`](@ref PROTOCORE_ENABLE_WS_DEFLATE), default
+off). When the client offers `permessage-deflate`, the server accepts it with
+`client_no_context_takeover; server_no_context_takeover`. Thus each message has its own compression.
+
+The server does the decompression of a compressed message (RSV1 set on its first frame) before delivery.
+It uses an RFC 1951 decompression function with a bound, whose tables come from the shared work arena of each dispatch. The
+code adds the `0x00 0x00 0xff 0xff` marker (§7.2.2) itself.
+
+The compressed input and the decompressed output must both fit `WS_FRAME_SIZE`, or the server sends Close
+1009. A malformed stream closes with 1002. An outbound frame goes uncompressed when the compression does
+not make it smaller (§6 allows this).
 
 ## Transport security - TLS (RFC 5246 / 8446)
 
-Optional HTTPS ([`PROTOCORE_ENABLE_TLS`](@ref PROTOCORE_ENABLE_TLS), default off) via
-mbedTLS on a static memory pool (no heap). TLS 1.2 (RFC 5246) is the negotiated
-minimum; TLS 1.3 (RFC 8446) is used when the client offers it. The verified
-cipher suite is `ECDHE-ECDSA-AES256-GCM-SHA384` (forward-secret ECDHE, ECDSA
-authentication, AEAD AES-256-GCM). Server certificate/key are loaded via
-`begin_tls()` / `tls_cert()`.
-`wss://` and TLS Server-Sent Events run over the same TLS record layer when TLS is
-enabled: the WebSocket upgrade and every subsequent frame/event are encrypted,
-transparent to handler code. The server authenticates itself by RFC 7250 raw public key; it
-does not request a client certificate, so there is no mutual-TLS mode.
+Optional HTTPS ([`PROTOCORE_ENABLE_TLS`](@ref PROTOCORE_ENABLE_TLS), default off), with no heap. The TLS
+engine of this library (`src/network_drivers/tls/`) does TLS 1.3 (RFC 8446). Its cipher suite is
+`TLS_AES_128_GCM_SHA256` or `TLS_AES_256_GCM_SHA384`, with X25519 for the key exchange.
 
-Optional **session resumption** ([`PROTOCORE_ENABLE_TLS_RESUMPTION`](@ref PROTOCORE_ENABLE_TLS_RESUMPTION))
-via session tickets (RFC 5077): the TLS 1.2 server issues an encrypted ticket and
-accepts it on reconnect. A returning client completes an abbreviated handshake
-(no certificate or ECDHE key exchange) - much less CPU and latency on a constrained
-device. It is stateless: the session is sealed into the client's ticket with a
-server-held AES-256-GCM key that rotates on the
-[`PROTOCORE_TLS_TICKET_LIFETIME_S`](@ref PROTOCORE_TLS_TICKET_LIFETIME_S) schedule, so no
-per-session cache grows in the arena. Full properties and caveats:
-[SECURITY.md](SECURITY.md) §6.
+The server credential is an Ed25519 raw public key (RFC 7250): a 32-byte public key and the 32-byte seed
+that matches it. `begin_tls()` / `tls_cert()` load them.
+When TLS is on, `wss://` and the Server-Sent Events over TLS use the same TLS record layer. The
+TLS layer encrypts the WebSocket upgrade and each frame or event after it, and the handler code sees no
+difference. The server does not ask for a client certificate.
+
+**Session resumption**: with [`PROTOCORE_ENABLE_TLS_RESUMPTION`](@ref PROTOCORE_ENABLE_TLS_RESUMPTION),
+the server sends one NewSessionTicket after each full handshake (RFC 8446 sec 4.6.1). A client that offers
+the ticket again gets a handshake from its PSK and a new X25519 exchange (`psk_dhe_ke`, sec 4.2.9), with no
+certificate. A binder that does not verify ends the handshake with `decrypt_error`.
 
 ## SNMP agent (RFC 1157 / 1901 / 3416 / 2578 / 1213)
 
-Optional SNMP agent ([`PROTOCORE_ENABLE_SNMP`](@ref PROTOCORE_ENABLE_SNMP), default off)
-on UDP port 161 (via the transport-layer UDP service), with a zero-heap ASN.1 BER codec and a
+The optional SNMP agent ([`PROTOCORE_ENABLE_SNMP`](@ref PROTOCORE_ENABLE_SNMP), default off) is on UDP
+port 161, through the UDP service of the transport layer. It has an ASN.1 BER codec with no heap, and a
 fixed MIB table. Conformance:
 
-- **Message format (RFC 1157 §3 / RFC 1901):** `SNMPv1` (version 0) and
-  `SNMPv2c` (version 1) community-based messages: `SEQUENCE { version, community,
-  PDU }`. A request whose community matches neither the read-only nor the
-  read-write community is silently discarded.
-- **SNMPv3 / USM (RFC 3412 / 3414, optional `PROTOCORE_ENABLE_SNMP_V3`):** the v3
-  message format (msgGlobalData + msgSecurityParameters + scopedPDU), engine
-  discovery (Report `usmStatsUnknownEngineIDs`), the timeliness window
-  (engineBoots / engineTime), authentication `usmHMAC192SHA256` (HMAC-SHA-256,
-  RFC 7860) and privacy `usmAesCfb128` (AES-128-CFB, RFC 3826), with key
-  localization per RFC 3414 §2.6. The authenticated, decrypted inner PDU is
-  dispatched through the same MIB core as v1/v2c.
-- **ASN.1 BER (X.690 / RFC 2578 types):** definite-length TLV encoding of
-  `INTEGER`, `OCTET STRING`, `NULL`, `OBJECT IDENTIFIER` (first two arcs packed as
-  `40·a+b`, sub-identifiers in base-128), `SEQUENCE`, and the SMI application types
-  `Counter32` / `Gauge32` / `TimeTicks` / `IpAddress` / `Opaque`. Integers use the
-  minimal two's-complement form; unsigned application types add a leading `0x00`
-  when the high bit is set.
-- **PDU operations (RFC 1157 §4 / RFC 3416 §4):** `GetRequest`, `GetNextRequest`,
-  `GetBulkRequest` (v2c), and `SetRequest`, each answered with a `GetResponse`
-  echoing the request id. v2c retrieval reports per-varbind exceptions
-  (`noSuchObject` / `endOfMibView`); v1 reports `error-status` / `error-index`
-  (`noSuchName`). `Set` is authorized by the read-write community and uses
-  `error-status` (`noAccess` / `notWritable` / `wrongType`) in both versions.
-  `GetBulk` honors `non-repeaters` / `max-repetitions`, clamped so the response
-  never exceeds `SNMP_MAX_VARBINDS`; an over-large response degrades to `tooBig`.
-- **Notifications (RFC 3416 §4.2.6, optional `PROTOCORE_ENABLE_SNMP_TRAP`):** outbound
-  `SNMPv2-Trap` and `InformRequest` PDUs, each opening with `sysUpTime.0`
-  (TimeTicks) and `snmpTrapOID.0` (the trap OID) followed by caller varbinds.
-  SNMPv2c uses the community envelope; SNMPv3 traps are USM authPriv, built from
-  the agent's engine ID and localized keys (the same message construction as v3
-  responses).
-- **MIB (RFC 1213):** the standard `system` group (`1.3.6.1.2.1.1`):
-  `sysDescr`, `sysObjectID`, `sysUpTime` (`TimeTicks`), `sysContact`, `sysName`,
-  `sysLocation`, `sysServices`: plus any application objects registered under a
-  private enterprise subtree. `GetNext` / `GetBulk` walk objects in lexicographic
-  OID order.
+- **Message format (RFC 1157 §3 / RFC 1901):** the `SNMPv1` (version 0) and `SNMPv2c` (version 1)
+  messages, with a community: `SEQUENCE { version, community, PDU }`. The agent drops a request with no
+  signal when its community matches neither the read-only community nor the read-write community.
+- **SNMPv3 / USM (RFC 3412 / 3414, optional `PROTOCORE_ENABLE_SNMP_V3`):**
+    - The v3 message format (`msgGlobalData` + `msgSecurityParameters` + `scopedPDU`).
+    - The engine discovery (Report `usmStatsUnknownEngineIDs`), and the time window (`engineBoots` /
+      `engineTime`).
+    - The authentication `usmHMAC192SHA256` (HMAC-SHA-256, RFC 7860) and the privacy `usmAesCfb128`
+      (AES-128-CFB, RFC 3826), with the key localization of RFC 3414 §2.6.
+    - The agent sends the inner PDU, after the authentication and the decrypt, through the same MIB core
+      as v1/v2c.
+- **ASN.1 BER (X.690 / RFC 2578 types):** the TLV encoding of definite length for `INTEGER`,
+  `OCTET STRING`, `NULL`, `OBJECT IDENTIFIER` and `SEQUENCE`. In an `OBJECT IDENTIFIER`, the first two
+  arcs pack as `40·a+b`, and each `sub-identifier` is in base 128.
+- It also covers the SMI application types `Counter32` / `Gauge32` / `TimeTicks` / `IpAddress` /
+  `Opaque`. Integers use the minimal `two's complement` form. An unsigned application type adds a leading
+  `0x00` when the high bit is 1.
+- **PDU operations (RFC 1157 §4 / RFC 3416 §4):** `GetRequest`, `GetNextRequest`, `GetBulkRequest`
+  (v2c) and `SetRequest`. The agent answers each with a `GetResponse` that sends back the request id.
+    - A v2c read reports an exception for each varbind (`noSuchObject` / `endOfMibView`). A v1 read
+      reports `error-status` / `error-index` (`noSuchName`).
+    - The read-write community gives the authorization for `Set`. It uses `error-status` (`noAccess` /
+      `notWritable` / `wrongType`) in both versions.
+    - `GetBulk` obeys `non-repeaters` / `max-repetitions`, with a limit so that the response is never
+      more than `SNMP_MAX_VARBINDS`. A response that is too large becomes `tooBig`.
+- **Notification messages (RFC 3416 §4.2.6, optional `PROTOCORE_ENABLE_SNMP_TRAP`):** the outbound
+  `SNMPv2-Trap` and `InformRequest` PDUs. Each starts with `sysUpTime.0` (TimeTicks) and `snmpTrapOID.0`
+  (the trap OID), and then each `varbind` of the caller follows.
+- SNMPv2c uses the community envelope. An SNMPv3 trap is USM `authPriv`, built from the engine ID and
+  the localized keys of the agent. That is the same message construction as for v3 responses.
+- **MIB (RFC 1213):** the standard `system` group (`1.3.6.1.2.1.1`): `sysDescr`, `sysObjectID`,
+  `sysUpTime` (`TimeTicks`), `sysContact`, `sysName`, `sysLocation` and `sysServices`. It also has each
+  application object registered under a private enterprise `subtree`. `GetNext` / `GetBulk` walk the objects
+  in lexical OID order.
 
-The decode/dispatch/encode core ([`protocore_snmp_agent_process()`](@ref protocore_snmp_agent_process))
-is transport-independent and host-tested; only the UDP socket is ESP32-specific.
-SNMP security properties (cleartext community strings, no v1/v2c authentication):
+The decode, dispatch and encode core ([`protocore_snmp_agent_process()`](@ref protocore_snmp_agent_process))
+does not depend on the transport, and a host test covers it. Only the UDP socket is for the ESP32 only. For
+the security properties of SNMP (community strings as plaintext, no v1/v2c authentication), see
 [SECURITY.md](SECURITY.md).
 
 ## HTTP Range requests (RFC 7233)
 
-Optional ([`PROTOCORE_ENABLE_RANGE`](@ref PROTOCORE_ENABLE_RANGE), requires file serving,
-default off). Served files advertise `Accept-Ranges: bytes`. A single-range
-`Range: bytes=A-B`, `bytes=A-`, or `bytes=-N` request is answered `206 Partial
-Content` with `Content-Range: bytes A-B/size`, seeking the file and streaming only
-the requested bytes (resumable downloads, media seeking). An unsatisfiable range
-yields `416 Range Not Satisfiable` with `Content-Range: bytes */size`. A
-multi-range (comma-separated) request degrades to a full `200` response, which
-RFC 7233 §3.1 explicitly permits, as does a malformed or absent `Range`.
+Optional ([`PROTOCORE_ENABLE_RANGE`](@ref PROTOCORE_ENABLE_RANGE), default off, and it needs the file
+server). A served file sends `Accept-Ranges: bytes`.
+
+The server answers a request with one range (`Range: bytes=A-B`, `bytes=A-` or `bytes=-N`) with
+`206 Partial Content` and `Content-Range: bytes A-B/size`. It moves to the position in the file, and
+streams only the requested bytes. Thus a download can continue after a stop, and a media player can move
+in the file.
+
+A range that the server cannot satisfy gets `416 Range Not Satisfiable`, with
+`Content-Range: bytes */size`. A request with more than one range (separated by commas) gets a full `200`
+response, which RFC 7233 §3.1 explicitly allows. A malformed `Range`, or no `Range`, also gets a full
+`200`.
 
 ## WebDAV (RFC 4918)
 
-Optional ([`PROTOCORE_ENABLE_WEBDAV`](@ref PROTOCORE_ENABLE_WEBDAV), requires file serving,
-default off). `dav()` mounts a filesystem subtree that
-answers the WebDAV methods, extending HTTP for a client to manage files:
+Optional ([`PROTOCORE_ENABLE_WEBDAV`](@ref PROTOCORE_ENABLE_WEBDAV), default off, and it needs the file
+server). `dav()` mounts a part of the file system tree that answers the WebDAV methods. They add to HTTP,
+and thus a client can manage files:
 
-- **OPTIONS** advertises `DAV: 1, 2` and the supported `Allow` set.
-- **PROPFIND** (Depth `0` or `1`) returns `207 Multi-Status` with a `<D:response>`
-  per resource carrying `resourcetype` (collection or empty), `getcontentlength`,
-  `getcontenttype`, and an RFC 1123 `getlastmodified`. A Depth-1 listing is bounded
-  by `PROTOCORE_WEBDAV_MAX_ENTRIES`; the document is built into a `PROTOCORE_WEBDAV_BUF_SIZE`
-  buffer. The builder + XML escaping are host-tested.
-- **GET / HEAD** stream a file (the file-serving path); **PUT** writes the request
-  body (`201 Created` / `204 No Content`); **DELETE** removes a file or recursively
-  a collection (`204`); **MKCOL** creates a collection; **COPY** (files and
-  collections, recursive, honoring `Depth: 0`/`infinity`) and **MOVE** honor
-  `Destination` and `Overwrite` (`F` -> `412 Precondition Failed`).
-- **LOCK / UNLOCK** are advisory: a synthetic exclusive-write `opaquelocktoken`
-  is issued (so clients that require a lock can write) but not enforced.
+- **OPTIONS** sends `DAV: 1, 2` and the supported `Allow` set.
+- **PROPFIND** (Depth `0` or `1`) returns `207 Multi-Status`, with one `<D:response>` for each resource.
+  Each has `resourcetype` (collection or empty), `getcontentlength`, `getcontenttype`, and an RFC 1123
+  `getlastmodified`.
+- `PROTOCORE_WEBDAV_MAX_ENTRIES` puts a bound on a Depth-1 list, and the code builds the document into a
+  buffer of `PROTOCORE_WEBDAV_BUF_SIZE`. A host test covers the build function and the XML escapes.
+- **PROPPATCH** returns a `207`, and each requested property gets `403 Forbidden`. The live properties are
+  for read access only, and there is no store for dead properties.
+- **GET / HEAD** stream a file, through the file server path.
+- **PUT** streams the request body directly to the file, as it arrives (`201 Created` /
+  `204 No Content`). Thus `BODY_BUF_SIZE` does not put a bound on an upload.
+- **DELETE** removes a file, or a collection with all that it contains (`204`). **MKCOL** makes a
+  collection.
+- **COPY** (files and collections, with all that they contain, and with `Depth: 0`/`infinity`) and
+  **MOVE** obey `Destination` and `Overwrite`. `F` gives `412 Precondition Failed`.
+- **LOCK / UNLOCK** use a small fixed lock table (`PROTOCORE_DAV_LOCK_MAX`). LOCK stores an exclusive or a
+  shared token (Depth `0` or `infinity`). The server refuses a write to a resource with a lock when the
+  If header does not have the matching token, and the answer is `423 Locked`. UNLOCK needs the token.
+- Each lock has a `Second-3600` time limit, and the code removes it when that time ends. A LOCK with the
+  token in its If header makes the time limit new again.
 
-Out of scope: PROPPATCH (properties are read-only -> `405`), shared/real locking,
-and `Depth: infinity` (treated as `1`). PUT buffers the body (bounded by
-`BODY_BUF_SIZE`); large uploads need the streaming-body sink. A destination
-outside the mount yields `502 Bad Gateway`. Pair a writable share with per-route
-auth, HTTPS, and the accept throttles.
+PROPFIND rejects `Depth: infinity` with `403` and the `propfind-finite-depth` precondition (RFC 4918 §9.1.1).
+Thus a client never reads a list of one level as complete. A destination outside the mount gives
+`502 Bad Gateway`. Use a
+share that a client can write with route authentication, HTTPS and the accept throttle.
 
 ## Modbus TCP slave (Modbus Application Protocol v1.1b3)
 
-Optional ([`PROTOCORE_ENABLE_MODBUS`](@ref PROTOCORE_ENABLE_MODBUS), default off) Modbus
-TCP server on port 502. The MBAP header (Transaction Id, Protocol Id = 0, Length,
-Unit Id) is validated and echoed. The PDU is dispatched against a fixed BSS data
-model of coils, discrete inputs, holding registers, and input registers. Supported
-function codes: 0x01 Read Coils, 0x02 Read Discrete Inputs, 0x03 Read Holding
-Registers, 0x04 Read Input Registers, 0x05 Write Single Coil, 0x06 Write Single
-Register, 0x0F Write Multiple Coils, 0x10 Write Multiple Registers. An unsupported
-function returns exception 0x01 (Illegal Function), an out-of-range address 0x02
-(Illegal Data Address), and a bad quantity/value 0x03 (Illegal Data Value). The
-codec ([`protocore_modbus_process_adu()`](@ref protocore_modbus_process_adu)) is transport-independent
-and host-tested. The TCP framing (one ADU per MBAP length, pipelined out of the rx
-ring) is dispatched through the PROTO_MODBUS connection handler. The application
-reads and writes the model with the accessor functions and is notified of client
-writes via [`protocore_modbus_on_write()`](@ref protocore_modbus_on_write). Modbus has no
-authentication or encryption - run it only on a trusted control network.
+The optional Modbus TCP server ([`PROTOCORE_ENABLE_MODBUS`](@ref PROTOCORE_ENABLE_MODBUS), default off), on
+port 502. The server checks the MBAP header (Transaction Id, Protocol Id = 0, Length, Unit Id), and sends
+it back. It sends the PDU to a fixed BSS data model of coils, discrete inputs, holding registers and input
+registers.
+
+The supported function codes are:
+
+- 0x01 Read Coils, 0x02 Read Discrete Inputs, 0x03 Read Holding Registers, 0x04 Read Input Registers.
+- 0x05 Write Single Coil, 0x06 Write Single Register, 0x0F Write Multiple Coils, 0x10 Write Multiple
+  Registers.
+
+A function that the server does not support returns the exception 0x01 (Illegal Function). An address out of range returns
+0x02 (Illegal Data Address), and a bad quantity or value returns 0x03 (Illegal Data Value).
+
+The codec ([`protocore_modbus_process_adu()`](@ref protocore_modbus_process_adu)) does not depend on the
+transport, and a host test covers it. The PROTO_MODBUS connection handler does the TCP frame format: one
+ADU for each MBAP length, pipelined out of the RX ring.
+
+The application reads and writes the model with the access functions.
+[`protocore_modbus_on_write()`](@ref protocore_modbus_on_write) tells it about each write of a client.
+Modbus has no authentication and no encryption. Thus run it only on a control network that you trust.
 
 ## CoAP server (RFC 7252)
 
-Optional ([`PROTOCORE_ENABLE_COAP`](@ref PROTOCORE_ENABLE_COAP), default off) zero-heap
-Constrained Application Protocol endpoint on UDP/5683. Message layer: a
-Confirmable (CON) request is answered with a piggybacked ACK, a Non-confirmable
-(NON) request with a NON response, and a malformed or empty CON with a Reset
-(RST). The parser handles the 4-byte header + token (≤ 8 bytes), delta-encoded
-options (Uri-Path, Uri-Query, Content-Format), and the `0xFF` payload marker, then
-dispatches GET/POST/PUT/DELETE against a fixed resource table by reconstructed
-Uri-Path. The codec (`protocore_coap_server_process()`) is
-transport-independent and host-tested; only the UDP socket is ESP32-specific.
+The optional Constrained Application Protocol endpoint
+([`PROTOCORE_ENABLE_COAP`](@ref PROTOCORE_ENABLE_COAP), default off), with no heap, on UDP/5683.
 
-**Resource discovery (RFC 6690):** a GET to `/.well-known/core` returns the
-registered resources in CoRE Link Format (`application/link-format`, Content-Format
-40), e.g. `</hello>,</time>` - paged with Block2 when large; a non-GET to it is
-`4.05 Method Not Allowed`.
+The message layer:
 
-**Resource observation (RFC 7641, optional [`PROTOCORE_ENABLE_COAP_OBSERVE`](@ref PROTOCORE_ENABLE_COAP_OBSERVE)):**
-a GET carrying the Observe option (value 0) registers the client as an observer;
-the registration response and every subsequent notification carry the Observe
-option with a monotonically increasing sequence. [`protocore_coap_notify()`](@ref protocore_coap_notify)
-re-renders the resource and pushes a NON notification to each observer from the
-server's port (so the client matches it by token + endpoint). An observer is
-removed by a GET with Observe (1), a Reset, or a failed send.
+- A Confirmable (CON) request gets a `piggybacked` ACK.
+- A Non-confirmable (NON) request gets a NON response.
+- A malformed or empty CON gets a Reset (RST).
 
-**Block-wise transfer (RFC 7959, optional [`PROTOCORE_ENABLE_COAP_BLOCK`](@ref PROTOCORE_ENABLE_COAP_BLOCK)):**
-the Block2 (descriptive) and Block1 (control) options carry transfers larger than
-one datagram. For a response, a representation bigger than the server's maximum
-block size, or any request bearing a Block2 option, is served one block at a time:
-the server re-renders the (idempotent) resource and slices out the requested block
-number, clamping an over-large client block size to its own maximum and setting the
-More bit until the last block. For a request, a chunked POST/PUT payload is
-reassembled into a single buffer - each non-final block is acknowledged `2.31
-Continue`, and the final block dispatches the handler with the whole payload. One
-transfer is reassembled at a time; an out-of-order block yields `4.08 Request Entity
-Incomplete` and an oversized one `4.13 Request Entity Too Large`. Size1/Size2 are
-not emitted.
+The parser reads the 4-byte header and the token (≤ 8 bytes), the options with delta encoding (Uri-Path,
+Uri-Query, Content-Format), and the `0xFF` payload marker. It then sends GET/POST/PUT/DELETE to a fixed
+resource table, by the Uri-Path that it puts together again. The codec (`protocore_coap_server_process()`)
+does not depend on the transport, and a host test covers it. Only the UDP socket is for the ESP32 only.
+
+**Resource discovery (RFC 6690):** a GET to `/.well-known/core` returns the registered resources in CoRE
+Link Format (`application/link-format`, Content-Format 40), for example `</hello>,</time>`. A large list
+goes in pages, with Block2. A request to it that is not a GET gets `4.05 Method Not Allowed`.
+
+**Resource observation (RFC 7641, optional
+[`PROTOCORE_ENABLE_COAP_OBSERVE`](@ref PROTOCORE_ENABLE_COAP_OBSERVE)):** a GET with the Observe option
+(value 0) registers the client as an observer. The registration response, and each notification after it,
+carry the Observe option with a sequence that only goes up.
+
+[`protocore_coap_notify()`](@ref protocore_coap_notify) makes the resource again, and pushes a NON
+notification to each observer from the port of the server. Thus the client matches it by the token and
+the endpoint. A GET with Observe (1), a Reset, or a failed send removes an observer.
+
+**Block-wise transfer (RFC 7959, optional
+[`PROTOCORE_ENABLE_COAP_BLOCK`](@ref PROTOCORE_ENABLE_COAP_BLOCK)):** the Block2 (descriptive) and Block1
+(control) options carry each transfer that is larger than one datagram.
+
+- **Response.** The server serves a representation larger than its maximum block size one block at a
+  time. It does the same for each request with a Block2 option. It makes the idempotent resource again,
+  and takes out the requested block number. It limits a block size of the client that is too large to its
+  own maximum, and sets the More bit until the last block.
+- **Request.** The server puts a chunked POST/PUT payload together in a single buffer. It sends the
+  acknowledgment `2.31 Continue` for each block before the last one. The last block sends the whole payload to the
+  handler.
+- It puts together one transfer at a time. A block out of order gives `4.08 Request Entity Incomplete`,
+  and a block that is too large gives `4.13 Request Entity Too Large`. The server does not send
+  Size1/Size2.
 
 ## OPC UA Binary server (IEC 62541 / OPC UA Part 4 + Part 6)
 
-Optional ([`PROTOCORE_ENABLE_OPCUA`](@ref PROTOCORE_ENABLE_OPCUA), default off) zero-heap OPC
-UA Binary server on TCP/4840 (`listen(4840, PROTO_OPCUA)`). Transport is UA-TCP /
-UA-SecureConversation (Part 6): every message is `MessageType + chunk + MessageSize`,
-and a secure message carries `SecureChannelId + SymmetricSecurityHeader(TokenId) +
-SequenceHeader(SequenceNumber, RequestId)` before the body (the SecureChannelId field
-is mandatory - omitting it is rejected by compliant clients). Supported flow:
+The optional OPC UA Binary server ([`PROTOCORE_ENABLE_OPCUA`](@ref PROTOCORE_ENABLE_OPCUA), default off),
+with no heap, on TCP/4840 (`listen(4840, PROTO_OPCUA)`). The transport is UA-TCP /
+UA-SecureConversation (Part 6). Each message is `MessageType + chunk + MessageSize`.
 
-- **Discovery / transport:** `HEL`/`ACK` handshake (buffer-size negotiation), `OPN`
-  OpenSecureChannel (the server assigns a SecureChannelId + security token), and
-  `GetEndpoints` (advertises one endpoint).
-- **Session (Part 4 §5.6):** `CreateSession` (assigns a SessionId + AuthenticationToken,
-  returns ServerEndpoints) and `ActivateSession`.
-- **Attribute / view services:** `Read` (Part 4 §5.10) and `Write` decode/encode scalar
-  `Variant`/`DataValue` (Boolean, Int32, UInt32, Float, Double, String); `Browse` (Part 4
-  §5.8.2) returns `ReferenceDescription`s. The application supplies the address space via
-  registered resolvers ([`protocore_opcua_set_read_handler`](@ref protocore_opcua_set_read_handler) /
+A secure message carries `SecureChannelId + SymmetricSecurityHeader(TokenId) +
+SequenceHeader(SequenceNumber, RequestId)` before the body. The SecureChannelId field is mandatory, and
+a compliant client rejects a message with no SecureChannelId. The supported flow:
+
+- **Discovery / transport:** the `HEL`/`ACK` handshake (the negotiation of the buffer size), `OPN`
+  OpenSecureChannel (the server gives a SecureChannelId and a security token), and `GetEndpoints`, which
+  offers one endpoint.
+- **Session (Part 4 §5.6):** `CreateSession` (it gives a SessionId and an AuthenticationToken, and returns
+  ServerEndpoints) and `ActivateSession`.
+- **Attribute / view services:** `Read` (Part 4 §5.10) and `Write` read and write the scalar
+  `Variant`/`DataValue` (Boolean, Int32, UInt32, Float, Double, String). `Browse` (Part 4 §5.8.2) returns
+  each `ReferenceDescription`.
+- The application gives the address space through registered resolver functions
+  ([`protocore_opcua_set_read_handler`](@ref protocore_opcua_set_read_handler) /
   [`protocore_opcua_set_write_handler`](@ref protocore_opcua_set_write_handler) /
-  [`protocore_opcua_set_browse_handler`](@ref protocore_opcua_set_browse_handler)); an unknown NodeId yields
+  [`protocore_opcua_set_browse_handler`](@ref protocore_opcua_set_browse_handler)). An unknown NodeId gives
   `BadNodeIdUnknown`.
-- **Teardown / errors:** `CloseSession`, `CLO` CloseSecureChannel (closes the socket),
-  and a `ServiceFault` (`BadServiceUnsupported`) for any unsupported service, to keep a client
-  from stalling.
+- **Teardown / errors:** `CloseSession`, `CLO` CloseSecureChannel (which closes the socket), and a
+  `ServiceFault` (`BadServiceUnsupported`) for each service that it does not support. Thus a client does not stop and
+  wait.
 
-The built-in-type codec, framing, and all service request/response builders are
-transport-independent and host-tested; only [`protocore_opcua_rx()`](@ref protocore_opcua_rx) (the
-PROTO_OPCUA data handler) is ESP32-specific. Interoperability is verified against a
-third-party client (Python `asyncua`): connect (handshake → secure channel → session →
-activate), browse the Objects folder, and read/write live values. An optional matching
-**client** ([`PROTOCORE_ENABLE_OPCUA_CLIENT`](@ref PROTOCORE_ENABLE_OPCUA_CLIENT),
-`services/fieldbus/opcua_client`) builds the requests and parses the responses, transport-agnostic.
+The codec of the built-in types, the frame format, and the build function of each service message do not
+depend on the transport. Host tests cover them. Only
+[`protocore_opcua_rx()`](@ref protocore_opcua_rx) (the PROTO_OPCUA data handler) is for the ESP32 only.
 
-**Security properties:** SecurityPolicy is `None` - messages are neither signed nor
-encrypted and the user identity is Anonymous, so (like cleartext SNMP v1/v2c) the OPC UA
-endpoint must run only on a trusted network or behind a separate transport-security
-layer. Sign / SignAndEncrypt policies are not implemented.
+A client from a third party (Python `asyncua`) verified the interoperability. It connected (handshake →
+secure channel → session → activate), did a browse of the Objects directory, and read and wrote live
+values. An
+optional matching **client** ([`PROTOCORE_ENABLE_OPCUA_CLIENT`](@ref PROTOCORE_ENABLE_OPCUA_CLIENT),
+`services/opcua/opcua_client`) builds the requests and reads the responses, for each transport.
+
+**Security properties:** the SecurityPolicy is `None`. The messages have no signature and no encryption,
+and the user identity is Anonymous. Thus, as for SNMP v1/v2c, run the OPC UA endpoint only on a network
+that you trust, or behind a separate security layer. The code does not have the
+Sign / SignAndEncrypt policies.
 
 ## Remote logging - syslog (RFC 5424)
 
-Optional ([`PROTOCORE_ENABLE_SYSLOG`](@ref PROTOCORE_ENABLE_SYSLOG), default off) syslog
-client over UDP. Each line is `<PRI>1 TIMESTAMP HOSTNAME APP-NAME PROCID MSGID
-STRUCTURED-DATA MSG`, where `PRI = facility*8 + severity` and TIMESTAMP / PROCID /
-MSGID / STRUCTURED-DATA are the NILVALUE `-` (the device has no wall clock or PID).
-Fire-and-forget; the formatter ([`protocore_syslog_format()`](@ref protocore_syslog_format)) is
-host-tested and the datagram is sent via the transport-layer UDP service.
+The optional syslog client ([`PROTOCORE_ENABLE_SYSLOG`](@ref PROTOCORE_ENABLE_SYSLOG), default off), over
+UDP. Each line is `<PRI>1 TIMESTAMP HOSTNAME APP-NAME PROCID MSGID STRUCTURED-DATA MSG`. There,
+`PRI = facility*8 + severity`, and TIMESTAMP / PROCID / MSGID / STRUCTURED-DATA are the NILVALUE `-`,
+because the device has no wall clock and no PID.
+
+The client sends and does not wait for an answer. A host test covers the format function
+([`protocore_syslog_format()`](@ref protocore_syslog_format)), and the UDP service of the transport layer
+sends the datagram.
 
 ## JWT bearer tokens (RFC 7519 / 7515 / 7518)
 
-Optional ([`PROTOCORE_ENABLE_JWT`](@ref PROTOCORE_ENABLE_JWT), default off). Verifies a
-compact-serialization JWS (RFC 7515) JSON Web Token (RFC 7519):
-`base64url(header).base64url(payload).base64url(signature)` with `alg=HS256`
-(HMAC-SHA-256, RFC 7518). The signature is recomputed over `header.payload` and
-compared in constant time ([`Jwt.verify_bearer()`](@ref JwtNs::verify_bearer)); integer
-claims such as `exp` are readable via [`Jwt.claim_int()`](@ref JwtNs::claim_int) for
-the handler to enforce. The full `Authorization` header is captured (a bearer
-token exceeds the normal header-value cap). Shared-secret caveat:
-[SECURITY.md](SECURITY.md).
+Optional ([`PROTOCORE_ENABLE_JWT`](@ref PROTOCORE_ENABLE_JWT), default off). It verifies a JSON Web Token
+(RFC 7519) in the compact JWS form (RFC 7515):
+`base64url(header).base64url(payload).base64url(signature)`, with `alg=HS256` (HMAC-SHA-256, RFC 7518).
+
+The code calculates the signature over `header.payload` again, and compares it in constant time
+([`Jwt.verify_bearer()`](@ref JwtNs::verify_bearer)). The handler can read integer claims such as `exp`
+through [`Jwt.claim_int()`](@ref JwtNs::claim_int), and enforce them. The parser holds the full
+`Authorization` header, because a bearer token is longer than the usual cap of a header value. For the
+warning about the shared secret, see [SECURITY.md](SECURITY.md).
 
 ## MQTT 3.1.1 client (OASIS)
 
-Optional ([`PROTOCORE_ENABLE_MQTT`](@ref PROTOCORE_ENABLE_MQTT), default off) persistent
-publish/subscribe client. Conformance to the OASIS MQTT 3.1.1 specification:
+The optional persistent client for publish and subscribe
+([`PROTOCORE_ENABLE_MQTT`](@ref PROTOCORE_ENABLE_MQTT), default off). The conformance to the OASIS MQTT
+3.1.1 specification:
 
-- **Packet framing (§2):** the 2-bit-flags + Remaining-Length variable-length
-  integer header, length-prefixed UTF-8 strings, and all control packets:
-  CONNECT/CONNACK, PUBLISH, PUBACK/PUBREC/PUBREL/PUBCOMP, SUBSCRIBE/SUBACK,
-  UNSUBSCRIBE/UNSUBACK, PINGREQ/PINGRESP, DISCONNECT.
-- **CONNECT (§3.1):** protocol level 4, Clean Session, keep-alive, optional
-  username/password, and an optional Last-Will (topic / message / QoS / retain).
-- **Quality of Service (§4.3):** QoS 0 (at most once), QoS 1 (PUBLISH/PUBACK,
-  outbound DUP retransmit until acknowledged), and QoS 2 (the four-packet
-  PUBLISH/PUBREC/PUBREL/PUBCOMP exchange both directions, with inbound de-dup by
-  packet id). Outbound QoS 1/2 messages are held in a bounded in-flight pool.
-- **Keep-alive (§3.1.2.10):** a PINGREQ is sent when the link is idle; the
-  connection is dropped if no PINGRESP returns within the keep-alive window.
-- `mqtts://` is NOT available: the library ships no client-side TLS engine. A connection
-  asking for it is refused. It is not downgraded. QoS 2 inbound flow uses method A
-  (deliver on PUBLISH, de-dup by id until PUBREL). The packet codec is
-  transport-independent and host-tested (env:native_mqtt).
+- **Packet frames (§2):** the header with the 2-bit flags and the `Remaining Length` field, which is an
+  integer of variable length. Also the UTF-8 strings with a length prefix.
+- All the control packets: CONNECT/CONNACK, PUBLISH, PUBACK/PUBREC/PUBREL/PUBCOMP, SUBSCRIBE/SUBACK,
+  UNSUBSCRIBE/UNSUBACK, PINGREQ/PINGRESP and DISCONNECT.
+- **CONNECT (§3.1):** protocol level 4, Clean Session, keep-alive, an optional user name and password,
+  and an optional Last Will (topic / message / QoS / retain).
+- **Quality of Service (§4.3):** QoS 0 (at most once), and QoS 1 (PUBLISH/PUBACK, with an outbound DUP
+  retransmission until the acknowledgment). Also QoS 2: the exchange of four packets
+  PUBLISH/PUBREC/PUBREL/PUBCOMP in both directions, and the removal of each inbound duplicate by the
+  packet id. A pool with a bound holds each outbound QoS 1/2 message that waits for its acknowledgment.
+- **Keep-alive (§3.1.2.10):** the client sends a PINGREQ when the link is idle. It drops the connection if
+  no PINGRESP comes back in the keep-alive window.
+- `mqtts://` is NOT available, because the library ships no TLS engine for the client side. The client
+  refuses a connection that asks for it, and does not use plaintext in its place.
+- The inbound QoS 2 flow uses method A: delivery on PUBLISH, and the removal of each duplicate by id until
+  PUBREL. The packet codec does not depend on the transport, and a host test covers it
+  (`env:native_mqtt`).
 
 ## WebSocket client (RFC 6455)
 
 Optional ([`PROTOCORE_ENABLE_WS_CLIENT`](@ref PROTOCORE_ENABLE_WS_CLIENT), default off)
-outbound client - the device as a WebSocket client to a remote endpoint:
+outbound client. The device is a WebSocket client of a remote endpoint:
 
-- **Opening handshake (§4.1-4.2):** sends an HTTP/1.1 Upgrade GET with a random
-  `Sec-WebSocket-Key` and `Sec-WebSocket-Version: 13`, and verifies the `101`
-  response's `Sec-WebSocket-Accept` = base64(SHA-1(key + GUID)).
-- **Framing (§5):** client-to-server frames are always masked with a fresh random
-  key (§5.3); server frames are read unmasked. Text/binary/ping/pong/close
-  opcodes, 7/16/64-bit payload lengths, and continuation-frame reassembly into one
-  delivered message. A Ping is answered with a Pong; a Close is echoed.
-- `wss://` is NOT available: the library ships no client-side TLS engine, so the client
-  speaks `ws://` only. The handshake/frame codec is host-tested
-  (env:native_ws_client), including the RFC 6455 §4.2.2 accept example.
+- **Opening handshake (§4.1-4.2):** it sends an HTTP/1.1 Upgrade GET with a random `Sec-WebSocket-Key`
+  and `Sec-WebSocket-Version: 13`. It verifies the `Sec-WebSocket-Accept` of the `101` response:
+  `base64(SHA-1(key + GUID))`.
+- **Frames (§5):** each frame from the client to the server has a mask with a new random key (§5.3). The
+  client reads the frames of the server with no mask. It covers the text, binary, ping, pong and close
+  opcode values, and payload lengths of 7, 16 and 64 bits. It puts continuation frames together into one
+  message. It answers a Ping with a Pong, and sends a Close back.
+- `wss://` is NOT available, because the library ships no TLS engine for the client side. Thus the client
+  uses `ws://` only. A host test covers the handshake and frame codec (`env:native_ws_client`), with the
+  accept example of RFC 6455 §4.2.2.
 
 ## Outbound HTTP(S) client (RFC 7230)
 
 Optional ([`PROTOCORE_ENABLE_HTTP_CLIENT`](@ref PROTOCORE_ENABLE_HTTP_CLIENT), default
-off). Builds RFC 7230 request messages ([`HttpClient.get()`](@ref HttpClientNs::get) /
-[`HttpClient.post()`](@ref HttpClientNs::post)) and parses responses framed by `Content-Length`
-or `Transfer-Encoding: chunked` (decoded in place) or by connection close.
-An `https://` target URI is parsed and then REFUSED with `HTTP_CLIENT_ERR_TLS`: the library
-ships no client-side TLS engine, and a refusal is the only answer that does not silently send
-the request in the clear. See [SECURITY.md](SECURITY.md).
+off). It builds RFC 7230 request messages ([`HttpClient.get()`](@ref HttpClientNs::get) /
+[`HttpClient.post()`](@ref HttpClientNs::post)). It reads responses that `Content-Length`,
+`Transfer-Encoding: chunked` (with the decode in place) or the close of the connection ends.
+The client reads an `https://` target URI, and then REFUSES it with `HTTP_CLIENT_ERR_TLS`. The library
+ships no TLS engine for the client side.
+
+To refuse is the only answer that does not send the request as plaintext with no signal. See
+[SECURITY.md](SECURITY.md).
 
 ## Automatic error responses
 
-`handle()` sends these before dispatching to any route handler:
+`handle()` sends these before it gives the request to a route handler:
 
 <details>
 <summary><b>Parser State Errors Table</b></summary>
@@ -410,7 +442,7 @@ the request in the clear. See [SECURITY.md](SECURITY.md).
 
 </details>
 
-`handle()` also sends these during dispatch:
+`handle()` also sends these during the dispatch:
 
 <details>
 <summary><b>Dispatch Condition Errors Table</b></summary>
@@ -427,5 +459,5 @@ the request in the clear. See [SECURITY.md](SECURITY.md).
 
 </details>
 
-A `HEAD` request is served by the matching `GET` route with the body suppressed
-(RFC 7231 §4.3.2); `GET` routes advertise `HEAD` in the `Allow` header.
+The matching `GET` route serves a `HEAD` request, with no body (RFC 7231 §4.3.2). Each `GET` route offers
+`HEAD` in the `Allow` header.

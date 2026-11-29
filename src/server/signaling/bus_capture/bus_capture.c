@@ -6,7 +6,7 @@
  * @brief bus_capture implementation: the pure SocketCAN framer + the listen-only controller bind.
  *
  * The controller itself is the platform's: this reaches it through the protocore_platform_can_*
- * seam, so the framing and the drain loop run the same on a host with the seam mocked.
+ * seam. Thus the framing and the drain loop run the same on a host with the seam mocked.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -14,7 +14,7 @@
 #if PROTOCORE_ENABLE_BUS_CAPTURE
 
 #include "config/platform/platform.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/signaling/bus_capture/bus_capture.h"
 #include "shared/pcap/pcap.h"
 
@@ -30,12 +30,17 @@ typedef struct
 } BusCaptureOwnCtx;
 static BusCaptureOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(bus_capture_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_BUS_CAPTURE_BORROW));
+LocusCarcerum(bus_capture_span_site, MMGR_MINIMUM_SECURITY(bus_capture_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_bus_capture_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_BUS_CAPTURE_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&bus_capture_span_site.bus_capture_span_cells,
+                                                             PROTOCORE_BUS_CAPTURE_BORROW);
     }
     return s_own.span;
 }
@@ -85,7 +90,7 @@ void protocore_bus_capture_can_to_socketcan(const uint8_t *work)
 //
 // Above it, because the borrow is the MODULE's and not the seam's: same size, same offset, same
 // alignment, whether or not a CAN controller exists behind it. The carving used to sit inside
-// `#if PROTOCORE_HAS_VENDOR_CAN` while the borrow is handed out unconditionally, so with the
+// `#if PROTOCORE_HAS_VENDOR_CAN` while the borrow is handed out unconditionally. Thus with the
 // capability off the module owned a borrow and had nothing to read it with.
 
 typedef struct
@@ -94,17 +99,17 @@ typedef struct
     embed_bool running;
 } BusCaptureCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define BUS_CAPTURE_OFF_CTX 0u
 static_assert(BUS_CAPTURE_OFF_CTX + sizeof(BusCaptureCtx) <= PROTOCORE_BUS_CAPTURE_BORROW,
               "PROTOCORE_BUS_CAPTURE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     BUS_CAPTURE_OFF_CTX % _Alignof(BusCaptureCtx) == 0,
     "BUS_CAPTURE_OFF_CTX is not a multiple of alignof(BusCaptureCtx) - BUS_CAPTURE_CTX() would return a misaligned "
@@ -178,13 +183,13 @@ void protocore_bus_capture_end(uint8_t *work)
 // The SAME THREE ENTRIES the header declares, not a second API beside them. This arm used to define
 // protocore_bus_capture_begin(int, int, uint32_t, bus_capture_sink_fn) - the pre-namespace flat
 // shape - under the name bus_capture.h declares as an entry taking the borrow. Not a stale
-// duplicate sitting quietly next to the table: the same symbol with two signatures, so the arm
+// duplicate sitting quietly next to the table: the same symbol with two signatures. Thus the arm
 // failed on `conflicting types` before reaching anything else. Nothing reported it, because no env
 // states PROTOCORE_HAS_VENDOR_CAN=0 and this half has never been compiled.
 
 void protocore_bus_capture_begin(uint8_t *work)
 {
-    // The context is still cleared, so a later poll or end reads a stopped capture rather than
+    // The context is still cleared. Thus a later poll or end reads a stopped capture and not
     // whatever the borrow held before.
     BUS_CAPTURE_CTX(work)->sink = NULL;
     BUS_CAPTURE_CTX(work)->running = EMBED_FALSE;
@@ -193,12 +198,12 @@ void protocore_bus_capture_begin(uint8_t *work)
 
 void protocore_bus_capture_poll(uint8_t *work)
 {
-    (void)work; // no controller, so nothing to drain
+    (void)work; // no controller. Thus nothing to drain
 }
 
 void protocore_bus_capture_end(uint8_t *work)
 {
-    (void)work; // no controller, so nothing to stop
+    (void)work; // no controller. Thus nothing to stop
 }
 
 #endif // PROTOCORE_HAS_VENDOR_CAN

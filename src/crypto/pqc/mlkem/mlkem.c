@@ -10,7 +10,7 @@
  * XOF = SHAKE128 and the noise PRF = SHAKE256 all run through the @ref Sha3Ns entries.
  *
  * The module's own borrow is one region: the bytes the nested sponge runs out of. Nothing is carried
- * from one call to the next, so there is no context.
+ * from one call to the next. Thus there is no context.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -32,9 +32,9 @@
 #define MK_QINV (-3327)  // q^-1 mod 2^16, signed
 
 // The caller's borrow: the region the nested sponge runs in. G, H, the matrix XOF and the noise PRF
-// run one at a time, so one region carries them all, and the incremental XOF absorbs and squeezes in
-// it with no other sponge in flight. Sha3 is driven through its own namespace, so this borrow names a
-// region for it rather than any term of its split.
+// run one at a time. Thus one region carries them all, and the incremental XOF absorbs and squeezes in
+// it with no other sponge in flight. Sha3 is driven through its own namespace. Thus this borrow names a
+// region for it and not any term of its split.
 #define MLKEM_OFF_SHA3 0u
 static_assert(MLKEM_OFF_SHA3 + PROTOCORE_SHA3_BORROW <= PROTOCORE_MLKEM_BORROW,
               "PROTOCORE_MLKEM_BORROW is short of the nested Sha3 borrow - raise it in "
@@ -469,7 +469,7 @@ static void poly_tomsg(uint8_t msg[32], const int16_t a[MK_N])
 // Convert a polynomial into Montgomery form (multiply each coefficient by R = 2^16 mod q via one
 // Montgomery reduction of coeff * (2^32 mod q)). polyvec_basemul_acc leaves an extra R^-1 factor; on
 // the Encaps/Decrypt paths a following invntt absorbs it, but KeyGen encodes t in the NTT domain
-// directly, so it must undo that factor here.
+// directly. Thus it must undo that factor here.
 static void poly_tomont(int16_t r[MK_N])
 {
     const int16_t f = 1353; // 2^32 mod q

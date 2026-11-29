@@ -12,7 +12,7 @@
 # The glob below is by design and stays correct as modules move: `build split` gave every .c/.h pair
 # its own directory, and GLOB_RECURSE follows that without being told. It takes the host and portable
 # HAL arms under test/core_setup/ too - those are needed on ESP builds, and each arm's own capability
-# guard strips the one that does not apply, so the selection is the source's, not the glob's.
+# guard strips the one that does not apply. Thus the selection is the source's, not the glob's.
 #
 # Makes the library buildable with the ESP-IDF CMake toolchain (idf.py) as a component,
 # alongside the existing PlatformIO (library.json) and Arduino (library.properties) build
@@ -37,7 +37,8 @@ option(PROTOCORE_WITH_ARDUINO "Build against arduino-esp32 (Arduino-as-component
 # Plain GLOB (no CONFIGURE_DEPENDS): IDF evaluates a component's CMakeLists in script mode
 # (cmake -P) to extract REQUIRES, and CONFIGURE_DEPENDS is illegal there. The glob is therefore
 # evaluated at configure time - run `idf.py reconfigure` after adding or removing a source file.
-file(GLOB_RECURSE PROTOCORE_SRCS "src/*.c" "src/*.cpp" "test/core_setup/*.c" "test/core_setup/*.cpp")
+file(GLOB_RECURSE PROTOCORE_SRCS "src/*.c" "src/*.cpp" "test/core_setup/*.c" "test/core_setup/*.cpp"
+     "vendor/idemip/*.c")
 # Two arms under test/core_setup/ are not firmware and carry no guard: idemIP is a host model of the
 # IP stack (its headers resolve from test/core_setup/, which is not an include dir here), and boot/
 # is the bare-metal simulator's startup - its own gmtime_r, memcpy and vector table, which collide
@@ -47,6 +48,7 @@ list(FILTER PROTOCORE_SRCS EXCLUDE REGEX "/test/core_setup/(idemIP|boot)/")
 # MMgr is a submodule, and these are the sources include/CMakeLists.txt builds as pc_mmgr.
 list(APPEND PROTOCORE_SRCS
     "include/MMgr/src/clz/clz.c"
+    "include/MMgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c"
     "include/MMgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c"
     "include/MMgr/src/ascii_persona_bitorum/ascii_persona_bitorum.c"
     "include/MMgr/src/bitorum_introitus_exitus/bitorum_introitus_exitus.c"
@@ -54,13 +56,12 @@ list(APPEND PROTOCORE_SRCS
     "include/MMgr/src/proximus_operor/proximus_operor.c"
     "include/MMgr/src/verbum_scrutor/verbum_scrutor.c"
     "include/MMgr/src/memoria_operor/memoria_operor.c"
-    "include/MMgr/src/memoria_operor/memoria_linea.c"
     "include/MMgr/src/cellularum_laboro/cellularum_laboro.c"
-    "include/MMgr/src/cellularum_laboro/cellularum_linea.c"
     "include/MMgr/src/spatium/spatium.c"
     "include/MMgr/src/octetus_introitus_exitus/octetus_introitus_exitus.c"
     "include/MMgr/src/locus_carcerum/locus_carcerum.c"
     "include/MMgr/src/memoria_anularis/memoria_anularis.c"
+    "include/MMgr/src/memoria_vector/memoria_vector.c"
     "include/MMgr/src/memoria_externa/memoria_externa.c"
     "include/MMgr/src/transformo/transformo.c"
     "include/MMgr/src/memoriam_praetereo/memoriam_praetereo.c"
@@ -174,7 +175,7 @@ if(PROTOCORE_WITH_ARDUINO)
     # under elsewhere (Arduino/PlatformIO use -Wall, not -Werror). Only -Werror=comment is demoted:
     # it fires on legitimate wildcard-route examples written in doc comments (e.g. `"/api/*"` - the
     # `/*` substring reads as a nested comment open), which are documentation, not defects. A bare
-    # -Wno-error would NOT cancel a specific -Werror=comment promotion, so the disable must name the
-    # warning. Every other warning keeps the project's -Werror, so real issues still fail the build.
+    # -Wno-error would NOT cancel a specific -Werror=comment promotion. Thus the disable must name the
+    # warning. Every other warning keeps the project's -Werror. Thus real issues still fail the build.
     target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error=comment)
 endif()

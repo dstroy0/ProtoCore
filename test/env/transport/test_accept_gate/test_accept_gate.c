@@ -43,6 +43,29 @@ static protocore_ip v6(const char *s)
 void setUp()
 {
 }
+
+// A listener of the transport on port 80, at index 0, which the accept callback reads through its argument. The pool
+// entries that a case took with blocks of its own go first, so that the add touches none of them.
+static void listen_on_80(void)
+{
+    ConnPool.init(protocore_conn_pool_span());
+    TcpListenerV.idx = 0;
+    TcpListenerV.bind.port = 80;
+    TcpListenerV.bind.proto = PROTO_HTTP;
+    TcpListenerV.bind.tls = EMBED_FALSE;
+    TcpListener.add(protocore_tcp_listener_span());
+    TEST_ASSERT_NOT_EQUAL_INT32(-1, TcpListenerV.i32);
+}
+
+// A connection from the peer to the listener on port 80, and the stop of the listener after it. The pool entries that
+// a case took with blocks of its own go first, so that the stop aborts none of them.
+static void connect_to_80(void)
+{
+    (void)host_peer_connect(80u);
+    ConnPool.init(protocore_conn_pool_span());
+    TcpListenerV.idx = 0;
+    TcpListener.stop(protocore_tcp_listener_span());
+}
 void tearDown()
 {
 }
@@ -413,10 +436,10 @@ void test_accept_cb_global_throttle_rejects_over_budget()
         protocore_pcb pcb = {0};
         TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK));
     }
-    protocore_pcb over_budget = {0};
+    listen_on_80();
     int before_aborts = mock_abort_call_count();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT,
-                          listener_accept_cb((void *)(uintptr_t)0, &over_budget, PROTOCORE_NET_OK));
+    // The connection past the budget reaches the accept callback, which refuses it with a reset.
+    connect_to_80();
     TEST_ASSERT_EQUAL_INT(before_aborts + 1, mock_abort_call_count());
 }
 
@@ -450,9 +473,10 @@ void test_accept_cb_ip_allowlist_rejects_once_a_rule_exists()
     TcpListener.ip_allow_add(protocore_tcp_listener_span());
     TEST_ASSERT_TRUE(TcpListenerV.ok);
 
-    protocore_pcb pcb = {0};
+    listen_on_80();
     int before_aborts = mock_abort_call_count();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK));
+    // The address of the peer, 192.0.2.2, is outside the rule, and the accept callback refuses it with a reset.
+    connect_to_80();
     TEST_ASSERT_EQUAL_INT(before_aborts + 1, mock_abort_call_count());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));

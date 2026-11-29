@@ -27,6 +27,7 @@
 #include "protocore.h" // library entry header (also sets the src/ include root)
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "services/instrumentation/gpib/gpib.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -75,11 +76,19 @@ static size_t read_line(int cid, char *out, size_t cap)
 
 static void run_session(const char *host)
 {
-    TcpClientV.dial.host = host;
-    TcpClientV.dial.port = PROTOCORE_GPIB_PORT;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    DialV.dial.host = host;
+    DialV.dial.port = PROTOCORE_GPIB_PORT;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    int cid = DialV.i32;
     if (cid < 0)
     {
         Serial.println("[gpib] connect failed");

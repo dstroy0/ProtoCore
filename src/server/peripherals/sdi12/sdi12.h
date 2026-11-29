@@ -30,9 +30,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define SDI12_CRC_POLY 0xA001u ///< CRC-16 polynomial (reflected 0x8005), init 0x0000
 
@@ -216,7 +215,7 @@ typedef struct
  *   Sdi12.build_args.addr = ...;
  *   Sdi12.build_args.body = ...;
  *   Sdi12.build(work);
- *   // Sdi12.n is what the call reports
+ *   // Result: Sdi12.n
  * @endcode
  *
  * @var Sdi12Vars::build_args
@@ -298,9 +297,8 @@ typedef struct
  * @var Sdi12Ns::check_crc
  *                          verify a CRC-protected response: the 3 octets before the trailing ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -353,8 +351,8 @@ typedef struct
     void (*const check_crc)(const uint8_t *work);
 } Sdi12Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Sdi12V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Sdi12V, or a region of the borrow at a fixed offset.
 void protocore_sdi12_build(const uint8_t *work);
 void protocore_sdi12_build_ack(const uint8_t *work);
 void protocore_sdi12_build_identify(const uint8_t *work);
@@ -374,10 +372,10 @@ void protocore_sdi12_crc16(const uint8_t *work);
 void protocore_sdi12_crc_encode(const uint8_t *work);
 void protocore_sdi12_check_crc(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Sdi12.build(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Sdi12.build(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const Sdi12Ns Sdi12 __attribute__((unused)) = {
     .build = protocore_sdi12_build,
     .build_ack = protocore_sdi12_build_ack,

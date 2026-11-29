@@ -23,7 +23,7 @@ EMBED_BEGIN_DECLS
 
 // All service-worker route state, owned by one instance (internal linkage): the server handle plus
 // the borrowed precache list the manifest is rebuilt from on each request. The route handlers are
-// fixed-signature callbacks, so they reach this single owner directly.
+// fixed-signature callbacks. Thus they reach this single owner directly.
 typedef struct
 {
     const char *const *paths;
@@ -43,7 +43,7 @@ static void sw_manifest_handler(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
     char buf[PROTOCORE_DELIVERY_MANIFEST_BUF];
-    // Rebuilt per request rather than cached: it is small, and the version/list can be changed at
+    // Rebuilt per request and not cached: it is small, and the version/list can be changed at
     // runtime without a stale copy surviving.
     HttpDeliveryV.sw_manifest_args.paths = s_delr.paths;
     HttpDeliveryV.sw_manifest_args.n = s_delr.n;

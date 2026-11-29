@@ -8,7 +8,7 @@
  * The sibling of @ref esp_sha_hal.h, same construction and same reasons. crypto/cipher, crypto/aead
  * and crypto/mac drive ONE primitive here: encrypt one 16-byte block under the loaded key. Every mode
  * built on that block - CTR, GCM's GCTR and GHASH, CCM's CBC-MAC, CMAC's subkeys - is software on both
- * arms and stays in its own module, so this file is the block step and nothing else.
+ * arms and stays in its own module. Thus this file is the block step and nothing else.
  *
  * SELF-CONTAINED - no vendor headers or symbols
  * The die is identified in its board profile, which is where PROTOCORE_AES_BASE and the clock and reset
@@ -18,7 +18,7 @@
  * AES peripheral; only the base and the clock/reset bits differ, and those come from the profile.
  *
  * EXCLUSIVITY
- * The accelerator is shared state: the key and mode registers persist between blocks, so a run of
+ * The accelerator is shared state: the key and mode registers persist between blocks. Thus a run of
  * blocks under one key is a critical section. This HAL owns a single PC recursive mutex (see
  * esp_aes_hal.c) taken by @ref protocore_aes_hw_acquire and dropped by @ref protocore_aes_hw_release;
  * a keyed operation holds it across its whole run of blocks, which is what keeps two keys from
@@ -37,7 +37,7 @@
     "esp_aes_hal: PROTOCORE_HAS_HW_AES is on but this die states no AES register map - add its base and clock/reset bits to its board profile"
 #endif
 
-// A host build has no peripheral window, so the accessor comes from the host arm and this file's own
+// A host build has no peripheral window. Thus the accessor comes from the host arm and this file's own
 // definition below is skipped - which is what lets the capability be compiled and run off-target.
 #if PROTOCORE_HOST
 #include "test/core_setup/hal/host/host_hw_reg.h"
@@ -48,9 +48,9 @@
 EMBED_BEGIN_DECLS
 
 // Raw memory-mapped register access - the only primitive; no vendor REG_* macro. A read and a write
-// rather than one lvalue, because a host build models the bus that carries them and a narrow or
+// and not one lvalue, because a host build models the bus that carries them and a narrow or
 // byte-swapped access cannot be a dereference. On silicon both are the direct volatile access. The
-// SHA and RSA HALs state the same pair, so a build that pulls in several agrees on it.
+// SHA and RSA HALs state the same pair. Thus a build that pulls in several agrees on it.
 #ifndef PROTOCORE_HW_RD
 #define PROTOCORE_HW_RD(a) (*(volatile const uint32_t *)(uintptr_t)(a))
 #endif
@@ -82,7 +82,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Acquire the AES accelerator for a run of blocks (PC lock + direct-register bring-up).
  * @note  Bracket every keyed operation with acquire/release. Implemented in esp_aes_hal.c (the
- *        exclusivity mutex must be one global instance, so it cannot live in this header). Poll-only.
+ *        exclusivity mutex must be one global instance. Thus it cannot live in this header). Poll-only.
  */
 void protocore_aes_hw_acquire(void);
 

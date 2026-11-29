@@ -10,12 +10,13 @@
 // Config via environment (all optional): SMB_HOST (127.0.0.1), SMB_PORT (445), SMB_USER, SMB_PASS,
 // SMB_DOMAIN (""), SMB_SHARE (\\host\share UNC), SMB_PATH (file name). Exit 0 on a byte-exact round trip.
 
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/application/smb/smb2/smb2.h"
 #include "network_drivers/application/smb/smb_client/smb_client.h"
 #include <arpa/inet.h>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
@@ -41,10 +42,26 @@ static int sock_recv(void *ctx, uint8_t *buf, size_t cap)
     int fd = *(int *)ctx;
     return (int)recv(fd, buf, cap, 0);
 }
+// The values of the environment that the run reads, one slot for each call of env_or. Each value stays for the run.
+#define ENV_SLOTS 8u
+#define ENV_VALUE_MAX 256u
+static char s_env[ENV_SLOTS][ENV_VALUE_MAX];
+static unsigned s_env_used;
+
+// The value of the environment variable @p k, or @p dflt where it is not set, is empty, or finds no free slot.
 static const char *env_or(const char *k, const char *dflt)
 {
-    const char *v = getenv(k);
-    return (v && *v) ? v : dflt;
+    if (s_env_used >= ENV_SLOTS)
+    {
+        return dflt;
+    }
+    char *const out = s_env[s_env_used];
+    if (!protocore_platform_env_get(k, out, ENV_VALUE_MAX) || out[0] == '\0')
+    {
+        return dflt;
+    }
+    s_env_used++;
+    return out;
 }
 static const char *algo_name(Smb2SignAlgo a)
 {
@@ -54,24 +71,24 @@ static const char *algo_name(Smb2SignAlgo a)
 int main()
 {
     const char *ip = env_or("SMB_HOST", "127.0.0.1");
-    int port = atoi(env_or("SMB_PORT", "445"));
+    int port = ((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (env_or("SMB_PORT", "445"))));
 
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     sockaddr_in sa;
-    memset(&sa, 0, sizeof(sa));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sa), .val = (uint8_t)(0), .bytes = (sizeof(sa)));
     sa.sin_family = AF_INET;
     sa.sin_port = htons((uint16_t)port);
     inet_pton(AF_INET, ip, &sa.sin_addr);
     if (connect(fd, (sockaddr *)&sa, sizeof(sa)) != 0)
     {
-        printf("CONNECT FAILED to %s:%d\n", ip, port);
+        ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("CONNECT FAILED to ") - 1u), "CONNECT FAILED to "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(ip)), MMGR_VI64((int64_t)(port))}; return protocore_console_put(PROTOCORE_CONSOLE_OUT, spec, values, 2u); }());
         return 2;
     }
     int one = 1;
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 
     SmbConfig cfg;
-    memset(&cfg, 0, sizeof(cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (uint8_t)(0), .bytes = (sizeof(cfg)));
     cfg.user = env_or("SMB_USER", "pcuser");
     cfg.pass = env_or("SMB_PASS", "SmbPass123!");
     cfg.domain = env_or("SMB_DOMAIN", "");
@@ -82,34 +99,34 @@ int main()
     cfg.disposition = SMB2_FILE_OVERWRITE_IF;
 
     SmbHandle h;
-    memset(&h, 0, sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, sock_send, sock_recv, &fd);
     SmbResult r = smb_client_value;
-    printf("smb_open -> %d\n", (int)r);
+    ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("smb_open -> ") - 1u), "smb_open -> "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)r))}; return protocore_console_put(PROTOCORE_CONSOLE_OUT, spec, values, 1u); }());
     if (r != SMB_OK)
     {
         close(fd);
         return 3;
     }
-    printf("  signing_active=%d algo=%s\n", h.signing_active, algo_name(h.signing_algo));
+    ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("  signing_active=") - 1u), "  signing_active="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" algo=") - 1u), " algo="}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(h.signing_active)), MMGR_VSTR((const char *)(algo_name(h.signing_algo)))}; return protocore_console_put(PROTOCORE_CONSOLE_OUT, spec, values, 2u); }());
 
     const char *payload = "ProtoCore SMB 3.1.1 CMAC interop payload - 0123456789";
-    size_t plen = strlen(payload);
+    size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (payload), .cap = MMGR_CARCER_MAX);
     size_t wrote = 0;
     SmbResult smb_client_value2 = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, (const uint8_t *)payload,
                                                       plen, &wrote, sock_send, sock_recv, &fd);
     r = smb_client_value2;
-    printf("smb_write -> %d (%zu bytes)\n", (int)r, wrote);
+    ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("smb_write -> ") - 1u), "smb_write -> "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (") - 1u), " ("}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes)\n") - 1u), " bytes)\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)r)), MMGR_VU64((uint64_t)(wrote))}; return protocore_console_put(PROTOCORE_CONSOLE_OUT, spec, values, 2u); }());
 
     // Read back on the same open handle (a second smb_open would re-NEGOTIATE, which SMB2 forbids on an
-    // existing connection). The handle was opened GENERIC_READ|GENERIC_WRITE, so a read at 0 works.
+    // existing connection). The handle was opened GENERIC_READ|GENERIC_WRITE. Thus a read at 0 works.
     uint8_t buf[256];
     size_t got = 0;
     SmbResult smb_client_value3 =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, sock_send, sock_recv, &fd);
     r = smb_client_value3;
-    embed_bool match = (got == plen) && (memcmp(buf, payload, plen) == 0);
-    printf("smb_read -> %d (%zu bytes) match=%s\n", (int)r, got, match ? "YES" : "NO");
+    embed_bool match = (got == plen) && (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (payload), .bytes = (plen))) == 0);
+    ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("smb_read -> ") - 1u), "smb_read -> "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (") - 1u), " ("}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes) match=") - 1u), " bytes) match="}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)r)), MMGR_VU64((uint64_t)(got)), MMGR_VSTR((const char *)(match ? "YES" : "NO"))}; return protocore_console_put(PROTOCORE_CONSOLE_OUT, spec, values, 3u); }());
 
     SmbClient.smb_close(protocore_smb_client_span(), &h, sock_send, sock_recv, &fd);
     close(fd);

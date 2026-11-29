@@ -6,7 +6,7 @@
  * @brief ESP32-C5 die profile - single RISC-V (+LP), 384 KB SRAM, dual-band Wi-Fi 6, PSRAM.
  *
  * First RISC-V part with 2.4 + 5 GHz dual-band Wi-Fi 6 (plus BLE 5.0 and 802.15.4). 384 KB HP SRAM
- * with a roomy usable-DRAM map, so a small bump over the floor. Full crypto HW: AES, SHA, RSA/MPI,
+ * with a roomy usable-DRAM map. Thus a small bump over the floor. Full crypto HW: AES, SHA, RSA/MPI,
  * ECC, ECDSA, HMAC, DS. Supports external PSRAM. classic_defaults.h is the sizing floor; every
  * macro is `#ifndef`-guarded.
  */
@@ -37,9 +37,8 @@
 #define PROTOCORE_HW_DS 1
 #endif
 
-// --- SHA accelerator register map ---
-// The die is identified here, so the values are stated here and crypto/ reads only these names. Clock
-// and reset share one PCR register and nothing else holds SHA, so the hold-clear mask is empty.
+// --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and crypto/ reads only
+// these names. Clock and reset share one PCR register and nothing else holds SHA. Thus the hold-clear mask is empty.
 #ifndef PROTOCORE_SHA_BASE
 #define PROTOCORE_SHA_BASE 0x60089000u
 #endif

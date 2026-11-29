@@ -12,7 +12,7 @@
  */
 
 #include "services/iot/protobuf/protobuf.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 
 #if PROTOCORE_ENABLE_PROTOBUF
 
@@ -42,7 +42,7 @@ typedef struct
 /**
  * @brief The codec's compile-time storage: the encoder rows and the decoder rows.
  *
- * All of it BSS, so an embedded message costs no heap and lands on no task stack.
+ * All of it BSS. Thus an embedded message costs no heap and lands on no task stack.
  */
 struct ProtobufStorage
 {
@@ -51,7 +51,7 @@ struct ProtobufStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define PROTOBUF_OFF_CTX 0u
 static_assert(PROTOBUF_OFF_CTX + sizeof(struct ProtobufStorage) <= PROTOCORE_PROTOBUF_BORROW,
@@ -226,12 +226,17 @@ typedef struct
 } ProtobufOwnCtx;
 static ProtobufOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(protobuf_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PROTOBUF_BORROW));
+LocusCarcerum(protobuf_span_site, MMGR_MINIMUM_SECURITY(protobuf_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_protobuf_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_PROTOBUF_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&protobuf_span_site.protobuf_span_cells, PROTOCORE_PROTOBUF_BORROW);
     }
     return s_own.span;
 }
@@ -492,7 +497,7 @@ void protocore_protobuf_double_bits(const uint8_t *work)
     ProtobufV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 ProtobufVars ProtobufV;
 

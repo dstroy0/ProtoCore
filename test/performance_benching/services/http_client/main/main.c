@@ -8,19 +8,24 @@
 //                                    connection-close, or decoded from chunked transfer-encoding.
 // These are pure string functions (no sockets, no heap) - the same code the host suite unit-tests in
 // test/test_http_client. The lwIP/mbedTLS transport (http_get/http_post, protocore_client_*, the TLS BIO)
-// is ESP32-only and deliberately OUT OF SCOPE: this rig has no network up, so no real DNS/TCP/TLS
+// is ESP32-only and deliberately OUT OF SCOPE: this rig has no network up. Thus no real DNS/TCP/TLS
 // transaction is ever issued - only the CPU-side codec is timed. (Enabling PROTOCORE_ENABLE_HTTP_CLIENT
 // still compiles + links that transport TU via the Library Dependency Finder. We simply never call
 // into it, exactly as bench_modbus/bench_coap keep the wire half stubbed/untouched.)
 //
 // The chunked-decode parse rewrites its input buffer in place, so that block refreshes a scratch
 // copy from a const template each iteration (the memcpy is part of the measured op and noted below);
-// the Content-Length parse does not mutate its input, so it reuses one buffer directly.
+// the Content-Length parse does not mutate its input. Thus it reuses one buffer directly.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/http_client -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/net/http_client/http_client.h"
 
@@ -46,7 +51,7 @@ void dbench_run(void)
     static uint8_t chkbuf[128]; // chunked response working copy (rewritten in place each parse)
     const size_t cl_len = sizeof(RESP_CL) - 1;
     const size_t chk_len = sizeof(RESP_CHUNKED) - 1;
-    memcpy(clbuf, RESP_CL, cl_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (clbuf), .src = (RESP_CL), .bytes = (cl_len));
 
     for (;;)
     {
@@ -79,10 +84,10 @@ void dbench_run(void)
         // 5) Response parse: Content-Length framed (buffer is not mutated -> reuse directly).
         DBENCH_OP("parse_response ContentLength", 100000,
                   sinks += http_client_parse_response(clbuf, cl_len, &body_off, &body_len));
-        // 6) Response parse: chunked transfer-decode. The decode rewrites the body in place, so a
+        // 6) Response parse: chunked transfer-decode. The decode rewrites the body in place. Thus a
         //    fresh copy is staged each iteration. The small memcpy is part of the measured op.
         DBENCH_OP("parse_response chunked(+copy)", 50000,
-                  (memcpy(chkbuf, RESP_CHUNKED, chk_len),
+                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (chkbuf), .src = (RESP_CHUNKED), .bytes = (chk_len)),
                    sinks += http_client_parse_response(chkbuf, chk_len, &body_off, &body_len)));
 
         (void)sinkb;

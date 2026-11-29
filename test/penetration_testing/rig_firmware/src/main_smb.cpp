@@ -21,6 +21,7 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/client.h" // protocore_client_* (device-as-SMB2-client probe transport)
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include <Arduino.h>
 #include <WiFi.h>
 
@@ -37,7 +38,7 @@ static const char *PASSWORD = WIFI_PASS;
 PC server;
 
 // Transport seam: the SMB2 engine moves raw bytes only through these two, wired to the outbound client
-// socket (ctx carries the connection id). recv loops until data or a bounded timeout, so a stalled or
+// socket (ctx carries the connection id). recv loops until data or a bounded timeout. Thus a stalled or
 // malicious server cannot wedge the probe.
 static int smb_probe_send(void *ctx, const uint8_t *data, size_t len)
 {
@@ -105,7 +106,7 @@ static void h_smb_probe(uint8_t id, HttpReq *r)
     }
 
     char unc[128];
-    snprintf(unc, sizeof(unc), "\\\\%s\\%s", host, sharen);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\\\\") - 1u), "\\\\"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\\") - 1u), "\\"}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(host)), MMGR_VSTR((const char *)(sharen))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(unc), .cap = (size_t)(sizeof(unc)), .spec = spec, .vals = values, .nvals = 2u); }());
 
     int cid = protocore_client_open(host, port, 4000);
     if (cid < 0)
@@ -157,12 +158,7 @@ static void h_smb_probe(uint8_t id, HttpReq *r)
 
     // (int) on the SmbResult members is the report/wire boundary (JSON status out), not an enum silencing.
     char b[288];
-    snprintf(
-        b, sizeof(b),
-        "{\"connected\":1,\"enc\":%d,\"cipher\":%u,\"open\":%d,\"read\":%d,\"read_rc\":%d,\"size\":%llu,\"fnv\":%u,"
-        "\"close\":%d,\"heap\":%u}",
-        (int)h.encrypt_active, (unsigned)h.enc_cipher, (int)ro, rlen, (int)rr, fsize, (unsigned)fnv, (int)rc,
-        (unsigned)ESP.getFreeHeap());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"enc\":") - 1u), "{\"connected\":1,\"enc\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"cipher\":") - 1u), ",\"cipher\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"open\":") - 1u), ",\"open\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"read\":") - 1u), ",\"read\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"read_rc\":") - 1u), ",\"read_rc\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"size\":") - 1u), ",\"size\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"fnv\":") - 1u), ",\"fnv\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"close\":") - 1u), ",\"close\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)h.encrypt_active)), MMGR_VU64((uint64_t)((unsigned)h.enc_cipher)), MMGR_VI64((int64_t)((int)ro)), MMGR_VI64((int64_t)(rlen)), MMGR_VI64((int64_t)((int)rr)), MMGR_VU64((uint64_t)(fsize)), MMGR_VU64((uint64_t)((unsigned)fnv)), MMGR_VI64((int64_t)((int)rc)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 9u); }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -175,7 +171,7 @@ static void h_root(uint8_t id, HttpReq *)
 static void h_health(uint8_t id, HttpReq *)
 {
     char b[64];
-    snprintf(b, sizeof(b), "{\"heap\":%u}", (unsigned)ESP.getFreeHeap());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"heap\":") - 1u), "{\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
     server.send(id, 200, "application/json", b);
 }
 

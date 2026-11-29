@@ -1,6 +1,7 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "server/web/edge_cache/edge_cache_sd/edge_cache_sd.h"
@@ -8,8 +9,9 @@
 #include "server/web/edge_cache/edge_mesh/edge_mesh.h"
 #include "shared/http_date/http_date.h"
 #include <stdint.h>
-#include <stdio.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -28,24 +30,24 @@ void tearDown()
 
 static void mkcanon(char *out, size_t cap, const char *path)
 {
-    snprintf(out, cap, "GET\nexample.com\n%s", path);
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (size_t)(cap), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET\nexample.com\n") - 1u), "GET\nexample.com\n"}, MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
 }
 
 static void fill_entry(EdgeEntry *e, const char *canon, const char *etag, const uint8_t *body, uint16_t body_len)
 {
-    memset(e, 0, sizeof(*e));
-    strncpy(e->key, canon, sizeof(e->key) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (e), .val = (uint8_t)(0), .bytes = (sizeof(*e)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->key), .src = (canon), .cap = (sizeof(e->key)));
     EdgeCacheV.key_digest_args.digest_work = tw;
     EdgeCacheV.key_digest_args.canon = e->key;
-    EdgeCacheV.key_digest_args.len = strlen(e->key);
+    EdgeCacheV.key_digest_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (e->key), .cap = MMGR_CARCER_MAX);
     EdgeCacheV.key_digest_args.digest = e->digest;
     EdgeCache.key_digest(edge_cache_work);
     e->status = 200;
-    strncpy(e->content_type, "text/plain", sizeof(e->content_type) - 1);
-    strncpy(e->etag, etag, sizeof(e->etag) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->content_type), .src = ("text/plain"), .cap = (sizeof(e->content_type)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->etag), .src = (etag), .cap = (sizeof(e->etag)));
     if (body && body_len)
     {
-        memcpy(e->body, body, body_len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e->body), .src = (body), .bytes = (body_len));
     }
     e->body_len = body_len;
     e->date_epoch = -1;
@@ -97,7 +99,7 @@ void test_request_roundtrip()
 void test_request_incomplete_then_complete()
 {
     uint8_t digest[32];
-    memset(digest, 0xAB, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (digest), .val = (uint8_t)(0xAB), .bytes = (32));
     char canon[PROTOCORE_EDGE_KEY_MAX];
     mkcanon(canon, sizeof(canon), "/cdn/x");
     uint8_t req[PROTOCORE_EDGE_MESH_REQ_MAX];
@@ -146,7 +148,7 @@ void test_request_incomplete_then_complete()
 void test_request_malformed()
 {
     uint8_t digest[32];
-    memset(digest, 1, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (digest), .val = (uint8_t)(1), .bytes = (32));
     char canon[PROTOCORE_EDGE_KEY_MAX];
     mkcanon(canon, sizeof(canon), "/cdn/y");
     uint8_t req[PROTOCORE_EDGE_MESH_REQ_MAX];
@@ -203,10 +205,10 @@ void test_entry_frame_roundtrip()
     mkcanon(canon, sizeof(canon), "/cdn/img.png");
     EdgeEntry in;
     fill_entry(&in, canon, "\"etag-v1\"", body, sizeof(body));
-    strncpy(in.content_encoding, "gzip", sizeof(in.content_encoding) - 1);
-    strncpy(in.last_modified, "Wed, 21 Oct 2026 07:28:00 GMT", sizeof(in.last_modified) - 1);
-    strncpy(in.vary_names, "Accept-Encoding", sizeof(in.vary_names) - 1);
-    strncpy(in.vary_vals, "Accept-Encoding\x1egzip\x1f", sizeof(in.vary_vals) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("gzip"), .cap = (sizeof(in.content_encoding)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 21 Oct 2026 07:28:00 GMT"), .cap = (sizeof(in.last_modified)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"), .cap = (sizeof(in.vary_names)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals), .src = ("Accept-Encoding\x1egzip\x1f"), .cap = (sizeof(in.vary_vals)));
     in.date_epoch = 1000000;
     in.expires_epoch = 1000060;
     in.age_hdr = 3;
@@ -223,7 +225,7 @@ void test_entry_frame_roundtrip()
     TEST_ASSERT_TRUE(n > 0);
 
     EdgeEntry out;
-    memset(&out, 0, sizeof(out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
     uint32_t now2 = 50000;
     EdgeMeshV.deserialize_entry_args.entry_buf = tw;
     EdgeMeshV.deserialize_entry_args.buf = frame;
@@ -280,7 +282,7 @@ void test_age_propagation()
     EdgeMesh.serialize_entry(edge_mesh_work);
     size_t n = EdgeMeshV.n;
     EdgeEntry recv;
-    memset(&recv, 0, sizeof(recv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&recv), .val = (uint8_t)(0), .bytes = (sizeof(recv)));
     uint32_t recv_now = 999000;
     EdgeMeshV.deserialize_entry_args.entry_buf = tw;
     EdgeMeshV.deserialize_entry_args.buf = frame;
@@ -448,7 +450,7 @@ static size_t p_read(void *c, int cid, uint8_t *buf, size_t cap)
     {
         n = m->throttle;
     }
-    memcpy(buf, m->data + m->cursor, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (m->data + m->cursor), .bytes = (n));
     m->cursor += n;
     return n;
 }
@@ -526,7 +528,7 @@ void test_requester_hit()
     TEST_ASSERT_EQUAL_UINT(fn, mf.entry_len);
 
     EdgeEntry got;
-    memset(&got, 0, sizeof(got));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
     EdgeMeshV.deserialize_entry_args.entry_buf = tw;
     EdgeMeshV.deserialize_entry_args.buf = mf.buf + mf.entry_off;
     EdgeMeshV.deserialize_entry_args.len = mf.entry_len;
@@ -734,7 +736,7 @@ void test_parse_short_and_bad_prefixes()
 void test_build_request_guards()
 {
     uint8_t digest[32];
-    memset(digest, 5, sizeof(digest));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (digest), .val = (uint8_t)(5), .bytes = (sizeof(digest)));
     char canon[PROTOCORE_EDGE_KEY_MAX];
     mkcanon(canon, sizeof(canon), "/g");
     uint8_t out[PROTOCORE_EDGE_MESH_REQ_MAX];
@@ -774,13 +776,13 @@ void test_build_request_guards()
     EdgeMeshV.build_request_args.cap = sizeof(out);
     EdgeMesh.build_request(edge_mesh_work);
     size_t n = EdgeMeshV.n;
-    TEST_ASSERT_EQUAL_UINT(2 + 1 + 1 + 32 + 2 + strlen(canon) + 2, n);
+    TEST_ASSERT_EQUAL_UINT(2 + 1 + 1 + 32 + 2 + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (canon), .cap = MMGR_CARCER_MAX) + 2, n);
 }
 
 void test_parse_request_incomplete_at_every_field()
 {
     uint8_t digest[32];
-    memset(digest, 0x5A, sizeof(digest));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (digest), .val = (uint8_t)(0x5A), .bytes = (sizeof(digest)));
     char canon[PROTOCORE_EDGE_KEY_MAX];
     mkcanon(canon, sizeof(canon), "/cdn/fields");
     uint8_t req[PROTOCORE_EDGE_MESH_REQ_MAX];
@@ -824,11 +826,11 @@ void test_parse_request_incomplete_at_every_field()
 void test_parse_request_hdrs_too_long_for_destination()
 {
     uint8_t digest[32];
-    memset(digest, 1, sizeof(digest));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (digest), .val = (uint8_t)(1), .bytes = (sizeof(digest)));
     char canon[PROTOCORE_EDGE_KEY_MAX];
     mkcanon(canon, sizeof(canon), "/h");
     char hdrs[64];
-    memset(hdrs, 'h', sizeof(hdrs) - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (hdrs), .val = (uint8_t)('h'), .bytes = (sizeof(hdrs) - 1));
     hdrs[sizeof(hdrs) - 1] = '\0';
     uint8_t req[PROTOCORE_EDGE_MESH_REQ_MAX];
     EdgeMeshV.build_request_args.digest = digest;
@@ -857,7 +859,7 @@ void test_parse_request_hdrs_too_long_for_destination()
 void test_parse_request_null_outputs()
 {
     uint8_t digest[32];
-    memset(digest, 9, sizeof(digest));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (digest), .val = (uint8_t)(9), .bytes = (sizeof(digest)));
     char canon[PROTOCORE_EDGE_KEY_MAX];
     mkcanon(canon, sizeof(canon), "/n");
     uint8_t req[PROTOCORE_EDGE_MESH_REQ_MAX];
@@ -921,7 +923,7 @@ void test_serialize_entry_guards_and_clamps()
     EdgeMesh.serialize_entry(edge_mesh_work);
     size_t n = EdgeMeshV.n;
     TEST_ASSERT_TRUE(n > 0);
-    memset(&got, 0, sizeof(got));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
     EdgeMeshV.deserialize_entry_args.entry_buf = tw;
     EdgeMeshV.deserialize_entry_args.buf = out;
     EdgeMeshV.deserialize_entry_args.len = n;
@@ -940,7 +942,7 @@ void test_serialize_entry_guards_and_clamps()
     EdgeMesh.serialize_entry(edge_mesh_work);
     n = EdgeMeshV.n;
     TEST_ASSERT_TRUE(n > 0);
-    memset(&got, 0, sizeof(got));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
     EdgeMeshV.deserialize_entry_args.entry_buf = tw;
     EdgeMeshV.deserialize_entry_args.buf = out;
     EdgeMeshV.deserialize_entry_args.len = n;
@@ -968,7 +970,7 @@ void test_deserialize_entry_guards()
     TEST_ASSERT_TRUE(n > 0);
 
     EdgeEntry got;
-    memset(&got, 0, sizeof(got));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
     EdgeMeshV.deserialize_entry_args.entry_buf = tw;
     EdgeMeshV.deserialize_entry_args.buf = NULL;
     EdgeMeshV.deserialize_entry_args.len = n;
@@ -1218,7 +1220,7 @@ static uint8_t g_flood[PROTOCORE_EDGE_MESH_RESP_MAX];
 void test_requester_buffer_full_without_a_frame()
 {
 
-    memset(g_flood, 0xAA, sizeof(g_flood));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_flood), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_flood)));
     g_flood[0] = PROTOCORE_EDGE_MESH_MAGIC0;
     g_flood[1] = PROTOCORE_EDGE_MESH_MAGIC1;
     g_flood[2] = PROTOCORE_EDGE_MESH_VERSION;
@@ -1265,8 +1267,8 @@ void test_requester_pump_skips_the_read_when_the_buffer_is_already_full()
     EdgeMesh.fetch_begin(edge_mesh_work);
     TEST_ASSERT_EQUAL(EDGE_MESH_STATUS_PENDING, mf.st);
 
-    memset(g_rbuf, 0, sizeof(g_rbuf));
-    memcpy(g_rbuf, hdr, sizeof(hdr));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_rbuf), .val = (uint8_t)(0), .bytes = (sizeof(g_rbuf)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_rbuf), .src = (hdr), .bytes = (sizeof(hdr)));
     mf.got = mf.cap;
     m.reads = 0;
     EdgeMeshV.fetch_pump_args.m = &mf;

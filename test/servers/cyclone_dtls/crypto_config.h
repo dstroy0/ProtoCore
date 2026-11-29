@@ -9,7 +9,7 @@
 #endif
 
 // Elliptic-curve + EdDSA primitives (X25519 key exchange, Ed25519 verify).
-// ec.h defaults X25519_SUPPORT / ED25519_SUPPORT to DISABLED, so enable here.
+// ec.h defaults X25519_SUPPORT / ED25519_SUPPORT to DISABLED. Thus enable here.
 #define EC_SUPPORT ENABLED
 #define ECDH_SUPPORT ENABLED
 #define ECDSA_SUPPORT ENABLED

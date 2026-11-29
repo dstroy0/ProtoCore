@@ -15,22 +15,21 @@ EMBED_BEGIN_DECLS
  * The tiny-uplink half of a Sigfox-to-web bridge. A Wisol (SFM10R) / Murata Sigfox modem
  * is driven by AT commands over a UART: protocore_sigfox_build_uplink() formats an `AT$SF=<hex>`
  * command for a payload (the Sigfox network caps a message at 12 bytes and ~140 messages
- * per day, so uplinks are rare and small), and protocore_sigfox_parse_response() classifies the
+ * per day. Thus uplinks are rare and small), and protocore_sigfox_parse_response() classifies the
  * modem's reply as OK, ERROR, or still pending (nothing conclusive yet). Pure text codec -
  * you carry the bytes over your UART - so it is fully host-testable. This is uplink-only
  * (the common Sigfox use); a device sends readings up, it is not addressed downlink.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_SIGFOX_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Classification of a Sigfox modem response line. */
 EMBED_ENUM_BYTE(protocore_sigfox_result,
@@ -39,7 +38,7 @@ EMBED_ENUM_BYTE(protocore_sigfox_result,
                 SIGFOX_ERROR = 2,   ///< the modem reported an error
 );
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     uint16_t (*build_uplink)(const uint8_t *, const uint8_t *, uint8_t, char *, uint16_t);
@@ -49,19 +48,19 @@ PROTOCORE_NS_LAYOUT(SigfoxNs, build_uplink, parse_response);
 
 /**
  * @brief Format an `AT$SF=<hex>\r\n` uplink command for payload into out (a .
- * @param work PROTOCORE_SIGFOX_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SIGFOX_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param payload Payload
  * @param len Len
  * @param out Out
  * @param cap Cap
- * @return the command length (excluding the NUL), or 0 if @p len exceeds
+ * @return the command length (without the NUL), or 0 if @p len exceeds
  *         PROTOCORE_SIGFOX_MAX_PAYLOAD or the command would not fit @p cap.
  */
 uint16_t protocore_sigfox_build_uplink(const uint8_t *work, const uint8_t *payload, uint8_t len, char *out,
                                        uint16_t cap);
 /**
  * @brief Classify a modem reply (scans buf for "OK" / "ERROR").
- * @param work PROTOCORE_SIGFOX_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SIGFOX_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
  * @return SIGFOX_OK, SIGFOX_ERROR, or SIGFOX_PENDING if

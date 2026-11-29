@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// TcpConn, conn_pool and RX_BUF_SIZE, named here rather than left to the includer: a suite that
+// TcpConn, conn_pool and RX_BUF_SIZE, named here and not left to the includer: a suite that
 // pulled them in through some other header broke the moment they moved to common.h.
 #include "network_drivers/transport/tcp/common/common.h"
 #include "rx_feed.h"
@@ -23,7 +23,7 @@ static inline void rx_reset(TcpConn *c)
 }
 
 // Lay connection @p c's ring when no pool init reached it. A laid ring holds its buffer's
-// address, so a ring of all zero bytes is one nothing has laid.
+// address. Thus a ring of all zero bytes is one nothing has laid.
 static inline void rx_ensure(TcpConn *c)
 {
     for (size_t i = 0; i < sizeof(c->rx.opaque); i++)
@@ -57,7 +57,7 @@ static inline size_t rx_vacant(TcpConn *c)
     return EMBED_CALL(anularis.vacant, AnularisCfg, .ring = &c->rx);
 }
 
-// Advance connection @p c's empty ring by @p n bytes, so the next bytes land @p n past where they would have.
+// Advance connection @p c's empty ring by @p n bytes. Thus the next bytes land @p n past where they would have.
 static inline void rx_advance(TcpConn *c, size_t n)
 {
     for (size_t i = 0; i < n; i++)

@@ -8,15 +8,19 @@
 // header with DLT_IEEE802_15_4_TAP=283), and protocore_radiosniff_tap_record() (one capture record: pcap
 // record header + 20-byte 802.15.4 TAP pseudo-header carrying the RSSI/channel TLVs + the raw MAC
 // frame copied through). All three are pure byte-framing (no heap, no stdlib) - the radio drivers
-// (CC1101 / LoRa / the Thread 802.15.4 RCP) own the actual receive off the air, so no SPI/radio I/O
+// (CC1101 / LoRa / the Thread 802.15.4 RCP) own the actual receive off the air. Thus no SPI/radio I/O
 // happens here and none is stubbed; only the deterministic CPU-side framing is measured. Sample
 // frames and RSSI/channel values are lifted straight from test/test_radio_sniff (known-good,
 // spec-conformant), plus one larger realistic MAC frame to show record throughput (MB/s).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/radio_sniff -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/radio/radio_sniff/radio_sniff.h"
 #include "shared/pcap/pcap.h"

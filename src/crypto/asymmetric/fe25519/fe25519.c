@@ -5,7 +5,7 @@
  * @file fe25519.c
  * @brief The Fe25519 namespace over the GF(2^255-19) field layer (see fe25519.h).
  *
- * One arm: the field ops exist where the die carries a single-shot MODMULT, so the entries do too and
+ * One arm: the field ops exist where the die carries a single-shot MODMULT. Thus the entries do too and
  * this translation unit is empty everywhere else. Each entry reads its operands off its args member and
  * runs the one op. The ops stay static inline in the header for the X25519 ladder and the Ed25519 point
  * arithmetic, which call them in their loops.
@@ -26,7 +26,7 @@ EMBED_BEGIN_DECLS
 
 // --- the entries -----------------------------------------------------------
 
-// The lock and the power are the HAL's, so these two touch neither operands nor the borrow.
+// The lock and the power are the HAL's. Thus these two touch neither operands nor the borrow.
 void protocore_fe25519_hw_enable(const uint8_t *work)
 {
     (void)work;

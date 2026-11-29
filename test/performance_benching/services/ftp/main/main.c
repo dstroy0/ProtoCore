@@ -4,15 +4,19 @@
 // On-device CCOUNT microbenchmark for the FTP client wire codec (services/file_transfer/ftp): the
 // control-command builders (generic verb + PORT + EPRT), the single/multi-line 3-digit reply
 // parser, and the PASV / EPSV data-address decoders. Pure (no heap, no stdlib, no sockets) - the
-// two sockets (control + data) are entirely the application's, so every call here exercises the
+// two sockets (control + data) are entirely the application's. Thus every call here exercises the
 // real production code path with no stubbing needed (contrast with performance_benching/device/ads1115, a
 // peripheral driver where the bus transaction itself is stubbed). Reply/PASV/EPSV strings below
 // are copied verbatim from test/test_ftp/test_ftp.cpp (authentic test.rebex.net server captures).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ftp -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/file_transfer/ftp/ftp/ftp.h"
 

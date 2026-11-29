@@ -14,7 +14,7 @@
 
 // ---------------------------------------------------------------------------
 // Encoder primitives. Each runs over the caller's cursor and touches no module
-// state, so each takes that cursor rather than the handle.
+// state. Thus each takes that cursor and not the handle.
 // ---------------------------------------------------------------------------
 
 EMBED_BEGIN_DECLS
@@ -154,7 +154,7 @@ void protocore_snmp_ber_put_uint(const uint8_t *work)
     {
         tmp[k++] = (uint8_t)(val & 0xFF);
         val >>= 8;
-        // val is 32 bits wide, so it reaches 0 by the fourth shift; k caps the tmp[] write.
+        // val is 32 bits wide. Thus it reaches 0 by the fourth shift; k caps the tmp[] write.
     } while (val && k < 4);
     if (tmp[k - 1] & 0x80)
     {
@@ -171,7 +171,7 @@ void protocore_snmp_ber_put_uint(const uint8_t *work)
 }
 
 // One primitive TLV from tlv.tag and tlv.bytes. An OCTET STRING, an IpAddress, an Opaque and a
-// bare exception marker are all this same encoding, so both calls bind here.
+// bare exception marker are all this same encoding. Thus both calls bind here.
 void protocore_snmp_ber_put_octet_string(const uint8_t *work)
 {
     (void)work;
@@ -221,7 +221,7 @@ void protocore_snmp_ber_put_raw(const uint8_t *work)
 }
 
 // Open a constructed type: identifier octet, then a definite-long length of two octets reserved at
-// tlv.token. RFC 3417 sec 8 item 1 permits more length octets than the minimum, so the reservation
+// tlv.token. RFC 3417 sec 8 item 1 permits more length octets than the minimum. Thus the reservation
 // is a valid encoding whatever the content turns out to measure.
 void protocore_snmp_ber_seq_begin(const uint8_t *work)
 {
@@ -274,7 +274,7 @@ void protocore_snmp_ber_dec_init(const uint8_t *work)
 }
 
 // Identifier octet then definite length, leaving the cursor at the value. Runs over the caller's
-// cursor and touches no module state, so the three reads below share it directly.
+// cursor and touches no module state. Thus the three reads below share it directly.
 static embed_bool dec_header(BerDec *d, uint8_t *tag, size_t *length)
 {
     if (!d->ok || d->pos >= d->len)
@@ -309,7 +309,7 @@ static embed_bool dec_header(BerDec *d, uint8_t *tag, size_t *length)
             length_val = (length_val << 8) | d->buf[d->pos++];
         }
     }
-    // Compare against the octets left rather than d->pos + length_val: a four-octet long-form
+    // Compare against the octets left and not d->pos + length_val: a four-octet long-form
     // length reaches 0xFFFFFFFF, and that sum wraps on a 32-bit target and slips under d->len.
     // d->pos <= d->len holds here, bounded by the count-byte check above.
     if (length_val > d->len - d->pos)
@@ -426,7 +426,7 @@ void protocore_snmp_ber_skip(const uint8_t *work)
     SnmpBerV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SnmpBerVars SnmpBerV;
 

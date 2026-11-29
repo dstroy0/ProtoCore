@@ -12,11 +12,11 @@
  * request is surfaced through a single callback; the application answers with protocore_quic_server_respond().
  *
  * Threading (ESP32): protocore_udp delivers datagrams on the lwIP thread, but requests must be dispatched
- * on the server's worker/main loop, so the UDP handler only copies each datagram into a lock-free
+ * on the server's worker/main loop. Thus the UDP handler only copies each datagram into a lock-free
  * ingest ring; protocore_quic_server_poll() (called from the loop) drains the ring, runs the engines, and
  * sends replies. The engines therefore only ever run in one context.
  *
- * The pool (QuicConn + H3Conn per slot + the ingest ring) is large, so like HTTP/2 it is a
+ * The pool (QuicConn + H3Conn per slot + the ingest ring) is large. Thus like HTTP/2 it is a
  * PSRAM-class feature. No heap; fixed storage. This module has no PC dependency - the
  * request/response seam is a plain callback - so the route-dispatch bridge lives in the server.
  *
@@ -98,7 +98,7 @@ typedef struct
  * @var QuicServerNs::begin_args
  *                                  what binding the server takes
  * @var QuicServerNs::now_ms
- *                                  the caller's monotonic clock, so this module stays platform-agnostic
+ *                                  the caller's monotonic clock. Thus this module stays platform-agnostic
  * @var QuicServerNs::stream
  *                                  the connection and stream a response names
  * @var QuicServerNs::resp
@@ -122,7 +122,7 @@ typedef struct
  */
 typedef struct
 {
-    uint32_t now_ms; ///< the caller's monotonic clock, so this module stays platform-agnostic
+    uint32_t now_ms; ///< the caller's monotonic clock. Thus this module stays platform-agnostic
 
     QuicBeginArgs begin_args; ///< what binding the server takes
     QuicStreamRef stream;     ///< the connection and stream a response names
@@ -145,9 +145,9 @@ extern QuicServerNs QuicServer;
 /**
  * @brief The PROTOCORE_QUIC_SERVER_BORROW bytes this server runs out of.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the server lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the server lasts the life of the
+ * program.
  *
  * @return the span.
  */

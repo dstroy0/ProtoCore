@@ -37,7 +37,7 @@ EMBED_ENUM_BYTE(H3StreamRole, H3_ROLE_FREE = 0,
                 H3_ROLE_OTHER_UNI, ///< an unknown unidirectional stream (drained/ignored)
 );
 
-// Per-stream state. The bytes it reassembles into are the span at a fixed offset, so only what is
+// Per-stream state. The bytes it reassembles into are the span at a fixed offset. Thus only what is
 // not derivable lives here.
 typedef struct
 {
@@ -54,7 +54,7 @@ typedef struct
     size_t body_off;         ///< where the accumulated body begins within buf (after the last HEADERS)
 } H3Stream;
 
-// The one definition, private to this TU. It sits at H3_OFF_CTX in the caller's span, so its size
+// The one definition, private to this TU. It sits at H3_OFF_CTX in the caller's span. Thus its size
 // never leaves this file and no consumer can name it.
 typedef struct
 {
@@ -73,15 +73,15 @@ typedef struct
 // the assert below is this file checking it got that much.
 // H3ConnNs::respond builds its response HEADERS frame from a fixed 256-byte QPACK block into a
 // PROTOCORE_H3_STREAM_BUF output buffer, which is why that builder's failure guard carries a coverage
-// exclusion. PROTOCORE_H3_STREAM_BUF is an overridable macro (h3_conn.h), so pin the relationship here
-// rather than let a shrunken buffer silently make the excluded path reachable: 256 bytes of QPACK
+// exclusion. PROTOCORE_H3_STREAM_BUF is an overridable macro (h3_conn.h). Thus pin the relationship here
+// and not let a shrunken buffer silently make the excluded path reachable: 256 bytes of QPACK
 // plus the frame's type + length varints (at most 8 each).
 static_assert(PROTOCORE_H3_STREAM_BUF >= 256 + 16,
               "PROTOCORE_H3_STREAM_BUF must hold a whole response HEADERS frame: the 256-byte QPACK field section "
               "H3ConnNs::respond builds plus the H3 frame type and length varints");
 
 // The caller's span, split: the context, then the streams grouped by field so each region's stride
-// is a power of two and stream i reaches its bytes with a shift rather than a multiply.
+// is a power of two and stream i reaches its bytes with a shift and not a multiply.
 #define H3_OFF_CTX 0u
 #define H3_OFF_BUF ((size_t)PROTOCORE_H3_CONN_CTX)
 #define H3_OFF_PATH (H3_OFF_BUF + (size_t)PROTOCORE_H3_MAX_STREAMS * PROTOCORE_H3_STREAM_BUF)
@@ -98,10 +98,10 @@ static_assert(H3_OFF_OUT + (size_t)PROTOCORE_H3_STREAM_BUF <= PROTOCORE_H3_CONN_
               "PROTOCORE_H3_CONN_BORROW is short of the context, one reassembly + pseudo-header region per "
               "stream, and the body and QPACK regions a dispatch reads - raise it in protocore_config.h");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(H3_OFF_CTX % _Alignof(H3ConnCtx) == 0,
               "H3_OFF_CTX is not a multiple of alignof(H3ConnCtx) - H3_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -111,7 +111,7 @@ static_assert(H3_OFF_CTX % _Alignof(H3ConnCtx) == 0,
     _Generic((w),                                                                                                      \
         const uint8_t *: (const H3ConnCtx *)(const void *)((w) + H3_OFF_CTX),                                          \
         default: (H3ConnCtx *)(void *)((w) + H3_OFF_CTX))
-// H3_OFF_CTX is 0, so a callback is handed back the span it was bound with.
+// H3_OFF_CTX is 0. Thus a callback is handed back the span it was bound with.
 #define H3_SPAN(c) _Generic((c), const uint8_t *: (const uint8_t *)(const void *)(c), default: (uint8_t *)(void *)(c))
 
 // The connection's bytes, split by offset over its streams. Idempotent: a connection initialised
@@ -219,7 +219,7 @@ static void h3_fail(H3ConnCtx *h3, uint64_t error_code)
 static void dispatch_request(H3ConnCtx *h3, H3Stream *st)
 {
     // The bytes this dispatch works out of: the coalesced body and what QPACK decodes through. They
-    // live for the call, so they come from the transient end and go back at every exit.
+    // live for the call. Thus they come from the transient end and go back at every exit.
     uint8_t *body = h3->b + H3_OFF_BODY;
     char *scratch = (char *)(h3->b + H3_OFF_QPACK);
     size_t body_len = 0;
@@ -261,9 +261,9 @@ static void dispatch_request(H3ConnCtx *h3, H3Stream *st)
         else if (fr.type == H3_DATA)
         {
             // Copy only while there is room left in body. room is 0 once body is full (no underflow),
-            // and take is clamped to it, so body_len + take <= PROTOCORE_H3_STREAM_BUF. Both arms of both
+            // and take is clamped to it. Thus body_len + take <= PROTOCORE_H3_STREAM_BUF. Both arms of both
             // guards are defensive: body and st->buf are the same PROTOCORE_H3_STREAM_BUF size, and every
-            // DATA payload counted into body_len sits behind a frame header inside st->buf, so the
+            // DATA payload counted into body_len sits behind a frame header inside st->buf. Thus the
             // running total is always strictly below it and take never exceeds room.
             size_t room = (body_len < PROTOCORE_H3_STREAM_BUF) ? PROTOCORE_H3_STREAM_BUF - body_len : 0;
             size_t take = (size_t)fr.length;
@@ -474,7 +474,7 @@ static void h3_conn_open(const uint8_t *work, H3ConnCtx *h3, uint8_t *qc, H3Requ
     {
         return; // no bytes to run out of; the connection answers nothing
     }
-    // The span carries the previous connection's requests; the context leads it, so only the stream
+    // The span carries the previous connection's requests; the context leads it. Thus only the stream
     // regions past it are cleared.
     EMBED_CALL(memor.set, MemoriaCfg, .dst = h3->b + H3_OFF_BUF, .val = 0,
                .bytes = PROTOCORE_H3_CONN_BORROW - H3_OFF_BUF);
@@ -520,7 +520,7 @@ static embed_bool h3_conn_reply(uint8_t *work, H3ConnCtx *h3, uint64_t stream_id
     if (content_type)
     {
         // Cap above the largest content-type that can fit this block even at QPACK-Huffman's best
-        // 5-bit/char (~PROTOCORE_H3_QPACK_BLOCK * 8/5), so an over-long value trips the encode's reject
+        // 5-bit/char (~PROTOCORE_H3_QPACK_BLOCK * 8/5). Thus an over-long value trips the encode's reject
         // below instead of being truncated into a fittable length (see the matching protocore_h2_conn note).
         qpack_n = Qpack.encode_header(
             work, block + bp, PROTOCORE_H3_QPACK_BLOCK - bp, "content-type", 12, content_type,

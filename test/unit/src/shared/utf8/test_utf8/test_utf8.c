@@ -7,13 +7,12 @@
 // must refuse: an overlong encoding, a surrogate code point, and anything above U+10FFFF. Those
 // three are the security-relevant ones - an overlong "/" (C0 AF) or a surrogate half that a lax
 // decoder accepts is how a path check gets walked past - so each is asserted from the octets the
-// RFC prints rather than from whatever this decoder happens to do.
+// RFC prints and not from whatever this decoder happens to do.
 //
 // The caller that matters is the WebSocket close path: RFC 6455 sec 8.1 requires a TEXT frame's
 // payload to be well-formed UTF-8 and the connection failed if it is not.
 
 #include "shared/utf8/utf8.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -35,10 +34,13 @@ static embed_bool ok_of(const void *p, size_t n)
 }
 
 // RFC 3629 sec 3, the four well-formed lengths, at their lowest legal code point each:
+//
+// ```
 //   U+0000    00
 //   U+0080    C2 80
 //   U+0800    E0 A0 80
 //   U+10000   F0 90 80 80
+// ```
 void test_shortest_form_boundaries_are_accepted(void)
 {
     TEST_ASSERT_TRUE(ok_of("\x00", 1));

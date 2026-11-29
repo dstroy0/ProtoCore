@@ -2,16 +2,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """JWT (RFC 7519, HS256) interop: validate the device's bearer-auth verifier with a real PyJWT client.
 
-Role: the *device is the server*. The device verifies incoming HS256 bearer tokens for auth
-(jwt_verify_hs256 / _at). This peer uses the third-party `PyJWT` library to mint tokens signed with the
-shared secret and asserts the verifier's semantics via the rig's GET /jwt/verify?token= route:
+Role: the *device is the server*. For auth, the device verifies each HS256 bearer token that it gets (jwt_verify_hs256 /
+_at). This peer uses the third-party `PyJWT` library to make tokens with the shared secret. Through the GET
+/jwt/verify?token= route of the rig, it asserts the semantics of the verifier:
 
   1. a valid HS256 token (correct secret, far-future exp) -> the device accepts it (sig=1, valid=1)
   2. a token signed with the WRONG secret -> the device rejects the signature (sig=0) - it really checks
-  3. a correctly-signed but EXPIRED token -> signature ok but time-invalid (sig=1, valid=0)
+  3. a token with a correct signature and an exp in the past -> signature ok but time-invalid (sig=1, valid=0)
 
-That closes the loop: the device's HMAC-SHA256 verify + exp/nbf enforcement interoperate with a genuine JWT
-library, and it fails closed on a bad signature or an expired token.
+That closes the loop. The HMAC-SHA256 verify and the exp/nbf rules of the device work with a real JWT library. The
+device fails closed on a bad signature or an expired token.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def run(args) -> bool:
         c.close()
         return rep
 
-    # 1. a valid HS256 token (correct secret, far-future exp, past nbf) is accepted.
+    # 1. the device accepts a valid HS256 token (correct secret, far-future exp, past nbf).
     good = pyjwt.encode(
         {"sub": "rig", "role": "admin", "iat": 1600000000, "nbf": 1600000000, "exp": 2000000000},
         _SECRET,
@@ -59,7 +59,7 @@ def run(args) -> bool:
     pr.check("valid HS256 token: signature ok", rep.get("sig") == 1, json.dumps(rep))
     pr.check("valid HS256 token: accepted (sig+time)", rep.get("valid") == 1, f"valid={rep.get('valid')}")
 
-    # 2. a token signed with the WRONG secret must be rejected (the device really verifies the HMAC).
+    # 2. the device must refuse a token with the WRONG secret (the device verifies the HMAC).
     forged = pyjwt.encode(
         {"sub": "attacker", "role": "admin", "exp": 2000000000}, "the-wrong-secret", algorithm="HS256"
     )
@@ -67,7 +67,7 @@ def run(args) -> bool:
     pr.check("wrong-secret token: signature rejected", rep.get("sig") == 0, f"sig={rep.get('sig')}")
     pr.check("wrong-secret token: not accepted", rep.get("valid") == 0, f"valid={rep.get('valid')}")
 
-    # 3. a correctly-signed but EXPIRED token: signature ok, but time-invalid (exp in the past).
+    # 3. a token with a correct signature and an exp in the past: signature ok, but time-invalid (exp in the past).
     expired = pyjwt.encode({"sub": "rig", "exp": 1000000000}, _SECRET, algorithm="HS256")  # year 2001
     rep = verify(expired)
     pr.check("expired token: signature ok", rep.get("sig") == 1, f"sig={rep.get('sig')}")

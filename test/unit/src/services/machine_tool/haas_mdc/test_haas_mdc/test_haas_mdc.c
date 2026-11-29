@@ -4,8 +4,9 @@
 // Host tests for the Haas Machine Data Collection Q-command codec
 // (services/machine_tool/haas_mdc/haas_mdc.h).
 //
-// Three published Haas Automation documents, all fetched this session:
+// Three published Haas Automation documents:
 //
+// ```
 //  [NGC]  "Machine Data Collection - NGC", section "MDC - Ethernet Q Commands", haascnc.com. It
 //         publishes the Query Format sentence, the Response Format sentence, and the "Data
 //         Collection Queries and Commands Table" with an Example Response for every command.
@@ -14,29 +15,33 @@
 //         ETB = 0x17 (ctrl-W)", the busy reply "STATUS, BUSY." and the unrecognized reply "UNKNOWN."
 //  [DPR]  "Communication With External Device - DPRNT", haascnc.com: "A carriage return is sent out
 //         after every DPRNT block" and "When an asterisk is output, it is converted to a space."
+// ```
 //
-// Load-bearing: test_published_example_responses_split_on_the_commas. Every string in it is an
-// Example Response cell copied out of [NGC]'s command table, so a splitter that lost a field or kept
-// the separator space would be caught by the document rather than by this codec's own output.
+// The main case is test_published_example_responses_split_on_the_commas. Every string in it is an
+// Example Response cell, copied from the command table of [NGC]. Thus the document, and not the
+// own output of this codec, catches a splitter that lost a field or kept the separator space.
 //
-// Failing by design, all three citing [NGC]:
-//  - test_numbered_query_is_terminated_with_a_new_line and
-//    test_macro_query_is_terminated_with_a_new_line. [NGC] Query Format: "The correct query format
-//    is ?Q###, where ### is the query number, terminated with a new line." A new line is LF (0x0A);
-//    the same section spells a CR when it means one, writing the response terminator as "/r/n".
-//    haas_mdc.c:88 and :101 emit a bare CR (0x0D), which terminates no line under that sentence.
-//  - test_ngc_ethernet_response_is_parsed. [NGC] Response Format: "Responses from the control begin
-//    with > and end with /r/n" - no STX, no ETB. haas_mdc.h advertises "a raw TCP socket (Setting
-//    143, default port 5051)", which is exactly the transport that sentence describes, but the
-//    parser demands the [S143] RS-232 frame and rejects the NGC form outright.
+// Three cases FAIL by design, and all three cite [NGC]:
 //
-// Properties, not published values: the DPRNT DC2 (0x12) / DC4 (0x14) stripping ([DPR] says POPEN and
-// PCLOS "are not required on the Haas machine" and never names a control code), the eight-field cap,
-// the buffer refusals, and the three-field "MACRO, <var>, <value>" decode - [NGC]'s Example Response
-// for ?Q600 is the two-field "MACRO, 0.0", so no document supplies a row carrying a variable number.
+// - test_numbered_query_is_terminated_with_a_new_line and
+//   test_macro_query_is_terminated_with_a_new_line. The [NGC] Query Format is ?Q###, where ### is
+//   the query number, with a new line at the end. A new line is LF (0x0A). The same section names
+//   a CR when it wants one: it writes the response terminator as "/r/n". But haas_mdc.c:88 and
+//   :101 send a bare CR (0x0D), which ends no line by that sentence.
+// - test_ngc_ethernet_response_is_parsed. By the [NGC] Response Format, responses from the control
+//   start with > and end with /r/n, with no STX and no ETB. The header haas_mdc.h advertises "a raw TCP socket
+//   (Setting 143, default port 5051)", exactly the transport of that sentence. But the parser
+//   demands the [S143] RS-232 frame, and rejects the NGC form.
+//
+// Properties, and not published values. The first is the removal of DPRNT DC2 (0x12) / DC4 (0x14).
+// The document [DPR] says only that the Haas machine does not need POPEN and PCLOS, and names no
+// control code. The others are the eight-field cap, the buffer refusals, and the three-field
+// "MACRO, <var>, <value>" decode. The [NGC] Example Response for ?Q600 is the two-field
+// "MACRO, 0.0". Thus no document supplies a row with a variable number.
 
 #include "services/machine_tool/haas_mdc/haas_mdc.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -52,17 +57,17 @@ static void assert_field(const HaasMdcResp *r, size_t idx, const char *want)
     const char *p = NULL;
     size_t l = 0;
     TEST_ASSERT_TRUE_MESSAGE(protocore_haas_mdc_field(r, idx, &p, &l), want);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(strlen(want), l, want);
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), l, want);
     TEST_ASSERT_EQUAL_MEMORY_MESSAGE(want, p, l, want);
 }
 
 static void assert_slice(const char *p, size_t l, const char *want)
 {
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(strlen(want), l, want);
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), l, want);
     TEST_ASSERT_EQUAL_MEMORY_MESSAGE(want, p, l, want);
 }
 
-// Frame a payload the way [S143] prints it and split it, so a case reads as one response.
+// Frame a payload the way [S143] prints it and split it. Thus a case reads as one response.
 static char g_frame[128];
 static HaasMdcResp g_resp;
 
@@ -83,7 +88,10 @@ static const HaasMdcResp *framed(const char *payload)
 }
 
 // [NGC] "Data Collection Queries and Commands Table", the Command column:
+//
+// ```
 //   ?Q100 ?Q101 ?Q102 ?Q104 ?Q200 ?Q201 ?Q300 ?Q301 ?Q303 ?Q304 ?Q402 ?Q403 ?Q500 ?Q600
+// ```
 void test_query_numbers_match_the_published_table(void)
 {
     TEST_ASSERT_EQUAL_UINT16(100u, (uint16_t)HAAS_Q_SERIAL);
@@ -101,8 +109,8 @@ void test_query_numbers_match_the_published_table(void)
     TEST_ASSERT_EQUAL_UINT16(500u, (uint16_t)HAAS_Q_PROGRAM_STATUS);
 }
 
-// [NGC] Query Format: "The correct query format is ?Q###, where ### is the query number", and the
-// table spells the lines out: ?Q100, ?Q500, ?Q104. Five octets, then a terminator.
+// [NGC] Query Format: the correct query format is ?Q###, where ### is the query number. The table writes the lines in
+// full: ?Q100, ?Q500, ?Q104. Five octets, then a terminator.
 void test_query_line_spells_the_published_command(void)
 {
     char buf[32];
@@ -133,8 +141,8 @@ void test_macro_read_line_is_q600_space_variable(void)
     TEST_ASSERT_EQUAL_MEMORY("?Q600 1", buf, 7u);
 }
 
-// [NGC], on typing the query: "Important: The letters must be uppercase." A lowercase octet anywhere
-// in the line is a command the control does not answer.
+// [NGC], on the input of the query: the letters must be upper case. A lower-case octet at each position in the line
+// gives a command that the control does not answer.
 void test_query_letters_are_uppercase(void)
 {
     char buf[32];
@@ -150,9 +158,9 @@ void test_query_letters_are_uppercase(void)
     }
 }
 
-// [NGC] Query Format: "... terminated with a new line." A new line is LF, 0x0A. The same section
-// writes the response terminator as "/r/n", so the document names a CR when it wants one; the query
-// sentence does not. The last octet of the line is therefore 0x0A, not 0x0D.
+// [NGC] Query Format: a new line terminates the query. A new line is LF, 0x0A. The same section writes the response
+// terminator as "/r/n". Thus the document names a CR when it wants one, and the query sentence does not. Thus the last
+// octet of the line is 0x0A, and not 0x0D.
 void test_numbered_query_is_terminated_with_a_new_line(void)
 {
     char buf[32];
@@ -170,8 +178,8 @@ void test_macro_query_is_terminated_with_a_new_line(void)
     TEST_ASSERT_EQUAL_HEX8(0x0Au, (uint8_t)buf[n - 1u]);
 }
 
-// [S143] output format: "<STX><CSV response><ETB><CR/LF><0x3E>", with "STX = 0x02 (ctrl-B);
-// ETB = 0x17 (ctrl-W)" and 0x3E written as the trailing octet.
+// [S143] output format: "<STX><CSV response><ETB><CR/LF><0x3E>", with "STX = 0x02 (ctrl-B); ETB = 0x17 (ctrl-W)", and
+// 0x3E as the last octet.
 void test_setting143_frame_bytes(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x02u, (uint8_t)PROTOCORE_HAAS_MDC_STX);
@@ -179,11 +187,10 @@ void test_setting143_frame_bytes(void)
     TEST_ASSERT_EQUAL_HEX8(0x3Eu, (uint8_t)PROTOCORE_HAAS_MDC_PROMPT);
 }
 
-// [NGC] "Data Collection Queries and Commands Table", the Example Response column, verbatim. [NGC]
-// Response Format: "Successful queries return the name of the query, then the requested information,
-// separated by commas." So field 0 is the name and field 1 is the value for every row, and
-// protocore_haas_mdc_value is field 1. The separator space is stripped per haas_mdc.h, which
-// documents each field as "trimmed of surrounding spaces".
+// The Example Response column of the [NGC] "Data Collection Queries and Commands Table", verbatim. The [NGC] Response
+// Format: a successful query returns the name of the query, then the requested information, with commas between them.
+// Thus for every row, field 0 is the name, and field 1 is the value. protocore_haas_mdc_value is field 1. The codec
+// strips the separator space. The header haas_mdc.h documents that each field has no spaces at its ends.
 void test_published_example_responses_split_on_the_commas(void)
 {
     struct
@@ -220,9 +227,9 @@ void test_published_example_responses_split_on_the_commas(void)
     }
 }
 
-// [NGC] table, ?Q500: definition "Three-in-one (PROGRAM, Oxxxxx, STATUS, PARTS, xxxxx", example
-// response "PROGRAM, MDI, IDLE, PARTS, 380". Five fields, the program in field 1, the run status in
-// field 2 and the counter in field 4, both spellings of the program field.
+// [NGC] table, ?Q500: definition "Three-in-one (PROGRAM, Oxxxxx, STATUS, PARTS, xxxxx", example response "PROGRAM, MDI,
+// IDLE, PARTS, 380". Five fields: the program in field 1, the run status in field 2, and the counter in field 4, with
+// both forms of the program field.
 void test_q500_published_example(void)
 {
     HaasMdcStatus st;
@@ -241,8 +248,8 @@ void test_q500_published_example(void)
     TEST_ASSERT_EQUAL_UINT32(380u, st.parts);
 }
 
-// [S143]: "If the control is busy, the control will output 'STATUS, BUSY.'" That reply carries no
-// program and no counter, so neither may be reported as read.
+// [S143]: when the control is busy, it sends 'STATUS, BUSY.' That reply carries no program and no counter. Thus the
+// codec must not report either as read.
 void test_busy_is_status_busy(void)
 {
     HaasMdcStatus st;
@@ -254,8 +261,8 @@ void test_busy_is_status_busy(void)
     TEST_ASSERT_FALSE(st.parts_valid);
 }
 
-// [S143]: "If a request is not recognized, the control will output 'UNKNOWN.'" The whole first field
-// is that word, so a name that merely starts with it is a different reply.
+// [S143]: when the control does not know a request, it sends 'UNKNOWN.' The whole first field is that word. Thus a name
+// that only starts with it is a different reply.
 void test_unknown_is_the_unrecognized_request_reply(void)
 {
     const HaasMdcResp *r = framed("UNKNOWN");
@@ -267,9 +274,9 @@ void test_unknown_is_the_unrecognized_request_reply(void)
     TEST_ASSERT_FALSE(protocore_haas_mdc_is_error(framed("UNKNOWNS, 1")));
 }
 
-// [NGC] Response Format: "Responses from the control begin with > and end with /r/n." That is the
-// Ethernet transport haas_mdc.h claims ("a raw TCP socket (Setting 143, default port 5051)"), and
-// the frame carries no STX and no ETB. The payload is the ?Q100 row's example response.
+// [NGC] Response Format: responses from the control start with > and end with /r/n. That is the Ethernet transport that
+// haas_mdc.h claims: "a raw TCP socket (Setting 143, default port 5051)". The frame carries no STX and no ETB. The
+// payload is the example response of the ?Q100 row.
 void test_ngc_ethernet_response_is_parsed(void)
 {
     static const char FRAME[] = ">SERIAL NUMBER, 1234567\r\n";
@@ -279,7 +286,7 @@ void test_ngc_ethernet_response_is_parsed(void)
     assert_field(&r, 1, "1234567");
 }
 
-// [S143] puts the payload between STX and ETB and the prompt after it, so a prompt and a CR/LF left
+// [S143] puts the payload between STX and ETB and the prompt after it. Thus a prompt and a CR/LF left
 // over from the previous reply are outside the window and belong to no field.
 void test_bytes_outside_the_frame_are_ignored(void)
 {
@@ -294,9 +301,9 @@ void test_bytes_outside_the_frame_are_ignored(void)
     assert_field(&r, 1, "ZERO");
 }
 
-// haas_mdc.h documents each field as "trimmed of surrounding spaces". Every [NGC] example response
-// puts one space after the comma, and P.O. TIME's value is space padded on the wire, so the padding
-// is not part of the value.
+// The header haas_mdc.h documents that each field has no spaces at its ends. Every [NGC] example response puts one
+// space after the comma. The value of P.O. TIME has space padding on the wire. Thus the padding is not part of the
+// value.
 void test_fields_are_trimmed_of_surrounding_spaces(void)
 {
     static const char FRAME[] = "\x02"
@@ -308,8 +315,8 @@ void test_fields_are_trimmed_of_surrounding_spaces(void)
     assert_field(&r, 1, "06282:17:13");
 }
 
-// Both delimiters bound the payload, so a stream missing either one carries no complete reply yet
-// and must not be reported as one.
+// Both delimiters bound the payload. Thus a stream without one of them carries no complete reply yet. The codec must
+// not report it as one.
 void test_incomplete_frame_is_refused(void)
 {
     HaasMdcResp r;
@@ -321,8 +328,8 @@ void test_incomplete_frame_is_refused(void)
     TEST_ASSERT_FALSE(protocore_haas_mdc_parse(NULL, 4u, &r));
 }
 
-// Property: a parts field that is not a decimal number is reported as absent rather than as zero
-// parts, and a reply that is not one of the two Q500 forms is not decoded as one.
+// Property: the codec reports a parts field that is not a decimal number as absent, and not as zero parts. It does not
+// decode a reply that is not one of the two Q500 forms as one of them.
 void test_q500_refuses_a_non_numeric_parts_field(void)
 {
     HaasMdcStatus st;
@@ -334,9 +341,9 @@ void test_q500_refuses_a_non_numeric_parts_field(void)
     TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(framed("SERIAL NUMBER, 1234567"), &st));
 }
 
-// Property: [NGC]'s ?Q600 example response is the two-field "MACRO, 0.0", so the variable number in
-// the three-field form has no published example. What holds either way is that the value is handed
-// back as text, and that a variable field which is not a decimal number is refused.
+// Property: the ?Q600 example response of [NGC] is the two-field "MACRO, 0.0". Thus the variable number in the
+// three-field form has no published example. Two rules hold in both cases. The codec gives the value back as text. It
+// refuses a variable field that is not a decimal number.
 void test_macro_row_with_a_variable_number_decodes(void)
 {
     uint32_t var = 0;
@@ -350,10 +357,9 @@ void test_macro_row_with_a_variable_number_decodes(void)
     TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MACRO, ABC, 1.0"), &var, &value, &value_len));
 }
 
-// [DPR]: "A carriage return is sent out after every DPRNT block", and the block is pushed by the
-// running program with no reply framing around it. A buffer carrying an STX is a Q reply instead.
-// Property: the DC2 (0x12) / DC4 (0x14) bracketing stripped here is not named anywhere in [DPR],
-// which says only that POPEN and PCLOS "are not required on the Haas machine".
+// [DPR]: a carriage return goes out after every DPRNT block. The running program pushes the block, with no reply frame
+// around it. A buffer with an STX is a Q reply. Property: [DPR] does not name the DC2 (0x12) / DC4 (0x14) brackets that
+// the codec strips here. It says only that the Haas machine does not need POPEN and PCLOS.
 void test_dprnt_line_is_unframed_text(void)
 {
     static const char LINE[] = "\x12"
@@ -374,9 +380,8 @@ void test_dprnt_line_is_unframed_text(void)
     TEST_ASSERT_FALSE(protocore_haas_mdc_dprnt_line(LINE, 0u, &text, &len));
 }
 
-// [DPR]: "When an asterisk is output, it is converted to a space." The spaces a DPRNT block carries
-// are therefore program output, and collapsing or dropping an interior run of them loses characters
-// the part program printed on purpose.
+// [DPR]: an asterisk in the output becomes a space. Thus the spaces of a DPRNT block are program output. A change or a
+// drop of an interior run of them loses characters that the part program printed intentionally.
 void test_dprnt_keeps_interior_spaces(void)
 {
     static const char LINE[] = "X 12.5  Y 3.0\r\n";
@@ -386,8 +391,8 @@ void test_dprnt_keeps_interior_spaces(void)
     assert_slice(text, len, "X 12.5  Y 3.0");
 }
 
-// Property: the field table is fixed at PROTOCORE_HAAS_MDC_MAX_FIELDS entries, so a longer reply
-// fills it and stops rather than writing past it, and the entries kept are the leading ones.
+// Property: the field table has exactly PROTOCORE_HAAS_MDC_MAX_FIELDS entries. Thus a longer reply fills it and stops,
+// and does not write past it. The codec keeps the first entries.
 void test_field_table_is_bounded(void)
 {
     static const char FRAME[] = "\x02"

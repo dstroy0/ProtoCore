@@ -7,7 +7,7 @@
  *        "CIP over CAN".
  *
  * DeviceNet (ODVA) carries CIP over classic CAN. The CIP application layer (services, EPATH,
- * data) is the same one the EtherNet/IP codec uses, so build the message body with the
+ * data) is the same one the EtherNet/IP codec uses. Thus build the message body with the
  * existing `Cip.*` functions (`PROTOCORE_ENABLE_CIP`). This module supplies the DeviceNet-specific
  * link adaptation that is NOT part of CIP:
  *
@@ -40,9 +40,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 // Message-group identifier bases / field widths.
 #define DEVICENET_G1_BASE 0x000u ///< Message Group 1 (0x000-0x3FF)
@@ -177,7 +176,7 @@ typedef struct
  *   Devicenet.encode_id_args.msg_id = ...;
  *   Devicenet.encode_id_args.mac_id = ...;
  *   Devicenet.encode_id(work);
- *   // Devicenet.ok is what the call reports
+ *   // Result: Devicenet.ok
  * @endcode
  *
  * @var DevicenetVars::encode_id_args
@@ -219,9 +218,8 @@ typedef struct
  * @var DevicenetNs::frag_feed
  *                              feed a received frame's body (the octets after the CAN id) to the ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -254,8 +252,8 @@ typedef struct
     void (*const frag_feed)(const uint8_t *work);
 } DevicenetNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in DevicenetV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in DevicenetV, or a region of the borrow at a fixed offset.
 void protocore_devicenet_encode_id(const uint8_t *work);
 void protocore_devicenet_decode_id(const uint8_t *work);
 void protocore_devicenet_msg_header(const uint8_t *work);
@@ -265,10 +263,10 @@ void protocore_devicenet_build_fragment(const uint8_t *work);
 void protocore_devicenet_frag_reset(const uint8_t *work);
 void protocore_devicenet_frag_feed(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Devicenet.encode_id(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Devicenet.encode_id(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const DevicenetNs Devicenet __attribute__((unused)) = {
     .encode_id = protocore_devicenet_encode_id,
     .decode_id = protocore_devicenet_decode_id,

@@ -6,8 +6,9 @@
 #include "shared/ip/ip.h"
 
 #include "protocore_net_pcap.h"
+#include "vendor/idemip/idemip_net.h" // PROTOCORE_NET_PBUFS, protocore_net_udp_find
 
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -37,7 +38,7 @@ void setUp()
 {
     protocore_net_host_udp_reset();
     g_calls = 0;
-    memset(g_len, 0, sizeof(g_len));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_len), .val = (uint8_t)(0), .bytes = (sizeof(g_len)));
 }
 void tearDown()
 {
@@ -49,7 +50,7 @@ static void on_dgram(const uint8_t *d, size_t n, const struct protocore_udp_peer
     if (g_calls < 8)
     {
         size_t c = n < sizeof(g_buf[0]) ? n : sizeof(g_buf[0]);
-        memcpy(g_buf[g_calls], d, c);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_buf[g_calls]), .src = (d), .bytes = (c));
         g_len[g_calls] = n;
         UdpListenerV.peer_args.peer = peer;
         UdpListenerV.peer_args.ip_out = g_peer_ip[g_calls];
@@ -103,30 +104,13 @@ void test_listener_delivers_in_order_with_boundaries()
     TEST_ASSERT_EQUAL_INT(0, g_calls);
 }
 
+// A datagram over IPv6 reaches the binding of the port, and carries its source.
 void test_listener_peer_carries_v6()
 {
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
     ensure_listening();
-    protocore_udp_pcb *p = protocore_net_host_udp_pcb(PORT);
-    TEST_ASSERT_NOT_NULL(p);
-
-    protocore_net_ip src;
-    memset(&src, 0, sizeof(src));
-    protocore_net_ip6_mark(&src);
-    protocore_ip parsed;
-    memset(&parsed, 0, sizeof(parsed));
-    IpV.args.text = "2001:db8::dead:beef";
-    IpV.args.out = &parsed;
-    Ip.parse(ip_work);
-    TEST_ASSERT_TRUE(IpV.ok);
-    memcpy(protocore_net_ip6_wbytes(&src), parsed.bytes, 16);
-
     const uint8_t d[] = {0xEE};
-    protocore_pbuf b;
-    memset(&b, 0, sizeof(b));
-    b.payload = (void *)(uintptr_t)d;
-    b.len = 1;
-    b.tot_len = 1;
-    p->on_recv(p->arg, p, &b, &src, 7777);
+    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(PORT, "2001:db8::dead:beef", 7777, d, sizeof(d)));
     UdpListener.poll(protocore_udp_listener_span());
 
     TEST_ASSERT_EQUAL_INT(1, g_calls);
@@ -134,12 +118,20 @@ void test_listener_peer_carries_v6()
     TEST_ASSERT_EQUAL_STRING("2001:db8::dead:beef", g_peer_ip[0]);
 }
 
+// RFC 4443 sec 3.1: a datagram over IPv6 to a port with no binding draws Destination Unreachable, code 4.
+void test_a_v6_datagram_to_no_binding_draws_port_unreachable()
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    const uint8_t d[] = {0x01};
+    TEST_ASSERT_EQUAL_INT(0, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, sizeof(d)));
+}
+
 void test_listener_sends_from_a_bound_port()
 {
     ensure_listening();
 
     uint8_t pay[64];
-    memset(pay, 0xAA, sizeof(pay));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0xAA), .bytes = (sizeof(pay)));
 
     for (size_t i = 1; i <= 8; i++)
     {
@@ -166,7 +158,7 @@ void test_listener_sends_from_a_bound_port()
 void test_client_refuses_a_malformed_address_without_sending()
 {
     uint8_t pay[8];
-    memset(pay, 0x11, sizeof(pay));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x11), .bytes = (sizeof(pay)));
     protocore_ip none = {PROTOCORE_IP_NONE, {0}};
     UdpClientV.dst = &none;
     UdpClientV.dst_port = 99;
@@ -186,7 +178,7 @@ void test_client_refuses_a_malformed_address_without_sending()
 void test_client_sends_both_families()
 {
     uint8_t pay[64];
-    memset(pay, 0xBB, sizeof(pay));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0xBB), .bytes = (sizeof(pay)));
 
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 99;
@@ -194,6 +186,8 @@ void test_client_sends_both_families()
     UdpClientV.len = sizeof(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_TRUE(UdpClientV.ok);
+    // The router of the link gives the prefix of 2001:db8::1, and the stack forms its global address from it.
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
     UdpClientV.dst = addr("2001:db8::1");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
@@ -208,9 +202,15 @@ void test_client_sends_both_families()
 void test_a_spent_pbuf_pool_drops_the_datagram()
 {
     uint8_t pay[8];
-    memset(pay, 0x22, sizeof(pay));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x22), .bytes = (sizeof(pay)));
 
-    mock_pbuf_fail_once();
+    // Each buffer of the pool is out, and the send finds none.
+    protocore_pbuf *held[PROTOCORE_NET_PBUFS];
+    for (size_t i = 0u; i < PROTOCORE_NET_PBUFS; i++)
+    {
+        held[i] = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 8, PROTOCORE_NET_PBUF_RAM);
+        TEST_ASSERT_NOT_NULL(held[i]);
+    }
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
@@ -218,6 +218,10 @@ void test_a_spent_pbuf_pool_drops_the_datagram()
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_FALSE(UdpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(0, protocore_net_host_udp_sent());
+    for (size_t i = 0u; i < PROTOCORE_NET_PBUFS; i++)
+    {
+        protocore_net_pbuf_free(held[i]);
+    }
 
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 99;
@@ -231,8 +235,8 @@ void test_a_spent_pbuf_pool_drops_the_datagram()
 void test_every_send_returns_its_pbuf()
 {
     uint8_t pay[8];
-    memset(pay, 0x33, sizeof(pay));
-    for (int i = 0; i < PROTOCORE_NET_HOST_PBUFS * 3; i++)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x33), .bytes = (sizeof(pay)));
+    for (int i = 0; i < PROTOCORE_NET_PBUFS * 3; i++)
     {
         UdpClientV.dst = addr("10.0.0.9");
         UdpClientV.dst_port = 99;
@@ -241,7 +245,7 @@ void test_every_send_returns_its_pbuf()
         UdpClient.sendto(protocore_udp_client_span());
         TEST_ASSERT_TRUE(UdpClientV.ok);
     }
-    TEST_ASSERT_EQUAL_UINT(PROTOCORE_NET_HOST_PBUFS * 3, protocore_net_host_udp_sent());
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_NET_PBUFS * 3, protocore_net_host_udp_sent());
 
     TEST_ASSERT_NOT_NULL(protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 8, PROTOCORE_NET_PBUF_RAM));
 }
@@ -284,7 +288,8 @@ void test_capture_renders_a_v4_datagram()
 void test_capture_renders_a_v6_datagram()
 {
     uint8_t pay[17];
-    memset(pay, 0x5A, sizeof(pay));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x5A), .bytes = (sizeof(pay)));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
     UdpClientV.dst = addr("2001:db8::1");
     UdpClientV.dst_port = 5353;
     UdpClientV.data = pay;
@@ -312,7 +317,7 @@ void test_capture_renders_a_v6_datagram()
 void test_capture_refuses_a_buffer_that_cannot_hold_it()
 {
     uint8_t pay[8];
-    memset(pay, 0x44, sizeof(pay));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x44), .bytes = (sizeof(pay)));
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;

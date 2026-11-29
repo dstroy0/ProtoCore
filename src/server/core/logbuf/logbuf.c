@@ -14,7 +14,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "numeros_scribo/numeros_scribo.h" // the one frame engine
 #include "server/core/logbuf/logbuf.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 
 EMBED_BEGIN_DECLS
 
@@ -35,7 +35,7 @@ struct LogbufStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define LOGBUF_OFF_CTX 0u
 static_assert(LOGBUF_OFF_CTX + sizeof(struct LogbufStorage) <= PROTOCORE_LOGBUF_BORROW,
@@ -58,12 +58,17 @@ typedef struct
 } LogbufOwnCtx;
 static LogbufOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(logbuf_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LOGBUF_BORROW));
+LocusCarcerum(logbuf_span_site, MMGR_MINIMUM_SECURITY(logbuf_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_logbuf_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_LOGBUF_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&logbuf_span_site.logbuf_span_cells, PROTOCORE_LOGBUF_BORROW);
     }
     return s_own.span;
 }
@@ -172,7 +177,7 @@ void protocore_logbuf_set_trap(uint8_t *work)
     LOGBUF_CTX(work)->trap = LogbufV.trap.cb;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 LogbufVars LogbufV;
 

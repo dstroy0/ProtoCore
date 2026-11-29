@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 #include "lfs_mock.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -32,16 +34,16 @@ void test_write_then_read_round_trips()
     const char *body = "hello littlefs";
     int h = b->open("/a.txt", PROTOCORE_MNT_WRITE);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
-    TEST_ASSERT_EQUAL_INT((int)strlen(body), b->write(h, body, strlen(body)));
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX), b->write(h, body, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX)));
     b->close(h);
 
     TEST_ASSERT_TRUE(b->exists("/a.txt"));
-    TEST_ASSERT_EQUAL_INT((long)strlen(body), b->size("/a.txt"));
+    TEST_ASSERT_EQUAL_INT((long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX), b->size("/a.txt"));
 
     char back[64] = {0};
     h = b->open("/a.txt", PROTOCORE_MNT_READ);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
-    TEST_ASSERT_EQUAL_INT((int)strlen(body), b->read(h, back, sizeof(back)));
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX), b->read(h, back, sizeof(back)));
     b->close(h);
     TEST_ASSERT_EQUAL_STRING(body, back);
 }
@@ -74,8 +76,8 @@ void test_directory_lists_its_children_only()
     while (b->readdir(d, &st, name, sizeof(name)))
     {
 
-        TEST_ASSERT_NOT_EQUAL(0, strcmp(name, "."));
-        TEST_ASSERT_NOT_EQUAL(0, strcmp(name, ".."));
+        TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("."), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
+        TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = (".."), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
         if (st.is_dir)
         {
             dirs++;
@@ -142,7 +144,7 @@ void test_a_full_volume_refuses_rather_than_pretending()
 
     const protocore_mnt_backend *b = lfsm();
     static uint8_t chunk[512];
-    memset(chunk, 'A', sizeof(chunk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (uint8_t)('A'), .bytes = (sizeof(chunk)));
 
     int h = b->open("/big.bin", PROTOCORE_MNT_WRITE);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
@@ -177,7 +179,7 @@ void test_fill_leaving_room_still_creates_but_cannot_write()
     int h = b->open("/hdr.bin", PROTOCORE_MNT_WRITE);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
     static uint8_t big[4096];
-    memset(big, 'B', sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('B'), .bytes = (sizeof(big)));
     int total = 0, rc = 0;
     for (int i = 0; i < 8; i++)
     {

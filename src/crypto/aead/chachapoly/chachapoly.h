@@ -74,7 +74,8 @@ typedef struct
  * @brief chacha20-poly1305@openssh.com (OpenSSH PROTOCOL.chacha20poly1305).
  *
  * A caller sets the members a call takes, invokes it through ::ChachaPoly with the bytes it runs out of, and
- * reads the outcome off the same handle. How those bytes are carved is this module's and is never named here.
+ * reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never names
+ * it.
  *
  * @code{.c}
  *   ChachaPoly.length_args.key = key;
@@ -103,7 +104,7 @@ typedef struct
  *                                  verify the tag, then decrypt; no plaintext is produced unless it verified
  *
  * @c work is PROTOCORE_CHACHAPOLY_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the
- * call, so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
+ * call. Thus nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
  * it, holds it, releases it, nor wipes it. That is what keeps the one-time Poly1305 key derived per packet from
  * outliving the caller. A connection takes those bytes once for its slot and passes them on every packet.
  *
@@ -130,16 +131,16 @@ typedef struct
     void (*const decrypt)(uint8_t *work);
 } ChachaPolyNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in ChachaPolyV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in ChachaPolyV, or a region of the borrow at a fixed offset.
 void protocore_chacha_poly_get_length(uint8_t *work);
 void protocore_chacha_poly_encrypt(uint8_t *work);
 void protocore_chacha_poly_decrypt(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `ChachaPoly.get_length(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `ChachaPoly.get_length(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const ChachaPolyNs ChachaPoly __attribute__((unused)) = {
     .get_length = protocore_chacha_poly_get_length,
     .encrypt = protocore_chacha_poly_encrypt,

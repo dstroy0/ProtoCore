@@ -14,7 +14,7 @@
  * in time_source and `protocore_ntp_http_date` in ntp_service - each defined OUTSIDE its own
  * module's enable gate so response.c could call it either way. That is what kept both modules in
  * every binary: gen_modules.py reads a module's gate off its own source, and a file with code
- * outside its gate has no gate to read, so CMake adds it to every target and its symbols are
+ * outside its gate has no gate to read. Thus CMake adds it to every target and its symbols are
  * reachable from translation units that never asked for a clock. With the sometimes-used part
  * isolated here, behind one consumer, both clocks are gated for real.
  *
@@ -35,7 +35,7 @@ EMBED_BEGIN_DECLS
  * @brief The operands and the outcome.
  *
  * No args record: the instant is whatever the build's clock reads now, and the destination is a
- * region of the borrow rather than a buffer the caller states.
+ * region of the borrow and not a buffer the caller states.
  *
  * @var HttpClockVars::n
  *                          characters written, or 0 when no source has valid time yet
@@ -61,7 +61,7 @@ extern HttpClockVars HttpClockV;
  *                         render the current instant from whichever clock this build compiled in.
  *                         Writes nothing and reports 0 before any source has valid time, which is
  *                         the correct answer for a clock-less boot: RFC 7231 sec 7.1.1.2 has a
- *                         `Date` omitted rather than guessed.
+ *                         `Date` omitted and not guessed.
  */
 typedef struct
 {
@@ -75,16 +75,16 @@ void protocore_http_clock_date(uint8_t *work);
 /**
  * @brief The bytes this module runs out of, for a caller that holds no borrow of its own.
  *
- * response.c is the one consumer and is built on file-scope state, so no borrow is in scope
+ * response.c is the one consumer and is built on file-scope state. Thus no borrow is in scope
  * anywhere along the response path. It forwards this span and the entry carves its region out of
  * it at ::PROTOCORE_HTTP_CLOCK_BORROW's fixed offset.
  */
 uint8_t *protocore_http_clock_span(void);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `HttpClock.date(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `HttpClock.date(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const HttpClockNs HttpClock __attribute__((unused)) = {
     .date = protocore_http_clock_date,
 };

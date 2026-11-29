@@ -5,14 +5,14 @@
 
 ## What this example teaches
 
-The high-throughput ingest path for field-bus peripherals (RS-485 UART, CAN over
-SPI, IO-Link). A **DMA channel** moves peripheral bytes into a static buffer while
-the CPU is free; when the transfer completes, a callback - **ISR context on real
-silicon** - does the smallest possible thing: it posts the completion onto the
-internal **DMA lane** of the **preempting work queue**
-([PreemptQueue](../../Foundation/PreemptQueue/README.md)). That lane runs above the user lane,
-so a dedicated high-priority task is preempted to process the bytes off the interrupt,
-ahead of user work.
+The input path with a high throughput, for fieldbus peripherals (RS-485 UART, CAN over SPI, IO-Link). A
+**DMA channel** moves the bytes of the peripheral into a static buffer while the CPU is free.
+
+When the transfer completes, a callback does the smallest possible work. On real silicon, the callback
+runs in **ISR context**. It puts the completion on the internal **DMA lane** of the **preempt work
+queue** ([PreemptQueue](../../Foundation/PreemptQueue/README.md)). That lane runs above the user lane.
+Thus the scheduler goes to a dedicated task with a high priority. That task does the work on the bytes
+away from the interrupt, before the user work.
 
 ```
 peripheral --DMA--> ping-pong buffer --complete--> callback (ISR)
@@ -22,24 +22,23 @@ peripheral --DMA--> ping-pong buffer --complete--> callback (ISR)
                                     DMA-lane task (high prio) -> your handler
 ```
 
-RX is **double-buffered (ping-pong)**: the completed buffer is handed up while the
-DMA engine fills the other. So there is a full transfer of headroom to consume it.
+RX has **two of each buffer (ping-pong)**. The engine gives the complete buffer to the next layer while it fills
+the other buffer. Thus the next layer has the time of one full transfer to use the data.
 
 ## No loopback wire? Simulate the peripheral
 
-There is usually no physical TX->RX jumper on the bench, so the channel runs the
+There is usually no physical TX->RX jumper on the bench. Thus the channel runs the
 built-in **ingress/egress simulator** (`PROTOCORE_DMA_SIMULATE=1`, the default):
 
-- A looped-back `praet.tx_submit` injects bytes as if they arrived on the RX line,
-- `protocore_dma_sim_capture()` reads back what egress DMA transmitted,
-- a channel opened with `loopback = true` feeds its own egress into its ingress (an
-  internal jumper),
-- `praet.poll` advances the engine and fires the completions.
+- A channel that you open with `loopback = true` sends its own egress into its input, as an internal
+  jumper wire.
+- On that channel, `praet.tx_submit` puts bytes on the RX side, as if they arrived on the RX line.
+- `praet.poll` moves the engine forward, and runs the completion callback of each transfer.
 
-This sketch opens a **loopback** channel and, each second, submits a 4-byte frame
-for egress DMA; the jumper feeds it back into RX, the completion posts to the queue,
-and the processing task prints it - the whole pipeline, end to end, **on the device
-itself** with no wiring. Expected serial output:
+This sketch opens a **loopback** channel. Each second, it submits a 4-byte frame for egress DMA. The
+jumper sends it back into RX, and the completion goes on the queue. The task then writes it to the serial
+port. That is all of the pipeline, from end to end, **on the device itself**, with no wires. The serial
+output to expect:
 
 ```
 dma ingest: egress DMA -> loopback -> RX complete -> preempt queue
@@ -48,24 +47,24 @@ RX ch0 seq3 4 bytes: DE AD 01 B1
 RX ch0 seq5 4 bytes: DE AD 02 B2
 ```
 
-(The odd sequence numbers are the RX completions; the even ones are the paired
-TX-complete events on the same channel.)
+The odd sequence numbers are the RX completion events. The even numbers are the TX completion events of
+the same channel, one for each RX event.
 
 ## Real silicon
 
-Set `PROTOCORE_DMA_SIMULATE=0` and provide a real driver behind the `protocore_dma_hw_*`
-hooks (a UART UHCI / `spi_master` DMA backend). The sketch above is unchanged - it
-only ever talks to `praet.open` / `praet.tx_submit` / the completion callback.
+Set `PROTOCORE_DMA_SIMULATE=0`, and give a real driver behind the `mmgr_praet_hw_*` hooks (a UART UHCI
+/ `spi_master` DMA backend). The sketch above does not change. It uses only `praet.open` /
+`praet.tx_submit` / the completion callback.
 
 ## Sizing
 
-`PROTOCORE_DMA_CHANNELS` (channels) and `PROTOCORE_DMA_BUF_SIZE` (bytes per transfer, RX
-double-buffered at this size) are compile-time because the storage is static.
+`PROTOCORE_DMA_CHANNELS` (channels) and `PROTOCORE_DMA_BUF_SIZE` (bytes for each transfer, and
+the size of each RX buffer of the pair) are compile time values, because the storage is static.
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build (an in-sketch `#define` does not reach the
-separately compiled library), so pass them as build flags:
+The flags must get to the library build. A `#define` in the sketch does not get to the library, which is
+a separate compile unit. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

@@ -16,8 +16,8 @@
 
 EMBED_BEGIN_DECLS
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -258,10 +258,10 @@ void protocore_devicenet_frag_reset(const uint8_t *work)
 }
 
 // The two "cannot overflow" exclusions below (the non-fragmented and FIRST appends) hold only because a
-// single append into a freshly reset buffer fits PROTOCORE_DEVICENET_MSG_MAX. body_len is a uint8_t, so the
+// single append into a freshly reset buffer fits PROTOCORE_DEVICENET_MSG_MAX. body_len is a uint8_t. Thus the
 // largest such append is body_len - 1 == 254 octets; anything smaller than that turns those excluded
 // error returns into live code. PROTOCORE_DEVICENET_MSG_MAX is a plain #ifndef in protocore_config.h and can be
-// overridden, so pin the invariant here rather than trusting the default.
+// overridden. Thus pin the invariant here and not trusting the default.
 static_assert(PROTOCORE_DEVICENET_MSG_MAX >= 254,
               "PROTOCORE_DEVICENET_MSG_MAX must be >= 254 (the largest single-frame append, body_len - 1 with "
               "body_len at its uint8_t maximum) or frag_append can overflow on the first frame");

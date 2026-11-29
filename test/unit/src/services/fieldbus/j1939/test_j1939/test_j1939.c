@@ -8,12 +8,12 @@
 // with PS carrying the destination address when PF < 240 (PDU1) and the PGN's low octet when
 // PF >= 240 (PDU2). test_published_identifiers is the load-bearing case: it assembles the four
 // identifiers every J1939 tool prints - EEC1, Request, Address Claimed and the two Transport
-// Protocol PGNs - field by field from that bit layout, so a codec that shifted PF or that put the
+// Protocol PGNs - field by field from that bit layout. Thus a codec that shifted PF or that put the
 // destination address in a PDU2 frame cannot reproduce them.
 
 #include "services/fieldbus/j1939/j1939.h"
 #include "shared/can/can.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -54,8 +54,11 @@ void test_published_pgn_registry(void)
 }
 
 // Each identifier assembled from the bit layout:
+//
+// ```
 //   EEC1 from address 0 at priority 3, PGN 0xF004: PF 0xF0 >= 240 so PDU2 and PS is the PGN's low
 //   octet 0x04. (3 << 26) | (0xF0 << 16) | (0x04 << 8) | 0x00 = 0x0CF00400.
+// ```
 //
 //   Request from address 0xF9 to the global address at priority 6, PGN 0xEA00: PF 0xEA < 240 so
 //   PDU1 and PS is the destination. (6 << 26) | (0xEA << 16) | (0xFF << 8) | 0xF9 = 0x18EAFFF9.
@@ -335,7 +338,7 @@ void test_name_bit_layout(void)
 }
 
 // A single-frame message carries up to 8 octets, and J1939 pads the unused ones with 0xFF, the
-// "not available" octet, so a receiver never reads a stale zero as a real value.
+// "not available" octet. Thus a receiver never reads a stale zero as a real value.
 void test_single_frame_padding(void)
 {
     static const uint8_t DATA[3] = {0x11, 0x22, 0x33};
@@ -383,7 +386,7 @@ void test_single_frame_padding(void)
     TEST_ASSERT_FALSE(J1939V.ok);
 }
 
-// A TP.DT packet carries seven octets, so a message of N octets needs ceil(N / 7) packets. The BAM
+// A TP.DT packet carries seven octets. Thus a message of N octets needs ceil(N / 7) packets. The BAM
 // announce frame is control 0x20, the size little-endian, that packet count, 0xFF, then the
 // transported PGN little-endian.
 void test_bam_announce(void)
@@ -500,7 +503,7 @@ void test_transport_protocol_reassembly(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(MSG, rx.buf, sizeof(MSG));
 }
 
-// An out-of-sequence packet aborts the session rather than writing into the wrong offset, and a
+// An out-of-sequence packet aborts the session and not writing into the wrong offset, and a
 // packet from another source address is not folded into the open one.
 void test_transport_protocol_rejects_bad_sequences(void)
 {
@@ -521,7 +524,7 @@ void test_transport_protocol_rejects_bad_sequences(void)
     J1939.tp_feed(protocore_j1939_span());
     TEST_ASSERT_EQUAL_INT(J1939_TP_STARTED, J1939V.tp);
 
-    // A packet from a different source is ignored, not merged.
+    // The reassembly ignores a packet from a different source, and does not merge it.
     J1939V.build_tp_dt_args.out = &f;
     J1939V.build_tp_dt_args.sa = 0x21;
     J1939V.build_tp_dt_args.da = J1939_ADDR_GLOBAL;
@@ -662,7 +665,7 @@ void test_decode_eec1(void)
     pdu2(&f, J1939_PGN_EEC1, DATA);
 
     J1939Eec1 e;
-    memset(&e, 0, sizeof(e));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (uint8_t)(0), .bytes = (sizeof(e)));
     J1939V.decode_eec1_args.f = &f;
     J1939V.decode_eec1_args.out = &e;
     J1939.decode_eec1(protocore_j1939_span());
@@ -675,7 +678,7 @@ void test_decode_eec1(void)
 
     // A 1-octet SPN is valid to 0xFA and a 2-octet one to 0xFAFF; above that is not available.
     uint8_t na[8];
-    memcpy(na, DATA, sizeof(na));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (na), .src = (DATA), .bytes = (sizeof(na)));
     na[1] = 0xFB;
     na[2] = 0xFF;
     na[3] = 0x00;
@@ -715,7 +718,7 @@ void test_decode_et1(void)
     pdu2(&f, J1939_PGN_ET1, DATA);
 
     J1939Et1 t;
-    memset(&t, 0, sizeof(t));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
     J1939V.decode_et1_args.f = &f;
     J1939V.decode_et1_args.out = &t;
     J1939.decode_et1(protocore_j1939_span());
@@ -737,7 +740,7 @@ void test_decode_ccvs(void)
     pdu2(&f, J1939_PGN_CCVS, DATA);
 
     J1939Ccvs c;
-    memset(&c, 0, sizeof(c));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (uint8_t)(0), .bytes = (sizeof(c)));
     J1939V.decode_ccvs_args.f = &f;
     J1939V.decode_ccvs_args.out = &c;
     J1939.decode_ccvs(protocore_j1939_span());
@@ -749,7 +752,7 @@ void test_decode_ccvs(void)
 
 // VD (PGN 65248): trip and total distance as 4-octet little-endian counts at 0.125 km/bit. Raw
 // 8000 is 1000.0 km; the totals are held as double because a full-scale odometer exceeds float's
-// precision. Raw 0xFAFFFFFF is the last valid count, so 0xFB000000 upward is not available.
+// precision. Raw 0xFAFFFFFF is the last valid count. Thus 0xFB000000 upward is not available.
 void test_decode_vd(void)
 {
     static const uint8_t DATA[8] = {0x40, 0x1F, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFB};
@@ -757,7 +760,7 @@ void test_decode_vd(void)
     pdu2(&f, J1939_PGN_VD, DATA);
 
     J1939Vd v;
-    memset(&v, 0, sizeof(v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
     J1939V.decode_vd_args.f = &f;
     J1939V.decode_vd_args.out = &v;
     J1939.decode_vd(protocore_j1939_span());
@@ -788,7 +791,7 @@ void test_decode_lfe_amb_ic1(void)
     static const uint8_t LFE[8] = {0xE8, 0x03, 0x00, 0x02, 0x00, 0x02, 0x7D, 0xFF};
     pdu2(&f, J1939_PGN_LFE, LFE);
     J1939Lfe l;
-    memset(&l, 0, sizeof(l));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&l), .val = (uint8_t)(0), .bytes = (sizeof(l)));
     J1939V.decode_lfe_args.f = &f;
     J1939V.decode_lfe_args.out = &l;
     J1939.decode_lfe(protocore_j1939_span());
@@ -803,7 +806,7 @@ void test_decode_lfe_amb_ic1(void)
     static const uint8_t AMB[8] = {0xC8, 0xA0, 0x24, 0xA0, 0x24, 0x41, 0xA0, 0x24};
     pdu2(&f, J1939_PGN_AMB, AMB);
     J1939Amb a;
-    memset(&a, 0, sizeof(a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     J1939V.decode_amb_args.f = &f;
     J1939V.decode_amb_args.out = &a;
     J1939.decode_amb(protocore_j1939_span());
@@ -819,7 +822,7 @@ void test_decode_lfe_amb_ic1(void)
     static const uint8_t IC1[8] = {0xC8, 0x64, 0x3C, 0x64, 0x14, 0xA0, 0x24, 0xC8};
     pdu2(&f, J1939_PGN_IC1, IC1);
     J1939Ic1 i;
-    memset(&i, 0, sizeof(i));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&i), .val = (uint8_t)(0), .bytes = (sizeof(i)));
     J1939V.decode_ic1_args.f = &f;
     J1939V.decode_ic1_args.out = &i;
     J1939.decode_ic1(protocore_j1939_span());
@@ -836,9 +839,13 @@ void test_decode_lfe_amb_ic1(void)
 
 // DM1 (PGN 65226), J1939-73: the lamp-status octet holds four 2-bit lamps, MIL in bits 8-7 down to
 // protect in bits 2-1, then the flash-status octet, then 4-octet DTCs in SPN conversion method 4:
+//
+// ```
 //   SPN = d0 | d1 << 8 | (d2 >> 5) << 16, FMI = d2 & 0x1F, CM = d3 >> 7, OC = d3 & 0x7F.
-// SPN 100 (engine oil pressure) is 0x000064, so d0 = 0x64, d1 = 0x00 and d2 = (0 << 5) | FMI.
-// SPN 524287 is the widest a 19-bit field holds, so its top three bits fill d2's high nibble.
+// ```
+//
+// SPN 100 (engine oil pressure) is 0x000064. Thus d0 = 0x64, d1 = 0x00 and d2 = (0 << 5) | FMI.
+// SPN 524287 is the widest a 19-bit field holds. Thus its top three bits fill d2's high nibble.
 void test_decode_dm1(void)
 {
     static const uint8_t BODY[10] = {
@@ -851,8 +858,8 @@ void test_decode_dm1(void)
     };
     J1939Dm1 d;
     J1939Dtc dtc[4];
-    memset(&d, 0, sizeof(d));
-    memset(dtc, 0, sizeof(dtc));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&d), .val = (uint8_t)(0), .bytes = (sizeof(d)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (dtc), .val = (uint8_t)(0), .bytes = (sizeof(dtc)));
     J1939V.decode_dm1_args.body = BODY;
     J1939V.decode_dm1_args.len = sizeof(BODY);
     J1939V.decode_dm1_args.out = &d;
@@ -919,7 +926,7 @@ void test_decode_dm1(void)
     J1939.decode_dm1(protocore_j1939_span());
     TEST_ASSERT_FALSE(J1939V.ok);
 
-    // A caller array smaller than the DTC list stops at its capacity rather than overrunning.
+    // A caller array smaller than the DTC list stops at its capacity and not overrunning.
     J1939V.decode_dm1_args.body = BODY;
     J1939V.decode_dm1_args.len = sizeof(BODY);
     J1939V.decode_dm1_args.out = &d;

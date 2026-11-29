@@ -6,7 +6,7 @@
  * @brief TLS version negotiation + pinned cipher-suite policy - implementation. See tls_policy.h.
  *
  * Nothing here carves the borrow, holds state between calls or touches a pool. Every operand is the
- * caller's, so the module needs no bytes of its own and defines no context.
+ * caller's. Thus the module needs no bytes of its own and defines no context.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

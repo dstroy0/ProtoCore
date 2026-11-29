@@ -3,7 +3,7 @@
 //
 // Host tests for the Siemens S7comm PDU codec (services/fieldbus/s7comm/s7comm.h).
 //
-// S7comm is not published by Siemens, so the reference here is the one the module itself names: the
+// S7comm is not published by Siemens. Thus the reference here is the one the module itself names: the
 // Wireshark dissector epan/dissectors/packet-s7comm.c, whose constants and length rules every S7
 // tool on the wire agrees with. The load-bearing case is test_read_response_item_length_rule: the
 // dissector computes a data item's byte length as len/8 rounded up for the BBIT / BBYTE / BINT
@@ -11,7 +11,6 @@
 // length. Read that rule backwards and a multi-item response decodes into garbage from item two on.
 
 #include "services/fieldbus/s7comm/s7comm.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -69,7 +68,7 @@ void test_dissector_constants(void)
 
 // The header is protocol id(1) ROSCTR(1) redundancy(2) pdu-ref(2) param-len(2) data-len(2), all
 // big-endian. A Setup Communication job's parameter is function(1) reserved(1) MaxAmQ calling(2)
-// MaxAmQ called(2) PDU length(2) = 8 octets, so the whole job is 18.
+// MaxAmQ called(2) PDU length(2) = 8 octets. Thus the whole job is 18.
 void test_setup_communication_job(void)
 {
     uint8_t buf[32];
@@ -111,7 +110,7 @@ void test_setup_communication_job(void)
 
 // A Read Var job's parameter is function(1) item count(1) then a 12-octet S7-ANY item spec each:
 // 12h 0Ah 10h transport-size(1) count(2) db-number(2) area(1) bit-address(3). The bit address is
-// the byte address times eight, so DB1.DBW20 with two words is spec DB1, addr 20*8 = 160 = 0xA0.
+// the byte address times eight. Thus DB1.DBW20 with two words is spec DB1, addr 20*8 = 160 = 0xA0.
 void test_read_request_s7any_item(void)
 {
     static const S7ReadItem ITEMS[1] = {{S7_AREA_DB, 1, 20, S7_TS_WORD, 2}};
@@ -291,7 +290,7 @@ void test_read_response_even_padding(void)
     S7comm.read_next_item(s7comm_work);
     TEST_ASSERT_FALSE(S7commV.ok);
 
-    // an odd-length LAST item carries no pad, so the section ends exactly on its value
+    // an odd-length LAST item carries no pad. Thus the section ends exactly on its value
     static const uint8_t LAST_ODD[5] = {0xFF, 0x04, 0x00, 0x08, 0xAA};
     off = 0;
     S7commV.read_next_item_args.data = LAST_ODD;
@@ -382,7 +381,7 @@ void test_write_request_round_trips_the_length_rule(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(rd + 12, buf + 12, 24);
 }
 
-// A response ROSCTR carries an error class and error code after the lengths, so its header is 12
+// A response ROSCTR carries an error class and error code after the lengths. Thus its header is 12
 // octets and the parameter section starts two octets later than a job's.
 void test_response_header_carries_the_error_code(void)
 {
@@ -505,7 +504,7 @@ void test_header_validation(void)
     TEST_ASSERT_FALSE(S7commV.ok);
 }
 
-// A data item whose declared length runs past the end of the section is refused rather than read
+// A data item whose declared length runs past the end of the section is refused and not read
 // past it, and a section too short even for the 4-octet item header ends the walk.
 void test_read_item_refuses_an_overrun(void)
 {

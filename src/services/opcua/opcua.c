@@ -21,7 +21,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/opcua/opcua.h"
 
-// ProtoHandler is named by protocore_opcua_protocore_handler() in BOTH build arms, so it cannot sit behind
+// ProtoHandler is named by protocore_opcua_protocore_handler() in BOTH build arms. Thus it cannot sit behind
 // the PROTOCORE_HAS_NET_STACK guard below.
 #include "server/core/proto_handler/proto_handler.h"
 
@@ -34,7 +34,25 @@ EMBED_BEGIN_DECLS
 #include "network_drivers/transport/tcp/common/common.h"     // TcpConn: the slot's ring the reader walks
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the accepted slot
 #include "network_drivers/transport/tcp/tcp.h"
-#include <time.h>
+#if PROTOCORE_ENABLE_TIME_SOURCE
+#include "server/clock/time_source/time_source.h" // protocore_time_now: the registry's best source
+#elif PROTOCORE_ENABLE_NTP
+#include "network_drivers/application/ntp_service/ntp_service.h" // NtpService.epoch: the only clock here
+#endif
+
+// The Unix seconds of now, as http_clock.c reads them: the registry of time sources first, then NTP. Zero before
+// a source has the time.
+static int64_t opcua_unix_now(void)
+{
+#if PROTOCORE_ENABLE_TIME_SOURCE
+    return (int64_t)protocore_time_now();
+#elif PROTOCORE_ENABLE_NTP
+    NtpService.epoch(protocore_ntp_service_span());
+    return (int64_t)NtpServiceV.value;
+#else
+    return 0;
+#endif
+}
 #endif
 static void w_bytes(UaWriter *w, const void *src, size_t n)
 {
@@ -694,8 +712,8 @@ typedef struct
     uint32_t auth_token;
 #endif
 } OpcuaCtx;
-// server_info carries the only non-zero default: the response builders read it directly, so it is
-// set here rather than left to the zero fill. Every other member starts at 0 / NULL.
+// server_info carries the only non-zero default: the response builders read it directly. Thus it is
+// set here and not left to the zero fill. Every other member starts at 0 / NULL.
 static OpcuaCtx s_opcua = {
     .server_info = {PROTOCORE_OPCUA_DEFAULT_ENDPOINT, PROTOCORE_OPCUA_DEFAULT_APP_URI,
                     PROTOCORE_OPCUA_DEFAULT_APP_NAME},
@@ -737,7 +755,7 @@ uint16_t protocore_opcua_namespace_index(const char *uri)
     }
     if (s_opcua.ns_n > PROTOCORE_OPCUA_NAMESPACES)
     {
-        return 0; // the array is full: 0 is the core namespace, so a caller sees it got none
+        return 0; // the array is full: 0 is the core namespace. Thus a caller sees it got none
     }
     s_opcua.ns_uri[s_opcua.ns_n] = uri;
     return s_opcua.ns_n++;
@@ -1211,7 +1229,7 @@ void protocore_ua_w_reference(UaWriter *w, const OpcUaReference *ref)
 {
     if (!ref)
     {
-        w->ok = EMBED_FALSE; // a lost reference fails the frame closed rather than being serialized
+        w->ok = EMBED_FALSE; // a lost reference fails the frame closed and not being serialized
         return;
     }
     protocore_ua_w_nodeid_numeric(w, 0, ref->ref_type_id);            // ReferenceTypeId
@@ -1220,8 +1238,8 @@ void protocore_ua_w_reference(UaWriter *w, const OpcUaReference *ref)
     protocore_ua_w_qualifiedname(w, ref->browse_name_ns, ref->browse_name); // BrowseName
     protocore_ua_w_localizedtext(w, NULL, ref->display_name);               // DisplayName
     protocore_ua_w_u32(w, ref->node_class);                                 // NodeClass
-    // TypeDefinition is an ExpandedNodeId, so a type a companion model owns carries that model's
-    // namespace index rather than being flattened into the core one.
+    // TypeDefinition is an ExpandedNodeId. Thus a type a companion model owns carries that model's
+    // namespace index and not being flattened into the core one.
     protocore_ua_w_nodeid_numeric(w, ref->type_def_ns, ref->type_def_id);
 }
 
@@ -1441,7 +1459,7 @@ void protocore_opcua_rx(uint8_t slot)
             uint32_t token = ++s_opcua.token_id;
             uint32_t seq = ++s_opcua.seq;
             uint32_t lifetime = oc.requested_lifetime ? oc.requested_lifetime : 3600000u;
-            int64_t now = protocore_opcua_filetime_from_unix((int64_t)time(NULL));
+            int64_t now = protocore_opcua_filetime_from_unix(opcua_unix_now());
             size_t n = protocore_opcua_build_open_response(&oc, oc.secure_channel_id, token, seq, now, lifetime,
                                                            s_opcua.resp, sizeof(s_opcua.resp));
             if (n > 0)
@@ -1462,7 +1480,7 @@ void protocore_opcua_rx(uint8_t slot)
                 close_conn(slot);
                 return;
             }
-            int64_t now = protocore_opcua_filetime_from_unix((int64_t)time(NULL));
+            int64_t now = protocore_opcua_filetime_from_unix(opcua_unix_now());
             uint32_t seq = ++s_opcua.seq;
             size_t n = 0;
             if (m.type_id == OPCUA_ID_GET_ENDPOINTS_REQ)
@@ -1550,9 +1568,9 @@ void protocore_opcua_rx(uint8_t slot)
 }
 
 // The OPC UA ProtoHandler (Layer 5 dispatch seam) - only a data handler. The handshake reads from
-// the rx ring, so there is no per-connection accept/close/poll state. Returned by accessor (no
+// the rx ring. Thus there is no per-connection accept/close/poll state. Returned by accessor (no
 // session dependency); Session.proto->register_builtins() installs it.
-// Designated, so a member's position in the struct does not decide what it binds to. Only the data
+// Designated. Thus a member's position in the struct does not decide what it binds to. Only the data
 // seam is served; the rest stay null.
 static const ProtoHandler s_opcua_handler = {.on_data = protocore_opcua_rx};
 const ProtoHandler *protocore_opcua_protocore_handler(void)

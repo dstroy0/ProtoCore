@@ -13,7 +13,7 @@
 
 #include "services/security/oauth2/oauth2.h"
 #include "memoria_operor/memoria_operor.h" // memor.cpy: the reply into the module's own buffer
-#include "server/core/worker/worker.h"     // the persistent end this module's key material is taken from
+#include "server/core/worker/worker.h"     // The persistent end that holds the key material of this module.
 #include "shared/hex/hex.h"                // Hex.digit: the two digits of a percent-encoded octet
 #include "verba_scribo/verba_scribo.h"     // Sb: the bounded builder the body is written with
 
@@ -41,7 +41,7 @@ struct Oauth2Storage
 
 #if PROTOCORE_ENABLE_HTTP_CLIENT
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define OAUTH2_OFF_CTX 0u
 static_assert(OAUTH2_OFF_CTX + sizeof(struct Oauth2Storage) <= PROTOCORE_OAUTH2_BORROW,
@@ -64,12 +64,17 @@ typedef struct
 } Oauth2OwnCtx;
 static Oauth2OwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(oauth2_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_OAUTH2_BORROW));
+LocusCarcerum(oauth2_span_site, MMGR_MAXIMUM_SECURITY(oauth2_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_oauth2_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_OAUTH2_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_secure_persist_from(&oauth2_span_site.oauth2_span_cells, PROTOCORE_OAUTH2_BORROW);
     }
     return s_own.span;
 }
@@ -245,8 +250,8 @@ static void post_and_parse(uint8_t *work, int body_len)
     HttpClientV.request.body = (const uint8_t *)OAUTH2_CTX(work)->body;
     HttpClientV.request.body_len = (size_t)body_len;
     // HttpClient's OWN span, not oauth2's. With a network stack this entry reaches
-    // HTTP_CLIENT_CTX(work), so the borrow has to be the one http_client carved; without one it
-    // discards the argument. The span is published unconditionally, so one call covers both arms,
+    // HTTP_CLIENT_CTX(work). Thus the borrow has to be the one http_client carved; without one it
+    // discards the argument. The span is published unconditionally. Thus one call covers both arms,
     // and a borrow is a compile-time guarantee that is never null.
     HttpClient.post(protocore_http_client_span());
     const int32_t st = HttpClientV.status;
@@ -267,7 +272,7 @@ static void post_and_parse(uint8_t *work, int body_len)
     Oauth2V.i32 = Oauth2V.ok ? st : (st >= 400 ? st : (int32_t)PROTOCORE_OAUTH2_ERR_RESPONSE);
 }
 
-// RFC 6749 sec 4.1.3 request, sec 4.1.4 response: the body is built into the store's own buffer, so
+// RFC 6749 sec 4.1.3 request, sec 4.1.4 response: the body is built into the store's own buffer. Thus
 // the caller sets only the endpoint, the grant members and response.tokens.
 void protocore_oauth2_exchange_code(uint8_t *work)
 {
@@ -288,7 +293,7 @@ void protocore_oauth2_refresh(uint8_t *work)
 
 #endif // PROTOCORE_ENABLE_HTTP_CLIENT
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 Oauth2Vars Oauth2V;
 

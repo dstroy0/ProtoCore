@@ -6,22 +6,22 @@
  * @brief TLS 1.3 key schedule (RFC 8446 sec 7.1) for the QUIC handshake.
  *
  * QUIC runs TLS 1.3 as its handshake protocol (RFC 9001), and mbedTLS exposes no QUIC-TLS callback
- * API, so the handshake is hand-rolled here. This module is the key schedule: the chain of
+ * API. Thus the handshake is hand-rolled here. This module is the key schedule: the chain of
  * HKDF-Extract and Derive-Secret steps (RFC 8446 sec 7.1) that turns the (EC)DHE shared secret and
  * the running handshake transcript hash into the traffic secrets for each encryption level, plus the
  * per-message Finished MAC (sec 4.4.4).
  *
- * RFC 8446 sec 7.1 keys the whole schedule off the negotiated cipher suite's hash, so a schedule
+ * RFC 8446 sec 7.1 keys the whole schedule off the negotiated cipher suite's hash. Thus a schedule
  * binds SHA-256 or SHA-384 at @ref Tls13KsNs::early and every secret is 32 or 48 bytes from there on.
  * The term layout is stated at the wider of the two (@ref TLS13_SECRET_MAX) so a connection's storage
  * does not depend on what it negotiates, and the length actually in force is read back off @ref
- * Tls13KsVars::len rather than assumed.
+ * Tls13KsVars::len and not assumed.
  *
  * The schedule is transcript-hash-driven: each step takes a Transcript-Hash over the handshake
- * messages so far, so this module has no dependency on the message wire formats and is host-testable
+ * messages so far. Thus this module has no dependency on the message wire formats and is host-testable
  * in isolation against the RFC 8448 sec 3 worked trace (which lists every intermediate secret and the
  * (EC)DHE input directly). RFC 8446 sec 4.4.1 runs that hash under the same suite hash as the
- * schedule, so @ref Tls13KsNs::transcript_init and its two companions keep it here, in a borrow the
+ * schedule. Thus @ref Tls13KsNs::transcript_init and its two companions keep it here, in a borrow the
  * caller owns, and a driver never names a hash to keep a transcript. The QUIC packet-protection keys ({key, iv, hp})
  * are then derived from these traffic secrets by QuicCrypto.keys_from_secret (RFC 9001 sec 5.1).
  *
@@ -56,7 +56,7 @@ EMBED_BEGIN_DECLS
  * @brief The one thing that differs between the TLS 1.3 and DTLS 1.3 key schedules: the
  * HKDF-Expand-Label prefix ("tls13 " for TLS/QUIC per RFC 8446 sec 7.1, "dtls13" for DTLS 1.3 per
  * RFC 9147 sec 5.9). A caller picks the variant once (@ref TLS13_KDF or @ref DTLS13_KDF) and the
- * key schedule carries it, so no per-call flag is threaded through the derivation steps.
+ * key schedule carries it. Thus no per-call flag is threaded through the derivation steps.
  */
 typedef struct
 {
@@ -77,7 +77,7 @@ extern const Tls13Kdf DTLS13_KDF;
  * Each step also derives that level's client and server traffic secrets, from which the record/packet
  * keys are made.
  */
-// Offsets into Tls13KeySchedule::s. Each term is one TLS13_SECRET_MAX slot, so a term sits at the
+// Offsets into Tls13KeySchedule::s. Each term is one TLS13_SECRET_MAX slot. Thus a term sits at the
 // same address whichever hash the schedule bound and only the bytes written inside it differ.
 #define TLS13_KS_EARLY 0                             ///< HKDF-Extract(0, PSK|0) - no-PSK: Extract(0, 0^L)
 #define TLS13_KS_HANDSHAKE TLS13_SECRET_MAX          ///< HKDF-Extract(Derive(early,"derived"), (EC)DHE)
@@ -120,6 +120,12 @@ typedef struct
     const uint8_t *transcript_hash; ///< Transcript-Hash of the relevant messages; H("") for "derived"
     uint8_t *out;                   ///< where the derived bytes land
     size_t out_len;                 ///< how many
+#if PROTOCORE_ENABLE_TLS_RESUMPTION
+    // The length of @c transcript_hash when it is not Hash.length, as for a ticket_nonce (RFC 8446 sec
+    // 4.6.1). A ticket_nonce can be empty. Thus a pointer gives the length, and NULL gives Hash.length.
+    // Derive-Secret reads it, and then sets it to NULL.
+    const size_t *p_context_length; ///< the context length, or NULL for Hash.length
+#endif
 } Tls13KsDeriveArgs;
 
 /** @brief RFC 8446 sec 7.1 steps 2 and 3: the (EC)DHE input, and the transcript each level is keyed off. */
@@ -186,7 +192,7 @@ typedef struct
  * @var Tls13KsNs::transcript_peek
  *                                  the digest so far, without disturbing the running context
  *
- * @ref Tls13KsBind::s is bytes the CONNECTION owns and holds for exactly as long as it lives, so the
+ * @ref Tls13KsBind::s is bytes the CONNECTION owns and holds for exactly as long as it lives. Thus the
  * schedule dies with it. It must arrive zeroed: TLS13_KS_ZEROS is the first extract's IKM and nothing
  * ever writes it. A null @c s leaves @ref Tls13KsNs::early false and every later step a no-op.
  *
@@ -201,6 +207,11 @@ typedef struct
     Tls13TranscriptArgs transcript_args;
     embed_bool ok;
     size_t len;
+#if PROTOCORE_ENABLE_TLS_RESUMPTION
+    // The PSK that the early step extracts (RFC 8446 sec 7.1), or NULL for the step with no PSK. The early
+    // step reads it, and then sets it to NULL. Thus a later schedule of another protocol uses no PSK.
+    const uint8_t *psk; ///< the PSK, @c len bytes, or NULL
+#endif
 } Tls13KsVars;
 
 /** @brief The operands and the outcome. */
@@ -220,8 +231,8 @@ typedef struct
     void (*const transcript_peek)(uint8_t *work);
 } Tls13KsNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Tls13KsV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Tls13KsV, or a region of the borrow at a fixed offset.
 void protocore_tls13_ks_expand_label(const uint8_t *work);
 void protocore_tls13_ks_derive_secret(const uint8_t *work);
 void protocore_tls13_ks_early(const uint8_t *work);
@@ -232,10 +243,10 @@ void protocore_tls13_ks_transcript_init(uint8_t *work);
 void protocore_tls13_ks_transcript_update(uint8_t *work);
 void protocore_tls13_ks_transcript_peek(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Tls13Ks.expand_label(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Tls13Ks.expand_label(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const Tls13KsNs Tls13Ks __attribute__((unused)) = {
     .expand_label = protocore_tls13_ks_expand_label,
     .derive_secret = protocore_tls13_ks_derive_secret,

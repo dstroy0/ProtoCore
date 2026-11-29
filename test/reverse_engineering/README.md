@@ -1,46 +1,51 @@
-# reverse_engineering - a high-speed DAQ capture + signal-analysis suite
+# reverse_engineering - a high speed DAQ capture and signal analysis suite
 
-An ESP32 DAQ node that pulls a triggered (or free-running) high-rate capture from an
-external instrument, streams it over WiFi in a compact self-describing binary frame, and a
-Python engine that turns the result into leakage/attack analytics across four genuinely
-different attack families: the _statistical_ ones that need many aligned traces (TVLA
-leakage detection, SNR-based points-of-interest, streaming Correlation Power Analysis against
-an AES-128 target), the _structural_ one that needs only ONE (Simple Power Analysis:
-decoding a secret directly from a trace's own shape - including, deliberately, from where a
-trace goes quiet. Silence has a pattern too, and the absence of an operation's characteristic
-burst can be exactly as informative as its presence), the _profiled_ one that trades an
-expensive one-time characterization pass for needing only a handful of live traces afterward
-(template attacks), and the one that needs no probe, amplifier, or ADC at all - just a
-stopwatch and a socket (timing side channels). See "Exotic technique: single-trace SPA"
-below - it is the one most worth learning early, because it is the attack that makes
-constant-time code non-optional. The timing section further down makes the same case from a
-completely different angle, with no analog signal involved anywhere.
+This suite has two parts. The first is an ESP32 DAQ node. It gets a capture at a high rate from an
+external instrument, with a trigger or with no trigger. It streams the capture over WiFi, in a compact binary frame
+that describes itself. The second is a Python engine. It turns the result into leakage and attack
+analytics, across four attack families that are really different:
 
-The same probe -> amplifier -> DAQ -> windowed-capture -> network pipeline applies to side-
-channel analysis (below), non-destructive testing (ultrasonic / eddy-current / acoustic-
-emission transient capture), and general hardware reverse engineering (bus or signal capture
-framed around an external trigger). Nothing before the Python side's AES hypothesis stage is
-SCA-specific.
+- The _statistical_ attacks need many aligned traces: TVLA leakage detection, SNR points of interest, and
+  a streaming Correlation Power Analysis (CPA) against an AES-128 target.
+- The _structural_ attack needs only ONE trace: Simple Power Analysis (SPA). It reads a secret directly
+  from the shape of one trace. That includes the places where a trace goes quiet. Quiet also has a
+  pattern: when the burst of an operation is not there, that tells as much as when it is there.
+- The attack _with a profile_ does one expensive characterization pass first. After that, it needs only a few
+  live traces (template attacks).
+- The last attack needs no probe, no amplifier and no ADC at all: only a stopwatch and a socket (timing
+  side channels).
 
-**Authorized use only.** Side-channel analysis of a device you do not own or do not have
-explicit written authorization to test is not something this project condones. This suite is
-built for security research, hardware evaluation labs, CTF/educational use, legitimate
-hardware research (interoperability and clean-room competitive engineering - characterizing a
-part's own physical behavior, not reproducing anyone's protected implementation), and
-authorized red-team work, all on hardware you own or are authorized to assess - the same
-posture as published academic SCA tooling (ChipWhisperer, Riscure Inspector) and the
-TVLA/ISO-17825 leakage-assessment methodology it implements.
+See "SPA on one trace" below. It is the most important attack to learn early, because it makes
+constant-time code necessary. The timing section below makes the same point from a completely
+different direction, with no analog signal.
 
-A deliberate design goal bees a **low-cost teaching platform for a school cyber range**:
-an ESP32 plus an off-the-shelf ADC front end (or just a lab bench scope you already have) is a
-fraction of the cost of a commercial SCA rig, and running it against intentionally weak or
-unprotected crypto (a bare AES implementation with no masking, no hiding) is a concrete way to
-teach _why_ constant-time and masked implementations exist - students see a real key fall out
-of a real power/EM trace instead of taking the vulnerability on faith. That is the same spirit
-as the rest of this library (say hi to Squirty in the root docs): approachable enough for a
-motivated kid to get a real result on real hardware, rigorous enough to be exactly the tool a
-working security engineer reaches for later. The field needs more people, and the best way in
-is a cheap board, a real trace, and a key that visibly falls out of it.
+The same pipeline (probe -> amplifier -> DAQ -> capture window -> network) applies to three areas. They
+are side-channel analysis (below), tests that do not damage the part, and general hardware reverse
+engineering. A test that does not damage the part is the capture of ultrasonic, eddy current or acoustic
+emission transients.
+Hardware reverse engineering is a bus or signal capture, in a frame around an external trigger. No part
+before the AES hypothesis stage on the Python side is specific to SCA.
+
+**Authorized use only.** This project does not support side-channel analysis of a device that you do not
+own. It also does not support it on a device that you have no explicit written permission to test. This suite is for security research,
+hardware evaluation labs, CTF and educational use, and authorized red team work. It is also for correct
+hardware research: interoperability, and clean room engineering against a competitor product. That is the
+characterization of the physical behavior of a part, and not a copy of the protected implementation of
+another person.
+
+All of that work must be on hardware that you own, or that you have permission to test. That is the same
+position as published academic SCA tooling (ChipWhisperer, `Riscure Inspector`), and as the TVLA/ISO-17825
+leakage assessment method that it implements.
+
+One design goal is a **low cost platform to teach in a school cyber range**. An ESP32 and a standard ADC
+front end cost a small part of a commercial SCA rig. Or use only a lab bench scope that you already have.
+Run it against weak crypto with no protection, for example a bare AES implementation with no mask and no
+hiding countermeasure. That teaches _why_ constant-time and masked implementations exist.
+
+Students see a real key come out of a real power or EM trace, and do not only trust that the
+vulnerability exists. That is the same spirit as the rest of this library (say hi to Squirty in the root
+documentation). It is easy enough for a motivated young person to get a real result on real hardware. It
+is also strict enough to be the exact tool that a working security engineer uses later.
 
 ## Architecture
 
@@ -51,40 +56,51 @@ current shunt      -->  amplifier      -->  (the three front     -->  (this firm
                           fixed or VGA)
 ```
 
-Three selectable firmware front ends, one wire protocol (`include/daq_protocol.h`) - see
-`src/main.cpp`'s top comment for the full picture:
+There are three firmware front ends that you can select, and one wire protocol
+(`include/daq_protocol.h`). See the top comment of `src/main.cpp` for the full picture.
 
-- **`daq_scpi_scope`** (default). The realistic case for most benches: the "high speed DAQ"
-  is a real oscilloscope, and its output is whatever `:WAVeform:DATA?` hands back over SCPI -
-  with or without the scope's own trigger armed. The firmware is a SCPI **controller**: it
-  opens a TCP connection to the scope's SCPI-RAW socket (port 5025, nearly universal across
-  modern benches) using the library's `network_drivers/transport` client and drives it with
-  `services/scpi`'s codec - both already shipped in this repository for exactly this "device
-  drives a bench instrument" role. No local ring buffer is needed: the scope already did its
-  own pre/post-trigger acquisition.
-- **`daq_adc_dma`**. The bare-metal case for a bench with no scope: an external ADC (AD9226 -
-  12-bit/65 MSPS single, or AD9238 - 12-bit/20-65 MSPS dual; see `adc_profiles.h` for others)
-  behind an FPGA/CPLD burst-capture front end drains a triggered burst into the node over SPI
-  or UART DMA (`services/dma`), handed off ISR-safe through the preempting work queue's DMA
-  lane (`services/preempt_queue`) to `services/trace_capture`, which holds an arbitrary
-  millisecond-sized pre-trigger ring and flushes the whole pre+post window the instant a
-  trigger lands. AD9238's SPI _configuration_ port (power-down, output format, test pattern -
-  not the sample data path, which is parallel-only and out of an MCU's reach at these rates)
-  is brought up over the real Arduino SPI library via `services/ad9238`, with a write/
-  read-back self-test at boot.
-- **`daq_adc_audio`**. No external ADC chip at all: the ESP32's own built-in ADC, polled via
-  `analogRead()` off a $1-2 piezo disc or electret mic (`AUDIO_ADC_PIN`, default GPIO34;
-  `adc_profiles.h`'s `DAQ_ADC_INTERNAL_AUDIO` profile), still feeding the same
-  `services/trace_capture` pre/post-trigger window assembler as the DMA front end above - just
-  fed one sample at a time by a paced polling task instead of a DMA burst, since there is no
-  external peripheral to drain. A rolling-RMS envelope over the last `AUDIO_RMS_WINDOW` samples
-  arms the trigger the instant the input rises `AUDIO_TRIGGER_MARGIN_CODES` above a slowly-
-  tracked ambient floor, so "capture what happened when you made a sound" needs no external
-  trigger wiring at all. Audio-band acoustic leakage (coil whine, capacitor/relay clicks) is a
-  real, published side channel: Genkin, Shamir & Tromer, _RSA Key Extraction via Low-Bandwidth
-  Acoustic Cryptanalysis_ (CRYPTO 2014).
+**The firmware does not build with the current library.** `src/main.cpp` uses `protocore_client_*`,
+`protocore_dma_*`, `protocore_ntp_*` and `protocore_pq_*` functions, which the library does not have. The
+Python engine and its tests do not need the firmware, and they run.
 
-Build either with PlatformIO from this directory:
+- **`daq_scpi_scope`** (default). This is the realistic case for most labs. The "high speed DAQ" is a
+  real oscilloscope. Its output is the answer of `:WAVeform:DATA?` over SCPI, with or without the trigger of
+  the scope itself.
+
+    The firmware is a SCPI **controller**. It opens a TCP connection to the
+    SCPI-RAW socket of the scope (port 5025, on almost each modern bench). It drives it with the codec of
+    `services/instrumentation/scpi`.
+
+    It needs no local ring buffer, because the scope already did its own pre-trigger and post-trigger
+    acquisition.
+
+- **`daq_adc_dma`**. The bare metal case, for a bench with no scope. An external ADC is behind an FPGA/CPLD
+  burst capture front end. The ADC can be an AD9226 (12-bit, 65 MSPS, one channel) or an AD9238 (12-bit,
+  20-65 MSPS, two channels). See `adc_profiles.h` for others. That front end sends a triggered burst to the node over SPI
+  or UART DMA.
+
+    The burst goes through the DMA lane of the preempt work queue (`server/core/preempt_queue`), safe for an
+    ISR, to `server/signaling/trace_capture`. That holds a pre-trigger ring of some milliseconds, and sends
+    the whole pre-trigger and post-trigger window at the moment of a trigger.
+
+    `server/peripherals/ad9238` starts the SPI _configuration_ port of the AD9238, over the real Arduino SPI
+    library, with a write and read-back self-test at boot. That port controls power-down, output format and
+    test pattern. It is not the sample data path, which is only parallel, and which an MCU cannot read at
+    these rates.
+
+- **`daq_adc_audio`**. No external ADC chip at all. It uses the built-in ADC of the ESP32, which reads a
+  $1-2 `piezo` disc or electret microphone again and again with `analogRead()` (`AUDIO_ADC_PIN`, default GPIO34; the
+  `DAQ_ADC_INTERNAL_AUDIO` profile of `adc_profiles.h`). It still gives the samples to the same window
+  assembler of `server/signaling/trace_capture` as the DMA front end above. But a poll task at a fixed rate gives
+  them one sample at a time, and not as a DMA burst. The reason is that there is no external peripheral.
+
+    A rolling RMS envelope over the last `AUDIO_RMS_WINDOW` samples arms the trigger when the input goes
+    `AUDIO_TRIGGER_MARGIN_CODES` above an ambient level that the code tracks slowly. Thus "capture what
+    occurred when you made a sound" needs no external trigger wire. Acoustic leakage in the audio band (coil
+    noise, capacitor and relay clicks) is a real, published side channel: Genkin, Shamir & Tromer, _RSA Key
+    Extraction via Low-Bandwidth Acoustic Cryptanalysis_ (CRYPTO 2014).
+
+Build each with PlatformIO from this directory:
 
 ```sh
 DAQ_WIFI_SSID='your-ssid' DAQ_WIFI_PASS='your-pass' \
@@ -104,12 +120,11 @@ DAQ_WIFI_SSID='your-ssid' DAQ_WIFI_PASS='your-pass' DAQ_ANALYSIS_HOST='192.168.1
   pio run -e daq_adc_audio -t upload --upload-port COM7
 ```
 
-`daq_adc_dma` runs on `services/dma`'s shipped ingress/egress **simulator**
-(`PROTOCORE_DMA_SIMULATE=1`, the default) until a real `protocore_dma_hw_*` SPI/UART backend is written
-_and hardware-verified_ - shipping an unverified driver is against this project's
-test-on-hardware rule (see `docs/KNOWN_LIMITATIONS.md`). The DMA -> preempt-queue -> trace-
-capture -> network pipeline above it is real and runs identically once that backend lands;
-nothing in this firmware changes.
+`daq_adc_dma` runs on the DMA **simulator** of MMgr (`PROTOCORE_DMA_SIMULATE=1`, the default). A real
+SPI/UART backend behind the `mmgr_praet_hw_*` hooks must have a hardware verification before the library
+uses it. That is the rule of this project to test on hardware (see `docs/KNOWN_LIMITATIONS.md`). The DMA
+-> preempt queue -> trace capture -> network pipeline above it is real. It runs in the same way with a
+real backend, and nothing in this firmware changes.
 
 ### Analog front end
 
@@ -117,20 +132,22 @@ nothing in this firmware changes.
 NF/EM probe or shunt --> conditioning amp (fixed or VGA gain, AC-coupled) --> ADC / scope input
 ```
 
-AC-couple the amplifier output so the ADC's input range holds the signal's swing around 0 V
-instead of a DC bias eating into full scale. If the amp is a digitally-controlled VGA (ADI's
-AD8331/AD8332 is the common pairing with an AD9226/AD9238 front end in reference designs),
-wire its gain control into `main.cpp`'s `daq_set_frontend_gain_db()` weak hook and fold the
-applied gain into `FRONTEND_GAIN_LINEAR` so the network engine sees physical volts at a known
-gain, not raw codes at an unknown one.
+Connect the amplifier output to the ADC through a capacitor (AC coupling). Thus the input range of the ADC
+holds the swing of the signal around 0 V. A DC bias then does not take part of the full scale.
+
+If the amplifier is a VGA with digital control, connect its gain control to the `daq_set_frontend_gain_db()`
+weak hook of `main.cpp`. ADI's AD8331/AD8332 is the common VGA with an AD9226/AD9238 front end in
+reference designs. Put the applied gain into `FRONTEND_GAIN_LINEAR`. Thus the network engine sees physical
+volts at a known gain, and not raw codes at an unknown gain.
 
 ## Wire protocol
 
-`include/daq_protocol.h` / `dpa_cpa_network_engine.py`'s `HEADER_FORMAT` (kept in exact sync -
-`struct.calcsize(HEADER_FORMAT) == 56` is asserted at import; `DAQ_PROTO_VERSION 2`). One
-packet: `[56-byte header][payload_len bytes of samples][uint16 payload CRC16]`. Binary,
-memcpy-framed, no text formatting anywhere in the per-window hot path - see the header's own
-doc comment for why that matters at DMA-chunk rates.
+`include/daq_protocol.h` and the `HEADER_FORMAT` of `dpa_cpa_network_engine.py` must stay exactly the same.
+The engine asserts `struct.calcsize(HEADER_FORMAT) == 56` at import, and `DAQ_PROTO_VERSION` is 2. One
+packet is `[56-byte header][payload_len bytes of samples][uint16 payload CRC16]`.
+
+It is binary, framed with `memcpy`, with no text format in the hot path of each window. See the Doxygen
+comment of the header itself for why that is important at the rate of the DMA transfers.
 
 | Field                | Type      | Meaning                                                                                    |
 | -------------------- | --------- | ------------------------------------------------------------------------------------------ |
@@ -153,191 +170,209 @@ doc comment for why that matters at DMA-chunk rates.
 | `payload_len`        | `u16`     | bytes following the header                                                                 |
 | `header_crc16`       | `u16`     | CRC16/CCITT-FALSE over the header (this field zeroed during calc)                          |
 
-Every window is fully self-describing (sample width, trigger split, physical scaling), so a
-SCPI oscilloscope pull and a raw ADC/DMA capture look identical on the wire past the header -
-`dpa_cpa_network_engine.py` never hardcodes a front end's assumptions.
+Each window describes itself fully: the sample width, the trigger split and the physical scale. Thus a
+pull from a SCPI oscilloscope and a raw ADC/DMA capture look the same on the wire after the header.
+`dpa_cpa_network_engine.py` never makes the assumptions of one front end.
 
-`SideChannelStreamReceiver` (`dpa_cpa_network_engine.py`) resyncs on the magic word on any
-corruption instead of tearing down the link, and independently verifies the header and
-payload CRCs. There is **no plaintext field on the wire** - the original mock firmware faked
-one (`memset(plaintext, 0xAA, 16)`); the real firmware makes no claim about what the target
-processed during a window, because that is not observable from an oscilloscope pull or a raw
-ADC burst on their own. Wire a `plaintext_source(trace_id) -> bytes | None` callback into
-`SideChannelStreamReceiver` when you have a real correlation source (a debug UART tap, a bus
-sniff, or simply that you are the one driving the target's input); TVLA and SNR need no
-plaintext at all.
+On each corruption, `SideChannelStreamReceiver` (`dpa_cpa_network_engine.py`) finds the magic word again,
+and does not close the link. It verifies the header CRC and the payload CRC separately.
 
-### Wall-clock sync (`wall_clock_us`)
+There is **no plaintext field on the wire**. The firmware makes no claim about what the target did during
+a window. An oscilloscope pull or a raw ADC burst alone cannot show that. When you have a real
+correlation source, give a `plaintext_source(trace_id) -> bytes | None` callback to
+`SideChannelStreamReceiver`. That source can be a diagnostic UART tap, a bus capture, or the fact that you drive
+the input of the target yourself. TVLA and SNR need no plaintext at all.
 
-`trace_id` alone only orders windows relative to each other; `wall_clock_us` anchors a window
-to a real Unix-epoch timestamp. `main.cpp`'s `wall_clock_us_now()` anchors `protocore_micros()`
-against `services/ntp_service`'s synced epoch second the first time `protocore_ntp_synced()` goes
-true, and re-anchors on every epoch-second rollover so `protocore_micros()`'s own wraparound never
-corrupts it - then adds the sub-second `protocore_micros()` delta for microsecond resolution riding
-on a whole-second NTP anchor. It reads `0` until the first sync lands, so a receiver can tell
-"no time source yet" from a real (if only ordinary-NTP-accurate) timestamp. This is what makes
-it possible to correlate multiple DAQ nodes' captures in absolute time - an EM probe node and a
-power-rail node capturing the _same_ physical event from two vantage points, or lining a
-capture up against an externally logged event time - without needing a shared trigger line
-between them. (`services/gnss_survey` in this library is position-surveying only, not a
-GNSS-PPS time source, so it is not a path to tighter-than-NTP sync today. Ordinary NTP is
-typically low-single-digit milliseconds, fine for this correlation use case, not for
-sub-microsecond multi-node alignment.)
+### Time of day sync (`wall_clock_us`)
+
+`trace_id` alone only puts the windows in order. `wall_clock_us` connects a window to a real Unix epoch
+time stamp. `wall_clock_us_now()` of `main.cpp` connects `protocore_micros()` to the epoch second of the NTP
+service, at the first sync. It does this again at each new epoch second. Thus the wrap of
+`protocore_micros()` never makes it wrong. It then adds the `protocore_micros()` change within the second,
+for a resolution of 1 µs on an NTP base of one second.
+
+It reads `0` until the first sync. Thus a receiver can tell "no time source yet" from a real time stamp
+(with only the accuracy of usual NTP). With it, you can match the captures of several DAQ nodes in
+absolute time. For example, an EM probe node and a power rail node can capture the _same_ physical event
+from two places. Or you can match a capture to the time of an external log entry. That needs no shared
+trigger line between the nodes.
+
+`services/timing_position/gnss/gnss_survey` in this library measures only the position. It is not a
+GNSS-PPS time source, and thus it cannot give a sync better than NTP. Usual NTP is typically a few ms. That
+is sufficient for this correlation use, but not for an alignment of several nodes below 1 µs.
 
 ## Analysis techniques (`dpa_cpa_engine.py`)
 
-- **Windowed cross-correlation trace alignment** - clock-jitter compensation; reliable when a
-  common deterministic waveform shape dominates the noise floor (any real captured execution
-  trace), not adversarially testable against a bare noise-plus-leak synthetic (see the code
-  comments in the smoke tests for why those skip it).
-- **Zero-phase (filtfilt) Butterworth bandpass** - strips DC bias and RF harmonics without the
-  phase shift a causal filter would reintroduce as apparent jitter.
-- **TVLA** (fixed-vs-random Welch's t-test, `|t| > 4.5`) - the ISO/IEC 17825 non-specific
-  leakage-detection standard: answers "does this implementation leak at all" without assuming
-  an AES Hamming model. So it is the right first pass before spending traces on a targeted
-  CPA. Goodwill et al., _A testing methodology for side-channel resistance validation_ (NIST
-  NIAT 2011); recent work rethinking TVLA for post-quantum targets is a live reminder that a
-  clean result is "no leakage **found**", not "no leakage" (Keysight, _Rethinking TVLA for
-  PQC_, 2025).
-- **SNR** per sample point - the standard points-of-interest metric, and the pre-filter step
-  ahead of a deep-learning SCA model in the current literature (2025-2026 CNN/Transformer
-  attacks reduce to the highest-SNR few hundred samples before training).
-- **Streaming (incremental) CPA** - running sums of x, x², y, y², xy update per batch. The
-  correlation matrix is a closed-form read of those sums (Le Bouder et al., _Computational
-  Aspects of Correlation Power Analysis_, IACR ePrint 2015/260). No full trace matrix is ever
-  held, so this scales to however long the DAQ link runs - the actual constraint a "chunking
-  from a high speed DAQ" firmware has to satisfy.
-- **Full AES-128 key recovery** - independent Hamming-distance CPA per SubBytes byte, all 16.
-- **Second-order CPA** (centered-product combining over a candidate points-of-interest pair)
-  for first-order-masked targets - masking is the standard algorithmic countermeasure, and a
-  first-order CPA alone reads as noise against it. See the Ledger Donjon writeups on
-  second-order attacks against masked Kyber/ML-KEM (2025) for the modern combiner context;
-  this module's version targets a masked AES SubBytes, the DPA-classic case.
+- **Trace alignment by cross correlation in a window** - compensation for clock jitter. It is reliable when a
+  common deterministic waveform shape is stronger than the noise (each real captured execution trace). A
+  synthetic trace of only noise and a leak cannot be an adversarial test of it. The code comments of the smoke
+  tests explain why those tests do not use it.
+- **Zero phase (`filtfilt`) Butterworth bandpass** - removes the DC bias and the RF harmonics. A causal
+  filter adds a phase shift, which looks like jitter, and this filter does not.
+- **TVLA** (fixed against random Welch `t-test`, `|t| > 4.5`) - the ISO/IEC 17825 standard for leakage
+  detection that is not specific. It answers "does this implementation leak at all" with no AES Hamming
+  model. Thus it is the correct first pass, before you use traces on a targeted CPA. Goodwill et al., _A
+  testing methodology for side-channel resistance validation_ (NIST NIAT 2011).
 
-## Exotic technique: single-trace SPA (`spa_engine.py`)
+    Recent work on TVLA for post-quantum targets shows clearly that a clean result is "no leakage **found**",
+    and not "no leakage" (Keysight, _Rethinking TVLA for PQC_, 2025).
 
-Everything above is _statistical_: it asks whether a sample point correlates with a
-hypothesis (or differs between two classes) once averaged over hundreds of traces. Simple
-Power Analysis asks a structurally different question of a **single** trace: does the trace's
-own shape - its sequence of active bursts and idle gaps - encode the secret directly? This is
-the attack Kocher's original 1996 DPA paper describes first, before it gets to the statistical
-part, and it is why constant-time code is not optional: if a crypto implementation's control
-flow depends on secret data (the textbook case is RSA/ECC square-and-multiply, where a
-"multiply" step runs only for a 1-bit), the presence or **absence** of that step's
-characteristic burst _is_ the secret bit, sitting there in one trace with no averaging and no
-key hypothesis needed. Silence is not the absence of information - a _patterned_ silence is
+- **SNR** at each sample point - the standard metric for points of interest. It is also the step that
+  selects samples before a deep learning SCA model in the current literature. CNN/Transformer attacks first
+  select the few hundred samples with the highest SNR, and then train.
+- **Streaming (incremental) CPA** - running sums of x, x², y, y² and xy, updated for each batch. The
+  correlation matrix is a closed form read of those sums (Le Bouder et al., _Computational Aspects of
+  Correlation Power Analysis_, IACR `ePrint` 2015/260). The engine never holds a full trace matrix. Thus it
+  scales to each length of the DAQ link run. That is the actual constraint for a firmware that streams
+  blocks from a high speed DAQ.
+- **Full AES-128 key recovery** - a separate Hamming distance CPA for each SubBytes byte, all 16.
+- **Second order CPA** (a centered product combiner over a pair of candidate points of interest), for
+  targets with first order masks. Masking is the standard algorithmic countermeasure, and a first order CPA
+  alone sees only noise against it. See the papers of Ledger Donjon on second order attacks against masked
+  Kyber/ML-KEM (2025) for the modern context of the combiner. The version of this module targets a masked
+  AES SubBytes, the classic DPA case.
+
+## SPA on one trace (`spa_engine.py`)
+
+Each technique above is _statistical_. It asks if a sample point has a correlation with a hypothesis (or is
+different between two classes), with the mean of hundreds of traces. Simple Power Analysis asks a question of a
+**single** trace, with a different structure. Does the shape of the trace (its sequence of active bursts
+and idle gaps) give the secret directly?
+
+The original DPA paper of Kocher (1996) describes this attack first, before the statistical part. That is
+why constant-time code is necessary.
+
+The control flow of a crypto implementation can depend on secret
+data. The textbook case is RSA/ECC square and multiply, where a "multiply" step runs only for a 1-bit. Then
+the presence or the **absence** of the burst of that step _is_ the secret bit, in one trace. It needs no
+mean, and no key hypothesis. A quiet part of a trace can also give information: a quiet part _with a pattern_ is
 data.
 
-- **Activity-envelope segmentation** - a moving-energy envelope thresholded via Otsu's method
-  (Otsu, _A Threshold Selection Method from Gray-Level Histograms_, IEEE SMC 1979 - a 1-D
-  image-processing technique applied here to a power/EM envelope instead of pixel intensities)
-  into alternating burst/gap runs, with no hand-picked magic threshold.
-- **Periodic burst-count decoding** - the square-and-multiply case: count bursts per period
-  (autocorrelation-estimated if not already known). One burst = a 0 bit; two or more = a 1 bit
-    - the extra burst's _absence_ is read as directly as its presence.
-- **Zero-value scan** - flags bursts with anomalously low energy relative to the population:
-  multiplying or adding by zero characteristically switches fewer bits than a random operand,
-  and stands out without knowing which operation it was. See Akishita & Takagi, _Zero-Value
-  Point Attacks on Elliptic Curve Cryptosystem_ (ISC 2003), for the ECC case this generalizes
-  from.
+- **Segmentation by activity envelope** - a moving energy envelope, with a threshold from the method of
+  Otsu. See Otsu, _A Threshold Selection Method from Gray-Level Histograms_ (IEEE SMC 1979). That is a 1-D
+  image technique, applied here to a power or EM envelope in place of pixel intensities. It
+  gives alternate runs of bursts and gaps, with no magic threshold that a person selects by hand.
+- **Decode by periodic burst count** - the square and multiply case. Count the bursts in each period
+  (from the correlation of the trace with itself, if you do not know the period). One burst is a 0 bit, and two or more are a 1
+  bit. The decoder reads the _absence_ of the extra burst as directly as its presence.
+- **Zero value scan** - marks each burst with an energy that is very low, compared to the other bursts.
+  A multiply or an add with zero switches fewer bits than a random operand. Thus it is clear, with no
+  knowledge of the operation. See Akishita & Takagi, _Zero-Value Point Attacks on Elliptic Curve
+  Cryptosystem_ (ISC 2003), for the ECC case that this comes from.
 
-`tests/simulate_pipeline.py` sends one synthetic square-and-multiply trace over the _same_
-wire protocol as the CPA batch and decodes its 12-bit bit pattern alone, off one window - see
-it run end to end alongside the statistical techniques above.
+`tests/simulate_pipeline.py` sends one synthetic square and multiply trace over the _same_ wire protocol
+as the CPA batch. It reads the 12-bit pattern of that one window alone. See it run from end to end,
+with the statistical techniques above.
 
 ## Template attacks (`template_attack_engine.py`)
 
-CPA and TVLA are both _unprofiled_: they know a leakage model (Hamming distance) but nothing
-about the specific device's leakage shape. A **template attack** characterizes that shape
-first, then needs far fewer traces to attack with it afterward - the standard worst-case SCA
-evaluation model (an evaluator profiles on a clone device with a known key, the way a real
-assessment would use a purchased or otherwise available reference unit). Chari, Rao, Rohatgi,
-_Template Attacks_ (CHES 2002); this module's pooled-covariance simplification (one shared
-covariance matrix across classes, only the per-class means differ) follows Choudary & Kuhn,
-_Efficient Template Attacks_ (CARDIS 2013), which stays numerically stable with a far more
-modest profiling set than a full per-class covariance needs.
+CPA and TVLA both have _no profile_. They know a leakage model (Hamming distance), but nothing about the
+leakage shape of the specific device. A **template attack** first characterizes that shape. After that,
+the attack needs far fewer traces.
 
-- **Profile** (`TemplateAttack.profile`) - build a Gaussian template (mean + pooled covariance)
-  per Hamming-weight class (0-8) of the leaking intermediate, at a handful of SNR-selected
-  points of interest (`select_poi`, reusing `dpa_cpa_engine.signal_to_noise_ratio`).
-- **Attack** (`TemplateAttack.attack_key_byte`) - score an unknown trace against every class by
-  Mahalanobis distance, then sum each of the 256 key hypotheses' predicted-class
-  log-likelihood across a handful of attack traces; the hypothesis that best explains what was
-  actually observed wins. The demo profiles on 3000 known-key traces from a clone device, then
-  recovers the target's own (unknown, different) key byte from as few as 5-20 attack traces.
+It is the standard SCA evaluation model for the worst case. The person who does the evaluation makes the
+profile on a clone device with a known key. A real assessment does the same with a reference unit that it
+gets. Chari, Rao, Rohatgi, _Template Attacks_ (CHES 2002).
 
-    python template_attack_engine.py
+This module uses a pooled covariance: one covariance matrix that all classes share, and only the mean of
+each class is different. That follows Choudary & Kuhn, _Efficient Template Attacks_ (CARDIS 2013). It
+stays numerically stable with a much smaller profile set than a full covariance for each class needs.
+
+- **Profile** (`TemplateAttack.profile`) - builds a Gaussian template (mean + pooled covariance) for each
+  Hamming weight class (0-8) of the intermediate value that leaks. It uses some points of interest that the
+  SNR selects (`select_poi`, with `dpa_cpa_engine.signal_to_noise_ratio`).
+- **Attack** (`TemplateAttack.attack_key_byte`) - scores an unknown trace against each class by the
+  Mahalanobis distance. Then it adds up the log likelihood of the predicted class of each of the 256 key
+  hypotheses, across some attack traces. The hypothesis that best explains the observed values wins.
+
+    The demo makes the profile on 3000 traces with a known key from a clone device. Then it finds the own
+    (unknown, different) key byte of the target from only 5-20 attack traces.
+
+```sh
+python template_attack_engine.py
+```
 
 ## Timing side channel (`timing_engine.py`)
 
-The cheapest entry point in this entire suite: no probe, amplifier, ADC, or scope - just a
-stopwatch and a TCP socket. A naive secret comparison that returns the instant it finds a
-mismatched byte leaks how much of a guess's prefix was correct through how long it took to
-answer - Kocher's original 1996 timing-attacks paper, made remotely practical over a real
-network by Brumley & Boneh, _Remote Timing Attacks Are Practical_ (USENIX Security 2003).
+This is the least expensive way into this whole suite. It needs no probe, no amplifier, no ADC and no
+scope: only a stopwatch and a TCP socket. A simple secret compare returns at the first byte that does not
+match. Thus the time of the answer tells how much of the prefix of a guess was correct. That is the
+original timing attack paper of Kocher (1996). Brumley & Boneh, _Remote Timing Attacks Are Practical_
+(USENIX Security 2003), made it practical over a real network.
 
-- **`VulnerableCompareServer`** - early-exit byte-by-byte compare. `recover_secret_via_timing`
-  guesses one byte at a time, measuring every candidate's response latency as a min-of-N-trials
-  per candidate (jitter only ever adds delay, so the minimum across trials is the least-biased
-  estimate of the true cost - Crosby, Wallach & Riedi, _Opportunities and Limits of Remote
-  Timing Attacks_, 2009) and taking a majority vote across several independent full-alphabet
-  scans per byte position for extra margin against a stray scheduling spike.
-- **`ConstantTimeCompareServer`** - the fix: walk every byte unconditionally and combine with
-  OR-of-XOR rather than branching on the result, so total execution time depends only on the
-  guess's length, never its content (`services/jwt`'s `jwt_verify_hs256` in this library's C++
-  side already does the same for exactly this reason). `position_latency_spread` gives a single
-  number - max-min latency across every candidate byte at a position - that collapses by an
-  order of magnitude or more once the fix is in, a clean before/after readout of the leak.
+- **`VulnerableCompareServer`** - an early exit compare, one byte at a time. `recover_secret_via_timing`
+  guesses one byte at a time. For each candidate, it measures the minimum response latency of N trials.
+  Jitter only adds delay. Thus the minimum of the trials is the estimate of the true cost with the least
+  bias. See Crosby, Wallach & Riedi, _Opportunities and Limits of Remote Timing Attacks_ (2009).
 
-    python timing_engine.py
+    It also takes the result that most of several separate scans of the full alphabet give, for each byte
+    position. That gives more margin against a random delay of the scheduler.
 
-## Vulnerable vs. hardened: countermeasures that change the outcome (`hardening_demo.py`)
+- **`ConstantTimeCompareServer`** - the fix. It reads each byte, always, and combines the results with
+  OR-of-XOR, and does not branch on the result. Thus the total time depends only on the length of the
+  guess, and never on its content. The JWT verify of `services/security/jwt`, on the C side of this
+  library, does the same, for exactly this reason.
 
-Two before/after stories, built entirely on the analysis primitives already above - the payoff
-the rest of the toolbox builds toward: not just "here is an attack" but "here is what a
-specific implementation choice actually does to it," with both directions run and asserted.
+    `position_latency_spread` gives one number for each position: the maximum latency minus the minimum
+    latency across each candidate byte. It becomes ten or more times smaller after the fix. That is a clean
+    before and after reading of the leak.
 
-- **Masking vs. CPA order.** A first-order Boolean-masked target (`intermediate = share1 ^
-mask`, a fresh uniform-random `mask` every trace) defeats a first-order CPA outright -
-  individually, neither share's Hamming weight correlates with the real intermediate. That IS
-  the security property masking buys. `compute_second_order_cpa`'s centered-product combiner
-  over both share positions recovers the key anyway (Messerges, _Using Second-Order Power
-  Analysis to Attack DPA Resistant Software_, CHES 2000): masking raises the bar, it does not
-  remove the leakage.
-- **Desync vs. alignment.** A randomly time-jittered leak (a "hiding" countermeasure, cheaper
-  than masking) defeats a naive fixed-sample-position CPA outright - the correlation smears
-  across however many sample positions the jitter can land on. Windowed cross-correlation
-  realignment (`align_trace_jitter`) against a strong shared reference feature undoes a simple
-  single-shift-per-trace jitter and recovers the key anyway - real hiding countermeasures need
-  jitter deep or irregular enough to survive this, which is the point of the story, not that
-  hiding is worthless.
+```sh
+python timing_engine.py
+```
 
-    python hardening_demo.py
+## Weak against strong: countermeasures that change the result (`hardening_demo.py`)
 
-## Target firmware: vulnerable vs. hardened (`targets/leaky_target/`)
+Two before and after stories. They use only the analysis primitives above. That is the final purpose of
+the set of tools. It does not only say "here is an attack". It says "here is what a specific implementation
+choice actually does to it", and runs and asserts the two directions.
 
-Everything above is capture and analysis tooling - it needs something real to point a probe at.
-`targets/leaky_target/` is a physically-probeable target: a single AES SubBytes step
-(`PROTOCORE_AES_SBOX[plaintext ^ KEY_BYTE] ^ plaintext`, the exact Hamming-distance intermediate this
-whole suite's CPA/TVLA/SPA/template code already targets) running on real silicon, with
-`TRIGGER_PIN` (default GPIO4) toggling around it so a capture front end has a clean edge to arm
-on. Two build environments, one source file:
+- **Masking against the order of the CPA.** A target with a first order Boolean mask (`intermediate =
+share1 ^ mask`, with a new uniform random `mask` on each trace) stops a first order CPA completely.
+  Alone, the Hamming weight of neither share has a correlation with the real intermediate. That IS the security
+  property that masking gives.
 
-- **`vulnerable`** - the op runs at a fixed time after the trigger edge, every iteration. A CPA
-  at that fixed sample offset recovers `KEY_BYTE` cleanly.
-- **`hardened`** - the same op, preceded by a random `0`-`DESYNC_WINDOW_US` delay drawn fresh
-  every iteration - `hardening_demo.py`'s Story 2 desync countermeasure, running on real
-  hardware instead of a synthetic trace. Defeats a naive fixed-position CPA unless the desync
-  window is shallow enough for realignment to undo it.
+    The centered product combiner of `compute_second_order_cpa`, over the two share positions, still finds
+    the key (Messerges, _Using Second-Order Power Analysis to Attack DPA Resistant Software_, CHES 2000).
+    Masking makes the attack more difficult, but it does not remove the leakage.
+
+- **Random delay against alignment.** A leak with random time jitter (a hiding countermeasure, which costs
+  less than masking) stops a simple CPA at a fixed sample position completely. The correlation spreads
+  across each sample position that the jitter can move it to.
+
+    A new alignment with windowed cross correlation (`align_trace_jitter`), against a strong shared
+    reference feature, removes a simple jitter of one shift for each trace. It still finds the key. A real
+    hiding countermeasure needs a jitter that is deep or irregular enough to resist this. That is the point
+    of the story, and not that hiding has no value.
+
+```sh
+python hardening_demo.py
+```
+
+## Target firmware: weak and strong (`targets/leaky_target/`)
+
+Each part above is capture and analysis tooling, and it needs a real target for the probe.
+`targets/leaky_target/` is a target that you can probe physically. It runs one AES SubBytes step on real
+silicon: `PROTOCORE_AES_SBOX[plaintext ^ KEY_BYTE] ^ plaintext`. That is the exact Hamming distance
+intermediate that the CPA/TVLA/SPA/template code of this suite already targets. `TRIGGER_PIN` (default
+GPIO4) changes state around it, and thus a capture front end has a clean edge to arm on. There are two
+build environments, from one source file:
+
+- **`vulnerable`** - the operation runs at a fixed time after the trigger edge, on each iteration. A CPA at
+  that fixed sample offset finds `KEY_BYTE` cleanly.
+- **`hardened`** - the same operation, after a random delay of `0`-`DESYNC_WINDOW_US`, new on each
+  iteration. That is the random delay countermeasure of Story 2 of `hardening_demo.py`, on real hardware in
+  place of a synthetic trace. It stops a simple CPA at a fixed position, unless the delay window is small
+  enough for an alignment to remove it.
 
 ```sh
 cd targets/leaky_target
 pio run -e vulnerable -t upload --upload-port COM7   # or -e hardened
 ```
 
-Tail the target's own serial log (`PT <iteration> <plaintext_hex>`) alongside a DAQ node's
-capture log to correlate a captured `trace_id` with the plaintext that produced it - the same
-`plaintext_source(trace_id) -> bytes | None` hook the wire protocol section above describes.
+Read the serial log of the target (`PT <iteration> <plaintext_hex>`) beside the capture log of a DAQ node.
+Thus you can match a captured `trace_id` to the plaintext that made it. That is the same
+`plaintext_source(trace_id) -> bytes | None` hook that the wire protocol section above describes.
 
 ## Setup
 
@@ -370,44 +405,43 @@ python hardening_demo.py
 python -m tests.simulate_pipeline
 ```
 
-## New library primitives this work added (`src/`)
+## The library primitives that this suite uses (`src/`)
 
-- **`services/trace_capture`** (`PROTOCORE_ENABLE_TRACE_CAPTURE`) - the pre/post-trigger window
-  assembler: a continuously-running pre-trigger ring, `protocore_tc_trigger()` freezing it as the
-  window's pre-trigger half, `protocore_tc_feed()` filling the post-trigger half and firing the sink
-  on completion. Zero-heap, fail-closed (one capture in flight), ISR-safe. Host-tested
-  (`test/test_trace_capture`).
-- **`services/ad9238`** (`PROTOCORE_ENABLE_AD9238`) - the AD9238's SPI configuration-port framing
-  (the 16-bit instruction word + shadow-register transfer shared across this generation of ADI
-  high-speed ADCs). Host-tested (`test/test_ad9238`); the per-register bit-field constants are
-  transcribed from the datasheet and, per this project's hardware-verification policy, not yet
-  confirmed against physical silicon - see `server/peripherals/ad9238/ad9238.h`'s confidence note before
-  writing to a real part.
-- **`services/clock.h`: `protocore_cycles()` / `protocore_cycles_to_ns()`** - a CPU-cycle-counter time
-  source for sub-microsecond jitter measurement, alongside the existing millisecond/microsecond
-  tiers. `protocore_micros()` under-resolves a single SPI-DMA transaction (one byte at 20 MHz SPI is
-  400 ns); `trace_capture` uses this to report `assembly_ns` (trigger-to-window latency).
-- **`services/dma`: `protocore_dma_event::t_us`** - a microsecond completion timestamp alongside the
-  existing `t_ms`, for peripherals fast enough to complete several transfers inside one
-  millisecond tick.
+- **`server/signaling/trace_capture`** (`PROTOCORE_ENABLE_TRACE_CAPTURE`) - the window assembler for the
+  pre-trigger and post-trigger samples. A pre-trigger ring runs all the time. `TraceCapture.trigger()`
+  holds it as the pre-trigger half of the window. `TraceCapture.feed_in()` fills the post-trigger half, and
+  calls the sink when the window is complete. It uses no heap, it fails closed (one capture at a time), and
+  it is safe in an ISR. The host test `native_trace_capture` covers it.
+- **`server/peripherals/ad9238`** (`PROTOCORE_ENABLE_AD9238`) - the frame format of the SPI configuration
+  port of the AD9238. That is the 16-bit instruction word, and the shadow register transfer that this
+  generation of ADI high speed ADCs shares. The host test `native_ad9238` covers it.
+
+    The bit field constants of each register come from the data sheet. The project rule for hardware
+    verification says that they need a check against physical silicon. Read the confidence note of
+    `server/peripherals/ad9238/ad9238.h` before you write to a real part.
+
+- **`server/clock/clock.h`: `protocore_cycles()` / `protocore_cycles_to_ns()`** - a time source from the CPU
+  cycle counter, for jitter measurement below 1 µs, beside the ms and µs tiers. `protocore_micros()` cannot
+  resolve one SPI-DMA transaction (one byte at 20 MHz SPI is 400 ns). `trace_capture` uses it to report
+  `assembly_ns` (the latency from the trigger to the window).
 
 ## Known limitations
 
-- `daq_adc_dma`'s bulk sample ingest runs on the shipped DMA simulator until a real
-  `protocore_dma_hw_*` SPI/UART backend is written and bench-verified (see `docs/KNOWN_LIMITATIONS.md`
-    - this is a whole-library policy, not specific to this firmware).
-- `services/ad9238`'s per-register bit fields need confirmation against your part's exact
-  datasheet revision before a real SPI write (see the confidence note in `ad9238.h`).
-- `adc_profiles.h`'s `DAQ_ADC_GENERIC` profile is a conservative placeholder - fill in your
-  part's real resolution / max rate / pipeline latency rather than shipping traces with the
-  wrong scaling.
-- The SCPI command macros in `main.cpp` (`SCPI_WAVE_*`) match the `:WAVeform:...` subsystem
-  naming common to Keysight/Rigol/Siglent benches; a Tektronix uses `WFMOutpre:` / `CURVe?`
-  instead - swap the macros for your instrument.
-- `daq_adc_audio`'s capture quality depends on the ESP32's built-in ADC, which is well known to
-  be noisier and less linear than a dedicated external ADC (AD9226/AD9238) - fine for the
-  acoustic-cryptanalysis teaching demo this profile targets, not a substitute for a real DAQ
-  front end in a rigorous evaluation.
-- `wall_clock_us` is only as accurate as `services/ntp_service`'s ordinary NTP sync (typically
-  low-single-digit milliseconds), not a GNSS-PPS-disciplined clock - see "Wall-clock sync"
-  above for what it is and is not good for.
+- The DAQ firmware (`src/main.cpp`) uses `protocore_client_*`, `protocore_dma_*`, `protocore_ntp_*` and
+  `protocore_pq_*` functions, which the library does not have. It does not build until it uses the current
+  API.
+- The bulk sample input of `daq_adc_dma` runs on the DMA simulator, until a real SPI/UART backend behind the
+  `mmgr_praet_hw_*` hooks has a verification on a bench. See `docs/KNOWN_LIMITATIONS.md`: this is a rule of
+  the whole library, and not only of this firmware.
+- The register bit fields of `server/peripherals/ad9238` need a check against the exact data sheet revision
+  of your part, before a real SPI write. See the confidence note in `ad9238.h`.
+- The `DAQ_ADC_GENERIC` profile of `adc_profiles.h` is a safe placeholder. Put in the real resolution, the
+  maximum rate and the pipeline latency of your part. Do not send traces with the wrong scale.
+- The SCPI command macros in `main.cpp` (`SCPI_WAVE_*`) match the `:WAVeform:...` subsystem names that
+  Keysight/Rigol/Siglent instruments share. A Tektronix uses `WFMOutpre:` / `CURVe?` in their place. Change the
+  macros for your instrument.
+- The capture quality of `daq_adc_audio` depends on the built-in ADC of the ESP32. It has more noise and is
+  less linear than a dedicated external ADC (AD9226/AD9238). It is good for the acoustic cryptanalysis
+  lesson of this profile. It does not replace a real DAQ front end in a strict evaluation.
+- `wall_clock_us` is only as accurate as the usual NTP sync of the NTP service (typically a few ms). It is
+  not a clock that GNSS-PPS corrects. See "Time of day sync" above for what it is good for.

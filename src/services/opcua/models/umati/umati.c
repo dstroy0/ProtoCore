@@ -16,7 +16,7 @@
 #if PROTOCORE_ENABLE_UMATI
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "services/opcua/models/umati/umati.h"
 #include "services/opcua/opcua.h"
 
@@ -86,24 +86,24 @@ enum : uint32_t // NOSONAR(cpp:S3642): as above, node ids used as bare uint32_t
 
 // All MachineTool model state, owned by one instance (internal linkage): the bound machine-data
 // pointer the resolvers read from. Null until protocore_umati_bind(); a Read/Browse before binding is a clean
-// miss (BadNodeIdUnknown), so the server never dereferences a null model.
+// miss (BadNodeIdUnknown). Thus the server never dereferences a null model.
 typedef struct
 {
     const UmatiMachineTool *mt;
     uint16_t ns; // the index the server gave UMATI_NS_URI
 } UmatiCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define UMATI_OFF_CTX 0u
 static_assert(UMATI_OFF_CTX + sizeof(UmatiCtx) <= PROTOCORE_UMATI_BORROW,
               "PROTOCORE_UMATI_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(UMATI_OFF_CTX % _Alignof(UmatiCtx) == 0,
               "UMATI_OFF_CTX is not a multiple of alignof(UmatiCtx) - UMATI_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -199,7 +199,7 @@ static int32_t add_var(const UmatiCtx *c, OpcUaReference *out, int32_t n, uint32
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -211,12 +211,16 @@ typedef struct
 } UmatiOwnCtx;
 static UmatiOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(umati_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UMATI_BORROW));
+LocusCarcerum(umati_span_site, MMGR_MINIMUM_SECURITY(umati_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_umati_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_UMATI_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&umati_span_site.umati_span_cells, PROTOCORE_UMATI_BORROW);
     }
     return s_own.span;
 }
@@ -225,17 +229,17 @@ void protocore_umati_bind(uint8_t *work, const UmatiMachineTool *mt)
 {
 
     UMATI_CTX(work)->mt = mt;
-    // The NamespaceArray is the server's (Part 3 sec 8.2.2), so these nodes are served at whatever
-    // index it gave this model's URI rather than at a number the model picked.
+    // The NamespaceArray is the server's (Part 3 sec 8.2.2). Thus these nodes are served at whatever
+    // index it gave this model's URI and not at a number the model picked.
     UMATI_CTX(work)->ns = protocore_opcua_namespace_index(UMATI_NS_URI);
 }
 
-// OPC UA Part 4 sec 5.11.2: Read is a Server service over the Server's AddressSpace, so this is the
-// server's OpcUaReadHandler contract rather than an entry of this module's own.
+// OPC UA Part 4 sec 5.11.2: Read is a Server service over the Server's AddressSpace. Thus this is the
+// server's OpcUaReadHandler contract and not an entry of this module's own.
 static embed_bool umati_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the accessor
-    // rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
+    // and not a parameter.
     uint8_t *work = protocore_umati_span();
     const UmatiMachineTool *mt = UMATI_CTX(work)->mt;
     if (!mt || ns != UMATI_CTX(work)->ns || attribute != OPCUA_ATTR_VALUE)
@@ -303,7 +307,7 @@ static embed_bool umati_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUa
     case AX_Z_POS:
         set_f64(out, mt->axis_z.actual_position);
         return EMBED_TRUE;
-    // Production. ActiveProgram is an Object, so it has no value of its own: the program string is
+    // Production. ActiveProgram is an Object. Thus it has no value of its own: the program string is
     // its Name property, which is where ProductionActiveProgramType puts it.
     case PROD_ACTIVEPROG_NAME:
         set_str(out, mt->active_program);
@@ -323,12 +327,12 @@ static embed_bool umati_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUa
     }
 }
 
-// OPC UA Part 4 sec 5.9.2: Browse is a Server service that discovers a Node's References, so this is
-// the server's OpcUaBrowseHandler contract rather than an entry of this module's own.
+// OPC UA Part 4 sec 5.9.2: Browse is a Server service that discovers a Node's References. Thus this is
+// the server's OpcUaBrowseHandler contract and not an entry of this module's own.
 static int32_t umati_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the accessor
-    // rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
+    // and not a parameter.
     uint8_t *work = protocore_umati_span();
     const UmatiCtx *c = UMATI_CTX(work);
     const UmatiMachineTool *mt = c->mt;

@@ -13,7 +13,7 @@ EMBED_BEGIN_DECLS
  * @brief Modbus TCP master codec + register scanner (PROTOCORE_ENABLE_MODBUS_MASTER).
  *
  * The master/client side of Modbus: build a read-request ADU (MBAP header + PDU)
- * and parse the slave's response into register values, so an application can poll
+ * and parse the slave's response into register values. Thus an application can poll
  * or auto-discover a slave's registers. Pure - no sockets, no heap - so it is
  * host-tested as a full round-trip against the slave codec (Modbus.process_adu).
  * The app supplies the transport (send the ADU, receive the reply).
@@ -21,19 +21,18 @@ EMBED_BEGIN_DECLS
  * Auto-discovery pattern: walk the address space one read at a time; a register
  * exists where the response parses without a Modbus exception.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_MODBUS_MASTER_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*build_read)(const uint8_t *, uint8_t, uint16_t, uint8_t, uint16_t, uint16_t, uint8_t *, size_t);
@@ -59,7 +58,7 @@ PROTOCORE_NS_LAYOUT(ModbusMasterNs, build_read, parse_response, build_read_bits,
 
 /**
  * @brief Build a read-request ADU (FC 0x03 holding or 0x04 input registers).
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param fc MODBUS_FC_READ_HOLDING_REGS (0x03) or MODBUS_FC_READ_INPUT_REGS (0x04)
  * @param txid transaction id echoed by the slave (caller's correlation token)
  * @param unit unit / slave id
@@ -73,7 +72,7 @@ size_t protocore_modbus_master_build_read(const uint8_t *work, uint8_t fc, uint1
                                           uint16_t count, uint8_t *out, size_t cap);
 /**
  * @brief Parse a read-response ADU into register values.
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param adu response bytes (MBAP + PDU)
  * @param len response length
  * @param regs_out destination for parsed 16-bit register values
@@ -85,7 +84,7 @@ int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *a
                                            size_t max_regs, uint8_t *exception_out);
 /**
  * @brief Build a read-bits request ADU (FC 0x01 coils or 0x02 discrete .
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param fc MODBUS_FC_READ_COILS (0x01) or ::MODBUS_FC_READ_DISCRETE_INPUTS (0x02)
  * @param txid transaction id echoed by the slave
  * @param unit unit / slave id
@@ -99,7 +98,7 @@ size_t protocore_modbus_master_build_read_bits(const uint8_t *work, uint8_t fc, 
                                                uint16_t start, uint16_t count, uint8_t *out, size_t cap);
 /**
  * @brief Parse a read-bits response ADU (FC 0x01 / 0x02) into one byte (0/1).
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param adu Adu
  * @param len Len
  * @param count the number of bits requested (1..2000)
@@ -113,7 +112,7 @@ int protocore_modbus_master_parse_read_bits_response(const uint8_t *work, const 
                                                      uint8_t *exception_out);
 /**
  * @brief Build a Write Single Coil request ADU (FC 0x05).
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param txid Txid
  * @param unit Unit
  * @param addr Addr
@@ -126,7 +125,7 @@ size_t protocore_modbus_master_build_write_single_coil(const uint8_t *work, uint
                                                        embed_bool on, uint8_t *out, size_t cap);
 /**
  * @brief Build a Write Multiple Coils request ADU (FC 0x0F).
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param txid Txid
  * @param unit Unit
  * @param start Start
@@ -141,7 +140,7 @@ size_t protocore_modbus_master_build_write_multiple_coils(const uint8_t *work, u
                                                           uint8_t *out, size_t cap);
 /**
  * @brief Build a Write Single Register request ADU (FC 0x06).
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param txid transaction id echoed by the slave
  * @param unit unit / slave id
  * @param addr register address
@@ -154,7 +153,7 @@ size_t protocore_modbus_master_build_write_single(const uint8_t *work, uint16_t 
                                                   uint16_t value, uint8_t *out, size_t cap);
 /**
  * @brief Build a Write Multiple Registers request ADU (FC 0x10).
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param txid transaction id echoed by the slave
  * @param unit unit / slave id
  * @param start first register address
@@ -168,7 +167,7 @@ size_t protocore_modbus_master_build_write_multiple(const uint8_t *work, uint16_
                                                     const uint16_t *values, uint16_t count, uint8_t *out, size_t cap);
 /**
  * @brief Parse a write-response ADU (FC 0x05, 0x06, 0x0F, or 0x10). A normal .
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param adu response bytes (MBAP + PDU)
  * @param len response length
  * @param addr_out set to the echoed address / start (nullable)
@@ -179,7 +178,7 @@ int protocore_modbus_master_parse_write_response(const uint8_t *work, const uint
                                                  uint16_t *addr_out, uint8_t *exception_out);
 /**
  * @brief Build a Mask Write Register request ADU (FC 0x16). The slave .
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param txid Txid
  * @param unit Unit
  * @param addr Addr
@@ -193,7 +192,7 @@ size_t protocore_modbus_master_build_mask_write(const uint8_t *work, uint16_t tx
                                                 uint16_t and_mask, uint16_t or_mask, uint8_t *out, size_t cap);
 /**
  * @brief Build a Read/Write Multiple Registers request ADU (FC 0x17): write.
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param txid Txid
  * @param unit Unit
  * @param read_start / read_count the registers to read back (1..125)
@@ -211,7 +210,7 @@ size_t protocore_modbus_master_build_read_write_multiple(const uint8_t *work, ui
                                                          size_t cap);
 /**
  * @brief Parse a Mask Write Register response (FC 0x16), which echoes the .
- * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param adu Adu
  * @param len Len
  * @param addr_out / and_out / or_out receive the echoed fields (each nullable)

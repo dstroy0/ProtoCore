@@ -6,6 +6,7 @@
 // the promiscuous rx callback runs. The channel-hop scan and the radio are out of scope.
 //
 // Build/flash:  idf.py -C test/performance_benching/wifi_sniffer -t upload --upload-port COM7
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/radio/wifi_sniffer/wifi_sniffer.h"
 
@@ -17,7 +18,7 @@ void dbench_run(void)
 {
     // A 24-byte 802.11 beacon MAC header (mgmt/beacon, no DS bits) + a little body.
     static uint8_t frame[40];
-    memset(frame, 0, sizeof(frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0), .bytes = (sizeof(frame)));
     frame[0] = 0x80; // mgmt, beacon
     for (int i = 4; i < 22; i++)
     {

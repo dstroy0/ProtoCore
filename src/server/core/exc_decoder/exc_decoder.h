@@ -141,8 +141,8 @@ typedef struct
     void (*const erase)(const uint8_t *work);
 } ExcDecoderNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in ExcV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in ExcV, or a region of the borrow at a fixed offset.
 void protocore_exc_parse(const uint8_t *work);
 void protocore_exc_json(const uint8_t *work);
 #if PROTOCORE_HAS_VENDOR_COREDUMP
@@ -153,10 +153,10 @@ void protocore_exc_save(const uint8_t *work);
 void protocore_exc_erase(const uint8_t *work);
 #endif
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Exc.parse(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Exc.parse(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const ExcDecoderNs Exc __attribute__((unused)) = {
     .parse = protocore_exc_parse,
     .json = protocore_exc_json,

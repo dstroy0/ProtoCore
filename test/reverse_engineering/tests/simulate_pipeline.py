@@ -105,7 +105,7 @@ def synthesize_traces(rng, num_traces, secret_key, plaintexts=None, noise_sigma=
     # No synthetic jitter injected: align_trace_jitter() is a real, independently-verified
     # cross-correlation aligner (see dpa_cpa_engine.py's smoke test comment), but like any such
     # aligner it needs a common deterministic waveform shape to dominate the noise floor - a
-    # bare noise-plus-per-byte-leak model has none, so this models a well-triggered capture
+    # bare noise-plus-per-byte-leak model has none. Thus this models a well-triggered capture
     # instead of exercising alignment against an input it was never meant to handle.
     codes = np.clip(base_code + noise, 0, FULL_SCALE_CODES - 1).astype(np.uint16)
     return codes, plaintexts
@@ -210,7 +210,7 @@ def run():
     tvla_plaintexts[TVLA_N // 2 :] = rng.integers(0, 256, size=(TVLA_N - TVLA_N // 2, 16), dtype=np.uint8)
     # A stronger leak_gain than the main CPA batch: TVLA here is a dedicated, independent
     # illustration of leakage *detection* (no key hypothesis, no per-guess correlation to
-    # average over), not a rerun of the CPA scenario, so it does not need to match its SNR.
+    # average over), not a rerun of the CPA scenario. Thus it does not need to match its SNR.
     tvla_codes, tvla_plaintexts = synthesize_traces(rng, TVLA_N, SECRET_KEY, plaintexts=tvla_plaintexts, leak_gain=0.02)
     tvla_volts = bandpass_filter(tvla_codes.astype(np.float64) * Y_INCREMENT, SAMPLE_RATE_HZ, 1e6, 20e6)
     t_trace = tvla_t_test(tvla_volts[: TVLA_N // 2], tvla_volts[TVLA_N // 2 :])

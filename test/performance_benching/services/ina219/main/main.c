@@ -5,15 +5,19 @@
 // bus-voltage register (bits [15:3], LSB 4 mV, status bits ignored), decoding the signed shunt-voltage
 // register (LSB 10 uV), computing the calibration register from the current LSB and shunt resistance,
 // and scaling the raw current / power registers by the current LSB - all pure integer math, no I2C.
-// Peripheral-driver example for performance_benching/device/<service>/: this rig has no INA219 breakout attached, so
+// Peripheral-driver example for performance_benching/device/<service>/: this rig has no INA219 breakout attached. Thus
 // protocore_ina219_begin/read_bus_mv/read_shunt_uv/read_current_ua/read_power_uw (the I2C-over-Wire half)
 // are out of scope everywhere - only the deterministic CPU-side codec is ever benched. The register
 // values below are copied straight from test/test_ina219/test_ina219.cpp (known-good, spec-conformant).
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ina219 -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/peripherals/ina219/ina219.h"
 
@@ -23,7 +27,7 @@
 
 void dbench_run(void)
 {
-    // The bytes the module runs out of, taken once. Every entry below is called with it.
+    // The bytes of the module, taken once. Every entry below gets them.
     uint8_t *w = protocore_ina219_span();
 
     for (;;)
@@ -32,8 +36,8 @@ void dbench_run(void)
         volatile int32_t sink32 = 0;
         volatile uint16_t sink16 = 0;
 
-        // The arguments are set outside the timed expression and the entry is called inside it, so
-        // what is timed is one call and not the staging that precedes it.
+        // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
+        // time of one call, and not of the work before it.
 
         // Bus voltage: register 0x19C8 -> 3300 mV (value in bits [15:3], LSB 4 mV, low status bits ignored).
         Ina219V.bus_mv_args.raw = 0x19C8;

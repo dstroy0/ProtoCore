@@ -40,6 +40,8 @@
 #define HOST_KEY_PROVISION 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
@@ -70,7 +72,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 static bool ssh_password_auth(const char *user, const char *pass)
 {
-    return strcmp(user, "admin") == 0 && strcmp(pass, "s3cret") == 0; // demo only
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) == 0 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("s3cret"), .ci = EMBED_FALSE)) == 0; // demo only
 }
 
 static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)

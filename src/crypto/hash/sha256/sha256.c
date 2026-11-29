@@ -23,11 +23,11 @@
 #include "proximus_operor/proximus_operor.h" // the unaligned block fill
 
 // The one definition, both arms, private to this TU. The accelerator compresses a block; it does not
-// pad, buffer a partial block, or hold a digest a caller can keep feeding. Those are this file's, so
+// pad, buffer a partial block, or hold a digest a caller can keep feeding. Those are this file's. Thus
 // the state a context carries is the same either way and only the compression below has two arms.
 //
-// Only what is not derivable: the regions live at fixed offsets in the caller's borrow, so a helper
-// computes them from the pointer rather than the context storing them.
+// Only what is not derivable: the regions live at fixed offsets in the caller's borrow. Thus a helper
+// computes them from the pointer and not the context storing them.
 typedef struct
 {
     uint32_t s[8];  ///< Running hash words (H0..H7).
@@ -45,13 +45,13 @@ static_assert(SHA256_OFF_STATE + sizeof(uint32_t) * 8 <= PROTOCORE_SHA256_BORROW
               "PROTOCORE_SHA256_BORROW is short of the context, the two blocks and the state copy - "
               "raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. The offset is a
-// compile-time constant, so that is a compile-time claim and it belongs here rather than in a runtime
-// branch. Both sides are constants; nothing is checked at run time.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. The offset is a compile-time constant, so that is
+// a compile-time claim and it belongs here and not in a runtime branch. Both sides are constants; nothing is checked at
+// run time.
 //
 // The size assert above cannot stand in for these. It bounds the far end of the chain and says
-// nothing about where any region begins, so inserting one odd-sized region earlier leaves every
+// nothing about where any region begins. Thus inserting one odd-sized region earlier leaves every
 // later cast misaligned while the total still fits - undefined behaviour on a part that traps it,
 // a silent slow path on one that does not, and no diagnostic on either.
 //
@@ -100,11 +100,15 @@ static const uint32_t H0[8] = {
 };
 
 #if PROTOCORE_HAS_HW_SHA
-// Compress one block into @p h on the accelerator. The state is written back per block, so two
+// Compress one block into @p h on the accelerator. The state is written back per block. Thus two
 // contexts interleaving never share what the H bank holds.
 static void sha256_block(uint32_t h[8], const uint8_t blk[PROTOCORE_SHA256_BLOCK_LEN])
 {
+    // Another user of the part may gate the clock of the accelerator between two blocks. Thus each block
+    // sets the accelerator up and tears it down.
+    protocore_sha_hw_setup();
     protocore_sha_hw_block(PROTOCORE_SHA_MODE_256, h, 8u, (const uint32_t *)(const void *)blk, 16u, EMBED_FALSE);
+    protocore_sha_hw_teardown();
 }
 #endif
 
@@ -145,9 +149,9 @@ static inline uint32_t sha256_ssig1(uint32_t x)
 //
 // The eight state words and the sixteen-word schedule are shift registers: a round carries the state
 // along one place and consumes one schedule word. The state's period is eight and the schedule's is
-// sixteen, and sixteen is a whole number of eights, so the compression repeats every sixteen rounds -
+// sixteen, and sixteen is a whole number of eights. Thus the compression repeats every sixteen rounds -
 // written once and run four times with k stepping. Naming the register a round lands on IS the shift,
-// so no word is ever moved and the schedule stays sixteen words rather than sixty-four.
+// so no word is ever moved and the schedule stays sixteen words and not sixty-four.
 static void sha256_block(uint32_t h[8], const uint8_t blk[PROTOCORE_SHA256_BLOCK_LEN])
 {
     uint32_t m0 = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = blk, .width = MMGR_ENDIAN_32);
@@ -284,7 +288,7 @@ static void sha256_block(uint32_t h[8], const uint8_t blk[PROTOCORE_SHA256_BLOCK
         m15 += sha256_ssig0(m0) + m8 + sha256_ssig1(m13);
     }
 
-    // Feed-forward: sixty-four rounds is eight whole state periods, so v0..v7 are a..h again.
+    // Feed-forward: sixty-four rounds is eight whole state periods. Thus v0..v7 are a..h again.
     h[0] += v0;
     h[1] += v1;
     h[2] += v2;
@@ -319,7 +323,7 @@ static void sha256_absorb(uint8_t *work, const uint8_t *data, size_t len)
         {
             take = (uint32_t)len;
         }
-        // rx + rxlen carries no alignment, so this is the raw mover, not the aligned-span one.
+        // rx + rxlen carries no alignment. Thus this is the raw mover, not the aligned-span one.
         uint8_t *fill = rx + ctx->rxlen;
         EMBED_CALL(proxim.read, ProximusCfg, .dst = fill, .at = data, .size = take);
         ctx->rxlen += take;
@@ -341,17 +345,17 @@ static void sha256_finish(uint8_t *work, uint8_t digest[PROTOCORE_SHA256_DIGEST_
     uint32_t *fs = SHA256_FS(work);
     uint64_t bitlen = ctx->n << 3;
 
-    // The padded blocks compress into a copy of the state, so s, rx, rxlen and n all come out of this
+    // The padded blocks compress into a copy of the state. Thus s, rx, rxlen and n all come out of this
     // untouched and the hash can keep taking data afterwards.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fs, .src = ctx->s, .bytes = sizeof(ctx->s));
 
     // The last block is composed in tx, whole: what rx holds, the mark, zeros, and the length. rx is
-    // read and never written back, so nothing it still carries from an earlier block reaches the wire.
+    // read and never written back. Thus nothing it still carries from an earlier block reaches the wire.
     EMBED_CALL(memor.set, MemoriaCfg, .dst = tx, .val = 0, .bytes = PROTOCORE_SHA256_BLOCK_LEN);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tx, .src = rx, .bytes = ctx->rxlen);
     tx[ctx->rxlen] = 0x80;
 
-    // The bit length occupies the block's last 8 bytes, so a mark at or past that offset takes its own.
+    // The bit length occupies the block's last 8 bytes. Thus a mark at or past that offset takes its own.
     if (ctx->rxlen >= SHA256_LEN_OFF)
     {
         sha256_block(fs, tx);

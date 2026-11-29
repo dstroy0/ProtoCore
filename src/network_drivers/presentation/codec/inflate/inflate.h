@@ -7,14 +7,14 @@
  *
  * A small, host-testable INFLATE used by WebSocket permessage-deflate
  * (RFC 7692). It decompresses a *raw* DEFLATE stream (no zlib/gzip wrapper) into
- * a caller buffer. LZ77 back-references read from the output buffer itself, so
+ * a caller buffer. LZ77 back-references read from the output buffer itself. Thus
  * there is no separate sliding window - the output buffer *is* the window. That
  * is correct for permessage-deflate's `no_context_takeover` mode (each message
  * is independent) and bounds memory: a decompressed message must fit @p dst_cap.
  *
  * The only working memory is a Huffman-table scratch the caller supplies
  * (INFLATE_SCRATCH_SIZE bytes). The WebSocket layer borrows it from the
- * per-dispatch scratch arena, so INFLATE costs no dedicated buffer.
+ * per-dispatch scratch arena. Thus INFLATE costs no dedicated buffer.
  *
  * Decoding terminates at a final block (BFINAL) or at a clean end-of-input on a
  * block boundary - so it accepts a permessage-deflate payload, which carries no
@@ -34,9 +34,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /**
  * @brief Working-memory bytes inflate_raw() needs for its Huffman tables.
@@ -81,7 +80,7 @@ typedef struct
  *   Inflate.raw_args.scratch = ...;
  *   Inflate.raw_args.scratch_len = ...;
  *   Inflate.raw(work);
- *   // Inflate.value is what the call reports
+ *   // Result: Inflate.value
  * @endcode
  *
  * @var InflateVars::raw_args
@@ -93,9 +92,8 @@ typedef struct
  * @var InflateNs::raw
  *                      decompress a raw DEFLATE (RFC 1951) stream. dst is also the window, ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -113,14 +111,14 @@ typedef struct
     void (*const raw)(const uint8_t *work);
 } InflateNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in InflateV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in InflateV, or a region of the borrow at a fixed offset.
 void protocore_inflate_raw(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Inflate.raw(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Inflate.raw(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const InflateNs Inflate __attribute__((unused)) = {
     .raw = protocore_inflate_raw,
 };

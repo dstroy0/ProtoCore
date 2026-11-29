@@ -8,10 +8,10 @@
 // sec 19.8 makes the three low bits of the STREAM type decide which fields are on the wire at all,
 // so a parser that misreads OFF (0x04), LEN (0x02) or FIN (0x01) reads the following varint as the
 // wrong field and every later frame in the packet lands at the wrong offset. Field values that are
-// varints use the sample sequences RFC 9000 Appendix A.1 publishes, so the octets are the RFC's.
+// varints use the sample sequences RFC 9000 Appendix A.1 publishes. Thus the octets are the RFC's.
 
 #include "network_drivers/presentation/http/http3/quic_frame/quic_frame.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -89,7 +89,7 @@ void test_rfc9000_single_octet_frames(void)
 
 // sec 19.3 Figure 25: Type 0x02..0x03, Largest Acknowledged, ACK Delay, ACK Range Count, First ACK
 // Range. The values here are RFC 9000 Appendix A.1's samples: 15,293 encodes as 0x7bbd and 37 as
-// 0x25, so the whole frame's octets follow from the figure's field order.
+// 0x25. Thus the whole frame's octets follow from the figure's field order.
 void test_rfc9000_ack_frame_fields(void)
 {
     static const uint8_t WANT[6] = {0x02, 0x7b, 0xbd, 0x25, 0x00, 0x01};
@@ -107,7 +107,7 @@ void test_rfc9000_ack_frame_fields(void)
     TEST_ASSERT_EQUAL_HEX64(1u, f.ack.first_range);
 }
 
-// sec 19.3.1: each of the ACK Range Count entries is a Gap and an ACK Range Length, so the frame
+// sec 19.3.1: each of the ACK Range Count entries is a Gap and an ACK Range Length. Thus the frame
 // ends after 2 * count more varints. sec 19.3.2: type 0x03 appends three ECN counts.
 void test_rfc9000_ack_ranges_and_ecn_are_consumed(void)
 {
@@ -126,7 +126,7 @@ void test_rfc9000_ack_ranges_and_ecn_are_consumed(void)
     TEST_ASSERT_EQUAL_HEX64(QUIC_FT_ACK_ECN, f.type);
     TEST_ASSERT_EQUAL_HEX64(10u, f.ack.largest);
 
-    // the same field sequence under type 0x02 ends before the ECN counts, so the type bit decides
+    // the same field sequence under type 0x02 ends before the ECN counts. Thus the type bit decides
     // where the next frame begins
     static const uint8_t NO_ECN[8] = {0x02, 0x0a, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
     quic_frame_n = QuicFrame.parse(quic_frame_work, NO_ECN, sizeof(NO_ECN), &f);
@@ -174,7 +174,7 @@ void test_rfc9000_stream_frame_type_bits(void)
     TEST_ASSERT_EQUAL_HEX8(0, f.stream.fin);
     TEST_ASSERT_EQUAL_MEMORY("hi", f.stream.data, 2);
 
-    // OFF | LEN | FIN = 0x08 | 0x04 | 0x02 | 0x01 = 0x0f, so the Offset varint sits between id and
+    // OFF | LEN | FIN = 0x08 | 0x04 | 0x02 | 0x01 = 0x0f. Thus the Offset varint sits between id and
     // length
     static const uint8_t ALL_BITS[6] = {0x0f, 0x04, 0x08, 0x02, 'h', 'i'};
     quic_frame_n =
@@ -322,7 +322,7 @@ void test_rfc9000_fixed_width_frames(void)
 {
     uint8_t buf[24];
     QuicFrameHeader f;
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
     buf[0] = QUIC_FT_NEW_CONNECTION_ID;
     buf[1] = 0x01; // Sequence Number
     buf[2] = 0x00; // Retire Prior To
@@ -332,7 +332,7 @@ void test_rfc9000_fixed_width_frames(void)
     TEST_ASSERT_EQUAL_HEX64(QUIC_FT_NEW_CONNECTION_ID, f.type);
 
     uint8_t path[9];
-    memset(path, 0x5a, sizeof(path));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (uint8_t)(0x5a), .bytes = (sizeof(path)));
     path[0] = QUIC_FT_PATH_CHALLENGE;
     quic_frame_n = QuicFrame.parse(quic_frame_work, path, sizeof(path), &f);
     TEST_ASSERT_EQUAL_UINT(9u, quic_frame_n);

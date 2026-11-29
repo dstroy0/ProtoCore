@@ -3,14 +3,14 @@
 //
 // Host tests for the edge-cache server glue (server/web/edge_cache/edge_cache_proxy.h).
 //
-// This translation unit was in no build at all until 2026-08-17, so nothing here had ever been
+// This translation unit was in no build at all until 2026-08-17. Thus nothing here had ever been
 // compiled, let alone run. These cases cover the surface that is decidable without an origin
 // server on the other end: the route map's bounds and refusals, the counters a reset returns to,
 // and purge on an empty store. The fetch path needs a real origin and is not driven here.
 //
 // The map table is PROTOCORE_EDGE_MAP_MAX entries (4), and a prefix is bounded by the map's own
-// prefix field, so test_the_map_table_is_bounded is the load-bearing case: it fills the table and
-// then asserts the next map is refused rather than overwriting a live route.
+// prefix field. Thus test_the_map_table_is_bounded is the load-bearing case: it fills the table and
+// then asserts the next map is refused and not overwriting a live route.
 
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h"
@@ -41,7 +41,7 @@ void test_reset_zeroes_every_counter(void)
     TEST_ASSERT_EQUAL_UINT64(0, st.bytes_stored);
 }
 
-// A map needs both a prefix and an origin. Neither is optional and a null is refused rather than
+// A map needs both a prefix and an origin. Neither is optional and a null is refused and not
 // stored as an empty route that would match every path.
 void test_a_map_needs_both_a_prefix_and_an_origin(void)
 {
@@ -61,7 +61,7 @@ void test_a_plain_http_origin_maps(void)
     TEST_ASSERT_TRUE(edge_proxy_ok);
 }
 
-// PROTOCORE_EDGE_MAP_MAX route maps fit and the next one is refused, so a full table cannot
+// PROTOCORE_EDGE_MAP_MAX route maps fit and the next one is refused. Thus a full table cannot
 // silently drop a route the application believes it registered.
 void test_the_map_table_is_bounded(void)
 {
@@ -80,7 +80,7 @@ void test_the_map_table_is_bounded(void)
     TEST_ASSERT_TRUE(edge_proxy_ok3);
 }
 
-// A prefix longer than the map's own field is refused rather than stored truncated: a truncated
+// A prefix longer than the map's own field is refused and not stored truncated: a truncated
 // prefix matches more paths than the caller asked for.
 void test_an_overlong_prefix_is_refused(void)
 {
@@ -94,7 +94,7 @@ void test_an_overlong_prefix_is_refused(void)
     TEST_ASSERT_FALSE(edge_proxy_ok);
 }
 
-// A malformed origin URL is refused, so a route can never point at something the fetch path cannot
+// A malformed origin URL is refused. Thus a route can never point at something the fetch path cannot
 // dial.
 void test_a_malformed_origin_is_refused(void)
 {
@@ -104,7 +104,7 @@ void test_a_malformed_origin_is_refused(void)
     TEST_ASSERT_FALSE(edge_proxy_ok2);
 }
 
-// Purging an empty store reports nothing purged rather than claiming a hit, and the counter agrees.
+// Purging an empty store reports nothing purged and not claiming a hit, and the counter agrees.
 void test_purging_an_empty_store_purges_nothing(void)
 {
     embed_bool edge_proxy_ok = EdgeProxy.purge(protocore_edge_cache_proxy_span(), "/nothing/here");
@@ -116,7 +116,7 @@ void test_purging_an_empty_store_purges_nothing(void)
     TEST_ASSERT_EQUAL_UINT32(0, st.purges);
 }
 
-// A null key is refused rather than dereferenced.
+// A null key is refused and not dereferenced.
 void test_purge_refuses_a_null_key(void)
 {
     embed_bool edge_proxy_ok = EdgeProxy.purge(protocore_edge_cache_proxy_span(), NULL);

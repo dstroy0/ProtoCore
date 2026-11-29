@@ -8,7 +8,7 @@
  * The sensor / peripheral drivers (RTC, SHT3x, MPR121, ADS1115, INA219, PCA9685, VL53L0X,
  * LDC1614, FDC2214) share one bus and bring it up through these verbs. The pins come from
  * PROTOCORE_I2C_SDA_PIN / PROTOCORE_I2C_SCL_PIN (default -1 = the platform default GPIO 21 / 22). Re-begin
- * is idempotent, so per-driver calls are harmless.
+ * is idempotent. Thus per-driver calls are harmless.
  *
  * This covers the master half of the protocol. The three transfer shapes a driver reaches for are
  * a write, a read, and a register read, which is a write and a read joined by a repeated start.
@@ -16,7 +16,7 @@
  * call, 10-bit addressing, a per-transfer clock, and recovery of a bus a device is holding low.
  *
  * Every verb has a plain form on the default bus (PROTOCORE_I2C_BUS) and an `_on` form naming a
- * controller, so a board with two I2C controllers drives both through one owner.
+ * controller. Thus a board with two I2C controllers drives both through one owner.
  *
  * An address is 7-bit unless it is wrapped in ::PROTOCORE_I2C_ADDR10, which selects the 10-bit form.
  *

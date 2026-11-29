@@ -9,12 +9,12 @@
 // the rule that fixes the write order.
 //
 // test_datasheet_status_register_bit_positions is the load-bearing case. Section 5.2 puts OVCF at
-// D7 and ELEPROX at D4 of register 0x01, with D6 and D5 unused, so a decoder that treats the high
+// D7 and ELEPROX at D4 of register 0x01, with D6 and D5 unused. Thus a decoder that treats the high
 // register as four more electrodes reports electrode 12 or 15 as touched on a wiring fault.
 
 // The bus cases at the bottom drive a datasheet model of the part (test/core_setup/hal/host/devices/
-// mpr121_device.h) rather than asserting the bytes that went out: section 5.1 discards a register
-// write unless the part is in Stop Mode, so a bring-up that emits the right bytes in the wrong
+// mpr121_device.h) and not asserting the bytes that went out: section 5.1 discards a register
+// write unless the part is in Stop Mode. Thus a bring-up that emits the right bytes in the wrong
 // order leaves the part unconfigured, and only reading the registers back shows it.
 
 #include "server/peripherals/mpr121/mpr121.h"
@@ -40,7 +40,7 @@ void tearDown(void)
 // D7 OVCF | D6 - | D5 - | D4 ELEPROX | D3..D0 = ELE11..ELE8.
 void test_datasheet_status_register_bit_positions(void)
 {
-    // every electrode, and nothing else in the two registers.
+    // every electrode, and no other bit in the two registers.
     Mpr121V.touched_args.status_lo = 0xFF;
     Mpr121V.touched_args.status_hi = 0x0F;
     Mpr121.touched(protocore_mpr121_span());
@@ -59,7 +59,7 @@ void test_datasheet_status_register_bit_positions(void)
     Mpr121V.touched_args.status_hi = 0x00;
     Mpr121.touched(protocore_mpr121_span());
     TEST_ASSERT_EQUAL_HEX16(0x0080, Mpr121V.value); // ELE7
-    // and high register: ELE8 is D0 of 0x01, so bit 8 of the mask.
+    // and high register: ELE8 is D0 of 0x01. Thus bit 8 of the mask.
     Mpr121V.touched_args.status_lo = 0x00;
     Mpr121V.touched_args.status_hi = 0x01;
     Mpr121.touched(protocore_mpr121_span());
@@ -108,7 +108,7 @@ void test_proximity_and_overcurrent_flags(void)
     Mpr121V.overcurrent_args.status_hi = 0x7F;
     Mpr121.overcurrent(protocore_mpr121_span());
     TEST_ASSERT_FALSE(Mpr121V.ok);
-    // section 5.2: an over-current also clears the electrode bits, so both can be read from one byte
+    // section 5.2: an over-current also clears the electrode bits. Thus both can be read from one byte
     Mpr121V.overcurrent_args.status_hi = 0x90;
     Mpr121.overcurrent(protocore_mpr121_span());
     TEST_ASSERT_TRUE(Mpr121V.ok);
@@ -136,7 +136,7 @@ void test_is_touched_is_bounded_to_twelve_electrodes(void)
         TEST_ASSERT_FALSE(Mpr121V.ok);
     }
     // 12 and 15 are the proximity and over-current bit positions of the raw status word: not
-    // electrodes, and refused rather than answered from whatever the mask happens to hold.
+    // electrodes, and refused and not answered from whatever the mask happens to hold.
     Mpr121V.is_touched_args.mask = 0xFFFF;
     Mpr121V.is_touched_args.e = 12;
     Mpr121.is_touched(protocore_mpr121_span());
@@ -153,7 +153,7 @@ void test_is_touched_is_bounded_to_twelve_electrodes(void)
     TEST_ASSERT_EQUAL_INT(12, MPR121_ELECTRODES);
 }
 
-// Table 2: electrode filtered data is a 10-bit value split LSB (0x04) then MSB (0x05), so the
+// Table 2: electrode filtered data is a 10-bit value split LSB (0x04) then MSB (0x05). Thus the
 // two bits above it in the MSB register are not part of the reading.
 void test_filtered_data_is_ten_bits(void)
 {
@@ -182,7 +182,7 @@ void test_filtered_data_is_ten_bits(void)
 
 // The bring-up writes the registers Table 2 names, at their own addresses. Section 5.13 fixes the
 // soft reset (0x80 <- 0x63) and section 5.1 fixes the order: register writes are only accepted in
-// Stop Mode, and the ECR is what leaves Stop Mode, so the ECR-run pair must be written last.
+// Stop Mode, and the ECR is what leaves Stop Mode. Thus the ECR-run pair must be written last.
 void test_build_init_writes_the_datasheet_registers(void)
 {
     uint8_t buf[MPR121_INIT_MAX];
@@ -250,7 +250,7 @@ void test_ecr_encodes_the_datasheet_fields(void)
         TEST_ASSERT_EQUAL_UINT8(0x02, (ecr >> 6) & 0x03u); // CL = b10
         TEST_ASSERT_EQUAL_UINT8(0x00, (ecr >> 4) & 0x03u); // ELEPROX_EN = b00
         TEST_ASSERT_EQUAL_UINT8(COUNTS[i], ecr & 0x0Fu);   // ELE_EN
-        TEST_ASSERT_TRUE((ecr & 0x3Fu) != 0);              // non-zero, so it is Run Mode
+        TEST_ASSERT_TRUE((ecr & 0x3Fu) != 0);              // non-zero. Thus it is Run Mode
     }
 }
 
@@ -276,7 +276,7 @@ void test_build_init_length_tracks_the_electrode_count(void)
     TEST_ASSERT_EQUAL_size_t(n12 - 8 * 4, n4);
 }
 
-// A half-written bring-up would leave the part in Stop Mode with a partial configuration, so a
+// A half-written bring-up would leave the part in Stop Mode with a partial configuration. Thus a
 // sequence is emitted whole or not at all.
 void test_build_init_refuses_bad_arguments(void)
 {
@@ -337,7 +337,7 @@ void test_datasheet_model_starts_stopped_and_unconfigured(void)
 }
 
 // Section 5.1: "the register write operation can only be done in Stop Mode." Put the part in Run
-// Mode and a filter constant simply does not take; the ECR itself is writable at any time, so
+// Mode and a filter constant simply does not take; the ECR itself is writable at any time. Thus
 // stopping it again lets the same write through.
 void test_datasheet_a_config_write_in_run_mode_is_discarded(void)
 {
@@ -353,7 +353,7 @@ void test_datasheet_a_config_write_in_run_mode_is_discarded(void)
 }
 
 // begin() runs the bring-up in the order section 5.1 requires: the soft reset and the ECR stop go
-// out before any configuration, so every filter constant, threshold and config byte lands. This is
+// out before any configuration. Thus every filter constant, threshold and config byte lands. This is
 // the case a byte-capture assertion cannot make - it would pass on a driver that never stopped.
 void test_datasheet_begin_leaves_every_configuration_register_written(void)
 {
@@ -401,7 +401,7 @@ void test_datasheet_a_touch_on_the_pads_reads_back(void)
     Mpr121.read_touched(protocore_mpr121_span());
     TEST_ASSERT_EQUAL_HEX16(0x0001u, Mpr121V.value);
 
-    // one in each status byte at once, so a decoder that drops the high byte fails here
+    // one in each status byte at once. Thus a decoder that drops the high byte fails here
     s_part.touch = (uint16_t)((1u << 3) | (1u << 11));
     Mpr121.read_touched(protocore_mpr121_span());
     TEST_ASSERT_EQUAL_HEX16(0x0808u, Mpr121V.value);
@@ -430,7 +430,7 @@ void test_datasheet_proximity_and_overcurrent_are_not_electrodes(void)
     TEST_ASSERT_EQUAL_HEX16(0x0000u, Mpr121V.value);
 }
 
-// Section 5.1: in Stop Mode there is no measurement on any channel, so a touch present on the pads
+// Section 5.1: in Stop Mode there is no measurement on any channel. Thus a touch present on the pads
 // before begin() reads as nothing at all.
 void test_datasheet_nothing_is_measured_in_stop_mode(void)
 {
@@ -443,7 +443,7 @@ void test_datasheet_nothing_is_measured_in_stop_mode(void)
 }
 
 // Section 5.3: the filtered output is 10 bits, its low eight in the register at 04h + 2e and bits
-// 9:8 in the byte above it, so a reading past 255 needs both bytes to come back correctly.
+// 9:8 in the byte above it. Thus a reading past 255 needs both bytes to come back correctly.
 void test_datasheet_filtered_data_is_ten_bits_across_two_registers(void)
 {
     Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
@@ -459,7 +459,7 @@ void test_datasheet_filtered_data_is_ten_bits_across_two_registers(void)
     }
 }
 
-// Table 2: each electrode's filtered pair is two registers on from the one before it, so a channel
+// Table 2: each electrode's filtered pair is two registers on from the one before it. Thus a channel
 // reads its own measurement and not its neighbour's.
 void test_datasheet_each_electrode_reads_its_own_filtered_data(void)
 {
@@ -478,7 +478,7 @@ void test_datasheet_each_electrode_reads_its_own_filtered_data(void)
     }
 }
 
-// Section 5.13: writing 63h to register 80h resets everything but the I2C module, so a part that
+// Section 5.13: writing 63h to register 80h resets everything but the I2C module. Thus a part that
 // was running comes back stopped and unconfigured - which is what begin() does first.
 void test_datasheet_the_soft_reset_returns_the_part_to_its_power_up_state(void)
 {
@@ -528,7 +528,7 @@ void test_begin_sends_later_transfers_to_the_address_it_was_given(void)
     TEST_ASSERT_EQUAL_HEX16(PROTOCORE_MPR121_I2C_ADDR, protocore_bus_host_log[protocore_bus_host_log_len - 1u].target);
 }
 
-// A refused transfer is reported rather than passed off as a configured part.
+// A refused transfer is reported and not passed off as a configured part.
 void test_a_refused_transfer_fails_begin(void)
 {
     protocore_bus_host_fail = 1u;
@@ -538,7 +538,7 @@ void test_a_refused_transfer_fails_begin(void)
     TEST_ASSERT_FALSE(protocore_mpr121_dev_running(&s_part));
 }
 
-// A read that fails reports nothing touched rather than a stale mask.
+// A read that fails reports nothing touched and not a stale mask.
 void test_a_refused_read_reports_nothing_touched(void)
 {
     Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;

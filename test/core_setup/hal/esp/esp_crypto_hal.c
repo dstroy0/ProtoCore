@@ -7,11 +7,11 @@
  *
  * Self-contained: uses only this HAL's own register map (esp_crypto_hal.h) and FreeRTOS for the one shared
  * exclusivity mutex - no `soc/` header, no `esp_mpi_*` / `mpi_hal_*` / `mpi_ll_*` symbol. The exclusivity
- * mutex must be ONE global instance shared by every translation unit that drives the accelerator, so
+ * mutex must be ONE global instance shared by every translation unit that drives the accelerator. Thus
  * acquire/release live here (a header-only `static` would give each TU its own copy - not a lock).
  *
  * Bring-up is ON DEMAND and the peripheral is then LEFT running: a run of MODMULTs is stateless (each reloads
- * all operands), so re-resetting/power-cycling between ops is unnecessary - and, measured on-device, a per-op
+ * all operands). Thus re-resetting/power-cycling between ops is unnecessary - and, measured on-device, a per-op
  * power-cycle is not even deterministic (a re-init right after a teardown can return a wrong first result). We
  * bring up only when the peripheral is not already clocked+powered: at cold boot, or after another RSA-
  * peripheral user (e.g. mbedTLS RSA/DH) powered it down on its own teardown. Detection reads the clock-domain
@@ -51,7 +51,7 @@ static embed_bool rsa_is_up(void)
 
 // Bring the accelerator up by direct register writes: enable the bus clock, pulse the RSA reset (and release
 // the sibling resets that would otherwise hold RSA in reset), power up the RSA memory (hw_ver1 only), then
-// spin until the memory-init completes. The clock/reset registers are RMW-shared with other peripherals, so
+// spin until the memory-init completes. The clock/reset registers are RMW-shared with other peripherals. Thus
 // the caller holds s_rsa.hw_mux. Each RMW is an explicit read-modify-write of one bit.
 static void rsa_bring_up(void)
 {
@@ -82,7 +82,7 @@ static void rsa_bring_up(void)
     PROTOCORE_HW_WR(PROTOCORE_RSA_PD_REG, v);
 #endif
 
-    // Bounded: this runs with interrupts off, so a clean bit that never clears would leave only the
+    // Bounded: this runs with interrupts off. Thus a clean bit that never clears would leave only the
     // watchdog. On expiry the block is left as it is and the modmul that follows zeroes its result.
     uint32_t spins = 0u;
     while (PROTOCORE_HW_RD(PROTOCORE_RSA_CLEAN) != 0u) // wait until the accelerator's memory init completes

@@ -6,14 +6,14 @@
  * @brief The host arm of the SHA accelerator: the same functions esp_sha_hal.h states, in software.
  *
  * A part carries a hashing peripheral and esp_sha_hal.h drives it by register. A host has no such
- * window, so the accelerated arm of every hash-based module would be uncompilable and untestable off
- * target. This states the SAME function set against a software compression, so PROTOCORE_HAS_HW_SHA
+ * window. Thus the accelerated arm of every hash-based module would be uncompilable and untestable off
+ * target. This states the SAME function set against a software compression. Thus PROTOCORE_HAS_HW_SHA
  * is a real capability on a native build: the arm compiles, runs, and answers with the same bytes.
  *
  * What this is and is not. It is the peripheral's CONTRACT - compress one message block into a
  * running state, with the standard IV on the first block of a digest - answered in software. It is
  * not the peripheral's TIMING or its register sequence; those are esp_sha_hal.h's and are checked on
- * the part. Padding, block buffering and the finalize-into-a-copy stay in the modules either way, so
+ * the part. Padding, block buffering and the finalize-into-a-copy stay in the modules either way. Thus
  * a native run exercises the arm's own logic: the state save and restore, the block loop, the split.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -40,12 +40,18 @@ EMBED_BEGIN_DECLS
 
 /**
  * @brief Acquire the accelerator. The host stand-in has no clock or reset to bring up and no other
- *        user to exclude, so this is the bracket's shape and nothing else.
+ *        user to exclude. Thus this is the bracket's shape and nothing else.
  */
 void protocore_sha_hw_acquire(void);
 
 /** @brief Release the accelerator. */
 void protocore_sha_hw_release(void);
+
+/** @brief Set the accelerator up for one block. The host has no clock and no reset to set up. */
+void protocore_sha_hw_setup(void);
+
+/** @brief Tear the accelerator down after one block. */
+void protocore_sha_hw_teardown(void);
 
 /**
  * @brief Compress one message block into @p h. Requires @ref protocore_sha_hw_acquire first.

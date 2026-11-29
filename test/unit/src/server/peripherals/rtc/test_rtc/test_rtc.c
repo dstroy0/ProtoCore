@@ -14,7 +14,7 @@
 // a day for four years and then silently corrects itself.
 
 #include "server/peripherals/rtc/rtc.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -54,9 +54,12 @@ static uint32_t epoch_of(int y, int mo, int d, int h, int mi, int s)
 
 // 1970-01-01 .. 2000-01-01 is 30 years, of which 1972/76/80/84/88/92/96 are leap = 7 extra days.
 //   (30 * 365 + 7) * 86400 = 10957 * 86400 = 946684800
-// 2000 is divisible by 400, so it IS a leap year and February has 29 days:
+// 2000 is divisible by 400. Thus it IS a leap year and February has 29 days:
+//
+// ```
 //   2000-02-29 = 10957 + 31 + 28 = 11016 days -> 11016 * 86400 = 951782400
 //   and the day after it is March 1, which only lands right if February ran to 29.
+// ```
 void test_y2k_and_leap_days(void)
 {
     TEST_ASSERT_EQUAL_UINT32(946684800u, epoch_of(2000, 1, 1, 0, 0, 0));
@@ -69,7 +72,7 @@ void test_y2k_and_leap_days(void)
     TEST_ASSERT_EQUAL_UINT32(1456704000u, epoch_of(2016, 2, 29, 0, 0, 0));
     TEST_ASSERT_EQUAL_UINT32(1456704000u + 86400u, epoch_of(2016, 3, 1, 0, 0, 0));
 
-    // 2017 is not, so February ends at the 28th and March 1 is one day later.
+    // 2017 is not. Thus February ends at the 28th and March 1 is one day later.
     //   16801 + 366 = 17167 days to 2017-01-01 -> 1483228800
     //   +31 +28 = 17226 days to 2017-03-01     -> 1488326400
     TEST_ASSERT_EQUAL_UINT32(1483228800u, epoch_of(2017, 1, 1, 0, 0, 0));
@@ -119,7 +122,7 @@ void test_twelve_hour_encoding(void)
 }
 
 // The DS1307 keeps its Clock Halt flag at bit 7 of the seconds register and the DS3231 its century
-// flag at bit 7 of the month register. Neither is part of the value, so setting either must not
+// flag at bit 7 of the month register. Neither is part of the value. Thus setting either must not
 // move the time - a driver that reads them as BCD tens digits reads 80 seconds and month 18.
 void test_clock_halt_and_century_bits_are_masked(void)
 {
@@ -137,8 +140,8 @@ void test_clock_halt_and_century_bits_are_masked(void)
     TEST_ASSERT_EQUAL_UINT32(plain, flagged);
 }
 
-// Figure 1 gives each register a range, so a field outside it is a bad or uninitialized part and
-// the reading is refused rather than turned into some other instant.
+// Figure 1 gives each register a range. Thus a field outside it is a bad or uninitialized part and
+// the reading is refused and not turned into some other instant.
 void test_out_of_range_fields_are_refused(void)
 {
     uint8_t r[RTC_REG_COUNT];
@@ -183,8 +186,8 @@ void test_out_of_range_fields_are_refused(void)
     rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, &e);
     TEST_ASSERT_FALSE(rtc_ok);
 
-    // an all-zero read, which is what an absent or never-set part looks like
-    memset(r, 0, sizeof(r));
+    // an all-zero read, as an absent or never-set part gives
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (r), .val = (uint8_t)(0), .bytes = (sizeof(r)));
     rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, &e);
     TEST_ASSERT_FALSE(rtc_ok);
 
@@ -217,7 +220,7 @@ void test_epoch_to_regs_is_bcd_and_24_hour(void)
     TEST_ASSERT_EQUAL_UINT8(0, r[2] & 0x40);
 }
 
-// The day-of-week register is 1 = Monday .. 7 = Sunday. 1970-01-01, epoch 0, was a Thursday, so it
+// The day-of-week register is 1 = Monday .. 7 = Sunday. 1970-01-01, epoch 0, was a Thursday. Thus it
 // is 4; each following day steps by one and wraps after 7.
 void test_day_of_week_from_the_epoch(void)
 {
@@ -235,11 +238,11 @@ void test_day_of_week_from_the_epoch(void)
 }
 
 // Encode then decode returns the instant unchanged across the whole span the year register can
-// name (2000-2099), so no field is lost or aliased on the way through BCD.
+// name (2000-2099). Thus no field is lost or aliased on the way through BCD.
 void test_round_trip_over_the_register_range(void)
 {
-    // 100 years of seconds stepped by a value that is coprime with a day, an hour and a minute, so
-    // the walk lands on every hour-of-day, minute and second rather than the same time each step.
+    // 100 years of seconds stepped by a value that is coprime with a day, an hour and a minute. Thus
+    // the walk lands on every hour-of-day, minute and second and not the same time each step.
     for (uint32_t e = 946684800u; e < 4102444799u; e += 1234567u)
     {
         uint8_t r[RTC_REG_COUNT];

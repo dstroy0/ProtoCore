@@ -1,10 +1,12 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "numeros_scribo/numeros_scribo.h"
 #include "lfs_mock.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "protocore.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
@@ -57,17 +59,18 @@ void setUp()
     Mnt.mount(mnt_work);
     TEST_ASSERT_TRUE(lfsm_write_text("/data.bin", FILE_DATA));
     tcp_capture_reset();
-    mock_sndbuf_set(MOCK_SNDBUF_DEFAULT);
 }
 
 void tearDown()
 {
+    // The peer acknowledges what it held back. The capture stops first, so the next case starts from an empty one.
     tcp_capture_disable();
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
 }
 
 static const char *body_ptr()
 {
-    const char *sep = strstr(tcp_captured(), "\r\n\r\n");
+    const char *sep = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
     return sep ? sep + 4 : NULL;
 }
 
@@ -86,11 +89,11 @@ static void request(const char *range_hdr)
     char req[128];
     if (range_hdr)
     {
-        snprintf(req, sizeof(req), "GET /data HTTP/1.1\r\nRange: %s\r\n\r\n", range_hdr);
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /data HTTP/1.1\r\nRange: ") - 1u), "GET /data HTTP/1.1\r\nRange: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(range_hdr))}, .nvals = 1u));
     }
     else
     {
-        snprintf(req, sizeof(req), "GET /data HTTP/1.1\r\n\r\n");
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /data HTTP/1.1\r\n\r\n") - 1u), "GET /data HTTP/1.1\r\n\r\n"}, MMGR_END}, .vals = NULL, .nvals = 0u));
     }
     push_str(0, req);
     HttpConnV.slot = 0;
@@ -98,15 +101,26 @@ static void request(const char *range_hdr)
     handle();
 }
 
+// The octets of the head of the response to a plain request, measured on one whole exchange of it.
+static uint16_t head_len(void)
+{
+    request(NULL);
+    const char *const body = body_ptr();
+    TEST_ASSERT_NOT_NULL(body);
+    const uint16_t len = (uint16_t)(body - tcp_captured());
+    tcp_capture_reset();
+    return len;
+}
+
 void test_no_range_full_200()
 {
     request(NULL);
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Accept-Ranges: bytes"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Length: 20"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Connection: keep-alive"));
-    TEST_ASSERT_NULL(strstr(r, "Content-Range"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Accept-Ranges: bytes"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 20"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Connection: keep-alive"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Range"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(20, body_len());
     TEST_ASSERT_EQUAL_MEMORY(FILE_DATA, body_ptr(), 20);
 }
@@ -115,9 +129,9 @@ void test_range_prefix()
 {
     request("bytes=0-3");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "206 Partial Content"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Range: bytes 0-3/20"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Length: 4"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206 Partial Content"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Range: bytes 0-3/20"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 4"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(4, body_len());
     TEST_ASSERT_EQUAL_MEMORY("0123", body_ptr(), 4);
 }
@@ -126,9 +140,9 @@ void test_range_open_ended()
 {
     request("bytes=5-");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "206 Partial Content"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Range: bytes 5-19/20"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Length: 15"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206 Partial Content"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Range: bytes 5-19/20"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 15"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(15, body_len());
     TEST_ASSERT_EQUAL_MEMORY("56789ABCDEFGHIJ", body_ptr(), 15);
 }
@@ -137,8 +151,8 @@ void test_range_suffix()
 {
     request("bytes=-4");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "206 Partial Content"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Range: bytes 16-19/20"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206 Partial Content"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Range: bytes 16-19/20"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(4, body_len());
     TEST_ASSERT_EQUAL_MEMORY("GHIJ", body_ptr(), 4);
 }
@@ -146,7 +160,7 @@ void test_range_suffix()
 void test_range_single_byte()
 {
     request("bytes=2-2");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Content-Range: bytes 2-2/20"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Range: bytes 2-2/20"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(1, body_len());
     TEST_ASSERT_EQUAL_MEMORY("2", body_ptr(), 1);
 }
@@ -154,8 +168,8 @@ void test_range_single_byte()
 void test_range_clamped_to_eof()
 {
     request("bytes=10-999");
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "206 Partial Content"));
-    TEST_ASSERT_NOT_NULL(strstr(tcp_captured(), "Content-Range: bytes 10-19/20"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206 Partial Content"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Range: bytes 10-19/20"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(10, body_len());
     TEST_ASSERT_EQUAL_MEMORY("ABCDEFGHIJ", body_ptr(), 10);
 }
@@ -164,16 +178,16 @@ void test_range_unsatisfiable_416()
 {
     request("bytes=100-200");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "416 Range Not Satisfiable"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Range: bytes */20"));
-    TEST_ASSERT_NULL(strstr(r, "206"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("416 Range Not Satisfiable"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Range: bytes */20"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_malformed_range_ignored()
 {
     request("bytes=abc");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "200 OK"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(20, body_len());
 }
 
@@ -181,8 +195,8 @@ void test_multirange_falls_back_to_200()
 {
     request("bytes=0-1,5-6");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "200 OK"));
-    TEST_ASSERT_NULL(strstr(r, "206"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(20, body_len());
 }
 
@@ -190,24 +204,24 @@ void test_range_overflow_start_unsatisfiable()
 {
     request("bytes=99999999999999999999999-");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "416 Range Not Satisfiable"));
-    TEST_ASSERT_NULL(strstr(r, "206"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("416 Range Not Satisfiable"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_range_overflow_end_clamps()
 {
     request("bytes=0-99999999999999999999999");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "206 Partial Content"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Range: bytes 0-19/20"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206 Partial Content"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Range: bytes 0-19/20"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_range_suffix_zero_unsatisfiable()
 {
     request("bytes=-0");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "416 Range Not Satisfiable"));
-    TEST_ASSERT_NULL(strstr(r, "206"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("416 Range Not Satisfiable"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_head_with_range_no_body()
@@ -217,22 +231,24 @@ void test_head_with_range_no_body()
     HttpConn.parse(protocore_http_conn_span());
     handle();
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "206 Partial Content"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Range: bytes 0-3/20"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Length: 4"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206 Partial Content"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Range: bytes 0-3/20"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 4"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(0, body_len());
 }
 
 void test_file_send_backpressure_resumes_across_polls()
 {
-    mock_sndbuf_set(0);
+    // The peer holds its ACKs back, and the send storage takes the head of the response and nothing more.
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, head_len()));
     request(NULL);
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Length: 20"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 20"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(0, body_len());
 
-    mock_sndbuf_set(8);
+    // The peer acknowledges each octet, and the storage takes the body.
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
     handle();
     TEST_ASSERT_EQUAL_UINT(20, body_len());
     TEST_ASSERT_EQUAL_MEMORY(FILE_DATA, body_ptr(), 20);
@@ -240,17 +256,34 @@ void test_file_send_backpressure_resumes_across_polls()
 
 void test_file_send_write_fails_then_retries()
 {
-    mock_send_fail_after(1);
+    // A body of more than one MSS. A short write joins the last unsent segment, so the head and the first part of the
+    // body share one segment, and the next part needs a segment of its own.
+    static char large[3001];
+    for (size_t i = 0; i < 3000u; i++)
+    {
+        large[i] = (char)('A' + (i % 26u));
+    }
+    large[3000] = '\0';
+    TEST_ASSERT_TRUE(lfsm_write_text("/data.bin", large));
+
+    // RFC 9293 sec 3.10.2: a SEND that finds no queue space fails with "insufficient resources". The stack has one
+    // segment left. The head and the first part of the body take it, and the write of the next part finds none.
+    TEST_ASSERT_TRUE(host_peer_segments(conn_pool[0].pcb, 1u));
     request(NULL);
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Length: 20"));
-    TEST_ASSERT_EQUAL_UINT(0, body_len());
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 3000"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_TRUE(body_len() > 0u);
+    TEST_ASSERT_TRUE(body_len() < 3000u);
 
-    mock_send_fail_after(-1);
-    handle();
-    TEST_ASSERT_EQUAL_UINT(20, body_len());
-    TEST_ASSERT_EQUAL_MEMORY(FILE_DATA, body_ptr(), 20);
+    // The peer acknowledges each segment, and the next polls write the rest of the body again.
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
+    for (unsigned poll = 0u; poll < 16u && body_len() < 3000u; poll++)
+    {
+        handle();
+    }
+    TEST_ASSERT_EQUAL_UINT(3000, body_len());
+    TEST_ASSERT_EQUAL_MEMORY(large, body_ptr(), 3000);
 }
 
 void test_file_send_short_read_stops()
@@ -258,8 +291,8 @@ void test_file_send_short_read_stops()
     lfsm_read_budget(8);
     request(NULL);
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "Content-Length: 20"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 20"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(8, body_len());
     TEST_ASSERT_EQUAL_MEMORY(FILE_DATA, body_ptr(), 8);
 }
@@ -268,8 +301,8 @@ void test_range_trailing_garbage_ignored()
 {
     request("bytes=0-3 x");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "200 OK"));
-    TEST_ASSERT_NULL(strstr(r, "206"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(20, body_len());
 }
 
@@ -277,23 +310,23 @@ void test_range_start_after_end_unsatisfiable()
 {
     request("bytes=5-2");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(r, "416 Range Not Satisfiable"));
-    TEST_ASSERT_NULL(strstr(r, "206"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("416 Range Not Satisfiable"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 9110 sec 14.1.2: "When a selected representation has zero length, the only satisfiable form
 // of range-spec in a GET request is a suffix-range with a non-zero suffix-length." So a 416 here
 // would refuse a range the standard calls satisfiable. It covers zero bytes, which no inclusive
-// byte range names, so the server serves the whole (empty) representation - sec 14.2 lets a server
+// byte range names. Thus the server serves the whole (empty) representation - sec 14.2 lets a server
 // ignore a Range it does not act on, and a 200 with an empty body is that.
 void test_range_suffix_on_empty_file()
 {
     TEST_ASSERT_TRUE(lfsm_write_text("/data.bin", ""));
     request("bytes=-4");
     const char *r = tcp_captured();
-    TEST_ASSERT_NULL(strstr(r, "416 Range Not Satisfiable"));
-    TEST_ASSERT_NULL(strstr(r, "206"));
-    TEST_ASSERT_NOT_NULL(strstr(r, "200 OK"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("416 Range Not Satisfiable"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("206"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_serve_file_connection_gone()
@@ -304,7 +337,7 @@ void test_serve_file_connection_gone()
     HttpConn.parse(protocore_http_conn_span());
     handle();
     TEST_ASSERT_EQUAL_UINT(0, tcp_captured_len());
-    TEST_ASSERT_NULL(strstr(tcp_captured(), "200 OK"));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_unsatisfiable_range_416_carries_cors()
@@ -315,8 +348,8 @@ void test_unsatisfiable_range_416_carries_cors()
     HttpConn.parse(protocore_http_conn_span());
     handle();
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(out, "416 Range Not Satisfiable"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Content-Range: bytes */20\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "Access-Control-Allow-Origin: *\r\n"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("416 Range Not Satisfiable"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Range: bytes */20\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Access-Control-Allow-Origin: *\r\n"), .other_cap = MMGR_CARCER_MAX)));
     set_cors("");
 }

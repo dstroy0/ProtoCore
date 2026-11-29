@@ -4,13 +4,12 @@
 
 ## What this example teaches
 
-Backing up or bulk-provisioning a fleet needs the device's persisted settings in a
-portable form. This declares a schema of persisted fields and exposes them as a
-text blob: `GET /config` dumps `key=value` lines for backup or migration, and
-`POST /config` with that body restores them into NVS. It is schema-driven over the
-typed NVS config store - deterministic and zero-heap.
+A backup of many devices, or the setup of many devices, needs the stored settings of each device in a
+portable form. This defines a schema of stored fields, and gives them as one text. `GET /config` writes
+`key=value` lines for a backup or a migration. `POST /config` with that body puts them back into NVS. The
+schema controls it, over the typed NVS configuration store. It is deterministic, and uses no heap.
 
-**Declare the schema once, with field types:**
+**Define the schema once, with field types:**
 
 ```cpp
 static const protocore_cfg_field SCHEMA[] = {
@@ -20,17 +19,17 @@ static const protocore_cfg_field SCHEMA[] = {
 };
 ```
 
-**Export and import drive off that schema.** The config store is opened under a
-namespace ("app") and seeded; export serializes exactly the schema fields, import
-parses them back:
+**The export and the import use that schema.** The sketch opens the configuration store under a namespace
+("app"), and writes first values. The export writes exactly the schema fields, and the import reads them
+back:
 
 ```cpp
 protocore_config_export("app", SCHEMA, SCHEMA_N, buf, sizeof(buf));            // GET -> key=value lines
 int n = protocore_config_import("app", SCHEMA, SCHEMA_N, req->body, req->body_len); // POST -> n fields restored
 ```
 
-Because both sides share the schema, an unknown or mistyped key in the import body
-is rejected rather than silently written.
+The two sides share the schema. Thus the import rejects an unknown key, or a key with the wrong type, and
+does not write it with no signal.
 
 ## Build and run
 
@@ -47,12 +46,25 @@ curl -X POST http://<ip>/config --data-binary @config.txt   # restore into NVS
 
 ## Annotated source
 
-The complete sketch ([ConfigExport.ino](ConfigExport.ino)), reproduced
-verbatim with added explanatory comments:
+The complete sketch ([`ConfigExport.ino`](ConfigExport.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file ConfigExport.ino
+ * @brief Schema-driven config export / restore (PROTOCORE_ENABLE_CONFIG_IO).
+ *
+ * Declares a schema of persisted fields and serves them as a portable text blob:
+ *   GET  /config            -> dumps `key=value` lines (backup / migrate)
+ *   POST /config (that body)-> restores them into NVS (bulk provisioning)
+ * Schema-driven over the typed NVS config store - deterministic, zero-heap.
+ *
+ * NOTE: enable both flags for the whole build. In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_CONFIG_STORE=1 -DPROTOCORE_ENABLE_CONFIG_IO=1
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_CONFIG_STORE 1
 #define PROTOCORE_ENABLE_CONFIG_IO 1
@@ -62,12 +74,13 @@ verbatim with added explanatory comments:
 #include "server/storage/config_io/config_io.h"
 #include "server/storage/config_store/config_store.h"
 
+static uint8_t config_io_work[16]; // the borrow an entry takes; ConfigIo never reads it
+
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
-// The persisted fields to back up / restore (shared by export and import).
+// The persisted fields to back up / restore.
 static const protocore_cfg_field SCHEMA[] = {
     {"hostname", protocore_cfg_type::PROTOCORE_CFG_STR},
     {"http_port", protocore_cfg_type::PROTOCORE_CFG_U32},
@@ -82,34 +95,53 @@ void setup()
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
     while (!protocore_physical_wifi_up())
+    {
         delay(250);
-    Serial.print("IP: ");
+    }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
     // Seed a couple of values (normally set at provisioning).
-    protocore_config_begin("app");
-    protocore_config_set_str("hostname", "sensor-01");
-    protocore_config_set_u32("http_port", 80);
-    protocore_config_set_str("location", "lab");
+    ConfigStoreV.begin_args.ns = "app";
+    ConfigStore.begin(protocore_config_store_span());
+    ConfigStoreV.set_str_args.key = "hostname";
+    ConfigStoreV.set_str_args.val = "sensor-01";
+    ConfigStore.set_str(protocore_config_store_span());
+    ConfigStoreV.set_u32_args.key = "http_port";
+    ConfigStoreV.set_u32_args.val = 80;
+    ConfigStore.set_u32(protocore_config_store_span());
+    ConfigStoreV.set_str_args.key = "location";
+    ConfigStoreV.set_str_args.val = "lab";
+    ConfigStore.set_str(protocore_config_store_span());
 
-    server.on("/config", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/config", HTTP_GET, [](uint8_t id, HttpReq *) {
         char buf[512];
-        protocore_config_export("app", SCHEMA, SCHEMA_N, buf, sizeof(buf));
-        server.send(id, 200, "text/plain", buf);
+        ConfigIoV.export_args.ns = "app";
+        ConfigIoV.export_args.fields = SCHEMA;
+        ConfigIoV.export_args.n = SCHEMA_N;
+        ConfigIoV.export_args.out = buf;
+        ConfigIoV.export_args.cap = sizeof(buf);
+        ConfigIo.export_lines(config_io_work);
+        send_text(id, 200, "text/plain", buf);
     });
-    server.on("/config", HttpMethod::HTTP_POST, [](uint8_t id, HttpReq *req) {
-        int n = protocore_config_import("app", SCHEMA, SCHEMA_N, (const char *)req->body, req->body_len);
+    on_http("/config", HTTP_POST, [](uint8_t id, HttpReq *req) {
+        ConfigIoV.import_args.ns = "app";
+        ConfigIoV.import_args.fields = SCHEMA;
+        ConfigIoV.import_args.n = SCHEMA_N;
+        ConfigIoV.import_args.text = (const char *)req->body;
+        ConfigIoV.import_args.len = req->body_len;
+        ConfigIo.import_lines(config_io_work);
+        int n = ConfigIoV.n;
         char msg[48];
         snprintf(msg, sizeof(msg), "imported %d field(s)\n", n);
-        server.send(id, 200, "text/plain", msg);
+        send_text(id, 200, "text/plain", msg);
     });
-    server.begin(80);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

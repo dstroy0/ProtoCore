@@ -3,25 +3,32 @@
 
 /**
  * @file TlsResumption.ino
- * @brief HTTPS with TLS session resumption (RFC 5077 tickets, PROTOCORE_ENABLE_TLS_RESUMPTION).
+ * @brief HTTPS with TLS 1.3 session resumption (RFC 8446 sec 2.2, PROTOCORE_ENABLE_TLS_RESUMPTION).
  *
- * Same HTTPS server as example 22, but with session tickets enabled: a returning
- * client completes an abbreviated handshake (no certificate or full key exchange),
- * which is dramatically cheaper than the full ECDHE/RSA handshake on a constrained
- * device. Resumption is stateless - the session lives in the client's ticket,
- * sealed with a server-held key - so nothing grows per session (the zero-heap
- * guarantee holds). There is no runtime API: it is a build-time option.
+ * This is the HTTPS example with the session ticket of TLS 1.3. After a full handshake, the server
+ * sends one NewSessionTicket (RFC 8446 sec 4.6.1). A client that comes back offers the ticket, and
+ * the handshake then runs from the PSK of the ticket and a new X25519 exchange (psk_dhe_ke). That
+ * handshake sends no Certificate and no CertificateVerify, and thus the server makes no Ed25519
+ * signature.
  *
- * Verify resumption with OpenSSL (look for "Reused" on the later connections):
- *     openssl s_client -connect <ip>:443 -tls1_2 -reconnect
+ * Each ticket is stateless. AES-256-GCM encrypts the PSK of the session into the ticket with a key
+ * that the server holds, and the server holds nothing for each session. The key changes once in each
+ * PROTOCORE_TLS_TICKET_LIFETIME_S, and the key before it still opens each ticket of its period.
+ * There is no call to make: the build flag turns resumption on.
  *
- * NOTE: optional services are gated by a compile flag the *library* sources must
- * also see; for PlatformIO enable it for the whole build, e.g.:
+ * NOTE: the library sources must also see the compile flag of an optional service. Thus for
+ * PlatformIO, turn it on for the whole build, for example:
  *     build_flags = -DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RESUMPTION=1 -DPROTOCORE_ENABLE_TLS_RPK=1
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: the build_opt.h beside this sketch already sets them, and thus it builds as it is.)
  *
- * WARNING: the certificate and PRIVATE KEY below are a throwaway self-signed pair
- * committed for the demo - the key is public. NEVER use them in production.
+ * Flash, open Serial at 115200 for the IP, then keep the session of the first connection and offer
+ * it on the second. OpenSSL 3.2 or later accepts the raw public key of the server:
+ *   openssl s_client -connect <ip>:443 -tls1_3 -enable_server_rpk -sess_out session.pem
+ *   openssl s_client -connect <ip>:443 -tls1_3 -enable_server_rpk -sess_in session.pem
+ * The second connection shows "Reused, TLSv1.3".
+ *
+ * WARNING: the key pair below is the public test key of RFC 8032 sec 7.1, TEST 1. Each person can read
+ * it. NEVER use it in production. Make your own key, and keep the seed secret.
  */
 
 #define PROTOCORE_ENABLE_TLS 1
@@ -34,27 +41,23 @@
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-// Test-only self-signed ECDSA (P-256) server certificate + key. DEMO ONLY.
-static const char CERT_PEM[] = R"PEM(-----BEGIN CERTIFICATE-----
-MIIBgjCCASegAwIBAgIUG3IKbVV5bjxjp4KYseqV+rhoZBwwCgYIKoZIzj0EAwIw
-FjEUMBIGA1UEAwwLZXNwMzItZGV0d3MwHhcNMjYwNjIzMjMzMTU1WhcNMzYwNjIw
-MjMzMTU1WjAWMRQwEgYDVQQDDAtlc3AzMi1kZXR3czBZMBMGByqGSM49AgEGCCqG
-SM49AwEHA0IABBxkn1YSRR6zDM1sjmbv8KxT6c9UX25aU96TFUkoyce26FjFoG2b
-ztF3D8WKXlBEiorylWNhai5T8dpniXuou2ujUzBRMB0GA1UdDgQWBBQW3pb8dDtr
-15Ul1QyLl2WF/cVQ5DAfBgNVHSMEGDAWgBQW3pb8dDtr15Ul1QyLl2WF/cVQ5DAP
-BgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0kAMEYCIQC1Mj9PLsbiu0zY+haX
-IaYPYb8erMPadAi+h71aG2JCpwIhAJ/mMzrtrTT4GJ0x+Ijpm8Mc0kU3KR9sNipX
-wxUQ6Sfd
------END CERTIFICATE-----
-)PEM";
+// The Ed25519 public key (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
+static const uint8_t SERVER_PUBLIC_KEY[32] = {
+    0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe, 0xd3, 0xc9, 0x64, 0x07, 0x3a,
+    0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6, 0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a,
+};
 
-static const char KEY_PEM[] = R"PEM(-----BEGIN EC PRIVATE KEY-----
-MHcCAQEEIECeRrZswSjVISz/EEkAK02Jf39SRWTPRBOcbqIhSolQoAoGCCqGSM49
-AwEHoUQDQgAEHGSfVhJFHrMMzWyOZu/wrFPpz1RfblpT3pMVSSjJx7boWMWgbZvO
-0XcPxYpeUESKivKVY2FqLlPx2meJe6i7aw==
------END EC PRIVATE KEY-----
-)PEM";
+// The 32-byte seed that matches it (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
+static const uint8_t SERVER_SEED[32] = {
+    0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
+    0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
+};
 
+void handle_root(uint8_t slot_id, HttpReq *req)
+{
+    (void)req;
+    send_text(slot_id, 200, "text/plain", "hello over TLS 1.3 with session resumption\n");
+}
 
 void setup()
 {
@@ -73,17 +76,17 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    on_http("/", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "hello over resumable TLS\n"); });
+    on_http("/", HTTP_GET, handle_root);
 
-    int32_t r =
-        begin_tls(443, (const uint8_t *)CERT_PEM, sizeof(CERT_PEM), (const uint8_t *)KEY_PEM, sizeof(KEY_PEM), NULL);
-    if (r < 0)
+    // Give the key pair to the TLS engine, and listen on 443. The engine issues and accepts the tickets.
+    int32_t result =
+        begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), NULL);
+    if (result < 0)
     {
-        Serial.printf("begin_tls() failed (%d)\n", (int)r);
+        Serial.printf("begin_tls() failed (error %d) - check the key and the seed\n", result);
         return;
     }
-    Serial.println("HTTPS + session resumption on :443  (openssl s_client -reconnect to see 'Reused')");
+    Serial.println("HTTPS with session resumption on port 443");
 }
 
 void loop()

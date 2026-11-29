@@ -20,10 +20,10 @@
 
 EMBED_BEGIN_DECLS
 
-// The per-slot engines are large (~28 KB each), so the pool does not fit internal DRAM alongside
+// The per-slot engines are large (~28 KB each). Thus the pool does not fit internal DRAM alongside
 // TLS - it lives in PSRAM (PROTOCORE_H2_POOL_IN_PSRAM). Same mechanism/caveat as the TLS arena: it
 // needs a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y (the stock
-// arduino-esp32 core ships it OFF, so EXT_RAM_BSS_ATTR would no-op); see tools/psram/README.md.
+// arduino-esp32 core ships it OFF. Thus EXT_RAM_BSS_ATTR would no-op); see tools/psram/README.md.
 #if PROTOCORE_H2_POOL_IN_PSRAM && PROTOCORE_HAS_PSRAM
 #include <esp_attr.h> // pulls in sdkconfig.h -> CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
 #if !defined(CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY)
@@ -42,7 +42,7 @@ EMBED_BEGIN_DECLS
 #endif
 
 // RFC 9113 sec 8.3 defines five request pseudo-headers and sec 8.3.1 makes three of them mandatory.
-// One bit each, so a repeat is an AND that comes back nonzero, the mandatory set is one XOR at the
+// One bit each. Thus a repeat is an AND that comes back nonzero, the mandatory set is one XOR at the
 // end of the block, and "a pseudo-header followed a regular field" is a single bit already being set.
 enum
 {
@@ -62,8 +62,8 @@ enum
  * One named owner, unreachable from any other translation unit.
  */
 // The per-slot connection state and the header-block bits. Only what is not derivable: the
-// regions live at fixed offsets in the caller's borrow, so the macro below computes them from the
-// pointer rather than the context storing them.
+// regions live at fixed offsets in the caller's borrow. Thus the macro below computes them from the
+// pointer and not the context storing them.
 // One connection's slot: the bytes it owns and the header-block bits being judged on it. The
 // bytes are the connection's, drawn once and carried across a reuse, because the persistent end
 // is never given back.
@@ -73,30 +73,30 @@ typedef struct
 } H2Slot;
 
 // One slot per transport connection. Only what is not derivable: the region lives at a fixed
-// offset in the caller's borrow, so the macro below computes it from the pointer.
+// offset in the caller's borrow. Thus the macro below computes it from the pointer.
 typedef struct
 {
     H2Slot slot[MAX_CONNS];
 } H2ServerCtx;
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every region is
-// that pointer plus a compile-time offset, so the assert below proves the span covers them before
+// that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define H2_SERVER_OFF_CTX 0u
 static_assert(H2_SERVER_OFF_CTX + sizeof(H2ServerCtx) <= PROTOCORE_H2_SERVER_BORROW,
               "PROTOCORE_H2_SERVER_BORROW is short of the module context - raise it in"
               " protocore_config.h, which sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(H2_SERVER_OFF_CTX % _Alignof(H2ServerCtx) == 0,
               "H2_SERVER_OFF_CTX is not a multiple of alignof(H2ServerCtx) - H2_SERVER_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
 
-// The engine's bytes, stated at link time. Every width here is a compile-time constant, so the
-// storage is BSS the loader zeroes rather than something drawn at run time: one connection's borrow
+// The engine's bytes, stated at link time. Every width here is a compile-time constant. Thus the
+// storage is BSS the loader zeroes and not something drawn at run time: one connection's borrow
 // per transport slot, and the slot table itself.
 static uint8_t s_conn[MAX_CONNS][PROTOCORE_H2_CONN_BORROW];
 static uint8_t s_work[PROTOCORE_H2_SERVER_BORROW];
@@ -108,7 +108,7 @@ static uint8_t s_work[PROTOCORE_H2_SERVER_BORROW];
         default: (H2ServerCtx *)(void *)((w) + H2_SERVER_OFF_CTX))
 
 // The bytes a field name may carry: an RFC 9110 token minus the uppercase letters RFC 9113 sec 8.2.1
-// forbids, so lowercase, digits and !#$%&'*+-.^_`|~ - one bit each over the 256 byte values. A byte
+// forbids. Thus lowercase, digits and !#$%&'*+-.^_`|~ - one bit each over the 256 byte values. A byte
 // selects its word with >> 5 and its bit with & 31, both of which the compiler emits as shifts.
 // ':' is deliberately absent: it is legal only as the sec 8.3 pseudo-header marker at index 0.
 static const uint32_t H2_NAME_BYTE_OK[8] = {0x00000000u, 0x03FF6CFAu, 0xC0000000u, 0x57FFFFFFu,
@@ -233,8 +233,8 @@ static void cb_write(void *io, const uint8_t *data, size_t len)
 static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, const char *v, size_t vl)
 {
     (void)stream_id;
-    // The signature belongs to whoever dispatches this, so the borrow comes from the accessor
-    // rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
+    // and not a parameter.
     uint8_t *work = protocore_h2_server_span();
     const uint8_t slot = (uint8_t)(uintptr_t)app;
     uint8_t *mask = &H2_SERVER_CTX(work)->slot[slot].hmask;
@@ -326,14 +326,14 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
 static embed_bool cb_headers_end(void *app, uint32_t sid, embed_bool end_stream)
 {
     (void)end_stream;
-    // The signature belongs to whoever dispatches this, so the borrow comes from the accessor
-    // rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
+    // and not a parameter.
     uint8_t *work = protocore_h2_server_span();
     const uint8_t slot = (uint8_t)(uintptr_t)app;
     const uint8_t mask = H2_SERVER_CTX(work)->slot[slot].hmask;
     H2_SERVER_CTX(work)->slot[slot].hmask = 0; // the block is judged here; the next one starts clean
 
-    // sec 8.3.1: ":method", ":scheme" and ":path" are all required, so the XOR of what arrived
+    // sec 8.3.1: ":method", ":scheme" and ":path" are all required. Thus the XOR of what arrived
     // against the required set is zero exactly when none of the three is missing.
     if (((mask & H2_PH_REQUIRED) ^ H2_PH_REQUIRED) != 0 || (mask & H2_HDR_BAD) != 0)
     {
@@ -432,9 +432,9 @@ embed_bool protocore_h2_server_respond(uint8_t slot, int code, const char *conte
     return H2Server.ok;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_h2_server_span(void)
 {
     return s_work;

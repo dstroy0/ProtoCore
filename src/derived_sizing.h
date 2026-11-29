@@ -7,16 +7,16 @@
  *
  * Some buffer sizes have a hard lower bound set by which features are compiled in, not by the
  * board. A ring smaller than that bound does not just waste a little RAM - it breaks the feature
- * (a handshake resets, a streamed upload deadlocks). That coupling is sizing logic, so it lives
- * here in the board-profile layer rather than inline in protocore_config.h. It runs LAST: after
+ * (a handshake resets, a streamed upload deadlocks). That coupling is sizing logic. Thus it lives
+ * here in the board-profile layer and not inline in protocore_config.h. It runs LAST: after
  * the chip/PSRAM/flash profiles, the base `#ifndef` defaults, and every `PROTOCORE_ENABLE_*` feature
- * flag are resolved, so it can see the final values.
+ * flag are resolved. Thus it can see the final values.
  *
  * The floor is enforced against whatever set the value - a chip profile, a `-D` build flag, or the
  * base default - by raising it to the feature minimum when it falls short (a monotone max, never a
  * lower). This is deliberately NOT gated on "was it a default?": a profile that pins RX_BUF_SIZE to
  * fit its DRAM must still be lifted to the streaming floor when streaming is built, or the pin
- * silently deadlocks large uploads. A value already at or above the floor is left untouched, so an
+ * silently deadlocks large uploads. A value already at or above the floor is left untouched. Thus an
  * intentionally roomy ring is preserved.
  */
 
@@ -27,7 +27,7 @@
 
 // Streamed uploads need the RX ring to hold a full TCP receive window or the peer overruns it and
 // the transfer deadlocks (ack-on-consume reopens the window only as the ring drains). The window is
-// ~5.7 KB, so the ring must comfortably exceed it.
+// ~5.7 KB. Thus the ring must comfortably exceed it.
 #if PROTOCORE_ENABLE_STREAM_BODY && RX_BUF_SIZE < 8192
 #undef RX_BUF_SIZE
 #define RX_BUF_SIZE 8192
@@ -52,7 +52,7 @@
 
 // A modern TLS ClientHello (TLS 1.3 key shares + cipher/sig-alg lists + the RFC 7685 padding real
 // clients send) is ~1.5 KB and arrives as one TCP segment. The recv callback refuses a whole segment
-// that will not fit the ring (ERR_MEM, lossless backpressure), so a ClientHello bigger than the ring
+// that will not fit the ring (ERR_MEM, lossless backpressure). Thus a ClientHello bigger than the ring
 // is refused forever and the handshake stalls to an idle-timeout RST - every 1.3-leading client
 // (curl, browsers, Python) then fails to connect while a 1.2-only client squeaks in. The ring must
 // hold a full segment.

@@ -4,7 +4,7 @@ the golden.
 The tree has two shapes. The golden (sha256) hands every entry one pointer and computes every
 region as that pointer plus a compile-time offset. The older pimpl hands every entry a
 `struct <X>Internal *ctx` that holds a pointer to the module's storage and a pointer back to the
-namespace, so the state is a file-static the entry reaches through two indirections and nothing
+namespace. Thus the state is a file-static the entry reaches through two indirections and nothing
 proves any span covers it.
 
 The transformation, per module:
@@ -75,8 +75,8 @@ def scan(hpath):
 
     entries = re.findall(r"\(\*(?:const\s+)?(\w+)\)\s*\(\s*struct\s+%s\s*\*[^)]*\)" % internal, h)
 
-    # The gate is the enable still open where the namespace is declared, so the conditionals are
-    # walked with their nesting rather than taking the last one seen.
+    # The gate is the enable still open where the namespace is declared. Thus the conditionals are
+    # walked with their nesting and not taking the last one seen.
     gate, open_gates = None, []
     for d in re.finditer(r"^#\s*(ifndef|ifdef|if|endif)\b(?:\s+(\w+))?[^\n]*$", h[: m.start()], re.M):
         kind, name = d.group(1), d.group(2)
@@ -115,7 +115,7 @@ def convert_header(h, spec):
     h = re.sub(r"[ \t]*struct\s+%s\s*\*\s*internal\s*;[^\n]*\n" % internal, "", h)
     h = re.sub(r"[^\n]*@var\s+%s::internal[^\n]*\n" % ns, "", h)
     # The doc block that goes with it is the one DIRECTLY above: `(?!\*/)` stops the optional
-    # prefix crossing a `*/`, so it cannot start at the file's own @file block and swallow the
+    # prefix crossing a `*/`. Thus it cannot start at the file's own @file block and swallow the
     # include guard, the gate and every args struct between there and this declaration.
     h = re.sub(r"(?:/\*\*(?:(?!\*/)[\s\S])*?\*/[ \t]*\n)?[ \t]*struct\s+%s\s*;[^\n]*\n" % internal, "", h, count=1)
 
@@ -226,7 +226,7 @@ def convert_source(s, spec):
 def convert_calls(spec, roots, emit=None):
     """`X.entry(X.internal)` -> `X.entry(protocore_x_span())`, tree-wide.
 
-    @p emit is the caller's write primitive. Writing with io.open here bypassed it, so `--dry`
+    @p emit is the caller's write primitive. Writing with io.open here bypassed it. Thus `--dry`
     printed the header and source diffs it would apply and then rewrote every CALL SITE for real:
     a refused conversion left protocore.c and http.c calling an accessor no header declared.
     """

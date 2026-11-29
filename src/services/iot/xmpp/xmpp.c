@@ -7,7 +7,7 @@
  *
  * Every builder starts a run, appends its literals and its escaped members through one bounded
  * cursor, and terminates it. The cursor is ns->n and the run's verdict is ns->ok, latched false the
- * first time an append will not fit, so an over-long stanza reports 0 octets instead of a truncated
+ * first time an append will not fit. Thus an over-long stanza reports 0 octets instead of a truncated
  * one.
  */
 
@@ -317,7 +317,7 @@ void protocore_xmpp_attr(uint8_t *work)
     }
 
     // Production [40] puts S in front of every attribute specification and production [41] puts Eq
-    // straight after its Name, so a name that is only the tail of another one never matches.
+    // straight after its Name. Thus a name that is only the tail of another one never matches.
     size_t i = 0;
     embed_bool found = EMBED_FALSE;
     while (i + nl + 2 < end && !found)
@@ -367,7 +367,7 @@ void protocore_xmpp_attr(uint8_t *work)
     finish(work);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 XmppVars XmppV;
 

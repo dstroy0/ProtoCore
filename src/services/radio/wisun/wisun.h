@@ -17,7 +17,7 @@ EMBED_BEGIN_DECLS
  * terminated by a **border router / devboard** and each mesh node is reached as an ordinary IPv6 CoAP
  * endpoint. So the connector rides the existing IP stack: it keeps a table of the FAN nodes (their IPv6
  * `protocore_ip` addresses + join state) behind the border router, and builds the CoAP client requests to their
- * resources (the CoAP service ships a *server*, so the client-request builder is here). The app sends the
+ * resources (the CoAP service ships a *server*. Thus the client-request builder is here). The app sends the
  * built PDU to the node's address over `protocore_udp`; the specific devboard only sets which border router you
  * point at, not this code.
  *
@@ -25,14 +25,13 @@ EMBED_BEGIN_DECLS
  * registry tracks the mesh, and `protocore_wisun_nodes_json` exposes it to the web. No heap, no stdlib,
  * host-testable.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
 // PROTOCORE_WISUN_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief CoAP message type + method codes (RFC 7252) used by the connector. */
 #define WISUN_COAP_CON 0 ///< Confirmable.
@@ -57,7 +56,7 @@ typedef struct
     size_t cap;
 } WisunFan;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*build_coap)(const uint8_t *, uint8_t, uint8_t, uint16_t, const uint8_t *, uint8_t, const char *,
@@ -72,7 +71,7 @@ PROTOCORE_NS_LAYOUT(WisunNs, build_coap, init, node_register, node_find, joined_
 
 /**
  * @brief Build a CoAP client request: header + Uri-Path options (one per `/` segment) + optional payload.
- * @param work PROTOCORE_WISUN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WISUN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param type WISUN_COAP_CON / WISUN_COAP_NON
  * @param code method code (WISUN_COAP_GET / WISUN_COAP_PUT)
  * @param msg_id the 16-bit message id (echoed in the ACK)
@@ -90,7 +89,7 @@ size_t protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t cod
                                   size_t plen, uint8_t *out, size_t cap);
 /**
  * @brief Initialize the connector over caller storage.
- * @param work PROTOCORE_WISUN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WISUN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param fan Fan
  * @param border_router Border router
  * @param storage Storage
@@ -100,7 +99,7 @@ void protocore_wisun_init(const uint8_t *work, WisunFan *fan, const protocore_ip
                           size_t cap);
 /**
  * @brief Register (or refresh) a node by address; sets joined + last_seen.
- * @param work PROTOCORE_WISUN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WISUN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param fan Fan
  * @param addr Addr
  * @param now Now
@@ -109,7 +108,7 @@ void protocore_wisun_init(const uint8_t *work, WisunFan *fan, const protocore_ip
 int protocore_wisun_node_register(const uint8_t *work, WisunFan *fan, const protocore_ip *addr, uint32_t now);
 /**
  * @brief Find a node by address. idx (may be null) receives the index. found.
- * @param work PROTOCORE_WISUN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WISUN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param fan Fan
  * @param addr Addr
  * @param idx Idx
@@ -118,14 +117,14 @@ int protocore_wisun_node_register(const uint8_t *work, WisunFan *fan, const prot
 embed_bool protocore_wisun_node_find(const uint8_t *work, const WisunFan *fan, const protocore_ip *addr, size_t *idx);
 /**
  * @brief Number of joined nodes.
- * @param work PROTOCORE_WISUN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WISUN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param fan Fan
  * @return The size_t.
  */
 size_t protocore_wisun_joined_count(const uint8_t *work, const WisunFan *fan);
 /**
  * @brief Serialize the node table as `[{"addr":"..","joined":bool},...]` for the web.
- * @param work PROTOCORE_WISUN_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_WISUN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param fan Fan
  * @param out Out
  * @param cap Cap

@@ -5,15 +5,19 @@
 // line-oriented pub/sub builders (pc_nats_build_pub / _sub / _connect) and the inbound message
 // parser (pc_nats_parse over MSG / control lines). Like performance_benching/device/modbus, this is a pure
 // protocol codec with no hardware involved - the builders write into a caller buffer and the parser
-// decodes one inbound message at the buffer head, so every call here exercises the real production
+// decodes one inbound message at the buffer head. Thus every call here exercises the real production
 // code path (no sockets, no heap, no transport). The outbound client transport that a real device
 // would pump these bytes over is deliberately out of scope; only the deterministic CPU-side codec is
 // benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/nats -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/iot/nats/nats.h"
 

@@ -60,7 +60,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Scratch this module borrows at once: JOSE Header + signature + JWS Payload + `iss`.
  *
- * All four are live together across one verify, so the term is their sum.
+ * All four are live together across one verify. Thus the term is their sum.
  */
 #define PROTOCORE_PLAINTEXT_WORK_OIDC                                                                                  \
     (PROTOCORE_OIDC_HDR_LEN + PROTOCORE_OIDC_RSA_BYTES + PROTOCORE_OIDC_MAX_LEN + PROTOCORE_OIDC_ISS_LEN)
@@ -167,17 +167,17 @@ typedef struct
     void (*const verify)(uint8_t *work);
 } OidcNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in OidcV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in OidcV, or a region of the borrow at a fixed offset.
 void protocore_oidc_token_kid(const uint8_t *work);
 void protocore_oidc_jwks_find(const uint8_t *work);
 void protocore_oidc_verify_with_key(const uint8_t *work);
 void protocore_oidc_verify(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Oidc.token_kid(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Oidc.token_kid(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const OidcNs Oidc __attribute__((unused)) = {
     .token_kid = protocore_oidc_token_kid,
     .jwks_find = protocore_oidc_jwks_find,

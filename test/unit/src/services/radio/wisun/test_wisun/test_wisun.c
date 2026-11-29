@@ -3,15 +3,17 @@
 //
 // Host tests for the Wi-SUN FAN border-router connector (services/radio/wisun/wisun.h).
 //
-// The FAN mesh is reached as ordinary CoAP over IPv6, so RFC 7252 governs every octet this module
+// The FAN mesh is reached as ordinary CoAP over IPv6. Thus RFC 7252 governs every octet this module
 // emits: sec 3 the 4-octet header, sec 3.1 the option (delta, length) nibble header, sec 5.10 the
 // Uri-Path option number 11, and sec 3 the 0xFF payload marker. test_rfc7252_figure_16_request is
 // the load-bearing case: RFC 7252 Appendix A prints that exact GET, names its Message ID 0x7d34 and
-// states it is 16 octets long, so reproducing it octet for octet settles the header packing, the
+// states it is 16 octets long. Thus reproducing it octet for octet settles the header packing, the
 // option delta, and the total length in one assertion.
 
 #include "services/radio/wisun/wisun.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -56,7 +58,7 @@ void test_rfc7252_figure_16_request(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, 16);
 }
 
-// A leading slash is path syntax, not a segment, so it changes nothing on the wire.
+// A leading slash is path syntax, not a segment. Thus it changes nothing on the wire.
 void test_leading_slash_is_not_a_segment(void)
 {
     uint8_t with[64];
@@ -71,7 +73,7 @@ void test_leading_slash_is_not_a_segment(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(without, with, a);
 }
 
-// RFC 7252 sec 3: the Type field is 2 bits at B4-B5 of octet 0, so Non-confirmable is 0x50 where
+// RFC 7252 sec 3: the Type field is 2 bits at B4-B5 of octet 0. Thus Non-confirmable is 0x50 where
 // Confirmable is 0x40.
 void test_type_field_selects_confirmable_or_not(void)
 {
@@ -117,13 +119,13 @@ void test_token_length_and_placement(void)
             Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, big, tkl, "a", NULL, 0, out, sizeof(out));
         TEST_ASSERT_EQUAL_size_t(0, wisun_n);
     }
-    // A non-zero length with no token is refused rather than read from nothing.
+    // A non-zero length with no token is refused and not read from nothing.
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, NULL, 4, "a", NULL, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, wisun_n);
 }
 
 // RFC 7252 sec 5.10.1: each path segment is its own Uri-Path option. The first carries delta 11
-// from option number 0; every later one repeats option 11, so its delta is 0.
+// from option number 0; every later one repeats option 11. Thus its delta is 0.
 void test_each_path_segment_is_its_own_option(void)
 {
     static const uint8_t WANT[16] = {0x40, 0x01, 0x00, 0x2A,                     // header, MID 42
@@ -297,7 +299,7 @@ void test_registry_without_storage(void)
     size_t wisun_n = Wisun.joined_count(wisun_work, &fan);
     TEST_ASSERT_EQUAL_size_t(0, wisun_n);
 
-    // A null border router zeroes the field rather than leaving whatever was on the stack.
+    // A null border router zeroes the field and not leaving whatever was on the stack.
     WisunNode storage[1];
     Wisun.init(wisun_work, &fan, NULL, storage, 1);
     IpV.args.ip = &fan.border_router;
@@ -339,13 +341,13 @@ void test_nodes_json(void)
     const size_t n = wisun_n;
     TEST_ASSERT_EQUAL_STRING("[{\"addr\":\"fd00::a\",\"joined\":true},{\"addr\":\"2001:db8::1\",\"joined\":true}]",
                              out);
-    TEST_ASSERT_EQUAL_size_t(strlen(out), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 
-    // A buffer that cannot hold the whole document reports 0 rather than truncated JSON.
+    // A buffer that cannot hold the whole document reports 0 and not truncated JSON.
     for (size_t cap = 1; cap <= n; cap++)
     {
         char small[128];
-        memset(small, 'x', sizeof(small));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('x'), .bytes = (sizeof(small)));
         size_t wisun_n = Wisun.nodes_json(wisun_work, &fan, small, cap);
         TEST_ASSERT_EQUAL_size_t(0, wisun_n);
     }

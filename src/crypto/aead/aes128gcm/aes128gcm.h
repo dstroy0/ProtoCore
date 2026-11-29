@@ -14,7 +14,7 @@
  *
  * The entries are keyed: @ref Aes128GcmNs::key_init once from the 16-byte key, then
  * @ref Aes128GcmNs::seal or @ref Aes128GcmNs::open per record against it. There is no raw-key one-shot,
- * so the key schedule and the GHASH table are built once per key rather than once per record.
+ * so the key schedule and the GHASH table are built once per key and not once per record.
  * @ref Aes128GcmNs::block_init keys the single block the same way, off its own part of the same borrow,
  * so a caller holding one direction's key material holds one pointer.
  *
@@ -97,8 +97,8 @@ typedef struct
  * @brief AEAD_AES_128_GCM (RFC 5116, NIST SP 800-38D) and the AES-128 block.
  *
  * A caller sets the members a call takes, invokes it through ::Aes128Gcm with the bytes it runs out of,
- * and reads the outcome off the same handle. How those bytes are carved is this module's and is never
- * named here.
+ * and reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never
+ * names it.
  *
  * @code{.c}
  *   Aes128Gcm.key_args.key = key;
@@ -144,13 +144,13 @@ typedef struct
  * ciphertext first and leaves @c out untouched when @ref Aes128GcmVars::ok comes back false.
  *
  * The AEAD key and the block key are separate: @ref Aes128GcmNs::key_init and
- * @ref Aes128GcmNs::block_init bind different parts of the borrow, so a record and its header mask run
+ * @ref Aes128GcmNs::block_init bind different parts of the borrow. Thus a record and its header mask run
  * under the two keys the protocol derived without either call disturbing the other.
  *
  * @c work is PROTOCORE_AES128GCM_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the
- * call, so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
- * it, holds it, releases it, nor wipes it. The borrow IS the keyed context, so two directions are two borrows and never
- * collide, and both block contexts die with the release.
+ * call. Thus nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
+ * it, holds it, releases it, nor wipes it. The borrow IS the keyed context. Thus two directions are two borrows and
+ * never collide, and both block contexts die with the release.
  *
  * No storage member and no context: a caller sets operands and reads @ref Aes128GcmVars::ok, and that is
  * all the surface there is.
@@ -180,8 +180,8 @@ typedef struct
     void (*const block_wipe)(uint8_t *work);
 } Aes128GcmNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Aes128GcmV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Aes128GcmV, or a region of the borrow at a fixed offset.
 void protocore_aes128_gcm_key_init(uint8_t *work);
 void protocore_aes128_gcm_key_wipe(uint8_t *work);
 void protocore_aes128_gcm_seal(uint8_t *work);
@@ -190,10 +190,10 @@ void protocore_aes128_gcm_block_init(uint8_t *work);
 void protocore_aes128_gcm_block_encrypt(uint8_t *work);
 void protocore_aes128_gcm_block_wipe(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Aes128Gcm.key_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Aes128Gcm.key_init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const Aes128GcmNs Aes128Gcm __attribute__((unused)) = {
     .key_init = protocore_aes128_gcm_key_init,
     .key_wipe = protocore_aes128_gcm_key_wipe,

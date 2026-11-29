@@ -12,7 +12,7 @@
  * (GCTR, the 4-bit-table GHASH, the length block and the tag mask) is identical on both.
  *
  * The contexts are this file's. The module's own borrow carries both: the AEAD context at the base and
- * the single-block context after it, so the two block contexts, the GHASH table, the keystream, the
+ * the single-block context after it. Thus the two block contexts, the GHASH table, the keystream, the
  * accumulator, the tag mask and the counters all live in the caller's secure bytes and none of them
  * touches the stack or BSS.
  */
@@ -85,18 +85,18 @@ static inline void blk_free(Aes128Blk *b)
 {
     // No vendor allocation to release, but the expanded schedule IS the key: every round key is
     // derived from it and the original is recoverable from the last one. It outlives the caller
-    // whenever the context is not a scratch borrow, so the bytes go here.
+    // whenever the context is not a scratch borrow. Thus the bytes go here.
     mmgr_zero_buf(b->rk, sizeof(b->rk));
 }
 
 #endif // !PROTOCORE_HAS_HW_AESGCM (SW path)
 
 // The one definition of Aes128GcmWork - private to this TU. It sits at AES128GCM_OFF_GCM in the
-// caller's borrow, so its size never leaves this file and no consumer can name it. Aes128Blk is the
-// arm's own block context, so the context's size follows the arm and the offsets below follow it.
+// caller's borrow. Thus its size never leaves this file and no consumer can name it. Aes128Blk is the
+// arm's own block context. Thus the context's size follows the arm and the offsets below follow it.
 //
-// Only what is not derivable: the region lives at a fixed offset in the borrow, so a macro computes it
-// from the pointer rather than anything storing it.
+// Only what is not derivable: the region lives at a fixed offset in the borrow. Thus a macro computes it
+// from the pointer and not anything storing it.
 typedef struct
 {
     Aes128Blk blk;   ///< the arm's AES-128 block context
@@ -112,7 +112,7 @@ typedef struct
 
 // The caller's borrow, split: the keyed AEAD context at the base, the region the nested GHASH runs out
 // of, then the single-block context the header protection runs under. GHASH is driven through its own
-// namespace, so this borrow carries a region for it rather than naming any term of its.
+// namespace. Thus this borrow carries a region for it and not naming any term of its.
 #define AES128GCM_OFF_GCM 0u
 #define AES128GCM_OFF_GHASH (AES128GCM_OFF_GCM + sizeof(Aes128GcmWork))
 #define AES128GCM_OFF_BLOCK (AES128GCM_OFF_GHASH + PROTOCORE_GHASH_BORROW)
@@ -122,10 +122,10 @@ static_assert(AES128GCM_OFF_END <= PROTOCORE_AES128GCM_BORROW,
               "single-block context - raise it in protocore_config.h, which derives "
               "PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     AES128GCM_OFF_GCM % _Alignof(Aes128GcmWork) == 0,
     "AES128GCM_OFF_GCM is not a multiple of alignof(Aes128GcmWork) - AES128GCM_GCM() would return a misaligned "
@@ -155,7 +155,7 @@ static inline void aes128_ecb(const Aes128GcmWork *w, const uint8_t in[16], uint
 
 static inline void xor16(uint8_t *dst, const uint8_t *src)
 {
-    // One block = four words. The raw accessors carry aligned(1) and may_alias, so each step is the
+    // One block = four words. The raw accessors carry aligned(1) and may_alias. Thus each step is the
     // machine's own load and store at any alignment, and the fixup sequence only where the die needs it.
     for (int i = 0; i < 16; i += 4)
     {
@@ -269,7 +269,7 @@ static void aes128gcm_key_release(uint8_t *work)
 {
     Aes128GcmWork *w = AES128GCM_GCM(work);
     blk_free(&w->blk);
-    // H = E(K, 0^128) is derived from the key and forges a tag on its own, so it goes with it. The
+    // H = E(K, 0^128) is derived from the key and forges a tag on its own. Thus it goes with it. The
     // rest of the context is per-record scratch over bytes the caller already holds.
     mmgr_zero_buf(w->h, sizeof(w->h));
     mmgr_zero_buf(w->ej0, sizeof(w->ej0));

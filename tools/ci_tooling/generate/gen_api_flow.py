@@ -3,22 +3,29 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Generate the core-API request-lifecycle flowchart from the source.
 
-The variable parts are read straight from the code so the picture cannot drift:
+The script reads the variable parts directly from the code. Thus the picture cannot drift:
 
-  - the public `PC` API methods, from include/protocore.h
-    (access-specifier aware), bucketed into Register / Configure / Run / Respond;
-  - the built-in application protocols, from the session registry
-    src/server/protocore_builtins.c (each `register_if(PROTO_x, ...)`);
-  - the Layer-6 modules present on disk, from src/network_drivers/presentation/.
+- the public API functions, from include/protocore.h, put into Register / Configure / Run /
+  Respond;
+- the built-in application protocols, from the session registry
+  src/server/protocore_builtins.c (each `register_if(PROTO_x, ...)`);
+- the Layer-6 modules present on disk, from src/network_drivers/presentation/.
 
-Those are placed into the fixed OSI request-lifecycle skeleton (transport L4 -> session L5
-dispatch seam -> presentation L6 -> application L7 route dispatch -> response back out the
-transport), which is the library's architecture (docs/ARCHITECTURE.md). The diagram is injected
-into the README "Overview" between generated markers.
+The script puts them into the fixed OSI request-lifecycle skeleton of docs/ARCHITECTURE.md:
+
+```
+transport L4 -> session L5 dispatch seam -> presentation L6 -> application L7 route dispatch
+             -> response back out the transport
+```
+
+It writes the diagram into the README "Overview", between generated markers.
 
 Run from the repo root:
+
+```
     python -m tools.ci_tooling.generate.gen_api_flow            # rewrite the README block
     python -m tools.ci_tooling.generate.gen_api_flow --check    # CI: exit 1 if stale
+```
 """
 
 import os
@@ -41,15 +48,14 @@ TOOL = dr.tool_id(__file__)
 REGION = dr.Region(README, "API FLOW", TOOL)
 # The detailed variant lives in the architecture / API doc (every method, protocol, and L6 module).
 REGION_DETAIL = dr.Region(ARCH, "API FLOW DETAIL", TOOL)
-# The diagrams embed as pre-rendered files (not a live ```mermaid block) so they show in the GitHub
-# web UI, the GitHub mobile app, AND Doxygen - none of which render a mermaid fence.
+# The diagrams go in as pre-rendered files, and not as a live mermaid fence. Thus they show in
+# the GitHub web UI, the GitHub mobile app, AND Doxygen. None of those render a mermaid fence.
 #
-# They are SVG. The old note here said an SVG could not be used because GitHub strips the
-# foreignObject multi-line labels need - true only while htmlLabels is on. With htmlLabels:false the
-# labels are native <text>/<tspan>, which survives sanitizing, so the vector ships: selectable type,
-# sharp at any zoom, and immune to the measure-in-one-font / draw-in-another clipping that truncated
-# a node's label in the rasters. tools/ci_tooling/assets/render_diagrams.sh emits light + dark of each
-# (PNG as well, for anywhere a raster is still wanted); a <picture> serves the theme-matching one.
+# They are SVG. With htmlLabels:false, the labels are native <text>/<tspan>, and the GitHub
+# sanitizer keeps them. A vector keeps the type selectable and sharp at each zoom. A label in it
+# does not clip when the renderer measures in one font and draws in another. The script
+# tools/ci_tooling/assets/render_diagrams.sh writes a light and a dark file of each, and a PNG
+# for each place that needs a raster. A <picture> serves the one that matches the theme.
 DIAGRAMS = os.path.join(ROOT, "docs", "diagrams")
 
 # name -> API group. First matching rule wins; a startswith() prefix or an exact-name set.
@@ -63,9 +69,9 @@ RULES = [
 # A method declaration: `identifier( ...args... ) [const];` - args may span lines but hold no ;{}.
 DECL = re.compile(r"\b([a-z]\w*)\s*\([^;{}]*\)\s*(?:const\s*)?;", re.S)
 NOT_METHODS = {"if", "for", "while", "switch", "return", "sizeof", "operator"}
-# Declared in the same header but not the user's API: the dispatch plumbing, the auth internals, and
-# the *_internal / pump / trampoline seams the server calls on itself. They share prefixes with real
-# entry points, so the bucket rules alone would pull them into the picture.
+# Declared in the same header, but not part of the API of the user. They are the dispatch internals,
+# the auth internals, and the *_internal / pump / trampoline seams that the server calls on itself.
+# They share prefixes with real entry points. Thus the bucket rules alone pull them into the picture.
 INTERNAL = {
     "serve_file_internal",
     "serve_static_request",
@@ -131,12 +137,10 @@ def class_body(text, name):
 def public_methods():
     """Parse the library's entry points from protocore.h, in bucket order.
 
-    There is no class to read the public section of any more - the API is free functions, so the
-    whole header is the surface. `public:` used to be the filter that kept the diagram to what a
-    user calls; with it gone, the filter is the bucket RULES below plus INTERNAL, because the header
-    also declares plumbing that shares a prefix with the entry points (serve_file_internal shares
-    "serve_", send_unauth shares "send"). A diagram of the public API must not teach a function
-    nobody outside the library should call.
+    The API is free functions. Thus the whole header is the surface. The filter is the bucket
+    RULES below plus INTERNAL. The header also declares internals that share a prefix with the
+    entry points: serve_file_internal shares "serve_", and send_unauth shares "send". A diagram of
+    the public API must not show a function that code outside the library must not call.
     """
     text = strip_comments(open(API_H, encoding="utf-8").read())
     names = []
@@ -176,10 +180,11 @@ def presentation_modules():
 def label(title, names, cap=2):
     """A compact multi-line node label: a title, up to `cap` method names, then a +N tail.
 
-    Short labels are the single biggest lever against the wide, overlapping nodes long lists produce;
-    <br/> wraps so a node grows in height (cheap) instead of width (expensive). ASCII separators only
-    (a middle-dot can trip GitHub's Mermaid parser). `cap=None` lists every method (the detailed doc
-    variant), wrapping three per line so the node stays a sane width.
+    Long lists make wide nodes that overlap, and short labels are the most effective control. The
+    tag <br/> wraps, and thus a node grows in height (cheap) and not in width (expensive).
+    ASCII separators only, because a middle-dot can stop the Mermaid parser of GitHub. `cap=None`
+    lists every method (the detailed doc variant), three per line, and thus the node keeps a
+    sensible width.
     """
     methods = [f"{n}()" for n in names]
     if cap is None:
@@ -197,37 +202,39 @@ def short(names, cap=3):
 
 
 def mermaid(detailed=False):
-    """The request-lifecycle flowchart. `detailed=False` (README) caps method lists and hides the module
-    inventory for a beginner-friendly picture; `detailed=True` (the API doc) lists every scraped method,
-    every protocol, and every L6 module - the same clean waterfall, fully expanded."""
+    """The request-lifecycle flowchart.
+
+    `detailed=False` (README) caps method lists, and hides the module inventory, for a simple
+    picture. `detailed=True` (the API doc) lists every method, every protocol, and every L6 module.
+    It is the same waterfall, fully expanded.
+    """
     api = public_methods()
     protos = protocols()
     pres = presentation_modules()
     cap = None if detailed else 2
     proto_short = short([p for p, _ in protos], cap=99 if detailed else 3)
 
-    # Layout only (curved edges, roomy spacing). Deliberately NO 'theme' override: that lets GitHub swap
-    # its light / dark Mermaid theme automatically, and the classDefs below use translucent fills with no
-    # fixed text color so a node reads on either background (the page tints through the glassy fill).
+    # Layout only (curved edges, large spacing). There is NO 'theme' override. Thus
+    # GitHub changes its light / dark Mermaid theme automatically. The classDefs below use
+    # translucent fills with no fixed text color. Thus a node reads on both backgrounds, because the
+    # page color shows through the fill.
     init = (
-        # Root-level as well as under 'flowchart': the flowchart-scoped setting does not reach nodes
-        # inside a subgraph, so the three SETUP boxes were still emitting foreignObject while every
-        # other node switched to <text>. Both, or GitHub renders that panel empty.
+        # At the root and also under 'flowchart', because the flowchart setting does not get to nodes
+        # inside a subgraph. With only one of the two, the three SETUP boxes write foreignObject, and
+        # GitHub shows that panel empty.
         "%%{init: {'htmlLabels':false,'themeVariables':{"
-        # ONE font, and a generic one. A stack whose earlier entries the renderer does not have
-        # (ui-sans-serif / system-ui / Segoe UI / Roboto are absent from a headless Chromium) makes
-        # mermaid measure the label in the fallback and then draw it in whatever the rasterizer
-        # picks - the box comes out narrower than its own text. All-caps labels overflow first,
-        # which is how "YOUR HANDLER runs" rendered as "YOUR HANDLER ru". Measuring and drawing in
-        # the same font is the whole fix. It also makes the PNGs identical across the three
-        # machines that can render them.
+        # ONE font, and a generic one. A headless Chromium does not have ui-sans-serif, system-ui,
+        # Segoe UI or Roboto. With a font stack that starts with them, mermaid measures the label in
+        # the fallback. The rasterizer then draws it in a font of its choice, and the box is
+        # narrower than its own text. All-caps labels overflow first. One font for the measure and
+        # the draw prevents this, and also makes the PNGs the same on each machine that renders them.
         "'fontFamily':'sans-serif','fontSize':'13px',"
-        "'lineColor':'#94a3b8'},"  # a soft slate-gray edge color, gentle on both light and dark (not harsh black)
-        # htmlLabels:false is what lets these ship as SVG. With it on, mermaid wraps every label in a
-        # <foreignObject> holding real HTML - which GitHub's sanitizer strips, so the boxes arrive
-        # empty. Off, a label is native SVG <text>/<tspan>, which survives sanitizing, stays
-        # selectable, scales without rasterizing, and cannot be clipped by a font the renderer
-        # measured with but did not draw with (the bug that ate "YOUR HANDLER runs").
+        "'lineColor':'#94a3b8'},"  # A soft slate-gray edge color for light and dark, and not black.
+        # htmlLabels:false lets these go out as SVG. With it on, mermaid wraps every label in a
+        # <foreignObject> with real HTML. The GitHub sanitizer removes it, and the boxes are empty.
+        # With it off, a label is native SVG <text>/<tspan> that the sanitizer keeps, that stays
+        # selectable, and that scales with no raster. A font that the renderer measures with, but
+        # does not draw with, cannot clip it.
         "'flowchart':{'curve':'basis','nodeSpacing':42,'rankSpacing':50,'padding':10,"
         "'useMaxWidth':true,'htmlLabels':false}}}%%"
     )
@@ -337,17 +344,17 @@ def write_mmd(name, mmd):
 
 
 def picture(name, alt, rel, width=None, zoom=False):
-    """A <picture> serving the dark SVG in dark mode and the light one otherwise (@ rel path prefix).
+    """A <picture> that serves the dark SVG in dark mode, and the light one in other modes.
 
-    SVG, not PNG. The labels are native <text> (htmlLabels:false in the source), so GitHub's
-    sanitizer keeps them - the foreignObject problem that forced rasters here originally. Vector also
-    means the type stays selectable and crisp at any zoom, and it cannot be clipped by the renderer
-    measuring a label in one font and drawing it in another, which is what truncated "YOUR HANDLER
-    runs" to "YOUR HANDLER ru" in the PNGs.
+    The argument rel is the path prefix. The image is an SVG, because its labels are native <text>
+    (htmlLabels:false in the source). Thus the GitHub sanitizer keeps them. A vector also keeps the
+    type selectable and sharp at each zoom. A renderer that measures a label in one font and draws
+    it in another cannot clip it.
 
-    This is a tall top-to-bottom waterfall, so at full column width it dominates the page. Pass
-    `width` to cap the rendered size (GitHub honours `width` on <img>) and `zoom=True` to link to the
-    standalone file, where it scales to the viewport instead of a fixed raster."""
+    This is a tall top-to-bottom waterfall. Thus at full column width, it fills the page. Pass
+    `width` to cap the rendered size (GitHub obeys `width` on <img>). Pass `zoom=True` to link to
+    the standalone file, where it scales to the viewport, and not to a fixed raster.
+    """
     block = f'<img alt="{alt}" src="{rel}/{name}.svg"' + (f' width="{width}"' if width else "") + ">"
     if zoom:
         return f'<a href="{rel}/{name}.svg" title="Open the request-lifecycle diagram full size">\n  {block}\n</a>'
@@ -358,19 +365,19 @@ def build_block():
     write_mmd("api_flow", mermaid())
     return "\n".join(
         [
-            "> Generated from the public API, `protocore_builtins.c`, and `presentation/` by"
-            " `tools/ci_tooling/generate/gen_api_flow.py` - do not edit by hand. The picture is an SVG"
-            " (native text labels, so it stays sharp at any zoom and the type is selectable); its mermaid source is"
-            " [`docs/diagrams/api_flow.mmd`](docs/diagrams/api_flow.mmd).",
+            "> `tools/ci_tooling/generate/gen_api_flow.py` writes this block from the public API,"
+            " `protocore_builtins.c` and `presentation/`. Do not change it by hand. The picture is an SVG with"
+            " native text labels, and thus it stays sharp at each scale and you can select the text. Its Mermaid source"
+            " is [`docs/diagrams/api_flow.mmd`](docs/diagrams/api_flow.mmd).",
             "",
-            "**How to read it:** follow the arrows. A **request comes in** at the top from a client, travels"
-            " **down** through the four OSI layers - L4 wire bytes, L5 protocol pick, L6 decode into a request,"
-            " L7 your routes - your handler runs, and the **response goes back out** along the **green** arrows."
-            " Each box shows a plain-English step with the exact function underneath. You only write the two"
+            "**How to read it:** follow the arrows. A **request comes in** at the top from a client. It travels"
+            " **down** through the four OSI layers: L4 wire bytes, L5 protocol pick, L6 decode into a request and"
+            " L7 your routes. Your handler runs, and the **response goes back out** along the **green** arrows."
+            " Each box shows a step in plain English, with the exact function under it. You only write the two"
             " **amber** parts: register your routes (top) and your handler (middle).",
             "",
-            "The one idea worth taking away: every HTTP version (1.1, 2, 3) is decoded into the *same* request"
-            " and answered through *one* response seam, so your routes and handlers never care which protocol a"
+            "The one idea to keep: the library turns each HTTP version (1.1, 2, 3) into the *same* request, and"
+            " answers it through *one* response path. So your routes and your handler never see which protocol a"
             " client used.",
             "",
             "| Color | Layer |",
@@ -396,12 +403,12 @@ def build_detail_block():
     write_mmd("api_flow_detail", mermaid(detailed=True))
     return "\n".join(
         [
-            "> Generated from the public API, `protocore_builtins.c`, and `presentation/` by"
-            " `tools/ci_tooling/generate/gen_api_flow.py` - do not edit by hand. This is the fully expanded twin of the"
-            " simplified request-lifecycle chart in the [README](../README.md): the same top-to-bottom"
-            " waterfall, but every public method, every registered protocol, and every Layer-6 module on disk"
-            " is listed (nothing is capped). Color is the OSI layer; the green path is the response. Mermaid"
-            " source: [`diagrams/api_flow_detail.mmd`](diagrams/api_flow_detail.mmd).",
+            "> `tools/ci_tooling/generate/gen_api_flow.py` writes this block from the public API,"
+            " `protocore_builtins.c` and `presentation/`. Do not change it by hand. This is the full form of the"
+            " simple request chart in the [README](../README.md). It has the same waterfall from top to bottom,"
+            " and it shows each public method, each registered protocol and each Layer-6 module on disk."
+            " The color is the OSI layer, and the green path is the response. Mermaid source:"
+            " [`diagrams/api_flow_detail.mmd`](diagrams/api_flow_detail.mmd).",
             "",
             picture("api_flow_detail", "Full request lifecycle with every method, protocol, and module", "diagrams"),
         ]

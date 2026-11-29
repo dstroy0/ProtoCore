@@ -5,14 +5,13 @@
 ## What this example teaches
 
 DiffServ (RFC 2474) puts a 6-bit **DSCP** in the DS field of the IP header (the
-high 6 bits of the IPv4 TOS / IPv6 Traffic-Class byte). A QoS-aware switch, router,
-or Wi-Fi AP reads that class and prioritizes the packet - real-time / safety traffic
-marked **Expedited Forwarding** (EF, DSCP 46) jumps ahead of best-effort, and the
-Wi-Fi driver maps it into the top 802.11e WMM access categories.
+high 6 bits of the IPv4 TOS / IPv6 Traffic-Class byte). A switch, router or Wi-Fi AP
+that knows QoS reads that class, and gives the packet its priority. Real time and safety traffic with the
+mark **Expedited Forwarding** (EF, DSCP 46) goes before best effort traffic. The Wi-Fi driver maps it into
+the top 802.11e WMM access categories.
 
-With `PROTOCORE_ENABLE_DIFFSERV` the transport writes the DSCP into the pcb's TOS field
-as each connection is accepted / connected, so nothing is added to the send hot
-path. Two levels of control, coarse to fine:
+With `PROTOCORE_ENABLE_DIFFSERV`, the transport writes the DSCP into the TOS field of the pcb when it
+accepts or connects each connection. Thus the send hot path gets no extra work. Two levels of control, coarse to fine:
 
 ```cpp
 #include "network_drivers/transport/diffserv/diffserv.h"
@@ -25,16 +24,16 @@ TcpListener.set_dscp(protocore_tcp_listener_span());
 DiffServ.set_udp(protocore_diffserv_span());      // outbound UDP datagrams
 ```
 
-A live connection keeps the mark it starts with. RFC 9293 sec 3.9.2 SHLD-23 says that an application should not
-change the DS field during a connection, so the port is the finest level.
+A live connection holds the mark that it starts with. RFC 9293 sec 3.9.2 SHLD-23 says that an application should not
+change the DS field during a connection. Thus the port is the finest level.
 
-A DSCP of `0` means best-effort (no marking). Convenience code points are defined
-(`PROTOCORE_DSCP_EF` 46, `PROTOCORE_DSCP_CS6` 48, `PROTOCORE_DSCP_AF41` 34, `PROTOCORE_DSCP_AF31` 26); any
-`0-63` value is accepted - handy for **arbitrarily tagging traffic in network
-testing**, not just standards-defined classes.
+A DSCP of `0` means best effort (no mark). The library defines some code points for your use
+(`PROTOCORE_DSCP_EF` 46, `PROTOCORE_DSCP_CS6` 48, `PROTOCORE_DSCP_AF41` 34, `PROTOCORE_DSCP_AF31` 26). The
+transport accepts each value from `0` to `63`. That is useful to **put each tag that you want on traffic in
+a network test**, and not only the classes that the standards define.
 
-This sketch marks every connection EF by default, and marks each connection on port
-8080 CS6 to show the per-listener override.
+This sketch marks each connection EF by default. It marks each connection on port 8080 CS6, to show the
+value of a listener that replaces the default.
 
 ## Build and run
 
@@ -52,15 +51,37 @@ curl http://<board-ip>/        # response packets: tos 0xb8  (EF,  DSCP 46)
 curl http://<board-ip>:8080/   # response packets: tos 0xc0  (CS6, DSCP 48)
 ```
 
-The marking applies from the first data segment of a connection. The SYN-ACK stays
-best-effort, because the stack sends it before any application callback, and the DS
-field of the block that listens does not carry over to it.
+The mark applies from the first data segment of a connection. The SYN-ACK stays best effort, because the
+stack sends it before each application callback. The DS field of the block that listens does not go on to
+it.
 
 ## Annotated source
 
-The complete sketch ([DiffServ.ino](DiffServ.ino)):
+The complete sketch ([`DiffServ.ino`](DiffServ.ino)), the same as the file:
 
 ```cpp
+// Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file DiffServ.ino
+ * @brief DiffServ QoS marking (RFC 2474): stamp outbound traffic with a DSCP.
+ *
+ * With PROTOCORE_ENABLE_DIFFSERV the transport writes the 6-bit DSCP into the IP DS field of outbound traffic so
+ * a QoS-aware network - and the Wi-Fi WMM access-category mapping - prioritizes it over best-effort.
+ *
+ *   - DiffServ.set_default   -> every outbound TCP connection starts with this mark: EF (46) here
+ *   - TcpListener.set_dscp   -> every connection accepted on one port takes its own mark: CS6 (48) on :8080
+ *   - DiffServ.set_udp       -> outbound UDP datagrams take this mark
+ *
+ * A live connection keeps the mark it starts with. RFC 9293 sec 3.9.2 SHLD-23: an application does not change the
+ * DS field during a connection. Thus the port is the finest level.
+ *
+ * Verify on the wire (from a machine on the same LAN):
+ *   sudo tcpdump -i <iface> -v host <board-ip> and tcp
+ * Responses on :80 carry tos 0xb8 (EF, DSCP 46); responses on :8080 carry tos 0xc0 (CS6, DSCP 48).
+ */
+
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/diffserv/diffserv.h"

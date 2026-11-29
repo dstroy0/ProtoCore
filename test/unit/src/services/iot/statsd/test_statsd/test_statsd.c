@@ -3,7 +3,7 @@
 //
 #include "network_drivers/transport/udp/udp.h"
 #include "services/iot/statsd/statsd.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 static const uint8_t *udp_cap(void)
@@ -28,7 +28,7 @@ static const char *captured(void)
     }
     if (n)
     {
-        memcpy(buf, p, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (p), .bytes = (n));
     }
     buf[n] = 0;
     return buf;

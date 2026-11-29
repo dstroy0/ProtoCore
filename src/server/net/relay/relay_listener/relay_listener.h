@@ -28,14 +28,13 @@ EMBED_BEGIN_DECLS
  * targets, and do not expose the front port to an untrusted network without an upstream ACL.
  *
  * @c work is PROTOCORE_RELAY_LISTENER_BORROW bytes the CALLER took, at an address it knows. It is not held past the
-call, so nothing here aliases it. How those bytes are
- * carved is this module's and is never named here.
+call. Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*publish)(uint8_t *, uint8_t, const char *, uint16_t);
@@ -45,7 +44,7 @@ PROTOCORE_NS_LAYOUT(RelayListenerNs, publish, reset);
 
 /**
  * @brief Bind a published listener to an origin. Call after .
- * @param work PROTOCORE_RELAY_LISTENER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_RELAY_LISTENER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param listener_id the id returned by `server.listen(...)`
  * @param origin_host the internal host to forward to (dotted-quad or a name; copied)
  * @param origin_port the internal port
@@ -55,16 +54,16 @@ embed_bool protocore_relay_listener_publish(uint8_t *work, uint8_t listener_id, 
                                             uint16_t origin_port);
 /**
  * @brief Clear all published binds and active bridges (start from empty).
- * @param work PROTOCORE_RELAY_LISTENER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_RELAY_LISTENER_BORROW bytes the caller took. The call does not keep it after it returns.
  */
 void protocore_relay_listener_reset(uint8_t *work);
 
 /**
  * @brief The PROTOCORE_RELAY_LISTENER_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

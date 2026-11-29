@@ -18,19 +18,21 @@ truncated ``rsa-sha2-256`` when all three host keys were loaded) is caught, not 
 Testing only what the server advertises means the matrix adapts to how the device is provisioned
 (ed25519-only, or all three host keys) instead of false-failing on an algorithm it never offered.
 
-OpenSSH is used rather than a pip client because it is *the* reference implementation and interops
-with every cipher/MAC the device offers. mlkem768x25519-sha256 (the PQC hybrid) needs OpenSSH >= 9.9;
-older clients simply will not list it as an offered KEX and the matrix skips it. Needs ``ssh`` and
-``sshpass`` on PATH (apt install openssh-client sshpass / brew install openssh sshpass). The rig host
-key is a throwaway demo key, so it is not checked against known_hosts - the check is the SSH-2 protocol
+The peer uses OpenSSH and not a pip client, because OpenSSH is *the* reference implementation. It works with each cipher
+and MAC that the device offers. mlkem768x25519-sha256 (the PQC hybrid) needs OpenSSH >= 9.9. An older client does not
+list it as an offered KEX, and the matrix skips it. The peer needs ``ssh`` on PATH. It gives the password through
+``sshpass`` where that is on PATH, and else through ``SSH_ASKPASS`` (OpenSSH >= 8.4). The rig host key is a throwaway demo key. Thus the peer does not
+check it against known_hosts, and the check is the SSH-2 protocol
 + auth + channel, not host trust.
 """
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from ._common import Probe
 
@@ -43,7 +45,9 @@ _MARKER = "pc-interop-echo-42"
 
 
 def add_args(p) -> None:
-    p.add_argument("--host", required=True, help="device IP / hostname (the SSH server)")
+    p.add_argument(
+        "--host", required=True, help="device IP / hostname (the SSH server)"
+    )
     p.add_argument("--port", type=int, default=22, help="device SSH port (default 22)")
     p.add_argument("--user", default="admin", help="username (default admin)")
     p.add_argument("--password", default="s3cret", help="password (default s3cret)")
@@ -54,7 +58,9 @@ def add_args(p) -> None:
         help="force every KEX/host-key/cipher/MAC the server advertises, one at a time (full interop matrix)",
     )
     p.add_argument(
-        "--ssh", default="ssh", help="path to the ssh client (e.g. a locally built OpenSSH >= 9.9 for mlkem)"
+        "--ssh",
+        default="ssh",
+        help="path to the ssh client (e.g. a locally built OpenSSH >= 9.9 for mlkem)",
     )
 
 
@@ -62,9 +68,35 @@ NAME = "ssh"
 HELP = "complete a full SSH-2 session via OpenSSH (device-as-server); --matrix forces every advertised algorithm"
 
 
-def _session(ssh, sshpass, args, *, kex=None, hostkey=None, cipher=None, mac=None, verbose="-v"):
+# The askpass helper prints the password from the environment. Thus the file holds no secret. It sits in the build
+# directory of the repository, which git ignores.
+_ASKPASS = Path(__file__).resolve().parents[3] / "build" / "interop" / "ssh_askpass.sh"
+_ASKPASS_ENV = "PC_INTEROP_SSH_PASSWORD"
+
+
+def _password_route(args):
+    """The command prefix and the environment that give OpenSSH the password: sshpass, else SSH_ASKPASS."""
+    sshpass = shutil.which("sshpass")
+    if sshpass:
+        return [sshpass, "-p", args.password], None
+    _ASKPASS.parent.mkdir(parents=True, exist_ok=True)
+    _ASKPASS.write_bytes(
+        ("#!/bin/sh\nprintf '%s\\n' \"$" + _ASKPASS_ENV + '"\n').encode("ascii")
+    )
+    _ASKPASS.chmod(0o755)
+    env = dict(
+        os.environ, SSH_ASKPASS=str(_ASKPASS), SSH_ASKPASS_REQUIRE="force", DISPLAY=":0"
+    )
+    env[_ASKPASS_ENV] = args.password
+    return [], env
+
+
+def _session(
+    ssh, route, args, *, kex=None, hostkey=None, cipher=None, mac=None, verbose="-v"
+):
     """Run one OpenSSH session forcing the given algorithms; return (trace, stdout, timed_out)."""
-    cmd = [sshpass, "-p", args.password, ssh, verbose, "-tt", "-p", str(args.port),
+    prefix, env = route
+    cmd = prefix + [ssh, verbose, "-tt", "-p", str(args.port),
            "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
            "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password",
            "-o", f"ConnectTimeout={int(args.timeout)}"]  # fmt: skip
@@ -79,7 +111,12 @@ def _session(ssh, sshpass, args, *, kex=None, hostkey=None, cipher=None, mac=Non
     cmd.append(f"{args.user}@{args.host}")
     try:
         proc = subprocess.run(
-            cmd, input=(_MARKER + "\n").encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=args.timeout
+            cmd,
+            input=(_MARKER + "\n").encode(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=args.timeout,
+            env=env,
         )
     except subprocess.TimeoutExpired:
         return "", "", True
@@ -89,30 +126,43 @@ def _session(ssh, sshpass, args, *, kex=None, hostkey=None, cipher=None, mac=Non
 def run(args) -> bool:
     pr = Probe(f"ssh device={args.host}:{args.port}")
     ssh = shutil.which(args.ssh) or shutil.which("ssh")
-    sshpass = shutil.which("sshpass")
-    if not ssh or not sshpass:
-        missing = ", ".join(n for n, v in (("ssh", ssh), ("sshpass", sshpass)) if not v)
+    if not ssh:
         sys.stderr.write(
-            f"error: missing native dependency for the ssh peer ({missing}).\n"
-            f"       install: apt install openssh-client sshpass  (or brew install openssh sshpass)\n"
+            "error: missing native dependency for the ssh peer (ssh).\n"
+            "       install: apt install openssh-client  (or brew install openssh)\n"
         )
         sys.exit(2)
+    route = _password_route(args)
 
     # --- core check: the default modern tuple completes a full session ------------------------------
-    trace, out, timed_out = _session(ssh, sshpass, args, kex=_KEX, hostkey=_HOSTKEY, cipher=_CIPHER, verbose="-vv")
+    trace, out, timed_out = _session(
+        ssh, route, args, kex=_KEX, hostkey=_HOSTKEY, cipher=_CIPHER, verbose="-vv"
+    )
     if timed_out:
-        pr.check("SSH session completes within the timeout", False, f"timed out after {args.timeout}s")
+        pr.check(
+            "SSH session completes within the timeout",
+            False,
+            f"timed out after {args.timeout}s",
+        )
         return pr.summary()
 
     def traced(needle: str) -> bool:
         return needle in trace
 
-    pr.check(f"KEX negotiated {_KEX}", traced(f"kex: algorithm: {_KEX}"), _grep1(trace, "kex: algorithm:"))
+    pr.check(
+        f"KEX negotiated {_KEX}",
+        traced(f"kex: algorithm: {_KEX}"),
+        _grep1(trace, "kex: algorithm:"),
+    )
     pr.check(f"host key is {_HOSTKEY}", traced(f"kex: host key algorithm: {_HOSTKEY}"),
              _grep1(trace, "kex: host key algorithm:"))  # fmt: skip
     pr.check(f"server->client cipher is {_CIPHER}", traced(f"server->client cipher: {_CIPHER}"),
              _grep1(trace, "server->client cipher:"))  # fmt: skip
-    pr.check("NEWKEYS: encryption activated both directions", traced("SSH2_MSG_NEWKEYS received"), "")
+    pr.check(
+        "NEWKEYS: encryption activated both directions",
+        traced("SSH2_MSG_NEWKEYS received"),
+        "",
+    )
     pr.check("password auth accepted (RFC 4252)",
              "Authenticated to " in trace and 'using "password"' in trace, _grep1(trace, "Authenticated to"))  # fmt: skip
     pr.check("channel data echoes back over the encrypted session (RFC 4254 CHANNEL_DATA)",
@@ -121,7 +171,11 @@ def run(args) -> bool:
     # --- optional full matrix: force every algorithm the server advertises --------------------------
     if args.matrix:
         offer = _server_offer(trace)
-        pr.info("server advertises: kex=[{kex}] hostkey=[{hostkey}] cipher=[{cipher}] mac=[{mac}]".format(**offer))
+        pr.info(
+            "server advertises: kex=[{kex}] hostkey=[{hostkey}] cipher=[{cipher}] mac=[{mac}]".format(
+                **offer
+            )
+        )
         client_kex = set(_client_supported(ssh))
         for kex in offer["kex"].split(","):
             if kex in ("ext-info-s", "kex-strict-s-v00@openssh.com") or not kex:
@@ -129,30 +183,30 @@ def run(args) -> bool:
             if kex not in client_kex:
                 pr.info(f"skip kex {kex} (this OpenSSH client does not implement it)")
                 continue
-            _matrix_check(pr, ssh, sshpass, args, f"KEX {kex}", "kex: algorithm: " + kex, kex=kex, hostkey=_HOSTKEY,
+            _matrix_check(pr, ssh, route, args, f"KEX {kex}", "kex: algorithm: " + kex, kex=kex, hostkey=_HOSTKEY,
                           cipher=_CIPHER)  # fmt: skip
         for hk in offer["hostkey"].split(","):
             if hk:
-                _matrix_check(pr, ssh, sshpass, args, f"host key {hk}", "kex: host key algorithm: " + hk,
+                _matrix_check(pr, ssh, route, args, f"host key {hk}", "kex: host key algorithm: " + hk,
                               kex=_KEX, hostkey=hk, cipher="aes256-ctr")  # fmt: skip
         for c in offer["cipher"].split(","):
             if c:
-                _matrix_check(pr, ssh, sshpass, args, f"cipher {c}", "server->client cipher: " + c,
+                _matrix_check(pr, ssh, route, args, f"cipher {c}", "server->client cipher: " + c,
                               kex=_KEX, hostkey=_HOSTKEY, cipher=c)  # fmt: skip
         for m in offer["mac"].split(","):
             if m:  # MACs only apply to the non-AEAD cipher
-                # Read the MAC back like the loops above, or the entry passes on echo+auth alone.
-                # "compression:" is in the needle: hmac-sha2-256 prefixes hmac-sha2-256-etm@openssh.com.
-                _matrix_check(pr, ssh, sshpass, args, f"mac {m}", f"MAC: {m} compression:", kex=_KEX,
+                # Read the MAC back as the loops above do. If not, the entry passes on echo+auth alone. "compression:"
+                # is in the needle, because hmac-sha2-256 is the start of hmac-sha2-256-etm@openssh.com.
+                _matrix_check(pr, ssh, route, args, f"mac {m}", f"MAC: {m} compression:", kex=_KEX,
                               hostkey=_HOSTKEY, cipher="aes256-ctr", mac=m)  # fmt: skip
 
     return pr.summary()
 
 
-def _matrix_check(pr, ssh, sshpass, args, label, neg_needle, **algos) -> None:
+def _matrix_check(pr, ssh, route, args, label, neg_needle, **algos) -> None:
     """Force one algorithm, require the session to complete (KEX+auth+echo) and, if given, that the
     requested algorithm was the one actually negotiated."""
-    trace, out, timed_out = _session(ssh, sshpass, args, **algos)
+    trace, out, timed_out = _session(ssh, route, args, **algos)
     if timed_out:
         pr.check(label, False, "timed out")
         return
@@ -188,7 +242,12 @@ def _server_offer(trace: str) -> dict:
 def _client_supported(ssh: str) -> list:
     """KEX algorithms this OpenSSH client implements (so the matrix skips e.g. mlkem on ssh < 9.9)."""
     try:
-        r = subprocess.run([ssh, "-Q", "kex"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
+        r = subprocess.run(
+            [ssh, "-Q", "kex"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
         return r.stdout.decode("latin1").split()
     except (subprocess.SubprocessError, FileNotFoundError):
         return []

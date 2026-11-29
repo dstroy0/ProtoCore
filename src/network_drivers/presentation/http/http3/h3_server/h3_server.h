@@ -8,7 +8,7 @@
  * protocore_quic_server hands out a completed request as semantic fields. This module maps those fields
  * into the reserved dispatch slot's HttpReq, installs a response sink that frames the reply back
  * onto the originating QUIC stream, and runs the route table. The handler path is the one every
- * other protocol takes: send_text() writes through the sink rather than a pcb.
+ * other protocol takes: send_text() writes through the sink and not a pcb.
  *
  * The h2 side of the same seam is http2/h2_server.h.
  *
@@ -31,7 +31,7 @@ EMBED_BEGIN_DECLS
  * @brief The request seam protocore_quic_server_begin() is handed.
  *
  * Maps @p method, @p path, @p authority and @p body onto the reserved dispatch slot and runs the
- * route table. The slot is released on return, so a handler that sends nothing leaves the stream
+ * route table. The slot is released on return. Thus a handler that sends nothing leaves the stream
  * open. @p app is unused: the route table and the slot pools are single global owners.
  */
 /** @brief RFC 9114: the QUIC connection and stream one request occupies. */

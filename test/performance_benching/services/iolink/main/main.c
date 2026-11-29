@@ -10,10 +10,15 @@
 // transceiver such as a MAX14819 / L6360) is deliberately out of scope: no rig peripheral is
 // touched, only the deterministic CPU-side octet math is benched.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/iolink -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "services/fieldbus/iolink/iolink.h"
 
@@ -45,7 +50,7 @@ void dbench_run(void)
 
     // A finalized copy so protocore_iol_verify runs against a valid checksum on every iteration.
     static uint8_t vframe[4];
-    memcpy(vframe, frame, sizeof(vframe));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (vframe), .src = (frame), .bytes = (sizeof(vframe)));
     IolinkV.finalize_args.msg = vframe;
     IolinkV.finalize_args.len = sizeof(vframe);
     IolinkV.finalize_args.check_idx = check_idx;
@@ -76,7 +81,7 @@ void dbench_run(void)
         DBENCH_BULK("Iolink.checksum6 x4B", 100000, sizeof(frame),
                     sink8 += (Iolink.checksum6(iolink_work), IolinkV.value));
 
-        // Finalize-in-place (zero checksum field, recompute, OR in) - idempotent, so re-running
+        // Finalize-in-place (zero checksum field, recompute, OR in) - idempotent. Thus re-running
         // on the same buffer stays valid.
         IolinkV.finalize_args.msg = frame;
         IolinkV.finalize_args.len = sizeof(frame);

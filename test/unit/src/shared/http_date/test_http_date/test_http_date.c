@@ -6,11 +6,11 @@
 // The load-bearing test is test_rfc9110_published_example: RFC 9110 sec 5.6.7 prints exactly one
 // example of the preferred format, and reproducing it octet for octet is what makes this formatter
 // trustworthy. Every other expected string here is derived by arithmetic from the epoch's own
-// definition - shown in the comment that carries it - rather than taken from another date library,
+// definition - shown in the comment that carries it - and not taken from another date library,
 // so a wrong day-name table or an off-by-one month index cannot be reproduced by accident.
 //
 // The day and month names matter beyond spelling. The grammar writes them with ABNF's
-// case-sensitive %s prefix and sec 5.6.7 states "HTTP-date is case sensitive", so these are fixed
+// case-sensitive %s prefix and sec 5.6.7 states "HTTP-date is case sensitive". Thus these are fixed
 // US-ASCII octets, not whatever a locale would render.
 
 #include "shared/http_date/http_date.h"
@@ -26,7 +26,7 @@ void tearDown(void)
 {
 }
 
-// Format @p epoch and return the buffer, so each case reads as one assertion.
+// Format @p epoch and return the buffer. Thus each case reads as one assertion.
 static char g_out[PROTOCORE_HTTP_DATE_MAX];
 
 static const char *fmt(time_t epoch)
@@ -42,6 +42,8 @@ static const char *fmt(time_t epoch)
 //     Sun, 06 Nov 1994 08:49:37 GMT    ; IMF-fixdate"
 //
 // Its epoch, from the definition of the Unix epoch alone:
+//
+// ```
 //   1970-01-01 .. 1994-01-01 = 24 years, of which 1972/76/80/84/88/92 are leap
 //                            = 24*365 + 6            = 8766 days
 //   1994-01-01 .. 1994-11-06 = 31+28+31+30+31+30+31+31+30+31 = 304 days to Oct 31,
@@ -50,12 +52,13 @@ static const char *fmt(time_t epoch)
 //   08:49:37 = 8*3600 + 49*60 + 37                   =     31777
 //                                                      ----------
 //                                                      784111777
+// ```
 void test_rfc9110_published_example(void)
 {
     TEST_ASSERT_EQUAL_STRING("Sun, 06 Nov 1994 08:49:37 GMT", fmt((time_t)784111777));
 }
 
-// sec 5.6.7 fixes every field's width, so the whole form is 29 octets whatever the instant.
+// sec 5.6.7 fixes every field's width. Thus the whole form is 29 octets whatever the instant.
 void test_form_is_fixed_width(void)
 {
     (void)fmt((time_t)784111777);
@@ -91,7 +94,7 @@ void test_day_names_cycle_from_the_anchor(void)
     }
 }
 
-// 1900 and 2100 are not leap years but 2000 is: the Gregorian century rule. Feb 29 2000 exists, so
+// 1900 and 2100 are not leap years but 2000 is: the Gregorian century rule. Feb 29 2000 exists. Thus
 // the day after it is Mar 1 - a month index that only lands right if February's length is correct.
 //
 //   1970-01-01 .. 2000-01-01 = 30 years, leap 1972..1996 every 4th = 7 leap days
@@ -104,7 +107,7 @@ void test_leap_day_2000(void)
     TEST_ASSERT_EQUAL_STRING("Wed, 01 Mar 2000 00:00:00 GMT", fmt((time_t)(951782400 + 86400)));
 }
 
-// Epoch 0 renders empty rather than 1970: the module's contract, so a caller that never obtained a
+// Epoch 0 renders empty and not 1970: the module's contract. Thus a caller that never obtained a
 // wall clock emits no Date header instead of a false one.
 void test_epoch_zero_renders_empty(void)
 {

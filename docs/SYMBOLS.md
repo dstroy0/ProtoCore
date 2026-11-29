@@ -1,17 +1,17 @@
 # Symbols and naming
 
-The naming law for ProtoCore, stated for a tool to check and explained so it can be applied to a
-case the table does not cover.
+The name rules of ProtoCore. A tool can check each rule. The reasons are here, and thus you can apply the
+rules to a case that the table does not cover.
 
 ## The language
 
 **ProtoCore is C. The API and the implementation are both C11.**
 
-Flat names, one global namespace, no overloading, no templates, no scoped enums. The target list is
-xtensa, riscv, arm, and **c2000**, and control-law code on those parts is written and reviewed as C.
-A library that requires a C++ compiler is a library that cannot be used where it is most needed.
+The names are flat. There is one global namespace, with no overload of a function, no templates and no `enum class`.
+The target list is xtensa, riscv, arm and **c2000**, and on those parts, engineers write and review the
+code of control laws as C. A library that needs a C++ compiler cannot work where people need it most.
 
-C11, which every compiler in that list ships. Three of its features are load-bearing:
+Each compiler in that list ships C11. Three of its features are very important:
 
 | C11                                | what it buys                                                                                   |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -33,35 +33,38 @@ C11, which every compiler in that list ships. Three of its features are load-bea
 | File and directory         | `snake_case`                                          | `src/crypto/mac/hmac_sha256/hmac_sha256.h`            |
 | Test env / suite           | `native_<topic>` / `test_<topic>`                     | `native_ip`, `test_ip`                                |
 
-No `namespace`. No `using namespace`. The table is the rule; the sections below are the reasoning.
+No `namespace`, and no `using namespace`. The table is the rule, and the sections below give the reasons.
 
-**The tree is mid-rename.** No `pc_` identifier is left in `src/`, `include/` or `test/core_setup/`; what
-`check_symbols.py --check` still reports unconverted is the `PROTO_` macro prefix (`PROTO_TRUE`,
-`PROTO_FALSE`, `PROTO_ENUM_PACKED`, `PROTO_RAW`, `PROTO_ALIGN`, `PROTO_RAW_WORD`, `PROTO_DBL_*`) plus
-unprefixed macros such as `SSH_AUTH_TIMEOUT_MS`, `RFC1951` and `H3_NO_ERROR`.
-`protocore_` / `PROTOCORE_` is what the library publishes. `check_symbols.py` still gates the internal spelling and
-`tools/ci_tooling/check/symbols_baseline.json` counts the distance left, which ratchets down only. The
-table above is the destination, and the rename lands before 1.0.0.
+**The tree is in the middle of a rename.** No `pc_` identifier stays in `src/`, `include/` or
+`test/core_setup/`. `check_symbols.py --check` still reports two groups as not converted. One is the
+`PROTO_` macro prefix (`PROTO_TRUE`, `PROTO_FALSE`, `PROTO_ENUM_PACKED`, `PROTO_RAW`, `PROTO_ALIGN`,
+`PROTO_RAW_WORD`, `PROTO_DBL_*`). The other is the macros with no prefix, such as `SSH_AUTH_TIMEOUT_MS`,
+`RFC1951` and `H3_NO_ERROR`.
 
-**One prefix, two cases:** `protocore_` for anything callable, `PROTOCORE_` for anything the preprocessor
-sees. A two-letter prefix does not own a token. `PROTOCORE_` is long enough and specific enough to
-actually be ours. A type carries no prefix because `StructName` casing already separates it from
-every C library's token space.
+The library publishes `protocore_` / `PROTOCORE_`. `check_symbols.py` still checks the internal names,
+and `tools/ci_tooling/check/symbols_baseline.json` counts the distance that stays. That count only goes
+down. The table above is the destination, and the rename completes before 1.0.0.
 
-**Hard ban: a bare `MAX_` name.** `MAX_CONNS`, `MAX_ROUTES`, `MAX_HEADERS` and their kind are among
-the most collided identifiers in embedded C, and the preprocessor has no scope to protect ours from a
-vendor SDK's. Every capacity bound carries `PROTOCORE_MAX_`, with no exception.
+**One prefix, two cases:** `protocore_` for each thing that you can call, and `PROTOCORE_` for each thing
+that the preprocessor sees. A prefix of two letters does not own a token. `PROTOCORE_` is long enough and
+specific enough to actually belong to this library. A type has no prefix, because the `StructName` case
+already separates it from the tokens of each C library.
 
-**One exemption: `test/core_setup/`.** That is where vendor SDKs are spoken to, and their headers
-are full of names this law does not govern. A vendor symbol appears verbatim inside `test/core_setup/`
-and nowhere else, and everything `test/core_setup/` _exports_ still obeys the table above. The
-exemption covers what a driver must consume, never what it publishes.
+**Hard rule: no bare `MAX_` name.** `MAX_CONNS`, `MAX_ROUTES`, `MAX_HEADERS` and names of their kind are
+among the identifiers that collide most in embedded C. The preprocessor has no scope to protect the names
+of this library from those of a vendor SDK. Thus each capacity bound has `PROTOCORE_MAX_`, with no
+exception.
+
+**One exemption: `test/core_setup/`.** That is where the code talks to the vendor SDKs, and their headers
+are full of names that these rules do not control. A vendor symbol occurs exactly as the vendor writes it
+inside `test/core_setup/`, and nowhere else. Each thing that `test/core_setup/` _gives to other code_ still obeys
+the table above. The exemption covers what a driver must use, and never what it publishes.
 
 ## 1. Prefixes, no namespaces
 
-C has no namespaces. A C caller disambiguates by name alone, so every exported function must be
-globally unique on its own, and the prefix is what buys that. A prefix with holes in it is not a
-guarantee, so there is no split by layer: a function is `protocore_` whether it is API or primitive.
+C has no namespace feature. A C caller tells names apart only by the name. Thus each public function must
+be unique in the whole program by itself, and the prefix gives that. A prefix with gaps in it is not a
+guarantee. Thus there is no split by layer: a function is `protocore_` if it is API or a primitive.
 
 ```c
 typedef struct Sha256Ctx Sha256Ctx;
@@ -73,10 +76,10 @@ void protocore_sha256_final(Sha256Ctx *ctx, uint8_t digest[PROTOCORE_SHA256_DIGE
 
 ## 2. Macros are flat because they have to be
 
-**Macros are `PROTOCORE_UPPER_SNAKE`, at global scope, always.** The preprocessor runs before the
-compiler and knows nothing about scope, so there is no construct that can contain one.
+**Macros are `PROTOCORE_UPPER_SNAKE`, at global scope, always.** The preprocessor runs before the compiler
+and knows nothing about scope. Thus no construct can contain a macro.
 
-That produces genuinely confusing errors, because a macro rewrites a token that is already scoped:
+That gives errors that really confuse, because a macro changes a token that already has a scope:
 
 ```c
 #define OUTPUT 1                      // e.g. from a vendor header
@@ -84,36 +87,38 @@ That produces genuinely confusing errors, because a macro rewrites a token that 
 typedef enum { OUTPUT } TcpOp;        // error: expands to `{ 1 }`
 ```
 
-Substitution happens before the compiler sees a declaration, so nothing can protect a member. This is
-why enum members keep descriptive prefixes (section 3) and why `PROTOCORE_` on every macro matters.
+The substitution occurs before the compiler sees a declaration, and thus nothing can protect a member.
+That is why each `enum` member holds a descriptive prefix (section 3), and why `PROTOCORE_` on each macro
+is important.
 
-**Keep macro names under 31 characters.** C89 guarantees only the first 31 characters of an external
-identifier are significant, and the target list includes toolchains where that is real, c2000
-included. Two macros agreeing in their first 31 characters are the same macro there, silently.
-`PROTOCORE_` spends six of the 31, leaving 25.
+**Keep macro names under 31 characters.** C89 guarantees only the first 31 characters of an internal
+identifier, and a macro name is one. The target list includes a toolchain where that limit is real, c2000.
+There, two macros with the same first 31 characters are the same macro, and you get no warning.
+`PROTOCORE_` uses ten of the 31, and that leaves 21.
 
-**When a name does not fit, abbreviate whole words. Never cut a word short.** A chopped last word
-reads as a typo and the reader stops to work out the real name. An abbreviation keeps the word
-boundaries, so the correspondence to the spec survives: in `PROTOCORE_SSH_MSG_CH_WIN_ADJ`, `CH`=CHANNEL,
-`WIN`=WINDOW, `ADJ`=ADJUST still recovers `SSH_MSG_CHANNEL_WINDOW_ADJUST` from RFC 4254.
-A reviewer checks the constant against the RFC. Names quoted from a document need it most:
-protocol messages, IANA cipher suites, datasheet registers.
+**When a name does not fit, abbreviate whole words. Never cut a word short.** A cut last word looks like
+a mistake, and the reader stops to find the real name. An abbreviation holds the word boundaries, and thus
+the match to the specification stays. In `PROTOCORE_SSH_MSG_CH_WIN_ADJ`, `CH`=CHANNEL, `WIN`=WINDOW and
+`ADJ`=ADJUST still give `SSH_MSG_CHANNEL_WINDOW_ADJUST` from RFC 4254.
 
-**To shorten a word, keep its consonant skeleton.** `HDR`, `MSG`, `CFG`, `PKT` are all built this way,
-and it extends to words with no conventional short form: `ENOUGH` to `ENGH`, `INTERACTIVE` to `IACTV`,
-`KEYBOARD` to `KBD`. Prefer abbreviations the library already uses. A reader meets a small
-vocabulary: `MAX`, `LEN`, `BUF`, `REG`, `CMD`, `MSG`, `HDR`, `AUTH`, `REQ`, `ERR`.
+A reviewer checks the constant against the RFC. The names that come from a document need this most:
+protocol messages, each IANA cipher suite and the registers of a data sheet.
 
-**An abbreviation that reads two ways is no better than a chop.** `INVALID` has an obvious five-letter
-short form that reads just as easily as "in-value". The test is not "can this be decoded" but "does
-every reader decode it the same way, without stopping". When a word has no unambiguous short form,
-use a synonym that does: `..._MSG_TYPE_ERR`.
+**To make a word shorter, keep each main consonant of the word, in order.** `HDR`, `MSG`, `CFG` and `PKT` all follow this
+method. It also works for words with no usual short form: `ENOUGH` to `ENGH`, `INTERACTIVE` to `IACTV`,
+`KEYBOARD` to `KBD`. Use the abbreviations that the library already uses when you can. A reader then
+sees a small set of words: `MAX`, `LEN`, `BUF`, `REG`, `CMD`, `MSG`, `HDR`, `AUTH`, `REQ`, `ERR`.
 
-Macros over the limit are tracked in [ROADMAP.md](ROADMAP.md) and renamed before 1.0.0.
+**An abbreviation that a reader can read two ways is no better than a cut.** `INVALID` has an obvious
+short form of five letters, which can also read as `in-value`. The test is not "can a reader decode this". The
+test is "does each reader decode it the same way, with no stop". When a word has no short form that reads
+only one way, use a different word that has one: `..._MSG_TYPE_ERR`.
+
+[ROADMAP.md](ROADMAP.md) lists the macros that are over the limit, and they get new names before 1.0.0.
 
 ## 3. Enums are flat; the prefix is what scopes them
 
-**Every enum is a `typedef enum` with a `StructName` type. Members carry a descriptive
+**Each `enum` is a `typedef enum` with a `StructName` type. Its members have a descriptive
 `PROTOCORE_UPPER_SNAKE` prefix, always.**
 
 ```c
@@ -126,17 +131,18 @@ typedef enum
 IpFamily fam = PROTOCORE_IP_V4;
 ```
 
-C has no scoped enum. Every member lands in one global namespace the moment it is declared, so the
-prefix is the only thing keeping two enums from colliding, and the words enums want are the common
-ones: `FAILED`, `IDLE`, `STOP`, `START`, `DONE`, `PENDING`, `MISS`, `HIT`.
+C has no `enum class`. Each member goes into one global namespace at the moment of its declaration. Thus
+the prefix is the only thing that stops a collision between two `enum` types. Also, each `enum` wants the
+common words:
+`FAILED`, `IDLE`, `STOP`, `START`, `DONE`, `PENDING`, `MISS`, `HIT`.
 
-Two further reasons the prefix is mandatory, with no per-enum decision:
+There are two more reasons why the prefix is mandatory, with no decision for each `enum`:
 
-1. **Names are for human recognition.** A member is read far more often at a use site, in a log, a
-   packet dump, or a debugger than in its declaration. `PROTOCORE_IP_V4` is self-describing when it
-   appears alone. `V4` is not.
-2. **Some members cannot be de-prefixed at all.** These would become identifiers starting with a
-   digit, which is not legal:
+1. **Names are for people to recognize.** People read a member at a use site, in a log, a packet dump or a
+   debugger. They read it there much more often than in its declaration. `PROTOCORE_IP_V4` describes itself when it
+   is alone. `V4` does not.
+2. **Some members cannot lose their prefix at all.** They would become identifiers that start with a
+   digit, and that is not legal:
 
     | Member              | Bare form | Legal? |
     | ------------------- | --------- | ------ |
@@ -144,56 +150,60 @@ Two further reasons the prefix is mandatory, with no per-enum decision:
     | `SMB2_DIALECT_0311` | `0311`    | no     |
     | `DEVICENET_GROUP_1` | `1`       | no     |
 
-A rule that cannot be applied uniformly is not a rule.
+A rule that you cannot apply in the same way each time is not a rule.
 
 ## 4. Guards, files, and test targets
 
-**Include guards are `PROTOCORE_<FILE>_H`**, built from the file's own name:
-`src/crypto/hash/sha256/sha256.h` guards with `PROTOCORE_SHA256_H`.
+**Include guards are `PROTOCORE_<FILE>_H`**, made from the name of the file itself.
+`src/crypto/hash/sha256/sha256.h` uses the guard `PROTOCORE_SHA256_H`.
 
-A guard takes the full library name, because it is the only macro that
-has to be unique across _someone else's_ build: `PC_HTTP_PARSER_H` is a plausible name for another
-library's guard while `PROTOCORE_HTTP_PARSER_H` is not.
+A guard has the full library name, because it is the only macro that must be unique across the build of
+_another person_. `PC_HTTP_PARSER_H` is a possible name for the guard of another library, but
+`PROTOCORE_HTTP_PARSER_H` is not.
 
-**Every header file name under `src/` is unique, and `check_symbols.py` enforces it.** That
-makes a filename-derived guard collision-proof. The guard is derived from the file's name and not its
-path, because a path-derived guard overruns the 31-character limit on three quarters of the headers in
-a tree this deep; the filename form lands at median 20.
+**Each header file name under `src/` is unique, and `check_symbols.py` enforces it.** Thus a guard that
+comes from the file name cannot collide. The guard comes from the name of the file, and not from its path.
+In a tree this deep, a guard from the path goes past the limit of 31 characters on three quarters of the
+headers. The form from the file name has a median length of 20.
 
-**When the filename form does not fit, a whole word is elided, never chopped:**
+**When the form from the file name does not fit, omit a whole word. Never cut a word.**
 
-| Header                                                    | Guard                        | Length |
-| --------------------------------------------------------- | ---------------------------- | ------ |
-| `services/timing_position/gnss/ntrip_caster_listener.h`   | `PROTOCORE_NTRIP_LISTENER_H` | 26     |
-| `server/core/provisioning_service/provisioning_service.h` | `PROTOCORE_PROVISIONING_H`   | 25     |
-| `config/features/feature_dependency_en.h`                 | `PROTOCORE_DEPENDENCY_EN_H`  | 25     |
+| Header                                                                        | Guard                        | Length |
+| ----------------------------------------------------------------------------- | ---------------------------- | ------ |
+| `services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.h` | `PROTOCORE_NTRIP_LISTENER_H` | 26     |
+| `server/core/provisioning_service/provisioning_service.h`                     | `PROTOCORE_PROVISIONING_H`   | 25     |
+| `config/features/feature_dependency_en.h`                                     | `PROTOCORE_DEPENDENCY_EN_H`  | 25     |
 
-`caster` is implied by `ntrip`, a `_service` header is a service, and a header in `config/features/` is a feature header. `check_symbols.py` rejects any
-guard that is neither the filename form nor a listed exception; it raises and never invents a
-shortening. It checks uniqueness of the **final** guard, since truncation can itself create a
-collision.
+`ntrip` tells that it is a caster, a `_service` header is a service, and a header in `config/features/` is
+a feature header. `check_symbols.py` rejects each guard that is not the form from the file name or a listed
+exception. It reports the problem, and it never makes up a short form. It checks that the **final** guard
+is unique, because a cut can make a collision itself.
 
-`#pragma once` is not used: it is not standard, and the target list is deliberately wide.
+The code does not use `#pragma once`. It is not standard, and the target list is wide on purpose.
 
-**Source files and directories are `snake_case`**, matching the API they declare and avoiding the
-case-sensitivity trap where a repository developed on Windows breaks on Linux.
+**Source files and directories are `snake_case`**. That matches the API that they give. It also
+prevents a problem with the case of letters, where a repository made on Windows breaks on Linux.
 
-**Under `src/`, `.c` and `.h` are the only extensions.** The language is part of the name here: half
-of what this law decides stops being a rule the moment a file can declare a namespace. `examples/`
-keeps `.ino` and `performance_benching/` keeps `.cpp`; neither is governed by this document.
+**Under `src/`, `.c` and `.h` are the only extensions.** Here the language is part of the name. When a file
+can have a namespace, half of what these rules decide is no longer a rule. `examples/` holds `.ino`. A
+few test programs outside `test/core_setup/` hold `.cpp`: the rig firmware, `test/interop/h3` and
+`test/reverse_engineering/`. This document does not control them.
 
-**A second exception, `src/web_assets/`.** That directory holds the editable source documents the
-firmware serves and the Python that compiles them, so it carries `.html`, `.css`, `.js`, `.json`,
-`.txt`, `.svg`, `.md` and `.py`. None of them is a translation unit: `wizard/build_assets.py` and
-`wizard/gen_theme_blobs.py` turn them into `network_drivers/application/web_assets.{h,c}` and
-`binary_asset_blobs.{h,c}`, which are the files this law governs. Every `src/` checker filters on
-`{.c, .cc, .cpp, .h, .hpp, .ino}` and the CMake and PlatformIO source globs name `.c` and `.cpp`, so
-the directory is inert to the build. The rule for it is the input's own: an em-dash in an HTML
-document reaches ban #7 through the generated `.c`.
+**A second exception, `src/web_assets/`.** That directory holds the source documents that the firmware
+serves, which you can change, and the Python that builds them. Thus it has `.html`, `.css`, `.js`,
+`.json`, `.txt`, `.svg`, `.md` and `.py` files.
 
-**Two exceptions, the same boundary section 1 draws.** A `test/core_setup/` adapter whose entire job is
-to wrap a C++ vendor API keeps `.cpp`, because the extension selects the compiler and the vendor type
-cannot be named from C at all. Today that is three files:
+None of them is a translation unit. `wizard/build_assets.py` and `wizard/gen_theme_blobs.py` turn them into
+`network_drivers/application/web_assets.{h,c}` and `binary_asset_blobs.{h,c}`, and these rules control
+those files. Each `src/` checker filters on `{.c, .cc, .cpp, .h, .hpp, .ino}`, and the CMake and
+PlatformIO source globs name `.c` and `.cpp`. Thus the directory has no effect on the build.
+
+The rule for it is the rule of the input itself. An `em-dash` character in an HTML document gets to rule #7 of [SRCBANNED.md](SRCBANNED.md), through
+the generated `.c`.
+
+**Two exceptions, at the same boundary that section 1 draws.** A `test/core_setup/` adapter whose whole
+task is to wrap a C++ vendor API holds `.cpp`. The extension selects the compiler, and C cannot name the
+vendor type at all. There are three such files:
 
 | File                                            | The C++ it wraps                                           |
 | ----------------------------------------------- | ---------------------------------------------------------- |
@@ -201,18 +211,20 @@ cannot be named from C at all. Today that is three files:
 | `test/core_setup/hal/esp/esp_nvs.cpp`           | an Arduino `Preferences` namespace, behind `nvs.h`         |
 | `test/core_setup/physical/esp/physical_esp.cpp` | the Arduino `WiFi` and `ETH` objects, behind `physical.h`  |
 
-It covers what a driver must consume, never what it publishes: every name `physical_esp.cpp` defines
-is declared in `physical.h` between `PROTOCORE_BEGIN_DECLS` and `PROTOCORE_END_DECLS`, so every caller above
-the board layer is C speaking to C. A `.cpp` anywhere else under `src/`, or one that exports a C++
-type, is a violation. It is not an instance of this. The list is written down because a rule with an
-unrecorded exception gets "fixed" by the next mechanical pass.
+It covers what a driver must use, and never what it publishes. `physical.h` gives the declaration of each name that
+`physical_esp.cpp` defines, between `PROTOCORE_BEGIN_DECLS` and `PROTOCORE_END_DECLS`. Thus each caller
+above the board layer is C that talks to C.
 
-Markdown is the documented exception to `snake_case`: docs use `UPPER_SNAKE`, including the per-die
-register references under `test/core_setup/hal/esp/`.
+A `.cpp` file anywhere else under `src/`, or one that gives a C++ type to other code, is a violation, and
+not an instance of this exception. The list is in this document because the next mechanical pass "fixes"
+a rule with an exception that nobody recorded.
 
-**Test environments and suites carry no house prefix.** They are `native_<topic>` and `test_<topic>`.
-A prefix prevents collisions in a shared global namespace; a test environment name lives only in
-`platformio.ini` and has no such namespace to protect.
+Markdown is the documented exception to `snake_case`. Documents use `UPPER_SNAKE`, also the register
+references of each die under `test/core_setup/hal/esp/`.
+
+**Each test environment and suite has no house prefix.** They are `native_<topic>` and `test_<topic>`. A
+prefix prevents collisions in a shared global namespace. A test environment name lives only in
+`platformio.ini`, and it has no such namespace to protect.
 
 ## 5. Enforcement
 
@@ -222,14 +234,14 @@ python -m tools.ci_tooling.check.check_src_banned --all  # docs/SRCBANNED.md har
 python -m tools.ci_tooling.check.check_owned_context     # single-owner state rule
 ```
 
-`check_symbols.py` decides only what is decidable: prefix and casing, macro scope and length,
-include-guard form, file naming and extension, and the absence of `namespace` / `using namespace`.
-Judgment calls are review, and this document is what the review argues from. CI runs all three, and
-the baselines ratchet down only.
+`check_symbols.py` decides only what a tool can decide. That is the prefix and the case, the macro scope
+and length, and the include guard form. It is also the file name and extension, and that there is no
+`namespace` / `using namespace`. A decision that needs judgment belongs to the review, and the review uses this
+document. CI runs all three, and the baselines only go down.
 
 ## See also
 
-- [SRCBANNED.md](SRCBANNED.md), constructs banned outright in `src/`
-- [SRC_LAW.md](SRC_LAW.md), the determinism and allocation law
-- [ARCHITECTURE.md](ARCHITECTURE.md), the OSI layering the names live in
-- [learn/](learn/), zero-knowledge primers
+- [SRCBANNED.md](SRCBANNED.md), the constructs that `src/` must not use
+- [SRC_LAW.md](SRC_LAW.md), the rules for deterministic behavior and memory allocation
+- [ARCHITECTURE.md](ARCHITECTURE.md), the OSI layers that the names live in
+- [learn/](learn/), the introduction pages that start from zero

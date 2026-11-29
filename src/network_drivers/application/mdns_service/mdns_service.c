@@ -16,7 +16,7 @@
 #if PROTOCORE_ENABLE_MDNS
 
 #include "mdns_service.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 EMBED_BEGIN_DECLS
 
@@ -25,11 +25,11 @@ EMBED_BEGIN_DECLS
 #if PROTOCORE_HAS_VENDOR_MDNS
 #include "mdns.h" // the vendor's responder, driven through its own component API
 #else
-#include "cellularum_laboro/cellularum_laboro.h"           // str: the bounded-run walks
-#include "network_drivers/network/dns/dns_wire/dns_wire.h" // the name codec both DNS halves share
-#include "network_drivers/physical/physical/physical.h"    // Physical.egress_ip: the address the A record carries
-#include "network_drivers/transport/udp/server/server.h"   // UdpListener: the 5353 group bind and the reply
-#include "proximus_operor/proximus_operor.h"               // proxim.read: every field moves whole
+#include "cellularum_laboro/cellularum_laboro.h"               // str: the bounded-run walks
+#include "network_drivers/application/dns/dns_wire/dns_wire.h" // the name codec both DNS halves share
+#include "network_drivers/physical/physical/physical.h"        // Physical.egress_ip: the address the A record carries
+#include "network_drivers/transport/udp/server/server.h"       // UdpListener: the 5353 group bind and the reply
+#include "proximus_operor/proximus_operor.h"                   // proxim.read: every field moves whole
 #endif
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -42,19 +42,24 @@ typedef struct
 } MdnsServiceOwnCtx;
 static MdnsServiceOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(mdns_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_SERVICE_BORROW));
+LocusCarcerum(mdns_service_span_site, MMGR_MINIMUM_SECURITY(mdns_service_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_mdns_service_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_MDNS_SERVICE_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&mdns_service_span_site.mdns_service_span_cells,
+                                                             PROTOCORE_MDNS_SERVICE_BORROW);
     }
     return s_own.span;
 }
 
 #if PROTOCORE_HAS_VENDOR_MDNS
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 void protocore_mdns_service_add_service(uint8_t *work);
 
@@ -154,10 +159,20 @@ typedef struct
     embed_bool used;
 } MdnsSvc;
 
+// The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(
+    mdns_service_text_cells,
+    (PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_LABEL_MAX) + PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX) +
+     PROTOCORE_CELLBLOCK_BYTES(sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES) +
+     PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_TXT_MAX) + PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_TX_MAX) +
+     PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX + 8) + PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX) +
+     PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX) + PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX)));
+LocusCarcerum(mdns_service_text_site, MMGR_MAXIMUM_SECURITY(mdns_service_text_cells));
+
 // All mDNS responder state, owned by one instance (internal linkage): the borrows the responder
 // works in, how much TXT it holds, and whether it is bound. One named owner, unreachable cross-TU.
 // The composition borrows are live only for the length of one handler call, and poll() runs the
-// handler, so no two calls reach them at once.
+// handler. Thus no two calls reach them at once.
 typedef struct
 {
     mmgr_span host; ///< the label alone, no domain
@@ -173,17 +188,17 @@ typedef struct
     embed_bool running;
 } MdnsCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define MDNS_SERVICE_OFF_CTX 0u
 static_assert(MDNS_SERVICE_OFF_CTX + sizeof(MdnsCtx) <= PROTOCORE_MDNS_SERVICE_BORROW,
               "PROTOCORE_MDNS_SERVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     MDNS_SERVICE_OFF_CTX % _Alignof(MdnsCtx) == 0,
     "MDNS_SERVICE_OFF_CTX is not a multiple of alignof(MdnsCtx) - MDNS_SERVICE_CTX() would return a misaligned "
@@ -196,7 +211,7 @@ static_assert(
         default: (MdnsCtx *)(void *)((w) + MDNS_SERVICE_OFF_CTX))
 
 // Take every borrow once and hold it for the life of the program. A responder answers for the names
-// the device is reached by, so its table and the replies it composes come from the secure pool,
+// the device is reached by. Thus its table and the replies it composes come from the secure pool,
 // whose release wipes. False when the pool cannot cover them; begin() fails closed on that.
 static embed_bool mdns_mem_bind(uint8_t *work)
 {
@@ -205,32 +220,48 @@ static embed_bool mdns_mem_bind(uint8_t *work)
         return EMBED_TRUE;
     }
     MDNS_SERVICE_CTX(work)->host =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_MDNS_LABEL_MAX),
+        EMBED_CALL(spat.from, SpatiumCfg,
+                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                   PROTOCORE_MDNS_LABEL_MAX),
                    .cap = PROTOCORE_MDNS_LABEL_MAX);
     MDNS_SERVICE_CTX(work)->fqdn =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_DNS_NAME_MAX),
+        EMBED_CALL(spat.from, SpatiumCfg,
+                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                   PROTOCORE_DNS_NAME_MAX),
                    .cap = PROTOCORE_DNS_NAME_MAX);
     MDNS_SERVICE_CTX(work)->svc =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_persist(sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES),
+                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                   sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES),
                    .cap = sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES);
     MDNS_SERVICE_CTX(work)->txt =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_MDNS_TXT_MAX),
+        EMBED_CALL(spat.from, SpatiumCfg,
+                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                   PROTOCORE_MDNS_TXT_MAX),
                    .cap = PROTOCORE_MDNS_TXT_MAX);
-    MDNS_SERVICE_CTX(work)->tx =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_MDNS_TX_MAX),
-                   .cap = PROTOCORE_MDNS_TX_MAX);
+    MDNS_SERVICE_CTX(work)->tx = EMBED_CALL(spat.from, SpatiumCfg,
+                                            .buf = (uint8_t *)protocore_secure_persist_from(
+                                                &mdns_service_text_site.mdns_service_text_cells, PROTOCORE_MDNS_TX_MAX),
+                                            .cap = PROTOCORE_MDNS_TX_MAX);
     MDNS_SERVICE_CTX(work)->rd =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_DNS_NAME_MAX + 8),
+        EMBED_CALL(spat.from, SpatiumCfg,
+                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                   PROTOCORE_DNS_NAME_MAX + 8),
                    .cap = PROTOCORE_DNS_NAME_MAX + 8);
     MDNS_SERVICE_CTX(work)->qname =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_DNS_NAME_MAX),
+        EMBED_CALL(spat.from, SpatiumCfg,
+                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                   PROTOCORE_DNS_NAME_MAX),
                    .cap = PROTOCORE_DNS_NAME_MAX);
     MDNS_SERVICE_CTX(work)->svc_name =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_DNS_NAME_MAX),
+        EMBED_CALL(spat.from, SpatiumCfg,
+                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                   PROTOCORE_DNS_NAME_MAX),
                    .cap = PROTOCORE_DNS_NAME_MAX);
     MDNS_SERVICE_CTX(work)->inst_name =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_DNS_NAME_MAX),
+        EMBED_CALL(spat.from, SpatiumCfg,
+                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                   PROTOCORE_DNS_NAME_MAX),
                    .cap = PROTOCORE_DNS_NAME_MAX);
     return EMBED_CALL(spat.has_storage, SpatiumCfg, .span = MDNS_SERVICE_CTX(work)->host) &&
            EMBED_CALL(spat.has_storage, SpatiumCfg, .span = MDNS_SERVICE_CTX(work)->fqdn) &&
@@ -353,7 +384,7 @@ static embed_bool rr_put(uint8_t *out, size_t cap, size_t *n, const char *owner,
 }
 
 // The A record for this host, when the interface has an address to advertise. A responder with no
-// address says nothing rather than claiming 0.0.0.0.
+// address says nothing and not claiming 0.0.0.0.
 static uint16_t put_a(uint8_t *work, size_t *n)
 {
     Physical.egress_ip(protocore_physical_span());
@@ -509,12 +540,12 @@ static uint16_t answer_for(uint8_t *work, const char *qname, uint16_t qtype, siz
     return added;
 }
 
-// Answer each question the query carries. A response goes back to the group rather than to the
-// sender, so every resolver on the link updates its cache from it (RFC 6762 sec 6).
+// Answer each question the query carries. A response goes back to the group and not to the
+// sender. Thus every resolver on the link updates its cache from it (RFC 6762 sec 6).
 static void mdns_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
 {
-    // The signature belongs to whoever dispatches this, so the borrow comes from the
-    // accessor rather than a parameter.
+    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
+    // accessor and not a parameter.
     uint8_t *work = protocore_mdns_service_span();
 
     (void)ctx;
@@ -568,7 +599,7 @@ static void mdns_udp_handler(const uint8_t *data, size_t len, const struct proto
     }
     if (an == 0)
     {
-        return; // nothing of ours was asked for, so nothing is said
+        return; // nothing of ours was asked for. Thus nothing is said
     }
     tx[6] = (uint8_t)(an >> 8);
     tx[7] = (uint8_t)an;

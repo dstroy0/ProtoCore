@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # The directories below. A new module is a new directory and a line here - nothing central holds a
-# list of modules, so there is nothing else to keep in step.
+# list of modules. Thus there is nothing else to keep in step.
 
 add_subdirectory(ble_gatt)
 add_subdirectory(cc1101)
@@ -10,7 +10,6 @@ add_subdirectory(enocean)
 add_subdirectory(espnow)
 add_subdirectory(lora)
 add_subdirectory(nrf24)
-add_subdirectory(promisc)
 add_subdirectory(radio_sniff)
 add_subdirectory(sigfox)
 add_subdirectory(thread)

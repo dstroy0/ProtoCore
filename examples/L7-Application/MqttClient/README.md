@@ -4,11 +4,10 @@
 
 ## What this example teaches
 
-A full MQTT 3.1.1 client: the device connects to a broker, SUBSCRIBEs to a topic,
-and PUBLISHEs to the same topic once a second at QoS 1 - so it receives its own
-messages back through the `on_message` callback, a self-contained round trip you
-can watch on Serial. QoS 0/1/2, keep-alive, and DUP retransmit are handled by
-`protocore_mqtt_loop()`.
+A full MQTT 3.1.1 client. The device connects to a broker, does a SUBSCRIBE to a topic, and does a PUBLISH
+to the same topic once each second at QoS 1. Thus it receives its own messages back through the
+`on_message` callback. That is a complete round trip, and you can watch it on Serial.
+`protocore_mqtt_loop()` does QoS 0/1/2, keep-alive and the DUP retransmission.
 
 **Register the receive callback, then connect with options:**
 
@@ -24,8 +23,8 @@ if (protocore_mqtt_connect(BROKER, PORT, false, &opts)) // 3rd arg: use TLS?
     protocore_mqtt_subscribe(TOPIC, 1);                  // QoS 1
 ```
 
-**Pump the protocol every loop.** `protocore_mqtt_loop()` drives the state machine
-(keep-alive PINGs, QoS handshakes, retransmits); skipping it stalls the session:
+**Run the protocol on each loop.** `protocore_mqtt_loop()` drives the state machine: the keep-alive PINGs,
+each QoS handshake and each retransmission. If you do not call it, the session stops:
 
 ```cpp
 void loop() {
@@ -55,12 +54,29 @@ mosquitto_sub -h broker.hivemq.com -t pc/demo
 
 ## Annotated source
 
-The complete sketch ([MqttClient.ino](MqttClient.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`MqttClient.ino`](MqttClient.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file MqttClient.ino
+ * @brief MQTT 3.1.1 client: the device publishes/subscribes to a broker.
+ *
+ * Connects to a broker, SUBSCRIBEs to a topic, and PUBLISHEs to the same topic
+ * once a second at QoS 1 - so it receives its own messages back through the
+ * on_message callback (a self-contained round trip). Point BROKER/TOPIC at your
+ * own broker for real telemetry / command.
+ *
+ * Flash, open Serial @ 115200. Full QoS 0/1/2, keep-alive, and DUP retransmit are
+ * handled by protocore_mqtt_loop(); call it every loop().
+ *
+ * NOTE: optional services are gated by a compile flag the *library* sources must
+ * also see; for PlatformIO enable it for the whole build, e.g.:
+ *     build_flags = -DPROTOCORE_ENABLE_MQTT=1
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_MQTT 1
 
@@ -75,7 +91,6 @@ static const char *BROKER = "broker.hivemq.com"; // public test broker
 static const uint16_t PORT = 1883;
 static const char *TOPIC = "pc/demo";
 
-// Delivered for every message on a subscribed topic.
 void on_message(const char *topic, const uint8_t *payload, size_t len)
 {
     Serial.printf("RX [%s]: %.*s\n", topic, (int)len, (const char *)payload);
@@ -95,21 +110,27 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    protocore_mqtt_set_message_cb(on_message);
+    MqttV.delivery.on_message = on_message;
+    Mqtt.on_message(protocore_mqtt_span());
 
-    MqttConnectOpts opts;
-    memset(&opts, 0, sizeof(opts));
-    opts.client_id = "pc-esp32-demo";
-    opts.keepalive_s = 30;
-    opts.clean_session = true;
-
-    if (protocore_mqtt_connect(BROKER, PORT, false, &opts)) // false = plaintext (true for mqtts://)
+    MqttV.server.host = BROKER;
+    MqttV.server.port = PORT;
+    MqttV.server.use_tls = false;
+    MqttV.session.client_id = "pc-esp32-demo";
+    MqttV.session.user_name = nullptr;
+    MqttV.session.password = nullptr;
+    MqttV.session.keep_alive = 30;
+    MqttV.session.clean_session = true;
+    Mqtt.connect(protocore_mqtt_span());
+    if (MqttV.ok)
     {
         Serial.println("MQTT connected");
-        protocore_mqtt_subscribe(TOPIC, 1); // QoS 1
+        MqttV.filter.topic_filter = TOPIC;
+        MqttV.filter.qos = 1;
+        Mqtt.subscribe(protocore_mqtt_span());
     }
     else
     {
@@ -119,16 +140,22 @@ void setup()
 
 void loop()
 {
-    protocore_mqtt_loop(); // drive keep-alive, QoS handshakes, retransmits
+    Mqtt.loop(protocore_mqtt_span());
 
     static uint32_t last = 0;
     static uint32_t n = 0;
-    if (protocore_mqtt_connected() && millis() - last >= 1000)
+    Mqtt.connected(protocore_mqtt_span());
+    if (MqttV.ok && millis() - last >= 1000)
     {
         last = millis();
         char msg[48];
         int len = snprintf(msg, sizeof(msg), "hello from esp32 #%lu", (unsigned long)n++);
-        protocore_mqtt_publish(TOPIC, (const uint8_t *)msg, (size_t)len, 1, false); // QoS 1, not retained
+        MqttV.message.topic_name = TOPIC;
+        MqttV.message.payload = (const uint8_t *)msg;
+        MqttV.message.payload_len = (size_t)len;
+        MqttV.message.qos = 1;
+        MqttV.message.retain = false;
+        Mqtt.publish(protocore_mqtt_span());
     }
 }
 ```

@@ -38,8 +38,8 @@ static void build_nonce(const uint8_t iv[12], uint64_t full_pn, uint8_t nonce[12
     }
 }
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -167,9 +167,9 @@ size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt,
     size_t hdr_len = pn_offset + pn_len;
     size_t ct_len = length - pn_len; // ciphertext + tag
     // A record too short to hold a tag is rejected HERE. The detached-tag api takes the ciphertext
-    // length and the tag pointer separately, so it no longer has a combined length to range-check on
-    // the caller's behalf - and ct_len comes off the wire, so the subtraction below would wrap to a
-    // huge size_t rather than fail. This guard used to live inside the AEAD open itself.
+    // length and the tag pointer separately. Thus it no longer has a combined length to range-check on
+    // the caller's behalf - and ct_len comes off the wire. Thus the subtraction below would wrap to a
+    // huge size_t and not fail. This guard used to live inside the AEAD open itself.
     if (ct_len < PROTOCORE_AES128GCM_TAG_LEN)
     {
         return (size_t)-1;
@@ -202,7 +202,7 @@ void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_
     (void)work;
 
     // AAD = Retry Pseudo-Packet: ODCID Length (1 byte) || ODCID || Retry packet (sans tag).
-    // Assemble it into a scratch buffer; a Retry is small (short token), so a fixed cap suffices.
+    // Assemble it into a scratch buffer; a Retry is small (short token). Thus a fixed cap suffices.
     uint8_t aad[1 + QUIC_MAX_CID_LEN + 256];
     size_t p = 0;
     aad[p++] = (uint8_t)odcid_len;

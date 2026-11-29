@@ -5,7 +5,7 @@
  * @file ct_eq.h
  * @brief Constant-time comparison for secret-dependent checks.
  *
- * One implementation, so every MAC, tag, digest and signature check in the library compares the same
+ * One implementation. Thus every MAC, tag, digest and signature check in the library compares the same
  * way. A second copy is a second chance to write the early-out version by accident, and an early-out
  * compare is a timing oracle no test catches.
  *
@@ -82,10 +82,10 @@ typedef struct
  * @var CtEqNs::eq
  *                       compare the two buffers in time independent of where they first differ
  *
- * @ref CtEqVars::equal carries the answer and @ref CtEqVars::ok carries whether the call ran, so a null
- * pointer reads as not equal rather than as a match.
+ * @ref CtEqVars::equal carries the answer and @ref CtEqVars::ok carries whether the call ran. Thus a null
+ * pointer reads as not equal and not as a match.
  *
- * @c work goes unread: the compare runs over the caller's two buffers and needs none of its own, so
+ * @c work goes unread: the compare runs over the caller's two buffers and needs none of its own. Thus
  * this module takes no borrow, holds no context, and reaches the same answer whatever is passed.
  *
  * No storage member and no context: a caller sets operands and reads @ref CtEqVars::equal, and that is
@@ -107,14 +107,14 @@ typedef struct
     void (*const eq)(const uint8_t *work);
 } CtEqNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in CtEqV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in CtEqV, or a region of the borrow at a fixed offset.
 void protocore_ct_eq_eq(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `CtEq.eq(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `CtEq.eq(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const CtEqNs CtEq __attribute__((unused)) = {
     .eq = protocore_ct_eq_eq,
 };

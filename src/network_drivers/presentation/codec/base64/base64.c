@@ -7,12 +7,12 @@
  *
  * **Encode** is a single portable software codec (RFC 4648) on every target: it is byte-identical to
  * mbedTLS's but ~20x faster on the ESP32-S3 (docs/FEATURE_PERFORMANCE.md section 2), and it only ever
- * encodes public data here (the SHA-1 in the WebSocket accept), so a data-dependent table lookup is fine.
+ * encodes public data here (the SHA-1 in the WebSocket accept). Thus a data-dependent table lookup is fine.
  *
  * **Decode** is one portable **constant-time** codec on every target (no mbedTLS delegation, no separate
  * native path). It is the only base64 path that touches a secret - the Basic-auth credential (RFC 7617) and
  * the JWT / JWS segments (RFC 7515, via base64url) - so the character -> value mapping is evaluated with
- * branchless arithmetic range masks: no data-dependent branch and no data-indexed table, so neither the
+ * branchless arithmetic range masks: no data-dependent branch and no data-indexed table. Thus neither the
  * timing nor the cache footprint depends on the secret bytes. Padding / length handling may branch (the
  * plaintext length mod 3 is public, not a secret). This both removes the mbedTLS base64 dependency and
  * closes the timing gap on the base64url (JWT) path, which was previously a plain branchy software decoder.
@@ -32,8 +32,8 @@ EMBED_BEGIN_DECLS
 
 static const char B64_TABLE[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -85,14 +85,14 @@ void protocore_base64_encode(const uint8_t *work)
 // credential (RFC 7617) and, via base64url below, the JWT / JWS segments (RFC 7515) - so the
 // character -> value mapping must not leak the bytes through a data-dependent branch or a data-indexed
 // table lookup (either makes the timing / cache footprint depend on the secret). Every alphabet range is
-// evaluated with branchless arithmetic masks, so a given input length always costs the same regardless of
+// evaluated with branchless arithmetic masks. Thus a given input length always costs the same regardless of
 // the byte values. One portable codec on every target (no mbedTLS delegation, no separate native path).
 // Padding / length handling may branch: the plaintext length mod 3 is public (visible on the wire), not a
 // secret byte value. Verified byte-exact vs RFC 4648 vectors + the reference decoder over a random corpus;
 // timing-invariance measured on the ESP32-S3 (CCOUNT does not vary with the input bytes).
 // ---------------------------------------------------------------------------
 
-// x, lo, hi are byte values (< 256), so a byte-domain subtraction's bit 31 is the borrow flag. Each helper
+// x, lo, hi are byte values (< 256). Thus a byte-domain subtraction's bit 31 is the borrow flag. Each helper
 // returns an all-ones (0xFFFFFFFF) or all-zero mask with no branch and no memory access.
 static inline uint32_t ct_ge(uint32_t x, uint32_t lo)
 {
@@ -112,9 +112,9 @@ static inline uint32_t ct_is_zero(uint32_t x)
 }
 
 // Map one character to (6-bit value + 1), or 0 if it is not in the alphabet. The +1 bias distinguishes 'A'
-// (value 0) from "no match" (0) without a branch. Exactly one range matches, so the ORed masked terms
+// (value 0) from "no match" (0) without a branch. Exactly one range matches. Thus the ORed masked terms
 // collapse to that term. `urlsafe` picks the '-' '_' alphabet (RFC 4648 sec 5) over '+' '/'; it is a public
-// per-call constant, never a secret, so selecting on it leaks nothing.
+// per-call constant, never a secret. Thus selecting on it leaks nothing.
 static inline uint32_t ct_b64_val_plus1(uint32_t c, int urlsafe)
 {
     uint32_t plus = urlsafe ? (uint32_t)'-' : (uint32_t)'+';
@@ -132,13 +132,13 @@ static inline uint32_t ct_b64_val_plus1(uint32_t c, int urlsafe)
 // ---------------------------------------------------------------------------
 // SWAR variant: classify 4 characters per 32-bit word instead of one at a time (opt-in, PROTOCORE_BASE64_SWAR).
 // The lane math itself is verbum_scrutor; what is base64's own is the classification below.
-// Every base64 character is < 0x80, so a byte lane never sets its own high bit, which is what lets the
+// Every base64 character is < 0x80. Thus a byte lane never sets its own high bit, which is what lets the
 // guard-bit subtraction keep borrows inside their lane and the range masks stay data-independent -
 // same constant-time property as the scalar path, four lanes at once. Whether this actually wins is a HW
 // measurement, not an assumption (decode is once-per-request); see docs/FEATURE_PERFORMANCE.md.
 // ---------------------------------------------------------------------------
 
-// A base64 quad is four characters by definition of the encoding, so this path wants at least four
+// A base64 quad is four characters by definition of the encoding. Thus this path wants at least four
 // lanes. The quad rides in the low four. Any lane above them holds zero, matches no range, and is
 // dropped when the result is narrowed back to 32 bits.
 static_assert(MMGR_SWAR_BYTES >= 4, "base64 SWAR decodes one four-character quad per word");
@@ -200,7 +200,7 @@ void protocore_base64_decode(const uint8_t *work)
             return;
         }
         // A padded final quad: swap each '=' for 'A' (value 0, always valid) so the lane classifies, then
-        // drop the matching output byte. Position is public length info, so this branch leaks no secret.
+        // drop the matching output byte. Position is public length info. Thus this branch leaks no secret.
         uint32_t quad_chars = c0 | (c1 << 8) | ((p2 ? (uint32_t)'A' : c2) << 16) | ((p3 ? (uint32_t)'A' : c3) << 24);
         uint32_t ok;
         uint32_t val = swar_quad(quad_chars, &ok);
@@ -269,7 +269,7 @@ void protocore_base64_decode(const uint8_t *work)
         uint32_t c3 = (uint8_t)src[i + 3];
 
         // '=' padding is legal only as the last 1-2 characters of the final quad. Position is public length
-        // information, so this branch reveals nothing about the secret bytes.
+        // information. Thus this branch reveals nothing about the secret bytes.
         int is_last = (i + 4 == src_len);
         int p2 = is_last && (c2 == '=');
         int p3 = is_last && (c3 == '=');
@@ -337,7 +337,7 @@ void protocore_base64_decode(const uint8_t *work)
 // Shared by JWT (HS256) and OIDC (RS256) so the alphabet lives in one place.
 // Platform-independent: encode builds on protocore_base64_encode then rewrites the two
 // differing characters in place; decode is a direct streaming decoder that
-// accepts the URL and standard alphabets and stops at '=', so it needs no temp
+// accepts the URL and standard alphabets and stops at '='. Thus it needs no temp
 // buffer or re-padding.
 // ---------------------------------------------------------------------------
 
@@ -374,9 +374,9 @@ void protocore_base64_url_encode(const uint8_t *work)
 }
 
 // Constant-time base64url decode (RFC 4648 sec 5, '-'/'_'), used by JWT / JWS (RFC 7515) and OIDC - a
-// secret path, so it shares the branchless classifier above (the standard '+'/'/' are rejected here). The
+// secret path. Thus it shares the branchless classifier above (the standard '+'/'/' are rejected here). The
 // only difference from protocore_base64_decode is framing: base64url carries no padding, and the final group may
-// be 2 or 3 characters (an unbounded streaming decode rather than whole quads).
+// be 2 or 3 characters (an unbounded streaming decode and not whole quads).
 void protocore_base64_url_decode(const uint8_t *work)
 {
     (void)work;
@@ -419,7 +419,7 @@ void protocore_base64_url_decode(const uint8_t *work)
     Base64V.n = o;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 Base64Vars Base64V;
 

@@ -18,7 +18,7 @@
 
 #include "endian/endian.h"             // magna_extremitas.wr / magna_extremitas.rd: the registers are big-endian
 #include "server/clock/clock.h"        // pcdelay
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/ads1115/ads1115.h"
 #include "server/peripherals/i2c/i2c.h"
 
@@ -34,7 +34,7 @@ static const uint16_t COMP_DISABLE = 0x0003;
 static const uint16_t PGA_BITS[6] = {0x0000, 0x0200, 0x0400, 0x0600, 0x0800, 0x0A00};
 static const int32_t FSR_UV[6] = {6144000, 4096000, 2048000, 1024000, 512000, 256000};
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -46,12 +46,17 @@ typedef struct
 } Ads1115OwnCtx;
 static Ads1115OwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ads1115_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
+LocusCarcerum(ads1115_span_site, MMGR_MINIMUM_SECURITY(ads1115_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ads1115_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_I2C_DEVICE_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&ads1115_span_site.ads1115_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
@@ -110,8 +115,8 @@ void protocore_ads1115_raw_to_uv(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // All ADS1115 I2C-binding state, owned by one instance (internal linkage): the device address and
-// the bus frame, so it is one named owner, unreachable from any other translation unit. The frame
-// is a member rather than a local because a transfer is composed in place, and three bytes is the
+// the bus frame. Thus it is one named owner, unreachable from any other translation unit. The frame
+// is a member and not a local because a transfer is composed in place, and three bytes is the
 // widest this part moves, a register byte plus a 16-bit register value.
 typedef struct
 {
@@ -119,17 +124,17 @@ typedef struct
     uint8_t frame[3];
 } Ads1115Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define ADS1115_OFF_CTX 0u
 static_assert(ADS1115_OFF_CTX + sizeof(Ads1115Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
               "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(ADS1115_OFF_CTX % _Alignof(Ads1115Ctx) == 0,
               "ADS1115_OFF_CTX is not a multiple of alignof(Ads1115Ctx) - ADS1115_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -140,7 +145,7 @@ static_assert(ADS1115_OFF_CTX % _Alignof(Ads1115Ctx) == 0,
         const uint8_t *: (const Ads1115Ctx *)(const void *)((w) + ADS1115_OFF_CTX),                                    \
         default: (Ads1115Ctx *)(void *)((w) + ADS1115_OFF_CTX))
 
-// Zero is "no address set yet", which is the default address - stated here rather than on the
+// Zero is "no address set yet", which is the default address - stated here and not on the
 // declaration so the context carries no initializer and can live in a borrow that arrives zeroed.
 // begin() applies the same default to the address it is handed.
 static uint8_t dev_addr(uint8_t *work)

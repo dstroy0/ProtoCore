@@ -9,11 +9,11 @@
 // section 6.2.1.6 and the response in section 7.2.9.
 //
 // test_um0701_getfirmwareversion_frames is the load-bearing case: those two byte strings are
-// published verbatim, so reproducing them octet for octet - LEN, LCS and DCS included - is what
-// makes this codec trustworthy against a real part rather than against itself.
+// published verbatim. Thus reproducing them octet for octet - LEN, LCS and DCS included - is what
+// makes this codec trustworthy against a real part and not against itself.
 
 #include "server/peripherals/pn532/pn532.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -33,8 +33,11 @@ void tearDown(void)
 //   DCS  = 0x2A since lower byte of [TFI + PD0 + DCS] = [0xD4 + 0x02 + DCS] = 0x00
 //
 // UM0701-02 section 7.2.9 prints the response with preamble and postamble:
+//
+// ```
 //   00 00 FF 06 FA D5 03 32 01 05 07 E9 00
-//   LEN = 6, LCS = 0xFA, and 0xD5+0x03+0x32+0x01+0x05+0x07 = 0x118, so DCS = 0xE9.
+//   LEN = 6, LCS = 0xFA, and 0xD5+0x03+0x32+0x01+0x05+0x07 = 0x118. Thus DCS = 0xE9.
+// ```
 static const uint8_t CMD[9] = {0x00, 0x00, 0xFF, 0x02, 0xFE, 0xD4, 0x02, 0x2A, 0x00};
 static const uint8_t RSP[13] = {0x00, 0x00, 0xFF, 0x06, 0xFA, 0xD5, 0x03, 0x32, 0x01, 0x05, 0x07, 0xE9, 0x00};
 
@@ -123,7 +126,7 @@ void test_ack_frame(void)
 }
 
 // Section 6.2.1.4, NACK frame: 00 00 FF FF 00 00. It shares the ACK's first three bytes and asks
-// for a retransmission rather than confirming, so reading it as an ACK loses the response.
+// for a retransmission and not confirming. Thus reading it as an ACK loses the response.
 void test_nack_is_not_an_ack(void)
 {
     static const uint8_t NACK[6] = {0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00};
@@ -131,7 +134,7 @@ void test_nack_is_not_an_ack(void)
     Pn532V.is_ack_args.len = sizeof(NACK);
     Pn532.is_ack(pn532_work);
     TEST_ASSERT_FALSE(Pn532V.ok);
-    // nor is it an information frame: LEN + LCS is 0xFF, not 0x00.
+    // nor is it an information frame: LEN + LCS is 0xFF, and not 0x00.
     Pn532V.parse_frame_args.raw = NACK;
     Pn532V.parse_frame_args.len = sizeof(NACK);
     Pn532V.parse_frame_args.tfi = NULL;
@@ -217,7 +220,7 @@ void test_incomplete_frame_asks_for_more(void)
 {
     for (uint16_t n = 0; n < (uint16_t)sizeof(RSP); n++)
     {
-        // index 0..1 of a partial frame is still a legal preamble, so every prefix is "more needed"
+        // index 0..1 of a partial frame is still a legal preamble. Thus every prefix is "more needed"
         Pn532V.parse_frame_args.raw = RSP;
         Pn532V.parse_frame_args.len = n;
         Pn532V.parse_frame_args.tfi = NULL;
@@ -241,7 +244,7 @@ void test_malformed_frames_are_refused(void)
 {
     uint8_t bad[sizeof(RSP)];
 
-    memcpy(bad, RSP, sizeof(RSP));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (sizeof(RSP)));
     bad[0] = 0x01; // preamble
     Pn532V.parse_frame_args.raw = bad;
     Pn532V.parse_frame_args.len = sizeof(bad);
@@ -251,7 +254,7 @@ void test_malformed_frames_are_refused(void)
     Pn532.parse_frame(pn532_work);
     TEST_ASSERT_EQUAL_INT(-1, Pn532V.n);
 
-    memcpy(bad, RSP, sizeof(RSP));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (sizeof(RSP)));
     bad[2] = 0xFE; // start code 00 FF
     Pn532V.parse_frame_args.raw = bad;
     Pn532V.parse_frame_args.len = sizeof(bad);
@@ -261,7 +264,7 @@ void test_malformed_frames_are_refused(void)
     Pn532.parse_frame(pn532_work);
     TEST_ASSERT_EQUAL_INT(-1, Pn532V.n);
 
-    memcpy(bad, RSP, sizeof(RSP));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (sizeof(RSP)));
     bad[4] = 0xFB; // LCS: 0x06 + 0xFB != 0x00
     Pn532V.parse_frame_args.raw = bad;
     Pn532V.parse_frame_args.len = sizeof(bad);
@@ -271,7 +274,7 @@ void test_malformed_frames_are_refused(void)
     Pn532.parse_frame(pn532_work);
     TEST_ASSERT_EQUAL_INT(-1, Pn532V.n);
 
-    memcpy(bad, RSP, sizeof(RSP));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (sizeof(RSP)));
     bad[11] = 0xE8; // DCS one off
     Pn532V.parse_frame_args.raw = bad;
     Pn532V.parse_frame_args.len = sizeof(bad);
@@ -281,7 +284,7 @@ void test_malformed_frames_are_refused(void)
     Pn532.parse_frame(pn532_work);
     TEST_ASSERT_EQUAL_INT(-1, Pn532V.n);
 
-    memcpy(bad, RSP, sizeof(RSP));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (sizeof(RSP)));
     bad[7] ^= 0x01; // a PData byte, which DCS covers
     Pn532V.parse_frame_args.raw = bad;
     Pn532V.parse_frame_args.len = sizeof(bad);
@@ -306,7 +309,7 @@ void test_malformed_frames_are_refused(void)
 // for bytes that will never be framed.
 void test_over_length_is_refused(void)
 {
-    // LEN 20, LCS 0xEC keeps LEN + LCS == 0, so only the length itself is out of range.
+    // LEN 20, LCS 0xEC keeps LEN + LCS == 0. Thus only the length itself is out of range.
     static const uint8_t LONG[8] = {0x00, 0x00, 0xFF, 20, 0xEC, 0xD5, 0x03, 0x00};
     Pn532V.parse_frame_args.raw = LONG;
     Pn532V.parse_frame_args.len = sizeof(LONG);
@@ -318,7 +321,7 @@ void test_over_length_is_refused(void)
 
     uint8_t payload[PROTOCORE_PN532_MAX_DATA + 1];
     uint8_t out[64];
-    memset(payload, 0x5A, sizeof(payload));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0x5A), .bytes = (sizeof(payload)));
     Pn532V.build_frame_args.tfi = PN532_TFI_HOST;
     Pn532V.build_frame_args.data = payload;
     Pn532V.build_frame_args.len = PROTOCORE_PN532_MAX_DATA + 1;
@@ -329,7 +332,7 @@ void test_over_length_is_refused(void)
 }
 
 // A frame is written whole or not at all, and a null payload with a non-zero length is a caller bug
-// rather than a run of whatever the buffer held.
+// and not a run of whatever the buffer held.
 void test_build_refuses_bad_arguments(void)
 {
     uint8_t out[32];

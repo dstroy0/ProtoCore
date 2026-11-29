@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // On-device CCOUNT microbenchmark for server/update/ota_service - EXCEPT there is nothing pure to
-// benchmark here, so this sketch deliberately benches nothing and exists only to keep
+// benchmark here. Thus this sketch deliberately benches nothing and exists only to keep
 // server/update/ota_service under the same performance_benching/device/<service>/ umbrella and to prove the real
 // production ota_service.cpp still compiles and links on-device (built with -DPROTOCORE_ENABLE_OTA=1).
 //
@@ -18,15 +18,20 @@
 // shared Base64.decode primitive (RFC 7617 credential decode) - that primitive is benched under
 // its own umbrella, and it is not a separable part of ota_service's own surface. Unlike
 // performance_benching/device/ads1115 - where the I2C transaction is stubbed but a deterministic config-word /
-// conversion codec remains to bench - ota_service has no such codec to isolate, so the honest result
+// conversion codec remains to bench - ota_service has no such codec to isolate. Thus the honest result
 // is an empty benchmark (same call as performance_benching/device/i2c and performance_benching/device/mdns_service). We
 // still #include the header and take (never call) the address of OtaService.begin so the compiler/linker prove the
 // real production symbol is valid in this context.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/ota_service -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include "device_bench.h"
 #include "server/update/ota_service/ota_service.h"
 
@@ -49,8 +54,7 @@ void dbench_run(void)
         // NOTE-4 service: ota_service is a one-time registration over the ESP32 `Update` flash API
         // (real flash I/O + reboot), with no pure, hardware-independent codec to time. Nothing is
         // benched here on purpose - see the file header for the full rationale.
-        printf("DB (no pure op to bench: ota_service is Update-flash registration only)"
-               "\n");
+        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB (no pure op to bench: ota_service is Update-flash registration only)\n") - 1u), "DB (no pure op to bench: ota_service is Update-flash registration only)\n"}, MMGR_END}, NULL, 0u);
         DBENCH_DONE();
     }
 }

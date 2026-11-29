@@ -5,12 +5,12 @@
 //
 // test_ug101_rst_frame is the load-bearing case: the RST frame is the first thing a host ever sends
 // an EmberZNet NCP, Silicon Labs UG101 prints it as C0 38 BC 7E, and the CRC half of that constant
-// is derived here from the CRC-16/IBM-3740 definition step by step rather than from this codec's
+// is derived here from the CRC-16/IBM-3740 definition step by step and not from this codec's
 // output. test_crc16_catalog_check_value pins the same CRC to the check value the CRC catalogue
-// publishes, so a wrong polynomial, init or bit order fails before any framing is examined.
+// publishes. Thus a wrong polynomial, init or bit order fails before any framing is examined.
 
 #include "services/radio/zigbee/zigbee.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -33,10 +33,12 @@ void test_crc16_catalog_check_value(void)
     TEST_ASSERT_EQUAL_HEX16(0x29B1u, zigbee_value);
 }
 
-// UG101: the RST frame carries control byte 0xC0 and no payload, so it goes out as C0 38 BC 7E.
+// UG101: the RST frame carries control byte 0xC0 and no payload. Thus it goes out as C0 38 BC 7E.
 //
 // The CRC over the single octet 0xC0, from the definition (init 0xFFFF, XOR the octet into the high
 // half, then eight shift-and-conditional-XOR-0x1021 steps):
+//
+// ```
 //   0xFFFF ^ 0xC000                = 0x3FFF
 //   <<1                            = 0x7FFE
 //   <<1                            = 0xFFFC
@@ -46,6 +48,8 @@ void test_crc16_catalog_check_value(void)
 //   <<1 = 0x1E0E ^ 0x1021          = 0x0E2F
 //   <<1                            = 0x1C5E
 //   <<1                            = 0x38BC
+// ```
+//
 // and the CRC is sent most significant byte first: 38 BC.
 void test_ug101_rst_frame(void)
 {
@@ -59,7 +63,7 @@ void test_ug101_rst_frame(void)
     TEST_ASSERT_EQUAL_MEMORY(WANT, out, 4);
 }
 
-// Append one octet with ASH stuffing, so a hand-built frame can be laid out octet by octet.
+// Append one octet with ASH stuffing. Thus a hand-built frame can be laid out octet by octet.
 static void stuff(uint8_t *out, uint16_t *p, uint8_t b)
 {
     if (b == 0x7E || b == 0x7D || b == 0x11 || b == 0x13 || b == 0x18 || b == 0x1A)
@@ -119,7 +123,10 @@ void test_crc_covers_control_then_payload_msb_first(void)
 }
 
 // UG101 reserves six octets, each escaped as 0x7D followed by the octet XOR 0x20:
+//
+// ```
 //   7E -> 7D 5E   7D -> 7D 5D   11 -> 7D 31   13 -> 7D 33   18 -> 7D 38   1A -> 7D 3A
+// ```
 void test_reserved_octets_are_escaped(void)
 {
     static const uint8_t RESERVED[6] = {0x7E, 0x7D, 0x11, 0x13, 0x18, 0x1A};
@@ -189,7 +196,7 @@ void test_decode_rejects_a_corrupted_frame(void)
     for (uint16_t i = 0; i + 1 < n; i++)
     {
         uint8_t bad[32];
-        memcpy(bad, frame, n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (n));
         bad[i] = (uint8_t)(bad[i] ^ 0x01);
         if (bad[i] == ASH_FLAG || bad[i] == ASH_ESCAPE)
         {
@@ -274,7 +281,7 @@ void test_decode_consumes_one_frame_from_a_stream(void)
 void test_encode_bounds(void)
 {
     uint8_t big[PROTOCORE_ZIGBEE_MAX_DATA + 1];
-    memset(big, 0x41, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x41), .bytes = (sizeof(big)));
     uint8_t out[PROTOCORE_ZIGBEE_MAX_DATA * 2 + 8];
     uint16_t zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, big, sizeof(big), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, zigbee_value);

@@ -45,9 +45,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define ADS_TCP_PORT 48898     ///< AMS/TCP listening port (0xBF02)
 #define ADS_AMSTCP_HDR_LEN 6   ///< reserved(2) + length(4)
@@ -308,7 +307,7 @@ typedef struct
  *   Ads.build_read_device_info_args.cap = ...;
  *   Ads.build_read_device_info_args.r = ...;
  *   Ads.build_read_device_info(work);
- *   // Ads.n is what the call reports
+ *   // Result: Ads.n
  * @endcode
  *
  * @var AdsVars::build_read_device_info_args
@@ -376,9 +375,8 @@ typedef struct
  * @var AdsNs::parse_notification
  *                                 parse_notification
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -424,8 +422,8 @@ typedef struct
     void (*const parse_notification)(const uint8_t *work);
 } AdsNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in AdsV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in AdsV, or a region of the borrow at a fixed offset.
 void protocore_ads_build_read_device_info(const uint8_t *work);
 void protocore_ads_build_read_state(const uint8_t *work);
 void protocore_ads_build_read(const uint8_t *work);
@@ -442,10 +440,10 @@ void protocore_ads_parse_read_device_info(const uint8_t *work);
 void protocore_ads_parse_add_notification(const uint8_t *work);
 void protocore_ads_parse_notification(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Ads.build_read_device_info(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Ads.build_read_device_info(work)` resolves to a
+// named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
+// level, -O2 -flto included.
 static const AdsNs Ads __attribute__((unused)) = {
     .build_read_device_info = protocore_ads_build_read_device_info,
     .build_read_state = protocore_ads_build_read_state,

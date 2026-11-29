@@ -29,7 +29,7 @@
 EMBED_BEGIN_DECLS
 
 /** @brief MMS PDU tags (context-specific) + the service tags used here. */
-// MMS PDU / service / BER tags: wire bytes, so integer constants in a namespacing struct.
+// MMS PDU / service / BER tags: wire bytes. Thus integer constants in a namespacing struct.
 #define MMS_PDU_CONFIRMED_REQUEST 0xA0
 #define MMS_PDU_CONFIRMED_RESPONSE 0xA1
 #define MMS_PDU_CONFIRMED_ERROR 0xA2

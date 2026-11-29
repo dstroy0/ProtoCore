@@ -6,8 +6,11 @@
 // the PLC-poll transmit op) and S7comm.parse_header (validate protocol id / ROSCTR / lengths and slice
 // param+data - the receive op). Pure; the ISO-on-TCP socket is out of scope.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/s7comm -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "services/fieldbus/s7comm/s7comm.h"
 

@@ -7,7 +7,7 @@
 #   python3 performance_benching/tls/s3_hs_investigate.py <server-ip>
 #
 # Note: a P-256 ECDSA leaf constrains the client's supported_groups in TLS 1.2 (the group list gates the
-# cert curve too), so a run that offers no P-256 fails outright - that is expected, not a bug.
+# cert curve too). Thus a run that offers no P-256 fails outright - that is expected, not a bug.
 import subprocess, socket, time, statistics, sys
 
 HOST = sys.argv[1] if len(sys.argv) > 1 else "192.168.1.163"

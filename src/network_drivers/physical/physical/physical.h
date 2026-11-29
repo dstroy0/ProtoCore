@@ -15,7 +15,7 @@
  *
  * Bring-up runs in the backend the PROTOCORE_VENDOR_* selector compiled
  * (`test/core_setup/physical/<vendor>/`), reached through the seam declared below. Failover between
- * interfaces belongs to the stack, which reselects the default route when a link drops, so this
+ * interfaces belongs to the stack, which reselects the default route when a link drops. Thus this
  * layer adds no manager and no tick. It reads the live default route each time it is asked which
  * interface carries outbound traffic (RFC 1122 sec 3.3.1.2 gateway selection).
  *
@@ -34,13 +34,13 @@
 // There is always a physical (L1) backend to drive. The bring-up (radio, Ethernet PHY, the stack's
 // interface access) lives beside its owner - test/core_setup/physical/<vendor>/ for silicon,
 // test/core_setup/hal/host/physical/ everywhere else, which is a link that can actually be up and
-// answers from it. Every build compiles one of the two, so a link is driven for real on a host as
+// answers from it. Every build compiles one of the two. Thus a link is driven for real on a host as
 // well as on a part.
 #ifndef PROTOCORE_PHYSICAL_HAS_BACKEND
 #define PROTOCORE_PHYSICAL_HAS_BACKEND 1
 #endif
 
-// A backend may be written in C++ (it drives the platform's own WiFi and Ethernet objects), so the
+// A backend may be written in C++ (it drives the platform's own WiFi and Ethernet objects). Thus the
 // seam below carries C linkage and links against either language unchanged.
 EMBED_BEGIN_DECLS
 
@@ -68,7 +68,7 @@ embed_bool wifi_ready(void);
  *
  * Runs the PHY with no IP link, for peer-to-peer radio messaging and promiscuous capture. Pins the
  * radio to @p channel (1..14) when non-zero; 0 leaves the channel to a capture layer that sets its
- * own (services/radio/promisc).
+ * own (network_drivers/datalink/promisc).
  */
 embed_bool init_wifi_radio_physical(uint8_t channel);
 
@@ -112,7 +112,7 @@ embed_bool protocore_ipv6_ready(void);
 /**
  * @brief Which interface carries outbound traffic (RFC 1122 sec 3.3.1.2).
  *
- * Reads the live default route, so it reflects the current state after any failover the stack
+ * Reads the live default route. Thus it reflects the current state after any failover the stack
  * performed. PROTOCORE_IF_ETH / PROTOCORE_IF_WIFI_STA / PROTOCORE_IF_WIFI_AP, or PROTOCORE_IF_ANY
  * when no route is up.
  */
@@ -155,7 +155,7 @@ uint8_t protocore_net_channel(void);
 /**
  * @brief Map a live default-route IPv4 to the interface it belongs to.
  *
- * Defined in physical.c, so it answers the same on every backend: an egress IP equal to the station
+ * Defined in physical.c. Thus it answers the same on every backend: an egress IP equal to the station
  * or softAP IP is that WiFi interface, any other live IP is a wired route, 0 is no route. A backend
  * calls it from its own egress readout; a caller reaches it as PhysicalNs::classify_ip.
  *
@@ -168,10 +168,10 @@ protocore_if_kind protocore_net_classify_ip(uint32_t egress_ip, uint32_t sta_ip,
 /* --------------------------------------------------------------------------------------------
  * Radio control (L1 capability contract)
  *
- * Power save and monitor mode are properties of the radio, so they belong to the layer that owns
+ * Power save and monitor mode are properties of the radio. Thus they belong to the layer that owns
  * the radio. These names carry no platform vocabulary; the flavoring happens at the edge, in
  * test/core_setup/physical/<vendor>/. Each one reports failure when the selected backend has no radio
- * (PROTOCORE_PHYSICAL_HAS_BACKEND == 0), so callers build and run headless on any target. They are
+ * (PROTOCORE_PHYSICAL_HAS_BACKEND == 0). Thus callers build and run headless on any target. They are
  * reached through ::Radio, which is radio_power.h's handle.
  * ------------------------------------------------------------------------------------------ */
 
@@ -185,7 +185,7 @@ EMBED_ENUM_BYTE(protocore_phy_ps,
 /**
  * @brief One received frame, delivered in neutral terms.
  *
- * Not the platform's received-packet struct, so no platform type reaches a service. The FCS is
+ * Not the platform's received-packet struct. Thus no platform type reaches a service. The FCS is
  * already stripped.
  *
  * @param frame   frame octets, valid only for the duration of the call.
@@ -221,7 +221,7 @@ void protocore_phy_monitor_end(void);
  * @brief Hand one captured frame up to the armed monitor sink, the way the radio does.
  *
  * The mock backend's receive path: with no silicon to put the part in monitor mode, this is where
- * a frame enters, so a caller above is driven by a real delivery rather than by its own input.
+ * a frame enters. Thus a caller above is driven by a real delivery and not by its own input.
  *
  * @return false when monitor mode is not running or the frame is empty.
  */
@@ -411,8 +411,8 @@ typedef struct
     void (*const iface_send)(uint8_t *work);
 } PhysicalNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in PhysicalV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in PhysicalV, or a region of the borrow at a fixed offset.
 void protocore_physical_wifi_init(const uint8_t *work);
 void protocore_physical_wifi_ready(const uint8_t *work);
 void protocore_physical_wifi_radio_init(const uint8_t *work);
@@ -439,10 +439,10 @@ void protocore_physical_iface_at(uint8_t *work);
 void protocore_physical_iface_count(uint8_t *work);
 void protocore_physical_iface_send(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Physical.wifi_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Physical.wifi_init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const PhysicalNs Physical __attribute__((unused)) = {
     .wifi_init = protocore_physical_wifi_init,
     .wifi_ready = protocore_physical_wifi_ready,
@@ -474,9 +474,9 @@ static const PhysicalNs Physical __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_PHYSICAL_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

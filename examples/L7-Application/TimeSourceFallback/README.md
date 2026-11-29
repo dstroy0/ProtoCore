@@ -7,19 +7,18 @@
 Real devices have more than one clock: NTP when the network is up, a battery RTC
 when it is not, maybe a GPS pulse. `PROTOCORE_ENABLE_TIME_SOURCE` lets you register
 several time sources with priorities and have the library pick the best available
-one automatically. This registers NTP (priority 0) and an RTC stand-in (priority
-1); `GET /time` reports the epoch and which source supplied it. It composes the
-SNTP client from [SNTP](../SNTP).
+one automatically. This registers NTP (priority 0) and a function that acts as an RTC (priority 1). `GET /time` reports the
+epoch, and the source that gave it. It uses the SNTP client from [SNTP](../SNTP).
 
-**A source is a function returning epoch seconds, or 0 if it has no time.**
+**A source is a function that returns epoch seconds, or 0 if it has no time.**
 
 ```cpp
 static uint32_t src_ntp() { return protocore_ntp_synced() ? (uint32_t)protocore_ntp_epoch() : 0; }
 static uint32_t src_rtc() { return RTC_BASE + (uint32_t)(millis() / 1000); }
 ```
 
-**Register by priority; lowest value wins.** When NTP returns 0 (not synced yet)
-the library falls through to the RTC; once NTP syncs it transparently takes over:
+**Register by priority, and the lowest value wins.** When NTP returns 0 (no sync yet), the library uses
+the RTC. After the NTP sync, NTP becomes the source by itself, and the caller sees no difference:
 
 ```cpp
 protocore_ntp_begin();                        // start SNTP
@@ -28,8 +27,8 @@ protocore_time_source_add("rtc", 1, src_rtc); // fallback
 ```
 
 `protocore_time_now()` returns the chosen epoch and `protocore_time_source_active()` names
-the source that supplied it. Swap the RTC stand-in for a real DS3231/PCF8523 I2C
-read, and add a GPS source the same way (returning 0 with no fix).
+the source that supplied it. Replace the RTC function with a real DS3231/PCF8523 I2C read.
+Add a GPS source in the same way, which returns 0 when it has no fix.
 
 ## Build and run
 
@@ -45,12 +44,28 @@ curl http://<ip>/time   # {"epoch":...,"source":"rtc"} at boot, "ntp" after sync
 
 ## Annotated source
 
-The complete sketch ([TimeSourceFallback.ino](TimeSourceFallback.ino)),
-reproduced verbatim with added explanatory comments:
+The complete sketch ([`TimeSourceFallback.ino`](TimeSourceFallback.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file TimeSourceFallback.ino
+ * @brief Multi-source time fallback (PROTOCORE_ENABLE_TIME_SOURCE).
+ *
+ * Registers two time sources with priorities and lets the library fall back
+ * automatically:
+ *   - priority 0: NTP wall clock (returns 0 until the first SNTP sync)
+ *   - priority 1: a battery-RTC stand-in that always has *a* time
+ *
+ * GET /time reports the current epoch and which source supplied it. At boot,
+ * before NTP syncs, /time is served from the RTC; once NTP syncs it transparently
+ * takes over (lower priority value wins). Swap the RTC stand-in for a real
+ * DS3231/PCF8523 read, and add a GPS source the same way (return 0 with no fix).
+ *
+ * Flash, open Serial @ 115200 for the IP, then GET http://<ip>/time.
+ */
 
 #define PROTOCORE_ENABLE_NTP 1
 #define PROTOCORE_ENABLE_TIME_SOURCE 1
@@ -58,17 +73,22 @@ reproduced verbatim with added explanatory comments:
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/application/ntp_service/ntp_service.h"
-#include "services/timing_position/time_source/time_source.h"
+#include "server/clock/time_source/time_source.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 // Priority 0: NTP - valid only once SNTP has synced (else 0 -> fall through).
 static uint32_t src_ntp()
 {
-    return protocore_ntp_synced() ? (uint32_t)protocore_ntp_epoch() : 0;
+    NtpService.synced(protocore_ntp_service_span());
+    if (!NtpServiceV.ok)
+    {
+        return 0;
+    }
+    NtpService.epoch(protocore_ntp_service_span());
+    return (uint32_t)NtpServiceV.value;
 }
 
 // Priority 1: a coarse battery-RTC stand-in. A real device reads a DS3231/PCF8523
@@ -93,25 +113,28 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    protocore_ntp_begin();                        // start SNTP (GMT, pool.ntp.org)
+    NtpServiceV.begin_args.tz = NULL;        // start SNTP (GMT, pool.ntp.org)
+    NtpServiceV.begin_args.server1 = NULL;
+    NtpServiceV.begin_args.server2 = NULL;
+    NtpService.begin(protocore_ntp_service_span());
     protocore_time_source_add("ntp", 0, src_ntp); // preferred
     protocore_time_source_add("rtc", 1, src_rtc); // fallback
 
-    server.on("/time", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/time", HTTP_GET, [](uint8_t id, HttpReq *) {
         char body[96];
         uint32_t epoch = protocore_time_now();
         const char *src = protocore_time_source_active();
         snprintf(body, sizeof(body), "{\"epoch\":%u,\"source\":\"%s\"}", (unsigned)epoch, src ? src : "none");
-        server.send(id, 200, "application/json", body);
+        send_text(id, 200, "application/json", body);
     });
-    server.begin(80);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

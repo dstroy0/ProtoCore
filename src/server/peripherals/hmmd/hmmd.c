@@ -15,7 +15,7 @@
 #if PROTOCORE_ENABLE_HMMD
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/hmmd/hmmd.h"
 #if PROTOCORE_HAS_BUS
 #include "server/peripherals/uart/uart.h" // the shared UART owner
@@ -30,13 +30,13 @@ EMBED_BEGIN_DECLS
 // inside `#if PROTOCORE_HAS_BUS` while protocore_hmmd_span() hands the bytes out unconditionally,
 // so with the capability off the module owned a borrow and had nothing to read it with.
 
-// Bytes taken from the UART per poll. A report frame is far shorter, so one poll carries at least
+// Bytes taken from the UART per poll. A report frame is far shorter. Thus one poll carries at least
 // a whole frame and the read stays bounded (SRC_LAW rule 5).
 #define HMMD_RX_CHUNK 64
 
 // All HMMD state, owned by one instance (internal linkage): the frame reassembler, the last decoded
 // report, the have-report flag, and the receive chunk, grouped so it is one named owner unreachable
-// from any other translation unit. The chunk is a member rather than a local because it is filled
+// from any other translation unit. The chunk is a member and not a local because it is filled
 // per poll on the request path - by the bus arm; with no bus it is carried and never written, which
 // costs the same bytes as making the record's size depend on a hardware answer would cost in
 // arithmetic in protocore_config.h.
@@ -48,17 +48,17 @@ typedef struct
     uint8_t rx[HMMD_RX_CHUNK];
 } HmmdCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HMMD_OFF_CTX 0u
 static_assert(HMMD_OFF_CTX + sizeof(HmmdCtx) <= PROTOCORE_HMMD_BORROW,
               "PROTOCORE_HMMD_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(HMMD_OFF_CTX % _Alignof(HmmdCtx) == 0,
               "HMMD_OFF_CTX is not a multiple of alignof(HmmdCtx) - HMMD_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -89,17 +89,21 @@ typedef struct
 } HmmdOwnCtx;
 static HmmdOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(hmmd_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HMMD_BORROW));
+LocusCarcerum(hmmd_span_site, MMGR_MINIMUM_SECURITY(hmmd_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_hmmd_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_HMMD_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&hmmd_span_site.hmmd_span_cells, PROTOCORE_HMMD_BORROW);
     }
     return s_own.span;
 }
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 static void hmmd_cmd_build(const uint8_t *work);
 static void hmmd_parse_report(const uint8_t *work);
 static void hmmd_stream_push(const uint8_t *work);
@@ -175,7 +179,7 @@ static void hmmd_stream_push(const uint8_t *work)
     }
     switch (s->phase)
     {
-    case 0: // sync on the 4-octet header (its octets are distinct, so a resync restarts at most at [0])
+    case 0: // sync on the 4-octet header (its octets are distinct. Thus a resync restarts at most at [0])
         if (b == HDR[s->hdr_match])
         {
             s->buf[s->hdr_match++] = b;
@@ -477,7 +481,7 @@ static void hmmd_last(uint8_t *work)
 // define protocore_hmmd_begin(int, int), protocore_hmmd_poll(void) and protocore_hmmd_last(void) -
 // the flat shape from before the namespace - so with PROTOCORE_HAS_BUS at 0 the table below still
 // named hmmd_begin, hmmd_poll and hmmd_last and nothing defined them. The arm did not compile at
-// all, and nothing noticed: every host env states PROTOCORE_PLATFORM_HAS_BUS 1, so this half has
+// all, and nothing noticed: every host env states PROTOCORE_PLATFORM_HAS_BUS 1. Thus this half has
 // never been built. The flat three were declared by no header and called by nothing.
 //
 // A stub, not an #error. The eleven I2C parts refuse outright because a part on the other end of a

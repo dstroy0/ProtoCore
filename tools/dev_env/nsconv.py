@@ -1,14 +1,14 @@
-"""Shared call-rewriting primitives, correct about the three things my ad-hoc converters got wrong:
+"""Shared call-rewrite primitives. They handle three cases correctly:
 
-1. String and character literals. A '(' or ',' inside "a\"b" or ')' is not syntax, so every scan
-   here steps over literals rather than counting their characters.
-2. Where staging goes. A converted call becomes several assignments plus an entry call. Those are
-   statements, so they belong above the whole enclosing STATEMENT - never at the start of the line
-   the call happens to sit on, which inside a multi-line macro argument list is between the macro's
-   arguments and does not compile.
-3. Loop conditions. `while ((n = f(x)) > 0)` re-evaluates the call every iteration; hoisting it
-   above the loop calls it once and spins forever. The tool cannot rewrite that faithfully, so it
-   refuses and reports instead of guessing.
+1. String and character literals. A '(' or ',' inside "a\"b" or ')' is not syntax. Thus every scan
+   here steps over literals, and does not count their characters.
+2. The place of the staging. A converted call becomes several assignments, plus an entry call.
+   Those are statements. Thus they belong above the whole outer STATEMENT. They must never go
+   at the start of the line of the call. Inside a multi-line macro argument list, that place is
+   between the arguments of the macro, and does not compile.
+3. Loop conditions. `while ((n = f(x)) > 0)` evaluates the call again on every iteration. A move
+   of the call above the loop calls it one time, and the loop spins forever. The tool cannot
+   rewrite that correctly. Thus it refuses and reports, and does not guess.
 """
 
 import re
@@ -72,10 +72,10 @@ def split_args(txt):
 
 
 def has_statement_separator(txt):
-    """True when txt holds a ';' that is real syntax rather than text inside a literal.
+    """True when txt holds a ';' that is real syntax and not text inside a literal.
 
-    An HTML entity in a string ("a&lt;b") carries a ';' that is not a statement separator, which is
-    why this steps over literals instead of searching the raw text.
+    An HTML entity in a string ("a&lt;b") carries a ';' that is not a statement separator. Thus this steps over
+    literals, and does not search the raw text.
     """
     i = 0
     while i < len(txt):
@@ -97,13 +97,13 @@ def _prev_significant(s, i):
 
 
 def _brace_is_compound_literal(s, brace, mask):
-    """True when s[brace] == '{' opens a compound literal rather than a block.
+    """True when s[brace] == '{' opens a compound literal and not a block.
 
-    `(T[]){...}`, `if (x) {` and `void f(void) {` all put a ')' before the brace, so the ')' decides
-    nothing. What separates them is the character immediately before the '(' that ')' closes: an
-    identifier character means a call, a definition or a control statement, so the brace opens a
-    block; anything else (a comma, an '=', an open paren, the start of a statement) means the parens
-    were a cast, so the brace opens an initialiser.
+    `(T[]){...}`, `if (x) {` and `void f(void) {` all put a ')' before the brace. Thus the ')' decides nothing.
+
+    The character just before the '(' that ')' closes separates them. An identifier character means a call, a definition
+    or a control statement. Thus the brace opens a block. Each other character (a comma, an '=', an open paren, the
+    start of a statement) means that the parens were a cast. Thus the brace opens an initializer.
     """
     j = brace - 1
     while j > 0 and (not mask[j] or s[j] in " \t\r\n"):
@@ -129,8 +129,8 @@ def _brace_is_compound_literal(s, brace, mask):
 def _line_is_directive(s, nl):
     """True when the line ending at the newline `nl` is a preprocessor directive.
 
-    A directive continued with a trailing backslash carries the whole run, so the first line of the
-    run is the one tested.
+    A directive that continues with a backslash at the end carries the whole run. Thus the code tests the first line of
+    the run.
     """
     while True:
         b = s.rfind("\n", 0, nl) + 1
@@ -141,13 +141,12 @@ def _line_is_directive(s, nl):
 
 
 def statement_start(s, pos, mask=None):
-    """Index of the first non-space character of the statement containing pos.
+    """Index of the first non-space character of the statement that contains pos.
 
-    Walks back to the nearest ';', '{', '}', ':' or preprocessor directive line at nesting depth
-    zero, stepping over any '(' or '[' that opened before pos (a call or macro argument list the
-    position sits inside - the statement began before it). Comment and literal bytes are text, not
-    syntax: an apostrophe in "Setter's" is not a char literal and parens in prose do not nest, so
-    both are skipped.
+    Walks back to the nearest ';', '{', '}', ':' or preprocessor directive line at nest depth zero. It steps over each
+    '(' or '[' that opened before pos. That is a call or macro argument list around the position, and the statement
+    started before it. Comment and literal bytes are text, and not syntax. An apostrophe in "Setter's" is not a char
+    literal, and parens in prose do not nest. Thus the walk skips both.
     """
     if mask is None:
         mask = code_mask(s)
@@ -171,8 +170,8 @@ def statement_start(s, pos, mask=None):
                 break  # a complete block precedes us: it ended the previous statement
             depth += 1
         elif c == "{":
-            # `(T[]){ ... }` is a compound literal, not a block: stopping at its brace put the
-            # staging inside the initialiser. `if (x) {` looks the same until you read past the '('.
+            # `(T[]){ ... }` is a compound literal, and not a block. A stop at its brace puts the staging inside the
+            # initializer. `if (x) {` looks the same until you read past the '('.
             if depth:
                 depth -= 1
             elif _brace_is_compound_literal(s, i - 1, mask):
@@ -183,9 +182,9 @@ def statement_start(s, pos, mask=None):
         elif depth == 0 and c in ";:":
             break
         i -= 1
-    # Forward to the statement's own first character. A comment between the separator and the
-    # statement is text, so it is stepped over: stopping on it puts the statement start on the
-    # PREVIOUS line, and the staging hoisted there lands above the statement before this one.
+    # Forward to the own first character of the statement. A comment between the separator and the statement is text.
+    # Thus the walk steps over it. A stop on it puts the statement start on the PREVIOUS line. The staging then goes
+    # above the statement before this one.
     while i < len(s):
         if s[i] in " \t\r\n":
             i += 1
@@ -207,15 +206,13 @@ LOOP = re.compile(r"\b(while|for)\s*\($")
 def after_short_circuit(s, pos, mask=None):
     """True when the call at pos sits to the right of an `&&`, `||`, `?` or `:` in the same statement.
 
-    Hoisting it above the statement runs it before the operand that gates it, and unconditionally.
-    `if (!r8(REG, &irq) || !data_ready(irq))` is the shape: r8 fills irq and the right operand reads
-    it, so a hoisted data_ready sees the value from before the read - and runs even when r8 already
-    decided the answer.
+    A move of the call above the statement runs it before the operand that gates it, and always. `if (!r8(REG, &irq) ||
+    !data_ready(irq))` is the shape: r8 fills irq, and the right operand reads it. Thus a moved data_ready sees the
+    value from before the read. It also runs when r8 already decided the answer.
 
-    A conditional operator gates its branches the same way, and it is worse when it is missed: the
-    staging for the second branch was hoisted INTO the middle of the expression rather than above
-    it. smb_client's `return algo == CMAC ? verify_cmac(...) : verify(...)` came out as a syntax
-    error, and the half of it that did parse ran verify_cmac unconditionally.
+    A conditional operator gates its branches in the same way, and a miss is worse. The staging for the second branch
+    moves INTO the middle of the expression, and not above it. Then `return algo == CMAC ? verify_cmac(...) :
+    verify(...)` is a syntax error. The half of it that parses runs verify_cmac always.
     """
     if mask is None:
         mask = code_mask(s)
@@ -236,8 +233,8 @@ def after_short_circuit(s, pos, mask=None):
             return True
         elif depth == 0 and c == "?":
             return True
-        # `:` also ends a label, a bitfield width and a `case`; only the one belonging to a `?`
-        # already scanned past on this statement gates a branch.
+        # `:` also ends a label, a bitfield width and a `case`. Only the one of a `?` that the scan already passed on
+        # this statement gates a branch.
         elif depth == 0 and c == ":" and s[i - 1 : i] != ":" and s[i + 1 : i + 2] != ":":
             return "?" in _statement_before(s, i, mask)
         elif depth == 0 and c == ";":
@@ -255,11 +252,10 @@ def _statement_before(s, pos, mask):
     return "".join(reversed(out))
 
 
-# Macros that evaluate an argument more than once. Hoisting a call out of one of these is the
-# loop-condition mistake wearing a macro: DBENCH_OP(label, n, expr) runs expr n times to time it,
-# so a call lifted above it is measured once and the benchmark then times an addition. DBENCH_BULK
-# hands its expr to the same DBENCH_CYCLES loop and was missed, which is how one bench came out
-# timing `sink += Ns.n`.
+# Macros that evaluate an argument more than one time. A move of a call out of one of these is the loop-condition error
+# inside a macro. DBENCH_OP(label, n, expr) runs expr n times, to time it. Thus a call moved above it runs one time, and
+# the benchmark then times an addition. DBENCH_BULK gives its expr to the same DBENCH_CYCLES loop. Thus a miss of
+# DBENCH_BULK gives a bench that times `sink += Ns.n`.
 REPEATING = ("DBENCH_OP", "DBENCH_BULK", "DBENCH_CYCLES")
 
 
@@ -289,7 +285,7 @@ def in_repeating_macro(s, pos, mask=None):
 
 
 def in_loop_condition(s, pos, mask=None):
-    """True when the call at pos sits inside a while/for controlling expression."""
+    """True when the call at pos is inside the control expression of a while/for."""
     st = statement_start(s, pos, mask)
     head = s[st:pos]
     if re.match(r"\s*(while|for)\s*\(", head):
@@ -301,13 +297,12 @@ def in_loop_condition(s, pos, mask=None):
 def unbraced_body_head(s, st, mask=None):
     """True when the statement at `st` is the whole unbraced body of a control head.
 
-    `if (x) f(a);`, an `else` with no brace, a one-line `for` or `while`: the body is one statement.
-    A rewrite turns that statement into several, and only the first stays in the body while the rest
-    run unconditionally. dtls_conn's `else` around the X.509 Certificate was this - it compiled, and
-    the RawPublicKey branch's result was overwritten by the arm that was supposed to be skipped.
+    `if (x) f(a);`, an `else` with no brace, a one-line `for` or `while`: the body is one statement. A rewrite turns
+    that statement into several. Only the first stays in the body, and the rest run always. That code compiles, and the
+    arm that must not run overwrites the result of the other branch.
 
-    Reads backwards from `st` over space, comments and directive lines: a `)` that closes an
-    `if` / `for` / `while` head, or the keyword `else` or `do`, is a head with no brace after it.
+    Reads backwards from `st` over space, comments and directive lines. A head with no brace after
+    it is a `)` that closes an `if` / `for` / `while` head, or the keyword `else` or `do`.
     """
     if mask is None:
         mask = code_mask(s)
@@ -358,10 +353,10 @@ def _skip_fluff(s, i):
 def body_after_head(s, st, call_start):
     """When the statement at `st` is a control head, where its unbraced body starts.
 
-    `if (x) n = f(a);` is ONE statement to statement_start, so hoisting the staging above it runs
-    the call whatever the condition said - the same defect `after_short_circuit` refuses for
-    `&&`. Returns None when `st` is not a head, when the call sits in the head's own condition, or
-    when the body already has a brace.
+    `if (x) n = f(a);` is ONE statement to statement_start. Thus a move of the staging above it runs the call for each
+    value of the condition. That is the same defect that `after_short_circuit` refuses for `&&`. Returns None when `st`
+    is not a head, or the call is in the own condition of the head. It also returns None when the body already has a
+    brace.
     """
     m = _HEAD.match(s, st)
     if m:
@@ -389,7 +384,7 @@ def body_after_head(s, st, call_start):
 
 
 def statement_end(s, pos, mask=None):
-    """Index just past the `;` that ends the statement containing pos."""
+    """Index just after the `;` that ends the statement that contains pos."""
     if mask is None:
         mask = code_mask(s)
     depth, i = 0, pos
@@ -430,7 +425,7 @@ def indent_of(s, pos):
 
 
 def calls_in_statement(s, pos, pattern, mask=None):
-    """How many calls matching `pattern` share the statement containing pos."""
+    """The count of calls that match `pattern` in the statement that contains pos."""
     if mask is None:
         mask = code_mask(s)
     st = statement_start(s, pos, mask)
@@ -450,13 +445,13 @@ def calls_in_statement(s, pos, pattern, mask=None):
         elif c == ";" and depth == 0:
             break
         end += 1
-    # count only matches that are code: a bench label like "protocore_config_get_str (trunc)"
-    # names the entry inside a string literal, and that is text, not a second call.
+    # Count only matches that are code. A bench label such as "protocore_config_get_str (trunc)" names the entry inside
+    # a string literal. That is text, and not a second call.
     return sum(1 for m in pattern.finditer(s, st, end + 1) if mask[m.start()])
 
 
 def rewrite(s, call_start, call_end, staging, value, pattern=None, mask=None):
-    """Replace s[call_start:call_end] with `value`, hoisting `staging` above the statement.
+    """Replace s[call_start:call_end] with `value`, and move `staging` above the statement.
 
     When the call was the whole statement (its value unused) the statement and its ';' go away and
     only the staging remains. Raises when the call is a loop condition: see the module docstring.
@@ -472,17 +467,17 @@ def rewrite(s, call_start, call_end, staging, value, pattern=None, mask=None):
             "call is the right operand of && or ||; hoisting runs it before the operand "
             "that gates it, and unconditionally. Rewrite it by hand"
         )
-    # Two calls to the same namespace in one statement cannot both be hoisted: the namespace has one
-    # result member, so the first value is overwritten by the second and both reads see the last.
-    # memcmp(f(0)->h, f(1)->h, n) would silently compare a value with itself.
+    # The code cannot move two calls to the same namespace in one statement, because the namespace has one result
+    # member. The second value then overwrites the first, and both reads see the last. The call memcmp(f(0)->h, f(1)->h,
+    # n) then compares a value with itself, with no error.
     if pattern is not None and calls_in_statement(s, call_start, pattern, mask) > 1:
         raise ValueError(
             "two calls to this namespace share one statement; capture the first result "
             "into a local and rewrite by hand"
         )
     st = statement_start(s, call_start, mask)
-    # One statement becomes several, so a control head with no brace has to gain one: without it the
-    # call runs whatever the condition said, and only the first staging line stays in the body.
+    # One statement becomes several. Thus a control head with no brace must get one. Without it, the call runs for each
+    # value of the condition, and only the first staging line stays in the body.
     brace = unbraced_body_head(s, st, mask)
     if not brace:
         inner = body_after_head(s, st, call_start)
@@ -503,6 +498,6 @@ def rewrite(s, call_start, call_end, staging, value, pattern=None, mask=None):
             return s[:ls] + open_b + body + close_b + s[j + 1 :]
     if not brace:
         return s[:ls] + body + "\n" + lead + value + s[call_end:]
-    # The `;` still sits past the call, so the closing brace goes after the whole statement.
+    # The `;` still sits past the call. Thus the closing brace goes after the whole statement.
     end = statement_end(s, call_end, mask)
     return s[:ls] + open_b + body + "\n" + lead + value + s[call_end:end] + close_b + s[end:]

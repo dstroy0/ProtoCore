@@ -14,19 +14,18 @@ EMBED_BEGIN_DECLS
  * @brief The route table: where a request goes.
  *
  * A row names a path pattern, a method, a handler, and the ws / sse / mount / credential id the
- * request needs. Every one of those is HTTP, so the table sits under the HTTP root rather than at
+ * request needs. Every one of those is HTTP. Thus the table sits under the HTTP root and not at
  * the network layer, which routes datagrams.
  *
  * The module exports one symbol, @ref HttpRoutes. Everything in route.c has internal linkage.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
 // PROTOCORE_HTTP_ROUTES_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Discriminates between HTTP, WebSocket, and SSE route entries. */
 typedef enum
@@ -74,7 +73,7 @@ typedef struct HttpRoute
 
 #if PROTOCORE_ENABLE_FILE_SERVING
     /// The mount point this route serves, or PROTOCORE_MNT_NONE. The backend and subtree belong to mnt:
-    /// two registrars describe a mount the same way, so the description lives with mounting.
+    /// two registrars describe a mount the same way. Thus the description lives with mounting.
     uint8_t mnt_id;
 #endif
 
@@ -95,7 +94,7 @@ typedef struct HttpRoute
 /** @brief The table's storage. Declared, never defined here: the layout stays in route.c. */
 typedef struct HttpRouteCtx HttpRouteCtx;
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     HttpRoute *(*add)(uint8_t *);
@@ -107,36 +106,36 @@ PROTOCORE_NS_LAYOUT(HttpRouteNs, add, count, at, reset);
 
 /**
  * @brief Take the next free entry, zeroed and ready to fill, or NULL when .
- * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return The HttpRoute *.
  */
 HttpRoute *protocore_http_routes_add(uint8_t *work);
 /**
  * @brief Entries currently registered.
- * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return The uint8_t.
  */
 uint8_t protocore_http_routes_count(uint8_t *work);
 /**
  * @brief Entry i, or NULL if i is past the end.
- * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @return The HttpRoute *.
  */
 HttpRoute *protocore_http_routes_at(uint8_t *work, uint8_t i);
 /**
  * @brief Empty the table. For tests: a case that does not reset matches .
- * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. The call does not keep it after it returns.
  */
 void protocore_http_routes_reset(uint8_t *work);
 
 /**
  * @brief The bytes every entry here runs out of: the one route table.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where that
- * borrow comes from. Every registrar and every reader drives the same table, so the bytes belong to
- * this module rather than to any one caller. Taken once from the end of the secure pool, which no
- * mark and no release walks, so the table lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Every registrar and every reader drives the same table. Thus the bytes belong to this module and not to any one
+ * caller. Taken once from the end of the secure pool, which no mark and no release walks. Thus the table lasts the life
+ * of the program.
  *
  * @return the span.
  */

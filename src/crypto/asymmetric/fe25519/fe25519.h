@@ -13,7 +13,7 @@
  * every die with a single-shot hardware MODMULT (S3 hw_ver1, P4 and newer hw_ver3 - see the gate below);
  * the radix-2^16 `protocore_gf` path is the native / classic-ESP32 fallback in both.
  *
- * The accelerator (and its lock) are shared with mbedTLS RSA/DH, so a scalar-mult brackets itself with
+ * The accelerator (and its lock) are shared with mbedTLS RSA/DH. Thus a scalar-mult brackets itself with
  * `protocore_fe_hw_enable()` / `protocore_fe_hw_disable()` (mbedTLS's own `esp_mpi_{enable,disable}_hardware_hw_op`,
  * i.e. acquire the MPI lock + clock/power the peripheral) and holds the lock for its whole run.
  *
@@ -39,7 +39,7 @@
 
 EMBED_BEGIN_DECLS
 
-// 25519 has no dedicated ECC accelerator on any ESP32 die, so the RSA MODMULT is the field-layer win wherever
+// 25519 has no dedicated ECC accelerator on any ESP32 die. Thus the RSA MODMULT is the field-layer win wherever
 // it exists - track the HAL's PROTOCORE_RSA_MODMUL_HW (S3, P4, ...). Classic ESP32 / native keep the software ladder.
 #if PROTOCORE_RSA_MODMUL_HW
 #define PROTOCORE_FE25519_MPI_HW 1
@@ -52,7 +52,7 @@ typedef uint32_t fe[8];
 
 // Constants for the 256-bit modular multiply mod p = 2^255-19 (scratchpad/montconst.py): Montgomery m'
 // and R^2 mod p (= 38^2 = 1444 = 0x5a4). Preloading R^2 into the result block makes the accelerator
-// return a plain residue X*Y mod p rather than a Montgomery form (the esp_mpi_mul_mpi_mod convention).
+// return a plain residue X*Y mod p and not a Montgomery form (the esp_mpi_mul_mpi_mod convention).
 static const uint32_t FE_MOD_MPRIME = 0x286bca1bu;
 static const uint32_t FE_MOD_P[8] = {0xffffffedu, 0xffffffffu, 0xffffffffu, 0xffffffffu,
                                      0xffffffffu, 0xffffffffu, 0xffffffffu, 0x7fffffffu};
@@ -234,7 +234,7 @@ static inline int fe_neq(const fe a, const fe b)
 // --- the namespace over the field layer ------------------------------------
 //
 // Every field element an entry reads or writes is the caller's own, and no entry carries anything to
-// the next one, so none of them needs a borrow and this module states no BORROW constant.
+// the next one. Thus none of them needs a borrow and this module states no BORROW constant.
 
 /** @brief The product a multiply writes and the two factors it reads. */
 typedef struct
@@ -428,10 +428,10 @@ typedef struct
  *                                 compare a and b in constant time into @ref Fe25519Ns::neq
  *
  * @ref Fe25519Ns::mul, @ref Fe25519Ns::sq, @ref Fe25519Ns::invert and @ref Fe25519Ns::pow2523 run on the
- * accelerator, so @ref Fe25519Ns::hw_enable brackets them and @ref Fe25519Ns::hw_disable closes the run.
+ * accelerator. Thus @ref Fe25519Ns::hw_enable brackets them and @ref Fe25519Ns::hw_disable closes the run.
  *
  * @c work goes unread by every entry: each one works on the caller's own field elements and carries
- * nothing to the next call, so this module needs no borrow, holds no context, and names no BORROW
+ * nothing to the next call. Thus this module needs no borrow, holds no context, and names no BORROW
  * constant. The ops themselves stay @c static @c inline above, where the X25519 ladder and the Ed25519
  * point arithmetic call them directly with no cross-TU call in the loop.
  *
@@ -485,8 +485,8 @@ typedef struct
     void (*const get_neq)(const uint8_t *work);
 } Fe25519Ns;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Fe25519V or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Fe25519V, or a region of the borrow at a fixed offset.
 void protocore_fe25519_hw_enable(const uint8_t *work);
 void protocore_fe25519_hw_disable(const uint8_t *work);
 void protocore_fe25519_mul(const uint8_t *work);
@@ -505,10 +505,10 @@ void protocore_fe25519_pow2523(const uint8_t *work);
 void protocore_fe25519_get_parity(const uint8_t *work);
 void protocore_fe25519_get_neq(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Fe25519.hw_enable(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Fe25519.hw_enable(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const Fe25519Ns Fe25519 __attribute__((unused)) = {
     .hw_enable = protocore_fe25519_hw_enable,
     .hw_disable = protocore_fe25519_hw_disable,

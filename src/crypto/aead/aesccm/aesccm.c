@@ -10,7 +10,7 @@
  * the AES block under it follows the part - the accelerator's single-block encrypt where the part carries
  * one, the shared software AES block where it does not.
  *
- * The context is this file's. The module's own borrow carries it at the base, so the key material, the
+ * The context is this file's. The module's own borrow carries it at the base. Thus the key material, the
  * CBC-MAC accumulator, the keystream and the counter/format blocks all live in the caller's secure bytes
  * and none of them touches the stack or BSS.
  */
@@ -81,12 +81,12 @@ static inline void blk_enc(const AesBlk *b, const uint8_t in[16], uint8_t out[16
 
 #endif // !PROTOCORE_HAS_HW_AES (SW block)
 
-// The one definition of CcmWork - private to this TU. It sits at AESCCM_OFF_CTX in the caller's borrow, so
-// its size never leaves this file and no consumer can name it. AesBlk is the arm's own block context, so
+// The one definition of CcmWork - private to this TU. It sits at AESCCM_OFF_CTX in the caller's borrow. Thus
+// its size never leaves this file and no consumer can name it. AesBlk is the arm's own block context. Thus
 // the context's size follows the arm.
 //
-// Only what is not derivable: the region lives at a fixed offset in the borrow, so a macro computes it from
-// the pointer rather than anything storing it.
+// Only what is not derivable: the region lives at a fixed offset in the borrow. Thus a macro computes it from
+// the pointer and not anything storing it.
 typedef struct
 {
     AesBlk aes;      ///< the arm's AES block context
@@ -103,10 +103,10 @@ static_assert(AESCCM_OFF_END <= PROTOCORE_AESCCM_BORROW,
               "PROTOCORE_AESCCM_BORROW is short of the record context - raise it in protocore_config.h, "
               "which sums it into the secure arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(AESCCM_OFF_CTX % _Alignof(CcmWork) == 0,
               "AESCCM_OFF_CTX is not a multiple of alignof(CcmWork) - AESCCM_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");

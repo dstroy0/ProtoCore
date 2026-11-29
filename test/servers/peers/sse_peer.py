@@ -3,15 +3,13 @@
 """Server-Sent Events interop: drive the device's SSE endpoint with a spec-faithful
 EventSource client (stdlib only).
 
-Role: the *device is the server*; this peer is the EventSource client. There is no
-EventSource in the Python standard library, so the peer implements the WHATWG HTML
-"interpret an event stream" parsing algorithm itself - that algorithm IS the
-authoritative reference (https://html.spec.whatwg.org/multipage/server-sent-events.html),
-so parsing the device's stream with it validates the wire format against the standard.
+Role: the *device is the server*, and this peer is the EventSource client. The Python standard library has no
+EventSource. Thus the peer does the WHATWG HTML "interpret an event stream" algorithm itself. That algorithm IS the
+reference (https://html.spec.whatwg.org/multipage/server-sent-events.html). Thus, when the peer parses the stream of the
+device with it, it validates the wire format against the standard.
 
-The device's rig firmware pushes an initial burst on connect (welcome/hello/tick
-records), so the peer can assert the handshake headers AND that real event records
-decode field-by-field. Checks:
+On connect, the rig firmware of the device pushes a first burst (welcome/hello/tick records). Thus the peer can assert
+the handshake headers AND that real event records decode field by field. Checks:
   * 200 + Content-Type: text/event-stream (the SSE contract)
   * Cache-Control: no-cache and a long-lived (not close-delimited length) response
   * at least one well-formed event record parses out of the stream
@@ -59,9 +57,9 @@ def _read_headers(sock, deadline_buf: bytearray) -> tuple[bytes, dict, bytes]:
 def _parse_event_stream(data: bytes):
     """WHATWG "interpret an event stream": yield dicts {event,id,data} per dispatched event.
 
-    Faithful to the algorithm: lines split on \\n / \\r / \\r\\n; a blank line dispatches;
-    ':'-prefixed lines are comments; 'data' accumulates with trailing-newline joins. An
-    event with an empty data buffer is not dispatched; default event type is 'message'.
+    This follows the algorithm. Lines split on \\n / \\r / \\r\\n, and a blank line dispatches. A line that starts with
+    ':' is a comment, and 'data' accumulates with a newline between the parts. The parser does not dispatch an event
+    with an empty data buffer, and the default event type is 'message'.
     """
     text = data.decode("utf-8", errors="replace")
     # Normalize the three legal line terminators to \n for a single split.
@@ -136,7 +134,7 @@ def run(args) -> bool:
             "no-cache" in headers.get("cache-control", ""),
             headers.get("cache-control", "(none)"),
         )
-        # A long-lived stream must NOT advertise a body length; it is close-delimited.
+        # A long-lived stream must NOT advertise a body length, because the close of the connection ends it.
         pr.check(
             "no Content-Length (long-lived stream)",
             "content-length" not in headers,

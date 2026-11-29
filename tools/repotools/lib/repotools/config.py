@@ -17,7 +17,7 @@ called, what license line its files carry, where its source lives, and which fil
     cfg.code_extensions()                 # (".c", ".h")
     cfg.is_excluded(path)                 # build, site, vendor and whatever else the repo lists
 
-Every setting has a default here, so a repository states what differs from the defaults and stays
+Every setting has a default here. Thus a repository states what differs from the defaults and stays
 short. `defaults.toml` beside this file holds them, and a reader comparing a repository's file
 against it sees the repository's decisions on one screen.
 
@@ -37,7 +37,7 @@ from repotools import root
 CONFIG_NAME = "repotools.toml"
 
 
-# Lists a repository is EXTENDING rather than replacing. Naming them, instead of appending every
+# Lists a repository is EXTENDING and not replacing. Naming them, instead of appending every
 # list, because the two intents are genuinely different: a repository adding one directory to the
 # exclusions means "as well as the defaults", and a repository stating [layout] source means
 # "these, not the defaults". Guessing either way is wrong half the time.
@@ -77,7 +77,7 @@ def _read(path):
 class Config:
     """One repository's settings, already merged over the toolkit defaults.
 
-    `where` is the repository root, so a tool holding a Config needs no second path to work from.
+    `where` is the repository root. Thus a tool holding a Config needs no second path to work from.
     """
 
     def __init__(self, where, data):
@@ -111,7 +111,7 @@ class Config:
     def header(self):
         """The comment lines a file generated into this repository opens with.
 
-        Returns a list of lines without their comment marker, so a caller writing Python prefixes
+        Returns a list of lines without their comment marker. Thus a caller writing Python prefixes
         each with `# ` and a caller writing C wraps them in the block form. The name and version
         travel together because a stamped file with no version reads as current forever.
         """
@@ -161,7 +161,7 @@ class Config:
     def existing(self, roots):
         """The subset of `roots` present on disk, and a refusal when every one of them is absent.
 
-        A root that does not exist gives zero files and lets a run exit 0, so a check reads fewer files
+        A root that does not exist gives zero files and lets a run exit 0. Thus a check reads fewer files
         than it must and still reports success.
         """
         found = [one for one in roots if os.path.exists(one)]
@@ -195,7 +195,7 @@ class Config:
     def walk(self, roots, extensions):
         """Every file under `roots` carrying one of `extensions`, sorted, exclusions applied.
 
-        Sorted, so two runs over an unchanged tree print their findings in the same order and a
+        Sorted. Thus two runs over an unchanged tree print their findings in the same order and a
         difference between two reports is a difference in the tree.
         """
         out = []
@@ -270,7 +270,7 @@ def defaults():
 def load(start=None, required=True):
     """The Config for the repository above `start`, defaults merged under it.
 
-    Returns None where no repository root is above `start` and `required` is false, so a tool can
+    Returns None where no repository root is above `start` and `required` is false. Thus a tool can
     offer a plain message instead of a traceback.
     """
     where = root.find(start, required=required)

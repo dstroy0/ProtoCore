@@ -3,17 +3,17 @@
 //
 // Host tests for the libpcap savefile headers (shared/pcap/pcap.h).
 //
-// The file this writes is read by Wireshark and tcpdump, so the octets are the contract. The
+// The file this writes is read by Wireshark and tcpdump. Thus the octets are the contract. The
 // savefile format fixes them: a 24-octet global header opening with magic 0xa1b2c3d4 (that spelling
 // is what declares microsecond timestamps AND little-endian field order - the byte-swapped
 // 0xd4c3b2a1 is how a reader detects the other endianness), version major 2 minor 4, then a
 // 16-octet per-record header of ts_sec / ts_usec / caplen / origlen.
 //
-// Each field is asserted octet by octet at its own offset rather than by memcmp against a blob, so
+// Each field is asserted octet by octet at its own offset and not by memcmp against a blob. Thus
 // a failure names the field that moved.
 
 #include "shared/pcap/pcap.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -80,7 +80,7 @@ void test_magic_octet_order_declares_little_endian(void)
     TEST_ASSERT_EQUAL_HEX8(0xA1u, out[3]);
 }
 
-// The link type is what tells the reader how to dissect every frame that follows, so each DLT the
+// The link type is what tells the reader how to dissect every frame that follows. Thus each DLT the
 // module names has to reach the file unchanged.
 void test_linktype_reaches_the_file(void)
 {
@@ -132,12 +132,12 @@ void test_record_header_fields(void)
     TEST_ASSERT_EQUAL_UINT32(1514u, le32(out + 12));
 }
 
-// A buffer one octet short of either header writes nothing and reports 0, so a partial header
+// A buffer one octet short of either header writes nothing and reports 0. Thus a partial header
 // never reaches a file a reader would then reject wholesale.
 void test_short_buffers_write_nothing(void)
 {
     uint8_t small[PROTOCORE_PCAP_GLOBAL_HDR_LEN - 1];
-    memset(small, 0xEE, sizeof(small));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)(0xEE), .bytes = (sizeof(small)));
     PcapV.args.out = small;
     PcapV.args.cap = sizeof(small);
     PcapV.args.linktype = PROTOCORE_DLT_ETHERNET;
@@ -146,7 +146,7 @@ void test_short_buffers_write_nothing(void)
     TEST_ASSERT_EQUAL_HEX8(0xEEu, small[0]);
 
     uint8_t rsmall[PROTOCORE_PCAP_REC_HDR_LEN - 1];
-    memset(rsmall, 0xEE, sizeof(rsmall));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rsmall), .val = (uint8_t)(0xEE), .bytes = (sizeof(rsmall)));
     PcapV.args.out = rsmall;
     PcapV.args.cap = sizeof(rsmall);
     PcapV.rec.ts_sec = 1u;

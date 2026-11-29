@@ -38,11 +38,11 @@
 #endif
 
 // The one definition, both arms, private to this TU. It sits at ED25519_OFF_CTX in the caller's
-// borrow, so its size never leaves this file and no consumer can name it.
+// borrow. Thus its size never leaves this file and no consumer can name it.
 //
 // Only what is not derivable: the expanded seed, the public key, the two reduced hashes, the S
 // accumulator, and the point a verification recomputes. The SHA-512 region is a fixed offset from the
-// base, so a macro computes it rather than the context storing it.
+// base. Thus a macro computes it and not the context storing it.
 typedef struct
 {
     int64_t x[64];   ///< S accumulator, r + h*a before the reduction mod L
@@ -54,7 +54,7 @@ typedef struct
 } Ed25519Ctx;
 
 // The caller's borrow, split: the working set, then the region the nested SHA-512 runs out of. That
-// hash is driven through its own namespace, so this borrow carries a region for it rather than naming
+// hash is driven through its own namespace. Thus this borrow carries a region for it and not naming
 // any term of its split.
 #define ED25519_OFF_CTX 0u
 #define ED25519_OFF_SHA (ED25519_OFF_CTX + sizeof(Ed25519Ctx))
@@ -62,10 +62,10 @@ static_assert(ED25519_OFF_SHA + PROTOCORE_SHA512_BORROW <= PROTOCORE_ED25519_BOR
               "PROTOCORE_ED25519_BORROW is short of the working set and the nested SHA-512 borrow - "
               "raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(ED25519_OFF_CTX % _Alignof(Ed25519Ctx) == 0,
               "ED25519_OFF_CTX is not a multiple of alignof(Ed25519Ctx) - ED25519_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -146,8 +146,8 @@ static void ed_reduce(uint8_t r[64])
 }
 
 // True iff the little-endian 32-byte scalar S is canonical (0 <= S < L). RFC 8032 §5.1.7 requires this:
-// S and S+L both satisfy the group equation (L*B is the identity), so without the range check the signature
-// is malleable. Verification operates only on public data, so a plain compare from the top byte down is fine.
+// S and S+L both satisfy the group equation (L*B is the identity). Thus without the range check the signature
+// is malleable. Verification operates only on public data. Thus a plain compare from the top byte down is fine.
 static embed_bool ed_scalar_canonical(const uint8_t s[32])
 {
     for (int i = 31; i >= 0; i--)
@@ -293,7 +293,7 @@ static void edf_comb_select(fe t[4], int idx, int digit)
 }
 
 // p = s * B via a constant-time signed 4-bit fixed-base comb (ref10 layout), s is 32 bytes LE.
-// The doublings are baked into ED_COMB (each group i holds 256^i * B multiples), so this is ~64
+// The doublings are baked into ED_COMB (each group i holds 256^i * B multiples). Thus this is ~64
 // additions + 4 doublings instead of the 255-add / 255-double variable-base ladder - several times
 // cheaper. Both the Ed25519 sign scalar-mults (A = a*B, R = r*B) go through here.
 static void edf_scalarbase(fe p[4], const uint8_t *s)

@@ -15,7 +15,7 @@
  * embedded-v4 `::ffff:a.b.c.d` tail); the formatter emits the RFC 5952 canonical form
  * (lower-case, no leading zeros, the longest zero run compressed to `::`, v4-mapped shown as
  * dotted). ESP32 dual-stack bring-up (enabling IPv6 on the netif) lives in the physical layer
- * behind PROTOCORE_ENABLE_IPV6. The TCP/UDP listeners already bind IPADDR_TYPE_ANY, so the server
+ * behind PROTOCORE_ENABLE_IPV6. The TCP/UDP listeners already bind IPADDR_TYPE_ANY. Thus the server
  * accepts v6 connections the moment the interface has a v6 address.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -26,15 +26,10 @@
 #define PROTOCORE_IP_H
 
 #include "protocore_config.h" // the entry point; it sets the widths and reaches protocore_types.h for embed_bool
+#include "shared/ip/ip_form.h" // protocore_ip and its family: the form of idemIP
 
 EMBED_BEGIN_DECLS
 
-/** @brief Address family tag. */
-EMBED_ENUM_BYTE(protocore_ip_family,
-                PROTOCORE_IP_NONE = 0, ///< empty / unparsed
-                PROTOCORE_IP_V4 = 4,   ///< IPv4 (bytes[0..3])
-                PROTOCORE_IP_V6 = 6,   ///< IPv6 (bytes[0..15])
-);
 static_assert(sizeof(protocore_ip_family) == 1, "protocore_ip_family must stay one byte (EMBED_ENUM_BYTE); "
                                                 "protocore_ip is embedded wherever an address is stored");
 
@@ -48,13 +43,6 @@ EMBED_ENUM_BYTE(protocore_ip_scope,
                 PROTOCORE_IP_SCOPE_GLOBAL,          ///< globally routable unicast
 );
 static_assert(sizeof(protocore_ip_scope) == 1, "protocore_ip_scope must stay one byte (EMBED_ENUM_BYTE)");
-
-/** @brief A v4 or v6 address in network (big-endian) byte order. */
-typedef struct protocore_ip
-{
-    protocore_ip_family family; ///< address family tag
-    uint8_t bytes[16];          ///< network order; v4 uses the first 4
-} protocore_ip;
 
 /** @brief Longest text an ::IpNs::format can produce, including the NUL (RFC 5952 v4-mapped). */
 #define PROTOCORE_IP_STR_MAX 46
@@ -73,6 +61,7 @@ typedef struct protocore_ip
 /** @brief Classify @p ip into a ::protocore_ip_scope. */
 
 /** @brief True if @p a and @p b are the same family and address. */
+embed_bool protocore_ip_equal_at(const protocore_ip *a, const protocore_ip *b);
 
 /** @brief True if @p ip is an IPv4-mapped IPv6 address (::ffff:a.b.c.d, RFC 4291 §2.5.5.2). */
 embed_bool protocore_ip_is_v4_mapped(const protocore_ip *ip);
@@ -94,6 +83,7 @@ protocore_ip protocore_ip_from_v6_bytes(const uint8_t bytes[16]);
 uint32_t protocore_ip_to_v4_be(const protocore_ip *ip);
 
 /** @brief True if @p ip is empty (PROTOCORE_IP_NONE) or the all-zero unspecified address (0.0.0.0 / ::). */
+embed_bool protocore_ip_unspecified_at(const protocore_ip *ip);
 
 /**
  * @brief CIDR containment: is @p addr inside the @p net / @p prefix_len block?
@@ -103,6 +93,7 @@ uint32_t protocore_ip_to_v4_be(const protocore_ip *ip);
  * This is the standard v4/v6 allowlist match.
  * @return true if @p addr is covered; false on a family mismatch or an out-of-range prefix.
  */
+embed_bool protocore_ip_prefix_match_at(const protocore_ip *addr, const protocore_ip *net, uint8_t prefix_len);
 
 /** @brief The address, or pair of addresses, one call acts on. */
 typedef struct
@@ -158,8 +149,8 @@ typedef struct
     void (*const prefix_match)(const uint8_t *work);
 } IpNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in IpV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in IpV, or a region of the borrow at a fixed offset.
 void protocore_ip_parse(const uint8_t *work);
 void protocore_ip_format(const uint8_t *work);
 void protocore_ip_classify(const uint8_t *work);
@@ -167,10 +158,10 @@ void protocore_ip_equal(const uint8_t *work);
 void protocore_ip_is_unspecified(const uint8_t *work);
 void protocore_ip_prefix_match(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Ip.parse(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Ip.parse(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const IpNs Ip __attribute__((unused)) = {
     .parse = protocore_ip_parse,
     .format = protocore_ip_format,

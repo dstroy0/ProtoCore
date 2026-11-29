@@ -38,10 +38,9 @@
 #define PROTOCORE_HW_DS 1
 #endif
 
-// --- SHA accelerator register map ---
-// The die is identified here, so the values are stated here and crypto/ reads only these names. Clock
-// and reset sit in separate HP_SYS_CLKRST registers and nothing else holds SHA, so the hold-clear mask
-// is empty.
+// --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and crypto/ reads only
+// these names. Clock and reset sit in separate HP_SYS_CLKRST registers and nothing else holds SHA. Thus the hold-clear
+// mask is empty.
 #ifndef PROTOCORE_SHA_BASE
 #define PROTOCORE_SHA_BASE 0x50091000u
 #endif

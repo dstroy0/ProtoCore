@@ -1,34 +1,46 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Generate the build-flag dependency flowchart from the config header's own guards.
+"""Generate the build-flag dependency flowchart from the own guards of the config header.
 
-The single source of truth is src/protocore_config.h. A child feature that cannot compile
-without a parent is enforced there by a preprocessor guard whose #error says "... requires ...":
+The single source of truth is src/protocore_config.h, with the config headers that it includes.
+The script reads them in the order of the preprocessor. A declared dependency names both ends in
+one symbol, and a guard stops the build when the parent is off:
 
-    #if PROTOCORE_ENABLE_CHILD && !PROTOCORE_ENABLE_PARENT
-    #error "... PROTOCORE_ENABLE_CHILD requires PROTOCORE_ENABLE_PARENT"
+```
+    #define PROTOCORE_ENABLE_MQTT_NEEDS_TCP_CLIENT PROTOCORE_ENABLE_TCP_CLIENT
+    #if PROTOCORE_ENABLE_MQTT && !PROTOCORE_ENABLE_MQTT_NEEDS_TCP_CLIENT
+    #error "ProtoCore: PROTOCORE_ENABLE_MQTT needs PROTOCORE_ENABLE_TCP_CLIENT"
     #endif
+```
 
-and a PSRAM-class feature by a guard whose #error mentions PSRAM:
+A guard whose #error names PSRAM marks a PSRAM-class feature:
 
+```
     #if PROTOCORE_ENABLE_HTTP2 && defined(ARDUINO) && !PROTOCORE_H2_POOL_IN_PSRAM
     #error "... PROTOCORE_ENABLE_HTTP2 needs PSRAM ..."
     #endif
+```
 
-This script walks the header with a preprocessor-condition stack. For each #error it reads the
-active conditions - the positive PROTOCORE_ENABLE_* term is the feature being built (the child), each
-negated PROTOCORE_* term a prerequisite - AND the error message: a "requires" message yields a hard
-feature edge, a "PSRAM" message a resource gate, anything else (a worker-stack floor, a size range)
-is ignored. Gating on the message is what keeps a scoping clause like `!PROTOCORE_ENABLE_SSH` in a
-stack-size guard from being mistaken for "OIDC requires SSH". Auto-derived flags (a `#define
-PROTOCORE_ENABLE_X 1` guarded by an OR of other ENABLE flags) are read too. The graph is injected into
-the "Build-flag dependencies" section of README.md between generated markers. So it can never drift
-from the guards the compiler actually enforces.
+The script reads each _NEEDS_ symbol as a hard feature edge. It then walks the text with a
+preprocessor-condition stack, and reads the active conditions and the message of each #error.
+The positive PROTOCORE_ENABLE_* term is the child, and each negated PROTOCORE_* term is a
+prerequisite. A "requires" or "needs" message gives a hard feature edge. A "PSRAM" message gives
+a resource gate. The script ignores each other message, such as a worker-stack floor or a size
+range.
+
+The message gate keeps a scope clause such as `!PROTOCORE_ENABLE_SSH` in a stack-size guard out
+of the graph. Without it, that clause reads as "OIDC requires SSH". The script also reads derived
+flags: a `#define PROTOCORE_ENABLE_X 1` under an OR of other ENABLE flags. It writes the graph
+into the "Build-flag dependencies" section of README.md, between generated markers. Thus the
+graph always agrees with the guards that the compiler enforces.
 
 Run from the repo root:
+
+```
     python -m tools.ci_tooling.generate.gen_flag_deps            # rewrite the README block
     python -m tools.ci_tooling.generate.gen_flag_deps --check    # CI: exit 1 if stale
+```
 """
 
 import os
@@ -41,15 +53,15 @@ ROOT = dr.repo_root(__file__)
 CONFIG_H = os.path.join(ROOT, "src", "protocore_config.h")
 README = os.path.join(ROOT, "README.md")
 DIAGRAMS = os.path.join(ROOT, "docs", "diagrams")
-# Where a clicked flag lands. FEATURES.md headings are feature names, not flags, so this is a
-# best-effort anchor; the page itself is the useful destination either way.
+# The destination of a click on a flag. The FEATURES.md headings are feature names, and not flags.
+# Thus this anchor is only approximate, and the page itself is the useful destination in each case.
 FEATURES_URL = "https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md"
 
 REGION = dr.Region(README, "FLAG DEPS", dr.tool_id(__file__))
 
 ENABLE = re.compile(r"(!?)\s*PROTOCORE_ENABLE_(\w+)")  # positive (child) / negated (parent) enable flags
 # A declared dependency: `#define PROTOCORE_ENABLE_<CHILD>_NEEDS_<PARENT> PROTOCORE_ENABLE_<PARENT>`. The name
-# carries both ends, so the graph is read from the symbol rather than from an #error's wording.
+# carries both ends. Thus the script reads the graph from the symbol, and not from the words of an #error.
 NEEDS = re.compile(r"^#define\s+PROTOCORE_ENABLE_([A-Z0-9_]+?)_NEEDS_([A-Z0-9_]+)\s", re.M)
 NEG = re.compile(r"!\s*(PROTOCORE_\w+)")  # any negated PROTOCORE_* prerequisite (enable flag or resource knob)
 NUM = re.compile(r"([A-Z_][A-Z0-9_]*\s*[<>]=?\s*\d+)")  # a numeric side-condition, used as an edge label
@@ -68,7 +80,7 @@ def error_message(lines, i):
 def parse_guards(text):
     """Return (hard, resource, derived) edges parsed from the header's guards.
 
-    hard:     (parent_flag, child_flag)     - child requires parent (#error "... requires ...")
+    hard:     (parent_flag, child_flag)     - child needs parent (a _NEEDS_ symbol, or #error "... needs ...")
     resource: (child_flag, label)           - child is PSRAM-class  (#error "... PSRAM ...")
     derived:  (source_flag, derived_flag)   - derived_flag = ... || source_flag || ...
     """
@@ -76,13 +88,11 @@ def parse_guards(text):
 
     # The declared dependencies come first, straight off the symbol names:
     #
-    #     #define PROTOCORE_ENABLE_WS_DEFLATE_NEEDS_WEBSOCKET PROTOCORE_ENABLE_WEBSOCKET
+    #     #define PROTOCORE_ENABLE_MQTT_NEEDS_TCP_CLIENT PROTOCORE_ENABLE_TCP_CLIENT
     #
-    # Both sides are IN the name, so this reads the graph without parsing a sentence. That matters:
-    # this function used to find edges only by grepping the #error text for the word "requires", and
-    # when those messages were reworded to "needs" the graph silently dropped from 38 edges to 6 -
-    # a picture that was still generated, still committed, and simply wrong. A dependency stated in
-    # prose is a dependency a tool can lose.
+    # Both sides are IN the name. Thus this reads the graph, and does not parse a sentence. A tool
+    # can lose a dependency that only prose states. A new word in a message must not remove edges
+    # from the graph with no report.
     for m in NEEDS.finditer(text):
         child, parent = m.group(1), m.group(2)
         if parent != child:
@@ -110,14 +120,13 @@ def parse_guards(text):
                 continue
             msg = error_message(lines, i)
             prereqs = NEG.findall(active)
-            # "needs" as well as "requires": the guards that have been converted to a declared
-            # _NEEDS_ symbol are already covered above, but the handful still written the old way
-            # (the nested `#if A` / `#if !B` form) are only visible here.
+            # "needs" and also "requires". The loop above covers the guards with a declared _NEEDS_
+            # symbol. Only this loop sees a guard in the nested `#if A` / `#if !B` form.
             if "requires" in msg or "needs" in msg:
                 for prereq in prereqs:
-                    # `!PROTOCORE_ENABLE_X_NEEDS_Y` is the declared symbol being tested, not a parent
-                    # feature. Reading it as one invents a node named after the guard itself
-                    # ("CIA402 needs CIA402_NEEDS_CANOPEN"); the real edge came from the #define.
+                    # `!PROTOCORE_ENABLE_X_NEEDS_Y` is the declared symbol under test, and not a parent
+                    # feature. If the loop reads it as one, it makes a node with the name of the guard
+                    # itself ("CIA402 needs CIA402_NEEDS_CANOPEN"). The real edge comes from the #define.
                     if prereq.startswith("PROTOCORE_ENABLE_") and "_NEEDS_" not in prereq:
                         parent = prereq[len("PROTOCORE_ENABLE_") :]
                         for child in children:
@@ -125,7 +134,7 @@ def parse_guards(text):
                                 hard.add((parent, child))
             elif "PSRAM" in msg:
                 m = NUM.search(stack[-1] if stack else "")
-                # A raw < / > breaks a Mermaid edge label, so spell the operator out.
+                # A raw < / > breaks a Mermaid edge label. Thus write the operator as a word.
                 label = m.group(1).replace(" ", "").replace(">", " gt ").replace("<", " lt ") if m else ""
                 for prereq in prereqs:
                     if "PSRAM" in prereq and "ACK" not in prereq:
@@ -144,11 +153,15 @@ def parse_guards(text):
 
 
 def primary_tree(hard):
-    """Reduce the hard-dependency DAG to a TREE (exactly one parent edge per child) so the drawn graph
-    has no crossing lines. A child with several hard parents keeps an edge only to its "primary" parent
-    - the parent with the fewest children, so a hub like TLS does not absorb every variant - and the
-    dropped requirements are returned as {secondary_parent: [children]} for a note beside the graph.
-    Returns (sorted tree edges, extra dict)."""
+    """Reduce the hard-dependency DAG to a TREE, with exactly one parent edge for each child.
+
+    Thus the drawn graph has no lines that cross. A child with several hard parents keeps an edge
+    only to its "primary" parent, the parent with the fewest children. Thus a hub such as TLS does
+    not take every variant. The function returns the dropped requirements as
+    {secondary_parent: [children]}, for a note beside the graph.
+
+    Returns (sorted tree edges, extra dict).
+    """
     from collections import defaultdict
 
     parents_of = defaultdict(list)
@@ -166,7 +179,7 @@ def primary_tree(hard):
     return sorted(tree), {p: sorted(cs) for p, cs in sorted(extra.items())}
 
 
-# Light / dark node + edge palettes. A filled node box covers the page background, so the same
+# Light / dark node + edge palettes. A filled node box covers the page background. Thus the same
 # graph reads on GitHub's white or dark canvas. Only the two .dot files below differ, one per theme.
 PALETTES = {
     "light": {
@@ -195,12 +208,15 @@ PALETTES = {
 
 
 def flag_tree(hard):
-    """Reduce the hard-dependency graph to the FOREST that gets drawn: TLS is pulled out of the
-    tree entirely (every feature that requires it gets an in-node green TLS badge instead of a
-    crossing edge to a shared TLS hub), and what remains is run through primary_tree() so each
-    child keeps exactly one parent. A forest of single-parent trees is planar, so Graphviz draws
-    it with zero crossing edges and each rank left-aligned in its own column.
-    Returns (tree_edges, parents, tls_children, nodes)."""
+    """Reduce the hard-dependency graph to the FOREST that the graph shows.
+
+    The function takes TLS fully out of the tree. Each feature that needs TLS gets a green TLS
+    badge in its node, and not an edge to a shared TLS hub. The call primary_tree() then reduces
+    the rest, and each child keeps exactly one parent. A forest of single-parent trees is planar. Thus
+    Graphviz draws it with zero crossing edges, and each rank left-aligned in its own column.
+
+    Returns (tree_edges, parents, tls_children, nodes).
+    """
     tls_children = {c for p, c in hard if p == "TLS"}
     non_tls = {(p, c) for p, c in hard if p != "TLS"}
     tree, _extra = primary_tree(non_tls)
@@ -221,7 +237,7 @@ def dot(hard, theme):
         fill = pal["green_fill"] if is_parent else pal["blue_fill"]
         line = pal["green_line"] if is_parent else pal["blue_line"]
         if n in tls_children:
-            # HTML-like label: the flag name plus a small green "TLS" chip in the same box, so the
+            # HTML-like label: the flag name plus a small green "TLS" chip in the same box. Thus the
             # "requires TLS" fact attaches to the feature with no edge to cross anything.
             label = (
                 '<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR>'
@@ -231,7 +247,7 @@ def dot(hard, theme):
             )
         else:
             label = f'"{n}"'
-        # URL + tooltip become a real <a xlink:href> and a <title> child in `dot -Tsvg` output, so
+        # URL + tooltip become a real <a xlink:href> and a <title> child in `dot -Tsvg` output. Thus
         # the rendered graph is navigable: hover a flag to see what it needs, click to read it.
         # (Graphviz does this natively; mermaid writes the tooltip as an attribute SVG ignores.)
         kids = sorted(c for p, c in tree if p == n)
@@ -249,7 +265,7 @@ def dot(hard, theme):
 
     out = [
         "// GENERATED by tools/ci_tooling/generate/gen_flag_deps.py - do not edit by hand.",
-        "// Edit src/protocore_config.h (the #error/#if guards) and re-run the generator.",
+        "// Edit the #error/#if guards in src/config/ and run the generator again.",
         "digraph flag_deps {",
         f'  rankdir=LR; bgcolor="{pal["bg"]}";',
         "  graph [nodesep=0.16, ranksep=0.85, splines=true];",
@@ -267,46 +283,74 @@ def dot(hard, theme):
     return "\n".join(out)
 
 
+INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]+"([^"]+)"', re.M)
+
+
+def config_text(path=CONFIG_H, seen=None):
+    """The text of the config header, with each quoted include from src/ put in at its line.
+
+    The guards and the _NEEDS_ symbols are in the headers that protocore_config.h includes. Thus
+    the parse must read them in the order of the preprocessor. Each header goes in once.
+    """
+    seen = set() if seen is None else seen
+    seen.add(os.path.normpath(path))
+    text = open(path, encoding="utf-8").read()
+    parts = []
+    last = 0
+    for m in INCLUDE.finditer(text):
+        target = os.path.normpath(os.path.join(ROOT, "src", m.group(1)))
+        if not os.path.isfile(target) or target in seen:
+            continue
+        parts.append(text[last : m.end()])
+        parts.append("\n" + config_text(target, seen))
+        last = m.end()
+    parts.append(text[last:])
+    return "".join(parts)
+
+
 def build_block():
-    hard, resource, derived = parse_guards(open(CONFIG_H, encoding="utf-8").read())
-    # Pre-render to a PNG (via tools/ci_tooling/assets/render_diagrams.sh) so it shows in the GitHub app + Doxygen too.
-    # One Graphviz .dot per theme; Graphviz lays the single-parent forest out crossing-free.
+    hard, resource, derived = parse_guards(config_text())
+    # A config tree with no hard edge is a parse defect, and not a real graph. Refuse to write it.
+    if not hard:
+        sys.exit("gen_flag_deps: the config tree gave no hard dependency edge; the parse found no guard")
+    # Render it in advance with tools/ci_tooling/assets/render_diagrams.sh. Thus it also shows in the GitHub app
+    # and in Doxygen. Graphviz lays the single-parent forest out with no crossing lines.
     os.makedirs(DIAGRAMS, exist_ok=True)
-    # Dark only. A light/dark pair meant maintaining two sources to serve a theme that is not wanted,
-    # and the dark graph carries its own background so it reads the same on either page.
+    # Dark only. A light/dark pair needs two sources for a theme that nobody uses. The dark graph
+    # carries its own background, and thus reads the same on both pages.
     with open(os.path.join(DIAGRAMS, "flag_deps.dot"), "w", encoding="utf-8", newline="\n") as f:
         f.write(dot(hard, "dark") + "\n")
     for old in ("flag_deps.light.dot", "flag_deps.dark.dot", "flag_deps.light.png", "flag_deps.dark.png"):
         stale_theme = os.path.join(DIAGRAMS, old)
         if os.path.exists(stale_theme):
             os.remove(stale_theme)
-    # Drop the previous Mermaid source so a stale flag_deps.mmd is not left to re-render.
+    # Remove the previous Mermaid source. Thus no stale flag_deps.mmd stays to render again.
     stale = os.path.join(DIAGRAMS, "flag_deps.mmd")
     if os.path.exists(stale):
         os.remove(stale)
     lines = [
-        # Markers and the prettier range-ignore are added by dr.apply, which keeps this
-        # generator the single authority on the block's markup so --check stays exact.
-        "> Generated from the declared `PROTOCORE_ENABLE_<A>_NEEDS_<B>` symbols in"
-        " [src/protocore_config.h](src/protocore_config.h) by `tools/ci_tooling/generate/gen_flag_deps.py` - do not"
-        " edit by hand. The picture is an SVG: every node is a link to that feature's entry and carries a"
-        " hover tooltip naming what it needs. Graphviz source:"
+        # The call dr.apply adds the markers and the prettier range-ignore. Thus this generator is
+        # the single authority on the markup of the block, and --check stays exact.
+        "> `tools/ci_tooling/generate/gen_flag_deps.py` writes this block from the"
+        " `PROTOCORE_ENABLE_<A>_NEEDS_<B>` symbols in [`src/protocore_config.h`](src/protocore_config.h). Do not"
+        " change it by hand. The picture is an SVG. Each node is a link to the entry of its feature, and a hover"
+        " text on it names what it needs. Graphviz source:"
         " [`docs/diagrams/flag_deps.dot`](docs/diagrams/flag_deps.dot).",
         "",
-        "Each **green** node is a parent feature and each **blue** node a child that needs it (a hard"
-        " `#error` otherwise) - enable the parent to build the child. A green **`TLS`** badge on a node means"
-        " that feature also needs `PROTOCORE_ENABLE_TLS` (shown as a badge rather than an edge so no lines cross)."
-        " **Hover a flag for what it needs; click it to read the feature.** (Auto-derived flags and"
-        " PSRAM-class features are listed below the picture rather than drawn as edges, so the graph stays a"
-        " clean family forest.)",
+        "Each **green** node is a parent feature, and each **blue** node is a child that needs it. Without the"
+        " parent, a hard `#error` stops the build. A green **`TLS`** mark on a node means that the feature also"
+        " needs `PROTOCORE_ENABLE_TLS`. The mark takes the place of an edge, and thus no lines cross. **Hover on a flag"
+        " for what it needs, and click it to read the feature.** The list below gives the derived"
+        " flags and the PSRAM-class features, which have no edge, and thus the graph stays a clean family forest.",
         "",
         '<a href="docs/diagrams/flag_deps.svg" title="Open the build-flag dependency graph full size">',
         '  <img alt="Build-flag dependencies" src="docs/diagrams/flag_deps.svg">',
         "</a>",
         "",
     ]
-    # Secondary requirements (a child needing a second parent) are not drawn, to keep every tree
-    # single-parent and therefore uncrossed; TLS is already handled by the badge above, so exclude it.
+    # The graph does not draw secondary requirements (a child that needs a second parent). Thus
+    # every tree keeps a single parent, and no lines cross. The badge above already shows TLS.
+    # Thus exclude it.
     _, extra = primary_tree({(p, c) for p, c in hard if p != "TLS"})
     if extra:
         notes = "; ".join(

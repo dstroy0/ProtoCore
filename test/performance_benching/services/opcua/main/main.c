@@ -13,17 +13,24 @@
 // Every call exercises the real production code path (contrast with performance_benching/device/ads1115, a
 // peripheral driver where the bus transaction is stubbed). The input messages are assembled once at
 // task start with the same UaWriter primitives test/test_opcua/test_opcua.cpp's build_hello /
-// build_open / build_read helpers use, so the benched parses/builds run on spec-conformant,
+// build_open / build_read helpers use. Thus the benched parses/builds run on spec-conformant,
 // known-good bytes.
 //
 // Out of scope (deliberately not benched): the ESP32 TCP data handler protocore_opcua_rx() and its
 // transport ring plumbing (protocore_conn_*) - that is real socket I/O this rig has no peer for; only the
 // deterministic CPU-side codec/framing/builders are timed.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/opcua -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
 #include "services/opcua/opcua.h"
 
@@ -65,7 +72,7 @@ static size_t build_open(uint8_t *out, size_t cap, uint32_t channel, uint32_t se
     // Asymmetric security header.
     protocore_ua_w_u32(&w, channel);
     const char *pol = OPCUA_POLICY_NONE_URI;
-    protocore_ua_w_string(&w, pol, (int32_t)strlen(pol));
+    protocore_ua_w_string(&w, pol, (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (pol), .cap = MMGR_CARCER_MAX));
     protocore_ua_w_string(&w, NULL, -1); // SenderCertificate
     protocore_ua_w_string(&w, NULL, -1); // ReceiverCertificateThumbprint
     // Sequence header.
@@ -158,7 +165,7 @@ void dbench_run(void)
     // Two DataValues: a Good Int32 and a BadNodeIdUnknown null (mirrors test_build_read_response).
     static OpcUaVariant vals[2];
     static uint32_t sts[2];
-    memset(vals, 0, sizeof(vals));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (vals), .val = (uint8_t)(0), .bytes = (sizeof(vals)));
     vals[0].type = OPCUA_VAR_INT32;
     vals[0].i32 = 4242;
     sts[0] = OPCUA_STATUS_GOOD;

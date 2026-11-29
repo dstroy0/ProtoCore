@@ -17,13 +17,14 @@
 // a PROTOCORE_ENABLE_* flag, since the guards live in the separately-compiled library sources. Do NOT
 // #define them here too; the CMake definition already reaches every translation unit.
 //
-// Arduino autostart is enabled (CONFIG_AUTOSTART_ARDUINO=y in sdkconfig.defaults), so setup() runs once
+// Arduino autostart is enabled (CONFIG_AUTOSTART_ARDUINO=y in sdkconfig.defaults). Thus setup() runs once
 // and loop() forever, the same shape as an .ino sketch. Set your Wi-Fi credentials below, then flash
 // with `idf.py -p <PORT> flash monitor`.
 //
 // Modbus and SNMP have no authentication or encryption - run them only on a trusted control network.
 #include "network_drivers/physical/physical/physical.h" // Physical: the Wi-Fi bring-up
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "services/fieldbus/modbus/modbus/modbus.h"
 #include "services/net/snmp/snmp_agent/snmp_agent.h"
 #include <Arduino.h>
@@ -58,16 +59,7 @@ static void handle_root(uint8_t slot, HttpReq *)
     ModbusV.get_holding_reg_args.addr = MB_SETPOINT_HOLD_REG;
     Modbus.get_holding_reg(protocore_modbus_span());
     char body[512];
-    int n = snprintf(body, sizeof(body),
-                     "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
-                     "<title>PC Industrial Gateway</title>"
-                     "<h1>Industrial edge gateway</h1><ul>"
-                     "<li>uptime: %lu s</li>"
-                     "<li>free heap: %u bytes</li>"
-                     "<li>Modbus setpoint (holding reg %u): %u</li>"
-                     "</ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>",
-                     (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(), (unsigned)MB_SETPOINT_HOLD_REG,
-                     (unsigned)ModbusV.value);
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>PC Industrial Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: ") - 1u), "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>PC Industrial Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" s</li><li>free heap: ") - 1u), " s</li><li>free heap: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes</li><li>Modbus setpoint (holding reg ") - 1u), " bytes</li><li>Modbus setpoint (holding reg "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("): ") - 1u), "): "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>") - 1u), "</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)(millis() / 1000))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap())), MMGR_VU64((uint64_t)((unsigned)MB_SETPOINT_HOLD_REG)), MMGR_VU64((uint64_t)((unsigned)ModbusV.value))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 4u); }());
     if (n < 0 || (size_t)n >= sizeof(body))
     {
         return send_text(slot, 500, "text/plain", "render error");

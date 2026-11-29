@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Group the Espressif radio blobs' register accesses by the function that makes them.
 
-The blobs ship with -ffunction-sections and an intact symbol table, so each function's code and
+The blobs ship with -ffunction-sections and an intact symbol table. Thus each function's code and
 its literal pool sit in their own section and carry the vendor's own name. Xtensa reaches an
-absolute address through `l32r`, which loads a 32-bit word out of that pool, so a peripheral
+absolute address through `l32r`, which loads a 32-bit word out of that pool. Thus a peripheral
 register appears as a literal and every access to it is that literal plus a displacement.
 
 This walks the disassembly keeping a value per address register: `l32r` puts a literal into one,
@@ -15,8 +15,8 @@ Nothing is decompiled: this reads the instruction stream objdump prints.
 **XTENSA ONLY.** The extraction is built on `l32r` reading a literal pool, which is how xtensa
 reaches a 32-bit constant. The RISC-V dies (C2, C3, C5, C6, C61, H2) have no literal pool: they
 build an address from a `lui` / `addi` pair whose value comes from a relocation, and they call
-through `auipc` / `jalr` rather than a table. Pointed at one of those this would find nothing and
-report it as "touches no registers", which is a false negative rather than a result, so it
+through `auipc` / `jalr` and not a table. Pointed at one of those this would find nothing and
+report it as "touches no registers", which is a false negative and not a result. Thus it
 refuses instead. A RISC-V port is a separate extraction, not a flag.
 
 Usage:  python -m test.reverse_engineering.esp32_mac.xtensa.blob_registers [--only <substring>]
@@ -103,7 +103,7 @@ def walk(text):
 
 def walk_section(lines):
     """One section. Relocations are collected first: objdump prints each one on the line AFTER
-    the instruction it applies to, so a single pass would never see a call's target."""
+    the instruction it applies to. Thus a single pass would never see a call's target."""
     literals = {}  # byte offset -> 32-bit value
     relocs = {}  # byte offset -> symbol
     regs = {}  # address register -> literal value it holds
@@ -171,7 +171,7 @@ def walk_section(lines):
         width = LOADS.get(op) or STORES.get(op)
         if width is None:
             # Anything that writes an address register with a value this cannot follow makes the
-            # register unknown, so a later access through it is not reported as a guess.
+            # register unknown. Thus a later access through it is not reported as a guess.
             a = re.match(r"a(\d+)", args)
             if a and op not in ("beqz", "bnez", "bnez.n", "beqz.n"):
                 regs.pop(int(a.group(1)), None)

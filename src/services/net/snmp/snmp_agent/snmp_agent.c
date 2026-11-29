@@ -9,7 +9,7 @@
 #include "services/net/snmp/snmp_agent/snmp_agent.h"
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len / cellul.copy: the bounded community and string handling
 #include "memoria_operor/memoria_operor.h"       // memor.set / memor.cmp: the fixed-width compares and clears
-#include "server/core/worker/worker.h"           // the persistent end this module's key material is taken from
+#include "server/core/worker/worker.h"           // The persistent end that holds the key material of this module.
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
 
 #if PROTOCORE_ENABLE_SNMP
@@ -61,7 +61,7 @@ typedef struct
 /**
  * @brief The agent's compile-time storage: the MIB, the communities, and the request scratch.
  *
- * All of it BSS, so an object costs no heap and no message lands on a task stack. The scratch
+ * All of it BSS. Thus an object costs no heap and no message lands on a task stack. The scratch
  * serves one message at a time: the poll that drains the port runs the handler to completion, and
  * nothing re-enters it.
  *
@@ -99,7 +99,7 @@ struct SnmpAgentStorage
 // The read-only community is the one field that does not start at zero; static storage zeroes the
 // MIB, its count, the read-write community and rw_set.
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SNMP_AGENT_OFF_CTX 0u
 static_assert(SNMP_AGENT_OFF_CTX + sizeof(struct SnmpAgentStorage) <= PROTOCORE_SNMP_AGENT_BORROW,
@@ -122,12 +122,17 @@ typedef struct
 } SnmpAgentOwnCtx;
 static SnmpAgentOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(snmp_agent_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_AGENT_BORROW));
+LocusCarcerum(snmp_agent_span_site, MMGR_MAXIMUM_SECURITY(snmp_agent_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_snmp_agent_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_SNMP_AGENT_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&snmp_agent_span_site.snmp_agent_span_cells,
+                                                              PROTOCORE_SNMP_AGENT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SNMP_AGENT_CTX(s_own.span)->ro,
                          .src = PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY, .cap = SNMP_COMMUNITY_MAX);
@@ -136,8 +141,8 @@ uint8_t *protocore_snmp_agent_span(void)
 }
 
 // community_match()'s non-empty test is a no-op only while the read-only community is never
-// empty. It is seeded from this macro and init() falls back to it, so an override that emptied it
-// would make an empty community match. That is a build error here rather than a behavior change.
+// empty. It is seeded from this macro and init() falls back to it. Thus an override that emptied it
+// would make an empty community match. That is a build error here and not a behavior change.
 _Static_assert(sizeof(PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY) > 1,
                "PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY must be a non-empty string literal");
 
@@ -171,7 +176,7 @@ static int oid_cmp(const uint32_t *a, size_t an, const uint32_t *b, size_t bn)
     return 0;
 }
 
-// The entry whose name is exactly (oid, n), or NULL. Reads the MIB, so it takes ctx.
+// The entry whose name is exactly (oid, n), or NULL. Reads the MIB. Thus it takes ctx.
 static const SnmpMibEntry *mib_find_exact(uint8_t *work, const uint32_t *oid, size_t n)
 {
     for (size_t i = 0; i < SNMP_AGENT_CTX(work)->mib_count; i++)
@@ -202,7 +207,7 @@ static const SnmpMibEntry *mib_find_next(uint8_t *work, const uint32_t *oid, siz
 
 // RFC 3416 sec 4.2.1 splits an unbound name two ways: noSuchInstance when the object exists and
 // only the instance is absent, noSuchObject when no such object exists. Every entry is a full
-// instance name, so its object name is that minus the trailing instance subidentifier, and the
+// instance name. Thus its object name is that minus the trailing instance subidentifier, and the
 // request names a known object exactly when that prefix is a prefix of the request.
 static embed_bool mib_object_exists(uint8_t *work, const uint32_t *oid, size_t n)
 {
@@ -566,7 +571,7 @@ static embed_bool community_match(const char *stored, const char *p, size_t len)
 }
 
 // Response-PDU (RFC 3416 sec 4.2.4): request-id, error-status, error-index, then the first nout
-// bindings of the output scratch. Reads that scratch, so it takes ctx.
+// bindings of the output scratch. Reads that scratch. Thus it takes ctx.
 static size_t encode_response(uint8_t *work, long request_id, long err_status, long err_index, size_t nout,
                               uint8_t *buf, size_t cap)
 {
@@ -614,7 +619,7 @@ static size_t encode_response(uint8_t *work, long request_id, long err_status, l
 static size_t decode_varbinds(uint8_t *work, BerDec *d, size_t vbl_end)
 {
     size_t nvb = 0;
-    // Every read inside the loop that could clear d->ok is answered by its own guard first, so the
+    // Every read inside the loop that could clear d->ok is answered by its own guard first. Thus the
     // cursor is always ok on re-entry.
     while (d->pos < vbl_end && d->ok)
     {
@@ -1005,7 +1010,7 @@ void protocore_snmp_agent_process(uint8_t *work)
 
 #if PROTOCORE_HAS_NET_STACK
 // One received datagram: process it and answer the sender it came from. Runs inside the poll that
-// drains the port, so the request scratch and the send stage serve it alone.
+// drains the port. Thus the request scratch and the send stage serve it alone.
 static void snmp_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *cbctx)
 {
     (void)cbctx;
@@ -1039,7 +1044,7 @@ void protocore_snmp_agent_listen(const uint8_t *work)
 #endif
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SnmpAgentVars SnmpAgentV;
 

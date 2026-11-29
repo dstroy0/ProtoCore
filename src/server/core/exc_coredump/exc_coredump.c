@@ -10,7 +10,7 @@
  * bytes for a durable copy - then erases it so the next crash gets the space.
  *
  * Where the image lives, and how a summary is laid out, are the platform's answer: this reaches both
- * through the protocore_platform_crashdump_* seam, so the module runs the same on a host with the
+ * through the protocore_platform_crashdump_* seam. Thus the module runs the same on a host with the
  * seam mocked. The decoding/serialization of a panic stays pure in exc_decoder.c.
  */
 
@@ -29,8 +29,8 @@ void protocore_exc_present(const uint8_t *work)
     (void)work; // the namespace below IS the module's one symbol; the handle names nothing else
     ExcCoreDump *out = ExcV.dump.img;
 
-    // The seam reports what is stored only once it verifies, so a torn write from a crash mid-dump
-    // is reported as absent rather than handed on as a valid image.
+    // The seam reports what is stored only once it verifies. Thus a torn write from a crash mid-dump
+    // is reported as absent and not handed on as a valid image.
     uint32_t size = protocore_platform_crashdump_size();
     ExcV.ok = EMBED_FALSE;
     if (size == 0)
@@ -66,14 +66,14 @@ void protocore_exc_summary(const uint8_t *work)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
     out->core = -1; // the summary does not name the core; the raw image does
     out->pc = s.pc;
-    // The crashing task name is the most useful short label the summary carries, so it fills the
+    // The crashing task name is the most useful short label the summary carries. Thus it fills the
     // slot the console decoder puts the panic cause in.
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = out->cause, .src = s.task, .cap = sizeof(out->cause));
 
     out->excvaddr = s.fault_addr;
     out->has_excvaddr = s.has_fault_addr ? EMBED_TRUE : EMBED_FALSE;
 
-    // A part that stores a stack dump rather than a walkable backtrace reports no frames, and none
+    // A part that stores a stack dump and not a walkable backtrace reports no frames, and none
     // are invented here: unwinding one needs debug information that lives off the device.
     size_t depth = s.frame_count;
     if (depth > PROTOCORE_EXC_MAX_FRAMES)
@@ -106,7 +106,7 @@ void protocore_exc_read(const uint8_t *work)
         ExcV.ok = EMBED_TRUE;
         return;
     }
-    // The seam refuses a range that runs past the image rather than returning whatever follows it.
+    // The seam refuses a range that runs past the image and not returning whatever follows it.
     ExcV.ok = protocore_platform_crashdump_read((uint32_t)ExcV.dump.offset, (uint8_t *)buf, (uint32_t)len)
                   ? EMBED_TRUE
                   : EMBED_FALSE;

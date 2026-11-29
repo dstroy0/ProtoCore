@@ -1,33 +1,29 @@
-# ci_tooling - the repo's own tooling
+# ci_tooling - the tooling of the repository
 
-Everything that **gates** or **generates** this repository lives here. If CI can fail
-because of it, or if it writes into a tracked file, it belongs in this tree.
+Each tool that **gates** or **generates** this repository is here. If CI can fail because of it, or if it
+writes into a file in git, it belongs in this tree.
 
-This document exists because its absence caused a bug. Three generators already
-solved the prettier collision (below) with `prettier-ignore` fences; a fourth was
-written later, did not know, and invented a second mechanism that silently disabled
-the very drift detection it was meant to provide. Nothing was written down, so the
-next author could only guess. **Read this before adding tooling.**
+Read this before you add a tool. It gives the one mechanism for each shared problem. A second mechanism
+for the same problem can disable the drift detection that the first gives, with no signal.
 
 ## Layout
 
-| Directory   | Holds                                                |
-| ----------- | ---------------------------------------------------- |
-| `generate/` | Writes into tracked files. See `--check` note below. |
-| `check/`    | Fails CI on a violation. Writes nothing.             |
-|             | `check_examples.py` reads sketches AND README code.  |
-| `lib/`      | Shared primitives. Imported, never run.              |
-| `coverage/` | Coverage planning, running, and report merging.      |
-| `sonar/`    | SonarCloud compile-database and scan plumbing.       |
-| `assets/`   | Renders images and packs web assets.                 |
-| `build/`    | Compiler wrappers (ccache).                          |
+| Directory   | Holds                                                   |
+| ----------- | ------------------------------------------------------- |
+| `generate/` | Writes into files in git. See the `--check` note below. |
+| `check/`    | Fails CI on a violation. Writes nothing.                |
+|             | `check_examples.py` reads sketches AND README code.     |
+| `lib/`      | Shared primitives. Other code imports them, never runs. |
+| `coverage/` | Coverage plans, runs, and the merge of reports.         |
+| `sonar/`    | SonarCloud compile database and scan code.              |
+| `assets/`   | Renders images and packs web assets.                    |
+| `build/`    | Compiler wrappers (ccache).                             |
 
-### What does NOT live here
+### What is NOT here
 
-Domain tooling stays with its domain, because splitting a cohesive family across two
-roots is worse than either root alone:
+Domain tooling stays with its domain. A family of tools split across two roots is worse than one root:
 
-- `test/harness.py` - test infrastructure (matrix, runners, run, coverage, report)
+- `test/harness.py` - test infrastructure (matrix, test runs, coverage, report)
 - `tools/crypto/gen_crypto_vectors.py` and the other vector generators - test **data**
 - `src/web_assets/wizard/*` - the web asset build
 - `tools/git-hooks/` - git hooks
@@ -35,7 +31,7 @@ roots is worse than either root alone:
 
 ## The contract for a generator
 
-Use [`lib/doc_region.py`](lib/doc_region.py). Do not hand-roll these four steps.
+Use [`lib/doc_region.py`](lib/doc_region.py). Do not write these four steps by hand.
 
 ```python
 import os
@@ -61,79 +57,74 @@ Then add the region to the target document once, by hand:
 <!-- END GENERATED MY BLOCK -->
 ```
 
-and wire `--check` into a workflow so staleness fails the build.
+Then connect `--check` to a workflow. Thus an old region fails the build.
 
-### `--check` is one flag, everywhere, and it never writes
+### `--check` is one flag in each tool, and it never writes
 
-Every generator that writes a tracked file supports `--check`, spelled exactly that
-way, and every one of them is wired into a workflow. Two took a positional `check`
-instead, so the documented spelling silently exited 0 - a gate that cannot fail is
-worse than no gate, because the build turns green and the doc still lies.
+Each generator that writes a file in git supports `--check`, written exactly so. A workflow runs
+each of them. A positional `check` in its place makes the documented flag exit 0. A gate that cannot fail
+is worse than no gate, because the build passes and the document is still wrong.
 
-`--check` is a **dry run**: it computes what it would write, compares, reports, and
-touches nothing. Never prune, remove, or write a side artifact on the check path.
+`--check` is a **dry run**. It calculates what it would write, compares, reports, and touches nothing.
+Never prune, remove, or write a side file on the check path.
 
-The only exception is `gen_dep_graph.py`. Rebuilding `test/dep_graph.json` requires a
-full compile pass, so checking it on every pull request would cost more than the drift
-it would catch. Its argparse rejects `--check` loudly rather than pretending. The two
-subcommand tools (`feature_budget`, `example_footprints`) are driven by build logs and
-print usage rather than accepting a bare flag.
+The only exception is `gen_dep_graph.py`. To build `test/dep_graph.json` again needs a full compile pass.
+Thus a check on each pull request costs more than the drift that it can find. Its `argparse` rejects
+`--check` with an error, and does not act as if it checks. The two tools with command arguments
+(`feature_budget`, `example_footprints`) take build logs. They write their usage, and do not accept a bare flag.
 
-### Four rules, each paid for
+### Four rules
 
-**1. Never compute the repo root by counting `dirname` levels.** Use
-`dr.repo_root(__file__)`, which searches upward for a marker. Counting breaks the
-moment a script moves: it once pointed an asset generator **above the repo root**,
-and it silently broke six scripts during the move into this directory.
+**1. Never calculate the repo root from a count of `dirname` levels.** Use `dr.repo_root(__file__)`,
+which looks up the tree for a marker. A count breaks when a script moves, and it can point a generator
+**above the repo root** with no signal.
 
-**2. Generated regions are wrapped in `prettier-ignore`, and `--check` compares
-bytes.** prettier runs _after_ generators and re-pads markdown tables, so a naive
-byte comparison reports STALE forever. There are two ways out and only one is
-correct: fence the region so prettier leaves it alone (exact compare still catches
-real drift), or collapse whitespace before comparing (blind to the drift the check
-exists to find). `dr.apply` fences. Do not add a `norm()`.
+**2. Each generated region is in a `prettier-ignore` fence, and `--check` compares bytes.** `Prettier`
+runs _after_ the generators, and pads markdown tables again. Thus a simple byte compare reports STALE
+permanently.
 
-**3. A generator that cannot produce trustworthy output must fail, not emit.** If a
-source file no longer contains what the generator scrapes, exit non-zero. Emitting a
-plausible-but-wrong block is worse than emitting nothing, because it looks reviewed.
+There are two ways out, and only one is correct. The correct way is to fence the region, and thus
+`Prettier` does not change it. An exact compare then still finds real drift. The wrong way is to remove the
+white space before the compare. That cannot see the drift that the check must find.
 
-**4. Assert that a text substitution fired.** `str.replace` with no match returns the
-input unchanged, so the generator "succeeds" while shipping the stale text. Use
-`dr.sub_once(text, old, new, what)`.
+`dr.apply` adds each fence. Do not add a `norm()`.
+
+**3. A generator that cannot make reliable output must fail, and not write.** The generator reads text from a
+source file. If the file no longer contains that text, exit with a code that is not zero. A block that looks correct
+but is wrong is worse than no block, because it looks reviewed.
+
+**4. Make sure that a text substitution occurred.** `str.replace` with no match returns the input with no
+change. Thus the generator "works", and sends the old text. Use `dr.sub_once(text, old, new, what)`.
 
 ## The contract for a checker
 
-Exit non-zero with the offending file and line on stdout/stderr. Write nothing.
+Exit with a code that is not zero, and write the file and the line of the violation on `stdout`/`stderr`.
+Write nothing else.
 
-Scope must match the documented rule. [`docs/SRCBANNED.md`](../../docs/SRCBANNED.md)
-rule 6 says "Applies to `examples/` too" and even prints the command, but
-`check_src_banned.py` scanned only `src/` - so 86 example READMEs drifted onto the
-banned API while every sketch stayed clean. **If a rule names its scope in prose, the
-checker reads that whole scope, or the prose is wrong.**
+The scope must match the documented rule. [`docs/SRCBANNED.md`](../../docs/SRCBANNED.md) names `src/`, and
+`check_src_banned.py` reads `src/`. `check_examples.py` reads `examples/`: the sketches and the README code. **If a rule
+names its scope in prose, the checker reads all of that scope, or the prose is wrong.**
 
-Do not silence an alarm to make a checker pass. If output is a false positive, prove
-it and add a justified in-source suppression; if it is real, fix it or log it in
+Do not silence an alarm to make a checker pass. If the output is a false positive, prove it. Then add a
+suppression in the source, with a reason. If it is real, fix it, or log it in
 [`docs/BUGS.md`](../../docs/BUGS.md).
 
-### Gating a rule the tree does not satisfy yet
+### A gate for a rule that the tree does not satisfy yet
 
-`check_symbols.py` enforces [`docs/SYMBOLS.md`](../../docs/SYMBOLS.md), which the tree
-does not fully comply with: the prefix sweep is still open, so a bare run reports
-~1300 violations. A checker in that position has two bad options - stay out of CI until
-the sweep lands (so nothing stops the count growing), or fail the build immediately
-(so it gets disabled). It takes a third: `--baseline` records the known set, and
-`--check` fails only on violations **not** in it.
+`check_symbols.py` enforces [`docs/SYMBOLS.md`](../../docs/SYMBOLS.md), and the tree does not fully
+comply with it. Thus a bare run reports a large set of violations. A checker in that position has two bad
+options. It can stay out of CI, and then nothing stops the count from growth. Or it can fail the build
+immediately, and then a person turns it off.
 
-The count can then ratchet down and never up. When a sweep lands, re-run `--baseline`
-so the new floor is recorded. Do not add to a baseline to make a build pass - that is
-silencing an alarm with extra steps.
+It takes a third option. `--baseline` records the known set, and `--check` fails only on violations that
+are **not** in it. Thus the count can only go down. After a fix of a group of violations, run `--baseline`
+again, and it records the new minimum. Do not add to a baseline to make a build pass. That makes an
+alarm silent, with more steps.
 
-Writing this checker is also what disproved the rule it enforces: implementing
-`PROTOCORE_<PATH>_H` showed 283 of 373 headers could not satisfy it alongside the
-31-character limit, and SYMBOLS.md s4 was amended to `PROTOCORE_<FILE>_H` as a result.
-A law worth enforcing is worth testing against the tree before trusting it.
+Test a rule against the tree before you enforce it. `SYMBOLS.md` §4 is `PROTOCORE_<FILE>_H`, and not
+`PROTOCORE_<PATH>_H`, because most header paths cannot fit in the 31-character limit.
 
-## Running everything locally
+## Run all of it locally
 
 ```sh
 for g in tools/ci_tooling/generate/gen_*.py; do python3 "$g" --check || echo "STALE: $g"; done
@@ -144,18 +135,18 @@ python3 -m tools.ci_tooling.check.check_test_coverage
 python3 -m tools.ci_tooling.check.check_examples
 ```
 
-`check_test_coverage.py` asserts that every `src/` translation unit outside
-`test/core_setup/` is named by some env's `build_src_filter` in `test/test_matrix.json`.
-Being compiled does not count: 24 envs carry no filter and build the whole tree, so
-compilation alone would mark every file covered while testing none of it deliberately.
-It ratchets like the other guards - `--list` prints the current gaps, `--save` re-records
-the floor after a suite lands.
+`check_test_coverage.py` checks that the `build_src_filter` of an environment in `test/test_matrix.json`
+names each `src/` translation unit outside `test/core_setup/`. A compile alone does not count. Some
+environments have no filter, and build the whole tree. Thus a compile alone marks each file as covered,
+even when no test targets it.
 
-## Status
+It uses a minimum, as the other guards do. `--list` writes the current gaps, and `--save` records the
+minimum again after a new test suite.
 
-Every region-writing generator goes through `lib/doc_region.py`; no `apply_to`, no
-hand-rolled marker search, and no second answer to the prettier collision remains in
-this tree. Verify with:
+## One mechanism
+
+Each generator that writes a region uses `lib/doc_region.py`. There is no `apply_to`, no marker search by
+hand, and no second answer to the `Prettier` problem in this tree. Verify it with:
 
 ```sh
 grep -rl "def apply_to\|prettier-ignore-start" tools/ci_tooling/generate/   # expect no matches

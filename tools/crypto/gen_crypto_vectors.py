@@ -4,7 +4,7 @@
 # Compile the vendored external crypto KAT vectors (test/vectors/*.json, produced
 # by tools/crypto/curate_crypto_vectors.py) into a C table the native test loops over:
 # test/unit/src/crypto/mac/test_crypto_kat/kat_data.inc. Deterministic and offline - it only reads
-# the committed JSON, so CI can re-run it and diff to catch a stale .inc.
+# the committed JSON. Thus CI can re-run it and diff to catch a stale .inc.
 #
 # Each vector is emitted as a struct of hex C-strings (decoded at runtime by the
 # host test); the struct layouts live in test/unit/src/crypto/mac/test_crypto_kat/test_crypto_kat.c.
@@ -104,7 +104,7 @@ RSA_SPECS = [
 ]
 
 # HKDF-SHA384 is its own table because it is its own suite: RFC 5869 publishes HKDF only for SHA-256
-# and SHA-1, so these answers come from openssl over the RFC's inputs (tools/crypto/gen_hkdf_sha384_vectors.py).
+# and SHA-1. Thus these answers come from openssl over the RFC's inputs (tools/crypto/gen_hkdf_sha384_vectors.py).
 HKDF384_SPECS = [
     (
         "openssl_hkdf_sha384_extract.json",
@@ -128,7 +128,7 @@ HKDF384_SPECS = [
 
 # The whole RFC 8446 sec 7.1 schedule at SHA-384, term by term, for the key schedule's own suite. The
 # SHA-256 arm is pinned by the RFC 8448 trace the suite already carries; there is no published SHA-384
-# trace, so this one is openssl's.
+# trace. Thus this one is openssl's.
 KS384_SPECS = [
     (
         "openssl_tls13_sha384_schedule.json",

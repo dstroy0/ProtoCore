@@ -61,7 +61,7 @@ def main():
 
     # Independent agreement (optional): liboqs uses the same FIPS 203 encodings.
     checked = "kyber-py round-trip"
-    # Only the import and the call are optional; a disagreement is a failure, so it is checked
+    # Only the import and the call are optional; a disagreement is a failure. Thus it is checked
     # outside the try that tolerates liboqs being absent.
     oqs_k = None
     try:

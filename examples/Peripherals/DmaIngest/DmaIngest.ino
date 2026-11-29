@@ -6,7 +6,7 @@
 // completion into the preempting work queue (see PreemptQueue), and a dedicated
 // high-priority task is preempted to process the bytes off the interrupt.
 //
-// There is no physical loopback wire on the bench, so the channel runs the built-in
+// There is no physical loopback wire on the bench. Thus the channel runs the built-in
 // ingress/egress SIMULATOR (PROTOCORE_DMA_SIMULATE=1): each second loop() submits a frame
 // for egress DMA, the loopback jumper feeds it back into RX, praet.poll completes
 // the transfer, and the frame arrives at the processing task - the whole pipeline,
@@ -14,9 +14,13 @@
 // (protocore_dma_hw_*, PROTOCORE_DMA_SIMULATE=0) and the sketch is unchanged.
 //
 // Build flags (whole build, not just this sketch):
+//
+// ```
 //   PROTOCORE_ENABLE_DMA=1 MMGR_ENABLE_DMA=1 PROTOCORE_ENABLE_PREEMPT_QUEUE=1 PROTOCORE_DMA_SIMULATE=1
+// ```
 
 #include "protocore.h" // discovers the library (adds src/ to the include path)
+#include "memoria_operor/memoria_operor.h"
 #include "memoriam_praetereo/memoriam_praetereo.h"
 #include "server/core/preempt_queue/preempt_queue.h"
 
@@ -38,7 +42,7 @@ union pq_item {
     uint8_t raw[PROTOCORE_PQ_ITEM_SIZE];
 };
 
-// Runs in the high-priority processing task (NOT the DMA callback), so real work is
+// Runs in the high-priority processing task (NOT the DMA callback). Thus real work is
 // safe here. A real app would decode the field-bus frame; we just print it.
 static void on_dma_frame(const void *item, void *)
 {
@@ -51,9 +55,9 @@ static void on_dma_frame(const void *item, void *)
     Serial.println();
 }
 
-// The DMA-complete callback: ISR context on silicon, so keep it tiny - copy the frame
+// The DMA-complete callback: ISR context on silicon. Thus keep it tiny - copy the frame
 // bytes into a queue item and post it onto the internal DMA lane (which runs above the
-// user lane, so ingest preempts user work). The post asks the scheduler to switch
+// user lane. Thus ingest preempts user work). The post asks the scheduler to switch
 // straight to the processing task the moment we return.
 // The direction a port reports for a completed receive, and the peripheral numbers it is opened on.
 static const uint8_t DMA_DIRECTION_RX = 0u;
@@ -71,7 +75,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     item.msg.seq = ev->sequence;
     item.msg.channel = ev->channel;
     uint16_t n = (ev->bytes < sizeof(item.msg.bytes)) ? ev->bytes : sizeof(item.msg.bytes);
-    memcpy(item.msg.bytes, ev->data, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item.msg.bytes), .src = (ev->data), .bytes = (n));
     PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
     PreemptQueueV.post_args.item = &item;
     PreemptQueue.post_from_isr(protocore_preempt_queue_span());
@@ -101,7 +105,7 @@ void setup()
     }
 
     // A UART DMA channel in loopback: its egress DMA feeds its own ingress (the
-    // simulator's internal jumper), so submitted frames arrive back as RX completions.
+    // simulator's internal jumper). Thus submitted frames arrive back as RX completions.
     static const PraetCallbackCfg dma_complete = {on_dma_complete, nullptr};
     const PraetCfg ch = {0u, DMA_PERIPHERAL_UART, true, &dma_complete};
     if (!praet.open(&ch))

@@ -1,30 +1,31 @@
 # Ina219 - measure current and power
 
-This example uses an **INA219** to measure how much **current** a circuit draws and how much
-**power** it uses - not just the voltage. It prints the bus voltage, current, and power once a
-second. It is written for a beginner and is the basis of any "how long will my battery last?"
-or "why is this so hot?" experiment.
+This example uses an **INA219** to measure how much **current** a circuit takes, and how much **power** it
+uses, and not only the voltage. It writes the bus voltage, the current and the power once each second. This
+text is for a person who is new to electronics. It is the base of each "how long does my battery last?" or
+"why is this so hot?" test.
 
 ## Voltage vs. current vs. power
 
 - **Voltage** (volts) is the electrical "pressure" - the Ads1115 example measures that.
 - **Current** (amps) is how much electricity actually _flows_ through the circuit.
-- **Power** (watts) is voltage x current - the actual energy being used.
+- **Power** (watts) is voltage x current: the energy that the circuit actually uses.
 
-The INA219 measures current by watching the tiny voltage drop across a small **shunt resistor**
-that your circuit's current flows through, and combines it with the bus voltage to report power.
+The current of your circuit flows through a small **shunt resistor**. The INA219 measures the current from
+the very small voltage drop across that resistor. It combines the current with the bus voltage, and
+reports the power.
 
 ## What you will need
 
 - An **ESP32 board** with a USB cable.
-- An **INA219** breakout (Adafruit or generic - most have a 0.1 ohm shunt).
+- An **INA219** breakout board (from `Adafruit` or from a different company; most have a 0.1 ohm shunt).
 - A small **load** to measure (an LED with a resistor, a small motor, another board).
 - Jumper wires.
 
 ## Part 1 - Wire it up
 
-Two connections are I2C; the other two put the board **in series** with the thing you are
-measuring (all the current flows through it).
+Two connections are I2C; the other two put the board **in series** with the part that you
+measure (all the current flows through it).
 
 | INA219 pin | Connect to          | Why                       |
 | ---------- | ------------------- | ------------------------- |
@@ -35,12 +36,12 @@ measuring (all the current flows through it).
 | `Vin+`     | your supply **(+)** | current enters here       |
 | `Vin-`     | your load **(+)**   | ...and leaves to the load |
 
-So the path is: **supply (+) -> Vin+ -> [shunt] -> Vin- -> load (+) -> load (-) -> GND**. The
-load's negative side and the supply's negative side share GND with the ESP32.
+Thus the path is: **supply (+) -> `Vin+` -> [shunt] -> `Vin-` -> load (+) -> load (-) -> GND**. The
+negative side of the load and the negative side of the supply share GND with the ESP32.
 
 ## Part 2 - Flash and measure
 
-Open [Ina219.ino](Ina219.ino), upload, and open the Serial Monitor at **115200**:
+Open [`Ina219.ino`](Ina219.ino), upload, and open the Serial Monitor at **115200**:
 
 ```
 INA219 ready
@@ -52,32 +53,34 @@ real power meter you built.
 
 ## Where this fits
 
-`protocore_ina219_read_current_ua()` / `protocore_ina219_read_power_uw()` (plus `protocore_ina219_read_bus_mv()`) give you the
-numbers in integer micro/milli units - no floating point. From here you can log a device's power
-draw over time, publish it over **MQTT**, chart battery drain over **WebSocket**, or trip an
-alert when something pulls too much. The Ads1115 example measures voltage; this one measures the current
-and power that go with it.
+`Ina219.read_current_ua()` / `Ina219.read_power_uw()` (and `Ina219.read_bus_mv()`) give you the numbers as
+integers in µA, µW and mV, with no floating point.
+
+With them, you can log the power of a device over time, or publish it over **MQTT**. You can show the
+battery discharge in a chart over **WebSocket**, or send an alert when a part takes too much current. The
+Ads1115 example measures voltage, and this example measures the current and the power.
 
 ## Changing the range (shunt and LSB)
 
-`protocore_ina219_begin(addr, current_lsb_ua, shunt_mohm)` sets up the math. The defaults - `100`
-microamps per bit and a `100` milliohm (0.1 ohm) shunt - give about a 3.2 A range at ~0.1 mA
-resolution, which fits most breakouts. If your board has a different shunt, or you want finer
-resolution over a smaller range, change those two numbers. The calibration is recomputed for
-you.
+`Ina219.begin()` (with `Ina219V.begin_args.addr`, `.current_lsb_ua` and `.shunt_mohm`) sets the math.
+The default values are `100` µA for each bit, and a shunt of `100` mΩ (0.1 ohm). They give a range of about
+3.2 A, with a resolution of ~0.1 mA, which fits most breakout boards. If your board has a different shunt,
+or you want a finer resolution over a smaller range, change those two numbers. The driver calculates the
+calibration again for you.
 
 ## Troubleshooting
 
 - **"INA219 not found".** Check `SDA`->21, `SCL`->22, and power. The default address is `0x40`;
-  the `A0`/`A1` solder pads change it (so you can monitor several rails at once).
-- **Current reads 0 with a load connected.** The load must be _in series_ through `Vin+` ->
-  `Vin-`, not wired straight to your supply. Double-check the path above.
-- **Numbers look scaled wrong.** Your board's shunt is probably not 0.1 ohm - set `shunt_mohm`
-  in `protocore_ina219_begin()` to match it.
+  the `A0`/`A1` solder pads change it (thus you can monitor several supply lines at the same
+  time).
+- **The current reads 0 with a connected load.** The load must be _in series_ through `Vin+` -> `Vin-`,
+  and not connected directly to your supply. Check the path above again.
+- **The numbers have the wrong scale.** The shunt of your board is probably not 0.1 ohm. Set
+  `Ina219V.begin_args.shunt_mohm` to match it.
 
 ## Build and run (PlatformIO)
 
-The feature lives in the library, so its flag must reach the whole build:
+The feature lives in the library. Thus its flag must reach the whole build:
 
 ```bash
 pio ci examples/Drivers/Ina219 \
@@ -89,11 +92,14 @@ pio ci examples/Drivers/Ina219 \
 
 ## How it works (for the curious)
 
-The bus-voltage register holds the voltage in its upper 13 bits at 4 mV per bit
-(`protocore_ina219_bus_mv` shifts and scales it). The shunt-voltage register is signed at 10 µV per bit
-(`protocore_ina219_shunt_uv`). To read current and power directly, the chip needs a **calibration** value
-derived from the shunt resistance and your chosen current LSB: `protocore_ina219_calibration()` computes
-`40960000 / (current_lsb_ua * shunt_mohm)` (so 100 µA and 0.1 ohm give 4096), and
-`protocore_ina219_current_ua` / `protocore_ina219_power_uw` scale the raw registers (power's LSB is 20x the current
-LSB). All of that math is unit-tested on a PC (see `test/test_ina219`); only the register
-reads/writes run on the ESP32.
+The bus voltage register holds the voltage in its upper 13 bits, at 4 mV for each bit (`Ina219.bus_mv`
+shifts and scales it). The shunt voltage register is a signed value, at 10 µV for each bit
+(`Ina219.shunt_uv`).
+
+To read the current and the power directly, the chip needs a **calibration** value. It comes from the
+shunt resistance and the current LSB that you select. `Ina219.calibration()` calculates
+`40960000 / (current_lsb_ua * shunt_mohm)` (thus 100 µA and 0.1 ohm give 4096). `Ina219.current_ua` /
+`Ina219.power_uw` scale the raw registers. The power LSB is 20 times the current LSB.
+
+The host test `native_ina219` covers all of that math. Only the register reads and writes run on the
+ESP32.

@@ -14,8 +14,8 @@
 #include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -40,7 +40,7 @@ void protocore_phase_machine_is(const uint8_t *work)
     PhaseMachineV.ok = i < MAX_SSH_CONNS && ssh_sess[i].phase == p;
 }
 
-// The one writer. Every advance below goes through it, so a phase change is a single site to read.
+// The one writer. Every advance below goes through it. Thus a phase change is a single site to read.
 static void phase_set(uint8_t i, SshPhase p)
 {
     if (i < MAX_SSH_CONNS)
@@ -90,7 +90,7 @@ void protocore_phase_machine_ident_done(const uint8_t *work)
     phase_set(i, SSH_PHASE_KEXINIT);
 }
 
-// Reached from an established connection when the peer opens the re-exchange, so this is the other
+// Reached from an established connection when the peer opens the re-exchange. Thus this is the other
 // place a phase worth resuming can still be current.
 void protocore_phase_machine_kexinit_done(const uint8_t *work)
 {
@@ -134,7 +134,7 @@ void protocore_phase_machine_service_done(const uint8_t *work)
 }
 
 // Authentication succeeding is one event: the connection is authenticated and the channel protocol
-// may start, so both are recorded here rather than at each call site.
+// may start. Thus both are recorded here and not at each call site.
 void protocore_phase_machine_auth_done(const uint8_t *work)
 {
     (void)work;
@@ -148,7 +148,7 @@ void protocore_phase_machine_auth_done(const uint8_t *work)
     phase_set(i, SSH_PHASE_OPEN);
 }
 
-// This end opens the re-exchange, so the phase it interrupts is still current here.
+// This end opens the re-exchange. Thus the phase it interrupts is still current here.
 void protocore_phase_machine_rekey_begin(const uint8_t *work)
 {
     (void)work;

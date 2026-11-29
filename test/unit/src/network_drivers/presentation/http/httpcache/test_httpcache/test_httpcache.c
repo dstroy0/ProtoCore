@@ -4,16 +4,19 @@
 // Host tests for the Cache-Control directive builder / parser / freshness helper
 // (network_drivers/presentation/http/httpcache/httpcache.h).
 //
-// RFC 9111 sec 4.2.1 states the freshness-lifetime rule as an ordered "first match" list, and every
-// cache between this origin and the client evaluates that same list. test_rfc9111_4_2_1_first_match
-// is the load-bearing case: it walks the four bullets in order and pins which one wins where two
-// apply, because a s-maxage that loses to max-age on a shared cache silently doubles the TTL a CDN
-// keeps. The parser cases lean on sec 5.2's "identified by a token, to be compared
-// case-insensitively, and have an optional argument that can use both token and quoted-string
-// syntax", which is exactly the tolerance a cache has to have.
+// RFC 9111 sec 4.2.1 states the freshness-lifetime rule as an ordered "first match" list. Every cache between this
+// origin and the client evaluates that same list.
+//
+// The main case is test_rfc9111_4_2_1_first_match. It walks the four bullets in order, and pins which one wins where
+// two apply. An s-maxage that loses to max-age on a shared cache silently doubles the TTL that a CDN keeps.
+//
+// The parser cases use sec 5.2. A token identifies each directive, and the compare is case-insensitive. An optional
+// argument can use both token and `quoted-string` syntax. A cache must have exactly that tolerance.
 
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -39,7 +42,7 @@ static const char *build(const protocore_cache_control *cc)
     return g_buf;
 }
 
-// RFC 9111 sec 4.2.1, the rules "and using the first match":
+// RFC 9111 sec 4.2.1: the rules, in order. The first match wins:
 //   1. shared cache + s-maxage present -> its value
 //   2. max-age present                 -> its value
 //   3. Expires minus Date              -> that difference
@@ -48,7 +51,7 @@ void test_rfc9111_4_2_1_first_match(void)
 {
     protocore_cache_control cc;
 
-    // Bullet 1 beats bullet 2, but only when the cache is shared.
+    // Bullet 1 beats bullet 2, but only on a shared cache.
     HttpcacheV.control_init_args.cc = &cc;
     Httpcache.control_init(httpcache_work);
     cc.s_maxage = 600;
@@ -88,7 +91,7 @@ void test_rfc9111_4_2_1_first_match(void)
     Httpcache.freshness_lifetime(httpcache_work);
     TEST_ASSERT_EQUAL_INT(3600, (int)HttpcacheV.value);
 
-    // Bullet 4: nothing explicit, so the caller is told to apply a heuristic (sec 4.2.2).
+    // Bullet 4: nothing explicit. Thus the call tells the caller to apply a heuristic (sec 4.2.2).
     HttpcacheV.control_init_args.cc = &cc;
     Httpcache.control_init(httpcache_work);
     HttpcacheV.freshness_lifetime_args.cc = &cc;
@@ -102,7 +105,7 @@ void test_rfc9111_4_2_1_first_match(void)
     Httpcache.freshness_lifetime(httpcache_work);
     TEST_ASSERT_EQUAL_INT(-1, (int)HttpcacheV.value);
 
-    // max-age=0 is present, not absent: it means "stale immediately", never "fall through".
+    // The directive max-age=0 is present, and not absent. It means "stale immediately", and never "fall through".
     HttpcacheV.control_init_args.cc = &cc;
     Httpcache.control_init(httpcache_work);
     cc.max_age = 0;
@@ -124,12 +127,12 @@ void test_rfc9111_4_2_1_first_match(void)
     TEST_ASSERT_EQUAL_INT(0, (int)HttpcacheV.value);
 }
 
-// sec 1.2.2: "delta-seconds = 1*DIGIT ... a non-negative integer". Absent is -1 here, so a fresh
+// sec 1.2.2: "delta-seconds = 1*DIGIT ... a non-negative integer". Absent is -1 here. Thus a fresh
 // set carries no directive at all and builds to nothing.
 void test_init_is_an_empty_directive_set(void)
 {
     protocore_cache_control cc;
-    memset(&cc, 0x5A, sizeof(cc));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cc), .val = (uint8_t)(0x5A), .bytes = (sizeof(cc)));
     HttpcacheV.control_init_args.cc = &cc;
     Httpcache.control_init(httpcache_work);
 
@@ -150,7 +153,7 @@ void test_init_is_an_empty_directive_set(void)
     TEST_ASSERT_EQUAL_INT32(-1, cc.max_stale);
     TEST_ASSERT_EQUAL_INT32(-1, cc.min_fresh);
 
-    // Nothing set means nothing to send: 0 rather than an empty header value.
+    // Nothing set means nothing to send: 0 and not an empty header value.
     HttpcacheV.control_build_args.buf = g_buf;
     HttpcacheV.control_build_args.cap = sizeof(g_buf);
     HttpcacheV.control_build_args.cc = &cc;
@@ -158,11 +161,11 @@ void test_init_is_an_empty_directive_set(void)
     TEST_ASSERT_EQUAL_UINT(0u, HttpcacheV.n);
 }
 
-// sec 5.2: "Cache-Control = #cache-directive"; the RFC 9110 sec 5.6.1 list rule is comma-separated
-// with optional whitespace, and sec 5.2.1.1 forbids the quoted form when generating
-// ("'max-age=5' not 'max-age=\"5\"'"). Each expected string spells the directive names sec 5.2.1 /
-// 5.2.2, RFC 8246 and RFC 5861 define, in this module's documented stable emission order (the list
-// rule itself fixes the separator, not the order).
+// Sec 5.2: "Cache-Control = #cache-directive". The RFC 9110 sec 5.6.1 list rule uses commas, with optional whitespace.
+// Sec 5.2.1.1 forbids the quoted form in output ("'max-age=5' not 'max-age=\"5\"'").
+//
+// Each expected string writes the directive names that sec 5.2.1 / 5.2.2, RFC 8246 and RFC 5861 define. They come in
+// this module's documented stable emission order. The list rule itself fixes the separator, and not the order.
 void test_build_emits_the_grammar(void)
 {
     protocore_cache_control cc;
@@ -215,16 +218,15 @@ void test_build_emits_the_grammar(void)
     cc.min_fresh = 5;
     TEST_ASSERT_EQUAL_STRING("only-if-cached, max-stale=10, min-fresh=5", build(&cc));
 
-    // sec 5.2.1.2: "If no value is assigned to max-stale, then the client will accept a stale
-    // response of any age" - the bare token, which this module spells as -2.
+    // Sec 5.2.1.2: a max-stale with no value means that the client accepts a stale response of any age. That is the
+    // bare token, which this module writes as -2.
     HttpcacheV.control_init_args.cc = &cc;
     Httpcache.control_init(httpcache_work);
     cc.max_stale = -2;
     TEST_ASSERT_EQUAL_STRING("max-stale", build(&cc));
 }
 
-// The byte count returned is the length of the value it wrote, and the value is NUL-terminated at
-// exactly that offset.
+// The returned byte count is the length of the value that the call wrote. A NUL ends the value at exactly that offset.
 void test_build_reports_its_own_length(void)
 {
     protocore_cache_control cc;
@@ -239,12 +241,12 @@ void test_build_reports_its_own_length(void)
     HttpcacheV.control_build_args.cc = &cc;
     Httpcache.control_build(httpcache_work);
     size_t n = HttpcacheV.n;
-    TEST_ASSERT_EQUAL_UINT(strlen("public, max-age=31536000, immutable"), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("public, max-age=31536000, immutable"), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_CHAR('\0', g_buf[n]);
 }
 
-// sec 5.2: directives are "identified by a token, to be compared case-insensitively", and the
-// argument "can use both token and quoted-string syntax", with the list rule allowing OWS.
+// Sec 5.2: a token identifies each directive, and the compare is case-insensitive. The argument can use both token and
+// `quoted-string` syntax, and the list rule allows OWS.
 void test_parse_is_tolerant_as_sec_5_2_requires(void)
 {
     protocore_cache_control cc;
@@ -258,7 +260,7 @@ void test_parse_is_tolerant_as_sec_5_2_requires(void)
     TEST_ASSERT_TRUE(cc.cc_immutable);
     TEST_ASSERT_EQUAL_INT32(600, cc.max_age);
 
-    // sec 5.2.3: a directive a cache does not understand is ignored, not an error.
+    // sec 5.2.3: a cache ignores a directive that it does not understand, and does not report an error.
     static const char UNKNOWN[] = "surrogate-control=foo, max-age=42, x-nonsense";
     HttpcacheV.control_parse_args.s = UNKNOWN;
     HttpcacheV.control_parse_args.len = sizeof(UNKNOWN) - 1;
@@ -268,7 +270,7 @@ void test_parse_is_tolerant_as_sec_5_2_requires(void)
     TEST_ASSERT_EQUAL_INT32(42, cc.max_age);
     TEST_ASSERT_FALSE(cc.cc_public);
 
-    // Nothing known at all: false, and the set is left at its defaults.
+    // Nothing known at all: false, and the set stays at its defaults.
     static const char NONE[] = "x-nonsense, another-thing=1";
     HttpcacheV.control_parse_args.s = NONE;
     HttpcacheV.control_parse_args.len = sizeof(NONE) - 1;
@@ -277,7 +279,7 @@ void test_parse_is_tolerant_as_sec_5_2_requires(void)
     TEST_ASSERT_FALSE(HttpcacheV.ok);
     TEST_ASSERT_EQUAL_INT32(-1, cc.max_age);
 
-    // A NULL value is refused rather than read.
+    // The call refuses a NULL value, and does not read it.
     HttpcacheV.control_parse_args.s = NULL;
     HttpcacheV.control_parse_args.len = 10;
     HttpcacheV.control_parse_args.cc = &cc;
@@ -286,7 +288,7 @@ void test_parse_is_tolerant_as_sec_5_2_requires(void)
     TEST_ASSERT_EQUAL_INT32(-1, cc.max_age);
 }
 
-// sec 5.2.1.2: max-stale with a value versus max-stale bare are different requests, so the parser
+// sec 5.2.1.2: max-stale with a value versus max-stale bare are different requests. Thus the parser
 // has to keep them apart. -1 absent, -2 bare, >= 0 the delta-seconds.
 void test_parse_separates_bare_max_stale_from_valued(void)
 {
@@ -318,9 +320,9 @@ void test_parse_separates_bare_max_stale_from_valued(void)
     TEST_ASSERT_EQUAL_INT32(5, cc.min_fresh);
 }
 
-// sec 1.2.2: "If a cache receives a delta-seconds value greater than the greatest integer it can
-// represent ... the cache MUST consider the value to be 2147483648 (2^31) or the greatest positive
-// integer it can conveniently represent." The field is int32_t, so that ceiling is 2147483647.
+// Sec 1.2.2: a cache can receive a delta-seconds value greater than the greatest integer it can represent. The cache
+// MUST then use 2147483648 (2^31), or the greatest positive integer that it can conveniently represent. The field is
+// int32_t. Thus that ceiling is 2147483647.
 void test_delta_seconds_saturates_rather_than_wrapping(void)
 {
     protocore_cache_control cc;
@@ -333,7 +335,7 @@ void test_delta_seconds_saturates_rather_than_wrapping(void)
     TEST_ASSERT_TRUE(HttpcacheV.ok);
     TEST_ASSERT_EQUAL_INT32(2147483647, cc.max_age);
 
-    // 2^31-1 itself survives unchanged, so the clamp is not eating a legal value.
+    // The value 2^31-1 itself survives unchanged. Thus the clamp does not eat a legal value.
     static const char TOP[] = "max-age=2147483647";
     HttpcacheV.control_parse_args.s = TOP;
     HttpcacheV.control_parse_args.len = sizeof(TOP) - 1;
@@ -449,7 +451,7 @@ void test_presets_match_their_documented_directives(void)
     Httpcache.freshness_lifetime(httpcache_work);
     TEST_ASSERT_EQUAL_INT(60, (int)HttpcacheV.value);
 
-    // Each preset starts from an empty set, so a reused struct carries nothing across.
+    // Each preset starts from an empty set. Thus a reused struct carries nothing across.
     HttpcacheV.immutable_asset_args.cc = &cc;
     HttpcacheV.immutable_asset_args.max_age = 10u;
     Httpcache.immutable_asset(httpcache_work);
@@ -460,15 +462,15 @@ void test_presets_match_their_documented_directives(void)
     TEST_ASSERT_EQUAL_INT32(-1, cc.max_age);
 }
 
-// A destination too small for the whole value writes nothing: a truncated Cache-Control is a
-// different set of directives, and a cache would act on it.
+// A destination too small for the whole value gets nothing. A truncated Cache-Control is a different set of directives,
+// and a cache would act on it.
 void test_build_refuses_a_short_buffer(void)
 {
     protocore_cache_control cc;
     HttpcacheV.immutable_asset_args.cc = &cc;
     HttpcacheV.immutable_asset_args.max_age = 31536000u;
     Httpcache.immutable_asset(httpcache_work);
-    const size_t want = strlen("public, max-age=31536000, immutable");
+    const size_t want = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("public, max-age=31536000, immutable"), .cap = MMGR_CARCER_MAX);
 
     char small[8];
     small[0] = 'x';

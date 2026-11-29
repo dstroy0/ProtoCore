@@ -4,10 +4,10 @@
 
 ## What this example teaches
 
-ESP-NOW is connectionless peer-to-peer radio messaging between ESP devices - no AP,
-no IP stack, no association. Each board broadcasts a counter every two seconds and
-prints any framed message it receives. Flash two boards on the same channel and they
-see each other over Serial. Messages carry a 1-byte type so a receiver can demux.
+ESP-NOW is radio messaging from peer to peer between ESP devices, with no connection. It needs no AP and no IP
+stack, and it does no association. Each board broadcasts a counter each two seconds. It writes each framed message that
+it receives to the serial port. Flash two boards on the same channel, and they see each other over Serial.
+Each message carries a 1-byte type, and thus a receiver can separate the message types.
 
 **Bring the radio up (but not associated), then begin:**
 
@@ -30,9 +30,9 @@ static void on_espnow(const uint8_t mac[6], uint8_t type, const uint8_t *payload
 protocore_espnow_broadcast(MSG_COUNTER, (const uint8_t *)msg, len);
 ```
 
-This sketch has no web server - it is pure radio - but to bridge ESP-NOW into the
-web stack you would call this library's `ws_send_*` from `on_espnow` to fan peer
-traffic out to browser WebSocket clients.
+This sketch has no web server, and it is only radio. To connect ESP-NOW to the web stack, call the
+`ws_send_*` functions of this library from `on_espnow`. They send the traffic of the peers to the browser
+WebSocket clients.
 
 ## Build and run
 
@@ -42,27 +42,43 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/L7-Application/EspNow/EspNow.ino
 ```
 
-Flash two boards on the same channel, open both Serial monitors @ 115200, and each
-prints the other's broadcast counter.
+Flash two boards on the same channel, and open both Serial monitors at 115200. Each shows the broadcast
+counter of the other board.
 
 ## Annotated source
 
-The complete sketch ([EspNow.ino](EspNow.ino)), reproduced verbatim with added
-explanatory comments:
+The complete sketch ([`EspNow.ino`](EspNow.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+/**
+ * @file EspNow.ino
+ * @brief ESP-NOW peer messaging (PROTOCORE_ENABLE_ESPNOW).
+ *
+ * Connectionless peer-to-peer radio messaging - no AP, no IP. Each board
+ * broadcasts a counter every 2 s and prints any framed message it receives.
+ * Flash two boards (same channel) and they see each other over the Serial monitor.
+ *
+ * Each message carries a 1-byte type, and thus a receiver can demux it. Here type 1 = "counter".
+ * To bridge into the web server, call this library's ws_send_* from the receive
+ * callback to fan ESP-NOW traffic out to browser WebSocket clients.
+ *
+ * NOTE: enable it for the whole build. In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_ESPNOW=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
+
 #define PROTOCORE_ENABLE_ESPNOW 1
 
+#include "protocore.h" // discovers the library (adds src/ to the include path)
+#include "network_drivers/physical/physical/physical.h"
 #include "services/radio/espnow/espnow.h"
-#include <esp_wifi.h> // esp_wifi_set_channel(); not pulled in transitively by WiFi.h
 
 static const uint8_t MSG_COUNTER = 1;
 static const uint8_t CHANNEL = 1;
 
-// Delivered for each framed message a peer broadcasts on this channel.
 static void on_espnow(const uint8_t mac[6], uint8_t type, const uint8_t *payload, size_t len)
 {
     Serial.printf("rx from %02x:%02x:%02x:%02x:%02x:%02x type=%u: ", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
@@ -74,17 +90,23 @@ static void on_espnow(const uint8_t mac[6], uint8_t type, const uint8_t *payload
 void setup()
 {
     Serial.begin(115200);
-    // ESP-NOW needs the radio up but not associated; STA mode on a fixed channel.
+    // ESP-NOW needs the radio up but not associated; STA mode pinned to a fixed channel.
+    PhysicalV.wifi.channel = CHANNEL;
+    Physical.wifi_radio_init(protocore_physical_span());
 
-    if (!protocore_espnow_begin(CHANNEL, on_espnow))
+    EspnowV.begin_args.channel = CHANNEL;
+    EspnowV.begin_args.cb = on_espnow;
+    Espnow.begin(protocore_espnow_span());
+    if (!EspnowV.ok)
     {
         Serial.println("ESP-NOW init failed");
         return;
     }
-    Serial.print("ESP-NOW up on channel ");
-    Serial.print(CHANNEL);
-    Serial.print(", my MAC ");
-    Serial.println(Physical.link->mac());
+    uint8_t mac[6];
+    PhysicalV.read.mac = mac;
+    Physical.egress_mac(protocore_physical_span());
+    Serial.printf("ESP-NOW up on channel %u, my MAC %02x:%02x:%02x:%02x:%02x:%02x\n", CHANNEL, mac[0], mac[1], mac[2],
+                  mac[3], mac[4], mac[5]);
 }
 
 void loop()
@@ -96,7 +118,11 @@ void loop()
         last = millis();
         char msg[24];
         int len = snprintf(msg, sizeof(msg), "count=%lu", (unsigned long)n++);
-        bool ok = protocore_espnow_broadcast(MSG_COUNTER, (const uint8_t *)msg, (size_t)len);
+        EspnowV.broadcast_args.type = MSG_COUNTER;
+        EspnowV.broadcast_args.payload = (const uint8_t *)msg;
+        EspnowV.broadcast_args.len = (size_t)len;
+        Espnow.broadcast(protocore_espnow_span());
+        bool ok = EspnowV.ok;
         Serial.printf("broadcast %s -> %s\n", msg, ok ? "ok" : "FAIL");
     }
 }

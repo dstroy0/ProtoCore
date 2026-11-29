@@ -240,7 +240,7 @@ static void caster_on_data(uint8_t slot)
     }
     if (r->streaming)
     {
-        // A streaming rover may send periodic GGA; the base already knows its position, so drain & ignore.
+        // A streaming rover may send periodic GGA; the base already knows its position. Thus drain & ignore.
         uint8_t sink[64];
         for (;;)
         {
@@ -303,7 +303,7 @@ static void caster_on_close(uint8_t slot)
     }
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to. on_abort and
+// Designated. Thus a member's position in the struct does not decide what it binds to. on_abort and
 // on_poll are unset: a null on_abort falls back to on_close, and this protocol is not polled.
 static const ProtoHandler s_caster_handler = {
     .on_accept = caster_on_accept, .on_data = caster_on_data, .on_close = caster_on_close};

@@ -5,45 +5,46 @@
 
 ## What this example teaches
 
-A **wireless tap**: put the radio in promiscuous (monitor) mode and forward every captured
-frame out the wired interface to a collector - "capture on Wi-Fi, forward to Ethernet". It
-wires three existing pieces together:
+A **wireless tap**. Put the radio in promiscuous (monitor) mode. Then forward each captured frame out of the
+wired interface to a collector: "capture on Wi-Fi, forward to Ethernet". It connects three current parts
+together:
 
 ```
 Wi-Fi radio ─protocore_promisc_begin()→ sink ─protocore_forward_ingress()→ ETH send cb ─UDP→ collector
 ```
 
-- **`services/promisc`** puts the radio in promiscuous mode (`protocore_promisc_begin(channel, sink)`) and
+- **`network_drivers/datalink/promisc`** puts the radio in promiscuous mode (`protocore_promisc_begin(channel, sink)`) and
   delivers each raw 802.11 frame (plus RSSI + channel) to your sink. Capture is strictly passive
   (no injection).
-- **`services/forward`** (the forwarding plane) bridges interfaces: register a Wi-Fi source and
-  an Ethernet destination, add a `WIFI → ETH` ALLOW rule (with a rate cap so a busy channel can't
-  swamp the uplink), and every ingress frame is handed to the Ethernet interface's send callback.
-- The **Ethernet egress** here wraps each frame in a **libpcap record** (`protocore_pcap_record_header()`
-  from `shared/pcap/pcap.h`, link type `PROTOCORE_DLT_IEEE802_11`) and UDPs it to the collector
-  with `Udp.client->sendto()`, which routes over the wired default route.
+- **`services/forward`** (the forward plane) is a bridge between interfaces. Register a Wi-Fi source and an
+  Ethernet destination, and add a `WIFI → ETH` ALLOW rule. Give it a rate cap, and thus a busy channel
+  cannot flood the uplink. The plane gives each input frame to the send callback of the Ethernet interface.
+- The **Ethernet egress** here puts each frame in a **libpcap record**. It uses
+  `protocore_pcap_record_header()` from `shared/pcap/pcap.h`, with the link type
+  `PROTOCORE_DLT_IEEE802_11`. It sends the record over UDP to the collector with `Udp.client->sendto()`,
+  which uses the wired default route.
 
-On the collector, receive the UDP datagrams, prepend one
-`protocore_pcap_global_header(..., PROTOCORE_DLT_IEEE802_11)`, and you have a `.pcap` **Wireshark** opens
-directly as 802.11.
+On the collector, receive each UDP datagram, and put one
+`protocore_pcap_global_header(..., PROTOCORE_DLT_IEEE802_11)` before them. Then you have a `.pcap` that
+**Wireshark** opens directly as 802.11.
 
 ## Filtering
 
-Forward only what you want with the plane's ingress **ACL** (`protocore_forward_acl_add()`) - e.g.
-match on the frame-control byte to forward management frames only, or deny a specific BSSID. The
-pure `wifi_frame_parse()` helper decodes the 802.11 header (type/subtype, the to/from-DS
-src/dst/bssid layout, sequence number) if you want to filter or annotate in your sink. Both the
-parser and the PCAP framing are host-tested (`pio test -e native_promisc`); the radio is
-ESP32-only.
+Forward only what you want, with the input **ACL** of the plane (`protocore_forward_acl_add()`). For
+example, match on the frame control byte to forward only management frames, or deny a specific BSSID. The
+pure `wifi_frame_parse()` helper reads the 802.11 header: the type/subtype, the `src`/`dst`/`bssid` layout
+for each To DS / From DS value, and the sequence number. Use it to filter or to add notes in your sink.
+The host test `pio test -e native_promisc` covers the parser and the PCAP frame format. The radio is for
+the ESP32 only.
 
 ## Throughput note
 
 This example calls `protocore_forward_ingress()` directly in the capture callback for clarity. On a
-busy channel, copy the frame and post it to the **FORWARD lane** of the preempting queue
-(`PROTOCORE_ENABLE_PREEMPT_QUEUE`) instead, so the radio callback stays light and the plane drains on
-a dedicated task - the same pattern the DMA ingest path uses.
+busy channel, copy the frame, and post it to the **FORWARD lane** of the preempt queue
+(`PROTOCORE_ENABLE_PREEMPT_QUEUE`) in its place. Thus the radio callback does little work, and a dedicated
+task runs the plane. The DMA input path uses the same pattern.
 
-## Build-flag note
+## A note on the build flag
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

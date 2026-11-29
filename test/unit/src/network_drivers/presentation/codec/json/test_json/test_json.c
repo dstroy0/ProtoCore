@@ -11,7 +11,8 @@
 // of its own does not. The writer's anchor is the object printed verbatim in RFC 8259 sec 13.
 
 #include "network_drivers/presentation/codec/json/json.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -27,7 +28,7 @@ void tearDown(void)
 static char g_buf[512];
 static protocore_json_writer g_w;
 
-// Bind the writer to the shared buffer and return it, so each case reads as one build.
+// Bind the writer to the shared buffer and return it. Thus each case reads as one build.
 static protocore_json_writer *wr(void)
 {
     JsonV.init_args.w = &g_w;
@@ -38,7 +39,7 @@ static protocore_json_writer *wr(void)
 }
 
 // RFC 8259 sec 13 prints this object verbatim. The whitespace between tokens is insignificant
-// (sec 2), so the writer's output is the same member order and the same values with none of it.
+// (sec 2). Thus the writer's output is the same member order and the same values with none of it.
 static const char *const RFC8259_DOC = "{\n"
                                        "  \"Image\": {\n"
                                        "      \"Width\":  800,\n"
@@ -130,7 +131,7 @@ void test_rfc8259_section_13_example_document(void)
                              "\"Height\":125,\"Width\":100},\"Animated\":false,"
                              "\"IDs\":[116,943,234,38793]}}",
                              protocore_json_c_str(w));
-    TEST_ASSERT_EQUAL_UINT(strlen(protocore_json_c_str(w)), protocore_json_length(w));
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (protocore_json_c_str(w)), .cap = MMGR_CARCER_MAX), protocore_json_length(w));
 }
 
 // RFC 8259 sec 7: quotation mark, reverse solidus and U+0000..U+001F MUST be escaped. The grammar
@@ -152,7 +153,7 @@ void test_rfc8259_mandatory_escapes(void)
     TEST_ASSERT_EQUAL_STRING("{\"k\":\"q\\\"\\\\\\u0001\\u001f\\b\\f\\n\\r\\t/\"}", protocore_json_c_str(w));
 }
 
-// A member name is a string too, so the same escaping applies to it.
+// A member name is a string too. Thus the same escaping applies to it.
 void test_member_name_is_escaped(void)
 {
     protocore_json_writer *w = wr();
@@ -202,16 +203,19 @@ static embed_bool get_str(const char *doc, const char *key, char *out, size_t ca
 //
 // Its UTF-8 form, from RFC 3629's four-byte pattern 11110uuu 10uuzzzz 10yyyyyy 10xxxxxx applied to
 // U+1D11E = 0b1_1101_0001_0001_1110:
+//
+// ```
 //   cp >> 18        = 0x00 -> 0xF0 | 0x00 = 0xF0
 //   (cp >> 12) & 3F = 0x1D -> 0x80 | 0x1D = 0x9D
 //   (cp >>  6) & 3F = 0x04 -> 0x80 | 0x04 = 0x84
 //    cp        & 3F = 0x1E -> 0x80 | 0x1E = 0x9E
+// ```
 void test_rfc8259_g_clef_surrogate(void)
 {
     static const unsigned char WANT[4] = {0xF0, 0x9D, 0x84, 0x9E};
     char out[16];
     TEST_ASSERT_TRUE(get_str("{\"clef\":\"\\uD834\\uDD1E\"}", "clef", out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(4u, strlen(out));
+    TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY(WANT, out, 4);
 }
 
@@ -226,11 +230,11 @@ void test_rfc3629_escape_widths(void)
     TEST_ASSERT_EQUAL_STRING("\\", out);
 
     TEST_ASSERT_TRUE(get_str("{\"k\":\"\\u00e9\"}", "k", out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(2u, strlen(out));
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY("\xC3\xA9", out, 2);
 
     TEST_ASSERT_TRUE(get_str("{\"k\":\"\\u20AC\"}", "k", out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(3u, strlen(out));
+    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY("\xE2\x82\xAC", out, 3);
 }
 
@@ -241,12 +245,12 @@ void test_rfc8259_unpaired_surrogate(void)
 {
     char out[16];
     TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uDEAD\"}", "k", out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(3u, strlen(out));
+    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY("\xEF\xBF\xBD", out, 3);
 
     // a high surrogate whose partner is not a low surrogate is unpaired too
     TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834\\u0041\"}", "k", out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(4u, strlen(out));
+    TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY("\xEF\xBF\xBD"
                              "A",
                              out, 4);
@@ -263,8 +267,8 @@ void test_rfc8259_two_character_escapes(void)
 }
 
 // The reader walks members of the top-level object only. In the sec 13 document the sole top-level
-// member is Image, so Width - which appears twice, nested - is not found, and Image itself is an
-// object rather than a string.
+// member is Image. Thus Width - which appears twice, nested - is not found, and Image itself is an
+// object and not a string.
 void test_reader_matches_only_top_level_members(void)
 {
     char out[64];
@@ -297,7 +301,7 @@ void test_reader_matches_only_top_level_members(void)
     TEST_ASSERT_FALSE(JsonV.ok);
 }
 
-// Whitespace between tokens carries no meaning (RFC 8259 sec 2), so a member found in the RFC's own
+// Whitespace between tokens carries no meaning (RFC 8259 sec 2). Thus a member found in the RFC's own
 // laid-out text is found in the compact form too.
 void test_reader_skips_insignificant_whitespace(void)
 {
@@ -383,7 +387,7 @@ void test_write_read_round_trip(void)
     TEST_ASSERT_FALSE(b);
 }
 
-// A value of the wrong shape is refused rather than coerced: a quoted number is not an integer and a
+// A value of the wrong shape is refused and not coerced: a quoted number is not an integer and a
 // quoted "true" is not a boolean.
 void test_reader_refuses_a_mismatched_type(void)
 {
@@ -486,7 +490,7 @@ void test_reader_guards(void)
     TEST_ASSERT_FALSE(JsonV.ok);
 }
 
-// A destination shorter than the value truncates to capacity and still terminates, rather than
+// A destination shorter than the value truncates to capacity and still terminates, and not
 // running past the buffer.
 void test_reader_truncates_to_capacity(void)
 {
@@ -500,7 +504,7 @@ void test_reader_truncates_to_capacity(void)
     TEST_ASSERT_EQUAL_STRING("a", tight);
 }
 
-// An output buffer that runs out latches ok false and leaves a terminated prefix behind, so a
+// An output buffer that runs out latches ok false and leaves a terminated prefix behind. Thus a
 // partial document is never mistaken for a whole one.
 void test_writer_overflow_latches_and_terminates(void)
 {
@@ -519,7 +523,7 @@ void test_writer_overflow_latches_and_terminates(void)
     JsonV.end_object_args.w = &w;
     Json.end_object(json_work);
     TEST_ASSERT_FALSE(protocore_json_ok(&w));
-    TEST_ASSERT_EQUAL_UINT(sizeof(small) - 1, strlen(small));
+    TEST_ASSERT_EQUAL_UINT(sizeof(small) - 1, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_TRUE(protocore_json_length(&w) < sizeof(small));
 }
 
@@ -552,7 +556,7 @@ void test_writer_unbalanced_close(void)
     TEST_ASSERT_FALSE(protocore_json_ok(w));
 }
 
-// No storage means the writer never claims to be ok, so a caller that checks the flag writes nothing.
+// No storage means the writer never claims to be ok. Thus a caller that checks the flag writes nothing.
 void test_writer_without_storage(void)
 {
     protocore_json_writer w;

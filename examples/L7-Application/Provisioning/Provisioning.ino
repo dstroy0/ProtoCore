@@ -7,7 +7,7 @@
  *
  * On first boot (no stored credentials) the device starts a softAP
  * "PC-Setup" and a catch-all DNS responder (raw lwIP UDP - no add-on
- * library), so connecting a phone pops the credentials form. Submitted SSID/PSK
+ * library). Thus connecting a phone pops the credentials form. Submitted SSID/PSK
  * persist to NVS and the device reboots into station mode and serves normally.
  *
  * No external libraries: only WiFi (softAP), lwIP UDP, and Preferences (NVS).

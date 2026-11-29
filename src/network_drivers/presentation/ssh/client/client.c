@@ -17,7 +17,7 @@
 #include "crypto/asymmetric/ed25519/ed25519.h"       // ssh-ed25519 host key + client auth
 #include "crypto/hash/sha256/sha256.h"
 #include "crypto/rng/rng.h"                // Rng
-#include "locus_carcerum/locus_carcerum.h" // protocore_worker_set_self (own scratch slot)
+#include "locus_carcerum/locus_carcerum.h" // protocore_worker_set_self (own scratch partition)
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/client/client.h"
@@ -28,13 +28,13 @@
 #include "network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.h" // SshKexHash (SHA-256/SHA-512 by method)
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"         // rsa-sha2-256/512 host-key verify
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
-#include "network_drivers/transport/tcp/client/client.h" // TcpClient: the dialed connection
-#include "network_drivers/transport/tcp/tcp.h"           // protocore_client_*
-#include "numeros_scribo/numeros_scribo.h"               // the one frame engine
-#include "octetus_introitus_exitus/octetus_introitus_exitus.h" // bytes.* writers / protocore_ssh_read_string_at() - the byte verbs this file frames with
-#include "proximus_operor/proximus_operor.h" // proxim.put_u32 - one unaligned store, not four
-#include "server/clock/clock.h"              // protocore_millis, pcdelay
-#include "server/core/worker/worker.h"       // temporary_buf_alloc for the large hybrid C_INIT
+#include "network_drivers/transport/tcp/client/client.h"       // TcpClient: the dialed connection.
+#include "network_drivers/transport/tcp/tcp.h"                 // The protocore_client_* calls.
+#include "numeros_scribo/numeros_scribo.h"                     // The single frame engine.
+#include "octetus_introitus_exitus/octetus_introitus_exitus.h" // The byte writers of the frames of this file.
+#include "proximus_operor/proximus_operor.h"                   // proxim.put_u32 - one unaligned store, not four
+#include "server/clock/clock.h"                                // protocore_millis, pcdelay
+#include "server/core/worker/worker.h"                         // temporary_buf_alloc for the large hybrid C_INIT
 #include "shared/log/log.h"
 
 #if PROTOCORE_ENABLE_PQC_KEX
@@ -45,12 +45,12 @@
 #endif
 
 // ---------------------------------------------------------------------------
-// Port-forward logging (RFC 4254 sec 7)
+// Port-forward log (RFC 4254 sec 7)
 // ---------------------------------------------------------------------------
 
 EMBED_BEGIN_DECLS
 
-// Log frames: each message's shape is fixed here, so nothing is parsed when one is emitted.
+// Log frames: this code sets the shape of each message. Thus the code parses nothing when it writes one.
 static const mmgr_field LOG_FWD_FAIL[] = {{MMGR_FK_LIT, 0, 9, "ssh-fwd: "}, MMGR_STR, MMGR_END};
 static const mmgr_field LOG_FWD_OPEN[] = {{MMGR_FK_LIT, 0, 46, "ssh-fwd: forwarded-tcpip open, local connect(:"},
                                           MMGR_U32,
@@ -64,14 +64,14 @@ static const mmgr_field LOG_FWD_UP[] = {
 // Client session state
 // ---------------------------------------------------------------------------
 
-#define SSH_CLI_SLOT 0 // the SSH packet/key pool slot the client borrows (MAX_SSH_CONNS >= 1)
+#define SSH_CLI_SLOT 0 // the SSH packet/key pool entry that the client borrows (MAX_SSH_CONNS >= 1)
 
 typedef struct
 {
     protocore_ssh_client_cfg cfg;
     protocore_ssh_client_state state;
 
-    int cid; ///< relay TCP connection (protocore_client), or -1.
+    int cid; ///< TCP connection to the remote server (protocore_client), or -1.
     uint32_t deadline_ms;
 
     SshKexAlg kex;         ///< negotiated key exchange.
@@ -83,10 +83,12 @@ typedef struct
     uint8_t qc[256];      ///< our KEX public Q_C: 32 (curve/hybrid X25519) / 65 (ecdh) / 256 (DH e, big-endian).
     size_t qc_len;
 #if PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761
-    // Hybrid decapsulation key: persists from C_INIT (KeyGen) to S_REPLY (Decaps) across round-trips,
-    // so it cannot live in the per-dispatch scratch arena. Only one hybrid is negotiated per session, so
-    // ML-KEM's dk and sntrup761's sk share storage. Each embeds its public key (ek at [1152..], pk at
-    // PROTOCORE_SNTRUP761_SK_PK_OFFSET), so the C_INIT / exchange-hash reconstruct it from here, not stored twice.
+    // Hybrid decapsulation key. It lasts from C_INIT (KeyGen) to S_REPLY (Decaps) across round-trips. Thus it cannot be
+    // in the per-dispatch scratch arena. A session negotiates only one hybrid. Thus the dk of ML-KEM and the sk of
+    // sntrup761 share storage.
+    //
+    // Each embeds its public key (ek at [1152..], pk at PROTOCORE_SNTRUP761_SK_PK_OFFSET). Thus the C_INIT /
+    // exchange-hash reconstruct it from here, and the code does not store it two times.
     union {
 #if PROTOCORE_ENABLE_PQC_KEX
         uint8_t mlkem_dk[MLKEM768_DK_BYTES];
@@ -100,17 +102,17 @@ typedef struct
 } SshClientStorage;
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_CLIENT_OFF_CTX 0u
 static_assert(SSH_CLIENT_OFF_CTX + sizeof(SshClientStorage) <= PROTOCORE_SSH_CLIENT_BORROW,
               "PROTOCORE_SSH_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     SSH_CLIENT_OFF_CTX % _Alignof(SshClientStorage) == 0,
     "SSH_CLIENT_OFF_CTX is not a multiple of alignof(SshClientStorage) - SSH_CLIENT_CTX() would return a misaligned "
@@ -132,17 +134,22 @@ typedef struct
 } SshClientOwnCtx;
 static SshClientOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(ssh_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_CLIENT_BORROW));
+LocusCarcerum(ssh_client_span_site, MMGR_MAXIMUM_SECURITY(ssh_client_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_ssh_client_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_SSH_CLIENT_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&ssh_client_span_site.ssh_client_span_cells,
+                                                              PROTOCORE_SSH_CLIENT_BORROW);
     }
     return s_own.span;
 }
 
-// The client engine is one translation unit; these are defined below in dependency order.
+// The client engine is one translation unit. Their definitions are below, in dependency order.
 static void cli_send(const uint8_t *work);
 static void cli_crypto_work(const uint8_t *work);
 static void protocore_ssh_client_begin(const uint8_t *work);
@@ -226,7 +233,7 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
         return EMBED_FALSE;
     }
 
-    // Pin the relay by the SHA-256 fingerprint of its host-key blob (type-agnostic, like known_hosts).
+    // Pin the remote server by the SHA-256 fingerprint of its host-key blob (type-agnostic, as known_hosts is).
     uint8_t *fwork = (cli_crypto_work(protocore_ssh_client_span()), SshClient.work);
     if (fwork == NULL)
     {
@@ -247,9 +254,9 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
         return EMBED_FALSE;
     }
 
-    // RFC 4253 sec 8 H, the one implementation both roles consume. The exchange values are SSH
-    // strings for an ECDH or hybrid KEX and mpints for dh-group14; K is a string only for a hybrid,
-    // where it is a fixed 32/64-byte hash sitting at the tail of k_be.
+    // RFC 4253 sec 8 H, the single implementation that both roles use. The exchange values are SSH strings for an ECDH
+    // or hybrid KEX, and mpints for dh-group14. K is a string only for a hybrid. There it is a fixed 32/64-byte hash at
+    // the tail of k_be.
     const SshSession *hs = &ssh_sess[SSH_CLI_SLOT];
     embed_bool pub_is_string = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex != SSH_KEX_DH_GROUP14;
     embed_bool k_is_string = EMBED_FALSE;
@@ -316,7 +323,7 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
     // ssh_kex_install_keys populates c2s/s2c per the RFC 4253 §7.2 letters for the negotiated
     // cipher/MAC; the packet layer's is_client flag selects the send/receive direction. The hybrids
     // encode K as a fixed 32/64-byte string (k_is_string); the classical methods as an mpint. The
-    // -sha512 method derives over SHA-512 (is512), so H and the session_id are 64 bytes.
+    // -sha512 method derives over SHA-512 (is512). Thus H and the session_id are 64 bytes.
     const embed_bool is512 = ssh_kex_is_sha512(SSH_CLIENT_CTX(protocore_ssh_client_span())->kex);
     const SshKdfInputs kdf_in = {.work = (cli_crypto_work(protocore_ssh_client_span()), SshClient.work),
                                  .K_be = k_be,
@@ -354,8 +361,8 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
 // Algorithm negotiation + KEXINIT (client)
 // ---------------------------------------------------------------------------
 
-// RFC 4253 sec 7.1 build, the one implementation both roles consume. The payload is built in the
-// connection's own storage and kept as I_C by the transport.
+// RFC 4253 sec 7.1 build, the single implementation that both roles use. The code builds the payload in the own storage
+// of the connection, and the transport keeps it as I_C.
 static embed_bool build_kexinit(void)
 {
     uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), SSH_CLI_SLOT);
@@ -444,8 +451,8 @@ static embed_bool build_kex_public(void)
     }
 #if PROTOCORE_ENABLE_PQC_KEX
     case SSH_KEX_MLKEM768_X25519: {
-        // ML-KEM-768 keypair (dk kept for Decaps; ek is embedded in dk) + an X25519 ephemeral. C_INIT
-        // (ek || Q_C) is assembled at send time; Q_C lives in qc[0..31].
+        // ML-KEM-768 keypair (dk kept for Decaps; dk embeds ek) + an X25519 ephemeral. The code assembles C_INIT (ek ||
+        // Q_C) at send time. Q_C is in qc[0..31].
         uint8_t d[32], z[32], ek[MLKEM768_EK_BYTES];
         RngV.fill_args.out = d;
         RngV.fill_args.len = sizeof(d);
@@ -469,9 +476,9 @@ static embed_bool build_kex_public(void)
 #endif
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
     case SSH_KEX_SNTRUP761_X25519: {
-        // sntrup761 keypair (sk kept for Decaps; pk is embedded in sk) + an X25519 ephemeral. C_INIT
-        // (pk || Q_C) is assembled at send time from sk; Q_C lives in qc[0..31]. pk is only needed
-        // transiently here (sk embeds a copy). So it borrows the scratch arena.
+        // sntrup761 keypair (sk kept for Decaps; sk embeds pk) + an X25519 ephemeral. The code assembles C_INIT (pk ||
+        // Q_C) at send time from sk. Q_C is in qc[0..31]. The code needs pk only for a short time here, because sk
+        // embeds a copy. Thus it borrows the scratch arena.
         uint8_t *pk = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_SNTRUP761_PK_BYTES,
                                                                               protocore_plain_owner());
         if (!pk)
@@ -522,7 +529,7 @@ static embed_bool handle_server_kexinit(const uint8_t *p, size_t len)
     if (SSH_CLIENT_CTX(protocore_ssh_client_span())->kex == SSH_KEX_MLKEM768_X25519)
     {
         // KEX_HYBRID_INIT (msg 30): string(C_INIT) where C_INIT = ek || Q_C (1216 B). Too large for
-        // the stack packet buffer, so build it in the client's scratch arena.
+        // the stack packet buffer. Thus build it in the client's scratch arena.
         SshSession *hs = &ssh_sess[SSH_CLI_SLOT];
         const uint8_t *ek =
             SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb.mlkem_dk + 1152; // ek follows the 1152-byte dk_pke in dk
@@ -551,9 +558,9 @@ static embed_bool handle_server_kexinit(const uint8_t *p, size_t len)
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
     if (SSH_CLIENT_CTX(protocore_ssh_client_span())->kex == SSH_KEX_SNTRUP761_X25519)
     {
-        // KEX_HYBRID_INIT (msg 30): string(C_INIT) where C_INIT = sntrup761_pk || Q_C (1190 B). pk is
-        // reconstructed from sk (it is embedded there). Too large for the stack packet buffer, so the
-        // packet is built in the client's scratch arena.
+        // KEX_HYBRID_INIT (msg 30): string(C_INIT), where C_INIT = sntrup761_pk || Q_C (1190 B). The code reconstructs
+        // pk from sk, which embeds it. Too large for the stack packet buffer. Thus the code builds the packet in the
+        // scratch arena of the client.
         SshSession *hs = &ssh_sess[SSH_CLI_SLOT];
         const uint8_t *pk =
             SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb.sntrup_sk + PROTOCORE_SNTRUP761_SK_PK_OFFSET;
@@ -580,8 +587,8 @@ static embed_bool handle_server_kexinit(const uint8_t *p, size_t len)
     }
 #endif
 
-    // KEXDH_INIT (msg 30): string(Q_C) for curve/ecdh, mpint(e) for DH. The exchange hash takes the
-    // value as it stands here, before either encoding is applied.
+    // KEXDH_INIT (msg 30): string(Q_C) for curve/ecdh, mpint(e) for DH. The exchange hash takes the value as it is
+    // here, before each encoding.
     SshSession *hs = &ssh_sess[SSH_CLI_SLOT];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hs->cpub, .src = SSH_CLIENT_CTX(protocore_ssh_client_span())->qc,
                .bytes = SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len);
@@ -592,7 +599,7 @@ static embed_bool handle_server_kexinit(const uint8_t *p, size_t len)
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = SSH_MSG_KEXDH_INIT);
     if (SSH_CLIENT_CTX(protocore_ssh_client_span())->kex == SSH_KEX_DH_GROUP14)
     {
-        // mpint(e): minimal, with a sign byte if the top bit is set.
+        // mpint(e): minimal, with a sign byte if the top bit is 1.
         uint32_t i = 0;
         while (i < SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len &&
                SSH_CLIENT_CTX(protocore_ssh_client_span())->qc[i] == 0)
@@ -625,11 +632,11 @@ static embed_bool handle_server_kexinit(const uint8_t *p, size_t len)
 }
 
 // ---------------------------------------------------------------------------
-// RFC 4253 - the outbound role's slot, scratch and framing
+// RFC 4253 - the connection, scratch and frame format of the outbound role
 // ---------------------------------------------------------------------------
 
-// The client is one connection on one slot, so its handshake crypto works out of that slot's bytes -
-// the same borrow the wire and the packet MAC come from. Null when the pool cannot cover the slot.
+// The client is one connection on one pool entry. Thus its handshake crypto works in the bytes of that entry. That is
+// the same borrow as for the wire and the packet MAC. Null when the pool cannot cover the entry.
 static void cli_crypto_work(const uint8_t *work)
 {
     (void)work;
@@ -641,17 +648,19 @@ static void cli_crypto_work(const uint8_t *work)
     SshClient.work = ssh_pkt[SSH_CLI_SLOT].crypto_work;
 }
 
-// Algorithm names, in the client's preference order per category (first = most preferred). The
-// client offers every algorithm and negotiates whatever the relay supports. It reuses the transport
-// crypto, so each primitive uses whatever hardware the target provides: RSA/DH on the MPI unit,
-// AES/SHA on their units, and NIST P-256 (ecdh-sha2-nistp256 + ecdsa-sha2-nistp256) on the ECC /
-// ECDSA accelerators where they exist - on the P4 mbedTLS's ecc_alt/ecdsa_alt route to them
-// (esp_ecc_point_multiply / esp_ecdsa_verify), HW-measured ~5 ms/point-mul. curve25519/ed25519 and
-// ML-KEM-768 have no hardware path on any ESP32 (the ECC unit does only NIST prime curves), so those
-// run in software on every variant.
+// Algorithm names, in the preference order of the client per category (first = most preferred). The client offers every
+// algorithm, and negotiates the ones that the remote server supports. It uses the transport crypto. Thus each primitive
+// uses the hardware of the target.
+//
+// RSA/DH use the MPI unit, and AES/SHA their own units. NIST P-256 (ecdh-sha2-nistp256 + ecdsa-sha2-nistp256) uses the
+// ECC / ECDSA accelerators where they exist. On the P4, the ecc_alt/ecdsa_alt of mbedTLS route to them
+// (esp_ecc_point_multiply / esp_ecdsa_verify), at ~5 ms per point-mul on hardware.
+//
+// curve25519/ed25519 and ML-KEM-768 have no hardware path on any ESP32, because the ECC unit does only NIST prime
+// curves. Thus those run in software on every variant.
 static const char NAME_ED25519[] = "ssh-ed25519";
 
-// Frame @p payload as a binary packet (encrypted once NEWKEYS is active) and write it to the relay.
+// Frame @p payload as a binary packet (encrypted after NEWKEYS), and write it to the remote server.
 static void cli_send(const uint8_t *work)
 {
     (void)work;
@@ -686,7 +695,7 @@ static void cli_state(const uint8_t *work)
     return;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 SshClientNs SshClient = {.send = cli_send,
                          .crypto_work = cli_crypto_work,
                          .state = cli_state,
@@ -739,9 +748,9 @@ static embed_bool send_userauth_publickey(void)
         return EMBED_FALSE;
     }
 
-    // Data to sign (RFC 4252 §7): string(session_id) || the userauth request up to (and including)
-    // the public-key blob, with the "signature present" flag set. session_id is 32 or 64 bytes (the
-    // -sha512 KEX), so the buffer carries SSH_KEXHASH_MAX_LEN of headroom over the 32-byte base.
+    // Data to sign (RFC 4252 §7): string(session_id) || the userauth request up to the end of the public-key blob. The
+    // "signature present" flag is 1. session_id is 32 or 64 bytes (the -sha512 KEX). Thus the buffer carries
+    // SSH_KEXHASH_MAX_LEN of headroom over the 32-byte base.
     size_t sid_len = 0;
     const uint8_t *sid = ssh_session_id(SSH_CLI_SLOT, &sid_len);
     if (sid == NULL)
@@ -807,8 +816,8 @@ static embed_bool send_userauth_publickey(void)
 static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, size_t len)
 {
     (void)slot;
-    // RFC 4253 sec 11: legal in every phase. DISCONNECT terminates immediately (11.1); IGNORE (11.2),
-    // DEBUG (11.3) and UNIMPLEMENTED (11.4) are consumed and never answered.
+    // RFC 4253 sec 11: legal in every phase. DISCONNECT terminates immediately (11.1). The client consumes IGNORE
+    // (11.2), DEBUG (11.3) and UNIMPLEMENTED (11.4), and never answers them.
     if (type == SSH_MSG_DISCONNECT)
     {
         cli_fail("relay sent DISCONNECT");
@@ -818,31 +827,30 @@ static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, 
     {
         return;
     }
-    // RFC 4252 sec 5.4: the server may send a banner at any time before authentication succeeds.
-    // This end has no screen to display it on, so it is consumed rather than answered.
+    // RFC 4252 sec 5.4: the server can send a banner at each time before the authentication succeeds. This end has no
+    // screen to show it. Thus the client consumes it, and does not answer it.
     if (type == SSH_MSG_USERAUTH_BANNER)
     {
         return;
     }
-    // Set by every arm that consumes the message; what is left is answered per RFC 4253 sec 11.4.
+    // Set by every arm that consumes the message. The client answers the other messages per RFC 4253 sec 11.4.
     embed_bool handled = EMBED_FALSE;
 
-    // RFC 8308 sec 2.2: "If a client or server offers 'ext-info-c' or 'ext-info-s' respectively, it
-    // MUST be prepared to accept an SSH_MSG_EXT_INFO message from the peer", and sec 2.4 allows it
-    // at two points - after NEWKEYS and after USERAUTH_SUCCESS. This end offers ext-info-c on every
-    // KEXINIT, so it is accepted whatever phase it lands in. sec 2.5: an extension this end does not
-    // implement is ignored, not an error.
+    // RFC 8308 sec 2.2: a client that offers 'ext-info-c', or a server that offers 'ext-info-s', MUST accept an
+    // SSH_MSG_EXT_INFO message from the peer. Its sec 2.4 permits it at two points: after NEWKEYS, and after
+    // USERAUTH_SUCCESS. This end offers ext-info-c on every KEXINIT. Thus the client accepts it in each phase. Its sec
+    // 2.5: the client ignores an extension that it does not implement, and that is not an error.
     if (type == SSH_MSG_EXT_INFO)
     {
         return;
     }
 
-    // RFC 4253 sec 9: a re-exchange may be started by either end at any time once the connection is
-    // running, so an inbound KEXINIT is not confined to the opening handshake. sec 7.1: "a party
-    // MUST respond with its own SSH_MSG_KEXINIT message, except when the received SSH_MSG_KEXINIT
-    // already was a reply."
-    // Staged and invoked after the message-type check: as the right operand of `&&` it must not run
-    // for a message that is not a KEXINIT.
+    // RFC 4253 sec 9: after the connection runs, each end can start a new key exchange at each time. Thus an inbound
+    // KEXINIT can also come after the first handshake. Its sec 7.1: a party MUST respond with its own SSH_MSG_KEXINIT
+    // message, except when the received SSH_MSG_KEXINIT was already a reply.
+    //
+    // Staged, and called after the message-type check. As the right operand of `&&`, it must not run for a message that
+    // is not a KEXINIT.
     embed_bool kexinit_unexpected = EMBED_FALSE;
     if (type == SSH_MSG_KEXINIT)
     {
@@ -947,8 +955,8 @@ static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, 
         }
         break;
     case SSH_PHASE_OPEN:
-        // The forward is asked for and not yet confirmed until REQUEST_SUCCESS, which is the state
-        // this end reports. The phase is already OPEN (RFC 4254 sec 7.1 is a channel-layer request).
+        // The client asked for the forward, and has no confirmation until REQUEST_SUCCESS. This end reports that state.
+        // The phase is already OPEN, because RFC 4254 sec 7.1 is a channel-layer request.
         if (SSH_CLIENT_CTX(protocore_ssh_client_span())->state != PROTOCORE_SSH_CLIENT_UP)
         {
             if (type == SSH_MSG_REQUEST_SUCCESS)
@@ -1005,7 +1013,7 @@ static void protocore_ssh_client_begin(const uint8_t *work)
 {
     (void)work;
     const protocore_ssh_client_cfg *cfg = SshClient.cfg;
-    if (!cfg || !cfg->host || !cfg->user || !cfg->auth_seed || !cfg->host_pin)
+    if (!cfg || cfg->ipv4 == 0u || !cfg->user || !cfg->auth_seed || !cfg->host_pin)
     {
         SshClient.ok = EMBED_FALSE;
         return;
@@ -1015,15 +1023,15 @@ static void protocore_ssh_client_begin(const uint8_t *work)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = protocore_ssh_client_span(), .val = 0, .bytes = sizeof(SshClientStorage));
     SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg = *cfg;
     SshConnectionV.chan.slot = SSH_CLI_SLOT;
-    SshConnection.channel_init(protocore_ssh_connection_span()); // the channel table this slot's bridges hang off
+    SshConnection.channel_init(protocore_ssh_connection_span()); // the channel table of the bridges of this connection
 
-    // Own a dedicated scratch arena, distinct from the server's worker(s): packet decryption borrows
-    // from the shared scratch, and that arena is single-accessor-per-task. begin() and poll() run in
-    // the same task, so claiming the slot here makes every later decrypt use the client's own arena.
+    // Own a dedicated scratch arena, separate from the worker(s) of the server. The packet decryption borrows from the
+    // shared scratch, and that arena is single-accessor-per-task. begin() and poll() run in the same task. Thus a claim
+    // of the partition here makes every later decrypt use the own arena of the client.
     protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
 
     uint16_t port = cfg->port ? cfg->port : 22;
-    TcpClientV.dial.host = cfg->host;
+    TcpClientV.dial.ipv4 = cfg->ipv4;
     TcpClientV.dial.port = port;
     TcpClientV.dial.timeout_ms = 8000;
     TcpClient.open(protocore_tcp_client_span());
@@ -1034,7 +1042,7 @@ static void protocore_ssh_client_begin(const uint8_t *work)
         SshClient.ok = EMBED_FALSE;
         return;
     }
-    // The slot is ours for the life of the forward, so an inbound accept passes over it.
+    // The connection entry is ours for the life of the forward. Thus an inbound accept passes over it.
     SshNetworkV.ssh_slot = SSH_CLI_SLOT;
     SshNetworkV.handle = SSH_CLIENT_CTX(protocore_ssh_client_span())->cid;
     SshNetworkV.stream.kind = SSH_STREAM_DIALED;
@@ -1184,8 +1192,8 @@ static void cli_fail(const char *why)
     cli_wipe();
 }
 
-// Wipe the client's state: the KEX private, its public, the hybrid decapsulation key and the
-// session id all live here for the life of one connection.
+// Wipe the state of the client. The KEX private, its public, the hybrid decapsulation key and the session id are all
+// here for the life of one connection.
 static void cli_wipe(void)
 {
     mmgr_zero_buf(protocore_ssh_client_span(), sizeof(SshClientStorage));

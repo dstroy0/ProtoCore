@@ -10,7 +10,7 @@
  * CONTINUATION) and HPACK-decodes it; tracks per-stream state and connection / stream flow
  * control; and answers control frames (SETTINGS ACK, PING ACK, WINDOW_UPDATE). Decoded requests
  * and body data are handed to the application through callbacks, and protocore_h2_conn_respond() serializes
- * a response as HEADERS + DATA frames. Outbound bytes go through a caller-supplied writer, so the
+ * a response as HEADERS + DATA frames. Outbound bytes go through a caller-supplied writer. Thus the
  * engine has no transport dependency and is host-testable by feeding it a byte stream.
  *
  * Fixed storage, no heap: one frame-reassembly buffer, one header-block buffer, an HPACK decoder
@@ -37,7 +37,7 @@ EMBED_BEGIN_DECLS
  *
  * One borrow per connection from the secure pool's persistent end, split by offset into the engine
  * context, the frame payload buffer, the header-block buffer, the HPACK emit scratch and the
- * 9-octet frame header. HTTP/2 runs over TLS, so the bytes are secure and the connection owns them.
+ * 9-octet frame header. HTTP/2 runs over TLS. Thus the bytes are secure and the connection owns them.
  */
 #define PROTOCORE_H2_CONN_BORROW                                                                                       \
     ((size_t)PROTOCORE_H2_CONN_RECORD + PROTOCORE_H2_MAX_FRAME + PROTOCORE_H2_HDR_BLOCK + PROTOCORE_H2_HDR_BLOCK +     \
@@ -139,17 +139,17 @@ typedef struct
     void (*const goaway)(uint8_t *work);
 } H2ConnNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in H2ConnV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in H2ConnV, or a region of the borrow at a fixed offset.
 void protocore_h2_conn_init(uint8_t *work);
 void protocore_h2_conn_recv(uint8_t *work);
 void protocore_h2_conn_respond(uint8_t *work);
 void protocore_h2_conn_goaway(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `H2Conn.init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `H2Conn.init(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const H2ConnNs H2Conn __attribute__((unused)) = {
     .init = protocore_h2_conn_init,
     .recv = protocore_h2_conn_recv,

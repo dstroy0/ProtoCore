@@ -35,9 +35,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 #define MBUS_START_SHORT 0x10u ///< short-frame start octet
 #define MBUS_START_LONG 0x68u  ///< long / control-frame start octet
@@ -267,7 +266,7 @@ typedef struct
  *   Mbus.build_ack_args.buf = ...;
  *   Mbus.build_ack_args.cap = ...;
  *   Mbus.build_ack(work);
- *   // Mbus.n is what the call reports
+ *   // Result: Mbus.n
  * @endcode
  *
  * @var MbusVars::build_ack_args
@@ -329,9 +328,8 @@ typedef struct
  * @var MbusNs::parse_var_header
  *                                decode the 12-octet variable-data-structure fixed header (the ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -374,8 +372,8 @@ typedef struct
     void (*const parse_var_header)(const uint8_t *work);
 } MbusNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in MbusV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in MbusV, or a region of the borrow at a fixed offset.
 void protocore_mbus_build_ack(const uint8_t *work);
 void protocore_mbus_build_short(const uint8_t *work);
 void protocore_mbus_build_long(const uint8_t *work);
@@ -390,10 +388,10 @@ void protocore_mbus_record_value_real(const uint8_t *work);
 void protocore_mbus_vif_decode(const uint8_t *work);
 void protocore_mbus_parse_var_header(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Mbus.build_ack(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Mbus.build_ack(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const MbusNs Mbus __attribute__((unused)) = {
     .build_ack = protocore_mbus_build_ack,
     .build_short = protocore_mbus_build_short,

@@ -1,25 +1,23 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for src/network_drivers/tls/tls.h - the slot-indexed surface the transport and the
-// presentation layer call TLS through.
+// Host tests for src/network_drivers/tls/tls.h, the surface with a connection index that the transport and the
+// presentation layer use to call TLS.
 //
-// handshake/ drives one TlsConn and record/ frames for it; neither knows what a connection slot is.
-// This file's subject is the table that joins them: it reads ciphertext out of the slot's receive
-// ring, hands whole records to the driver, and puts whatever the driver owes back on the wire
-// through the transport's context-safe raw write.
+// The directory handshake/ drives one TlsConn, and record/ frames for it. Neither knows what a connection index is. The
+// subject of this file is the table that joins them. It reads ciphertext out of the receive ring of the connection, and
+// gives whole records to the driver. It puts each reply of the driver on the wire through the context-safe raw write of
+// the transport.
 //
-// Why this suite exists at all: every one of these calls was an ungated `static inline` returning
-// EMBED_FALSE / -1 / 0, and each was the ONLY definition of its name. protocore_tls_write returned
-// -1 on every build, so TLS data never flowed, and nothing failed - the stubs linked cleanly and no
-// suite reached them. These cases are what makes a stub impossible to reintroduce silently: each
-// one asserts on behavior a stub cannot produce.
+// Each case asserts a behavior that a stub cannot make. An ungated `static inline` that returns EMBED_FALSE / -1 / 0
+// links with no error. If it is the ONLY definition of its name, no TLS data moves, and nothing fails. Thus these cases
+// make it impossible to add such a stub with no failure.
 
 #include "network_drivers/tls/tls.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "rx_feed.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -35,7 +33,7 @@ static protocore_pcb g_pcb;
 
 void setUp(void)
 {
-    memset(&g_pcb, 0, sizeof(g_pcb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_pcb), .val = (uint8_t)(0), .bytes = (sizeof(g_pcb)));
     ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
     ConnPool.init(protocore_conn_pool_span());
     protocore_net_host_reset();
@@ -46,7 +44,7 @@ void tearDown(void)
     protocore_tls_conn_free(0);
 }
 
-// Put slot 0 in the state an accept would leave it in, with a control block to write through.
+// Put connection 0 in the state that an accept leaves it in, with a control block to write through.
 static void arm_slot(uint8_t slot)
 {
     conn_pool[slot].id = slot;
@@ -58,7 +56,7 @@ static void arm_slot(uint8_t slot)
     ConnPool.set_state(protocore_conn_pool_span());
 }
 
-// Push bytes into the slot's receive ring, the way the stack's recv callback does.
+// Push bytes into the receive ring of the connection, as the recv callback of the stack does.
 static void push(uint8_t slot, const uint8_t *data, size_t len)
 {
     TcpConn *c = &conn_pool[slot];
@@ -72,8 +70,8 @@ static void push(uint8_t slot, const uint8_t *data, size_t len)
 // The credential
 // ---------------------------------------------------------------------------
 
-// This engine presents an RFC 7250 raw public key, so the credential is the 32-byte public key and
-// the 32-byte signing seed. Anything else is refused rather than half-installed.
+// This engine presents an RFC 7250 raw public key. Thus the credential is the 32-byte public key and the 32-byte seed
+// of the signature. The install refuses each other value, and does not install half of it.
 void test_the_credential_is_a_raw_ed25519_keypair(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
@@ -89,16 +87,16 @@ void test_a_credential_of_the_wrong_shape_is_refused(void)
 }
 
 // ---------------------------------------------------------------------------
-// Standing a connection up
+// Start of a connection
 // ---------------------------------------------------------------------------
 
-// A connection cannot begin before a credential is installed: this end would have nothing to sign
-// the CertificateVerify with (RFC 8446 sec 4.4.3).
+// A connection cannot begin before the install of a credential. Without it, this end has no key to sign the
+// CertificateVerify (RFC 8446 sec 4.4.3).
 void test_a_connection_needs_a_credential_first(void)
 {
     protocore_tls_conn_free(0);
     arm_slot(0);
-    // The suite's other cases install one; this asserts the guard, not the absence.
+    // The other cases of the suite install one. This case asserts the guard, and not the absence.
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
 }
@@ -110,10 +108,10 @@ void test_begin_binds_the_slot_and_leaves_it_unestablished(void)
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
 
     TEST_ASSERT_NOT_NULL(protocore_tls_conn_at(0));
-    TEST_ASSERT_FALSE(protocore_tls_established(0)); // no ClientHello has arrived yet
+    TEST_ASSERT_FALSE(protocore_tls_established(0)); // No ClientHello arrived yet.
 }
 
-// A slot outside the pool is refused rather than indexed.
+// The call refuses a connection index outside the pool, and does not index it.
 void test_a_slot_outside_the_pool_is_refused(void)
 {
     TEST_ASSERT_FALSE(protocore_tls_conn_begin(MAX_CONNS));
@@ -129,26 +127,26 @@ void test_a_slot_outside_the_pool_is_refused(void)
 // The framing: whole records only
 // ---------------------------------------------------------------------------
 
-// RFC 8446 sec 5.1: the 5-byte header carries the fragment length. A record that has not fully
-// arrived is left in the ring, so the handshake is never handed a partial one. This is the case a
-// stub could never pass: it distinguishes "nothing yet" from "failed".
+// RFC 8446 sec 5.1: the 5-byte header carries the fragment length. A record that did not fully arrive stays in the
+// ring. Thus the handshake never gets a partial one. A stub cannot pass this case, because it must tell "nothing yet"
+// from "failed".
 void test_a_partial_record_is_left_in_the_ring(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
     arm_slot(0);
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
 
-    // A header claiming 64 octets, with only 8 of them delivered.
+    // A header that claims 64 octets, with only 8 of them delivered.
     const uint8_t hdr[5] = {0x16, 0x03, 0x01, 0x00, 0x40};
     push(0, hdr, sizeof(hdr));
     const uint8_t part[8] = {0};
     push(0, part, sizeof(part));
 
-    TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0)); // still handshaking, nothing consumed
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0)); // The handshake continues, and the seam consumes nothing.
 
     ConnPoolV.slot = 0;
     ConnPool.available(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT(13, ConnPoolV.n); // every byte still there, awaiting the rest
+    TEST_ASSERT_EQUAL_UINT(13, ConnPoolV.n); // Every byte is still there, and waits for the rest.
 }
 
 // Fewer bytes than a header is the same answer, and consumes nothing.
@@ -167,8 +165,8 @@ void test_less_than_a_header_consumes_nothing(void)
     TEST_ASSERT_EQUAL_UINT(2, ConnPoolV.n);
 }
 
-// A fragment longer than this build's record cap is not framed: sec 5.1 bounds TLSPlaintext, and a
-// header claiming more than the receive region holds cannot be honoured.
+// The seam does not frame a fragment longer than the record cap of this build. Sec 5.1 bounds TLSPlaintext. A header
+// that claims more than the receive region holds is not possible to accept.
 void test_an_over_long_fragment_is_not_framed(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
@@ -185,10 +183,9 @@ void test_an_over_long_fragment_is_not_framed(void)
 // A malformed record fails the connection
 // ---------------------------------------------------------------------------
 
-// A whole record that is not a handshake this end can take ends the connection, and the driver
-// records its alert (RFC 8446 sec 6). A negative return is what tells the presentation layer to
-// abort - a stub returning -1 unconditionally would pass this one, which is why the cases above
-// pin the 0 answers too.
+// A whole record that is not a handshake that this end can take ends the connection. The driver records its alert (RFC
+// 8446 sec 6). A negative return tells the presentation layer to abort. A stub that always returns -1 passes this case.
+// Thus the cases above also pin the 0 answers.
 void test_a_malformed_record_fails_the_connection(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
@@ -211,8 +208,8 @@ void test_a_malformed_record_fails_the_connection(void)
 // Writing before the keys exist
 // ---------------------------------------------------------------------------
 
-// Application data cannot be sealed until the application traffic keys are installed, so a write
-// before the handshake completes is refused rather than sent in the clear.
+// The seal of application data needs the application traffic keys. Thus the seam refuses a write before the handshake
+// completes, and does not send it in the clear.
 void test_a_write_before_the_handshake_is_refused(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
@@ -224,8 +221,8 @@ void test_a_write_before_the_handshake_is_refused(void)
     TEST_ASSERT_EQUAL_UINT(before, protocore_net_host_tx_len); // nothing reached the wire
 }
 
-// And a read finds nothing rather than reporting a failure, so a caller polling an idle connection
-// is not told it died.
+// A read finds nothing, and does not report a failure. Thus a caller that polls an idle connection does not get a false
+// report that it died.
 void test_a_read_with_nothing_buffered_reports_nothing(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
@@ -240,13 +237,12 @@ void test_a_read_with_nothing_buffered_reports_nothing(void)
 // Teardown
 // ---------------------------------------------------------------------------
 
-// Freeing a slot wipes the key generations it installed: the storage is this module's and the next
-// connection on the slot reuses it, so no key material may stay resident.
+// The free of a connection wipes the key generations that it installed. The storage belongs to this module, and the
+// next connection on that index uses it again. Thus no key material can stay in memory.
 //
-// What a wipe promises is the SECRETS - the AEAD schedule, the write IV and the record nonce - plus
-// the ready flag and the sequence number. TlsRecordKeys::cipher is the negotiated AEAD identifier,
-// not a secret, and is deliberately left. Asserting the whole struct went to zero would be asserting
-// more than the record layer offers.
+// A wipe clears the SECRETS: the AEAD schedule, the write IV and the record nonce. It also clears the ready flag and
+// the sequence number. TlsRecordKeys::cipher is the negotiated AEAD identifier. It is not a secret, and the wipe keeps
+// it. An assert of a zero struct asserts more than the record layer gives.
 static uint8_t any_set(const uint8_t *p, size_t n)
 {
     uint8_t any = 0;
@@ -265,27 +261,27 @@ void test_free_wipes_the_key_generations(void)
 
     TlsConn *c = protocore_tls_conn_at(0);
     TEST_ASSERT_NOT_NULL(c);
-    memset(&c->ap_tx, 0xAB, sizeof(c->ap_tx));
-    memset(&c->hs_rx, 0xAB, sizeof(c->hs_rx));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c->ap_tx), .val = (uint8_t)(0xAB), .bytes = (sizeof(c->ap_tx)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c->hs_rx), .val = (uint8_t)(0xAB), .bytes = (sizeof(c->hs_rx)));
 
     protocore_tls_conn_free(0);
 
-    // What this layer can see: the write IV and the record nonce are gone, the generation is not
-    // ready, and the sequence number restarts. The AEAD schedule inside gcm[] is aes128gcm's own
-    // contract - Aes128GcmWork is private to that file, so it is asserted in its suite, not here.
+    // What this layer can see: the write IV and the record nonce are zero, the generation is not ready, and the
+    // sequence number starts again. The AEAD schedule inside gcm[] is the own contract of aes128gcm, because
+    // Aes128GcmWork is private to that file. Thus its suite asserts it, and this suite does not.
     TEST_ASSERT_EQUAL_UINT8(0, any_set(c->ap_tx.iv, sizeof(c->ap_tx.iv)));
     TEST_ASSERT_EQUAL_UINT8(0, any_set(c->ap_tx.nonce, sizeof(c->ap_tx.nonce)));
     TEST_ASSERT_FALSE(c->ap_tx.ready);
     TEST_ASSERT_EQUAL_UINT64(0, c->ap_tx.seq);
 
-    // Every direction, not just the one: a connection installs four generations.
+    // Every direction, and not only one: a connection installs four generations.
     TEST_ASSERT_EQUAL_UINT8(0, any_set(c->hs_rx.iv, sizeof(c->hs_rx.iv)));
     TEST_ASSERT_FALSE(c->hs_rx.ready);
 
     TEST_ASSERT_FALSE(protocore_tls_established(0));
 }
 
-// The slot can be stood up again after a free, on the bytes the previous connection used.
+// The connection index can start again after a free, on the bytes that the previous connection used.
 void test_a_slot_stands_up_again_after_a_free(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));

@@ -116,7 +116,7 @@ def _shared_body_start(src, f, name):
     A vendor callback whose signature changed between SDK versions is written as two heads in
     `#if` / `#else` arms over one body: each arm opens a brace, the `#endif` closes the choice, and
     the statements after it are compiled either way. espnow's `on_recv` is that shape. A
-    declaration put after one arm's brace is invisible to the other and duplicated in the first, so
+    declaration put after one arm's brace is invisible to the other and duplicated in the first. Thus
     the borrow goes after the `#endif`. Returns f.end() for the ordinary one-head function.
     """
     m = re.compile(r"^[ \t]*#\s*(else|elif)\b[^\n]*\n", re.M).search(src, f.end())
@@ -172,12 +172,12 @@ def funnel(src, module, borrow, notes, stated=()):
     if not m:
         notes.append("no file-static context to funnel")
         return src
-    # A borrow arrives zeroed, so an initialized context has a default the move would silently
+    # A borrow arrives zeroed. Thus an initialized context has a default the move would silently
     # drop. Where that default belongs - an init entry, a first-use path, a constant the entries
-    # read - is the module's call, not this tool's, so it refuses and says what it saw.
+    # read - is the module's call, not this tool's. Thus it refuses and says what it saw.
     if m.group("init"):
-        # A designated initializer names its members, so what the caller already seats can be
-        # subtracted and only the rest refused. A positional one names nothing, so all of it is
+        # A designated initializer names its members. Thus what the caller already seats can be
+        # subtracted and only the rest refused. A positional one names nothing. Thus all of it is
         # unstated and the whole initializer is reported.
         seeded = set(re.findall(r"\.(\w+)\s*=", m.group("init")))
         missing = sorted(seeded - set(stated)) if seeded else [m.group("name")]
@@ -211,7 +211,7 @@ def funnel(src, module, borrow, notes, stated=()):
 
     # A function that reaches the context needs the borrow to reach it with - and so does a
     # function that only passes the borrow on to one that does. Threading a helper puts `work` in
-    # its callers, so the scan repeats until no body names a `work` it was never given. One pass
+    # its callers. Thus the scan repeats until no body names a `work` it was never given. One pass
     # left the callers of a threaded helper referencing an identifier that is not there.
     threaded, callbacks = [], []
     for _ in range(64):

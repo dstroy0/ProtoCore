@@ -57,8 +57,8 @@ typedef struct
  * @brief GHASH (NIST SP 800-38D sec 6.3), 4-bit table.
  *
  * A caller sets the members a call takes, invokes it through ::Ghash with the bytes it runs out of, and
- * reads the outcome off the same handle. How those bytes are carved is this module's and is never named
- * here.
+ * reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never names
+ * it.
  *
  * @code{.c}
  *   Ghash.key_args.h = h;
@@ -91,7 +91,7 @@ typedef struct
  *
  * @c work is PROTOCORE_GHASH_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the call,
  * so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes it,
- * holds it, releases it, nor wipes it. The borrow IS the table, so two subkeys are two borrows and never collide, and
+ * holds it, releases it, nor wipes it. The borrow IS the table. Thus two subkeys are two borrows and never collide, and
  * the table dies with the release.
  *
  * No storage member and no context: a caller sets operands and reads @ref GhashVars::ok, and that is all
@@ -116,16 +116,16 @@ typedef struct
     void (*const update)(uint8_t *work);
 } GhashNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in GhashV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in GhashV, or a region of the borrow at a fixed offset.
 void protocore_ghash_key_init(uint8_t *work);
 void protocore_ghash_mul(uint8_t *work);
 void protocore_ghash_update(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Ghash.key_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Ghash.key_init(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const GhashNs Ghash __attribute__((unused)) = {
     .key_init = protocore_ghash_key_init,
     .mul = protocore_ghash_mul,

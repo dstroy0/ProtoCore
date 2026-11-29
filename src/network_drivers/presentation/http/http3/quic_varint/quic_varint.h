@@ -19,22 +19,21 @@ EMBED_BEGIN_DECLS
  *
  * This is the foundational primitive of the HTTP/3 stack. Pure and host-tested.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_QUIC_VARINT_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Largest value a QUIC varint can hold (2^62 - 1). */
 #define QUIC_VARINT_MAX 0x3FFFFFFFFFFFFFFFull
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*len)(const uint8_t *, uint64_t);
@@ -45,14 +44,14 @@ PROTOCORE_NS_LAYOUT(QuicVarintNs, len, encode, decode);
 
 /**
  * @brief Bytes value encodes to (1 / 2 / 4 / 8), or 0 if it exceeds .
- * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param value Value
  * @return The size_t.
  */
 size_t protocore_quic_varint_len(const uint8_t *work, uint64_t value);
 /**
  * @brief Encode value in its shortest form. bytes written, or 0 on overflow .
- * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param value Value
@@ -61,7 +60,7 @@ size_t protocore_quic_varint_len(const uint8_t *work, uint64_t value);
 size_t protocore_quic_varint_encode(const uint8_t *work, uint8_t *out, size_t cap, uint64_t value);
 /**
  * @brief Decode a varint at in. Sets value and consumed (1/2/4/8). false if .
- * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param in In
  * @param len Len
  * @param value Value

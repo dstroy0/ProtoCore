@@ -17,7 +17,7 @@
  * and dot-stuffed (RFC 5321 sec 4.5.2) ahead of the "<CRLF>.<CRLF>" end of mail data indication
  * (sec 4.1.1.4).
  *
- * ::SmtpNs::run walks the dialogue over the byte seam in @ref SmtpVars::transport, so a scripted
+ * ::SmtpNs::run walks the dialogue over the byte seam in @ref SmtpVars::transport. Thus a scripted
  * transport runs the whole exchange on the host. ::SmtpNs::send binds that seam to the outbound
  * client transport (::TcpClient) and blocks until the message is accepted.
  *
@@ -57,7 +57,7 @@ EMBED_ENUM_BYTE(
 );
 
 /**
- * @brief The byte seam the dialogue rides. Every octet leaves and arrives through these two, so the
+ * @brief The byte seam the dialogue rides. Every octet leaves and arrives through these two. Thus the
  * same engine runs over a socket or over a scripted mock.
  *
  * @return send: bytes written, which must equal @p len, or < 0 on error.
@@ -70,7 +70,7 @@ typedef int (*SmtpRecvFn)(void *ctx, uint8_t *buf, size_t cap);
  * @brief Upgrade the live channel to TLS in place, after the server's 220 to STARTTLS
  * (RFC 3207 sec 4).
  *
- * Called once, mid-session. Every later send and recv on the same @p ctx carries TLS records, so
+ * Called once, mid-session. Every later send and recv on the same @p ctx carries TLS records. Thus
  * the switch belongs to the transport and the engine keeps the one pair of function pointers.
  * @return true when the handshake completed.
  */
@@ -126,7 +126,7 @@ typedef struct
  * @brief The SMTP client.
  *
  * A caller sets the members a call takes, invokes it through ::Smtp, and reads the outcome off the
- * same handle. There is no slot member: the module drives one session at a time, so no call has a
+ * same handle. There is no slot member: the module drives one session at a time. Thus no call has a
  * row to name.
  *
  * @var SmtpVars::session
@@ -172,15 +172,15 @@ typedef struct
     void (*const send)(const uint8_t *work);
 } SmtpNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SmtpV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SmtpV, or a region of the borrow at a fixed offset.
 void protocore_smtp_run(uint8_t *work);
 void protocore_smtp_send(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Smtp.run(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Smtp.run(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const SmtpNs Smtp __attribute__((unused)) = {
     .run = protocore_smtp_run,
     .send = protocore_smtp_send,
@@ -189,9 +189,9 @@ static const SmtpNs Smtp __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_SMTP_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

@@ -19,7 +19,7 @@
 #include "crypto/cipher/chacha20/chacha20.h"
 
 // The one definition, private to this TU. Only what is not derivable: the keystream block sits at a
-// fixed offset in the caller's borrow, so a macro computes it from the pointer rather than the context
+// fixed offset in the caller's borrow. Thus a macro computes it from the pointer and not the context
 // holding it.
 typedef struct
 {
@@ -34,10 +34,10 @@ static_assert(CHACHA20_OFF_KS + PROTOCORE_CHACHA20_BLOCK_LEN <= PROTOCORE_CHACHA
               "PROTOCORE_CHACHA20_BORROW is short of the state and the keystream block - raise it in "
               "protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(CHACHA20_OFF_CTX % _Alignof(Chacha20Ctx) == 0,
               "CHACHA20_OFF_CTX is not a multiple of alignof(Chacha20Ctx) - CHACHA20_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");

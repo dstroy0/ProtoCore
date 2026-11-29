@@ -10,7 +10,7 @@
  * capability axis before any type does.
  *
  * A module calls protocore_sha_hw_block / protocore_aes_hw_block / protocore_rsa_modmul inside its
- * own hardware arm and includes nothing to get them, so nothing under src/ names a HAL path. Each
+ * own hardware arm and includes nothing to get them. Thus nothing under src/ names a HAL path. Each
  * include is gated on its own capability, which the arm's answers header stated.
  *
  * @author  Douglas Quigg (dstroy0)

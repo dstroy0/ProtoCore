@@ -22,13 +22,13 @@
 #include "crypto/hash/sha1/sha1.h"
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/presentation/http/websocket/websocket.h"
-#include "network_drivers/session/ws/ws.h" // SessionWs: the channel this handshake opens
-#include "server/core/worker/worker.h"     // the pool the digest borrow comes from
-#include "spatium/spatium.h"               // mmgr_span, spat.ok
+
+#include "server/core/worker/worker.h" // the pool the digest borrow comes from
+#include "spatium/spatium.h"           // mmgr_span, spat.ok
 #endif
 #if PROTOCORE_ENABLE_SSE
 #include "network_drivers/presentation/http/sse/sse.h"
-#include "network_drivers/session/sse/sse.h" // SessionSse: the stream this handshake opens
+
 #endif
 
 #if PROTOCORE_ENABLE_WEBSOCKET
@@ -210,8 +210,8 @@ embed_bool ws_do_upgrade(uint8_t *work, uint8_t slot_id, const HttpReq *req, uin
 #if PROTOCORE_ENABLE_WS_DEFLATE
     WsV.pmd = pmd;
 #endif
-    SessionWs.open(work);
-    if (!SessionWsV.ok)
+    Ws.channel_open(protocore_ws_span());
+    if (!WsV.ok)
     {
         // No channel available -- abort the connection (transport owns the teardown)
         ConnPoolV.slot = slot_id;
@@ -253,7 +253,7 @@ embed_bool protocore_sse_do_upgrade(uint8_t *work, uint8_t slot_id, const HttpRe
     ConnPool.flush(protocore_conn_pool_span());
 
     // Copy the path BEFORE resetting the parser: http_reset() zeroes the whole
-    // HttpReq (including req->path), so a pointer into it would dangle. The saved
+    // HttpReq (including req->path). Thus a pointer into it would dangle. The saved
     // path is what protocore_sse_broadcast() matches against.
     char path[MAX_PATH_LEN];
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = req->path, .cap = sizeof(path));
@@ -264,8 +264,8 @@ embed_bool protocore_sse_do_upgrade(uint8_t *work, uint8_t slot_id, const HttpRe
     SseV.slot = slot_id;
     SseV.route.path = path;
     SseV.id = route_id;
-    SessionSse.open(work);
-    if (!SessionSseV.ok)
+    Sse.stream_open(protocore_sse_span());
+    if (!SseV.ok)
     {
         ConnPoolV.slot = slot_id;
         ConnPool.abort_slot(protocore_conn_pool_span()); // transport owns detach + reset + RST
@@ -330,7 +330,7 @@ void ws_send_binary(uint8_t ws_id, const uint8_t *data, uint16_t len)
     Ws.send_frame(protocore_ws_span());
     if (WsV.ok)
     {
-        // connection, so the false half of this re-check is unreachable from a host test.
+        // connection. Thus the false half of this re-check is unreachable from a host test.
         ConnPoolV.slot = ws->slot_id;
         ConnPool.active(protocore_conn_pool_span());
         if (ConnPoolV.ok)
@@ -381,7 +381,7 @@ void protocore_sse_send(uint8_t protocore_sse_id, const char *data, const char *
     Sse.write(protocore_sse_span());
     if (SseV.ok)
     {
-        // has itself checked protocore_conn_active(), so the slot is still live here.
+        // has itself checked protocore_conn_active(). Thus the slot is still live here.
         ConnPoolV.slot = sse->slot_id;
         ConnPool.active(protocore_conn_pool_span());
         if (ConnPoolV.ok)
@@ -413,7 +413,7 @@ void protocore_sse_broadcast(const char *path, const char *data, const char *eve
         Sse.write(protocore_sse_span());
         if (SseV.ok)
         {
-            // connection, so the false half of this re-check is unreachable from a host test.
+            // connection. Thus the false half of this re-check is unreachable from a host test.
             ConnPoolV.slot = sse->slot_id;
             ConnPool.active(protocore_conn_pool_span());
             if (ConnPoolV.ok)

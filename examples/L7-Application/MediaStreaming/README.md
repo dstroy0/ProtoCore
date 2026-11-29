@@ -1,30 +1,31 @@
 # MediaStreaming - live camera video + microphone audio (XIAO ESP32-S3 Sense)
 
-**Layer:** L7-Application · **Board:** Seeed XIAO ESP32-S3 Sense · **Core:** arduino-esp32 3.x · **PSRAM required**
+**Layer:** L7-Application · **Board:** `Seeed` XIAO ESP32-S3 Sense · **Core:** arduino-esp32 3.x · **PSRAM required**
 
-Turn the board into a tiny webcam-with-a-mic: browse to it and you get a **live MJPEG video** from the
-OV2640 camera and a **live audio player** fed by the onboard PDM microphone - both streamed by the server.
+This makes the board a small web camera with a microphone. Open it in a browser, and you get a **live
+MJPEG video** from the OV2640 camera. You also get a **live audio player**, with the sound of the PDM
+microphone on the board. The server streams the two.
 
 ## What this example teaches
 
 Every response here goes out through **one** library call:
 
 ```cpp
-server.send_chunked(slot, 200, content_type, source, ctx);
+send_chunked(slot, 200, content_type, source, ctx);
 ```
 
-`send_chunked` pages an **unbounded** body onto the wire in **constant memory** - it pulls a few KB from
-your `source` callback each time the TCP send window has room, and resumes on the next loop as it drains. So
-the body can be far larger than any buffer, and it is never truncated at the window. The two sources here are
-**live hardware producers**:
+`send_chunked` sends a body with **no limit** to the wire, in **constant memory**. It gets a few KB from your
+`source` callback each time that the TCP send window has space. It continues on the next loop, as the
+window gets space again. Thus the body can be much larger than each buffer, and the window never cuts it.
+The two sources here are **live hardware sources**:
 
 - **Video** (`/video`): each call frames one JPEG into a `multipart/x-mixed-replace` MJPEG stream - the exact
   format a browser `<img>` plays as motion video. The `source` is a small state machine: emit the part
-  boundary + headers, then the JPEG bytes, then grab the next frame. It never returns 0, so the stream runs
-  until the browser disconnects.
+  boundary + headers, then the JPEG bytes, then grab the next frame. It never returns 0, and thus the stream runs
+  until the browser closes the connection.
 - **Audio** (`/audio.wav`): emit a 44-byte WAV header once, then hand out continuous 16 kHz / 16-bit PCM read
-  straight from the microphone. It streams at the microphone's real-time rate (~32 KB/s), which is exactly
-  right for audio.
+  straight from the microphone. It streams at the real time rate of the microphone (~32 KB/s), which is
+  exactly correct for audio.
 
 The library owns the HTTP framing and flow control; you only supply the bytes. The same `send_chunked` path
 also serves large files, generated reports, and firmware images.
@@ -41,13 +42,13 @@ also serves large files, generated reports, and firmware images.
 
 ## What you will need
 
-- A **Seeed XIAO ESP32-S3 Sense** - the "Sense" expansion carries the OV2640 camera and the PDM microphone,
-  and the module has the 8 MB PSRAM the camera frame buffers need.
-- The **arduino-esp32 3.x** core (it ships the `esp_camera` and `ESP_I2S` components this example uses). On
-  any other board / core the sketch still compiles, but the media routes are replaced by a short "needs a
-  XIAO ESP32-S3 Sense" message so it builds everywhere.
+- A **`Seeed` XIAO ESP32-S3 Sense**. The "Sense" expansion has the OV2640 camera and the PDM microphone.
+  The module has the 8 MB PSRAM that each camera frame buffer needs.
+- The **arduino-esp32 3.x** core. It has the `esp_camera` and `ESP_I2S` components that this example uses.
+  On each other board / core the sketch still builds. But in place of the media routes, it gives a short
+  "needs a XIAO ESP32-S3 Sense" message, and thus it builds on each board.
 
-The camera and microphone are wired on the board; the pins are already set in the sketch:
+The board connects the camera and the microphone, and the sketch already sets the pins:
 
 | Signal                 | GPIO                           |
 | ---------------------- | ------------------------------ |
@@ -88,18 +89,18 @@ curl -s -m 5 http://<BOARD_IP>/video -o video.mjpeg        # several JPEG frames
 curl -s -m 5 http://<BOARD_IP>/audio.wav -o audio.wav      # ~160 KB in 5 s = the 32 KB/s real-time rate
 ```
 
-On real hardware this streams ~21 fps VGA video and real-time audio. The camera's JPEG rate and the Wi-Fi
-link set the pace, not the send path. See [FEATURE_PERFORMANCE.md](../../../docs/FEATURE_PERFORMANCE.md) for
+On real hardware this streams ~21 fps VGA video and real-time audio. The JPEG rate of the camera and the Wi-Fi
+link set the speed, and not the send path. See [FEATURE_PERFORMANCE.md](../../../docs/FEATURE_PERFORMANCE.md) for
 the measured numbers.
 
 ## Build note (PlatformIO)
 
-The example uses only the base server (no `PROTOCORE_ENABLE_*` flag), so a plain compile check needs no build
+The example uses only the base server (no `PROTOCORE_ENABLE_*` flag). Thus a plain compile check needs no build
 flags:
 
 ```sh
 pio ci examples/L7-Application/MediaStreaming --board esp32-s3-devkitc-1 --lib "."
 ```
 
-On a non-S3 board this compiles the web-only stub; build it for the XIAO ESP32-S3 Sense (PSRAM on) to get the
-camera and microphone.
+On a board that is not an S3, this builds only the web part. To get the camera and the microphone, build it
+for the XIAO ESP32-S3 Sense (PSRAM on).

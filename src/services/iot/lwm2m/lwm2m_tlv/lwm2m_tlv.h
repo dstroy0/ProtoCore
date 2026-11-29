@@ -23,7 +23,7 @@
  *    bits 2-0 give, 01 an 8-bit Length field, 10 a 16-bit one, 11 a 24-bit one, and in those three
  *    "Bits 2-0 MUST be ignored".
  *  - Type bits 2-0 are a 3-bit unsigned integer holding the Length of the Value.
- *  Identifier and Length are unsigned integers in network byte order, so the maximum Value is
+ *  Identifier and Length are unsigned integers in network byte order. Thus the maximum Value is
  *  16.7 MB.
  *
  * LwM2M Core Appendix C Table C.-2 gives the Value forms: Integer is a binary signed integer in
@@ -33,11 +33,11 @@
  * Length octets as they stand.
  *
  * The writer emits entries into a caller buffer and fails closed: the first entry that does not fit
- * poisons the cursor, so a finish reports 0 rather than a truncated payload. The reader is a cursor
+ * poisons the cursor. Thus a finish reports 0 and not a truncated payload. The reader is a cursor
  * over a caller buffer that decodes the entry at its head and advances past it, pointing at the
- * Value where it lies rather than copying it.
+ * Value where it lies and not copying it.
  *
- * No slot member: the module keeps one writer cursor and one reader cursor, so no call names a row.
+ * No slot member: the module keeps one writer cursor and one reader cursor. Thus no call names a row.
  *
  * The module exports one symbol, @ref Lwm2mTlv. Everything in lwm2m_tlv.c has internal linkage.
  *
@@ -106,7 +106,7 @@ typedef struct
  * @brief The OMA LwM2M TLV codec.
  *
  * A caller sets the members a call takes, invokes it through ::Lwm2mTlv, and reads the outcome off
- * the same handle. @c hdr and @c val are what a write emits and what a read fills, so an entry
+ * the same handle. @c hdr and @c val are what a write emits and what a read fills. Thus an entry
  * decoded from one buffer is re-emitted into another with no field moved by hand.
  *
  * @var Lwm2mTlvVars::sink
@@ -170,8 +170,8 @@ typedef struct
     void (*const value_integer)(const uint8_t *work);
 } Lwm2mTlvNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in Lwm2mTlvV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in Lwm2mTlvV, or a region of the borrow at a fixed offset.
 void protocore_lwm2m_tlv_open(uint8_t *work);
 void protocore_lwm2m_tlv_write(uint8_t *work);
 void protocore_lwm2m_tlv_write_integer(uint8_t *work);
@@ -183,10 +183,10 @@ void protocore_lwm2m_tlv_parse(uint8_t *work);
 void protocore_lwm2m_tlv_next(uint8_t *work);
 void protocore_lwm2m_tlv_value_integer(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Lwm2mTlv.open(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Lwm2mTlv.open(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const Lwm2mTlvNs Lwm2mTlv __attribute__((unused)) = {
     .open = protocore_lwm2m_tlv_open,
     .write = protocore_lwm2m_tlv_write,
@@ -203,9 +203,9 @@ static const Lwm2mTlvNs Lwm2mTlv __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_LWM2M_TLV_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

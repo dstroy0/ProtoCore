@@ -3,7 +3,7 @@
 
 The README carries a summary and links here; this page is the whole set. It reads the same
 docs/FEATURES.md and the same taxonomy the README tables are built from (tools/ci_tooling/lib/
-feature_taxonomy.py), so the two cannot disagree about what exists or which layer it belongs to.
+feature_taxonomy.py). Thus the two cannot disagree about what exists or which layer it belongs to.
 
 Why a page and not more markdown: 150+ features in a markdown table is a wall nobody reads. Here the
 set is filterable, the rows are one line each until you want more, and the whole tree is bound in a
@@ -23,7 +23,7 @@ from tools.ci_tooling.lib import doc_region as dr
 ROOT = dr.repo_root(__file__)
 OUT = os.path.join(ROOT, "docs", "features.html")
 
-# One accent per layer, walking cool -> warm as you climb the stack, so the eye can tell depth
+# One accent per layer, walking cool -> warm as you climb the stack. Thus the eye can tell depth
 # without reading. These are the same hues the request-lifecycle diagram uses for its layers.
 GROUP_HUE = {
     "Foundation": "#8b93a7",
@@ -238,7 +238,7 @@ for (const r of rows) {
   });
 }
 
-// '/' focuses the filter, Escape clears it - the two keys anyone reaching for search already tries.
+// '/' focuses the filter, and Escape clears it. Each user tries these two keys first for search.
 addEventListener('keydown', e => {
   if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); }
   else if (e.key === 'Escape' && document.activeElement === q) { q.value = ''; apply(); q.blur(); }
@@ -338,7 +338,7 @@ def main():
     Every feature is a compile-time <code>PROTOCORE_ENABLE_*</code> flag, default off unless marked
     <span style="color:#3ecf7a">always on</span>. Prose comes from
     <a href="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md">docs/FEATURES.md</a>;
-    this page and the README tables are generated from it, so they cannot disagree.
+    this page and the README tables are generated from it. Thus they cannot disagree.
     &nbsp;·&nbsp; <a href="https://github.com/dstroy0/ProtoCore">repository</a>
     &nbsp;·&nbsp; <a href="configurator.html">build configurator</a>
   </footer>

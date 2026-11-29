@@ -6,10 +6,10 @@
  * @brief The register window behind the host accessors. See host_hw_reg.h.
  *
  * Open addressed, linear probed, fixed extent, no heap. Peripheral addresses are word aligned and
- * clustered in a few windows, so the index is the address shifted past its two dead low bits and
+ * clustered in a few windows. Thus the index is the address shifted past its two dead low bits and
  * masked - a shift and an AND, which every target in the list has.
  *
- * A slot holds the register's four octets rather than a word, because that is what a bus carries. A
+ * A slot holds the register's four octets and not a word, because that is what a bus carries. A
  * write serializes the value into them in the modelled width and order; a read assembles it back the
  * same way. At 32 bits little-endian the pair is the identity, which is the setting a native build
  * takes unless an env states otherwise.
@@ -58,12 +58,12 @@ static uint8_t *slot_of(uintptr_t addr)
         }
         i = (i + 1u) & mask;
     }
-    return s_hw.discard; // window full: absorb the access rather than alias another register
+    return s_hw.discard; // window full: absorb the access and not alias another register
 }
 
 // Where octet @p k of the value sits once the bus carried it. A unit is bits/8 octets wide; the
 // value's octets keep their order inside a unit on a little-endian bus and reverse on a big-endian
-// one. A bus wider than the register carries it in one unit, so 64 behaves as 32 does for the
+// one. A bus wider than the register carries it in one unit. Thus 64 behaves as 32 does for the
 // register's own four octets and differs only in the unit a driver must align to.
 static unsigned carried_index(unsigned k)
 {

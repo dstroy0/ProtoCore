@@ -16,8 +16,8 @@
 #include "network_drivers/application/webdav/webdav.h"
 #include "shared/hex/hex.h"
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -307,7 +307,7 @@ size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, siz
         // The href block above tops out at <=381 bytes (<=348 plus the optional
         // <D:collection/> + </D:resourcetype> close, though this branch only runs for
         // !is_collection so it's really <=366). This fixed getcontentlength markup + a
-        // 10-digit uint32_t max add <=60 more, so the running total never nears tmp[512]
+        // 10-digit uint32_t max add <=60 more. Thus the running total never nears tmp[512]
         // and these atomic-append guards cannot fire.
         if (!app(tmp, sizeof(tmp), &t, "        <D:getcontentlength>") || !app(tmp, sizeof(tmp), &t, num) ||
             !app(tmp, sizeof(tmp), &t, "</D:getcontentlength>\n"))
@@ -315,8 +315,8 @@ size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, siz
             return len;
         }
         // content_type block. The append-overflow arm is unreachable per the budget above (running
-        // total <=~446 < tmp[512]); gcov lumps the multi-app OR onto one line, so the whole merged
-        // guard is excluded from coverage rather than carrying a misplaced per-line branch marker.
+        // total <=~446 < tmp[512]); gcov lumps the multi-app OR onto one line. Thus the whole merged
+        // guard is excluded from coverage and not carrying a misplaced per-line branch marker.
         if (content_type && content_type[0] &&
             (!app(tmp, sizeof(tmp), &t, "        <D:getcontenttype>") || !app(tmp, sizeof(tmp), &t, content_type) ||
              !app(tmp, sizeof(tmp), &t, "</D:getcontenttype>\n")))
@@ -340,7 +340,7 @@ size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, siz
     }
 
     // Atomic commit: app() appends the finished element only if it fits and leaves
-    // len unchanged on no-room, so the caller sees an unchanged len and stops adding.
+    // len unchanged on no-room. Thus the caller sees an unchanged len and stops adding.
     app(buf, cap, &len, tmp);
     return len;
 }
@@ -358,7 +358,7 @@ static embed_bool name_end_char(char c)
 {
     // The only caller scans a name span bounded by the '>' index (its tag-end loop stops there),
     // so this helper never sees '>'. That leg is a defensive, host-unreachable arm. gcov attributes
-    // every operand's branch to this one line, so BR_LINE also drops the (exercised) ws/'/' arms.
+    // every operand's branch to this one line. Thus BR_LINE also drops the (exercised) ws/'/' arms.
     return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '/' || c == '>';
 }
 
@@ -562,7 +562,7 @@ static embed_bool dav_lock_same_or_under(const char *parent, const char *child)
     {
         return EMBED_TRUE;
     }
-    return child[pn] == '/'; // only a real path-segment boundary, so "/a" does not cover "/ab"
+    return child[pn] == '/'; // only a real path-segment boundary. Thus "/a" does not cover "/ab"
 }
 
 // Do two lock scopes overlap? A Depth-infinity lock's scope is its whole subtree.
@@ -798,7 +798,7 @@ embed_bool protocore_webdav_if_token(const uint8_t *work, const char *if_header,
     // The state tokens live inside a condition list "( ... )"; take the first Coded-URL "<...>" within it
     // (which also skips the tagged-list resource URL that precedes the '(').
     // The terminator is what bounds the scans: finding it first is what makes the remaining length
-    // at each marker a readable extent rather than an assumption about the caller's buffer.
+    // at each marker a readable extent and not an assumption about the caller's buffer.
     const size_t if_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = if_header, .cap = SIZE_MAX);
     const char *lp = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = if_header, .cap = if_len, .other = "(",
                                 .other_cap = sizeof("("), .ci = EMBED_FALSE);

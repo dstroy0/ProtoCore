@@ -9,12 +9,13 @@
 // three-character ASCII encoding.
 //
 // test_spec_crc_vectors is the load-bearing case. Section 4.4.12.3 prints five complete
-// data-plus-CRC responses, and section 4.4.8.1 a sixth, so the CRC is checked against octets the
-// standard itself publishes rather than against this implementation's own output. The catalogued
+// data-plus-CRC responses, and section 4.4.8.1 a sixth. Thus the CRC is checked against octets the
+// standard itself publishes and not against this implementation's own output. The catalogued
 // CRC-16/ARC check value for "123456789" is asserted beside them as an independent second anchor.
 
 #include "server/peripherals/sdi12/sdi12.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -41,7 +42,7 @@ void test_spec_crc_vectors(void)
     };
     for (size_t i = 0; i < 6; i++)
     {
-        const size_t n = strlen(CASES[i]);
+        const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i]), .cap = MMGR_CARCER_MAX);
         Sdi12V.check_crc_args.resp = CASES[i];
         Sdi12V.check_crc_args.len = n;
         Sdi12.check_crc(sdi12_work);
@@ -86,7 +87,7 @@ void test_crc16_arc_check_value(void)
     TEST_ASSERT_EQUAL_CHAR('}', enc[2]);
 }
 
-// Section 4.4.12.2 ORs 0x40 into three six-bit-or-less fields, so every octet lands in 0x40..0x7F -
+// Section 4.4.12.2 ORs 0x40 into three six-bit-or-less fields. Thus every octet lands in 0x40..0x7F -
 // printable ASCII, which is what lets the CRC ride the same 7-bit line as the data.
 void test_crc_encoding_is_always_printable(void)
 {
@@ -112,25 +113,25 @@ void test_crc_encoding_is_always_printable(void)
 void test_corrupt_data_fails_the_crc(void)
 {
     char resp[32];
-    strcpy(resp, "0+3.14OqZ");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (resp), .src = ("0+3.14OqZ"), .cap = MMGR_CARCER_MAX);
     Sdi12V.check_crc_args.resp = resp;
     Sdi12V.check_crc_args.len = 9;
     Sdi12.check_crc(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
 
     // section 4.4.12.2 puts the CRC before the <CR><LF>, which the check trims
-    strcpy(resp, "0+3.14OqZ\r\n");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (resp), .src = ("0+3.14OqZ\r\n"), .cap = MMGR_CARCER_MAX);
     Sdi12V.check_crc_args.resp = resp;
     Sdi12V.check_crc_args.len = 11;
     Sdi12.check_crc(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
 
-    strcpy(resp, "0+3.15OqZ"); // one data digit moved
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (resp), .src = ("0+3.15OqZ"), .cap = MMGR_CARCER_MAX); // one data digit moved
     Sdi12V.check_crc_args.resp = resp;
     Sdi12V.check_crc_args.len = 9;
     Sdi12.check_crc(sdi12_work);
     TEST_ASSERT_FALSE(Sdi12V.ok);
-    strcpy(resp, "0+3.14OqY"); // one CRC octet moved
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (resp), .src = ("0+3.14OqY"), .cap = MMGR_CARCER_MAX); // one CRC octet moved
     Sdi12V.check_crc_args.resp = resp;
     Sdi12V.check_crc_args.len = 9;
     Sdi12.check_crc(sdi12_work);
@@ -366,7 +367,7 @@ void test_spec_measurement_responses(void)
         uint16_t ready = 0xFFFF;
         uint8_t n = 0xFF;
         Sdi12V.parse_measure_args.resp = CASES[i].resp;
-        Sdi12V.parse_measure_args.len = strlen(CASES[i].resp);
+        Sdi12V.parse_measure_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].resp), .cap = MMGR_CARCER_MAX);
         Sdi12V.parse_measure_args.addr = &addr;
         Sdi12V.parse_measure_args.ready_sec = &ready;
         Sdi12V.parse_measure_args.num_values = &n;
@@ -408,7 +409,7 @@ void test_spec_concurrent_response_has_two_count_digits(void)
     TEST_ASSERT_EQUAL_UINT8(1, n);
 }
 
-// The three outputs are each optional, and a malformed timing response is refused rather than
+// The three outputs are each optional, and a malformed timing response is refused and not
 // half-decoded into a wait the recorder would then honor.
 void test_measurement_response_edges(void)
 {
@@ -454,7 +455,7 @@ void test_measurement_response_edges(void)
 }
 
 // Table 11: a value is pd.d - a polarity sign, digits, an optional decimal point, digits. The sign
-// is what separates one value from the next, so a run of them needs no other delimiter. The
+// is what separates one value from the next. Thus a run of them needs no other delimiter. The
 // responses below are printed in sections 4.4.8.2 and 4.4.8.4.
 void test_spec_data_responses(void)
 {
@@ -488,7 +489,7 @@ void test_spec_data_responses(void)
     // 4.4.8.4 c, first group: six values
     const char *six = "0+1.11+2.22+3.33+4.44+5.55+6.66\r\n";
     Sdi12V.parse_values_args.resp = six;
-    Sdi12V.parse_values_args.len = strlen(six);
+    Sdi12V.parse_values_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (six), .cap = MMGR_CARCER_MAX);
     Sdi12V.parse_values_args.out = v;
     Sdi12V.parse_values_args.max = 8;
     Sdi12V.parse_values_args.n = &n;
@@ -512,7 +513,7 @@ void test_spec_data_responses(void)
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.001f, v[2]);
 }
 
-// The CRC octets sit between the last value and the <CR><LF>, and they never begin with a sign, so
+// The CRC octets sit between the last value and the <CR><LF>, and they never begin with a sign. Thus
 // the splitter walks past them instead of decoding one as a value.
 void test_values_ignore_the_appended_crc(void)
 {
@@ -520,7 +521,7 @@ void test_values_ignore_the_appended_crc(void)
     size_t n = 0;
     const char *resp = "0+3.14+2.718+1.414Ipz\r\n"; // section 4.4.12.3 b
     Sdi12V.parse_values_args.resp = resp;
-    Sdi12V.parse_values_args.len = strlen(resp);
+    Sdi12V.parse_values_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (resp), .cap = MMGR_CARCER_MAX);
     Sdi12V.parse_values_args.out = v;
     Sdi12V.parse_values_args.max = 8;
     Sdi12V.parse_values_args.n = &n;
@@ -598,7 +599,7 @@ void test_values_are_bounded(void)
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 2.5f, v[0]);
 }
 
-// Table 7: the aI! response is a | ll | cccccccc | mmmmmm | vvv | optional, so the fixed part is
+// Table 7: the aI! response is a | ll | cccccccc | mmmmmm | vvv | optional. Thus the fixed part is
 // 1 + 2 + 8 + 6 + 3 = 20 octets and each field is read at its own offset. The spec's own example of
 // the version encoding is "version 1.3 is encoded as 13".
 void test_spec_identify_field_widths(void)
@@ -606,9 +607,9 @@ void test_spec_identify_field_widths(void)
     Sdi12Identity id;
     // vendor and model space-padded to their widths, the way the spec pads short values
     const char *resp = "013ACMEINC SNS1001.0";
-    TEST_ASSERT_EQUAL_size_t(20, strlen(resp));
+    TEST_ASSERT_EQUAL_size_t(20, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (resp), .cap = MMGR_CARCER_MAX));
     Sdi12V.parse_identify_args.resp = resp;
-    Sdi12V.parse_identify_args.len = strlen(resp);
+    Sdi12V.parse_identify_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (resp), .cap = MMGR_CARCER_MAX);
     Sdi12V.parse_identify_args.out = &id;
     Sdi12.parse_identify(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
@@ -621,7 +622,7 @@ void test_spec_identify_field_widths(void)
     // Table 7's optional field, up to 13 characters, follows the 20 and is not part of any field
     const char *with_opt = "114MYVENDORMODEL92.5SERIAL0001";
     Sdi12V.parse_identify_args.resp = with_opt;
-    Sdi12V.parse_identify_args.len = strlen(with_opt);
+    Sdi12V.parse_identify_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (with_opt), .cap = MMGR_CARCER_MAX);
     Sdi12V.parse_identify_args.out = &id;
     Sdi12.parse_identify(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
@@ -631,7 +632,7 @@ void test_spec_identify_field_widths(void)
     TEST_ASSERT_EQUAL_STRING("MODEL9", id.model);
     TEST_ASSERT_EQUAL_STRING("2.5", id.sensor_version);
 
-    // one octet short of the fixed part is refused rather than filled from past the buffer
+    // one octet short of the fixed part is refused and not filled from past the buffer
     Sdi12V.parse_identify_args.resp = resp;
     Sdi12V.parse_identify_args.len = 19;
     Sdi12V.parse_identify_args.out = &id;

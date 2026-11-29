@@ -4,7 +4,7 @@
 
 Role: the *device is the server*; this peer is a real RFC 6455 client. The
 `websockets` package performs the handshake (Sec-WebSocket-Key/Accept), framing,
-masking, ping/pong and close-code handling, so a pass means the device interops
+masking, ping/pong and close-code handling. Thus a pass means the device interops
 with an independent implementation, not just our own round-trip.
 """
 

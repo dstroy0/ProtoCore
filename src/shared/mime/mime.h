@@ -6,7 +6,7 @@
  * @brief Shared HTTP Content-Type ("MIME") string constants (one source of truth).
  *
  * The single home for the media-type vocabulary the core server, the route services and the
- * examples all name: reference the pointer, never re-type the string, so a value cannot silently
+ * examples all name: reference the pointer, never re-type the string. Thus a value cannot silently
  * diverge across call sites.
  *
  * Header-only like hex.h - no .cpp to wire into every test

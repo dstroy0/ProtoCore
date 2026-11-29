@@ -2,18 +2,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """IEEE 2030.5 (Smart Energy Profile 2.0) interop: read the device's 2030.5 resources as a spec consumer.
 
-Role: the *device is the server* (a 2030.5 resource server, per sep2.h). The rig serves the core resource
-documents as `application/sep+xml`: DeviceCapability at /dcap (the root, with hrefs to the EndDevice list + the
-DER-program list), an EndDevice registration at /edev (sFDI/lFDI identity), and a DERControl event at /derc
-(interval + an opModFixedW setpoint). This peer acts as an independent IEEE 2030.5 consumer: it walks
-DeviceCapability -> the linked resources with the stdlib XML parser and validates the `urn:ieee:std:2030.5:ns`
-namespace, the resource element vocabulary, the href graph, and the semantic values (sFDI, the DER interval,
-the real-power setpoint). That validates the device's 2030.5 resource codec + link structure against a
-spec-conformant reader, written fresh and independent of the library.
+Role: the *device is the server* (a 2030.5 resource server, per sep2.h). The rig serves the core resource documents as
+`application/sep+xml`. DeviceCapability at /dcap is the root, with hrefs to the EndDevice list and the DER-program list.
+An EndDevice registration at /edev has the sFDI/lFDI identity. A DERControl event at /derc has an interval and an
+opModFixedW setpoint.
 
-The official IEEE 2030.5 XSD (`sep.xsd`) + certified 2030.5 clients (e.g. QualityLogic's test harness) are the
-production references; this peer encodes the same standard's namespace + resource model. 2030.5 is served over
-plain HTTP here; production 2030.5 mandates TLS with client certificates.
+This peer is an independent IEEE 2030.5 consumer. With the stdlib XML parser, it walks from DeviceCapability to the
+linked resources. It validates the `urn:ieee:std:2030.5:ns` namespace, the resource element names, the href graph, and
+the semantic values (sFDI, the DER interval, the real-power setpoint). That validates the 2030.5 resource codec and the
+link structure of the device against a reader that follows the spec, written apart from the library.
+
+The official IEEE 2030.5 XSD (`sep.xsd`) and certified 2030.5 clients, such as the test harness of QualityLogic, are the
+production references. This peer encodes the namespace and the resource model of the same standard. Here the rig serves
+2030.5 over plain HTTP, and production 2030.5 requires TLS with client certificates.
 """
 
 from __future__ import annotations

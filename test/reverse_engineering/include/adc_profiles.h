@@ -9,7 +9,7 @@
  * Any sub-GSPS ADC works behind the FPGA/CPLD burst-capture front end described in
  * main.cpp's top comment (mmgr/dma drains a triggered burst; server/signaling/trace_capture
  * holds an arbitrary pretrigger ring and flushes the whole pre+post window on trigger) -
- * this file is just the handful of per-part numbers that differ, so swapping the target
+ * this file is just the handful of per-part numbers that differ. Thus swapping the target
  * ADC is a `-DDAQ_ADC_PROFILE=...` build flag, not a rewrite:
  *
  *  - **AD9226** (12-bit, up to 65 MSPS, single channel): pure parallel CMOS output, no SPI
@@ -21,7 +21,7 @@
  *    profile has one.
  *  - **DAQ_ADC_GENERIC**: a conservative stand-in for any other sub-GSPS part behind the
  *    same FPGA/CPLD burst-drain architecture (TI ADSxxxx, other ADI AD92xx/AD98xx siblings)
- *    - fill in your part's real numbers rather than shipping traces with the wrong scaling.
+ *    - fill in your part's real numbers and not shipping traces with the wrong scaling.
  *  - **DAQ_ADC_INTERNAL_AUDIO**: no external ADC chip at all - the ESP32's own built-in ADC,
  *    polled via the standard Arduino `analogRead()`, feeding a $1-2 piezo disc or electret
  *    microphone. Audio-band acoustic leakage (coil whine, capacitor/relay clicks) is real,

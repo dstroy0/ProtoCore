@@ -12,7 +12,7 @@
  * been idle for `idle_ms`, then sleeps in windows that ramp from `min_ms` up to `max_ms` the longer the
  * idle streak runs (so a briefly-idle device wakes often and responsively, a long-idle one sleeps deep).
  *
- * Pure, zero heap, no stdlib, and takes an explicit `now`, so it is fully host-testable with a synthetic
+ * Pure, zero heap, no stdlib, and takes an explicit `now`. Thus it is fully host-testable with a synthetic
  * clock. The scheduler only decides the window. The app applies it per its own policy (a light
  * sleep with a timer wakeup, modem sleep, or deep sleep). It sits beside
  * network_drivers/physical/radio_power (modem sleep): that trims radio power while awake, this schedules the sleep.
@@ -79,14 +79,14 @@ typedef struct
     void (*const next)(const uint8_t *work);
 } SleepSchedNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in SleepSchedV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in SleepSchedV, or a region of the borrow at a fixed offset.
 void protocore_sleep_sched_next(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `SleepSched.next(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `SleepSched.next(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const SleepSchedNs SleepSched __attribute__((unused)) = {
     .next = protocore_sleep_sched_next,
 };

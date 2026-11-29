@@ -25,10 +25,10 @@
 // me", not a `_Thread_local`. Both reach the same place on an RTOS - the task's own storage - but a
 // thread-local makes the compiler emit __emutls_get_address, and libgcc's emulated-TLS allocates
 // each block with malloc and calls abort when it cannot. A build that owns no heap after boot
-// cannot link that, so the identity is held here instead.
+// cannot link that. Thus the identity is held here instead.
 //
 // One entry per worker plus the ghost slot, which is every context that can ever bind one. The
-// count is fixed at build time, so this is BSS and the claim is a bounded walk. `s_bound` is the
+// count is fixed at build time. Thus this is BSS and the claim is a bounded walk. `s_bound` is the
 // counter: a context that has never bound reads worker 0.
 #define PROTOCORE_WORKER_BINDINGS (PROTOCORE_WORKER_COUNT + 1)
 
@@ -81,7 +81,7 @@ void protocore_worker_set_self(int id)
 
 // The ghost slot's pools: the library's own, borrowed from by every context no worker slot covers.
 // Each is exactly the sum the enabled modules declare: a cellblock's alignment is a power of two,
-// its size is not, so rounding the size up would only take DRAM nothing borrows.
+// its size is not. Thus rounding the size up would only take DRAM nothing borrows.
 ParsMemoriaeInternae(ghost_plain, PROTOCORE_PLAINTEXT_ARENA_SIZE);
 ParsMemoriaeInternae(ghost_secure, PROTOCORE_SECURE_ARENA_SIZE);
 LocusCarcerum(ghost_site, MMGR_MINIMUM_SECURITY(ghost_plain), MMGR_MAXIMUM_SECURITY(ghost_secure));
@@ -154,6 +154,26 @@ void *protocore_secure_persist(size_t n)
     return p;
 }
 
+void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, size_t n)
+{
+    void *const p = cellblock->persistent_buf_alloc(n, protocore_plain_owner());
+    if (p != NULL)
+    {
+        mmgr_zero_buf(p, n);
+    }
+    return p;
+}
+
+void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, size_t n)
+{
+    void *const p = cellblock->persistent_buf_alloc(n, protocore_secure_owner());
+    if (p != NULL)
+    {
+        mmgr_zero_buf(p, n);
+    }
+    return p;
+}
+
 // ---------------------------------------------------------------------------
 // Worker tasks
 // ---------------------------------------------------------------------------
@@ -172,7 +192,7 @@ typedef struct
 /**
  * @brief The workers' compile-time storage: the task handles and the deferred-callback queues.
  *
- * All of it BSS, so a worker costs no heap and nothing lands on a task stack.
+ * All of it BSS. Thus a worker costs no heap and nothing lands on a task stack.
  */
 struct WorkerStorage
 {
@@ -185,7 +205,7 @@ struct WorkerStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define WORKER_OFF_CTX 0u
 static_assert(WORKER_OFF_CTX + sizeof(struct WorkerStorage) <= PROTOCORE_WORKER_BORROW,
@@ -208,24 +228,29 @@ typedef struct
 } WorkersOwnCtx;
 static WorkersOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(worker_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WORKER_BORROW));
+LocusCarcerum(worker_span_site, MMGR_MINIMUM_SECURITY(worker_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_worker_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_WORKER_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&worker_span_site.worker_span_cells, PROTOCORE_WORKER_BORROW);
     }
     return s_own.span;
 }
 
 // Each worker binds its id, then pumps until asked to stop. Between iterations it
 // blocks on its task notification instead of free-running the poll: a producer
-// (Tcp.listener->enqueue, protocore_defer) nudges it the moment work arrives, so events are
-// serviced immediately rather than on the next tick. The block still times out
+// (Tcp.listener->enqueue, protocore_defer) nudges it the moment work arrives. Thus events are
+// serviced immediately and not on the next tick. The block still times out
 // after PROTOCORE_WORKER_POLL_TICKS so the idle timeout sweep (check_timeouts) keeps
 // reaping stale connections with no events in flight. Raising that knob now lowers
 // idle wakeups without costing event latency. A nudge that races the pump is
-// latched in the notify count, so the wait returns at once - no lost wake.
+// latched in the notify count. Thus the wait returns at once - no lost wake.
 static void worker_task(void *arg)
 {
     int id = (int)(intptr_t)arg;
@@ -291,17 +316,19 @@ void protocore_workers_defer(uint8_t *work)
     WorkersV.ok = EMBED_TRUE;
 }
 
-void protocore_workers_wake(uint8_t *work)
+void protocore_workers_wake_id(int worker_id)
 {
-    if (WorkersV.worker_id < 0 || WorkersV.worker_id >= PROTOCORE_WORKER_COUNT)
-    {
-        return;
-    }
-    protocore_platform_task t = WORKER_CTX(work)->tasks[WorkersV.worker_id];
+    protocore_platform_task t = WORKER_CTX(protocore_worker_span())->tasks[worker_id];
     if (t)
     {
         protocore_platform_task_notify(t);
     }
+}
+
+void protocore_workers_wake(uint8_t *work)
+{
+    (void)work;
+    protocore_workers_wake_id(WorkersV.worker_id);
 }
 
 void protocore_workers_run_deferred(uint8_t *work)
@@ -339,7 +366,7 @@ void protocore_workers_running(uint8_t *work)
     WorkersV.ok = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &WORKER_CTX(work)->run);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 WorkersVars WorkersV = {
 #if PROTOCORE_ENABLE_PREEMPT_QUEUE

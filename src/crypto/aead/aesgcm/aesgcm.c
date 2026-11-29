@@ -12,7 +12,7 @@
  * HW path: the block runs on the part's AES accelerator (test/core_setup/hal/esp/esp_aes_hal.h).
  * SW path: the table-free software AES-256 of crypto/cipher/aes_block.h.
  *
- * The context is this file's. The module's own borrow carries it at the base, so the block context, the
+ * The context is this file's. The module's own borrow carries it at the base. Thus the block context, the
  * GHASH table, the keystream, the accumulator, the tag mask and the counters all live in the caller's
  * secure bytes and none of them touches the stack or BSS.
  */
@@ -55,11 +55,11 @@ typedef struct
 #endif
 
 // The one definition of GcmWork - private to this TU, and the same members on both arms. It sits at
-// AESGCM_OFF_CTX in the caller's borrow, so its size never leaves this file and no consumer can name it.
-// AesBlk is the arm's own block context, so the context's size follows the arm.
+// AESGCM_OFF_CTX in the caller's borrow. Thus its size never leaves this file and no consumer can name it.
+// AesBlk is the arm's own block context. Thus the context's size follows the arm.
 //
-// Only what is not derivable: the region lives at a fixed offset in the borrow, so a macro computes it
-// from the pointer rather than anything storing it.
+// Only what is not derivable: the region lives at a fixed offset in the borrow. Thus a macro computes it
+// from the pointer and not anything storing it.
 typedef struct
 {
     AesBlk blk;      ///< the arm's AES-256 block context.
@@ -73,7 +73,7 @@ typedef struct
 } GcmWork;
 
 // The caller's borrow, split: the keyed context at the base, then the region the nested GHASH runs out
-// of. GHASH is driven through its own namespace, so this borrow carries a region for it rather than
+// of. GHASH is driven through its own namespace. Thus this borrow carries a region for it and not
 // naming any term of its.
 #define AESGCM_OFF_CTX 0u
 #define AESGCM_OFF_GHASH (AESGCM_OFF_CTX + sizeof(GcmWork))
@@ -82,10 +82,10 @@ static_assert(AESGCM_OFF_END <= PROTOCORE_AESGCM_BORROW,
               "PROTOCORE_AESGCM_BORROW is short of the keyed context and the nested GHASH borrow - raise "
               "it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(AESGCM_OFF_CTX % _Alignof(GcmWork) == 0,
               "AESGCM_OFF_CTX is not a multiple of alignof(GcmWork) - AESGCM_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -142,7 +142,7 @@ static inline void aes256_free_key(const GcmWork *w)
 
 static inline void xor16(uint8_t *dst, const uint8_t *src)
 {
-    // One block = four words. The raw accessors carry aligned(1) and may_alias, so each step is the
+    // One block = four words. The raw accessors carry aligned(1) and may_alias. Thus each step is the
     // machine's own load and store at any alignment, and the fixup sequence only where the die needs it.
     for (int i = 0; i < 16; i += 4)
     {
@@ -333,7 +333,7 @@ void protocore_aes_gcm_open(uint8_t *work)
 }
 
 // Advance the RFC 5647 invocation counter: the low 8 bytes of the 12-byte nonce, big-endian; the 4-byte
-// fixed field never changes. The nonce is the caller's own, so the borrow goes unread.
+// fixed field never changes. The nonce is the caller's own. Thus the borrow goes unread.
 void protocore_aes_gcm_iv_increment(const uint8_t *work)
 {
     (void)work;

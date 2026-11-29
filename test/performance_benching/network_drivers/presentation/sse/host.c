@@ -4,12 +4,15 @@
 // Host-side microbenchmark for the Server-Sent Events framing hot op (sse_format), the pure
 // presentation-layer record builder that runs on every sse_send()/sse_broadcast(). The device
 // number comes from the rig /bench endpoint; this host ns/op + MB/s is a relative baseline (a fast
-// RPi core), not the device cost. protocore_sse_format() is pure (no transport), so it links standalone.
+// RPi core), not the device cost. protocore_sse_format() is pure (no transport). Thus it links standalone.
 // Build + run (same include roots as the native test env):
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_SSE=1 test/performance_benching/network_drivers/presentation/sse/host.c
 //   src/network_drivers/presentation/http/sse/sse.c src/memoria_operor/memoria_operor.h.c
 //   src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bs && /tmp/bs
+// ```
 
 #define PROTOCORE_ENABLE_SSE 1
 #include "network_drivers/presentation/http/sse/sse.h"
@@ -17,10 +20,9 @@
 #include "host_bench.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
 
 // sse.c's protocore_sse_write() (not exercised here) references the transport layer. The bench only calls
-// the pure protocore_sse_format(), so satisfy the linker with stubs rather than pulling in transport + lwIP.
+// the pure protocore_sse_format(). Thus satisfy the linker with stubs and not pulling in transport + lwIP.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 const TcpNs Tcp = {0};
 

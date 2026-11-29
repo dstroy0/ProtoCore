@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # The directories below. A new suite is a new directory and a line here - nothing central holds a
-# list of suites, so there is nothing else to keep in step.
+# list of suites. Thus there is nothing else to keep in step.
 
+add_subdirectory(console)
 add_subdirectory(crc)
 add_subdirectory(der)
 add_subdirectory(hex)

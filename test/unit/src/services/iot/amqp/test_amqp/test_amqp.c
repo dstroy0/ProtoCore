@@ -5,11 +5,15 @@
 //
 // The load-bearing case is test_amqp091_protocol_header. The AMQP Working Group's Protocol
 // Specification v0-9-1 sec 4.2.2 writes the eight octets a client opens with as a grammar:
+//
+// ```
 //     protocol-header = literal-AMQP protocol-id protocol-version
 //     literal-AMQP    = %d65.77.81.80
 //     protocol-id     = %d0
 //     protocol-version = %d0.9.1
-// A broker that reads anything else answers with its own protocol header and closes, so these eight
+// ```
+//
+// A broker that reads anything else answers with its own protocol header and closes. Thus these eight
 // octets are the whole handshake and there is no recovering from getting one of them wrong.
 //
 // The frame constants and the class / method indices come from the specification's own machine
@@ -17,7 +21,6 @@
 // frame-method 1, frame-header 2, frame-body 3, frame-heartbeat 8 and frame-end 206.
 
 #include "services/iot/amqp/amqp.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -102,8 +105,8 @@ void test_amqp091_frame_layout(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(EMPTY, buf, 8);
 }
 
-// sec 4.2.3 requires a peer to check the frame-end before decoding the frame, so a frame whose
-// final octet is not %xCE is refused rather than half-decoded.
+// sec 4.2.3 requires a peer to check the frame-end before decoding the frame. Thus a frame whose
+// final octet is not %xCE is refused and not half-decoded.
 void test_frame_end_is_checked_before_decoding(void)
 {
     static const uint8_t PAYLOAD[] = {1, 2, 3, 4};
@@ -154,7 +157,7 @@ void test_frame_round_trip_and_consumed(void)
     Amqp.build_frame(amqp_work);
     size_t first = AmqpV.n;
 
-    // a second frame right behind it, so the consumed count has something to be wrong about
+    // a second frame right behind it. Thus the consumed count has something to be wrong about
     AmqpV.out.buf = buf + first;
     AmqpV.out.cap = sizeof(buf) - first;
     Amqp.build_heartbeat(amqp_work);
@@ -271,7 +274,7 @@ void test_method_round_trip_over_the_class_table(void)
         TEST_ASSERT_TRUE(AmqpV.ok);
         size_t n = AmqpV.n;
 
-        // scrub the handle so a value that survives is one the parse actually wrote
+        // scrub the handle. Thus a value that stays is a value that the parse wrote
         AmqpV.method.class_id = 0;
         AmqpV.method.method_id = 0;
         AmqpV.method.args = NULL;
@@ -293,7 +296,7 @@ void test_method_round_trip_over_the_class_table(void)
     }
 }
 
-// A method payload is at least the two indices, so a payload shorter than four octets is not one.
+// A method payload is at least the two indices. Thus a payload shorter than four octets is not one.
 void test_method_payload_shorter_than_its_indices(void)
 {
     static const uint8_t SHORT[] = {0, 10, 0};

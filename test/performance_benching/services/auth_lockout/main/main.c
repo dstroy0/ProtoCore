@@ -6,14 +6,18 @@
 // are the exponential-backoff lockout state machine over a fixed 16-slot BSS bucket table, keyed by
 // the full family-tagged protocore_ip - pure (the millisecond clock is passed in by the caller), no heap, no
 // lwIP, no Arduino I/O. Like performance_benching/device/modbus, this is a worked example of a pure protocol/state
-// codec with no hardware involved, so every call here exercises the real production code path
+// codec with no hardware involved. Thus every call here exercises the real production code path
 // (contrast with performance_benching/device/ads1115, a peripheral driver where the bus transaction is stubbed) -
 // there is nothing to stub for this service.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/auth_lockout -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/security/auth_lockout/auth_lockout.h"
 #include "shared/ip/ip.h"

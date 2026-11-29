@@ -8,11 +8,13 @@
 // library's own. The expectations below are therefore PROPERTIES plus one published rule - RFC 8259
 // sec 7, which requires a quotation mark and a reverse solidus inside a JSON string to be escaped.
 // The load-bearing case is test_snapshot_partitions_the_map: the whole point of the snapshot is
-// that an engine reads sensors from "inputs" and drivers from "outputs", so a point landing in the
+// that an engine reads sensors from "inputs" and drivers from "outputs". Thus a point landing in the
 // wrong array, or in both, is the failure that matters.
 
 #include "services/machine_tool/atc/atc.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -62,7 +64,7 @@ void test_snapshot_partitions_the_map(void)
                              "{\"name\":\"phase.4.red\",\"value\":255}"
                              "]}",
                              g_out);
-    TEST_ASSERT_EQUAL_UINT(strlen(g_out), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 }
 
 // A map with no points is still a well-formed snapshot: two empty arrays, not an error.
@@ -71,10 +73,10 @@ void test_snapshot_of_an_empty_map(void)
     AtcFieldIo empty = {NULL, 0};
     const size_t n = protocore_atc_snapshot_json(&empty, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"inputs\":[],\"outputs\":[]}", g_out);
-    TEST_ASSERT_EQUAL_UINT(strlen(g_out), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 }
 
-// A map that is all one direction leaves the other array empty rather than dropping the braces.
+// A map that is all one direction leaves the other array empty and not dropping the braces.
 void test_snapshot_of_one_direction(void)
 {
     AtcPoint only[1];
@@ -125,19 +127,19 @@ void test_value_range(void)
         } while (v);
         size_t w = 0;
         const char *head = "{\"inputs\":[{\"name\":\"v\",\"value\":";
-        memcpy(want, head, strlen(head));
-        w = strlen(head);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want), .src = (head), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (head), .cap = MMGR_CARCER_MAX)));
+        w = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (head), .cap = MMGR_CARCER_MAX);
         while (d)
         {
             want[w++] = digits[--d];
         }
         const char *tail = "}],\"outputs\":[]}";
-        memcpy(want + w, tail, strlen(tail) + 1);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want + w), .src = (tail), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tail), .cap = MMGR_CARCER_MAX) + 1));
         TEST_ASSERT_EQUAL_STRING(want, g_out);
     }
 }
 
-// A buffer too small for the whole document reports 0 rather than a truncated snapshot: half a JSON
+// A buffer too small for the whole document reports 0 and not a truncated snapshot: half a JSON
 // object does not parse, and a consumer would take it for a transport error.
 void test_snapshot_refuses_a_short_buffer(void)
 {
@@ -182,7 +184,7 @@ void test_set_output_then_get(void)
 
     // The set is visible in the snapshot the engine reads back.
     (void)protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
-    TEST_ASSERT_NOT_NULL(strstr(g_out, "{\"name\":\"phase.2.green\",\"value\":200}"));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("{\"name\":\"phase.2.green\",\"value\":200}"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // An input is a sensor, not a driver: a command naming one changes nothing.
@@ -196,7 +198,7 @@ void test_set_output_refuses_an_input(void)
     TEST_ASSERT_TRUE(found);
 }
 
-// A name that is not in the map is reported as absent rather than as the value zero, and the
+// A name that is not in the map is reported as absent and not as the value zero, and the
 // getter's found flag is what separates the two.
 void test_unknown_point(void)
 {

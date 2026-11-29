@@ -7,11 +7,11 @@
  *
  * The context is this file's. The module's own borrow is split by offset into the budget, the seed
  * and its nonce, the ratchet's replacement copy, and the region the nested ChaCha20 runs out of. The
- * seed is key material the caller keeps for the life of the program, so those bytes are the span it
- * took once rather than storage declared here.
+ * seed is key material the caller keeps for the life of the program. Thus those bytes are the span it
+ * took once and not storage declared here.
  *
  * A draw takes its keystream under the current seed and replaces the seed from that same keystream
- * before returning. Block 0 supplies the replacement and the caller's bytes start at block 1, so no
+ * before returning. Block 0 supplies the replacement and the caller's bytes start at block 1. Thus no
  * byte is both handed out and kept, and the state that produced a value is gone by the time the
  * value is. Every PROTOCORE_RAND_RESEED_BYTES the seed is redrawn from the platform instead.
  */
@@ -24,7 +24,7 @@
 #include "crypto/rng/rng.h"
 #include "locus_carcerum/locus_carcerum.h" // mmgr_zero_buf: the wipe the compiler cannot drop
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 
 EMBED_BEGIN_DECLS
 
@@ -32,12 +32,12 @@ EMBED_BEGIN_DECLS
 #define RNG_IV_LEN 8
 #define RNG_SEEDED_LEN (PROTOCORE_RAND_SEED_LEN + RNG_IV_LEN)
 
-// The one definition, private to this TU. It sits at RNG_OFF_CTX in the caller's borrow, so its size
+// The one definition, private to this TU. It sits at RNG_OFF_CTX in the caller's borrow. Thus its size
 // never leaves this file and no consumer can name it.
 //
 // Only what is not derivable: the budget spent since the last platform draw, and whether that draw
-// happened. The seed, its nonce and the ratchet copy live at fixed offsets in the borrow, so
-// macros compute them from the pointer rather than the context holding them.
+// happened. The seed, its nonce and the ratchet copy live at fixed offsets in the borrow. Thus
+// macros compute them from the pointer and not the context holding them.
 typedef struct
 {
     size_t drawn;      ///< bytes handed out since the last platform draw
@@ -45,8 +45,8 @@ typedef struct
 } RngCtx;
 
 // The caller's borrow, split: the budget, the seed, its nonce, the ratchet's replacement copy, then
-// the region the nested ChaCha20 runs out of. That one is driven through its own namespace, so this
-// borrow carries a region for it rather than naming any term of it.
+// the region the nested ChaCha20 runs out of. That one is driven through its own namespace. Thus this
+// borrow carries a region for it and not naming any term of it.
 #define RNG_OFF_CTX 0u
 #define RNG_OFF_KEY (RNG_OFF_CTX + sizeof(RngCtx))
 #define RNG_OFF_IV (RNG_OFF_KEY + PROTOCORE_RAND_SEED_LEN)
@@ -57,15 +57,15 @@ static_assert(RNG_OFF_CHACHA + PROTOCORE_CHACHA20_BORROW <= PROTOCORE_RNG_BORROW
               "the nested borrow - raise it in protocore_config.h, which derives "
               "PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(RNG_OFF_CTX % _Alignof(RngCtx) == 0,
               "RNG_OFF_CTX is not a multiple of alignof(RngCtx) - RNG_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
 
-// The regions, at their offsets in the caller's borrow. The key and the nonce are adjacent, so one
+// The regions, at their offsets in the caller's borrow. The key and the nonce are adjacent. Thus one
 // platform draw of RNG_SEEDED_LEN bytes at RNG_KEY fills both.
 #define RNG_CTX(w)                                                                                                     \
     _Generic((w),                                                                                                      \
@@ -102,11 +102,15 @@ static void rng_platform_seed(uint8_t *work)
 
 // --- the program's shared generator, beside the namespace not on it ---------
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from. Stated flat, as
-// bn_expmod_group14 is stated beside BignumNs, so the namespace keeps the one shape every module has
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(rng_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RNG_BORROW));
+LocusCarcerum(rng_span_site, MMGR_MAXIMUM_SECURITY(rng_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow. It is flat, as
+// bn_expmod_group14 is flat beside BignumNs. Thus the namespace keeps the one shape every module has
 // - args in, ok out, every entry over the caller's bytes - and storage stays off it.
 //
-// The bytes come from the end of the secure pool, which no mark and no release walks, so they last
+// The bytes come from the end of the secure pool, which no mark and no release walks. Thus they last
 // the life of the program: the lifetime the seed and the ratchet need. Taken once and handed back on
 // every later call. A caller that took its own PROTOCORE_RNG_BORROW span passes that instead and is a
 // separate generator.
@@ -114,7 +118,7 @@ uint8_t *protocore_rng_span(void)
 {
     if (s_rng.span == NULL)
     {
-        s_rng.span = (uint8_t *)protocore_secure_persist(PROTOCORE_RNG_BORROW);
+        s_rng.span = (uint8_t *)protocore_secure_persist_from(&rng_span_site.rng_span_cells, PROTOCORE_RNG_BORROW);
     }
     return s_rng.span;
 }

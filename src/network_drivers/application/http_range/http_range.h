@@ -16,19 +16,18 @@ edge cache (PROTOCORE_ENABLE_RANGE).
  * One owner for the range math, shared by the filesystem file server and the CDN edge cache. Pure
  * and size/string-driven - no PC or fs:: dependency.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_HTTP_RANGE_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     int (*http_parse_byte_range)(uint8_t *, const char *, size_t, size_t *, size_t *);
@@ -37,7 +36,7 @@ PROTOCORE_NS_LAYOUT(HttpRangeNs, http_parse_byte_range);
 
 /**
  * @brief Parse a single-range `Range: bytes=...` header value against a .
- * @param work PROTOCORE_HTTP_RANGE_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_RANGE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param hdr Hdr
  * @param size Size
  * @param out_start Out start

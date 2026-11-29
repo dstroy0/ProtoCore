@@ -5,12 +5,12 @@
  * @file uart.h
  * @brief The one owner of the UART units for the peripheral drivers.
  *
- * The third sibling of i2c.h and spi.h, for the parts that speak a serial stream rather than a
+ * The third sibling of i2c.h and spi.h, for the parts that speak a serial stream and not a
  * bus: the mmWave presence radars (LD2410, HMMD) and the interface bridge's UART targets. A unit
- * is a controller index, 0 upward. Which pins it runs on is a board fact, so the caller names
+ * is a controller index, 0 upward. Which pins it runs on is a board fact. Thus the caller names
  * them and -1 leaves a pin at the unit's default.
  *
- * A driver reads what has arrived rather than blocking on a byte count: ::protocore_uart_available
+ * A driver reads what has arrived and not blocking on a byte count: ::protocore_uart_available
  * reports the depth of the driver's receive ring, and ::protocore_uart_read takes what is there up to
  * its timeout. Nothing here waits without a bound (SRC_LAW rule 5).
  *

@@ -5,8 +5,11 @@
 // Statsd.format builds one `name:value|type|@rate|#tags` line into a caller buffer - the
 // per-metric hot op before the UDP send. Pure; no socket.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/statsd -t upload --upload-port COM7
+// ```
 #include "device_bench.h"
 #include "services/iot/statsd/statsd.h"
 

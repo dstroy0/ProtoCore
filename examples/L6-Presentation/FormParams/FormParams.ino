@@ -17,6 +17,9 @@
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -40,16 +43,14 @@ void handle_form(uint8_t slot_id, HttpReq *req)
     // ?debug=1 in the query string mirrors the User-Agent header back too.
     const char *debug = HttpParser.get_query(protocore_http_parser_span(), req, "debug");
     char body[256];
-    if (debug && strcmp(debug, "1") == 0)
+    if (debug && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (debug), .cap = MMGR_CARCER_MAX, .other = ("1"), .ci = EMBED_FALSE)) == 0)
     {
         const char *ua = HttpParser.get_header(protocore_http_parser_span(), req, "User-Agent");
-        snprintf(body, sizeof(body), "{\"name\":\"%s\",\"email\":\"%s\",\"ua\":\"%s\"}", have_name ? name : "",
-                 have_email ? email : "", ua ? ua : "");
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"name\":\"") - 1u), "{\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"ua\":\"") - 1u), "\",\"ua\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(have_name ? name : "")), MMGR_VSTR((const char *)(have_email ? email : "")), MMGR_VSTR((const char *)(ua ? ua : ""))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
     }
     else
     {
-        snprintf(body, sizeof(body), "{\"name\":\"%s\",\"email\":\"%s\"}", have_name ? name : "",
-                 have_email ? email : "");
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"name\":\"") - 1u), "{\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(have_name ? name : "")), MMGR_VSTR((const char *)(have_email ? email : ""))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
     }
     send_text(slot_id, 200, "application/json", body);
 }

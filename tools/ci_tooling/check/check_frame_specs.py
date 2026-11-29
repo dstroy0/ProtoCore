@@ -30,7 +30,7 @@ TREES = ("src", "examples", "test")
 EXTS = (".h", ".c", ".cpp", ".ino")
 
 # {PROTOCORE_FK_LIT, <width>, <len>, "text"} - the literal may be several adjacent string tokens, which C
-# concatenates, so the whole run is captured and measured together.
+# concatenates. Thus the whole run is captured and measured together.
 FIELD = re.compile(
     r"\{\s*PROTOCORE_FK_LIT\s*,\s*(?P<width>[0-9]+)\s*,\s*(?P<len>[0-9]+)\s*,\s*"
     r"(?P<lit>\"(?:[^\"\\]|\\.)*\"(?:\s*\"(?:[^\"\\]|\\.)*\")*)\s*\}"

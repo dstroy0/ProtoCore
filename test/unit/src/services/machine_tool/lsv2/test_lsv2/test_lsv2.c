@@ -3,7 +3,7 @@
 //
 // Host tests for the Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2/lsv2.h).
 //
-// Heidenhain publishes no open LSV/2 wire document, so no standard-published vector is obtainable.
+// Heidenhain publishes no open LSV/2 wire document. Thus no standard-published vector is obtainable.
 // Expectations come from the framing lsv2.h states (a 4-octet big-endian payload-length prefix, a
 // 4-character ASCII mnemonic, then the payload, with the length counting the payload ONLY) and from
 // PROPERTIES: build then parse is the identity, a stream re-frames on the consumed count, a
@@ -15,7 +15,7 @@
 // mnemonic is four raw ASCII octets with no terminator.
 
 #include "services/machine_tool/lsv2/lsv2.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -50,7 +50,7 @@ void test_bare_t_ok_is_eight_octets(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WIRE, buf, sizeof(WIRE));
 }
 
-// The 4-octet prefix is the payload length alone, big-endian, so the telegram is 8 + payload_len.
+// The 4-octet prefix is the payload length alone, big-endian. Thus the telegram is 8 + payload_len.
 void test_length_prefix_counts_only_the_payload(void)
 {
     static const uint8_t PAYLOAD[] = {0xDE, 0xAD, 0xBE};
@@ -70,7 +70,7 @@ void test_length_prefix_counts_only_the_payload(void)
     TEST_ASSERT_EQUAL_size_t(n, consumed);
 }
 
-// A_LG carries the privilege group as a NUL-terminated string, so "INSPECT" is 8 payload octets.
+// A_LG carries the privilege group as a NUL-terminated string. Thus "INSPECT" is 8 payload octets.
 void test_login_payload_is_a_nul_terminated_group(void)
 {
     uint8_t buf[32];
@@ -162,7 +162,7 @@ void test_stream_reframes_on_the_consumed_count(void)
     TEST_ASSERT_EQUAL_size_t(total, consumed + consumed2);
 }
 
-// Fewer octets than the header, or fewer than the declared payload, is "not yet" rather than a
+// Fewer octets than the header, or fewer than the declared payload, is "not yet" and not a
 // telegram with a short payload.
 void test_incomplete_telegram_is_refused(void)
 {
@@ -235,7 +235,7 @@ void test_builders_refuse_a_short_buffer(void)
 {
     uint8_t buf[32];
     static const uint8_t PAYLOAD[] = {1, 2, 3, 4};
-    memset(buf, 0x5A, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0x5A), .bytes = (sizeof(buf)));
 
     TEST_ASSERT_EQUAL_size_t(0u,
                              protocore_lsv2_build(buf, PROTOCORE_LSV2_HEADER_LEN - 1, PROTOCORE_LSV2_RSP_OK, NULL, 0));

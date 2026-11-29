@@ -14,7 +14,7 @@ EMBED_BEGIN_DECLS
  *
  * The shared keyed-MAC primitive for the whole library: SSH binary-packet MAC (RFC 4253 §6.4), the
  * TLS 1.3 / QUIC / DTLS HKDF PRF, SNMPv3 usmHMACSHAAuthProtocol, JWT HS256, CSRF tokens, and SMB 2.x
- * message signing / the SP800-108 KDF. Built over the @ref Sha256Ns entries, so which arm compresses
+ * message signing / the SP800-108 KDF. Built over the @ref Sha256Ns entries. Thus which arm compresses
  * the inner hash is not visible here.
  *
  * RFC 2104 construction: HMAC(K, m) = H((K XOR opad) || H((K XOR ipad) || m)), H = SHA-256.
@@ -26,7 +26,7 @@ EMBED_BEGIN_DECLS
  * (uint32_be(seq_num) || plaintext_packet):
  *
  * @c work is PROTOCORE_HMAC_SHA256_BORROW secure bytes the CALLER took, at an address it knows. It
- * is not held past the call, so nothing here aliases it. The caller releases
+ * is not held past the call. Thus nothing here aliases it. The caller releases
  * it, and the pool wipes on release; this module neither takes it, holds it, releases it, nor wipes
  * it. A connection takes those bytes once for its slot and passes them on every packet.
  *
@@ -37,7 +37,7 @@ EMBED_BEGIN_DECLS
 /** @brief HMAC-SHA2-256 output length in bytes. */
 #define PROTOCORE_HMAC_SHA256_LEN 32
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*init)(uint8_t *, const uint8_t *, size_t);
@@ -49,7 +49,7 @@ PROTOCORE_NS_LAYOUT(HmacSha256Ns, init, update, final, mac);
 
 /**
  * @brief Start a MAC under HmacSha256Ns::key_args.
- * @param work PROTOCORE_HMAC_SHA256_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HMAC_SHA256_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param key MAC key bytes
  * @param key_len key length; > 64 is pre-hashed (RFC 2104), shorter is zero-padded to the block
  * @return EMBED_TRUE on success.
@@ -57,7 +57,7 @@ PROTOCORE_NS_LAYOUT(HmacSha256Ns, init, update, final, mac);
 embed_bool protocore_hmac_sha256_init(uint8_t *work, const uint8_t *key, size_t key_len);
 /**
  * @brief Feed the running MAC a chunk.
- * @param work PROTOCORE_HMAC_SHA256_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HMAC_SHA256_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param data the bytes
  * @param len how many
  * @return EMBED_TRUE on success.
@@ -65,14 +65,14 @@ embed_bool protocore_hmac_sha256_init(uint8_t *work, const uint8_t *key, size_t 
 embed_bool protocore_hmac_sha256_update(uint8_t *work, const uint8_t *data, size_t len);
 /**
  * @brief Finish, writing the 32 bytes out.
- * @param work PROTOCORE_HMAC_SHA256_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HMAC_SHA256_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out PROTOCORE_HMAC_SHA256_LEN bytes
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_hmac_sha256_final(uint8_t *work, uint8_t *out);
 /**
  * @brief Init, update and final in one call, for a message already whole.
- * @param work PROTOCORE_HMAC_SHA256_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HMAC_SHA256_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param key MAC key bytes
  * @param key_len key length
  * @param data the message

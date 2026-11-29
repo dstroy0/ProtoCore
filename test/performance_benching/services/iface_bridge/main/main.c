@@ -7,13 +7,18 @@
 // (big-endian write_len/read_len header || write payload). All four ops are pure - no heap, no sockets.
 // The actual UART/SPI/I2C bus I/O and the PROTO_BRIDGE listener live in iface_bridge_hw.* and are
 // deliberately OUT OF SCOPE on this rig (no bus peripherals attached), exactly like performance_benching/device/ads1115
-// benches only the ADS1115 codec and never the I2C transaction. Only iface_bridge.h is included, so the
+// benches only the ADS1115 codec and never the I2C transaction. Only iface_bridge.h is included. Thus the
 // Library Dependency Finder never compiles the hardware half - nothing to stub.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/iface_bridge -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
+#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
 #include "server/net/iface_bridge/iface_bridge/iface_bridge.h"
 #include "shared/ip/ip.h"
@@ -34,7 +39,7 @@ void dbench_run(void)
 
     // A UART stream target, mirroring uart_target() in the host test.
     BridgeTarget uart;
-    memset(&uart, 0, sizeof(uart));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&uart), .val = (uint8_t)(0), .bytes = (sizeof(uart)));
     uart.bus = BRIDGE_BUS_UART;
     uart.mode = BRIDGE_MODE_STREAM;
     uart.unit = 1;

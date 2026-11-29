@@ -29,9 +29,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief PTPv2 messageType values (low nibble of octet 0). */
 enum protocore_ptp_msg_type
@@ -417,9 +416,8 @@ typedef struct
  * @var PtpNs::compute_link_delay
  *                                 compute the meanLinkDelay for the P2P mechanism (IEEE 1588-2008 ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -480,8 +478,8 @@ typedef struct
     void (*const compute_link_delay)(const uint8_t *work);
 } PtpNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in PtpV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in PtpV, or a region of the borrow at a fixed offset.
 void protocore_ptp_ts_write(const uint8_t *work);
 void protocore_ptp_ts_read(const uint8_t *work);
 void protocore_ptp_ts_to_ns(const uint8_t *work);
@@ -505,10 +503,10 @@ void protocore_ptp_parse_pdelay_resp_follow_up(const uint8_t *work);
 void protocore_ptp_compute(const uint8_t *work);
 void protocore_ptp_compute_link_delay(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Ptp.ts_write(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Ptp.ts_write(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const PtpNs Ptp __attribute__((unused)) = {
     .ts_write = protocore_ptp_ts_write,
     .ts_read = protocore_ptp_ts_read,

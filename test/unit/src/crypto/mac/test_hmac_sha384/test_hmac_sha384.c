@@ -18,7 +18,7 @@
 #include "crypto/hash/sha384/sha384.h" // PROTOCORE_SHA384_BLOCK_LEN: the block the pads are built on
 #include "crypto/mac/hmac_sha384/hmac_sha384.h"
 #include "crypto/mac/hmac_sha512/hmac_sha512.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -58,7 +58,7 @@ static uint8_t g_key[131];
 
 static const uint8_t *fill_key(uint8_t b, size_t n)
 {
-    memset(g_key, b, n);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_key), .val = (uint8_t)(b), .bytes = (n));
     return g_key;
 }
 
@@ -75,7 +75,7 @@ static uint8_t g_data[50];
 
 static const uint8_t *fill_data(uint8_t b, size_t n)
 {
-    memset(g_data, b, n);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_data), .val = (uint8_t)(b), .bytes = (n));
     return g_data;
 }
 
@@ -120,7 +120,7 @@ void test_rfc4231_published_vectors(void)
     mac_hex(fill_key(0x0cu, 20u), 20u, "Test With Truncation", 20u, 16u, got);
     TEST_ASSERT_EQUAL_STRING("3abf34c3503b2a23a46efc619baef897", got);
 
-    // Case 6: a 131-octet key, over the 128-octet block, so it is pre-hashed.
+    // Case 6: a 131-octet key, over the 128-octet block. Thus it is pre-hashed.
     mac_hex(fill_key(0xaau, 131u), 131u, CASE6_DATA, sizeof(CASE6_DATA) - 1, PROTOCORE_HMAC_SHA384_LEN, got);
     TEST_ASSERT_EQUAL_STRING("4ece084485813e9088d2c63a041bc5b4"
                              "4f9ef1012a2b588f3cd11f05033ac4c6"
@@ -136,7 +136,7 @@ void test_rfc4231_published_vectors(void)
 }
 
 // The key block is 128 octets, not 48. A 129-octet key is over the real block and under the digest
-// length, so a build that padded to the wrong width would agree with this one and disagree with the
+// length. Thus a build that padded to the wrong width would agree with this one and disagree with the
 // published case 6.
 void test_the_block_is_the_sha512_block(void)
 {
@@ -150,7 +150,7 @@ void test_the_block_is_the_sha512_block(void)
 
     HmacSha384.mac(g_work, fill_key(0x5au, 129u), 129u, (const uint8_t *)"abc", 3u, over);
 
-    TEST_ASSERT_TRUE(memcmp(at, over, sizeof(at)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (at), .other = (over), .bytes = (sizeof(at)))) != 0);
 }
 
 // HMAC-SHA-384 is not HMAC-SHA-512 cut to 48 octets: the inner hash is a different digest.
@@ -163,7 +163,7 @@ void test_not_a_truncated_hmac_sha512(void)
 
     HmacSha512.mac(g_512_work, fill_key(0x0bu, 20u), 20u, (const uint8_t *)"Hi There", 8u, d512);
 
-    TEST_ASSERT_TRUE(memcmp(d384, d512, PROTOCORE_HMAC_SHA384_LEN) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d384), .other = (d512), .bytes = (PROTOCORE_HMAC_SHA384_LEN))) != 0);
 }
 
 // The streaming entries and the one-shot are the same MAC, whatever the split.
@@ -193,8 +193,8 @@ void test_a_changed_key_or_message_changes_the_mac(void)
     HmacSha384.mac(g_work, fill_key(0x0bu, 20u), 20u, (const uint8_t *)"Hi There", 8u, base);
 
     HmacSha384.mac(g_work, fill_key(0x0au, 20u), 20u, (const uint8_t *)"Hi There", 8u, other);
-    TEST_ASSERT_TRUE(memcmp(base, other, sizeof(base)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (sizeof(base)))) != 0);
 
     HmacSha384.mac(g_work, fill_key(0x0bu, 20u), 20u, (const uint8_t *)"Hi there", 8u, other);
-    TEST_ASSERT_TRUE(memcmp(base, other, sizeof(base)) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (sizeof(base)))) != 0);
 }

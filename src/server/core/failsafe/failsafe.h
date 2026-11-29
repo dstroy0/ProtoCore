@@ -8,12 +8,12 @@
  * A fixed registry of "lifelines" - a task, worker, or control loop that must check in
  * (`protocore_failsafe_feed`) at least every `deadline_ms`. If one stops checking in (a hang, a
  * deadlock, a wedged loop), `protocore_failsafe_check()` detects it and fires a breach callback exactly
- * once per stuck episode, so the app can drive its outputs to a known-safe state (motors off, valves
+ * once per stuck episode. Thus the app can drive its outputs to a known-safe state (motors off, valves
  * closed), log, and optionally reset. It complements the hardware task watchdog: this one is
  * app-defined, per-lifeline, and knows *which* subsystem wedged.
  *
- * Zero heap (a static registry), no stdlib. The overdue test is a wrap-safe unsigned time delta, so it
- * is correct across a `millis()` rollover. The evaluation core takes an explicit `now`, so it is fully
+ * Zero heap (a static registry), no stdlib. The overdue test is a wrap-safe unsigned time delta. Thus it
+ * is correct across a `millis()` rollover. The evaluation core takes an explicit `now`. Thus it is fully
  * host-testable with a synthetic clock; the no-`now` wrappers read the pluggable `protocore_millis()`.
  */
 
@@ -64,7 +64,7 @@ typedef struct
     const char *name;     ///< the lifeline's label; a persistent string
     uint32_t deadline_ms; ///< how long it may go unfed before it is overdue
     int id;               ///< the lifeline a feed names
-    uint32_t now;         ///< the caller's clock, so the module stays testable against a synthetic one
+    uint32_t now;         ///< the caller's clock. Thus the module stays testable against a synthetic one
 } FailsafeArgs;
 
 /** @brief What a breach fires, and where a report is written. */
@@ -107,7 +107,7 @@ typedef struct
  * @var FailsafeNs::json
  *                             report every armed lifeline
  *
- * Every call takes the clock as @c args.now rather than reading one, so the whole module runs
+ * Every call takes the clock as @c args.now and not reading one. Thus the whole module runs
  * against a synthetic clock on the host. A feed clears the breach so the lifeline can fire again.
  */
 typedef struct
@@ -134,8 +134,8 @@ typedef struct
     void (*const json)(uint8_t *work);
 } FailsafeNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in FailsafeV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in FailsafeV, or a region of the borrow at a fixed offset.
 void protocore_failsafe_reset(uint8_t *work);
 void protocore_failsafe_add(uint8_t *work);
 void protocore_failsafe_feed(uint8_t *work);
@@ -143,10 +143,10 @@ void protocore_failsafe_on_breach(uint8_t *work);
 void protocore_failsafe_check(uint8_t *work);
 void protocore_failsafe_json(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Failsafe.reset(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Failsafe.reset(work)` resolves to a named function
+// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const FailsafeNs Failsafe __attribute__((unused)) = {
     .reset = protocore_failsafe_reset,
     .add = protocore_failsafe_add,
@@ -159,9 +159,9 @@ static const FailsafeNs Failsafe __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_FAILSAFE_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

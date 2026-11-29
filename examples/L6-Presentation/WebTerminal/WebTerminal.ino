@@ -8,8 +8,8 @@
  * Serves a self-contained green-phosphor terminal page (matching the docs site)
  * and a WebSocket endpoint: device output streams to every open browser, and
  * each line you type is delivered to a command callback. Zero-heap - rides the
- * library's existing WebSocket layer. The page auto-selects ws:// or wss://, so
- * it works unchanged once TLS is enabled.
+ * library's existing WebSocket layer. The page selects ws:// or wss:// itself.
+ * Thus it works with no change when TLS is on.
  *
  * Flash, open Serial @ 115200 for the IP, then browse to:
  *   http://<ip>/terminal
@@ -19,14 +19,16 @@
  * also see. The `#define` below documents intent, but for PlatformIO you must
  * enable it for the whole build, e.g. in platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_WEB_ASSETS=1 -DPROTOCORE_ENABLE_WEB_TERMINAL=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.) A define in the
- * sketch alone does not reach the separately-compiled library .cpp.
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.) A define in the
+ * sketch alone does not reach the separately compiled library .cpp.
  */
 
 #define PROTOCORE_ENABLE_WEB_TERMINAL 1
 #define PROTOCORE_ENABLE_WEB_ASSETS 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/web/web_terminal/web_terminal.h"
@@ -35,8 +37,8 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
-// Each line's shape is a table, declared once. The library builds it by walking the table, so
-// nothing parses a format string at runtime and no line can come out half-written.
+// A table, declared once, gives the shape of each line. The library walks the table to build it.
+// Thus nothing parses a format string at run time, and no line can come out half written.
 // The fields are {kind, width, literal length, literal}; a valued field takes one argument below.
 static const mmgr_field REPLY_HEAP[] = {
     {MMGR_FK_LIT, 0, 11, "free heap: "}, MMGR_U32, {MMGR_FK_LIT, 0, 7, " bytes\n"}, MMGR_END};
@@ -53,7 +55,7 @@ static const mmgr_field HEARTBEAT[] = {{MMGR_FK_LIT, 0, 7, "uptime "},
 void on_command(const char *line, uint8_t client_id)
 {
     (void)client_id;
-    if (strcmp(line, "help") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("help"), .ci = EMBED_FALSE)) == 0)
     {
         WebTerminalV.println_args.s = "commands: help, heap, uptime, <echo>";
         WebTerminal.println(protocore_web_terminal_span());
@@ -62,13 +64,13 @@ void on_command(const char *line, uint8_t client_id)
 
     // Build the line from its spec, then hand the text to the terminal.
     char out[96];
-    if (strcmp(line, "heap") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)) == 0)
     {
         const mmgr_fval reply_heap_vals[] = {MMGR_VU32((uint32_t)ESP.getFreeHeap())};
         const NumerosCfg reply_heap_build = {out, sizeof(out), 0u, REPLY_HEAP, reply_heap_vals, 1u};
         numer.build(&reply_heap_build);
     }
-    else if (strcmp(line, "uptime") == 0)
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)) == 0)
     {
         const mmgr_fval reply_uptime_vals[] = {MMGR_VU32((uint32_t)millis())};
         const NumerosCfg reply_uptime_build = {out, sizeof(out), 0u, REPLY_UPTIME, reply_uptime_vals, 1u};

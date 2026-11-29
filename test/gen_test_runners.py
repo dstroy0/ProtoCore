@@ -4,7 +4,7 @@
 #
 # PlatformIO pre-build hook: generate the running suite's Unity runner.
 #
-# PlatformIO exec()s a hook as a file named in extra_scripts, so this stays a file. The generation
+# PlatformIO exec()s a hook as a file named in extra_scripts. Thus this stays a file. The generation
 # itself is test/harness.py `runners gen`, which is where the logic lives for every other caller.
 
 import os

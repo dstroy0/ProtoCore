@@ -97,9 +97,9 @@ def _fold(character):
     """The character a literal in the index is compared against, the way IGNORECASE compares."""
     if character not in _FOLDS:
         folded = character
-        for character in "abcdefghijklmnopqrstuvwxyz":
-            if re.fullmatch(character, character, re.IGNORECASE):
-                folded = character
+        for letter in "abcdefghijklmnopqrstuvwxyz":
+            if re.fullmatch(letter, character, re.IGNORECASE):
+                folded = letter
                 break
         _FOLDS[character] = folded
     return _FOLDS[character]

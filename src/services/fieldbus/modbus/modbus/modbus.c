@@ -11,7 +11,7 @@
 #if PROTOCORE_ENABLE_MODBUS
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "services/fieldbus/modbus/modbus/modbus.h"
 #include "shared/crc/crc.h" // PROTOCORE_CRC16_MODBUS
 
@@ -41,17 +41,17 @@ typedef struct
     ModbusWriteCb write_cb;
 } ModbusCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define MODBUS_OFF_CTX 0u
 static_assert(MODBUS_OFF_CTX + sizeof(ModbusCtx) <= PROTOCORE_MODBUS_BORROW,
               "PROTOCORE_MODBUS_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(MODBUS_OFF_CTX % _Alignof(ModbusCtx) == 0,
               "MODBUS_OFF_CTX is not a multiple of alignof(ModbusCtx) - MODBUS_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -78,7 +78,7 @@ static void bit_set(uint8_t *a, uint16_t i, embed_bool v)
     }
 }
 
-// The entries this file calls before reaching their definitions.
+// The entries that this file calls before their definitions.
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -90,12 +90,17 @@ typedef struct
 } ModbusOwnCtx;
 static ModbusOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(modbus_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MODBUS_BORROW));
+LocusCarcerum(modbus_span_site, MMGR_MINIMUM_SECURITY(modbus_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_modbus_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_MODBUS_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&modbus_span_site.modbus_span_cells, PROTOCORE_MODBUS_BORROW);
     }
     return s_own.span;
 }
@@ -215,7 +220,7 @@ static size_t pdu_exception(ModbusFunction fc, ModbusException code, uint8_t *ou
 static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, size_t pdu_len, uint8_t *out,
                                            size_t out_cap)
 {
-    // Both callers already guarantee at least one PDU byte, so this guard cannot fire: the TCP path
+    // Both callers already guarantee at least one PDU byte. Thus this guard cannot fire: the TCP path
     // rejects len < 2 before computing pdu_len = len - 1, and the RTU path rejects req_len < 4 before
     // computing pdu_len = req_len - 3. Kept as defense in depth for any future caller.
     if (pdu_len < 1)
@@ -714,12 +719,12 @@ void protocore_modbus_rx(uint8_t *work)
 }
 
 // The Modbus ProtoHandler (Layer 5 dispatch seam) - only a data handler; a partial ADU waits in the
-// rx ring, so there is no per-connection accept/close/poll state. Returned by accessor (no session
+// rx ring. Thus there is no per-connection accept/close/poll state. Returned by accessor (no session
 // dependency); Session.proto->register_builtins() installs it.
-// Designated, so a member's position in the struct does not decide what it binds to. Only the data
+// Designated. Thus a member's position in the struct does not decide what it binds to. Only the data
 // seam is served; the rest stay null.
 
-// The dispatcher calls one fixed signature, so the slot arrives as a parameter and goes onto the
+// The dispatcher calls one fixed signature. Thus the slot arrives as a parameter and goes onto the
 // args; the module's own borrow carries the data model the entry reads.
 static void modbus_on_data(uint8_t slot)
 {

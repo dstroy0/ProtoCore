@@ -11,7 +11,7 @@
 #if PROTOCORE_ENABLE_FAILSAFE
 
 #include "server/core/failsafe/failsafe.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 
 EMBED_BEGIN_DECLS
 
@@ -26,7 +26,7 @@ struct FailsafeStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define FAILSAFE_OFF_CTX 0u
 static_assert(FAILSAFE_OFF_CTX + sizeof(struct FailsafeStorage) <= PROTOCORE_FAILSAFE_BORROW,
@@ -49,12 +49,17 @@ typedef struct
 } FailsafeOwnCtx;
 static FailsafeOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(failsafe_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FAILSAFE_BORROW));
+LocusCarcerum(failsafe_span_site, MMGR_MINIMUM_SECURITY(failsafe_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_failsafe_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_FAILSAFE_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&failsafe_span_site.failsafe_span_cells, PROTOCORE_FAILSAFE_BORROW);
     }
     return s_own.span;
 }
@@ -99,7 +104,7 @@ void protocore_failsafe_add(uint8_t *work)
         {
             FAILSAFE_CTX(work)->lines[i].name = name;
             FAILSAFE_CTX(work)->lines[i].deadline_ms = deadline_ms;
-            FAILSAFE_CTX(work)->lines[i].last_feed_ms = now; // starts fed, so it is not instantly overdue
+            FAILSAFE_CTX(work)->lines[i].last_feed_ms = now; // starts fed. Thus it is not instantly overdue
             FAILSAFE_CTX(work)->lines[i].armed = EMBED_TRUE;
             FAILSAFE_CTX(work)->lines[i].breached = EMBED_FALSE;
             FailsafeV.i32 = i;
@@ -218,13 +223,13 @@ void protocore_failsafe_json(uint8_t *work)
         fs_put(out, cap, &n, "}");
     }
     fs_put(out, cap, &n, "]}");
-    // The n >= cap arm is unreachable: fs_put/fs_put_u32 only ever advance n while n + 1 < cap, so n
+    // The n >= cap arm is unreachable: fs_put/fs_put_u32 only ever advance n while n + 1 < cap. Thus n
     // can never reach cap by the time we get here (cap > 0 was already established above).
     out[n < cap ? n : cap - 1] = '\0';
     FailsafeV.n = (int)n;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 FailsafeVars FailsafeV;
 

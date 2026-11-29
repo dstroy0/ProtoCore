@@ -312,7 +312,7 @@ void protocore_proxy_protocol_v1_build(const uint8_t *work)
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = "\r\n");
     int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_buf);
     // n < 0 is never true here: the format string uses only %u conversions (no wide/multibyte
-    // specifiers), so snprintf can't fail with an encoding error for this call.
+    // specifiers). Thus snprintf can't fail with an encoding error for this call.
     if (n < 0 || (size_t)n >= cap)
     {
         ProxyProtocolV.n = 0;

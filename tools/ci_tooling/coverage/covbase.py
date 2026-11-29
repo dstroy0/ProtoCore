@@ -7,7 +7,7 @@ report with no baseline overlay at all. Needed whenever something changes the sh
 the measurement itself (a compiler flag, a new env), because an overlay merge keeps the
 richer per-line branch record and would preserve the stale shape forever.
 
-Sequential by design - one compile at a time keeps it to roughly one core, so it can run
+Sequential by design - one compile at a time keeps it to roughly one core. Thus it can run
 in the background while other work continues.
 
   covbase.py                      # all envs -> test/coverage.xml
@@ -69,7 +69,7 @@ def main() -> int:
     if failed:
         print(f"FAILED: {' '.join(failed)}")
 
-    # Every env ran, so this is the whole measurement: gcovr unions the per-env tracefiles and
+    # Every env ran. Thus this is the whole measurement: gcovr unions the per-env tracefiles and
     # emits the report in one pass. Nothing stale can be carried forward because nothing is
     # carried forward.
     subprocess.run(
@@ -86,7 +86,7 @@ def main() -> int:
         check=True,
     )
     # A header's inline lines arrive once per translation unit that included it. The generic format
-    # requires each line once per file, so the union folds them before SonarQube reads it.
+    # requires each line once per file. Thus the union folds them before SonarQube reads it.
     dedupe_sonar_cov.dedupe(os.path.join(ROOT, a.out))
     print(f"wrote {a.out}")
     return 1 if failed else 0

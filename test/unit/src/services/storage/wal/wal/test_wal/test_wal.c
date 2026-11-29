@@ -3,7 +3,7 @@
 //
 #include "services/storage/wal/wal/wal.h"
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -118,7 +118,7 @@ void test_replay_empty_and_garbage(void)
     Collected c = {0};
     TEST_ASSERT_EQUAL_size_t(0, protocore_wal_replay(NULL, 0, collect, &c));
     uint8_t junk[40];
-    memset(junk, 0xAB, sizeof(junk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (uint8_t)(0xAB), .bytes = (sizeof(junk)));
     TEST_ASSERT_EQUAL_size_t(0, protocore_wal_replay(junk, sizeof(junk), collect, &c));
     TEST_ASSERT_EQUAL_INT(0, c.n);
 }

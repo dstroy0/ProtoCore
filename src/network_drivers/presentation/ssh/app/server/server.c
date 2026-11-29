@@ -34,7 +34,7 @@ void protocore_ssh_app_server_classify(const uint8_t *work)
 #if PROTOCORE_ENABLE_SSH_SFTP
     // Only the SFTP subsystem path flips acceptance. The base set already accepts the exec of scp.
     embed_bool *const accept = &SshAppServerV.accept;
-    // subsystem "sftp": not in the base accept set, so accept it here and tag the channel for the SFTP binding.
+    // subsystem "sftp": not in the base accept set. Thus accept it here and tag the channel for the SFTP binding.
     if (rtype_len == 9 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "subsystem", .bytes = 9) == 0)
     {
         const uint8_t *arg = NULL;
@@ -88,7 +88,7 @@ void protocore_ssh_app_server_classify(const uint8_t *work)
 
 #endif
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 SshAppServerVars SshAppServerV;
 

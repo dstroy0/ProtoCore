@@ -20,16 +20,17 @@ EMBED_BEGIN_DECLS
  * to stubs when disabled or when the platform carries no such store.
  *
  * The form-field parser (Prov.form_field) is the pure half of this module and is the
- * only non-trivial logic, so it is unit-tested off-target.
+ * only non-trivial logic. Thus it is unit-tested off-target.
  *
- * @c work is PROTOCORE_PROVISIONING_BORROW bytes the CALLER took, at an address it knows. It is not held past the call,
- * so nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_PROVISIONING_BORROW bytes the CALLER took, at an address it knows. The module does not keep it
+ * after the call. Thus nothing here points into it. This module decides how to divide those bytes, and this header does
+ * not name the division.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*form_field)(const uint8_t *, const char *, const char *, char *, size_t);
@@ -41,7 +42,7 @@ PROTOCORE_NS_LAYOUT(ProvNs, form_field, load, begin, clear);
 
 /**
  * @brief Extract and URL-decode a field from an x-www-form-urlencoded body.
- * @param work PROTOCORE_PROV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_PROV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param body Form body (e.g. "ssid=My+AP&psk=p%40ss")
  * @param key Field name (e.g. "ssid")
  * @param out Destination buffer
@@ -51,7 +52,7 @@ PROTOCORE_NS_LAYOUT(ProvNs, form_field, load, begin, clear);
 embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, const char *key, char *out, size_t cap);
 /**
  * @brief Load stored WiFi credentials from NVS.
- * @param work PROTOCORE_PROV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_PROV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param ssid Destination for the stored SSID (always null-terminated)
  * @param ssid_cap Capacity of ssid
  * @param psk Destination for the stored passphrase (always null-terminated)
@@ -61,22 +62,22 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
 embed_bool protocore_prov_load(const uint8_t *work, char *ssid, size_t ssid_cap, char *psk, size_t psk_cap);
 /**
  * @brief Start the captive portal: softAP ap_ssid + catch-all DNS + form .
- * @param work PROTOCORE_PROV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_PROV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param ap_ssid Ap ssid
  */
 void protocore_prov_begin(uint8_t *work, const char *ap_ssid);
 /**
  * @brief Erase stored credentials (forces re-provisioning on next boot).
- * @param work PROTOCORE_PROV_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_PROV_BORROW bytes the caller took. The call does not keep it after it returns.
  */
 void protocore_prov_clear(const uint8_t *work);
 
 /**
  * @brief The PROTOCORE_PROVISIONING_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

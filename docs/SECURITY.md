@@ -1,16 +1,15 @@
 # Security Documentation
 
-This document covers the security posture of the entire library. Each section
-names the specific files that implement or enforce the property described. Where
-a security decision appears in source-code documentation, this document links to
-it and explains the broader context.
+This document covers the security posture of the whole library. Each section names the files that
+implement or enforce the property that it describes. Where the source code documents a security decision,
+this document links to it and explains the larger context.
 
 ---
 
 ## 0. Security Posture at a Glance {#security-posture}
 
-A candid assessment of where the library stands today. ✅ = solid, ⚠️ = acceptable
-with caveats, ❌ = a real weakness to be aware of.
+An honest assessment of the current state of the library. ✅ = solid, ⚠️ = acceptable with warnings, ❌ =
+a real weakness that you must know about.
 
 ### Strong (✅) {#strong-areas}
 
@@ -19,12 +18,12 @@ with caveats, ❌ = a real weakness to be aware of.
 
 | Area                   | Why it's solid                                                                                                                                                                                                                                                 |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Deterministic memory   | Zero heap after `begin()`; every buffer is fixed-size and bounds-checked. No use-after-free, no fragmentation, no allocation failure paths.                                                                                        |
-| HTTP input validation  | RFC 7230 parser validates every byte; rejects malformed method/path/headers, enforces Host and Content-Length, refuses Transfer-Encoding (no request smuggling surface).                                                                                       |
-| WebSocket framing      | Enforces client masking, reserved-opcode/RSV checks, control-frame size and fragmentation rules.                                                                                                                                                               |
-| SSH crypto correctness | SHA-256/HMAC/AES-CTR/DH validated against NIST/RFC vectors; RSA verification validated against an openssl KAT and native RSA signing against a sign→verify round-trip with a real 2048-bit private exponent. MAC-verify-before-use; constant-time MAC compare. |
-| Secret hygiene         | RSA private key never in static memory (NVS→stack→wipe); session keys, DH secrets, and scratch buffers volatile-wiped after use; key pools are separate linker symbols.                                                                                        |
-| SSH hardening option   | `PROTOCORE_SSH_ALLOW_PASSWORD=0` compiles password auth out entirely for publickey-only deployments.                                                                                                                                                               |
+| Deterministic memory   | No heap after `begin()`. Each buffer has a fixed size and a bound check. No use after free, no fragmentation, no allocation failure paths.                                                                                                                      |
+| HTTP input validation  | The RFC 7230 parser checks each byte. It rejects a malformed method, path or header, enforces Host and Content-Length, and refuses Transfer-Encoding (no request smuggling surface).                                                                            |
+| WebSocket framing      | It enforces the client mask, the checks of reserved opcode values and RSV bits, the size of control frames, and the fragment rules.                                                                                                                            |
+| SSH crypto correctness | NIST and RFC vectors check SHA-256/HMAC/AES-CTR/DH. An openssl KAT checks the RSA verification, and a sign→verify round trip with a real 2048-bit private exponent checks the native RSA signature. The MAC is verified before use, and compared in constant time. |
+| Secret hygiene         | The RSA private key is never in static memory (a secure pool borrow, or a private mbedTLS context on the ESP32). The code sets session keys, DH secrets and work buffers to zero after use. The key pools are separate linker symbols.                          |
+| SSH hardening option   | `PROTOCORE_SSH_ALLOW_PASSWORD=0` removes the password authentication from the build completely, for a `publickey` only deployment.                                                                                                                              |
 
 </details>
 
@@ -35,18 +34,18 @@ with caveats, ❌ = a real weakness to be aware of.
 
 | Area                        | Caveat                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Transport encryption (HTTP) | Opt-in **HTTPS** ([`PROTOCORE_ENABLE_TLS`](@ref PROTOCORE_ENABLE_TLS)) via mbedTLS on a static memory pool - TLS 1.2+/`ECDHE-ECDSA-AES256-GCM-SHA384`, zero-heap (§6). Default off (plain HTTP). The server authenticates itself by RFC 7250 raw public key and does not request a client certificate, so there is no mutual-TLS mode; `wss://` + TLS-SSE run encrypted over the same TLS record layer. Optional **session resumption** ([`PROTOCORE_ENABLE_TLS_RESUMPTION`](@ref PROTOCORE_ENABLE_TLS_RESUMPTION)) via RFC 5077 tickets gives returning clients an abbreviated handshake. Caveat: one connection at a time (`MAX_TLS_CONNS`=1). On a trusted LAN plain HTTP is fine; the SSH layer is also an encrypted channel. |
-| SSH timing side-channels    | The native software bignum/AES/RSA paths are **not constant-time**, but they are **compile-excluded from firmware**: the software Montgomery cluster is under `#ifndef ARDUINO` (`crypto/asymmetric/bignum.c`) and the software AES / native RSA modexp live in the `#else` of an `#ifdef ARDUINO` (`crypto/cipher/aes256ctr.c`, `crypto/asymmetric/rsa.c`). On ESP32 only the hardware/mbedTLS paths are compiled and run; the software paths exist solely for host testing. |
-| `Date` response header      | Not emitted (the device usually has no wall clock). RFC 7231 §7.1.1.2 permits this for clock-less servers.                                                                                                                                                                                                                                                                                                                                    |
-| Single SSH channel          | [`PROTOCORE_SSH_MAX_CHANNELS`](@ref PROTOCORE_SSH_MAX_CHANNELS) channels per connection (default 1). Port forwarding (`ssh -L` / `ssh -R`) is opt-in via [`PROTOCORE_SSH_PORT_FORWARD`](@ref PROTOCORE_SSH_PORT_FORWARD) (default off); X11 forwarding is not implemented. Smaller attack surface, but a functional limit.                                                                                                                                                                                                                                                                                                                                 |
-| Diagnostic endpoint         | [`PROTOCORE_ENABLE_DIAG`](@ref PROTOCORE_ENABLE_DIAG) leaks build configuration; default-off and must stay off in production.                                                                                                                                                                                                                                                                                                                         |
-| SNMP agent (v1/v2c)         | Opt-in ([`PROTOCORE_ENABLE_SNMP`](@ref PROTOCORE_ENABLE_SNMP), default off). Community-string access only - the community is sent **in cleartext** and is not real authentication (§10). Read-only by default; `Set` is refused unless a separate read-write community is configured. Run only on a trusted/management network and rename the default `public`/`private` communities. For authenticated + encrypted access, enable **SNMPv3 / USM** ([`PROTOCORE_ENABLE_SNMP_V3`](@ref PROTOCORE_ENABLE_SNMP_V3): HMAC-SHA-256 auth + AES-128 privacy). |
-| JWT bearer auth             | Opt-in ([`PROTOCORE_ENABLE_JWT`](@ref PROTOCORE_ENABLE_JWT), default off). HS256 only - a single shared secret both signs and verifies, so any holder of the secret can mint tokens; keep it server-side. Signature compare is constant-time. The verifier checks the signature and can read integer claims (e.g. `exp`), but does not itself enforce expiry - gate on the claim in your handler. Send tokens only over HTTPS (a bearer token is a password). |
-| Outbound HTTP client        | **No TLS.** The library ships no client-side TLS engine. An `https://` target URI is refused with `HTTP_CLIENT_ERR_TLS`. It is never sent in the clear. Everything an `http://` request carries - URL, headers, body, any credential in them - travels in cleartext. Use it only on a trusted segment, or put the secret somewhere other than an outbound request. |
-| MQTT client                 | Opt-in ([`PROTOCORE_ENABLE_MQTT`](@ref PROTOCORE_ENABLE_MQTT), default off). Plain MQTT sends the broker username/password and all payloads **in cleartext** - use it only on a trusted segment. `mqtts://` is not available - the library ships no client-side TLS engine - and a connection asking for it is refused. It is not downgraded. An untrusted segment needs the broker reached some other way (an SSH tunnel, a VPN, or a local broker that bridges outward). |
-| WebDAV share                | Opt-in ([`PROTOCORE_ENABLE_WEBDAV`](@ref PROTOCORE_ENABLE_WEBDAV), default off). A `dav()` mount exposes a **read/write** view of the filesystem (PUT/DELETE/MKCOL/COPY/MOVE) with **no authentication of its own** - an unprotected mount lets anyone on the network read, overwrite, and delete files. Gate the mount with per-route auth and serve it over HTTPS, and front it with the accept throttles. Locks are **advisory** (a token is issued but not enforced), so they do not prevent concurrent writers. The `..` traversal guard keeps requests inside the mount root. |
-| Modbus TCP slave            | Opt-in ([`PROTOCORE_ENABLE_MODBUS`](@ref PROTOCORE_ENABLE_MODBUS), default off). Modbus has **no authentication or encryption** - any client that reaches port 502 can read and write the entire data model (coils and holding registers). This is inherent to the protocol. Run it only on an isolated/trusted control network (or behind a VPN), front it with the per-IP accept throttle, and keep safety-critical logic from depending solely on client-supplied register values. Reads/writes are bounds-checked against the configured table sizes (out-of-range -> exception 0x02). |
-| OPC UA Binary server        | Opt-in ([`PROTOCORE_ENABLE_OPCUA`](@ref PROTOCORE_ENABLE_OPCUA), default off). Runs **SecurityPolicy None** with an Anonymous user identity - messages on TCP/4840 are neither signed nor encrypted, so any client that reaches the port can read/write/browse whatever the registered resolvers expose (Sign / SignAndEncrypt are not implemented). Run it only on an isolated/trusted control network (or behind a VPN), front it with the per-IP accept throttle, and gate writes in the write resolver (return a Bad StatusCode to refuse). |
+| Transport encryption (HTTP) | Optional **HTTPS** ([`PROTOCORE_ENABLE_TLS`](@ref PROTOCORE_ENABLE_TLS)), through the TLS 1.3 engine of this library, with no heap (§6). The cipher suite is `TLS_AES_128_GCM_SHA256` or `TLS_AES_256_GCM_SHA384`, with X25519. Default off (plain HTTP). The server authenticates itself with an RFC 7250 raw public key (Ed25519), and does not ask for a client certificate. `wss://` and SSE over TLS use the same record layer. Session resumption is not available: [`PROTOCORE_ENABLE_TLS_RESUMPTION`](@ref PROTOCORE_ENABLE_TLS_RESUMPTION) has no code in `src/`. Caveat: one TLS connection at a time (`MAX_TLS_CONNS`=1). On a LAN that you trust, plain HTTP is fine, and the SSH layer is also an encrypted channel. |
+| SSH timing side-channels    | The software bignum/AES/RSA paths are **not constant time**. On a vendor profile with `PROTOCORE_HAS_HW_BIGNUM`, the DH-2048 modexp goes to the Espressif RSA accelerator through mbedTLS (`test/core_setup/hal/esp/esp_bignum.c`). Treat each software path as a path with timing leaks.                                                                                                                                                        |
+| `Date` response header      | The server sends `Date` only when a real time source exists ([`PROTOCORE_ENABLE_HTTP_CLOCK`](@ref PROTOCORE_ENABLE_HTTP_CLOCK)). With no clock, it sends no `Date`, which RFC 9110 sec 5.6.7 allows for a server with no clock.                                                                                                                                                                                                                |
+| Single SSH channel          | [`PROTOCORE_SSH_MAX_CHANNELS`](@ref PROTOCORE_SSH_MAX_CHANNELS) channels for each connection (default 1). You turn on the port forward (`ssh -L` / `ssh -R`) with [`PROTOCORE_SSH_PORT_FORWARD`](@ref PROTOCORE_SSH_PORT_FORWARD) (default off). There is no X11 forward. The attack surface is smaller, but it is a functional limit.                                                                                                                                                        |
+| Diagnostic endpoint         | [`PROTOCORE_ENABLE_DIAG`](@ref PROTOCORE_ENABLE_DIAG) shows the build configuration. It is off by default, and it must stay off in production.                                                                                                                                                                                                                                                                                                |
+| SNMP agent (v1/v2c)         | Optional ([`PROTOCORE_ENABLE_SNMP`](@ref PROTOCORE_ENABLE_SNMP), default off). Access is by community string only. The community goes **as plaintext**, and it is not real authentication (§10). It is read only by default, and the agent refuses `Set` unless you configure a separate read-write community. Run it only on a management network that you trust, and change the default `public`/`private` communities. For authenticated and encrypted access, turn on **SNMPv3 / USM** ([`PROTOCORE_ENABLE_SNMP_V3`](@ref PROTOCORE_ENABLE_SNMP_V3): HMAC-SHA-256 authentication and AES-128 privacy). |
+| JWT bearer auth             | Optional ([`PROTOCORE_ENABLE_JWT`](@ref PROTOCORE_ENABLE_JWT), default off). HS256 only: a single shared secret signs and verifies. Thus each holder of the secret can make tokens, and you must keep it on the server. The signature compare takes constant time. The verifier checks the signature and can read integer claims (for example `exp`), but it does not enforce the expiry itself. Check the claim in your handler. Send tokens only over HTTPS, because a bearer token is a password. |
+| Outbound HTTP client        | **No TLS.** The library ships no TLS engine for the client side. The client refuses an `https://` target URI with `HTTP_CLIENT_ERR_TLS`, and never sends it as plaintext. All that an `http://` request carries (URL, headers, body, and each credential in them) goes as plaintext. Use it only on a segment that you trust, or keep the secret out of the outbound request. |
+| MQTT client                 | Optional ([`PROTOCORE_ENABLE_MQTT`](@ref PROTOCORE_ENABLE_MQTT), default off). Plain MQTT sends the user name and password of the broker, and all payloads, **as plaintext**. Use it only on a segment that you trust. `mqtts://` is not available, because the library ships no TLS engine for the client side. The client refuses a connection that asks for it, and does not use plaintext in its place. On a segment with no trust, get to the broker in another way (an SSH tunnel, a VPN, or a local broker that forms a bridge outward). |
+| WebDAV share                | Optional ([`PROTOCORE_ENABLE_WEBDAV`](@ref PROTOCORE_ENABLE_WEBDAV), default off). A `dav()` mount gives **read and write** access to the file system (PUT/DELETE/MKCOL/COPY/MOVE), with **no authentication of its own**. A mount with no protection lets each person on the network read, overwrite and delete files. Protect the mount with route authentication, serve it over HTTPS, and put the accept throttle in front of it. The lock table enforces locks: a write with no matching token gets `423 Locked`. The `..` guard keeps each request inside the mount root. |
+| Modbus TCP slave            | Optional ([`PROTOCORE_ENABLE_MODBUS`](@ref PROTOCORE_ENABLE_MODBUS), default off). Modbus has **no authentication and no encryption**. Each client that gets to port 502 can read and write the whole data model (coils and holding registers). This is part of the protocol. Run it only on a separate control network that you trust (or behind a VPN), and put the accept throttle of each IP in front of it. Do not let logic that is critical for safety depend only on register values from a client. The reads and writes have bound checks against the configured table sizes (out of range -> exception 0x02). |
+| OPC UA Binary server        | Optional ([`PROTOCORE_ENABLE_OPCUA`](@ref PROTOCORE_ENABLE_OPCUA), default off). It runs **SecurityPolicy None**, with an Anonymous user identity. The messages on TCP/4840 have no signature and no encryption. Thus each client that gets to the port can read, write and browse what the registered resolver functions give. There is no Sign / SignAndEncrypt. Run it only on a separate control network that you trust (or behind a VPN), put the accept throttle of each IP in front of it, and control the writes in the write resolver (return a Bad StatusCode to refuse). |
 
 </details>
 
@@ -57,13 +56,13 @@ with caveats, ❌ = a real weakness to be aware of.
 
 | Area                          | Status                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Connection-rate throttling    | SSH bounds failed auth attempts per connection ([`SSH_MAX_AUTH_ATTEMPTS`](@ref SSH_MAX_AUTH_ATTEMPTS), then [`SSH_MSG_DISCONNECT`](@ref SSH_MSG_DISCONNECT)); HTTP closes the socket on every 401 (one guess per connection). Across connections, two opt-in accept-path throttles bound reconnect/brute-force churn: a global fixed-window limit ([`PROTOCORE_ENABLE_ACCEPT_THROTTLE`](@ref PROTOCORE_ENABLE_ACCEPT_THROTTLE)) and a per-source-IPv4 fixed-window limit ([`PROTOCORE_ENABLE_PER_IP_THROTTLE`](@ref PROTOCORE_ENABLE_PER_IP_THROTTLE), a bounded BSS bucket table - so one noisy client is throttled without affecting others). Both are best-effort and IPv4-keyed; an attacker spreading across many source addresses can still churn the bounded pool, so also filter at the network layer. |
-| Replay/DoS on the accept path | A flood of connections exhausts the fixed pool (by design - no heap), returning 503; the accept-path throttles above reduce churn but there is no allow-list or SYN-cookie equivalent.                                                                                                                                                                                                                                        |
-| Formal audit                  | The crypto and protocol code is vector-tested and reviewed, but has **not** had an independent security audit. Treat accordingly for high-value deployments.                                                                                                                                                                                                                 |
+| Connection-rate throttling    | SSH puts a bound on the failed authentication attempts of each connection ([`SSH_MAX_AUTH_ATTEMPTS`](@ref SSH_MAX_AUTH_ATTEMPTS), then [`SSH_MSG_DISCONNECT`](@ref SSH_MSG_DISCONNECT)). HTTP closes the socket on each 401 (one guess for each connection). Across connections, two optional accept throttles put a bound on quick reconnects and brute force: a global fixed window limit ([`PROTOCORE_ENABLE_ACCEPT_THROTTLE`](@ref PROTOCORE_ENABLE_ACCEPT_THROTTLE)), and a fixed window limit for each source IPv4 ([`PROTOCORE_ENABLE_PER_IP_THROTTLE`](@ref PROTOCORE_ENABLE_PER_IP_THROTTLE), a BSS table with a bound, and thus one noisy client gets the throttle and others do not). Both do what they can, and both use the IPv4 as the key. An attacker who uses many source addresses can still fill the pool. Thus also filter at the network layer. |
+| Replay/DoS on the accept path | A flood of connections uses all of the fixed pool (by design, because there is no heap), and the server returns 503. The accept throttles above reduce the churn. The optional source allowlist ([`PROTOCORE_ENABLE_IP_ALLOWLIST`](@ref PROTOCORE_ENABLE_IP_ALLOWLIST)) drops each address outside its CIDR rules, but a false source address can pass it. There is no equivalent of SYN cookies.                                                                                                                                                                                                                                        |
+| Formal audit                  | Vectors test the crypto and protocol code, and reviews check it. But it has **not** had an independent security audit. Treat it with care for a deployment of high value.                                                                                                                                                                                                                 |
 
 </details>
 
-The remaining sections document each property in depth.
+The other sections document each property in depth.
 
 ---
 
@@ -71,7 +70,7 @@ The remaining sections document each property in depth.
 
 - [0. Security Posture at a Glance](#security-posture)
   - [Strong (✅)](#strong-areas)
-  - [Acceptable, with caveats (⚠️)](#acceptable-areas)
+  - [Acceptable, with warnings (⚠️)](#acceptable-areas)
   - [Weak / not implemented (❌)](#weak-areas)
 - [1. Threat Model](#threat-model)
 - [2. Memory Safety - HTTP / Core Stack](#memory-safety)
@@ -98,7 +97,7 @@ The remaining sections document each property in depth.
   - [7.4 Host Authentication - RSA-SHA2-256](#ssh-host-auth)
   - [7.5 Key Derivation - RFC 4253 §7.2](#ssh-kdf)
   - [7.6 Private Key Lifetime](#ssh-pkey-lifetime)
-  - [7.7 Memory Layout Defenses](#ssh-memory-defenses)
+  - [7.7 Memory layout protection](#ssh-memory-defenses)
   - [7.8 Sequence Number Overflow Guard](#ssh-seq-overflow)
   - [7.9 Secure Wipe](#ssh-wipe)
   - [7.10 Random Number Generation](#ssh-rng)
@@ -116,39 +115,32 @@ The remaining sections document each property in depth.
 
 ## 1. Threat Model {#threat-model}
 
-**In scope (attacks this library defends against):**
+**In scope (attacks that this library protects against):**
 
-- **Buffer overflow → key/state exfiltration.** An attacker who can trigger an
-  out-of-bounds read or write in any packet receive buffer should not be able to
-  reach cryptographic key material in a single stride.
-- **Heap spray / heap grooming.** All library-managed state is statically
-  allocated in BSS; there is no heap to spray or groom.
-- **Malformed HTTP request injection.** Every byte of method, path, header
-  field-name, and header field-value is validated against RFC 7230 character
-  classes before being stored.
-- **Padding oracle attacks (SSH).** HMAC is verified before any plaintext byte
-  is acted upon; the connection is closed on MAC failure without echo.
-- **Small-subgroup DH attacks.** The received DH public value `e` is validated
-  (`1 < e < p-1`) before any computation.
-- **Private key persistence in RAM.** The RSA host private key is loaded from
-  NVS to the stack, used, then volatile-wiped. It never touches static or heap
-  memory.
-- **CTR keystream reuse at 32-bit sequence wrap.** Connections are closed when
-  the sequence number approaches 2^32.
+- **A buffer overflow that leaks keys or state.** An attacker can cause a read or write out of bounds in a
+  packet receive buffer. That attacker must not get to the cryptographic key material in a single stride.
+- **Heap spray and heap `grooming`.** The library allocates all of its state statically, in BSS. There is no
+  heap for an attacker to spray or arrange.
+- **The injection of a malformed HTTP request.** The parser checks each byte of the method, the path, the
+  header `field-name` and the header `field-value` against the RFC 7230 character classes, before it stores
+  them.
+- **Padding oracle attacks (SSH).** The code verifies the HMAC before it acts on a plaintext byte. It
+  closes the connection on a MAC failure, and sends nothing back.
+- **DH attacks with a small `subgroup`.** The code checks the received DH public value `e` (`1 < e < p-1`) before
+  each calculation.
+- **A private key that stays in RAM.** The RSA host private key is a borrow from the secure pool, or it is
+  in a private mbedTLS context on the ESP32. It never touches static memory or the heap.
+- **The repeat of the CTR key stream at the wrap of the 32-bit sequence number.** The server closes the
+  connection when the sequence number comes near 2^32.
 
-**Out of scope (not defended here):**
+**Out of scope (this library does not protect against these):**
 
-- Full constant-time implementations of the software crypto paths. The native
-  (non-Arduino) paths exist for testing only and are not constant-time.
-- Physical attacks (fault injection, power analysis, electromagnetic side
-  channels).
-- Vulnerabilities in the underlying ESP-IDF / mbedTLS / lwIP / FreeRTOS
-  libraries. This library relies on their correctness.
-- Client-side certificate verification (SSH host key verification is the
-  client's responsibility; this library presents its host key and signs the KEX
-  hash).
-- Rekeying (SSH sequence number overflow closes the connection instead of
-  rekeying; rekeying is not implemented).
+- A timing leak in the software crypto paths. Those paths are not constant time.
+- Physical attacks (fault injection, power analysis, electromagnetic side channels).
+- Vulnerabilities in the ESP-IDF / mbedTLS / lwIP / FreeRTOS libraries below it. This library depends on
+  their correctness.
+- The check of the host key on the client side. The SSH client must verify the host key. This library gives
+  its host key, and signs the KEX hash.
 
 ---
 
@@ -156,12 +148,12 @@ The remaining sections document each property in depth.
 
 **Files:** `src/network_drivers/transport/tcp/tcp.c`,
 `src/network_drivers/presentation/presentation.c`,
-[src/protocore_config.h](@ref protocore_config.h)
+[`src/protocore_config.h`](@ref protocore_config.h)
 
 ### Static Allocation {#core-static}
 
-Every buffer that can hold user-supplied data is a fixed-size array in BSS,
-sized at compile time:
+Each buffer that can hold data from a user is an array in BSS, with a fixed size that the compile time
+configuration sets:
 
 | Buffer                         | Symbol                   | Size                                        |
 | ------------------------------ | ------------------------ | ------------------------------------------- |
@@ -170,22 +162,19 @@ sized at compile time:
 | WebSocket frame payload        | `ws_pool[i].buf`         | [`WS_FRAME_SIZE`](@ref WS_FRAME_SIZE) bytes |
 | SSH packet receive             | `ssh_pkt[i].rx_buf`      | `SSH_RX_BUF_SIZE` bytes                     |
 
-No `malloc`, `new`, or `pvPortMalloc` is called after `begin()` for any of
-these paths. The total footprint is a compile-time constant; there is no
-fragmentation, no use-after-free, and no heap spray surface.
+After `begin()`, none of these paths calls `malloc`, `new` or `pvPortMalloc`. The total footprint is a
+compile time constant. There is no fragmentation, no use after free, and no surface for a heap spray.
 
 ### Buffer Overflow Containment {#core-overflow}
 
-Each buffer is separately named in BSS. An overflow inside one connection's
-ring buffer cannot reach another connection's data without crossing the entire
-`conn_pool[]` symbol and then whatever the linker places next - it cannot
-reach the SSH key store in a single linear stride (see §7.7).
+Each buffer has its own name in BSS. An overflow inside the ring buffer of one connection must cross the
+whole `conn_pool[]` symbol to get to the data of another connection. It must then also cross the next
+item that the linker puts there. It cannot get to the SSH key store in a single linear stride (see §7.7).
 
 ### Compile-Time Safety Checks {#core-checks}
 
-The `#error` guards that catch impossible combinations at build time live in
-`src/config/features/feature_en_error.h`, which `src/protocore_config.h:1111`
-includes:
+The `#error` guards that stop impossible combinations at build time are in
+`src/config/features/feature_en_error.h`, which `src/protocore_config.h` includes:
 
 ```cpp
 #if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_SSE
@@ -207,23 +196,22 @@ includes:
 #endif
 ```
 
-This prevents the common embedded mistake of configuring a body buffer larger
-than the transport ring buffer, which would cause the body parser to believe it
-has buffered data that was never written.
+This prevents a common embedded mistake: a body buffer larger than the transport ring buffer. With that
+mistake, the body parser would think that it holds data that nothing wrote.
 
 ---
 
 ## 3. Input Validation - RFC 7230 Parser {#input-validation}
 
 **Files:** `src/network_drivers/presentation/http/http_parser/http_parser.c`,
-[src/network_drivers/presentation/http/http_parser/http_parser.h](@ref http_parser.h)
+[`src/network_drivers/presentation/http/http_parser/http_parser.h`](@ref http_parser.h)
 
 ### Character-Class Validation {#parser-validation}
 
-The parser validates every byte of every user-controlled field before it is
-stored or acted upon. This is a defense-in-depth measure: even if a buffer
-overflow were possible, the parser rejects payloads that contain non-printing
-or control characters before they enter any buffer.
+The parser checks each byte of each field that a user controls, before it stores the field or acts on
+it. This is one more layer of defense. If a buffer overflow were possible, the parser still rejects a
+payload with a control character, or a character that does not print. It does that before the payload
+goes into a buffer.
 
 | Field              | Allowed characters                                      | RFC reference   | Violation response |
 | ------------------ | ------------------------------------------------------- | --------------- | ------------------ |
@@ -242,155 +230,133 @@ or control characters before they enter any buffer.
 | Header field-name  | [`MAX_KEY_LEN`](@ref MAX_KEY_LEN) bytes     | silently truncated    |
 | Header field-value | [`MAX_VAL_LEN`](@ref MAX_VAL_LEN) bytes     | silently truncated    |
 
-Path and body oversize conditions are detected before any byte is written to
-the destination buffer and result in an error response sent immediately.
+The parser detects a path or a body that is too large before it writes a byte to the destination buffer.
+It sends an error response at once.
 
 ### CR-Injection Defense {#parser-cr}
 
-A bare CR (`\r`) inside a header field-name transitions the parser to an error
-state (400). This prevents HTTP response splitting and CRLF injection via
-carefully crafted header values that contain `\r\n`.
+A bare CR (`\r`) inside a header `field-name` puts the parser in an error state (400). This prevents HTTP
+response splitting, and CRLF injection through header values made to contain `\r\n`.
 
 ### Transfer-Encoding Rejection {#parser-transfer}
 
-The library does not support chunked transfer encoding. Any request containing
-a `Transfer-Encoding` header is rejected with 501 Not Implemented. This closes
-the "HTTP request smuggling via chunked+content-length desync" attack class for
-the server side.
+The server does not support a chunked request body. It rejects each request with a `Transfer-Encoding`
+header with 501 Not Implemented. On the server side, this closes the class of attack where chunked
+encoding and `Content-Length` do not agree, and an attacker hides one request inside another.
 
 ---
 
 ## 4. WebSocket Security {#websocket-security}
 
 **Files:** `src/network_drivers/presentation/http/websocket/websocket.c`,
-[src/network_drivers/presentation/http/websocket/websocket.h](@ref websocket.h)
+[`src/network_drivers/presentation/http/websocket/websocket.h`](@ref websocket.h)
 
 ### Handshake Verification {#ws-handshake}
 
-The WebSocket upgrade handshake requires:
+The WebSocket upgrade handshake needs:
 
-1. An HTTP `GET` request (any other method is rejected with 400).
-2. A `Connection: Upgrade` header (case-insensitive match).
-3. An `Upgrade: websocket` header (case-insensitive match).
-4. A `Sec-WebSocket-Key` header containing a 24-character base64 value
-   (16 decoded bytes).
+1. An HTTP `GET` request. The server rejects each other method with 400.
+2. A `Connection: Upgrade` header (the match ignores the case of letters).
+3. An `Upgrade: WebSocket` header, as `Upgrade: websocket` (the match ignores the case of letters).
+4. A `Sec-WebSocket-Key` header with a base64 value of 24 characters (16 bytes after the decode).
 
-The accept key is computed as SHA-1(`client_key + WS_GUID`) using the mbedTLS
-hardware accelerator on ESP32. The GUID (`258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
-is defined in RFC 6455 §1.3 and prevents cross-protocol attacks where an HTTP
-server is tricked into treating a non-WebSocket request as one.
+The accept key is SHA-1(`client_key + WS_GUID`). A vendor profile with `PROTOCORE_HAS_HW_SHA` uses the SHA
+hardware for it (`src/crypto/hash/sha1/sha1.c`). RFC 6455 §1.3 defines the GUID
+(`258EAFA5-E914-47DA-95CA-C5AB0DC85B11`). It prevents an attack across protocols, where an HTTP server
+treats a request as a WebSocket request, but it is not one.
 
 ### Frame Validation {#ws-frame}
 
-- Client frames must be masked (RFC 6455 §5.1 requires client-to-server masking).
-  Unmasked frames are rejected and the connection is closed.
-- Fragment reassembly is not supported. Multi-frame messages must fit in a
-  single `WS_FRAME_SIZE`-byte frame. Oversized frames are rejected.
-- Control frames (Close, Ping, Pong) are handled automatically. Ping is answered
-  with Pong without forwarding to the application handler.
+- Each client frame must have a mask (RFC 6455 §5.1 requires a mask from the client to the server). The
+  server rejects a frame with no mask, and closes the connection.
+- The server puts the fragments of a message together in the buffer of the connection, and delivers the
+  message when the FIN frame arrives. The complete message must fit in `WS_FRAME_SIZE`, or the server sends
+  Close 1009.
+- The server manages the control frames (Close, Ping, Pong) itself. It answers a Ping with a Pong, and
+  does not give the Ping to the application handler.
 
 ### No Origin Validation by Default {#ws-origin}
 
-The library does not validate the `Origin` header by default. For internet-
-facing deployments, the application should check `http_get_header(req, "Origin")`
-in the WebSocket route handler and reject origins that are not in an allowlist.
+By default, the library does not check the `Origin` header. For a deployment that the internet can
+reach, check `http_get_header(req, "Origin")` in the WebSocket route handler. Reject each origin that is
+not in an allowlist.
 
 ---
 
 ## 5. Authentication (HTTP Basic Auth) {#auth-security}
 
-**Files:** `src/network_drivers/presentation/presentation.c`,
-[src/protocore_config.h](@ref protocore_config.h)
+**Files:** `src/network_drivers/presentation/http/auth/auth.c`,
+[`src/protocore_config.h`](@ref protocore_config.h)
 
 ### Implementation {#auth-implementation}
 
-HTTP Basic Auth credentials are compared after base64-decoding the
-`Authorization` header value. The comparison uses the standard library
-`strncmp`. **This comparison is NOT constant-time** and is therefore
-susceptible to timing side channels if an attacker can measure the response
-time precisely.
+The code compares the HTTP Basic Auth credentials after it does the base64 decode of the `Authorization`
+header value. It compares both fields with a compare in constant time with a length bound (`protocore_ct_eq`),
+and never with `strcmp`. Thus an embedded NUL in the value cannot cut the compare short.
 
-For embedded device use this is generally acceptable because:
-
-- The comparison time difference (a few nanoseconds) is dominated by network
-  jitter on WiFi.
-- The credential is transmitted in base64 (effectively plaintext) over HTTP. If
-  the deployment requires true authentication security, TLS (or SSH) must be
-  used at the transport layer.
+The credential goes in base64 over HTTP, and that is plaintext in practice. If the deployment needs true
+authentication security, use TLS (or SSH) at the transport layer.
 
 ### Credentials in Flash {#auth-flash}
 
-Credentials passed to `server.on(path, method, handler, realm, user, pass)` are
-stored in the application's `.rodata` or `.text` section. They are never copied
-to heap or writable RAM by the library. Flash memory is read-only; an attacker
-who has read access to writable RAM cannot extract the credential via a memory
-read exploit.
+`on_http_auth(path, method, handler, realm, user, pass, digest)` copies the realm, the user name and the
+password into the credential table of the library. That table is a borrow from the secure pool, and the
+release of that pool sets it to zero. An attacker who can read the RAM can read the table. Thus keep the
+device physically secure, and use Flash Encryption for the copy in flash
+([SECURE_BOOT.md](SECURE_BOOT.md)).
 
 ---
 
 ## 6. TLS / Transport Encryption (HTTPS) {#tls-security}
 
-HTTPS is available as an opt-in layer (`PROTOCORE_ENABLE_TLS`, default off) built on
-mbedTLS, designed so it does **not** break the library's zero-heap / determinism
-guarantee. With it disabled, no TLS code is compiled and the build is unchanged.
+HTTPS is an optional layer (`PROTOCORE_ENABLE_TLS`, default off). It uses the TLS 1.3 engine of this
+library (`src/network_drivers/tls/`), and it holds the guarantees of no heap and deterministic behavior.
+With it off, the build includes no TLS code, and the build does not change.
 
 ### Static memory - no heap {#tls-static}
 
-mbedTLS normally heap-allocates per connection (TLS context, ~16 KB IN + 16 KB
-OUT record buffers, handshake temporaries). Here every mbedTLS allocation is
-redirected to a **fixed BSS arena** (`PROTOCORE_TLS_ARENA_SIZE`) via a custom
-first-fit allocator installed with `mbedtls_platform_set_calloc_free()` - so the
-system heap is never touched after `begin()`. The arena is sized for the
-worst-case handshake. If it is ever too small the handshake **fails cleanly**
-(allocation returns NULL → connection dropped), never corrupting memory. The
-live high-water mark is queryable via [`protocore_tls_arena_peak()`](@ref protocore_tls_arena_peak).
-Measured peak for one ECDSA P-256 connection on Arduino-esp32 (16 KB IN/OUT
-records) is ~41.5 KB; the default arena is 48 KB.
+Each TLS 1.3 handshake is one borrow from the secure pool, in three regions (`tls.h`). The release of that
+borrow sets it to zero. The ephemeral X25519 private key and the Hello random are new on each handshake,
+from the one random generator (`Rng.fill`). `protocore_tls_conn_end()` ends a connection, and sets each
+key generation that it installed to zero.
 
-- ESP32/Arduino only - mbedTLS is not part of the native test build, so TLS is
-  verified on hardware (`openssl s_client` + browser), not in the native suite.
-  The arena allocator's accounting is the unit-testable part.
+[`protocore_tls_arena_peak()`](@ref protocore_tls_arena_peak) gives the high water mark of the pool that
+the connections of the engine come from. Host tests cover the record layer, the connection, the key
+schedule and the policy (`native_tls_record`, `native_tls_conn`, `native_tls13_kdf`, `native_tls_policy`).
 
 ### Cryptography {#tls-crypto}
 
-- **Protocol:** TLS 1.2 minimum (`MBEDTLS_SSL_VERSION_TLS1_2`); TLS 1.3 is
-  negotiated when the client offers it.
-- **Cipher (verified on device):** `ECDHE-ECDSA-AES256-GCM-SHA384` - forward
-  secrecy via ephemeral ECDHE, ECDSA server authentication, AEAD AES-256-GCM
-  (hardware-accelerated on the ESP32 AES/SHA engines).
-- **RNG:** the ESP32 hardware CSPRNG (`esp_fill_random`) feeds mbedTLS directly
-  (`mbedtls_ssl_conf_rng`); no software DRBG state to seed or persist.
-- **Server key/cert:** loaded once at `begin_tls()` / `tls_cert()` into the
-  static pool. An ECDSA P-256 cert is recommended (faster handshake, smaller
-  than RSA). The private key lives in the static arena for the device's lifetime
-  (it is not wiped per-connection like the SSH host key).
+- **Protocol:** TLS 1.3 (RFC 8446) only.
+- **Cipher:** `TLS_AES_128_GCM_SHA256` or `TLS_AES_256_GCM_SHA384`, with X25519 for the key exchange.
+  Each handshake has its own ephemeral key, and thus forward secrecy.
+- **Server credential:** an Ed25519 raw public key (RFC 7250). `begin_tls()` / `tls_cert()` take a 32-byte
+  public key and the 32-byte seed that matches it, and the engine holds them for the life of the device.
+  The engine does not use an X.509 chain for its own credential.
 
 ### Limitations / caveats (⚠️) {#tls-caveats}
 
-- **One TLS connection at a time** by default (`MAX_TLS_CONNS` = 1). A second
-  concurrent TLS connection roughly doubles the ~32 KB record-buffer cost, which
-  overflows the static DRAM budget on a stock Arduino build. Raising it requires
-  shrinking the IDF record sizes (`CONFIG_MBEDTLS_SSL_IN/OUT_CONTENT_LEN`, an
-  ESP-IDF-framework build).
-- **The server does not authenticate clients via TLS.** It presents its own RFC 7250 raw public
-  key and never requests a client certificate, so there is no mutual-TLS mode to enable. Use HTTP
-  Basic/Digest/JWT auth, or the SSH layer's public-key auth, for client identity.
-- **Session resumption is optional** ([`PROTOCORE_ENABLE_TLS_RESUMPTION`](@ref PROTOCORE_ENABLE_TLS_RESUMPTION), default off, TLS 1.2 / RFC 5077 tickets). When on, a returning client resumes with an abbreviated handshake. The session is sealed into the client's ticket (a stateless server), so no per-session cache grows. Security trade-off: the ticket-sealing key (AES-256-GCM, in the static arena) protects every outstanding ticket, so its compromise would expose those resumed sessions - it rotates automatically on the [`PROTOCORE_TLS_TICKET_LIFETIME_S`](@ref PROTOCORE_TLS_TICKET_LIFETIME_S) schedule (default 1 day) to bound that window. Full handshakes still get per-connection ECDHE forward secrecy. Leave it off if ticket-key compromise is in your threat model.
-- **`wss://` and TLS Server-Sent Events run over the record layer** when TLS is
-  enabled: a WebSocket/SSE upgrade on a TLS connection is encrypted frame-by-frame
-  (transparent to handler code), not rejected. Plain `ws://`/SSE on a non-TLS
-  listener is unaffected.
-- The example certificate in `examples/L4-Transport/HTTPS` is a **public throwaway** -
-  generate your own key/cert and keep the key secret.
+- **One TLS connection at a time** by default (`MAX_TLS_CONNS` = 1).
+- **The server does not authenticate clients through TLS.** It gives its own RFC 7250 raw public key, and
+  never asks for a client certificate. For the identity of a client, use the HTTP Basic/Digest/JWT
+  authentication, or the public key authentication of the SSH layer.
+- **Session resumption is a build option.** With
+  [`PROTOCORE_ENABLE_TLS_RESUMPTION`](@ref PROTOCORE_ENABLE_TLS_RESUMPTION), a client that offers a ticket gets
+  a handshake from the PSK of the ticket and a new X25519 exchange (`psk_dhe_ke`). Thus each session still has
+  forward secrecy. The server takes no 0-RTT early data. A ticket key is in RAM only, and thus a restart
+  makes each ticket under that key useless.
+- **`wss://` and the Server-Sent Events over TLS use the record layer** when TLS is on. The TLS layer encrypts a
+  WebSocket or SSE upgrade on a TLS connection, frame by frame, and the handler code sees no difference. Plain
+  `ws://`/SSE on a listener with no TLS does not change.
+- The example in `examples/L4-Transport/HTTPS` uses a **public key that anybody can read**. Make your own
+  key, and keep its seed secret.
 
 ### When to use what {#tls-guidance}
 
-- **Trusted LAN:** plain HTTP is often fine (WPA2/WPA3 protects the segment);
-  it is also the fastest path.
-- **Internet-facing:** enable on-device HTTPS as above, or place a
-  TLS-terminating reverse proxy (nginx, HAProxy) in front, or use the SSH
-  transport (§7). On-device HTTPS keeps the device self-contained at the cost of
-  ~48 KB RAM and one connection at a time.
+- **A LAN that you trust:** plain HTTP is often fine, because WPA2/WPA3 protects the segment. It is also
+  the fastest path.
+- **A device that the internet can reach:** turn on HTTPS on the device as above. Or put a reverse proxy
+  that ends TLS (`nginx`, HAProxy) in front of it, or use the SSH transport (§7). With HTTPS on the device,
+  the device is complete by itself, with one connection at a time.
 
 ---
 
@@ -398,13 +364,22 @@ records) is ~41.5 KB; the default arena is 48 KB.
 
 **Files:**
 
-- [src/network_drivers/presentation/ssh/transport/transport.h](@ref transport.h) / .c - key-material types and wipe helpers, DH-group14-SHA256 KEX, binary packet protocol
-- [src/crypto/asymmetric/bignum.h](@ref bignum.h) / .c - 2048-bit Montgomery arithmetic (shared library primitive)
-- [src/crypto/hash/sha256/sha256.h](@ref sha256.h) / .c - SHA-256 (shared library primitive)
-- [src/crypto/mac/hmac_sha256/hmac_sha256.h](@ref hmac_sha256.h) / .c - HMAC-SHA2-256 (shared library primitive)
-- [src/crypto/cipher/aes256ctr.h](@ref aes256ctr.h) / .c - AES-256-CTR (shared library primitive)
-- [src/crypto/asymmetric/rsa.h](@ref rsa.h) / .c - RSA-2048 PKCS#1 v1.5 verify + software sign (shared primitive)
-- [src/network_drivers/presentation/ssh/transport/ssh_rsa.h](@ref ssh_rsa.h) / .c - SSH RSA host-key layer (NVS key, signing, "ssh-rsa" blob)
+- [`src/network_drivers/presentation/ssh/transport/transport/transport.h`](@ref transport.h) / `.c`: the key
+  material types, the DH-group14-SHA256 KEX, the KDF and the binary packet protocol.
+- [`src/crypto/asymmetric/bignum/bignum.h`](@ref bignum.h) / `.c`: the 2048-bit Montgomery math (a shared
+  primitive of the library).
+- [`src/crypto/hash/sha256/sha256.h`](@ref sha256.h) / `.c`: SHA-256 (a shared primitive).
+- [`src/crypto/mac/hmac_sha256/hmac_sha256.h`](@ref hmac_sha256.h) / `.c`: HMAC-SHA2-256 (a shared
+  primitive).
+- [`src/crypto/cipher/aes256ctr/aes256ctr.h`](@ref aes256ctr.h) / `.c`: AES-256-CTR (a shared primitive).
+- [`src/crypto/asymmetric/rsa/rsa.h`](@ref rsa.h) / `.c`: the RSA-2048 PKCS#1 v1.5 verify and the software
+  sign (a shared primitive).
+- [`src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h`](@ref ssh_rsa.h) / `.c`: the SSH RSA
+  host key layer (the NVS key, the signature, the `ssh-rsa` blob).
+
+The negotiation offers more than the suite below: curve25519, ECDH P-256, each PQ/T hybrid method, AES-GCM
+and ChaCha20-Poly1305. [SSH.md](SSH.md) lists all of them. This section gives the details of the classic
+DH-group14 / AES-256-CTR / HMAC-SHA2-256 / RSA path.
 
 ---
 
@@ -415,23 +390,21 @@ records) is ~41.5 KB; the default arena is 48 KB.
 
 **RFCs:** RFC 3526 §3 (MODP group 14), RFC 8268 §3 (SHA-256 with group14)
 
-The SSH key exchange uses Diffie-Hellman with the 2048-bit MODP group 14
-prime (p) and generator g=2. The exchange hash uses SHA-256.
+The SSH key exchange uses Diffie-Hellman with the 2048-bit MODP group 14 prime (p) and the generator g=2.
+The exchange hash uses SHA-256.
 
 **Why group14?**
 
-Group14 (2048-bit) provides approximately 112 bits of security (NIST SP 800-131A
-equivalent), the minimum recommended for new deployments as of 2024.
-It is widely supported by existing SSH clients. Group16 (4096-bit) provides
-~140 bits but is 4× slower on ESP32; the hardware mbedTLS path makes group14
-fast enough.
+Group14 (2048-bit) gives approximately 112 bits of security (the NIST SP 800-131A equivalent), which is
+the minimum recommendation for a new deployment. Most current SSH clients support it. Group16 (4096-bit)
+gives ~140 bits, but it is 4× slower on the ESP32. The hardware path makes group14 fast enough.
 
 **Protocol flow**
 
 ```
 Client                              Server
 ──────                              ──────
-SSH_MSG_KEXDH_INIT ──── e ──────►  (1) y = esp_fill_random(2048 bits)
+SSH_MSG_KEXDH_INIT ──── e ──────►  (1) y = Rng.fill(2048 bits)
                                     (2) f = 2^y mod p         [ssh_dh_generate()]
                                     (3) validate e: 1 < e < p-1
                                     (4) K = e^y mod p          [ssh_dh_finish()]
@@ -443,25 +416,19 @@ SSH_MSG_KEXDH_INIT ──── e ──────►  (1) y = esp_fill_random
 
 **Client value validation**
 
-The received client public value `e` is checked against 1 and p-1 by
-`bn_dh_validate()` before any computation. A value of 1 leaks the server
-scalar y directly (K = 1^y = 1, fixed). A value of p-1 causes K to be either
-1 or p-1 (depending on y parity), which is also a fixed value. Both are
-well-known small-subgroup attacks specified in RFC 4253 §8.
+`Bignum.dh_validate` checks the received public value `e` of the client against 1 and p-1, before each
+calculation. With a value of 1, K = 1^y = 1, which is a fixed value. With a value of p-1, K is 1 or p-1,
+by the parity of y, which is also a fixed value. RFC 4253 §8 gives both of these attacks, which use a small `subgroup`.
 
 **Private scalar generation**
 
-The server's private scalar `y` is generated by `esp_fill_random()` (hardware
-RNG on ESP32; see §7.10). The top two bits are masked to ensure y < p; the
-least significant bit 1 is set to ensure y ≠ 0 and y ≠ 1. A fresh `y` is
-generated for every connection.
+[`ssh_dh_generate()`](@ref ssh_dh_generate) takes the private scalar `y` of the server from the random
+generator (`Rng.fill`, see §7.10). It sets the top two bits to zero to keep y < p. It sets bit 1 of the
+lowest `limb` (word of the number), and thus y is never 0 or 1. Each connection gets a new `y`.
 
-**y is never reused across connections.** Reuse of y with two different client
-values e₁, e₂ allows recovery of y via:
-
-    log_g(K₁) / log_g(K₂) = y  (both sides known → y can be derived)
-
-[`ssh_dh_generate()`](@ref ssh_dh_generate) always generates fresh randomness; there is no caching.
+**The code never uses y again for another connection.** If the code used y with two different client values,
+an attacker could get information about y. `ssh_dh_generate()` always takes new random bytes, and there is
+no cache.
 
 </details>
 
@@ -474,39 +441,32 @@ values e₁, e₂ allows recovery of y via:
 
 **RFC:** RFC 4344 §4
 
-AES-256-CTR is a stream cipher mode. The keystream is produced by encrypting a
-128-bit counter with AES-256 and XOR-ing it with the plaintext.
+AES-256-CTR is a stream cipher mode. It makes the key stream from a 128-bit counter encrypted with AES-256,
+and does an XOR of that key stream with the plaintext.
 
 **Why CTR mode?**
 
-- No padding required (stream cipher).
-- Encryption and decryption are identical operations.
-- Parallelisable (hardware accelerator on ESP32).
-- No "padding oracle" vulnerability class (unlike CBC).
+- It needs no padding (it is a stream cipher).
+- Encryption and decryption are the same operation.
+- It can run in parallel (the hardware accelerator of the ESP32).
+- It has no "padding oracle" class of vulnerability (unlike CBC).
 
 **Counter management**
 
-The counter is initialized to IV_c2s or IV_s2c (derived from the KEX; see §7.5)
-and incremented as a big-endian 128-bit integer after each 16-byte block. The
-counter never repeats within a connection because:
+The counter starts at IV_c2s or IV_s2c (from the KEX, see §7.5). After each 16-byte block, it goes up as a
+big-endian 128-bit integer. The counter never repeats in a connection:
 
-- The IV is unique per connection (derived from a unique K and H).
-- The sequence number overflow guard (§7.8) closes the connection before enough
-  packets could be sent to cause a counter repetition within the 2^128 counter
-  space (which is practically unreachable in any case).
+- The IV is unique for each connection, because it comes from a unique K and H.
+- The sequence number guard (§7.8) closes the connection long before the 2^128 counter space can repeat.
 
-**Platform-specific implementations**
+**The implementation of each platform**
 
-- **Arduino (ESP32):** `mbedtls_aes_crypt_ecb()` with the hardware AES accelerator
-  inside the ESP32 crypto engine. The key schedule is managed by mbedtls.
-- **Native (test host):** Software AES-256 using the standard S-box and
-  MixColumns polynomial (FIPS 197). NOT constant-time; test-only.
+- **A vendor profile with `PROTOCORE_HAS_HW_AES`:** the AES accelerator of the chip. The code puts the key
+  into the key bank of the accelerator for each block.
+- **The other builds (the host tests):** software AES-256, with the standard `S-box` and the MixColumns
+  polynomial (FIPS 197). It does NOT run in constant time.
 
-The platform is selected by `#ifdef ARDUINO` in
-aes256ctr.c.
-No guessed buffer sizes are used: the Arduino path embeds `mbedtls_aes_context`
-directly (by `#include <mbedtls/aes.h>`), so the compiler enforces the exact
-size. The "opaque buffer of guessed size" anti-pattern is explicitly rejected.
+`PROTOCORE_HAS_HW_AES` selects the path in `aes256ctr.c`.
 
 </details>
 
@@ -519,36 +479,32 @@ size. The "opaque buffer of guessed size" anti-pattern is explicitly rejected.
 
 **RFC:** RFC 2104 (HMAC), RFC 6668 §2 (hmac-sha2-256 for SSH)
 
-Every SSH binary packet carries a 32-byte HMAC-SHA2-256 MAC computed over:
+Each SSH binary packet carries a 32-byte HMAC-SHA2-256 MAC over:
 
     HMAC-SHA256(mac_key, seq_no_be32 || packet_length || padding_length || payload || padding)
 
-where `seq_no_be32` is the 32-bit packet sequence number in big-endian encoding.
+There, `seq_no_be32` is the 32-bit packet sequence number in big-endian encoding.
 
 **MAC key size**
 
-The mac keys (mac_key_c2s, mac_key_s2c) are 32 bytes each, derived from the
-key exchange (§7.5). HMAC-SHA256 block length is 64 bytes; a 32-byte key is
-shorter than the block length and is padded with zeros to 64 bytes internally.
-This is correct per RFC 2104 §2: keys shorter than B (block length) are
-right-padded with zeros.
+The MAC keys (`mac_key_c2s`, `mac_key_s2c`) are 32 bytes each, from the key exchange (§7.5). The block
+length of HMAC-SHA256 is 64 bytes. A 32-byte key is shorter than the block, and the code pads it with zeros
+to 64 bytes. That is correct for RFC 2104 §2.
 
-**Verify-before-use**
+**Verify before use**
 
-The MAC is verified **before** the payload bytes are forwarded to any protocol
-handler. The verification uses a constant-time 32-byte comparison
-([`protocore_ct_eq()`](@ref protocore_ct_eq) in [ct_eq.h](@ref ct_eq.h))
-that accumulates XOR differences without early-exit branching. This prevents
-timing-oracle attacks where an attacker measures how many bytes of the MAC
-matched before a short-circuit return.
+The code verifies the MAC **before** it gives a payload byte to a protocol handler. The check is a compare
+of 32 bytes in constant time ([`protocore_ct_eq()`](@ref protocore_ct_eq) in [ct_eq.h](@ref ct_eq.h)). It
+collects the XOR differences, with no branch for an early exit. Thus an attacker cannot measure how many
+bytes of the MAC matched.
 
-If MAC verification fails:
+When the MAC check fails:
 
-1. The decrypted payload buffer is wiped.
-2. The receive buffer is wiped.
+1. The code sets the decrypted payload buffer to zero.
+2. It sets the receive buffer to zero.
 3. [`ssh_pkt_recv()`](@ref ssh_pkt_recv) returns -1.
-4. The caller (SSH session layer) closes the TCP connection immediately.
-5. No byte of the payload is acted upon.
+4. The caller (the SSH session layer) closes the TCP connection at once.
+5. The code acts on no byte of the payload.
 
 </details>
 
@@ -559,49 +515,46 @@ If MAC verification fails:
 <details>
 <summary><b>Expand 7.4 Host Authentication - RSA-SHA2-256 Details</b></summary>
 
-**RFC:** RFC 8332 §3 (rsa-sha2-256), RFC 8017 §8.2 (PKCS#1 v1.5 signature)
+**RFC:** RFC 8332 §3 (rsa-sha2-256 / rsa-sha2-512), RFC 8017 §8.2 (PKCS#1 v1.5 signature)
 
-The server authenticates itself to the client by signing the exchange hash H
-with its RSA-2048 private key using PKCS#1 v1.5 and SHA-256.
+The server proves its identity to the client. It signs the exchange hash H with its RSA-2048 private key,
+with PKCS#1 v1.5 and SHA-256 (or SHA-512 for `rsa-sha2-512`).
 
 **Why PKCS#1 v1.5 and not RSA-PSS?**
 
-The SSH protocol specifies `rsa-sha2-256` (RFC 8332), which is defined as
-PKCS#1 v1.5 with SHA-256 as per RFC 8017 §8.2. RSA-PSS is a different scheme
-(`rsa-sha2-256` with PSS would require a separate algorithm identifier). All
-major SSH clients (OpenSSH ≥ 7.2) support `rsa-sha2-256`. This library
-implements the algorithm the RFC requires.
+The SSH protocol defines `rsa-sha2-256` (RFC 8332) as PKCS#1 v1.5 with SHA-256, as RFC 8017 §8.2 gives it.
+RSA-PSS is a different scheme, which would need a separate algorithm identifier. All major SSH clients
+(OpenSSH ≥ 7.2) support `rsa-sha2-256`. This library implements the algorithm that the RFC requires.
 
 **Signature construction**
 
-1. Compute `digest = SHA-256(H)`.
-2. Build PKCS#1 v1.5 DigestInfo:
-   ```
-   0x30 0x31                   SEQUENCE (49 bytes)
-   0x30 0x0d                   SEQUENCE (AlgorithmIdentifier, 13 bytes)
-   0x06 0x09 60 86 48 01 65 03 04 02 01  OID 2.16.840.1.101.3.4.2.1 (SHA-256)
-   0x05 0x00                   NULL (parameters)
-   0x04 0x20                   OCTET STRING (32 bytes, digest follows)
-   <digest[32]>
-   ```
+1. Calculate `digest = SHA-256(H)`.
+2. Build the PKCS#1 v1.5 DigestInfo:
+    ```
+    0x30 0x31                   SEQUENCE (49 bytes)
+    0x30 0x0d                   SEQUENCE (AlgorithmIdentifier, 13 bytes)
+    0x06 0x09 60 86 48 01 65 03 04 02 01  OID 2.16.840.1.101.3.4.2.1 (SHA-256)
+    0x05 0x00                   NULL (parameters)
+    0x04 0x20                   OCTET STRING (32 bytes, digest follows)
+    <digest[32]>
+    ```
 3. Pad to 256 bytes (RSA-2048):
-   ```
-   0x00 0x01 [202 × 0xFF] 0x00 <DigestInfo[51]>
-   ```
-4. Compute `sig = pad^d mod n` (RSA private-key operation).
+    ```
+    0x00 0x01 [202 × 0xFF] 0x00 <DigestInfo[51]>
+    ```
+4. Calculate `sig = pad^d mod n` (the RSA private key operation).
 
-The 256-byte signature is transmitted in the SSH_MSG_KEXDH_REPLY.
+The 256-byte signature goes in SSH_MSG_KEXDH_REPLY.
 
-**Key storage and loading**
+**Key storage and load**
 
 - **NVS namespace:** `"ssh_host_key"`, key `"priv_der"`.
-- **Format:** DER-encoded PKCS#1 RSAPrivateKey (RFC 8017 Appendix C).
-- The host key must be provisioned using `nvs_set_blob` before the first
-  connection is accepted. The library does not generate a key.
-- The NVS partition should be encrypted (enable NVS encryption in the ESP-IDF
-  menuconfig) to protect the key at rest.
+- **Format:** a PKCS#1 or PKCS#8 blob in DER encoding.
+- You must provision the host key before the server accepts the first connection. The library does not
+  make a key. [SSH.md](SSH.md) gives the steps.
+- Encrypt the NVS partition (turn on NVS encryption in the ESP-IDF `menuconfig`), to protect the stored key.
 
-For the private key lifetime policy, see §7.6.
+For the life of the private key in RAM, see §7.6.
 
 </details>
 
@@ -612,7 +565,7 @@ For the private key lifetime policy, see §7.6.
 <details>
 <summary><b>Expand 7.5 Key Derivation - RFC 4253 §7.2 Details</b></summary>
 
-Six values are derived from the shared secret K and exchange hash H:
+`ssh_kdf_derive()` makes six values from the shared secret K and the exchange hash H:
 
 | Label | Use                                        | Size           |
 | ----- | ------------------------------------------ | -------------- |
@@ -623,19 +576,19 @@ Six values are derived from the shared secret K and exchange hash H:
 | `'E'` | mac_c2s (HMAC-SHA2-256 key, client→server) | 32 bytes       |
 | `'F'` | mac_s2c (HMAC-SHA2-256 key, server→client) | 32 bytes       |
 
-Each value is derived as:
+Each value is:
 
-    SHA-256(mpint(K) || H || label || session_id)
+    K1 = HASH(K || H || label || session_id),  K(i+1) = HASH(K || H || K1 || ... || Ki)
 
-where for the first (and only, in this implementation) KEX, `session_id = H`.
+For the first KEX, `session_id = H`. On a re-key, `session_id` stays the H of the first KEX. The hash is
+SHA-256, or SHA-512 for a method with a `-sha512` name.
 
-`K` is encoded as an SSH `mpint`: a 4-byte big-endian length followed by an
-optional `0x00` prefix byte (required if the MSB of K is set, to indicate a
-positive integer), followed by the 256-byte big-endian value of K.
+`K` has the SSH `mpint` encoding. That is a 4-byte big-endian length, then an optional `0x00` byte, and then
+the big-endian value of K. The `0x00` byte is necessary when the MSB of K is 1, to show a positive integer. For a hybrid KEX, K is a
+string of one hash length.
 
-After derivation, all stack temporaries (`key_c2s`, `key_s2c`, `iv_c2s`,
-`iv_s2c`, the SHA-256 context) are zeroed via `mmgr_zero_buf()` before
-`ssh_dh_derive_keys()` returns.
+The cipher key, the IV and both MAC keys go through one accumulator. `ssh_kdf_derive()` sets it to zero
+with `mmgr_zero_buf()` before it returns.
 
 </details>
 
@@ -646,59 +599,36 @@ After derivation, all stack temporaries (`key_c2s`, `key_s2c`, `iv_c2s`,
 <details>
 <summary><b>Expand 7.6 Private Key Lifetime Details</b></summary>
 
-This is the most security-critical design decision in the SSH implementation.
-The same principle is documented in the source at the top of
-[ssh_rsa.h](@ref ssh_rsa.h).
+This is the most important security decision of the SSH implementation. The top of
+[ssh_rsa.h](@ref ssh_rsa.h) states the same rule.
 
 **Why the private key must never be in static memory**
 
-If the RSA-2048 private key (`d`, `p`, `q`, `dp`, `dq`, `qinv`) were stored
-in a global or static array:
+Think of the RSA-2048 private key (`d`, `p`, `q`, `dp`, `dq`, `qinv`) in a global or static array:
 
-1. **Linear overflow attack:** Any single-direction buffer overflow in any
-   receive path, anywhere in the process, could potentially reach and exfiltrate
-   the private key. Static variables are all in BSS/data, which is a flat
-   contiguous region. There is no hardware barrier between `conn_pool[i].rx_buffer`
-   and a hypothetical `rsa_private_key[256]` stored in BSS.
+1. **A linear overflow attack.** Think of a buffer overflow in one direction, in a receive path. It could
+   get to the private key and leak it. Static variables are all in BSS/data, which is one
+   flat region. No hardware barrier separates `conn_pool[i].rx_buffer` from a `rsa_private_key[256]` in
+   BSS.
+2. **A cold boot read.** The SRAM of the ESP32 holds data for a short time after a power loss. A copy of
+   SRAM at that time could contain a key in static memory.
+3. **A read through an old pointer.** A bug that reads an old pointer into BSS could return key bytes,
+   and the application would not know.
 
-2. **Cold-boot persistence:** SRAM on ESP32 retains data for a brief period
-   after power loss. A key in static memory would be recoverable from a cold-
-   boot dump of SRAM for up to several hundred milliseconds after power-off.
+**The lifetime**
 
-3. **Use-after-free / dangling read:** A bug that reads a stale pointer into
-   BSS could silently return key bytes without the application knowing.
-
-**The mandated lifetime**
-
-```
-NVS (encrypted flash)
-    │
-    ▼  ssh_rsa_sign() begins
-local SshRsaPrivKey on the stack   ← only location the private key exists in RAM
-    │
-    ▼  mbedtls_pk_parse_key() (Arduino) or direct byte copy (native test)
-private key loaded into local struct
-    │
-    ▼  sign operation completes
-mmgr_zero_buf(&priv, sizeof(priv))  ← volatile loop, not elided by compiler
-    │
-    ▼  ssh_rsa_sign() returns
-stack frame deallocated - no key bytes remain anywhere in RAM
-```
-
-The exposure window is the duration of a single RSA-2048 sign operation,
-approximately 0.5–2 ms on ESP32. During this window, the key is on the stack,
-which is in SRAM. It is not accessible from a single linear overflow of any
-BSS buffer because the stack is a separate region with an opposite growth
-direction.
+- `protocore_ssh_rsa_load_pubkey()` reads the DER from NVS once, at boot. It gets n, e and d from it.
+- The private exponent is a borrow from the secure pool (`mmgr/secure.h`) on the software backend, or it
+  is in a private mbedTLS context on the ESP32. Neither is static memory.
+- The load sets the DER that it read to zero before it returns. The sign function sets its own temporary
+  values to zero.
+- The release of the secure pool borrow sets the key to zero.
 
 **NVS encryption recommendation**
 
-The NVS partition should be encrypted using the ESP-IDF NVS encryption feature
-(enable `CONFIG_NVS_ENCRYPTION` in menuconfig, provision the NVS encryption
-key via `nvs_flash_generate_keys()`). Without NVS encryption, the private key
-is stored in plaintext flash and can be read by anyone with physical access to
-the device.
+Encrypt the NVS partition with the NVS encryption feature of ESP-IDF (turn on `CONFIG_NVS_ENCRYPTION` in
+`menuconfig`, and provision the NVS encryption key). Without NVS encryption, the private key is plaintext in
+flash, and each person with physical access to the device can read it.
 
 </details>
 
@@ -711,30 +641,26 @@ the device.
 
 **Source:** [transport.h](@ref transport.h)
 
-Three separate BSS symbols hold SSH state:
+Three separate BSS symbols hold the SSH state:
 
 ```
-ssh_pkt[MAX_SSH_CONNS]     ← packet state + receive buffers
-ssh_keys[MAX_SSH_CONNS]    ← AES keys + IV/counters + MAC keys  (separate symbol)
-ssh_dh[MAX_SSH_CONNS]      ← DH scalars y, f, K        (separate symbol)
+ssh_pkt[MAX_SSH_CONNS]        ← packet state + receive buffers
+ssh_keys[MAX_SSH_CONNS][2]    ← AES keys + IV/counters + MAC keys, one set per epoch  (separate symbol)
+ssh_dh[MAX_SSH_CONNS]         ← DH scalars y, f, K        (separate symbol)
 ```
 
-The linker assigns each symbol its own address. An overflow that starts inside
-`ssh_pkt[i].rx_buf` and continues linearly would first overwrite other
-[`SshPacketState`](@ref SshPacketState) fields, then overflow past the end of `ssh_pkt[]`, then
-traverse whatever the linker placed between `ssh_pkt` and `ssh_keys` (which
-could be hundreds or thousands of bytes of other data), before reaching any
-byte of `ssh_keys`.
+The linker gives each symbol its own address. Think of an overflow that starts inside `ssh_pkt[i].rx_buf`
+and continues in a line. It first writes over the other [`SshPacketState`](@ref SshPacketState) fields.
+Then it goes past the end of `ssh_pkt[]`. Then it must cross the items that the linker put between
+`ssh_pkt` and `ssh_keys`, before it gets to a byte of `ssh_keys`.
 
-This is not obscurity - the principle is the same as used by hardware security
-modules that physically separate key memory from bus-accessible memory. The
-mechanism here is linker symbol isolation, which
-raises the attack bar without requiring hardware security features.
+This is not obscurity. A hardware security module uses the same principle, when it separates key memory
+physically from memory that a bus can get to. Here the method is the isolation of linker symbols. It makes
+an attack more difficult, and it needs no hardware security feature.
 
-**Contrast with the alternative:** If all SSH state were in a single
-`SshConn` struct with fields in the order `rx_buf, aes_key, protocore_hmac_key`, then a
-one-byte overflow past `rx_buf` immediately reaches `aes_key`. The separate-
-symbol layout eliminates that risk.
+**The other design:** think of all SSH state in a single `SshConn` structure, with the fields in the order
+`rx_buf, aes_key, protocore_hmac_key`. Then an overflow of one byte past `rx_buf` gets to `aes_key` at
+once. The layout with separate symbols removes that risk.
 
 </details>
 
@@ -745,32 +671,20 @@ symbol layout eliminates that risk.
 <details>
 <summary><b>Expand 7.8 Sequence Number Overflow Guard Details</b></summary>
 
-**Source:** [transport.h](@ref transport.h),
-transport.c
+**Source:** [transport.h](@ref transport.h), `transport.c`
 
-SSH sequence numbers are 32-bit unsigned integers (RFC 4253 §6.4). They wrap
-at 2^32. Two problems arise at wrap:
+SSH sequence numbers are 32-bit unsigned integers (RFC 4253 §6.4), and they wrap at 2^32. A re-key puts
+new keys in place, but it does not set the sequence numbers back to zero. A wrap gives two problems:
 
-1. **AES-CTR counter reuse.** The AES-CTR keystream is indexed by the counter
-   (IV) value and does not reset at sequence number wrap. However, if the
-   session persists long enough for the _sequence number_ to wrap, the
-   _sequence-number field_ in the MAC input wraps too. Whether this directly
-   causes keystream reuse depends on implementation details, but RFC 4253 §9.3.4
-   recommends rekeying before the sequence number wraps.
+1. **The MAC input repeats.** After a wrap, packet N + 2^32 has the same sequence number in its MAC input as
+   packet N. With the same MAC key, that can help a chosen plaintext or chosen ciphertext attack.
+2. **RFC 4253 §9 tells you to re-key long before the wrap.** It does not allow the wrap with the same
+   keys.
 
-2. **MAC oracle.** If the sequence number wraps and the MAC key is unchanged,
-   an attacker who observed packet N can predict that packet N + 2^32 will have
-   the same sequence number in the MAC input, potentially allowing chosen-
-   plaintext/ciphertext attacks.
-
-**Policy:** When `seq_no_send` or `seq_no_recv` reaches [`SSH_SEQ_CLOSE_THRESHOLD`](@ref SSH_SEQ_CLOSE_THRESHOLD)
-(0xFFFFFFF0 - 16 below the 32-bit maximum), the library closes the connection.
-[`ssh_pkt_send()`](@ref ssh_pkt_send) returns -1 at this point; the caller is responsible for
-closing the TCP connection and notifying the client.
-
-A rekeying implementation (SSH_MSG_KEXINIT exchange to install new keys and
-reset sequence numbers) would allow long-lived sessions. This is a known
-limitation and is noted in [docs/CHANGELOG.md](CHANGELOG.md).
+**Policy:** when `seq_no_send` or `seq_no_recv` gets to
+[`SSH_SEQ_CLOSE_THRESHOLD`](@ref SSH_SEQ_CLOSE_THRESHOLD) (0xFFFFFFF0, 16 below the 32-bit maximum), the
+library closes the connection. [`ssh_pkt_send()`](@ref ssh_pkt_send) returns -1 at that point. The caller
+closes the TCP connection and tells the client.
 
 </details>
 
@@ -799,29 +713,29 @@ void mmgr_zero_buf(void *prisoner, size_t size);
 
 **Why not `memset`?**
 
-C and C++ compilers are explicitly permitted by the standard to elide a `memset`
-call whose result is "not observed" before the memory goes out of scope or is
-overwritten. This optimization is commonly performed by:
+The C standard lets the compiler remove a `memset` call whose result nothing reads, before the memory goes out
+of scope or gets new data. These compiler versions often do that:
 
-- GCC with `-O2` or higher (`-fdce` / dead code elimination).
-- Clang with `-O1` or higher (same analysis).
-- The ESP-IDF toolchain (Xtensa GCC) with the default `-Os` optimization level.
+- GCC with `-O2` or higher (it removes dead code).
+- `clang` with `-O1` or higher (the same analysis).
+- The ESP-IDF toolchain (Xtensa GCC) with its default `-Os` level.
 
-A `memset` that the compiler removes silently leaves key bytes in memory.
-The `volatile` pointer cast forces every store to actually reach SRAM because
-`volatile` reads/writes are not subject to the "as-if rule" and cannot be
-removed.
+A `memset` that the compiler removes leaves key bytes in memory, with no sign. The `volatile` stores make
+each store get to SRAM, because the `as-if` rule does not apply to `volatile` access, and the compiler
+cannot remove them.
 
-**Where mmgr_zero_buf is used**
+**Where the SSH transport uses `mmgr_zero_buf`** (`network_drivers/presentation/ssh/transport/transport/transport.c`)
 
-| What is wiped                                 | When                                                             | File             |
-| --------------------------------------------- | ---------------------------------------------------------------- | ---------------- |
-| `crypto_work[1536]`                           | After every [`bn_expmod_group14()`](@ref bn_expmod_group14) call | `crypto/asymmetric/bignum.c` |
-| `SshDhState.y`, `.K`                          | After key derivation in `ssh_dh_finish()`  | `network_drivers/presentation/ssh/transport/transport.c` |
-| [`SshKeyMat`](@ref SshKeyMat)                 | On connection close / error                                      | `network_drivers/presentation/ssh/transport/transport.h` |
-| [`SshDhState`](@ref SshDhState) (full struct) | On connection close / error                                      | `network_drivers/presentation/ssh/transport/transport.h` |
-| DER private key stack copy                    | After `mbedtls_pk_parse_key()` in `protocore_ssh_rsa_load_pubkey()`    | `ssh_rsa.c`    |
-| Key derivation stack temporaries              | After `ssh_dh_derive_keys()`                                     | `network_drivers/presentation/ssh/transport/transport.c` |
+| What is wiped                                       | When                                           |
+| --------------------------------------------------- | ---------------------------------------------- |
+| The KDF accumulator (cipher key, IV, both MAC keys) | Before `ssh_kdf_derive()` returns              |
+| The shared secret `K` and its big-endian copy       | After the key derivation                       |
+| The PQ and classical secrets of a hybrid KEX        | After they combine into K                      |
+| The expected MAC                                    | After each MAC compare                         |
+| The receive buffer                                  | After a packet, and on each MAC or parse error |
+| The key material of the old epoch                   | When a re-key installs the new epoch           |
+
+The release of each secure pool borrow also sets the borrow to zero ([TUNING.md](TUNING.md)).
 
 </details>
 
@@ -832,52 +746,33 @@ removed.
 <details>
 <summary><b>Expand 7.10 Random Number Generation Details</b></summary>
 
-**Source:** `test/core_setup/hal/host/Arduino.h` (native stand-in),
-ESP-IDF `esp_random.h` (Arduino production)
+**Source:** [`src/crypto/rng/rng.h`](@ref rng.h)
 
-**Production (Arduino / ESP32)**
+The DH private scalar `y` of the server, the random padding and the other values that no specification
+fixes come from `Rng.fill`. Each worker has its own generator, and thus the draw path has no lock.
 
-The server DH private scalar `y` and all random padding bytes are generated
-using `esp_fill_random()`, which wraps `esp_random()`. On ESP32:
+- **The expansion:** the ChaCha20 key stream (RFC 8439) under a seed. After each draw, 32 new key stream
+  bytes replace the seed. Thus the state that made a value no longer exists before the value returns, and a later
+  leak does not give an earlier draw.
+- **The reseed:** after `PROTOCORE_RAND_RESEED_BYTES`, the generator gets a new seed from the platform
+  (`protocore_platform_rand_fill`).
+- **On the ESP32:** `vendor/esp/esp_answers.h` maps `protocore_platform_rand_fill` to `esp_fill_random()`.
+  ESP-IDF reads that from the hardware RNG peripheral, and it is suitable for crypto when the RF subsystem
+  (WiFi or Bluetooth) is on. That is always true when the web server runs.
 
-- `esp_random()` reads from the hardware RNG peripheral, which is seeded by
-  thermal noise from the analog front-end and feeds into a 32-bit LFSR with
-  hardware whitening.
-- The ESP-IDF documentation (v5.x) classifies this as a true random number
-  generator suitable for cryptographic use when the RF subsystem (WiFi or
-  Bluetooth) is active, which is always the case when the web server is running.
-- Entropy rate is approximately 2 Mbit/s; `esp_fill_random(256 bytes)` is
-  effectively instantaneous.
+An algorithm whose specification sets how it expands its randomness does not use this generator. ECDSA
+makes its nonce with the HMAC-SHA256 DRBG of RFC 6979, and ML-KEM takes its random values from its caller.
 
 **Native test environment**
 
-The native stand-in in `test/core_setup/hal/host/Arduino.h` provides a time-seeded PRNG:
+On the host, `protocore_platform_rand_fill` is a deterministic `xorshift` generator in
+`test/core_setup/hal/host/protocore_net_host.h`. `protocore_rand_host_seed()` makes a run repeat from a
+chosen point.
 
-```c
-static inline uint32_t esp_random(void)
-{
-    static int seeded = 0;
-    static uint32_t ctr = 0;
-    if (!seeded)
-    {
-        srand((unsigned)time(NULL) ^ 0xDEADBEEFu);
-        seeded = 1;
-    }
-    ctr++;
-    return (uint32_t)rand() ^ (ctr * 0x9e3779b9u);
-}
-```
-
-**This is NOT cryptographically secure.** It is used only for unit testing
-the structural correctness of the DH, RSA, and packet code. The tests that
-exercise these paths use known-value inputs where possible (small exponents,
-fixed test keys) and do not rely on the RNG producing cryptographically
-unpredictable output.
-
-The native stand-in is reached only through the host branch of
-`protocore_platform.h`: `test/core_setup/hal/host` is on the include path of the
-`[native_base]` section every native environment extends, and an Arduino target
-resolves `Arduino.h` to the vendor SDK header instead.
+**This is NOT cryptographically secure.** It is only for the unit tests of the structure of the DH, RSA and
+packet code. Those tests use known inputs where they can (small exponents, fixed test keys). They do not
+depend on output that an attacker cannot predict. Only the host build has `test/core_setup/hal/host` on
+its include path.
 
 </details>
 
@@ -885,132 +780,148 @@ resolves `Arduino.h` to the vendor SDK header instead.
 
 ## 8. Diagnostic Endpoint {#diagnostic-endpoint}
 
-**File:** protocore.c
+The optional `PROTOCORE_ENABLE_DIAG` build flag turns on a JSON endpoint, which `diag()` serves. It returns
+all active feature flags and configuration constants.
 
-The optional `PROTOCORE_ENABLE_DIAG` build flag enables a JSON endpoint at `/diag`
-that returns all active feature flags and configuration constants.
+**This endpoint shows details of the build configuration. They can help an attacker to identify the
+firmware and to calculate the buffer sizes.** It is off by default (`PROTOCORE_ENABLE_DIAG = 0`). Do not
+turn it on in production.
 
-**This endpoint exposes build configuration details that could assist an
-attacker in fingerprinting the firmware and calculating buffer sizes.** It is
-disabled by default (`PROTOCORE_ENABLE_DIAG = 0`). Do not enable it in production.
+If you turn it on during development, protect it with HTTP Basic Auth (`PROTOCORE_ENABLE_AUTH`):
 
-If enabled during development, protect it with HTTP Basic Auth:
+```c
+void handle_diag(uint8_t slot_id, HttpReq *req)
+{
+    diag(slot_id);
+}
 
-```cpp
-server.on("/diag", HTTP_GET, [](uint8_t slot, HttpReq *req) {
-    server.diag(slot);
-}, "Admin", "admin", "secretpassword");
+on_http_auth("/diag", HTTP_GET, handle_diag, "Admin", "admin", "secretpassword", 0);
 ```
 
 ---
 
 ## 9. Known Limitations and Non-Goals {#security-known-limitations}
 
-| Limitation                                      | Impact                                                | Workaround                                                              |
-| ----------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| No SSH rekeying                                 | Connection closed at seq ≈ 2^32 (≈ 4 billion packets) | Reconnect                                                               |
-| No SSH user authentication                      | Any client that completes KEX is accepted             | Add [`SSH_MSG_USERAUTH_REQUEST`](@ref SSH_MSG_USERAUTH_REQUEST) handler |
-| HTTP Basic Auth is not constant-time            | Timing oracle risk if measurable from network         | Use TLS or SSH tunnel                                                   |
-| Software AES/SHA paths are not constant-time    | Test-only paths; not relevant in production           | Production uses hardware AES (mbedTLS)                                  |
-| Outbound HTTP client has no TLS | Everything an `http://` request carries travels in cleartext; an `https://` URI is refused | Use it only on a trusted segment, or carry the secret some other way |
-| No HSTS, CSP, or other HTTP security headers    | Application must add headers manually                 | Call `send_text()` / `send_bin()` with appropriate headers    |
-| WebSocket Origin not validated                  | Cross-origin WebSocket requests accepted              | Check Origin in ws_connect handler                                      |
-| NVS not encrypted by default                    | RSA private key readable from flash                   | Enable `CONFIG_NVS_ENCRYPTION`                                          |
-| SNMP v1/v2c community is cleartext              | Anyone who can sniff UDP/161 learns the community      | Trusted/management VLAN; rename communities; enable SNMPv3 USM authPriv (`PROTOCORE_ENABLE_SNMP_V3`), or tunnel |
+| Limitation                                   | Impact                                                                                      | Workaround                                                                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| SSH sequence number wrap                     | The server closes the connection at seq ≈ 2^32 (≈ 4 billion packets)                        | Reconnect                                                                                                       |
+| Software AES/bignum/RSA paths                | They do not run in constant time                                                            | Use a vendor profile with `PROTOCORE_HAS_HW_AES` / `PROTOCORE_HAS_HW_BIGNUM`                                    |
+| Outbound HTTP client has no TLS              | All that an `http://` request carries goes as plaintext, and an `https://` URI is refused  | Use it only on a segment that you trust, or carry the secret in another way                                    |
+| No HSTS, CSP or other HTTP security headers  | The application must add the headers itself                                                 | Call `send_text()` / `send_bin()` with the correct headers                                                      |
+| WebSocket Origin not validated               | The server accepts WebSocket requests from other origins                                    | Check Origin in the `ws_connect` handler                                                                        |
+| NVS not encrypted by default                 | Each person with the flash can read the RSA private key                                     | Turn on `CONFIG_NVS_ENCRYPTION`                                                                                 |
+| SNMP v1/v2c community is plaintext           | Each person who can read UDP/161 learns the community                                       | A management VLAN that you trust, new community names, SNMPv3 USM authPriv (`PROTOCORE_ENABLE_SNMP_V3`), or a tunnel |
+| TLS session resumption is off by default     | Each TLS connection does a full handshake                                                   | Set `PROTOCORE_ENABLE_TLS_RESUMPTION`                                                                           |
 
 ---
 
 ## 10. SNMP Agent Security {#snmp-security}
 
-The optional SNMP agent ([`PROTOCORE_ENABLE_SNMP`](@ref PROTOCORE_ENABLE_SNMP), default
-off) implements **SNMP v1 and v2c**, whose security model is the community
-string - effectively a shared password sent **in the clear** in every datagram.
-It is convenient for monitoring on a trusted network but is **not** an
-authentication or confidentiality mechanism.
+The optional SNMP agent ([`PROTOCORE_ENABLE_SNMP`](@ref PROTOCORE_ENABLE_SNMP), default off) implements
+**SNMP v1 and v2c**. Their security model is the community string, which is in practice a shared password,
+sent **as plaintext** in each datagram. It is useful to monitor a network that you trust, but it is
+**not** a method for authentication or confidentiality.
 
-For authenticated and encrypted access, enable **SNMPv3 / USM**
-([`PROTOCORE_ENABLE_SNMP_V3`](@ref PROTOCORE_ENABLE_SNMP_V3), default off): a single
-authPriv user with `usmHMAC192SHA256` authentication (HMAC-SHA-256) and
-`usmAesCfb128` privacy (AES-128-CFB), engine discovery, and the RFC 3414
-timeliness window against replay. The agent rejects unauthenticated non-discovery
-requests, verifies the HMAC before acting on any byte, and answers unknown
-users / wrong digests / out-of-window times with the standard USM Report PDUs.
-Keys are derived once from the passwords (RFC 3414 §2.6 localization), so no
-password material is recomputed per request. Operational notes: passwords must be
->= 8 characters; persist and increment `engineBoots` in NVS
-([`protocore_snmp_v3_set_boots()`](@ref protocore_snmp_v3_set_boots)) so the timeliness window
-survives reboots; give each device a unique engine ID (derive from the MAC).
+For authenticated and encrypted access, turn on **SNMPv3 / USM**
+([`PROTOCORE_ENABLE_SNMP_V3`](@ref PROTOCORE_ENABLE_SNMP_V3), default off). It has a single `authPriv` user
+with `usmHMAC192SHA256` authentication (HMAC-SHA-256) and `usmAesCfb128` privacy (AES-128-CFB). It also has
+the engine discovery, and the time window of RFC 3414 against a replay.
+
+- The agent rejects each request that has no authentication and is not a discovery. It verifies the HMAC
+  before it acts on a byte.
+- It answers an unknown user, a wrong digest or a time outside the window with the standard USM Report
+  PDUs.
+- It derives the keys once from the passwords (the localization of RFC 3414 §2.6). Thus it does not
+  calculate password material again for each request.
+
+**Operational notes:**
+
+- Each password must have 8 characters or more.
+- Store `engineBoots` in NVS and make it go up at each start
+  ([`protocore_snmp_v3_set_boots()`](@ref protocore_snmp_v3_set_boots)). Thus the time window stays
+  correct after a reboot.
+- Give each device a unique engine ID (derive it from the MAC).
 
 **What the agent does enforce**
 
-- **Two communities, least-privilege by default.** The read-only community
-  (default `public`) authorizes only `Get` / `GetNext` / `GetBulk`. `Set` is
-  refused (`noAccess`) unless a distinct read-write community is configured via
-  [`protocore_snmp_agent_set_rw_community()`](@ref protocore_snmp_agent_set_rw_community); if none is
-  set, the agent is effectively read-only. Writable objects must additionally
-  opt in with a setter callback (others answer `notWritable`).
-- **Unknown community → silent drop.** A datagram whose community matches neither
-  configured value produces no response (no oracle, no amplification).
-- **Zero-heap, bounded work.** Request and response share two fixed BSS buffers
-  ([`SNMP_MSG_BUF_SIZE`](@ref SNMP_MSG_BUF_SIZE)); the MIB is a fixed table. The
-  BER decoder is fully bounds-checked and a malformed/truncated message is
-  dropped. `GetBulk` expansion is clamped to
-  [`SNMP_MAX_VARBINDS`](@ref SNMP_MAX_VARBINDS), and an over-large response
-  degrades to `tooBig` - so one request yields at most one bounded datagram (no
-  unbounded amplification).
-- **No reflection vector beyond 1:1.** The agent only ever replies to the source
-  of a valid-community request with a single response datagram.
+- **Two communities, with the least privilege by default.** The read-only community (default `public`)
+  gives access only to `Get` / `GetNext` / `GetBulk`. The agent refuses `Set` (`noAccess`) unless you
+  configure a different read-write community through
+  [`protocore_snmp_agent_set_rw_community()`](@ref protocore_snmp_agent_set_rw_community). If you set none,
+  the agent gives read access only. An object that a client can write must also have a set callback. Each other
+  object answers `notWritable`.
+- **An unknown community gets no answer.** The agent sends nothing for a datagram whose community matches
+  neither configured value. Thus it is not an oracle, and it gives no amplification.
+- **No heap, and work with a bound.** The request and the response share a pair of fixed BSS areas
+  ([`SNMP_MSG_BUF_SIZE`](@ref SNMP_MSG_BUF_SIZE)), and the MIB is a fixed table. The BER decoder checks
+  each bound, and drops a malformed or short message.
+- `GetBulk` has a limit of [`SNMP_MAX_VARBINDS`](@ref SNMP_MAX_VARBINDS), and a response that is too large
+  becomes `tooBig`. Thus one request gives at most one datagram with a bound, and no amplification with no
+  bound.
+- **No reflection greater than 1:1.** The agent sends its reply only to the source of a request with a
+  valid community, as a single response datagram.
 
 **What it does not provide**
 
-- **No encryption or message authentication (v1/v2c).** The community string and
-  all varbind data are visible to anyone who can observe UDP/161. Treat the
-  community as a low-value access token, not a secret.
-- **No per-source rate limiting.** Mitigate query floods at the network layer
-  (firewall the port to your management host/VLAN).
+- **No encryption or message authentication (v1/v2c).** Each person who can read UDP/161 sees the community
+  string and all the `varbind` data. Treat the community as an access token of low value, and not as a
+  secret.
+- **No rate limit for each source.** Stop a flood of queries at the network layer: put a firewall on the port,
+  for your management host or VLAN only.
 
-See [RFC.md](RFC.md) for the protocol-conformance details.
+See [RFC.md](RFC.md) for the details of the protocol conformance.
 
 ---
 
 ## 11. Hardening Checklist {#hardening-checklist}
 
-Use this checklist before deploying to a production environment.
+Use this checklist before you deploy to a production environment.
 
 ### General {#general-hardening}
 
-- [ ] Disable `PROTOCORE_ENABLE_DIAG` (default is off; confirm `#define PROTOCORE_ENABLE_DIAG 0`)
-- [ ] Set [`CONN_TIMEOUT_MS`](@ref CONN_TIMEOUT_MS) appropriately (default 5000 ms) to limit slow-loris attacks
-- [ ] Configure [`MAX_CONNS`](@ref MAX_CONNS) no higher than necessary to limit resource exhaustion
-- [ ] Review all route handlers for unchecked user input (query params, body content, header values)
-- [ ] Validate the `Origin` header in WebSocket upgrade handlers if the device is accessible from untrusted networks
+- [ ] Turn off `PROTOCORE_ENABLE_DIAG`. The default is off, but make sure that it is
+      `#define PROTOCORE_ENABLE_DIAG 0`.
+- [ ] Set [`CONN_TIMEOUT_MS`](@ref CONN_TIMEOUT_MS) correctly (default 5000 ms), to limit `slowloris`
+      attacks.
+- [ ] Set [`MAX_CONNS`](@ref MAX_CONNS) no higher than necessary, to limit resource exhaustion.
+- [ ] Review each route handler for user input with no check (query parameters, body content, header
+      values).
+- [ ] Check the `Origin` header in each WebSocket upgrade handler, if networks with no trust can get to the
+      device.
 
 ### Authentication {#auth-hardening}
 
-- [ ] All sensitive routes are protected with Basic Auth at minimum
-- [ ] Credentials are in flash (`.rodata`), not computed from user input
-- [ ] If using HTTP (not SSH), accept that Basic Auth credentials are transmitted in cleartext (base64 is not encryption)
+- [ ] Each sensitive route has at least Basic Auth.
+- [ ] The credentials come from your configuration, and not from user input.
+- [ ] If you use HTTP (and not SSH or HTTPS), accept that the Basic Auth credentials go as plaintext. Base64
+      is not encryption.
 
 ### SSH {#ssh-hardening}
 
-- [ ] RSA host key is provisioned in NVS (`"ssh_host_key"` / `"priv_der"`)
-- [ ] NVS encryption is enabled in ESP-IDF menuconfig (`CONFIG_NVS_ENCRYPTION`)
-- [ ] NVS encryption key (`nvs_keys` partition) is stored in eFuse or secure flash
-- [ ] SSH listener port is firewalled / restricted to known clients if possible
-- [ ] Client host-key verification is enforced by the connecting SSH client (openssh `known_hosts`)
-- [ ] [`MAX_SSH_CONNS`](@ref MAX_SSH_CONNS) is set to the minimum required concurrent sessions
+- [ ] The RSA host key is in NVS (`"ssh_host_key"` / `"priv_der"`).
+- [ ] NVS encryption is on in the ESP-IDF `menuconfig` (`CONFIG_NVS_ENCRYPTION`).
+- [ ] The NVS encryption key (the `nvs_keys` partition) is in eFuse or in secure flash.
+- [ ] A firewall limits the SSH listener port to known clients, if possible.
+- [ ] The SSH client enforces the check of the host key (openssh `known_hosts`).
+- [ ] [`MAX_SSH_CONNS`](@ref MAX_SSH_CONNS) is the minimum number of sessions that you need at the same time.
 
 ### SNMP {#snmp-hardening}
 
-- [ ] SNMP is left disabled unless needed ([`PROTOCORE_ENABLE_SNMP`](@ref PROTOCORE_ENABLE_SNMP) default off)
-- [ ] Default communities `public` / `private` are renamed to non-guessable values
-- [ ] No read-write community is configured unless `Set` is actually required (read-only otherwise)
-- [ ] UDP/161 is firewalled to the management host / VLAN (v1/v2c communities are cleartext)
-- [ ] For authenticated/encrypted access use SNMPv3 authPriv ([`PROTOCORE_ENABLE_SNMP_V3`](@ref PROTOCORE_ENABLE_SNMP_V3)); v1/v2c offer no encryption or real authentication
-- [ ] SNMPv3: each device has a unique engine ID and persists/increments `engineBoots` in NVS; auth/priv passwords are >= 8 chars and not the defaults
+- [ ] SNMP stays off unless you need it ([`PROTOCORE_ENABLE_SNMP`](@ref PROTOCORE_ENABLE_SNMP), default off).
+- [ ] The default communities `public` / `private` have new names that nobody can guess.
+- [ ] Configure no read-write community unless you actually need `Set`.
+- [ ] A firewall limits UDP/161 to the management host or VLAN (v1/v2c communities are plaintext).
+- [ ] For authenticated and encrypted access, use SNMPv3 `authPriv`
+      ([`PROTOCORE_ENABLE_SNMP_V3`](@ref PROTOCORE_ENABLE_SNMP_V3)). v1/v2c give no encryption and no real
+      authentication.
+- [ ] SNMPv3: each device has a unique engine ID, and stores `engineBoots` in NVS and makes it go up. The
+      authentication and privacy passwords have 8 characters or more, and they are not the defaults.
 
 ### Build Hardening {#build-hardening}
 
-- [ ] Build with `-Os` (default in ESP-IDF) - do not disable optimization, as it is not needed for security and `mmgr_zero_buf` is already volatile-correct
-- [ ] Confirm the final binary does not include the native test PRNG mock (it is excluded by the `#ifdef ARDUINO` guard in production builds)
-- [ ] Run `python test/harness.py run native_ssh` to verify all SSH crypto test vectors pass before deployment
+- [ ] Build with `-Os` (the default in ESP-IDF). Do not turn off optimization. It is not necessary for
+      security, and `mmgr_zero_buf` already uses `volatile` stores.
+- [ ] Make sure that the firmware build does not have `test/core_setup/hal/host` on its include path. Only
+      the host build uses the test PRNG.
+- [ ] Run `python test/harness.py run native_ssh` to make sure that all SSH crypto test vectors pass before
+      the deployment.

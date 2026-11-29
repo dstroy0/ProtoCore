@@ -18,8 +18,8 @@ EMBED_BEGIN_DECLS
 
 static const size_t CC_SENT = (size_t)-1; // overflow sentinel threaded through the emitters
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -240,9 +240,9 @@ static int32_t cc_parse_delta(const char *v, size_t vlen)
     {
         i++;
     }
-    // int64_t, not long: long is 32-bit on LLP64 (Windows), so `val * 10` overflowed (signed UB, wrapped)
+    // int64_t, not long: long is 32-bit on LLP64 (Windows). Thus `val * 10` overflowed (signed UB, wrapped)
     // before the clamp below could ever observe a value above INT32_MAX. Clamping every iteration keeps
-    // val <= INT32_MAX, so the next multiply-add stays far inside int64_t no matter how many digits arrive.
+    // val <= INT32_MAX. Thus the next multiply-add stays far inside int64_t no matter how many digits arrive.
     int64_t val = -1;
     embed_bool any = EMBED_FALSE;
     while (i < vlen && v[i] >= '0' && v[i] <= '9')
@@ -354,7 +354,7 @@ static embed_bool cache_parse_one_directive(const char *s, size_t len, size_t *i
     }
     size_t end = *i;
     // `end > start` cannot go false: the skip-separators loop above already advanced *i past every
-    // leading ',', ' ', and '\t', so s[start] is never one of those, which forces the "to the next
+    // leading ',', ' ', and '\t'. Thus s[start] is never one of those, which forces the "to the next
     // comma" loop to advance *i at least one past start - end is always >= start+1 on entry, and
     // since s[start] itself is never a space/tab, this trim can never step end back down to start.
     while (end > start && (s[end - 1] == ' ' || s[end - 1] == '\t'))

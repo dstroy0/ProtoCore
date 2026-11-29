@@ -7,16 +7,16 @@
  *
  * The accept callback drops any TCP connection whose source address falls
  * outside the configured CIDR rules - a coarse first-line firewall in front of
- * every listener (HTTP, WS, etc.). An empty allowlist allows everything, so add
+ * every listener (HTTP, WS, etc.). An empty allowlist allows everything. Thus add
  * at least one rule. Rules live in a fixed BSS table (no heap).
  *
  * NOTE: enable the feature for the whole build (a .ino #define does not reach the
  * separately compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_IP_ALLOWLIST=1
- * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  *
  * Here only the 192.168.1.0/24 LAN, a single host 10.0.0.5, and an IPv6 prefix
- * may connect; a spoofed source can still pass, so pair it with the accept throttles.
+ * may connect; a spoofed source can still pass. Thus pair it with the accept throttles.
  * Rules are written as CIDR text (IPv4 or IPv6), matched against the peer's full
  * address per family - a v4 rule never admits a v6 peer and vice versa.
  */

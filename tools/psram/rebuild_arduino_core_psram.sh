@@ -100,12 +100,12 @@ cd esp32-arduino-lib-builder
 git switch -c pc-psram-build 2>/dev/null || git checkout -B pc-psram-build 2>/dev/null || true
 
 # (We do not try to EXCLUDE_COMPONENTS the ML libs - idf.py's EXCLUDE_COMPONENTS is ignored for
-# managed components, so they build regardless. Low parallelism above is what makes them
+# managed components. Thus they build regardless. Low parallelism above is what makes them
 # compile without the GCC ICE. The libs build fine at 2 jobs.)
 
 # Enable the BSS-in-external-RAM Kconfig for every ESP32-S3 build variant. The octal-PSRAM
 # mode (needed by N16R8 boards) already comes from the per-variant (qio_opi) config that
-# lib-builder builds, so we only add the one capability flag here.
+# lib-builder builds. Thus we only add the one capability flag here.
 CFG="configs/defconfig.esp32s3"
 touch "$CFG"
 if ! grep -q "^CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y" "$CFG"; then
@@ -154,7 +154,7 @@ TC_BIN="$(ls -d "$TOOLS_DIR"/esp-x32/*/bin 2>/dev/null | sort -V | tail -1 || tr
 
 # (1) The rebuilt libs ship include/newlib/platform_include/errno.h - an #include_next wrapper
 #     that adds ESP-specific error codes. On arduino-cli's include ordering its #include_next
-#     resolves to the neighbouring lwip errno.h instead of newlib's, so <errno.h> never defines
+#     resolves to the neighbouring lwip errno.h instead of newlib's. Thus <errno.h> never defines
 #     errno and FS/vfs_api.cpp fails to compile ("'errno' was not declared"). Stock libs do not
 #     ship this file; remove it so <errno.h> resolves to the toolchain's newlib header.
 ERRNO_SHIM="$CORE_DIR/include/newlib/platform_include/errno.h"
@@ -166,7 +166,7 @@ fi
 # (2) The newer esp_diagnostics wraps esp_log_write/writev; the arduino core's own
 #     esp32-hal-log-wrapper.c ALSO defines __wrap_esp_log_write/writev -> a multiple-definition
 #     link error. The same diag object provides __wrap_log_printf, which the core
-#     (chip-debug-report.cpp) needs, so it cannot simply be dropped. Localize only the two
+#     (chip-debug-report.cpp) needs. Thus it cannot simply be dropped. Localize only the two
 #     conflicting symbols so the core's definitions win while __wrap_log_printf stays exported.
 DIAG="$CORE_DIR/lib/libespressif__esp_diagnostics.a"
 if [ -n "$TC_BIN" ] && [ -f "$DIAG" ]; then

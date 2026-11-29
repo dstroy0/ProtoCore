@@ -8,11 +8,11 @@
  * A token is `<nonce_hex>.<sig_hex>` where sig is the first CSRF_SIG_BYTES of
  * HMAC-SHA256(secret, nonce). The secret is seeded once from the platform's randomness. The nonce is
  * a per-issue counter and need not be secret, because the security is the HMAC. A verify recomputes
- * the HMAC over the embedded nonce and compares the signature in constant time, so no server-side
+ * the HMAC over the embedded nonce and compares the signature in constant time. Thus no server-side
  * session state is kept.
  *
  * The token is sized to fit a single MAX_VAL_LEN header value and a `csrf=` cookie. Nothing here
- * touches a platform, so it runs on the host with PROTOCORE_ENABLE_CSRF set and a fixed secret.
+ * touches a platform. Thus it runs on the host with PROTOCORE_ENABLE_CSRF set and a fixed secret.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -35,7 +35,7 @@ EMBED_BEGIN_DECLS
 #define CSRF_TOKEN_BUF 48
 
 // PROTOCORE_CSRF_BORROW - the bytes the issuer runs out of - is stated in protocore_config.h, which
-// sums it into the secure arena. The secret lives in those bytes, so a caller takes them once for
+// sums it into the secure arena. The secret lives in those bytes. Thus a caller takes them once for
 // the life of the program and every call runs out of the same span. How they are carved is this
 // module's and is never named here.
 
@@ -97,7 +97,7 @@ typedef struct
  *                           clear the secret and the nonce counter
  *
  * @c work is PROTOCORE_CSRF_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the call,
- * so nothing here aliases it. The secret is in those bytes rather than in this module, so a caller takes them once for
+ * so nothing here aliases it. The secret is in those bytes and not in this module. Thus a caller takes them once for
  * the life of the program and every call runs out of the same span. The caller releases it, and the pool wipes on
  * release; this module neither takes it, holds it, nor releases it.
  *
@@ -126,17 +126,17 @@ typedef struct
     void (*const reset)(uint8_t *work);
 } CsrfNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in CsrfV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in CsrfV, or a region of the borrow at a fixed offset.
 void protocore_csrf_set_secret(uint8_t *work);
 void protocore_csrf_issue(uint8_t *work);
 void protocore_csrf_verify(uint8_t *work);
 void protocore_csrf_reset(uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Csrf.set_secret(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Csrf.set_secret(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const CsrfNs Csrf __attribute__((unused)) = {
     .set_secret = protocore_csrf_set_secret,
     .issue = protocore_csrf_issue,
@@ -147,9 +147,9 @@ static const CsrfNs Csrf __attribute__((unused)) = {
 /**
  * @brief The PROTOCORE_CSRF_BORROW bytes the program's issuer runs out of.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where that
- * borrow comes from. Taken once from the end of the secure pool, which no mark and no release walks,
- * so the secret and the nonce counter last the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the secure pool, which no mark and no release walks, so the secret and the nonce counter
+ * last the life of the program.
  *
  * @return the span.
  */

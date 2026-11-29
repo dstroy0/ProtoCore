@@ -8,6 +8,6 @@ protocore_add_module(services/radio/wifi_sniffer
     server/core/worker
     mmgr
     server/clock
-    services/radio/promisc
+    network_drivers/datalink/promisc
     shared/pcap
 )

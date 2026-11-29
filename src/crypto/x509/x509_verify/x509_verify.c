@@ -25,7 +25,7 @@ EMBED_BEGIN_DECLS
  * @brief What a signature check needs a place to put, before the algorithm sees it.
  *
  * An RSA modulus and exponent arrive as INTEGERs of whatever width they were encoded at, and the
- * verifier takes fixed fields, so each is left-padded into one here. Nothing outlives the call.
+ * verifier takes fixed fields. Thus each is left-padded into one here. Nothing outlives the call.
  */
 typedef struct
 {
@@ -43,10 +43,10 @@ static_assert(X509_VERIFY_OFF_ALG + PROTOCORE_RSA_BORROW <= PROTOCORE_X509_VERIF
               "PROTOCORE_X509_VERIFY_BORROW is short of the context and an RSA verification - raise it in"
               " protocore_config.h, which sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     X509_VERIFY_OFF_CTX % _Alignof(X509VerifyCtx) == 0,
     "X509_VERIFY_OFF_CTX is not a multiple of alignof(X509VerifyCtx) - X509_VERIFY_CTX() would return a misaligned "
@@ -69,17 +69,22 @@ typedef struct
 } X509VerifyOwnCtx;
 static X509VerifyOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(x509_verify_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_X509_VERIFY_BORROW));
+LocusCarcerum(x509_verify_span_site, MMGR_MINIMUM_SECURITY(x509_verify_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_x509_verify_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_X509_VERIFY_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&x509_verify_span_site.x509_verify_span_cells,
+                                                             PROTOCORE_X509_VERIFY_BORROW);
     }
     return s_own.span;
 }
 
-// Report a verdict and the reason for it, so a caller that fails knows which condition it was.
+// Report a verdict and the reason for it. Thus a caller that fails knows which condition it was.
 static void verdict(protocore_x509_status st)
 {
     X509VerifyV.status = st;
@@ -94,7 +99,7 @@ static void verdict(protocore_x509_status st)
 //
 // The modulus is left-padded into a fixed PROTOCORE_RSA_KEY_BYTES field because that is what the
 // verifier takes, and the exponent into four octets. A modulus wider than the field is a key this
-// build cannot verify rather than one to truncate.
+// build cannot verify and not one to truncate.
 static embed_bool rsa_key_split(const uint8_t *der, size_t len, uint8_t *n_out, uint8_t *e_out)
 {
     DerV.read_args.buf = der;
@@ -192,7 +197,7 @@ static embed_bool ecdsa_sig_split(const uint8_t *der, size_t len, uint8_t out[PR
 // ---------------------------------------------------------------------------
 
 // One signature check: @p msg under the key a certificate carries, in @p alg. A certificate's TBS
-// under its issuer's key and a TLS CertificateVerify under a leaf's key are the same operation, so
+// under its issuer's key and a TLS CertificateVerify under a leaf's key are the same operation. Thus
 // the algorithm dispatch is written once and both entries below reach it.
 static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, const uint8_t *msg, size_t msg_len,
                          const uint8_t *sig, size_t sig_len, uint8_t *work)
@@ -262,7 +267,7 @@ static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, con
     }
 
     default:
-        // An algorithm this build does not verify is refused rather than verified under one it
+        // An algorithm this build does not verify is refused and not verified under one it
         // does. RSA-PSS and the SHA-384 variants land here until their paths exist.
         verdict(PROTOCORE_X509_ERR_ALG_UNSUPPORTED);
         return;
@@ -344,7 +349,7 @@ void protocore_x509_verify_may_sign(const uint8_t *work)
         return;
     }
     // sec 6.1.4 (m): pathLenConstraint is how many non-self-issued certificates may follow this one
-    // in the path. depth is how many are below it, so a constraint under that does not reach.
+    // in the path. depth is how many are below it. Thus a constraint under that does not reach.
     if (issuer->has_path_len && issuer->path_len < X509VerifyV.issuer_args.depth)
     {
         verdict(PROTOCORE_X509_ERR_PATH_LEN);
@@ -364,7 +369,7 @@ void protocore_x509_verify_link(uint8_t *work)
     }
 
     // sec 6.1.3 (a)(4): the issuer name is the subject of the certificate above. Both are kept as
-    // they were encoded, so this is the byte comparison the rule asks for.
+    // they were encoded. Thus this is the byte comparison the rule asks for.
     if (cert->issuer.len == 0u || cert->issuer.len != issuer->subject.len ||
         EMBED_CALL(memor.cmp, MemoriaCfg, .src = cert->issuer.p, .other = issuer->subject.p,
                    .bytes = cert->issuer.len) != 0)
@@ -386,7 +391,7 @@ void protocore_x509_verify_link(uint8_t *work)
     protocore_x509_verify_signature(work);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 X509VerifyVars X509VerifyV;
 

@@ -99,7 +99,7 @@ def load_lines(path: str) -> dict[str, list[tuple[int, bool]]]:
     """file -> [(line, covered)] for EVERY executable line (not just branch lines).
 
     Line and branch coverage fail in different places: a wholly untested function shows up as a
-    run of uncovered lines with no branch gap at all, so a branch-only report calls it clean.
+    run of uncovered lines with no branch gap at all. Thus a branch-only report calls it clean.
     """
     root = ET.parse(path).getroot()
     out: dict[str, list[tuple[int, bool]]] = {}
@@ -111,7 +111,7 @@ def load_lines(path: str) -> dict[str, list[tuple[int, bool]]]:
 
 
 def runs(nums: list[int]) -> list[tuple[int, int]]:
-    """Collapse sorted line numbers into (first, last) runs, so a 40-line dead function
+    """Collapse sorted line numbers into (first, last) runs. Thus a 40-line dead function
     prints as one range instead of forty lines."""
     out: list[tuple[int, int]] = []
     for n in nums:

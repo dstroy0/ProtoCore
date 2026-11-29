@@ -3,10 +3,10 @@
 //
 // Host tests for the ICCP / TASE.2 (IEC 60870-6) indication-point codec (services/energy/iccp/iccp.h).
 //
-// IEC 60870-6-802 is not obtainable, so the TASE.2 tag assignments and the state / quality wire
-// values are taken from the module's own documented Data_Value structure rather than from the
+// IEC 60870-6-802 is not obtainable. Thus the TASE.2 tag assignments and the state / quality wire
+// values are taken from the module's own documented Data_Value structure and not from the
 // standard, and this header says so. What IS standard here is the encoding: TASE.2 rides on MMS,
-// which is BER, so every length and every INTEGER below is derived from ITU-T X.690 - sec 8.1.3.4
+// which is BER. Thus every length and every INTEGER below is derived from ITU-T X.690 - sec 8.1.3.4
 // short-form definite length, sec 8.3.2 minimal two's-complement INTEGER contents.
 //
 // test_real_q_integer_is_minimal_twos_complement is the load-bearing case: X.690 sec 8.3.2 fixes
@@ -14,7 +14,6 @@
 // reading one octet too few or too many gets a different megawatt figure, not a parse error.
 
 #include "services/energy/iccp/iccp.h"
-#include <string.h>
 
 #include <unity.h>
 
@@ -74,14 +73,14 @@ void test_state_and_quality_occupy_separate_fields(void)
         }
     }
 
-    // Values wider than the fields are masked, never allowed to spill into the neighbouring bits.
+    // Values wider than the fields are masked, and they never spill into the bits beside them.
     uint8_t out[16];
     TEST_ASSERT_EQUAL_UINT(5u, protocore_iccp_state_q(0xFFu, 0xFFu, NULL, out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0xC3u, out[4]);
 }
 
 // RealQ wraps `A3 { 02 <INTEGER> 85 <quality> }`. 12345 milli-units is 0x3039, whose top octet has
-// no sign bit, so X.690 sec 8.3.2 gives it two content octets with no pad.
+// no sign bit. Thus X.690 sec 8.3.2 gives it two content octets with no pad.
 void test_real_q_ber_layout(void)
 {
     uint8_t out[32];
@@ -121,11 +120,11 @@ void test_real_q_integer_is_minimal_twos_complement(void)
         {0, 1, {0x00, 0, 0, 0}},                   // 0 is one zero octet, never none
         {1, 1, {0x01, 0, 0, 0}},                   //
         {127, 1, {0x7F, 0, 0, 0}},                 // the widest positive value in one octet
-        {128, 2, {0x00, 0x80, 0, 0}},              // 0x80 alone would read as -128, so a 0x00 pad
+        {128, 2, {0x00, 0x80, 0, 0}},              // 0x80 alone would read as -128. Thus a 0x00 pad
         {255, 2, {0x00, 0xFF, 0, 0}},              //
         {-1, 1, {0xFF, 0, 0, 0}},                  // all-ones octets collapse to one
         {-128, 1, {0x80, 0, 0, 0}},                // the narrowest negative value in one octet
-        {-129, 2, {0xFF, 0x7F, 0, 0}},             // 0x7F alone would read as +127, so a 0xFF pad
+        {-129, 2, {0xFF, 0x7F, 0, 0}},             // 0x7F alone would read as +127. Thus a 0xFF pad
         {32767, 2, {0x7F, 0xFF, 0, 0}},            //
         {-32768, 2, {0x80, 0x00, 0, 0}},           //
         {8388607, 3, {0x7F, 0xFF, 0xFF, 0}},       // 2^23 - 1
@@ -145,11 +144,11 @@ void test_real_q_integer_is_minimal_twos_complement(void)
     }
 }
 
-// The quality octet is masked to its two bits in RealQ too, so a caller passing a wider flag word
+// The quality octet is masked to its two bits in RealQ too. Thus a caller passing a wider flag word
 // cannot corrupt the value that precedes it.
 void test_real_q_quality_is_masked(void)
 {
-    // milli 1 is one content octet, so the value is 02 01 01 + 85 01 <q> and the quality lands last.
+    // milli 1 is one content octet. Thus the value is 02 01 01 + 85 01 <q> and the quality lands last.
     uint8_t out[32];
     TEST_ASSERT_EQUAL_UINT(8u, protocore_iccp_real_q(1, 0xFCu, NULL, out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0x85u, out[5]);
@@ -158,7 +157,7 @@ void test_real_q_quality_is_masked(void)
     TEST_ASSERT_EQUAL_HEX8(0x03u, out[7]);
 }
 
-// A buffer that cannot hold the encoding writes nothing and reports 0, so a caller never wraps a
+// A buffer that cannot hold the encoding writes nothing and reports 0. Thus a caller never wraps a
 // half-written Data_Value in an MMS Read response.
 void test_build_refuses_an_undersized_buffer(void)
 {

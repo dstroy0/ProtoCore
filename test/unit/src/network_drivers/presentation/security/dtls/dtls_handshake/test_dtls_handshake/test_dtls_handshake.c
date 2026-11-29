@@ -4,7 +4,7 @@
 #include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
 #include <stdint.h>
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -60,7 +60,7 @@ void test_hs_header_parse_rejects(void)
     size_t dtls_handshake_n = DtlsHandshake.header_parse(dtls_handshake_work, buf, 11, &h);
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
     buf[0] = 1;
     buf[3] = 10;
     buf[8] = 8;
@@ -68,7 +68,7 @@ void test_hs_header_parse_rejects(void)
     dtls_handshake_n = DtlsHandshake.header_parse(dtls_handshake_work, buf, sizeof(buf), &h);
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
     buf[0] = 1;
     buf[3] = 40;
     buf[11] = 20;
@@ -339,7 +339,7 @@ void test_cookie_verify_rejects(void)
     TEST_ASSERT_FALSE(dtls_handshake_ok);
 
     uint8_t bad[77];
-    memcpy(bad, COOKIE_WIRE, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (COOKIE_WIRE), .bytes = (sizeof(bad)));
     bad[20] ^= 0x01;
     dtls_handshake_ok =
         DtlsHandshake.cookie_verify(dtls_handshake_work, tw, COOKIE_KEY, 0, 0, COOKIE_ADDR, sizeof(COOKIE_ADDR), bad,
@@ -458,7 +458,7 @@ void test_cookie_make_rejects(void)
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
     uint8_t big[128];
-    memset(big, 0x5A, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x5A), .bytes = (sizeof(big)));
     dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 1, big, sizeof(big), COOKIE_ADDR,
                                                  sizeof(COOKIE_ADDR), out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
@@ -473,7 +473,7 @@ void test_cookie_empty_payload_roundtrip(void)
     TEST_ASSERT_EQUAL_size_t(1 + 8 + 2 + PROTOCORE_HMAC_SHA256_LEN, n);
 
     uint8_t payload[4];
-    memset(payload, 0xEE, sizeof(payload));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0xEE), .bytes = (sizeof(payload)));
     size_t plen = 123;
     embed_bool dtls_handshake_ok =
         DtlsHandshake.cookie_verify(dtls_handshake_work, tw, COOKIE_KEY, 4242, 0, COOKIE_ADDR, sizeof(COOKIE_ADDR),
@@ -489,14 +489,14 @@ void test_cookie_verify_structural_rejects(void)
     size_t plen = 0;
     uint8_t bad[sizeof(COOKIE_WIRE)];
 
-    memcpy(bad, COOKIE_WIRE, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (COOKIE_WIRE), .bytes = (sizeof(bad)));
     bad[0] = 2;
     embed_bool dtls_handshake_ok =
         DtlsHandshake.cookie_verify(dtls_handshake_work, tw, COOKIE_KEY, 0, 0, COOKIE_ADDR, sizeof(COOKIE_ADDR), bad,
                                     sizeof(bad), payload, sizeof(payload), &plen);
     TEST_ASSERT_FALSE(dtls_handshake_ok);
 
-    memcpy(bad, COOKIE_WIRE, sizeof(bad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (COOKIE_WIRE), .bytes = (sizeof(bad)));
     bad[10] = 0x21;
     dtls_handshake_ok =
         DtlsHandshake.cookie_verify(dtls_handshake_work, tw, COOKIE_KEY, 0, 0, COOKIE_ADDR, sizeof(COOKIE_ADDR), bad,

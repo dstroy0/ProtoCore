@@ -10,10 +10,14 @@
 // path runs each iteration. The RS-232/socket transport (Setting 143) is deliberately out of scope -
 // this rig has no serial link to a Haas control attached, and the codec never touches one.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/haas_mdc -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/machine_tool/haas_mdc/haas_mdc.h"
 

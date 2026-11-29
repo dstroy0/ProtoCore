@@ -8,13 +8,20 @@
 // Connect:  ssh -p 22 admin@<ip>   (password s3cret); the server echoes each line back.
 #include <Arduino.h>
 
-#include "network_drivers/physical/physical/physical.h"
-#include "network_drivers/presentation/ssh/auth/ssh_auth.h"
-#include "network_drivers/presentation/ssh/connection/ssh_channel.h"
-#include "network_drivers/presentation/ssh/connection/ssh_conn.h"
-#include "network_drivers/presentation/ssh/transport/ssh_transport.h"
 #include "protocore.h"
-#include <WiFi.h>
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "network_drivers/application/scp/ssh_scp/ssh_scp.h"
+#include "network_drivers/application/sftp/ssh_sftp/ssh_sftp.h"
+#include "network_drivers/application/ssh_forward/ssh_forward.h"
+#include "network_drivers/physical/physical/physical.h"
+#include "network_drivers/presentation/ssh/auth/auth.h"
+#include "network_drivers/presentation/ssh/connection/connection.h"
+#include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "server/storage/filesystem/filesystem.h"
+#include "server/storage/mnt_ram/mnt_ram.h"
+#include <WiFi.h> // the station status and the scan that the bring-up loop prints
 
 #ifdef PROTOCORE_SSH_BENCH
 #include "crypto/asymmetric/curve25519/curve25519.h"
@@ -27,7 +34,7 @@
 
 static uint8_t tw[4096]; // test-side working bytes for the crypto entry points
 
-// Balance radix-2^16 limbs into signed-16-bit (value-preserving mod p), so the product is a pure
+// Balance radix-2^16 limbs into signed-16-bit (value-preserving mod p). Thus the product is a pure
 // s16xs16 convolution (the validated C model, test_gf_mul_s16_model_matches_scalar).
 static void balance_s16(int16_t o[16], const protocore_gf a)
 {
@@ -113,7 +120,7 @@ static void gf_conv_1block(const int16_t *as, const int16_t *w0, int64_t *t)
 }
 
 // IN-REGISTER sliding window: consecutive outputs' windows overlap 15/16, and the aligned 16-byte blocks
-// change only every 8 outputs, so load 3 blocks per group of 8 into q0/q1/q2 and slide the SAR (no
+// change only every 8 outputs. Thus load 3 blocks per group of 8 into q0/q1/q2 and slide the SAR (no
 // per-output ee.ld.128.usar). 4 groups (7+8+8+8 = 31 outputs). Same inner loop each group.
 static void gf_conv_inreg(const int16_t *as, const int16_t *bp, int64_t *t)
 {
@@ -405,7 +412,7 @@ static void fe_x25519(uint8_t out[32], const uint8_t scalar[32], const uint8_t p
 {
     mpi_hw_enable(); // own the accelerator for the whole ladder (once, not per mul)
     uint8_t e[32];
-    memcpy(e, scalar, 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e), .src = (scalar), .bytes = (32));
     e[0] &= 248;
     e[31] &= 127;
     e[31] |= 64;
@@ -473,7 +480,7 @@ static void ssh_bench_task(void *)
         protocore_gf_mul_s3(r2, a, b);
         protocore_gf_pack(p1, r1);
         protocore_gf_pack(p2, r2);
-        if (memcmp(p1, p2, 32) != 0)
+        if (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (p1), .other = (p2), .bytes = (32))) != 0)
         {
             if (fails < 3)
             {
@@ -501,8 +508,8 @@ static void ssh_bench_task(void *)
     // End-to-end cost with the shipped vector protocore_gf_mul in the ladder (was: X25519 150.8ms, ed25519 547.9ms).
     volatile uint32_t sink = 0;
     uint8_t sk[32], pk[32], peer[32], shared[32];
-    memset(sk, 0x11, 32);
-    memset(peer, 0x22, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sk), .bytes = (32), .val = (uint8_t)(0x11));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (peer), .bytes = (32), .val = (uint8_t)(0x22));
     protocore_x25519_base(pk, sk); // warm
     uint32_t x0 = ESP.getCycleCount();
     for (int i = 0; i < 8; i++)
@@ -513,8 +520,8 @@ static void ssh_bench_task(void *)
     sink += pk[0];
     (void)protocore_x25519;
     uint8_t seed[32], sig[64], h[32];
-    memset(seed, 0x33, 32);
-    memset(h, 0x44, 32);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (seed), .bytes = (32), .val = (uint8_t)(0x33));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (h), .bytes = (32), .val = (uint8_t)(0x44));
     protocore_ed25519_sign(tw, sig, h, 32, seed); // warm
     uint32_t e0 = ESP.getCycleCount();
     for (int i = 0; i < 4; i++)
@@ -536,8 +543,8 @@ static void ssh_bench_task(void *)
                   (unsigned)Xb[1], (unsigned)RSA_REG(RSA_QUERY_CLEAN_REG));
     uint32_t mz[8];
     mpi_modmul256(mz, MOD_X, MOD_Y, MOD_P, MOD_R2, MOD_MPRIME); // warm
-    const char *which = (memcmp(mz, MOD_ZPLAIN, 32) == 0)  ? "PLAIN(XY mod p)"
-                        : (memcmp(mz, MOD_ZMONT, 32) == 0) ? "MONT(XY*Rinv)"
+    const char *which = (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mz), .other = (MOD_ZPLAIN), .bytes = (32))) == 0)  ? "PLAIN(XY mod p)"
+                        : (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mz), .other = (MOD_ZMONT), .bytes = (32))) == 0) ? "MONT(XY*Rinv)"
                                                            : "NEITHER";
     uint32_t m0 = ESP.getCycleCount();
     for (int i = 0; i < 2000; i++)
@@ -568,7 +575,7 @@ static void ssh_bench_task(void *)
         protocore_gf_mul_mpi(mr3, ma, mb);
         protocore_gf_pack(mp1, mr1);
         protocore_gf_pack(mp3, mr3);
-        if (memcmp(mp1, mp3, 32) != 0)
+        if (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mp1), .other = (mp3), .bytes = (32))) != 0)
         {
             if (mpifails < 3)
             {
@@ -609,18 +616,18 @@ static void ssh_bench_task(void *)
             fe_reduce_once(fb);
             fe_add(fsum, fa, fb);
             fe_sub(fdif, fsum, fb);
-            if (memcmp(fdif, fa, 32) != 0)
+            if (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fdif), .other = (fa), .bytes = (32))) != 0)
             {
                 e_addsub++;
             }
             fe_mul(fo, fa, fONE);
-            if (memcmp(fo, fa, 32) != 0)
+            if (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fo), .other = (fa), .bytes = (32))) != 0)
             {
                 e_mulid++;
             }
             fe_invert(finv, fa);
             fe_mul(fchk, fa, finv);
-            if (memcmp(fchk, fONE, 32) != 0)
+            if (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fchk), .other = (fONE), .bytes = (32))) != 0)
             {
                 e_inv++;
             }
@@ -687,7 +694,7 @@ static void ssh_bench_task(void *)
         fe_x25519(kfe, ksc, kus);
         protocore_x25519(klib, ksc, kus);
         Serial.printf("SSHBENCH fe_kat fe=%s lib=%s  fe=%02x%02x%02x exp=%02x%02x%02x\n",
-                      memcmp(kfe, kexp, 32) == 0 ? "MATCH" : "WRONG", memcmp(klib, kexp, 32) == 0 ? "MATCH" : "WRONG",
+                      ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (kfe), .other = (kexp), .bytes = (32))) == 0 ? "MATCH" : "WRONG", ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (klib), .other = (kexp), .bytes = (32))) == 0 ? "MATCH" : "WRONG",
                       kfe[0], kfe[1], kfe[31], kexp[0], kexp[1], kexp[31]);
     }
 
@@ -705,7 +712,7 @@ static void ssh_bench_task(void *)
         }
         protocore_x25519_base(fpk_lib, fsk);
         fe_x25519_base(fpk_fe, fsk);
-        if (memcmp(fpk_lib, fpk_fe, 32) != 0)
+        if (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fpk_lib), .other = (fpk_fe), .bytes = (32))) != 0)
         {
             if (fefails < 3)
             {
@@ -736,52 +743,91 @@ static const uint8_t SSH_HOST_SEED[32] = {
     0x0f, 0x1e, 0x2d, 0x3c, 0x4b, 0x5a, 0x69, 0x78, 0x87, 0x96, 0xa5, 0xb4, 0xc3, 0xd2, 0xe1, 0xf0,
 };
 
-PC server;
+static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static bool ssh_password_auth(const char *user, const char *pass)
 {
-    return strcmp(user, "admin") == 0 && strcmp(pass, "s3cret") == 0;
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) == 0 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("s3cret"), .ci = EMBED_FALSE)) == 0;
 }
 
+// Echo each byte of a shell channel back on the same channel.
 static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
 {
-    protocore_ssh_conn_send(slot, channel, data, len); // echo back on the same channel
+    SshConnectionV.chan.slot = slot;
+    SshConnectionV.chan.channel = channel;
+    SshConnectionV.chan.data = data;
+    SshConnectionV.chan.len = len;
+    SshConnection.channel_send_data(protocore_ssh_connection_span());
 }
 
 void setup()
 {
     Serial.begin(115200);
+    Serial.printf("RIG BOOT ssid_len=%u\n", (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SSID), .cap = MMGR_CARCER_MAX));
 
-    Physical.wifi->init(SSID, PASSWORD);
-    Serial.print("Connecting to WiFi");
-    while (!Physical.wifi->ready())
+    // Print one scan of the networks before the join, and the reason of each drop of the station.
+    WiFi.mode(WIFI_STA);
+    const int16_t found = WiFi.scanNetworks();
+    for (int16_t i = 0; i < found; i++)
+    {
+        Serial.printf("WIFI SCAN %s ch=%d rssi=%d auth=%d\n", WiFi.SSID(i).c_str(), (int)WiFi.channel(i),
+                      (int)WiFi.RSSI(i), (int)WiFi.encryptionType(i));
+    }
+    Serial.printf("WIFI SCAN done=%d\n", (int)found);
+    WiFi.onEvent(
+        [](WiFiEvent_t event, WiFiEventInfo_t info)
+        {
+            (void)event;
+            Serial.printf("WIFI DROP reason=%d\n", (int)info.wifi_sta_disconnected.reason);
+        },
+        ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+
+    PhysicalV.wifi.ssid = SSID;
+    PhysicalV.wifi.password = PASSWORD;
+    Physical.wifi_init(protocore_physical_span());
+    Serial.printf("WIFI INIT=%d\n", (int)PhysicalV.ok);
+    // Print the station status each second while the link is down.
+    uint32_t waited = 0u;
+    while (!protocore_physical_wifi_up())
     {
         delay(250);
-        Serial.print('.');
+        waited++;
+        if (waited % 4u == 0u)
+        {
+            Serial.printf("WIFI WAIT s=%u status=%d\n", (unsigned)(waited / 4u), (int)WiFi.status());
+        }
     }
-    Serial.print("\nIP: ");
-    Serial.println(WiFi.localIP());
-    WiFi.setSleep(false);
+    const uint32_t ip = protocore_physical_egress_ipv4(); // network byte order
+    Serial.printf("RIG_IP=%u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
     protocore_ssh_hostkey_ed25519_set(SSH_HOST_SEED);
-    ssh_kex_set_prefer_rsa(false); // only an ed25519 host key is installed - do not advertise/pick RSA
-    protocore_ssh_auth_set_password_cb(ssh_password_auth);
-    protocore_ssh_channel_set_data_cb(ssh_on_data);
+    SshAuthV.cbs.password_cb = ssh_password_auth;
+    SshAuth.set_password_cb(protocore_ssh_auth_span());
+    SshConnectionV.data_cb = ssh_on_data;
+    SshConnection.set_data_cb(protocore_ssh_connection_span());
 
-    server.listen(22, ProtoConn::PROTO_SSH);
-    int32_t rc = server.begin();
+    listen(22, PROTO_SSH);
+    const int32_t rc = proto_begin(NULL);
     Serial.printf("SSH BEGIN=%ld  (port 22, admin/s3cret)\n", (long)rc);
-#ifdef PROTOCORE_SSH_BENCH
-    xTaskCreatePinnedToCore(ssh_bench_task, "sshbench", 16384, nullptr, 24, nullptr, 1);
+
+    // SFTP and SCP serve a RAM volume. The forward takes every target: the rig is for interop, on a bench LAN.
+    MntV.args.backend = MntRam.backend(mnt_work);
+    Mnt.mount(mnt_work);
+    MntRam.format(mnt_work);
+    SshSftp.begin(protocore_ssh_sftp_span());
+    SshScp.begin(protocore_ssh_scp_span());
+#if PROTOCORE_SSH_PORT_FORWARD
+    SshForward.begin(NULL);
+    Serial.printf("SSH FORWARD=%d\n", (int)SshForwardV.ok);
 #endif
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 #ifdef PROTOCORE_SSH_KEX_BENCH
-    // Print each completed KEX's device-side compute spans (performance_benching/FEATURE_PERFORMANCE wall-clock item).
-    // ssh_transport records the numbers; the firmware owns the (USB-CDC) serial. So it prints them here.
+    // Print the device-side compute spans of each completed KEX.
     static unsigned seen_kex = 0;
     if (protocore_ssh_kex_bench.kex_count != seen_kex)
     {

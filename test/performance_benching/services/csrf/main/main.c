@@ -7,16 +7,20 @@
 // it - both pure (no Arduino, no sockets, no heap). Also bench the shared hex codec
 // (shared/hex/hex.h) the token layer builds on, since encode/decode of the nonce and
 // signature bytes is on the same hot path as issue/verify. Worked example for performance_benching/device/<service>/:
-// a pure protocol codec with no hardware involved, so every call here exercises the real production
+// a pure protocol codec with no hardware involved. Thus every call here exercises the real production
 // code path (contrast with performance_benching/device/ads1115, a peripheral driver where the bus transaction itself
 // is stubbed). Out of scope: the hardware-RNG secret seeding a real begin() does once at boot - the
-// bench seeds a fixed secret instead, exactly like test/test_csrf/test_csrf.cpp, so issue/verify are
+// bench seeds a fixed secret instead, exactly like test/test_csrf/test_csrf.cpp. Thus issue/verify are
 // deterministic and comparable run to run.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
+//
+// ```
 //   idf.py -C test/performance_benching/csrf -t upload --upload-port COM7
-// then open the port to capture the repeating "DB ..." lines (each run repeats every ~5 s, so a
-// capture opened at any time still catches a full cycle).
+// ```
+//
+// Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
+// capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/security/csrf/csrf.h"
 #include "shared/hex/hex.h"

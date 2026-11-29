@@ -10,7 +10,7 @@
  * server hands back. A device can then push/pull files - e.g. drip a `.nc` program to a CNC
  * controller's FTP program store (Fanuc / Haas / Mazak / Heidenhain all expose one), fetch a
  * config, or archive a log. No heap, no stdlib; the two sockets (control + data) are the
- * application's - this is only the bytes on the wire, so it is fully host-testable.
+ * application's - this is only the bytes on the wire. Thus it is fully host-testable.
  *
  * FTP replies (RFC 959 sec 4.2): a single line is `NNN<SP>text<CRLF>`; a multiline reply is
  * `NNN-text<CRLF>` continuation lines `... <CRLF>` and a final `NNN<SP>text<CRLF>` (the same
@@ -31,9 +31,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /** @brief First digit of a reply code (1 preliminary, 2 complete, 3 intermediate, 4/5 error), or 0. */
 static inline int protocore_ftp_reply_class(int code)
@@ -113,7 +112,7 @@ typedef struct
  *   Ftp.build_command_args.verb = ...;
  *   Ftp.build_command_args.arg = ...;
  *   Ftp.build_command(work);
- *   // Ftp.n is what the call reports
+ *   // Result: Ftp.n
  * @endcode
  *
  * @var FtpVars::build_command_args
@@ -145,9 +144,8 @@ typedef struct
  * @var FtpNs::parse_epsv
  *                         decode the port from a `229` extended-passive reply ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -175,8 +173,8 @@ typedef struct
     void (*const parse_epsv)(const uint8_t *work);
 } FtpNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in FtpV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in FtpV, or a region of the borrow at a fixed offset.
 void protocore_ftp_build_command(const uint8_t *work);
 void protocore_ftp_build_port(const uint8_t *work);
 void protocore_ftp_build_eprt(const uint8_t *work);
@@ -184,10 +182,10 @@ void protocore_ftp_parse_reply(const uint8_t *work);
 void protocore_ftp_parse_pasv(const uint8_t *work);
 void protocore_ftp_parse_epsv(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Ftp.build_command(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Ftp.build_command(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const FtpNs Ftp __attribute__((unused)) = {
     .build_command = protocore_ftp_build_command,
     .build_port = protocore_ftp_build_port,

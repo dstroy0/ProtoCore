@@ -13,8 +13,6 @@ protocore_add_module(network_drivers/presentation
     network_drivers/presentation/http/http2/h2_server
     network_drivers/presentation/http/sse
     network_drivers/presentation/http/websocket
-    network_drivers/session/sse
-    network_drivers/session/ws
     network_drivers/tls
     network_drivers/transport/tcp/protocol
     server/core/proto_handler

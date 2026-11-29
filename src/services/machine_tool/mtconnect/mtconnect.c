@@ -16,7 +16,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "server/clock/clock.h"        // the always-on system clock behind creationTime
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "services/machine_tool/mtconnect/mtconnect.h"
 #include "shared/time_compat/time_compat.h" // the UTC breakdown creationTime is formatted from
 
@@ -64,10 +64,10 @@ static_assert(MTC_OFF_RING + (size_t)PROTOCORE_MTC_SAMPLE_BUFFER * sizeof(MtConn
               "PROTOCORE_MTCONNECT_BORROW is short of the context and the observation ring - raise it in "
               "protocore_config.h, which sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(MTC_OFF_CTX % _Alignof(MtConnectCtx) == 0,
               "MTC_OFF_CTX is not a multiple of alignof(MtConnectCtx) - MTC_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -88,12 +88,17 @@ static_assert(MTC_OFF_RING % _Alignof(MtConnectObs) == 0,
 // The one owned instance, private to this TU: the pointer to the bytes this module took for itself.
 static uint8_t *s_span;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(mtconnect_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MTCONNECT_BORROW));
+LocusCarcerum(mtconnect_span_site, MMGR_MINIMUM_SECURITY(mtconnect_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_mtconnect_span(void)
 {
     if (s_span == NULL)
     {
-        s_span = (uint8_t *)protocore_plain_persist(PROTOCORE_MTCONNECT_BORROW);
+        s_span = (uint8_t *)protocore_plain_persist_from(&mtconnect_span_site.mtconnect_span_cells,
+                                                         PROTOCORE_MTCONNECT_BORROW);
     }
     return s_span;
 }
@@ -198,7 +203,7 @@ static char *open_gap(uint8_t *work, size_t at, size_t n)
     return c->out + at;
 }
 
-// Put the literal @p text at @p at rather than at the end.
+// Put the literal @p text at @p at and not at the end.
 static void put_at(uint8_t *work, size_t at, const char *text)
 {
     size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MTC_CTX(work)->cap + 1);
@@ -235,7 +240,7 @@ static const char *mtc_cat_str(protocore_mtc_category cat)
 
 // --- the Header every document opens with ----------------------------------
 
-// creationTime as xs:dateTime. The system clock is always running, so the instant is always there;
+// creationTime as xs:dateTime. The system clock is always running. Thus the instant is always there;
 // it counts from the epoch until a wall clock is set, which is what an agent with no time source has.
 static void put_creation_time(uint8_t *work)
 {
@@ -271,7 +276,7 @@ static void put_creation_time(uint8_t *work)
     put(work, ts);
 }
 
-// version, instanceId, creationTime and sender are required of every 1.4 Header, so they are written
+// version, instanceId, creationTime and sender are required of every 1.4 Header. Thus they are written
 // from one place and a document cannot be short of one.
 static void put_header_common(uint8_t *work)
 {
@@ -328,7 +333,7 @@ static void doc_close(uint8_t *work, const char *tail)
 
 // --- streams (current / sample) --------------------------------------------
 
-// Close the open component: the three runs sit end to end already, so the container tags go round
+// Close the open component: the three runs sit end to end already. Thus the container tags go round
 // the non-empty ones, back to front so the stamps in front of each insertion stay put.
 static void close_component(uint8_t *work)
 {
@@ -393,7 +398,7 @@ void protocore_mt_connect_streams_add(uint8_t *work)
         c->run[2] = c->len;
     }
 
-    // Written at the end of its own run, so the three stay in the order the sequence states. The
+    // Written at the end of its own run. Thus the three stay in the order the sequence states. The
     // element is composed at the document end and then moved into place, which keeps one code path
     // for the text and one memmove for the placement.
     const size_t tail = c->len;
@@ -438,7 +443,7 @@ void protocore_mt_connect_streams_add(uint8_t *work)
     if (c->run[slot] != tail)
     {
         // The element was composed at the document end and belongs at the end of its own run, with
-        // the later runs after it: AB -> BA over [run, len). Three reversals do that in place, so
+        // the later runs after it: AB -> BA over [run, len). Three reversals do that in place. Thus
         // moving an element costs no buffer of its own however long it is.
         reverse(c->out + c->run[slot], tail - c->run[slot]);
         reverse(c->out + tail, n);
@@ -565,7 +570,7 @@ void protocore_mt_connect_tool_begin(uint8_t *work)
     put_opt_attr(work, "deviceUuid", MtConnectV.tool.device_uuid);
     put_opt_attr(work, "timestamp", MtConnectV.tool.timestamp);
     // CuttingToolLifeCycleType opens with CutterStatus at minOccurs=1, ahead of ToolLife in the same
-    // sequence, so it is written here rather than left to the caller to remember.
+    // sequence. Thus it is written here and not left to the caller to remember.
     put(work, "><CuttingToolLifeCycle><CutterStatus><Status>");
     put_escaped(work, MtConnectV.tool.cutter_status);
     put(work, "</Status></CutterStatus>");
@@ -624,7 +629,7 @@ void protocore_mt_connect_ring_init(uint8_t *work)
     c->count = 0;
     c->head = 0;
     c->next_seq = MtConnectV.streams.next_seq ? MtConnectV.streams.next_seq : 1u;
-    c->first_seq = c->next_seq; // empty: first == next, so lastSequence sits just below first
+    c->first_seq = c->next_seq; // empty: first == next. Thus lastSequence sits just below first
     MtConnectV.ok = EMBED_TRUE;
 }
 
@@ -645,7 +650,7 @@ void protocore_mt_connect_ring_add(uint8_t *work)
     }
     else
     {
-        c->first_seq++; // full: the oldest was overwritten, so the window slides forward
+        c->first_seq++; // full: the oldest was overwritten. Thus the window slides forward
     }
     MtConnectV.seq = c->next_seq++;
     MtConnectV.ok = EMBED_TRUE;

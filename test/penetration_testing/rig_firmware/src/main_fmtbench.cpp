@@ -13,13 +13,18 @@
 // baseline being measured. This file is not part of the library.
 //
 // Build/flash (S3 over its USB-Serial/JTAG port):
+//
+// ```
 //   pio run -e rig_s3_fmtbench -t upload --upload-port COM4
+// ```
+//
 // then capture the "CB " lines.
 #include <Arduino.h>
-#include <stdio.h>
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
 
 // Both moved under mmgr/ when the memory-management layer was separated out, and strbuf became
-// membuild. This bench is built from the tree, so it follows the tree.
+// membuild. This bench is built from the tree. Thus it follows the tree.
 #include "device_bench.h" // DBENCH_CYCLES
 #include "mmgr/membuild/membuild.h"
 #include "mmgr/protoframe/protoframe.h"
@@ -57,8 +62,7 @@ static const protocore_field FRAME_RESP[] = {{PROTOCORE_FK_LIT, 0, 9, "HTTP/1.1 
 
 static void resp_snprintf()
 {
-    int n = snprintf(buf, sizeof(buf), "HTTP/1.1 %u %s\r\nContent-Type: %s\r\nContent-Length: %u\r\n", 200u, "OK",
-                     "text/plain", 21u);
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Type: ") - 1u), "\r\nContent-Type: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(200u)), MMGR_VSTR((const char *)("OK")), MMGR_VSTR((const char *)("text/plain")), MMGR_VU64((uint64_t)(21u))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 4u); }());
     g_sink += (uint32_t)n;
 }
 
@@ -95,8 +99,7 @@ static const protocore_field FRAME_JSON[] = {
 
 static void json_snprintf()
 {
-    int n = snprintf(buf, sizeof(buf), "{\"cpu_mhz\":%u,\"heap\":%u,\"uptime\":%u,\"reqs\":%u,\"temp_c\":%d}", 240u,
-                     198000u, 123456u, 4200u, -7);
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"uptime\":") - 1u), ",\"uptime\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"reqs\":") - 1u), ",\"reqs\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"temp_c\":") - 1u), ",\"temp_c\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(240u)), MMGR_VU64((uint64_t)(198000u)), MMGR_VU64((uint64_t)(123456u)), MMGR_VU64((uint64_t)(4200u)), MMGR_VI64((int64_t)(-7))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 5u); }());
     g_sink += (uint32_t)n;
 }
 
@@ -114,7 +117,7 @@ static void json_frame()
 // ---------------------------------------------------------------------------
 static void u32_snprintf()
 {
-    g_sink += (uint32_t)snprintf(buf, sizeof(buf), "%u", 4294967295u);
+    g_sink += (uint32_t)([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(4294967295u))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
 }
 
 static void u32_sb()
@@ -127,7 +130,7 @@ static void u32_sb()
 // hex is the case the shift/mask split targets: one digit IS four bits, no division needed
 static void hex_snprintf()
 {
-    g_sink += (uint32_t)snprintf(buf, sizeof(buf), "%08x", 0xdeadbeefu);
+    g_sink += (uint32_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_HEX, 8u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VHEX((uint64_t)(0xdeadbeefu))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
 }
 
 static void hex_sb()
@@ -141,7 +144,7 @@ static void hex_sb()
 // straight out of the IEEE-754 exponent field instead of converging on it with divides.
 static void g_snprintf()
 {
-    g_sink += (uint32_t)snprintf(buf, sizeof(buf), "%.6g", 3.14159265358979);
+    g_sink += (uint32_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_G, 6u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VG((double)(3.14159265358979))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
 }
 
 static void g_sb()
@@ -153,7 +156,7 @@ static void g_sb()
 
 static void fix_snprintf()
 {
-    g_sink += (uint32_t)snprintf(buf, sizeof(buf), "%.2f", 1234.5678);
+    g_sink += (uint32_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_FIX, 2u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(1234.5678))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
 }
 
 static void fix_sb()
@@ -166,7 +169,7 @@ static void fix_sb()
 // A pure literal copy: the floor for both, and the case a format string should lose least on.
 static void lit_snprintf()
 {
-    g_sink += (uint32_t)snprintf(buf, sizeof(buf), "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+    g_sink += (uint32_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n") - 1u), "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
 }
 
 static const protocore_field FRAME_LIT[] = {{PROTOCORE_FK_LIT, 0, 38, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"},
@@ -177,17 +180,17 @@ static void lit_frame()
     g_sink += (uint32_t)frame.build(buf, sizeof(buf), FRAME_LIT, NULL, 0);
 }
 
-// Correctness gate: a bench that measures the wrong output is worthless, so every pair is proven
+// Correctness gate: a bench that measures the wrong output is worthless. Thus every pair is proven
 // byte-identical before any of it is timed.
 static bool same_output(void (*a)(), void (*b)())
 {
     char first[256];
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .bytes = (sizeof(buf)), .val = (uint8_t)(0));
     a();
-    memcpy(first, buf, sizeof(first));
-    memset(buf, 0, sizeof(buf));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (first), .src = (buf), .bytes = (sizeof(first)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .bytes = (sizeof(buf)), .val = (uint8_t)(0));
     b();
-    return memcmp(first, buf, sizeof(first)) == 0;
+    return ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (first), .other = (buf), .bytes = (sizeof(first)))) == 0;
 }
 
 #define CHECK_PAIR(name, a, b)                                                                                         \

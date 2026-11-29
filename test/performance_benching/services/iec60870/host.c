@@ -1,21 +1,23 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host-side microbenchmark for the IEC 60870-5-104 codec (SCADA telecontrol over TCP): the APCI I-format
-// builder + parser (68 LEN + 4 control octets) and the ASDU header parser (type/COT/common-address). Pure
-// (no socket), so it links standalone. The device figure comes from the rig /bench op; this host ns/op +
-// MB/s is a relative baseline. Build + run:
+// Host-side microbenchmark for the IEC 60870-5-104 codec (SCADA telecontrol over TCP). It covers the APCI I-format
+// builder + parser (68 LEN + 4 control octets), and the ASDU header parser (type/COT/common-address). Pure (no socket).
+// Thus it links standalone. The device figure comes from the rig /bench op; this host ns/op + MB/s is a relative
+// baseline. Build + run:
+//
+// ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
 //   -DPROTOCORE_ENABLE_IEC60870=1 test/performance_benching/services/iec60870/host.c
 //   src/services/energy/iec60870/iec60870.c src/memoria_operor/memoria_operor.h.c
 //   src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bi && /tmp/bi
+// ```
 
 #define PROTOCORE_ENABLE_IEC60870 1
 #include "services/energy/iec60870/iec60870.h"
 
 #include "host_bench.h"
 #include <stdint.h>
-#include <string.h>
 
 int main(void)
 {

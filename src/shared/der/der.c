@@ -25,7 +25,7 @@ static embed_bool tlv_at(const uint8_t *buf, size_t len, size_t pos, uint8_t *ta
     }
     const uint8_t id = buf[pos];
     // X.690 sec 8.1.2.4: tag number 31 begins a multi-octet form. No field this profile reads uses
-    // one, so it is refused rather than skipped past.
+    // one. Thus it is refused and not skipped past.
     if ((id & 0x1Fu) == 0x1Fu)
     {
         return EMBED_FALSE;
@@ -174,7 +174,7 @@ void protocore_der_bitstring(const uint8_t *work)
         return;
     }
     // X.690 sec 8.6.2.2: the first content octet is the count of unused bits in the last one. A key
-    // and a signature are whole octets, so any count but zero is refused rather than shifted out.
+    // and a signature are whole octets. Thus any count but zero is refused and not shifted out.
     if (DerV.tlv.content[0] != 0x00u)
     {
         DerV.ok = EMBED_FALSE;
@@ -216,8 +216,8 @@ static int32_t digits(const uint8_t *p, size_t n)
     return out;
 }
 
-// Seconds since 1970-01-01T00:00:00Z for a proleptic Gregorian date. The year is whole, so the leap
-// rule is applied to the years before it rather than to a running count.
+// Seconds since 1970-01-01T00:00:00Z for a proleptic Gregorian date. The year is whole. Thus the leap
+// rule is applied to the years before it and not to a running count.
 static uint64_t epoch_of(int32_t y, int32_t mon, int32_t day, int32_t hh, int32_t mm, int32_t ss)
 {
     int64_t days = 0;
@@ -298,7 +298,7 @@ void protocore_der_time(const uint8_t *work)
     DerV.u64 = epoch_of(year, mon, day, hh, mm, (ss == 60) ? 59 : ss);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 DerVars DerV;
 

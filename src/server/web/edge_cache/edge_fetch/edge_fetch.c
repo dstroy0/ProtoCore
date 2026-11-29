@@ -132,8 +132,8 @@ static embed_bool has_chunked(const char *s)
                       .other_cap = sizeof("chunked"), .ci = EMBED_FALSE);
 }
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -196,13 +196,20 @@ void protocore_edge_fetcher_begin(const uint8_t *work, EdgeFetch *f, const EdgeF
         f->st = EDGE_FETCH_STATUS_FAILED;
         return;
     }
+    f->host = host;
+    f->port = port;
     f->cid = t->open(t->ctx, host, port, PROTOCORE_EDGE_FETCH_TIMEOUT_MS);
-    if (f->cid < 0)
+    if (f->cid == PROTOCORE_EDGE_FETCH_OPEN_BUSY)
+    {
+        f->cid = -1;
+        f->dialing = EMBED_TRUE; // the pump calls open again until the name resolves
+    }
+    else if (f->cid < 0)
     {
         f->st = EDGE_FETCH_STATUS_FAILED;
         return;
     }
-    // The connection is not up yet. Nothing arrived to occupy the response buffer, so the
+    // The connection is not up yet. Nothing arrived to occupy the response buffer. Thus the
     // request waits at the head of it until the pump finds the transport connected.
     EMBED_CALL(proxim.read, ProximusCfg, .dst = f->buf, .at = request, .size = req_len);
     f->req_len = (uint32_t)req_len;
@@ -214,6 +221,26 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const uint8_t *work, EdgeFetch *f, c
     if (f->st != EDGE_FETCH_STATUS_PENDING)
     {
         return f->st;
+    }
+
+    if (f->dialing)
+    {
+        const int cid = t->open(t->ctx, f->host, f->port, PROTOCORE_EDGE_FETCH_TIMEOUT_MS);
+        if (cid == PROTOCORE_EDGE_FETCH_OPEN_BUSY)
+        {
+            if (now_ms - f->start_ms >= PROTOCORE_EDGE_FETCH_TIMEOUT_MS)
+            {
+                f->st = EDGE_FETCH_STATUS_FAILED;
+            }
+            return f->st;
+        }
+        f->dialing = EMBED_FALSE;
+        if (cid < 0)
+        {
+            f->st = EDGE_FETCH_STATUS_FAILED;
+            return f->st;
+        }
+        f->cid = cid;
     }
 
     if (!f->sent)
@@ -257,7 +284,7 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const uint8_t *work, EdgeFetch *f, c
     {
         HttpClientV.message.buf = f->buf;
         HttpClientV.message.len = f->got;
-        // parse_response reads the caller's buffer and holds nothing, so it takes no borrow.
+        // parse_response reads the caller's buffer and holds nothing. Thus it takes no borrow.
         HttpClient.parse_response(work);
         int status = (int)HttpClientV.status;
         if (status < 0)

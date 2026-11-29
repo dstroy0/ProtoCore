@@ -26,17 +26,17 @@ EMBED_BEGIN_DECLS
  * The module exports one symbol, @ref Datalink. Everything in datalink.c has internal linkage.
  *
  * No argument members: init takes none.
- * No storage member: the layer holds nothing of its own, so there is no state to hand out.
+ * No storage member: the layer holds nothing of its own. Thus there is no state to hand out.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_DATALINK_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*init)(const uint8_t *);
@@ -45,7 +45,7 @@ PROTOCORE_NS_LAYOUT(DatalinkNs, init);
 
 /**
  * @brief Bring the layer up: sets ok. The platform's link driver performs.
- * @param work PROTOCORE_DATALINK_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_DATALINK_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_datalink_init(const uint8_t *work);

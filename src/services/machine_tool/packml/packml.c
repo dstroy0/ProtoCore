@@ -242,7 +242,7 @@ typedef struct
 } PackMlSvcCtx;
 // mode is the only member whose default is not the zero fill: PACK_ML_MODE_PRODUCING is 1, and
 // nothing sets it before a read (protocore_packml_set_mode is a caller-driven setter).
-// PACK_ML_STATE_UNDEFINED is 0, so state needs no initializer.
+// PACK_ML_STATE_UNDEFINED is 0. Thus state needs no initializer.
 static PackMlSvcCtx s_pml = {
     .mode = PACK_ML_MODE_PRODUCING,
 };

@@ -4,30 +4,32 @@
 
 ## What this example teaches
 
-WebDAV (RFC 4918) extends HTTP with file-management methods, so a remote client
-can mount and edit the device's filesystem like a network drive.
-`server.dav(url_prefix, fs, fs_root)` mounts a LittleFS subtree as a WebDAV share
-in one call: here `/dav` on disk is exposed at the URL `/dav`.
+WebDAV (RFC 4918) adds file management methods to HTTP. Thus a remote client can mount the filesystem of
+the device as a network drive, and change it. `dav(url_prefix, fs, fs_root)` mounts a LittleFS directory
+as a WebDAV share in one call. Here the server gives `/dav` on the disk at the URL `/dav`.
 
 **One call mounts the share:**
 
 ```cpp
-server.dav("/dav", LittleFS, "/dav"); // URL "/dav" -> LittleFS "/dav"
+dav("/dav", protocore_mnt_fs(&LittleFS), "/dav"); // URL "/dav" -> LittleFS "/dav"
 ```
 
 Supported methods: `OPTIONS`, `PROPFIND` (Depth 0/1), `PROPPATCH`, `GET`, `HEAD`,
-`PUT`, `DELETE`, `MKCOL`, `COPY` (files + collections), `MOVE`, and advisory `LOCK`/`UNLOCK`.
-`PROPPATCH` is answered `207 Multi-Status` with each requested property refused
-`403 Forbidden` (the properties are read-only) - this keeps Windows Explorer and
-macOS Finder, which `PROPPATCH` a timestamp right after a `PUT`, from erroring on
-a `405`. `PUT` streams the body straight to the file (so an upload is not bounded
-by `BODY_BUF_SIZE`) and the locks are advisory only.
+`PUT`, `DELETE`, `MKCOL`, `COPY` (files + collections), `MOVE`, and `LOCK`/`UNLOCK`.
 
-**Security note.** A writable share is dangerous on an open network: add per-route
-auth ([Foundation/Sysadmin](../../Foundation/Sysadmin)), HTTPS
-([L4-Transport/HTTPS](../../L4-Transport/HTTPS)), and the per-IP throttle
-([L4-Transport/PerIpThrottle](../../L4-Transport/PerIpThrottle)) before
-exposing it. The sketch seeds one file so a fresh share is not empty.
+The server answers `PROPPATCH` with `207 Multi-Status`, and rejects each requested property with
+`403 Forbidden`, because the properties are read-only. Windows Explorer and macOS Finder send a
+`PROPPATCH` of a time stamp directly after a `PUT`. This answer stops an error on a `405` in them.
+
+`PUT` streams the body directly to the file, and thus `BODY_BUF_SIZE` is not the limit of an upload. The
+server enforces the locks. A change to a locked resource with no token, or with a wrong token, gets
+`423 Locked`.
+
+**Security note.** A share that clients can write is dangerous on an open network. Before you open it, add
+auth for each route ([`Foundation/Sysadmin`](../../Foundation/Sysadmin)) and HTTPS
+([`L4-Transport/HTTPS`](../../L4-Transport/HTTPS)). Also add the throttle for each IP
+([`L4-Transport/PerIpThrottle`](../../L4-Transport/PerIpThrottle)). The sketch writes one file, and thus a
+new share is not empty.
 
 ## Build and run
 
@@ -49,24 +51,50 @@ rclone lsd :webdav: --webdav-url http://<ip>/dav --webdav-vendor other
 
 ## Annotated source
 
-The complete sketch ([WebDav.ino](WebDav.ino)), reproduced verbatim with
-added explanatory comments:
+The complete sketch ([`WebDav.ino`](WebDav.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file WebDav.ino
+ * @brief WebDAV file share (RFC 4918) backed by LittleFS.
+ *
+ * Mounts the LittleFS subtree "/dav" as a WebDAV share at the URL "/dav". A
+ * client can browse and edit the files over standard WebDAV methods:
+ *     curl -X PROPFIND  -H "Depth: 1" http://<ip>/dav/
+ *     curl -T file.txt  http://<ip>/dav/file.txt          # PUT
+ *     curl -X MKCOL     http://<ip>/dav/sub               # make a collection
+ *     curl -X MOVE -H "Destination: /dav/b.txt" http://<ip>/dav/file.txt
+ *     curl -X DELETE    http://<ip>/dav/b.txt
+ *     rclone lsd :webdav: --webdav-url http://<ip>/dav --webdav-vendor other
+ *
+ * Supported: OPTIONS, PROPFIND (Depth 0/1), PROPPATCH, GET, HEAD, PUT, DELETE,
+ * MKCOL, COPY (files + collections), MOVE, and advisory LOCK/UNLOCK. PROPPATCH is answered 207
+ * with each property refused 403 (read-only properties) - so Explorer/Finder,
+ * which set a timestamp right after a PUT, do not error. PUT streams the body
+ * straight to the file. Thus an upload is not bounded by BODY_BUF_SIZE; locks are
+ * advisory. Add per-route auth + HTTPS (and the per-IP throttle) before exposing a
+ * writable share.
+ *
+ * NOTE: optional services are gated by a compile flag the *library* sources must
+ * also see; for PlatformIO enable it for the whole build, e.g.:
+ *     build_flags = -DPROTOCORE_ENABLE_WEBDAV=1 -DPROTOCORE_ENABLE_FILE_SERVING=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ */
 
 #define PROTOCORE_ENABLE_WEBDAV 1
 #define PROTOCORE_ENABLE_FILE_SERVING 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
+#include "test/core_setup/hal/esp/esp_mnt_fs.h" // protocore_mnt_fs: the LittleFS backend that dav() takes
 #include <LittleFS.h>
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 void setup()
 {
@@ -82,7 +110,7 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
     if (!LittleFS.begin(true)) // format on first run
@@ -99,14 +127,13 @@ void setup()
         f.close();
     }
 
-    // Mount the LittleFS subtree "/dav" as a WebDAV share at URL "/dav".
-    server.dav("/dav", LittleFS, "/dav");
-    server.begin(80);
+    dav("/dav", protocore_mnt_fs(&LittleFS), "/dav");
+    begin_http(80, NULL);
     Serial.println("WebDAV share at http://<ip>/dav");
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

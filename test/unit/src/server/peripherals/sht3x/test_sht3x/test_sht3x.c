@@ -10,7 +10,7 @@
 // test_datasheet_crc_check_value is the load-bearing case. Table 20 publishes exactly one CRC
 // example, "CRC (0xBEEF) = 0x92", and it is the only thing standing between a corrupted I2C read
 // and a temperature that is silently wrong. The same published word carries the six-byte response
-// test, so that vector's input octets are the data sheet's rather than this codec's own output.
+// test, so that vector's input octets are the data sheet's and not this codec's own output.
 
 #include "server/peripherals/sht3x/sht3x.h"
 
@@ -33,7 +33,7 @@ void test_datasheet_crc_check_value(void)
     Sht3x.crc8(protocore_sht3x_span());
     TEST_ASSERT_EQUAL_HEX8(0x92, Sht3xV.crc);
 
-    // the CRC covers exactly the two data bytes, so a different pair gives a different check byte
+    // the CRC covers exactly the two data bytes. Thus a different pair gives a different check byte
     static const uint8_t OTHER[2] = {0xBE, 0xEE};
     Sht3xV.crc8_args.data = OTHER;
     Sht3xV.crc8_args.len = sizeof(OTHER);
@@ -45,7 +45,7 @@ void test_datasheet_crc_check_value(void)
     Sht3x.crc8(protocore_sht3x_span());
     TEST_ASSERT_NOT_EQUAL(0x92, Sht3xV.crc);
 
-    // an initialization of 0xFF rather than 0x00 is what makes a zero word check non-zero
+    // an initialization of 0xFF and not 0x00 is what makes a zero word check non-zero
     static const uint8_t ZEROS[2] = {0x00, 0x00};
     Sht3xV.crc8_args.data = ZEROS;
     Sht3xV.crc8_args.len = sizeof(ZEROS);
@@ -55,11 +55,14 @@ void test_datasheet_crc_check_value(void)
 
 // Section 4.13: T[C] = -45 + 175 * S_T / (2^16 - 1). In milli-degrees, and with 65535 = 5 * 13107,
 // three points come out exact:
+//
+// ```
 //   S = 0     -> -45000 + 0                  = -45000
 //   S = 13107 -> -45000 + 175000/5   = -45000 + 35000  = -10000
 //   S = 26214 -> -45000 + 175000*2/5 = -45000 + 70000  =  25000
 //   S = 39321 -> -45000 + 175000*3/5 = -45000 + 105000 =  60000
 //   S = 65535 -> -45000 + 175000                       = 130000
+// ```
 void test_datasheet_temperature_formula(void)
 {
     Sht3xV.temp_mc_args.raw = 0;
@@ -128,12 +131,15 @@ void test_conversions_stay_inside_the_sensor_range(void)
 }
 
 // Section 4.4: the sensor sends two temperature bytes, then their CRC, then two humidity bytes and
-// their CRC. Both words here are the data sheet's own 0xBEEF, so the six input octets are entirely
+// their CRC. Both words here are the data sheet's own 0xBEEF. Thus the six input octets are entirely
 // published values; the two outputs are the formulas applied to S = 48879:
+//
+// ```
 //   T  = -45000 + 175000 * 48879 / 65535. 175000 * 48879 = 8 553 825 000, and
-//        8 553 825 000 / 65535 = 130 523 remainder 195, so T = -45000 + 130523 =  85523
+//        8 553 825 000 / 65535 = 130 523 remainder 195. Thus T = -45000 + 130523 =  85523
 //   RH =           100000 * 48879 / 65535. 100000 * 48879 = 4 887 900 000, and
-//        4 887 900 000 / 65535 =  74 584 remainder 37 560, so RH =              74584
+//        4 887 900 000 / 65535 =  74 584 remainder 37 560. Thus RH =              74584
+// ```
 void test_six_byte_response(void)
 {
     static const uint8_t RESP[6] = {0xBE, 0xEF, 0x92, 0xBE, 0xEF, 0x92};
@@ -167,7 +173,7 @@ void test_six_byte_response(void)
     TEST_ASSERT_TRUE(Sht3xV.ok);
 }
 
-// A corrupted read is refused rather than converted: an SHT3x on a long or noisy bus is exactly
+// A corrupted read is refused and not converted: an SHT3x on a long or noisy bus is exactly
 // what the per-word CRC exists for, and a wrong temperature that looks plausible is the failure
 // mode worth stopping.
 void test_corrupt_response_is_refused(void)

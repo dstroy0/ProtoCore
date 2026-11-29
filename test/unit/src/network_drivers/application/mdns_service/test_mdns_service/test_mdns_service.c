@@ -12,17 +12,17 @@
 // numbers (A 1, PTR 12, TXT 16, SRV 33, ANY 255) are IANA DNS RR TYPE registry assignments.
 //
 // test_a_response_carries_the_rfc6762_header_bits is the load-bearing case. Those four header bits
-// are what makes a datagram a Multicast DNS response rather than a query, and a responder that gets
+// are what makes a datagram a Multicast DNS response and not a query, and a responder that gets
 // them wrong is either ignored by every querier or feeds its own answers back into itself. Every
 // record-content assertion below would still pass with the header wrong.
 //
-// The queries here are built and the responses decoded by this file's own label codec, so nothing
+// The queries here are built and the responses decoded by this file's own label codec. Thus nothing
 // under test is its own oracle.
 
 #include "network_drivers/application/mdns_service/mdns_service.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore_net_host.h"
-#include <string.h>
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -116,7 +116,7 @@ static size_t get_name(const uint8_t *p, size_t off, char *out)
 // A one-question query: header, QNAME, QTYPE, QCLASS IN.
 static size_t make_query(uint8_t *o, const char *name, uint16_t qtype)
 {
-    memset(o, 0, 12);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (o), .val = (uint8_t)(0), .bytes = (12));
     o[5] = 1; // QDCOUNT
     size_t n = put_name(o, 12, name);
     o[n++] = (uint8_t)(qtype >> 8);
@@ -200,7 +200,7 @@ void test_begin_joins_the_rfc6762_group(void)
     MdnsServiceV.begin_args.http_port = 80;
     MdnsService.begin(protocore_mdns_service_span());
     TEST_ASSERT_TRUE(MdnsServiceV.ok);
-    TEST_ASSERT_NOT_NULL(protocore_net_host_udp_pcb(MDNS_PORT));
+    TEST_ASSERT_TRUE(host_peer_udp_bound(MDNS_PORT));
 
     UdpListenerV.port = MDNS_PORT;
     UdpListener.joined_group(protocore_udp_listener_span());
@@ -339,8 +339,8 @@ void test_a_txt_record_is_never_zero_length(void)
 }
 
 // RFC 6763 sec 6.3: each key/value pair is one length-prefixed string of the form "key=value".
-//   "path=/"    is 6 octets, so the string costs 1 + 6 = 7
-//   "fw=1.2.3"  is 8 octets, so the string costs 1 + 8 = 9
+//   "path=/"    is 6 octets. Thus the string costs 1 + 6 = 7
+//   "fw=1.2.3"  is 8 octets. Thus the string costs 1 + 8 = 9
 //   the rdata is therefore 16 octets
 void test_txt_pairs_are_length_prefixed_key_equals_value(void)
 {
@@ -367,8 +367,8 @@ void test_txt_pairs_are_length_prefixed_key_equals_value(void)
     TEST_ASSERT_EQUAL_MEMORY("fw=1.2.3", &r.rdata[8], 8);
 }
 
-// QTYPE 255 (ANY) asks for every record at a name, so an instance answers with both the records it
-// owns rather than picking one.
+// QTYPE 255 (ANY) asks for every record at a name. Thus an instance answers with both the records it
+// owns and not picking one.
 void test_qtype_any_on_an_instance_answers_srv_and_txt(void)
 {
     MdnsServiceV.begin_args.hostname = "myhost";
@@ -434,8 +434,8 @@ void test_a_name_this_host_does_not_own_draws_silence(void)
     ask("myhost.local", T_SRV); // the host name owns an A record, not an SRV
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 
-    // The A record is the egress address. There is none on a host with no link up, so the name
-    // this responder does own is still answered with silence rather than with 0.0.0.0.
+    // The A record is the egress address. There is none on a host with no link up. Thus the name
+    // this responder does own is still answered with silence and not with 0.0.0.0.
     ask("myhost.local", T_A);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }
@@ -456,7 +456,7 @@ void test_a_response_on_the_group_is_not_answered(void)
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }
 
-// A question whose labels run past the end of the datagram is dropped whole rather than half
+// A question whose labels run past the end of the datagram is dropped whole and not half
 // answered from whatever followed it in the buffer.
 void test_a_malformed_query_is_dropped(void)
 {
@@ -476,7 +476,7 @@ void test_a_malformed_query_is_dropped(void)
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }
 
-// The service table is a fixed array, so the request past the last slot is refused rather than
+// The service table is a fixed array. Thus the request past the last slot is refused and not
 // overwriting a neighbour's entry.
 void test_the_service_table_fills_and_then_refuses(void)
 {
@@ -498,7 +498,7 @@ void test_the_service_table_fills_and_then_refuses(void)
     MdnsService.add_service(protocore_mdns_service_span());
     TEST_ASSERT_FALSE(MdnsServiceV.ok);
 
-    // The first service still answers, so the refusal did not disturb the table.
+    // The first service still answers. Thus the refusal did not disturb the table.
     Rec r;
     ask("_http._tcp.local", T_PTR);
     TEST_ASSERT_TRUE(answer_at(response(), 0, &r));

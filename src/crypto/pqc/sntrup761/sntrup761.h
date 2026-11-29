@@ -25,12 +25,12 @@ EMBED_BEGIN_DECLS
  * decapsulates byte-for-byte on a real OpenSSH peer. Zero heap; SHA-512 through @ref Sha512Ns,
  * randomness through protocore_rand_fill() (crypto/rng).
  *
- * @ref Sntrup761Ns::dec is implicit-rejection (FO): a ciphertext that fails the re-encrypt check
- * yields a deterministic pseudo-random secret rather than an error, so a well-formed call comes back
+ * @ref Sntrup761Ns::dec uses implicit rejection (FO). A ciphertext that fails the re-encrypt check
+ * gives a deterministic pseudo-random secret, and not an error. Thus a well-formed call comes back
  * true.
  *
  * @c work is PROTOCORE_SNTRUP761_BORROW secure bytes the CALLER took, at an address it knows. It
- * is not held past the call, so nothing here aliases it. The caller releases
+ * is not held past the call. Thus nothing here aliases it. The caller releases
  * it, and the pool wipes on release; this module neither takes it, holds it, releases it, nor wipes
  * it. That is what keeps the hashed key material in it from outliving the caller.
  *
@@ -45,7 +45,7 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_SNTRUP761_SK_PK_OFFSET                                                                               \
     382 ///< the public key is embedded in sk at this offset (2*Small_bytes); the KEM initiator reconstructs
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     embed_bool (*keypair)(uint8_t *, uint8_t *, uint8_t *);
@@ -56,7 +56,7 @@ PROTOCORE_NS_LAYOUT(Sntrup761Ns, keypair, enc, dec);
 
 /**
  * @brief Generate a keypair: send pk, hold sk until the peer's ciphertext arrives.
- * @param work PROTOCORE_SNTRUP761_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SNTRUP761_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param pk PROTOCORE_SNTRUP761_PK_BYTES bytes
  * @param sk PROTOCORE_SNTRUP761_SK_BYTES bytes
  * @return EMBED_TRUE on success.
@@ -64,7 +64,7 @@ PROTOCORE_NS_LAYOUT(Sntrup761Ns, keypair, enc, dec);
 embed_bool protocore_sntrup761_keypair(uint8_t *work, uint8_t *pk, uint8_t *sk);
 /**
  * @brief Draw a short polynomial, encrypt it under pk, derive the session key.
- * @param work PROTOCORE_SNTRUP761_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SNTRUP761_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param pk the peer's public key, PROTOCORE_SNTRUP761_PK_BYTES bytes
  * @param ct PROTOCORE_SNTRUP761_CT_BYTES bytes
  * @param ss PROTOCORE_SNTRUP761_SS_BYTES bytes
@@ -73,7 +73,7 @@ embed_bool protocore_sntrup761_keypair(uint8_t *work, uint8_t *pk, uint8_t *sk);
 embed_bool protocore_sntrup761_enc(uint8_t *work, const uint8_t *pk, uint8_t *ct, uint8_t *ss);
 /**
  * @brief Recover the session key from the peer's ciphertext under sk.
- * @param work PROTOCORE_SNTRUP761_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SNTRUP761_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param sk this side's secret key, PROTOCORE_SNTRUP761_SK_BYTES bytes
  * @param ct the peer's ciphertext, PROTOCORE_SNTRUP761_CT_BYTES bytes
  * @param ss PROTOCORE_SNTRUP761_SS_BYTES bytes

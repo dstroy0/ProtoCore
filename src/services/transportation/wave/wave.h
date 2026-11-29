@@ -27,7 +27,7 @@
 
 EMBED_BEGIN_DECLS
 
-// WSMP / 1609.2 versions + content types + PSIDs: wire values, so integer constants in a struct.
+// WSMP / 1609.2 versions + content types + PSIDs: wire values. Thus integer constants in a struct.
 #define WSMP_VERSION 0x03         ///< WSMP version (in the low nibble of byte 0).
 #define WAVE_16092_VERSION 0x03   ///< 1609.2 protocolVersion.
 #define WAVE_16092_UNSECURED 0x00 ///< content type: unsecuredData.
@@ -41,7 +41,7 @@ EMBED_BEGIN_DECLS
  * @brief Encode a PSID as a P-encoded (variable-length) integer.
  *
  * The PSID length is signalled by the top bits of the first octet: 1 octet if < 0x80, 2 if < 0x4000,
- * 3 if < 0x200000, 4 up to 0x0FFFFFFF. The 4-octet form's tag takes the top four bits, so a PSID
+ * 3 if < 0x200000, 4 up to 0x0FFFFFFF. The 4-octet form's tag takes the top four bits. Thus a PSID
  * above that has no encoding. @return octets written (1..4), or 0 if it will not fit.
  */
 size_t protocore_wave_encode_psid(uint32_t psid, uint8_t *out, size_t cap);

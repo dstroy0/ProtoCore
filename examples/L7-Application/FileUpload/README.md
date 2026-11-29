@@ -4,30 +4,31 @@
 
 ## What this example teaches
 
-This streams a request body into a LittleFS file in `FILE_CHUNK_SIZE` pieces via
-the parser's streaming-body hook - the same mechanism OTA uses - so an upload
-never has to fit in RAM. A GET route serves the stored file back to verify the
-round-trip.
+This streams a request body into a LittleFS file, in parts of `FILE_CHUNK_SIZE`, through the stream body
+hook of the parser. OTA uses the same mechanism. Thus an upload never has to fit in RAM. A GET route
+serves the stored file back, to verify the round trip.
 
 **One call wires the upload sink.** `protocore_upload_begin(path, dest)`
-registers a POST route whose body is streamed to `dest` as it arrives:
+registers a POST route, whose body goes to `dest` as it arrives:
 
 ```cpp
 protocore_mnt_mount(protocore_mnt_fs(&LittleFS));
 protocore_upload_begin("/upload", DEST);     // POST body -> file, chunk by chunk
-server.on("/file", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) {   // read it back
-    server.serve_file(id, LittleFS, DEST, "application/octet-stream");
+on_http("/file", HTTP_GET, [](uint8_t id, HttpReq *) {   // read it back
+    FileServingV.serve_file_args.slot_id = id;
+    FileServingV.serve_file_args.file_sys = protocore_mnt_fs(&LittleFS);
+    FileServingV.serve_file_args.fs_path = DEST;
+    FileServingV.serve_file_args.content_type = "application/octet-stream";
+    FileServing.serve_file(protocore_file_serving_span());
 });
 ```
 
 **Two important constraints (from the header):**
 
-- The upload sink shares the parser's streaming hook with OTA - **enable one or
-  the other, not both.**
-- Enabling upload raises `RX_BUF_SIZE` to the streaming floor of **8192** (a full
-  TCP receive window) automatically - a smaller ring keeps a large upload in
-  backpressure long enough to trip the idle-timeout reap, and the connection resets
-  mid-transfer. That ring is real DRAM for each connection. The board profile sizes
+- The upload sink shares the stream hook of the parser with OTA. **Turn on only one of the two.**
+- Upload makes `RX_BUF_SIZE` go up to the stream minimum of **8192** (a full TCP receive window) by itself.
+  A smaller ring holds a large upload in backpressure for a long time. Then the idle time limit removes the
+  connection, in the middle of the transfer. That ring is real DRAM for each connection. The board profile sizes
   `MAX_CONNS` so that `8192 * MAX_CONNS` fits: 2 on the classic ESP32, more on a
   board with PSRAM or a large SRAM.
 
@@ -46,12 +47,35 @@ curl http://<ip>/file > roundtrip.bin                 # read it back
 
 ## Annotated source
 
-The complete sketch ([FileUpload.ino](FileUpload.ino)), reproduced verbatim
-with added explanatory comments:
+The complete sketch ([`FileUpload.ino`](FileUpload.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file FileUpload.ino
+ * @brief Streaming file upload: POST a body straight into a LittleFS file.
+ *
+ * The request body is streamed into a file in FILE_CHUNK_SIZE pieces via the
+ * parser's streaming-body hook (the same mechanism OTA uses). Thus an upload never
+ * has to fit in RAM. A GET route serves the stored file back so you can verify.
+ *
+ * Flash, open Serial @ 115200 for the IP, then:
+ *   curl --data-binary @somefile.bin http://<ip>/upload     # 200 OK <n> bytes
+ *   curl http://<ip>/file > roundtrip.bin                   # read it back
+ *
+ * NOTE: optional services are gated by a compile flag the *library* sources must
+ * also see; for PlatformIO enable it for the whole build, e.g.:
+ *     build_flags = -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_UPLOAD=1
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.) The upload
+ * sink shares the parser streaming hook with OTA - enable one or the other, not both.
+ *
+ * Enabling upload raises RX_BUF_SIZE to the streaming floor of 8192 (a full TCP
+ * receive window) automatically - a smaller ring stalls a large upload into the
+ * idle-timeout reset. That ring is real DRAM for each connection, and the board
+ * profile sizes MAX_CONNS so the rings fit: 2 on the classic ESP32.
+ */
 
 #define PROTOCORE_ENABLE_UPLOAD 1
 #define PROTOCORE_ENABLE_MNT 1
@@ -59,22 +83,28 @@ with added explanatory comments:
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
-#include "services/upload_service.h"
+#include "network_drivers/application/upload_service/upload_service.h"
+#include "test/core_setup/hal/esp/esp_mnt_fs.h" // protocore_mnt_fs(): bind an Arduino FS to the storage seam
+#include "server/storage/mnt/mnt.h"            // Mnt.mount
+#include "network_drivers/application/file_serving/file_serving.h"
 #include <LittleFS.h>
+
+static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 static const char *DEST = "/uploaded.bin";
 
-PC server;
 
 void setup()
 {
     Serial.begin(115200);
 
     if (!LittleFS.begin(true)) // format on first use
+    {
         Serial.println("LittleFS mount failed");
+    }
 
     PhysicalV.wifi.ssid = SSID;
     PhysicalV.wifi.password = PASSWORD;
@@ -86,26 +116,38 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    // POST /upload -> stream the body into DEST on LittleFS (chunked, never in RAM).
-    protocore_mnt_mount(protocore_mnt_fs(&LittleFS));
-protocore_upload_begin("/upload", DEST);
+    // Mount LittleFS through the storage seam; the upload service writes to whatever is mounted.
+    MntV.args.backend = protocore_mnt_fs(&LittleFS);
+    Mnt.mount(mnt_work);
+
+    // POST /upload -> stream the body into DEST on the mounted store.
+    UploadService.begin(protocore_upload_service_span(), "/upload", DEST);
 
     // GET /file -> serve the stored file back.
-    server.on("/file", HttpMethod::HTTP_GET,
-              [](uint8_t id, HttpReq *) { server.serve_file(id, LittleFS, DEST, "application/octet-stream"); });
+    on_http("/file", HTTP_GET, [](uint8_t id, HttpReq *) {
+        FileServingV.serve_file_args.slot_id = id;
+        FileServingV.serve_file_args.file_sys = protocore_mnt_fs(&LittleFS);
+        FileServingV.serve_file_args.fs_path = DEST;
+        FileServingV.serve_file_args.content_type = "application/octet-stream";
+        FileServing.serve_file(protocore_file_serving_span());
+    });
 
-    int32_t result = server.begin(80);
+    int32_t result = begin_http(80, NULL);
     if (result < 0)
+    {
         Serial.printf("begin() failed (error %d)\n", result);
+    }
     else
+    {
         Serial.println("Upload server on :80 (curl --data-binary @file http://<ip>/upload)");
+    }
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

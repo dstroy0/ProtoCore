@@ -30,7 +30,7 @@ void test_every_slot_in_range_has_storage(void)
     }
 }
 
-// Out of range is null rather than a wild pointer, so a bad slot index fails closed.
+// Out of range is null and not a wild pointer. Thus a bad slot index fails closed.
 void test_slot_past_the_pool_is_null(void)
 {
     uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), MAX_SSH_CONNS);
@@ -54,9 +54,9 @@ void test_the_same_slot_answers_the_same_base(void)
     }
 }
 
-// Distinct slots are distinct spans, a full borrow apart, so one connection cannot read or write
-// another's bytes by running off the end of its own.
-void test_slots_are_distinct_and_one_borrow_apart(void)
+// Distinct slots are distinct spans, each in a cellblock of its own and at least a full borrow apart. Thus one
+// connection cannot read or write the bytes of another by running off the end of its own.
+void test_slots_are_distinct_and_at_least_one_borrow_apart(void)
 {
     if (MAX_SSH_CONNS < 2u)
     {
@@ -69,7 +69,10 @@ void test_slots_are_distinct_and_one_borrow_apart(void)
         ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), i);
         const uint8_t *cur = ssh_ptr;
         TEST_ASSERT_NOT_EQUAL(prev, cur);
-        TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_SLOT_BORROW, (uint32_t)(size_t)(cur - prev));
+        // Explicit cast: the distance of two cells in one image, as an address width
+        const uintptr_t low = (uintptr_t)(prev < cur ? prev : cur);
+        const uintptr_t high = (uintptr_t)(prev < cur ? cur : prev);
+        TEST_ASSERT_TRUE(high - low >= (uintptr_t)SSH_SLOT_BORROW);
     }
 }
 
@@ -124,7 +127,7 @@ void test_every_region_ends_within_the_borrow(void)
     TEST_ASSERT_TRUE(SSH_OFF_RX_ASM + SSH_RX_ASM_CAP <= SSH_SLOT_BORROW);
 }
 
-// The map is laid out in one direction, each offset starting where the one before it ended, so no
+// The map is laid out in one direction, each offset starting where the one before it ended. Thus no
 // two can alias.
 void test_offsets_are_laid_out_in_ascending_order(void)
 {
@@ -165,8 +168,8 @@ void test_regions_partition_the_slot(void)
     TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_SLOT_BORROW, (uint32_t)sum);
 }
 
-// The regions that only live for one exchange or one message sit together, so what a per-worker
-// copy would cost is one span rather than a scatter.
+// The regions that only live for one exchange or one message sit together. Thus what a per-worker
+// copy would cost is one span and not a scatter.
 void test_the_transient_regions_are_contiguous(void)
 {
     TEST_ASSERT_EQUAL_UINT32((uint32_t)(SSH_EXCHANGE_SIZE + SSH_PACKET_SIZE),
@@ -182,8 +185,8 @@ void test_the_wire_is_first_and_key_material_is_behind_it(void)
     TEST_ASSERT_TRUE(SSH_OFF_WIRE + SSH_WIRE_CAP <= SSH_OFF_ECDH_SK);
 }
 
-// The two key epochs are the same size and adjacent, so selecting one is an index times a stride
-// rather than a table.
+// The two key epochs are the same size and adjacent. Thus selecting one is an index times a stride
+// and not a table.
 void test_the_two_key_epochs_are_one_stride_apart(void)
 {
     TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_EPOCH_STRIDE, (uint32_t)(SSH_OFF_EPOCH_1 - SSH_OFF_EPOCH_0));
@@ -197,8 +200,8 @@ void test_reassembly_region_holds_the_largest_accepted_packet(void)
     TEST_ASSERT_TRUE(SSH_OFF_RX_ASM + SSH_RX_ASM_CAP <= SSH_SLOT_BORROW);
 }
 
-// The wire holds two whole packets, so a reply framed while one is still draining has somewhere to
-// go. It is a multiple of 16, so the session region after it stays aligned.
+// The wire holds two whole packets. Thus a reply framed while one is still draining has somewhere to
+// go. It is a multiple of 16. Thus the session region after it stays aligned.
 void test_the_wire_holds_two_packets_and_keeps_the_alignment(void)
 {
     TEST_ASSERT_TRUE(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX);

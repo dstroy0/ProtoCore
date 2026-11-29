@@ -46,17 +46,17 @@ typedef struct
 } HpackDynTable;
 
 // The caller's borrow, split: the table at its offset. One pointer arrives and every region is
-// that pointer plus a compile-time offset, so the assert below proves the span covers it before
+// that pointer plus a compile-time offset. Thus the assert below proves the span covers it before
 // anything runs.
 #define HPACK_OFF_CTX 0u
 static_assert(HPACK_OFF_CTX + sizeof(HpackDynTable) <= PROTOCORE_HPACK_BORROW,
               "PROTOCORE_HPACK_BORROW is short of the dynamic table - raise it in protocore_config.h,"
               " which sums it into the connection that owns it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock hands out cells on
-// MMGR_CARCER_ALIGN boundaries, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(HPACK_OFF_CTX % _Alignof(HpackDynTable) == 0,
               "HPACK_OFF_CTX is not a multiple of alignof(HpackDynTable) - HPACK_CTX() would return a misaligned "
               "pointer; pad the region ahead of it");
@@ -155,7 +155,7 @@ static void ring_read(const HpackDynTable *t, uint16_t pos, char *dst, size_t n)
 
 // Descriptor for the k-th newest live entry (k = 1 is newest); null if out of range.
 // k<1 is dead: both callers pass idx-61 with idx>61 already established (idx<=61 takes the static
-// branch in resolve_name/emit_indexed), so k>=1 always holds here.
+// branch in resolve_name/emit_indexed). Thus k>=1 always holds here.
 static const HpackEntry *dyn_entry(const HpackDynTable *t, uint32_t k)
 {
     if (k < 1 || k > t->ecount)
@@ -190,7 +190,7 @@ static void dyn_set_max(HpackDynTable *t, uint32_t new_max)
     }
     t->max_size = new_max;
     // ecount>0 is dead here: ecount==0 implies used==0 (dyn_insert/dyn_evict_oldest keep that
-    // invariant), so used>max_size can't be true while ecount==0.
+    // invariant). Thus used>max_size can't be true while ecount==0.
     while (t->used > t->max_size && t->ecount > 0)
     {
         dyn_evict_oldest(t);
@@ -211,7 +211,7 @@ static void dyn_insert(HpackDynTable *t, const char *name, size_t nlen, const ch
     }
     // Both the entry-count half of the || and the trailing ecount>0 check are dead: entry_size <=
     // t->max_size is already guaranteed above, and PROTOCORE_HPACK_TABLE_BYTES / 32 == PROTOCORE_HPACK_MAX_ENTRIES
-    // exactly, so the byte-budget half always trips at or before the entry-count half could, and
+    // exactly. Thus the byte-budget half always trips at or before the entry-count half could, and
     // ecount can't be 0 whenever either half of the || is true.
     while ((t->used + entry_size > t->max_size || t->ecount >= HPACK_ENTS) && t->ecount > 0)
     {
@@ -387,7 +387,7 @@ static embed_bool hpack_decode_run(uint8_t *work, HpackDynTable *t, const uint8_
             pos += c;
             // RFC 7541 sec 6.3: a size update above the limit the enclosing protocol set is a
             // decoding error, and RFC 9113 sec 4.3 makes a decoding error a connection error. We
-            // advertise no SETTINGS_HEADER_TABLE_SIZE, so the limit is the RFC 9113 sec 6.5.2 default
+            // advertise no SETTINGS_HEADER_TABLE_SIZE. Thus the limit is the RFC 9113 sec 6.5.2 default
             // that HPACK_BYTES holds. Clamping would take a peer's illegal update as if it were legal.
             if (nm > HPACK_BYTES)
             {
@@ -481,7 +481,7 @@ void protocore_hpack_encode_header(uint8_t *work)
                                 HpackV.encode_args.name_len, HpackV.encode_args.value, HpackV.encode_args.value_len);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 HpackVars HpackV;
 

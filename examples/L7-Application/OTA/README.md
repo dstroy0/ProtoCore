@@ -4,10 +4,9 @@
 
 ## What this example teaches
 
-This registers a streaming `POST /update` endpoint: a firmware image POSTed with
-valid HTTP Basic credentials is fed straight into the ESP32 `Update` API through
-the parser's streaming-body hook, so the image never has to fit in RAM, then the
-device reboots into the new firmware.
+This registers a `POST /update` endpoint that streams. The parser gives a firmware image with valid HTTP
+Basic credentials directly to the ESP32 `Update` API, through its stream body hook. Thus the image never
+has to fit in RAM. Then the device starts again with the new firmware.
 
 **One call wires authenticated streaming OTA:**
 
@@ -15,10 +14,9 @@ device reboots into the new firmware.
 protocore_ota_begin(server, "/update", "admin", "s3cret"); // POST body -> Update, then reboot
 ```
 
-The body is streamed chunk by chunk into flash as it arrives; only requests with
-the configured Basic credentials are accepted. Because it uses the same
-streaming-body hook as file upload, **enable OTA or upload, not both** (see
-[FileUpload](../FileUpload)). Build your `firmware.bin` with `pio run`
+The body goes into flash part by part as it arrives. The server accepts only requests with the configured
+Basic credentials. It uses the same stream body hook as the file upload. Thus **turn on OTA or upload, not
+both** (see [FileUpload](../FileUpload)). Build your `firmware.bin` with `pio run`
 (it lands at `.pio/build/<env>/firmware.bin`).
 
 ## Build and run
@@ -35,28 +33,43 @@ curl -u admin:s3cret --data-binary @firmware.bin http://<ip>/update
 
 ## Annotated source
 
-The complete sketch ([OTA.ino](OTA.ino)), reproduced verbatim with added
-explanatory comments:
+The complete sketch ([`OTA.ino`](OTA.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+/**
+ * @file OTA.ino
+ * @brief Authenticated over-the-air firmware update (PROTOCORE_ENABLE_OTA).
+ *
+ * Registers a streaming `POST /update` endpoint: a firmware image POSTed with
+ * valid HTTP Basic credentials is fed straight into the ESP32 Update API via
+ * the parser's streaming-body hook (the image never has to fit in RAM), then
+ * the device reboots into the new firmware.
+ *
+ * Upload with:
+ *   curl -u admin:s3cret --data-binary @firmware.bin http://<ip>/update
+ *
+ * (Generate firmware.bin with `pio run` - it is .pio/build/<env>/firmware.bin.)
+ */
+
 #define PROTOCORE_ENABLE_OTA 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
-#include "services/ota_service.h"
+#include "server/update/ota_service/ota_service.h"
+
+static uint8_t ota_service_work[16]; // the borrow an entry takes; OtaService never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
 void handle_root(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
-    server.send(slot_id, 200, "text/plain", "OTA demo - POST a firmware image to /update");
+    send_text(slot_id, 200, "text/plain", "OTA demo - POST a firmware image to /update");
 }
 
 void setup()
@@ -67,27 +80,31 @@ void setup()
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
     while (!protocore_physical_wifi_up())
+    {
         delay(250);
-    Serial.print("IP: ");
+    }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/", HttpMethod::HTTP_GET, handle_root);
-    if (server.begin(80) < 0)
+    on_http("/", HTTP_GET, handle_root);
+    if (begin_http(80, NULL) < 0)
     {
         Serial.println("begin() failed");
         return;
     }
 
-    // Authenticated streaming OTA at POST /update (Basic admin:s3cret).
-    protocore_ota_begin(server, "/update", "admin", "s3cret");
+    // Authenticated streaming OTA at POST /update.
+    OtaServiceV.args.path = "/update";
+    OtaServiceV.args.user = "admin";
+    OtaServiceV.args.pass = "s3cret";
+    OtaService.begin(ota_service_work);
 
     Serial.println("Server up; OTA at POST /update");
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

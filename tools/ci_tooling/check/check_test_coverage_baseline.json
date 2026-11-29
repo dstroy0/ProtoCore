@@ -1,6 +1,6 @@
 [
  "src/network_drivers/datalink/datalink/datalink.c",
- "src/network_drivers/session/scp/ssh_scp/ssh_scp.c",
+ "src/network_drivers/application/scp/ssh_scp/ssh_scp.c",
  "src/network_drivers/tls/tls.c",
  "src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c",
  "src/server/net/relay/relay_listener/relay_listener.c",

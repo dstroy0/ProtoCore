@@ -14,13 +14,14 @@
  *
  * NOTE: enable both flags for the whole build. In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_MODBUS=1 -DPROTOCORE_ENABLE_MODBUS_MASTER=1
- * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch, so it builds as-is.)
+ * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_MODBUS 1
 #define PROTOCORE_ENABLE_MODBUS_MASTER 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/fieldbus/modbus/modbus/modbus.h"
 #include "services/fieldbus/modbus/modbus_master/modbus_master.h"
@@ -75,11 +76,11 @@ void setup()
         char b[96];
         if (n > 0)
         {
-            snprintf(b, sizeof(b), "{\"regs\":[%u,%u,%u]}", regs[0], regs[1], regs[2]);
+            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"regs\":[") - 1u), "{\"regs\":["}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("]}") - 1u), "]}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(regs[0])), MMGR_VU64((uint64_t)(regs[1])), MMGR_VU64((uint64_t)(regs[2]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 3u); }());
         }
         else
         {
-            snprintf(b, sizeof(b), "{\"exception\":%u}", ex);
+            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"exception\":") - 1u), "{\"exception\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(ex))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         }
         send_text(id, 200, "application/json", b);
     });

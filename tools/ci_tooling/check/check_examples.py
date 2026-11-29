@@ -6,7 +6,7 @@
 This exists because the drift already happened and nothing noticed. The sketches
 were migrated to the library transport and to `enum class`, but the READMEs were
 not, and the annotated-source blocks are hand-rolled on purpose (the annotation is
-the teaching content, so they cannot be generated). The result:
+the teaching content. Thus they cannot be generated). The result:
 
   * 446 vendor calls across 83 READMEs - `#include <WiFi.h>`, `WiFi.localIP()`,
     `WiFi.setSleep()` - in blocks that claimed to reproduce sketches containing
@@ -35,7 +35,7 @@ from tools.ci_tooling.lib import doc_region as dr
 ROOT = dr.repo_root(__file__)
 EXAMPLES = os.path.join(ROOT, "examples")
 
-# Vendor networking. The library maps every one of these onto its own call, so a
+# Vendor networking. The library maps every one of these onto its own call. Thus a
 # vendor call in an example teaches the unmapped form.
 VENDOR = [
     (re.compile(r"#include\s*<WiFi\.h>"), "#include <WiFi.h>", "the library's own physical.h"),

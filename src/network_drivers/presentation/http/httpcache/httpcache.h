@@ -34,9 +34,8 @@
 
 EMBED_BEGIN_DECLS
 
-// This module holds nothing between calls, so it carves no borrow and states none. An entry
-// takes one all the same, and never reads it, so every namespace in the tree is invoked the
-// same way.
+// This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
+// and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
 /**
  * @brief A `Cache-Control` directive set (a superset of request + response directives).
@@ -177,9 +176,8 @@ typedef struct
  * @var HttpcacheNs::freshness_lifetime
  *                                       freshness lifetime in seconds (RFC 9111 sec 4.2.1), first-match ...
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
@@ -212,8 +210,8 @@ typedef struct
     void (*const freshness_lifetime)(const uint8_t *work);
 } HttpcacheNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in HttpcacheV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in HttpcacheV, or a region of the borrow at a fixed offset.
 void protocore_httpcache_control_init(const uint8_t *work);
 void protocore_httpcache_control_build(const uint8_t *work);
 void protocore_httpcache_control_parse(const uint8_t *work);
@@ -223,10 +221,10 @@ void protocore_httpcache_no_store(const uint8_t *work);
 void protocore_httpcache_shared(const uint8_t *work);
 void protocore_httpcache_freshness_lifetime(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Httpcache.control_init(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Httpcache.control_init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
+// -flto included.
 static const HttpcacheNs Httpcache __attribute__((unused)) = {
     .control_init = protocore_httpcache_control_init,
     .control_build = protocore_httpcache_control_build,

@@ -85,8 +85,8 @@ static const uint16_t DEC_SYM[257] = {
     251, 252, 253, 254, 2,   3,   4,   5,   6,   7,   8,   11,  12,  14,  15,  16,  17,  18,  19,  20,  21,  23,
     24,  25,  26,  27,  28,  29,  30,  31,  127, 220, 249, 10,  13,  22,  256};
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -155,7 +155,7 @@ embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *i
         b = in[i++];
         // RFC 7541 sec 5.1: an integer encoding past the implementation's limit is a decoding error.
         // At m == 28 only the low four bits survive the shift, and the running sum has to hold the
-        // result, so both are checked here rather than letting the shift or the add wrap.
+        // result. Thus both are checked here and not letting the shift or the add wrap.
         uint32_t add = (uint32_t)(b & 0x7f);
         if (m == 28 && add > 0x0Fu)
         {
@@ -234,7 +234,7 @@ embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *
         {
             code = (code << 1) | ((in[i] >> bit) & 1);
             len++;
-            // RFC 7541 Huffman is a complete prefix code (Kraft sum 1, max length 30), so every bit
+            // RFC 7541 Huffman is a complete prefix code (Kraft sum 1, max length 30). Thus every bit
             // path matches a symbol by length 30 and len can never reach 31.
             if (len > 30)
             {
@@ -247,7 +247,7 @@ embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *
             }
             uint32_t first = DEC_FIRSTCODE[len];
             // DEC_FIRSTCODE is canonical (first[L] == (first[Lprev]+count[Lprev]) << (L-Lprev) for the
-            // next nonzero-count length), and code resets to 0/len to 0 after every match, so by
+            // next nonzero-count length), and code resets to 0/len to 0 after every match. Thus by
             // induction code is always >= first[len] at this point; "code < first" cannot fire for any
             // input and is kept only as a defensive bound.
             if (code < first || code - first >= cnt)

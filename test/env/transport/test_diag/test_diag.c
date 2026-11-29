@@ -3,7 +3,8 @@
 //
 #include "network_drivers/transport/tcp/common/common.h"
 #include "protocore.h"
-#include <string.h>
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
@@ -48,11 +49,11 @@ void test_diag_serves_build_info_json()
     handle();
 
     const char *resp = tcp_captured();
-    TEST_ASSERT_NOT_NULL(strstr(resp, "200 OK"));
-    TEST_ASSERT_NOT_NULL(strstr(resp, "application/json"));
-    TEST_ASSERT_NOT_NULL(strstr(resp, "\"lib\":\"ProtoCore\""));
-    TEST_ASSERT_NOT_NULL(strstr(resp, "\"features\""));
-    TEST_ASSERT_NOT_NULL(strstr(resp, "\"config\""));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("application/json"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"lib\":\"ProtoCore\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"features\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\"config\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_diag_json_braces_balanced()

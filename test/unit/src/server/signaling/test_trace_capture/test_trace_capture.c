@@ -1,14 +1,15 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the pre/post-trigger window assembler (server/signaling/trace_capture.h).
+// Host tests for the pre/post-trigger window assembler (`server/signaling/trace_capture.h`).
 //
-// No standard publishes a capture-window layout, so every expectation here is category 3: a
-// property the assembler must hold whatever the implementation. The load-bearing one is
-// test_window_is_the_pre_roll_then_the_post_trigger_samples - the trigger is detected only after
-// the pre-trigger samples have already gone by, so the window is only trustworthy if the ring hands
-// back the last pretrigger_samples IN ARRIVAL ORDER across a wrap. A ring read from the wrong
-// cursor still fills a window of the right length, with the samples rotated.
+// No standard publishes a capture-window layout. Thus every expectation here is category 3: a property that the
+// assembler must keep, whatever the implementation.
+//
+// The main case is test_window_is_the_pre_roll_then_the_post_trigger_samples. The detection of the trigger comes after
+// the pre-trigger samples went by. Thus the window is trustworthy only if the ring hands back the last
+// pretrigger_samples IN ARRIVAL ORDER across a wrap. A ring read from the wrong cursor still fills a window of the
+// right length, with the samples rotated.
 //
 // The env sizes PROTOCORE_TC_MAX_WINDOW_SAMPLES at 32.
 
@@ -82,8 +83,8 @@ static protocore_tc_stats stats(void)
     return st;
 }
 
-// Arming zeroes the whole capture - ring, cursors and tallies - so a begin/end pair is what gives
-// each case a clean slate. End alone only disarms.
+// An arm zeroes the whole capture: ring, cursors and tallies. Thus a begin/end pair gives each case a clean start. End
+// alone only disarms.
 void setUp(void)
 {
     g_windows = 0;
@@ -96,10 +97,9 @@ void tearDown(void)
     TraceCapture.end(protocore_trace_capture_span());
 }
 
-// The window straddles the trigger: its first pretrigger_samples are the last samples that arrived
-// BEFORE the trigger, oldest first, and the rest are the samples that arrived after. Six samples
-// through a four-deep ring leave 2,3,4,5 - the ring wrapped, so a read from the wrong cursor
-// would give 4,5,2,3 instead.
+// The window goes across the trigger. Its first pretrigger_samples are the last samples that arrived BEFORE the
+// trigger, oldest first. The rest are the samples that arrived after. Six samples through a four-deep ring leave
+// 2,3,4,5, because the ring wrapped. Thus a read from the wrong cursor would give 4,5,2,3.
 void test_window_is_the_pre_roll_then_the_post_trigger_samples(void)
 {
     TEST_ASSERT_TRUE(begin(4, 4, NULL));
@@ -132,8 +132,8 @@ void test_window_is_the_pre_roll_then_the_post_trigger_samples(void)
     TEST_ASSERT_EQUAL_UINT32(0u, st.samples_dropped);
 }
 
-// A ring that has not yet wrapped still reads oldest first: two samples into a four-deep ring put
-// them at the front of the pre-roll, and the two the ring was cleared to sit behind them.
+// A ring that did not wrap yet still reads oldest first. Two samples into a four-deep ring go to the front of the
+// pre-roll. The two cleared samples of the ring sit behind them.
 void test_a_partly_filled_pre_roll_still_reads_oldest_first(void)
 {
     TEST_ASSERT_TRUE(begin(4, 2, NULL));
@@ -155,8 +155,8 @@ void test_a_partly_filled_pre_roll_still_reads_oldest_first(void)
     TEST_ASSERT_EQUAL_UINT16(2, g_samples[0][5]);
 }
 
-// One capture in flight, fail-closed: a trigger while a window is still filling is refused and
-// counted, and the window that was already filling completes with its own samples intact.
+// One capture in flight, fail-closed. The assembler refuses and counts a trigger while a window still fills. The window
+// that was in fill completes with its own samples intact.
 void test_a_second_trigger_is_refused_and_counted(void)
 {
     TEST_ASSERT_TRUE(begin(2, 4, NULL));
@@ -169,7 +169,7 @@ void test_a_second_trigger_is_refused_and_counted(void)
 
     protocore_tc_stats st = stats();
     TEST_ASSERT_EQUAL_UINT32(2u, st.triggers_dropped);
-    TEST_ASSERT_EQUAL_size_t(0u, g_windows); // still filling
+    TEST_ASSERT_EQUAL_size_t(0u, g_windows); // the window is not full yet
 
     static const uint16_t after[] = {1, 2, 3, 4};
     (void)feed(after, 4);
@@ -180,7 +180,7 @@ void test_a_second_trigger_is_refused_and_counted(void)
     TEST_ASSERT_EQUAL_UINT16(4, g_samples[0][5]);
 }
 
-// trace_id counts completed windows, so successive captures carry 0, 1, 2 and the tally agrees.
+// trace_id counts completed windows. Thus successive captures carry 0, 1, 2 and the tally agrees.
 void test_trace_id_counts_completed_windows(void)
 {
     TEST_ASSERT_TRUE(begin(1, 1, NULL));
@@ -205,8 +205,8 @@ void test_trace_id_counts_completed_windows(void)
     TEST_ASSERT_EQUAL_UINT32(3u, st.windows_completed);
 }
 
-// Arming is refused rather than half-applied: no config, no sink, nothing to capture, or a window
-// wider than the static storage.
+// The assembler refuses an arm, and does not apply half of it, for each of these. They are no config, no sink, nothing
+// to capture, or a window wider than the static storage.
 void test_arming_is_refused_when_it_cannot_be_honored(void)
 {
     TraceCaptureV.cfg = NULL;
@@ -224,16 +224,16 @@ void test_arming_is_refused_when_it_cannot_be_honored(void)
 
     TEST_ASSERT_FALSE(begin(0, 0, NULL)); // no samples on either side of the trigger
 
-    // The split's sum is what has to fit, so a legal half plus an illegal one is still refused.
+    // The split's sum is what has to fit. Thus a legal half plus an illegal one is still refused.
     TEST_ASSERT_FALSE(begin(0, PROTOCORE_TC_MAX_WINDOW_SAMPLES + 1, NULL));
     TEST_ASSERT_FALSE(begin(PROTOCORE_TC_MAX_WINDOW_SAMPLES, 1, NULL));
 
-    // The whole of the static storage is arm-able.
+    // An arm can use all of the static storage.
     TEST_ASSERT_TRUE(begin(PROTOCORE_TC_MAX_WINDOW_SAMPLES / 2, PROTOCORE_TC_MAX_WINDOW_SAMPLES / 2, NULL));
 }
 
-// Samples that arrive when nothing is armed are counted dropped rather than kept, before begin and
-// again after end. A null block while armed is dropped by its length, never read.
+// The assembler counts samples that arrive with nothing armed as dropped, and does not keep them. That holds before
+// begin, and again after end. It drops a null block while armed by its length, and never reads it.
 void test_samples_with_nothing_armed_are_counted_dropped(void)
 {
     static const uint16_t s[] = {1, 2, 3};
@@ -247,12 +247,11 @@ void test_samples_with_nothing_armed_are_counted_dropped(void)
     TraceCapture.end(protocore_trace_capture_span());
     TEST_ASSERT_EQUAL_UINT16(0, feed(s, 3));
     TEST_ASSERT_EQUAL_UINT32(8u, stats().samples_dropped);
-    TEST_ASSERT_FALSE(trigger()); // and a trigger with nothing armed is refused
+    TEST_ASSERT_FALSE(trigger()); // and the assembler refuses a trigger with nothing armed
     TEST_ASSERT_FALSE(capturing());
 }
 
-// Arming clears the tallies and the pre-roll: a capture starts from nothing carried over from the
-// previous one.
+// An arm clears the tallies and the pre-roll. Thus a capture carries nothing over from the previous one.
 void test_arming_clears_the_previous_capture(void)
 {
     static const uint16_t s[] = {1, 2, 3};
@@ -265,7 +264,7 @@ void test_arming_clears_the_previous_capture(void)
     TEST_ASSERT_EQUAL_UINT32(0u, st.windows_completed);
     TEST_ASSERT_EQUAL_UINT32(0u, st.triggers_dropped);
 
-    // The pre-roll starts empty, so a trigger straight after arming reads zeros, not stale samples.
+    // The pre-roll starts empty. Thus a trigger straight after the arm reads zeros, and not stale samples.
     TEST_ASSERT_TRUE(trigger());
     static const uint16_t after[] = {5, 6};
     (void)feed(after, 2);
@@ -274,8 +273,7 @@ void test_arming_clears_the_previous_capture(void)
     TEST_ASSERT_EQUAL_UINT16(0, g_samples[0][1]);
 }
 
-// A trigger-only capture keeps no history, so its window is exactly the samples that followed the
-// trigger.
+// A trigger-only capture keeps no history. Thus its window holds only the samples after the trigger.
 void test_a_capture_with_no_pre_roll_is_all_post_trigger(void)
 {
     TEST_ASSERT_TRUE(begin(0, 3, NULL));
@@ -292,9 +290,8 @@ void test_a_capture_with_no_pre_roll_is_all_post_trigger(void)
     TEST_ASSERT_EQUAL_UINT16(9, g_samples[0][2]);
 }
 
-// A capture that collects nothing after the trigger never completes: the window fires when the last
-// post-trigger sample lands, and there is no such sample. It stays in flight, and the samples still
-// arriving are accepted into the ring.
+// A capture that collects nothing after the trigger never completes. The window fires when the last post-trigger sample
+// lands, and there is no such sample. It stays in flight, and the ring accepts the samples that still arrive.
 void test_a_capture_with_no_post_trigger_never_completes(void)
 {
     TEST_ASSERT_TRUE(begin(3, 0, NULL));
@@ -310,7 +307,7 @@ void test_a_capture_with_no_post_trigger_never_completes(void)
     TEST_ASSERT_EQUAL_size_t(0u, g_windows);
 }
 
-// The sink is handed back the opaque context it was armed with, unchanged.
+// The sink gets back the opaque context of its arm, unchanged.
 void test_the_sink_gets_the_context_it_was_armed_with(void)
 {
     int marker = 0;

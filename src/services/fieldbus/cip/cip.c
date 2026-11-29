@@ -41,8 +41,8 @@ static size_t write_segment(uint8_t *p, size_t cap, uint8_t logical_type, uint16
     return 4;
 }
 
-// The entries this file calls before reaching their definitions.
-// --- the entries -----------------------------------------------------------
+// The entries that this file calls before their definitions. --- the entries
+// -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.

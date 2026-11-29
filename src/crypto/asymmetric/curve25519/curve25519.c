@@ -6,7 +6,7 @@
  * @brief Curve25519 field arithmetic (GF(2^255-19), radix-2^16) + X25519 (RFC 7748).
  *
  * The field element is sixteen int64 limbs of ~16 bits each; a full 16x16 schoolbook
- * product fits in int64 (no 128-bit type, so it builds on 32-bit xtensa). Reduction
+ * product fits in int64 (no 128-bit type. Thus it builds on 32-bit xtensa). Reduction
  * folds anything at or above 2^256 back as *38 (2^256 = 2*2^255 = 2*19 mod p). The
  * X25519 scalar multiplication is the RFC 7748 §5 Montgomery ladder with constant-time
  * conditional swaps. Validated against the RFC 7748 §5.2 vectors (test_ed25519).
@@ -41,10 +41,10 @@
 EMBED_BEGIN_DECLS
 
 // The one definition, both arms, private to this TU. It sits at CURVE25519_OFF_CTX in the caller's
-// borrow, so its size never leaves this file and no consumer can name it.
+// borrow. Thus its size never leaves this file and no consumer can name it.
 //
-// Only what is not derivable: the region lives at a fixed offset in the borrow, so a macro computes it
-// from the pointer rather than anything storing it.
+// Only what is not derivable: the region lives at a fixed offset in the borrow. Thus a macro computes it
+// from the pointer and not anything storing it.
 #if PROTOCORE_FE25519_MPI_HW
 typedef struct
 {
@@ -91,10 +91,10 @@ static_assert(CURVE25519_OFF_END <= PROTOCORE_CURVE25519_BORROW,
               "PROTOCORE_CURVE25519_BORROW is short of the ladder's working set - raise it in "
               "protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(
     CURVE25519_OFF_CTX % _Alignof(Curve25519Ctx) == 0,
     "CURVE25519_OFF_CTX is not a multiple of alignof(Curve25519Ctx) - CURVE25519_CTX() would return a misaligned "
@@ -111,7 +111,7 @@ static_assert(
 // ---------------------------------------------------------------------------
 
 // Small field constant (radix-2^16). Used only by the software X25519 ladder (the S3 MODMULT path carries its
-// own canonical a24), so it would be unused there.
+// own canonical a24). Thus it would be unused there.
 #if !PROTOCORE_FE25519_MPI_HW
 static const protocore_gf GF_121665 = {0xDB41, 1}; // 121665 = 0x1DB41 (Montgomery a24)
 #endif
@@ -156,7 +156,7 @@ void protocore_gf_sub(protocore_gf out, const protocore_gf a, const protocore_gf
 #if defined(CONFIG_IDF_TARGET_ESP32S3) && CONFIG_IDF_TARGET_ESP32S3
 // ---- ESP32-S3 vector (PIE) field multiply --------------------------------------------------------
 // The S3 vector unit multiply-accumulates signed-16-bit lanes into a 40-bit accumulator
-// (ee.vmulas.s16.accx), but radix-2^16 limbs run to ~2^18 and go negative after a subtraction, so they
+// (ee.vmulas.s16.accx), but radix-2^16 limbs run to ~2^18 and go negative after a subtraction. Thus they
 // do not fit s16. Fix: balance each limb into signed-16-bit (a value-preserving carry redistribution
 // mod p), after which a*b is a pure s16xs16 convolution - exactly the vector MAC. Device-validated
 // byte-exact vs the scalar path (rig test, and test_gf_mul_s16_model_matches_scalar for the model);
@@ -166,7 +166,7 @@ void protocore_gf_sub(protocore_gf out, const protocore_gf a, const protocore_gf
 // overflow wraps *38 into limb 0 since 2^256 == 38; three passes settle the wrap).
 static void gf_balance_s16(int16_t o[16], const protocore_gf a)
 {
-    // int32 throughout: limbs stay ~+-2^18 and carries ~+-2, so no value exceeds int32 - which avoids the
+    // int32 throughout: limbs stay ~+-2^18 and carries ~+-2. Thus no value exceeds int32 - which avoids the
     // emulated 64-bit carry-propagation math (48 steps per operand) that dominated the field multiply.
     int32_t c[16];
     for (int i = 0; i < 16; i++)
@@ -255,8 +255,8 @@ void protocore_gf_mul(protocore_gf out, const protocore_gf a, const protocore_gf
     gf_conv_finish(out, as, bs);
 }
 
-// Squaring balances the operand ONCE (a == b, and gf_balance_s16 is deterministic, so the second balance
-// in mul(a,a) is pure waste). ~2/3 of the Montgomery-ladder field ops are squarings, so this matters.
+// Squaring balances the operand ONCE (a == b, and gf_balance_s16 is deterministic. Thus the second balance
+// in mul(a,a) is pure waste). ~2/3 of the Montgomery-ladder field ops are squarings. Thus this matters.
 // Byte-exact with protocore_gf_mul(out, a, a) by construction.
 void protocore_gf_sq(protocore_gf out, const protocore_gf a)
 {
@@ -274,7 +274,7 @@ void protocore_gf_mul(protocore_gf out, const protocore_gf a, const protocore_gf
     {
         t[i] = 0;
     }
-    // Every limb fits in int32 (~16-18 bits after carry / add / sub), but a[i] and b[j] are int64, so a
+    // Every limb fits in int32 (~16-18 bits after carry / add / sub), but a[i] and b[j] are int64. Thus a
     // plain a[i]*b[j] compiles to a full emulated 64x64 multiply on the 32-bit xtensa core. Casting both
     // operands to int32 makes gcc emit a single widening 32x32->64 multiply (mull+mulsh) instead - the
     // products (~34 bits) and their sums (~38 bits) still accumulate in the int64 t[].
@@ -577,7 +577,7 @@ void protocore_curve25519_x25519(uint8_t *work)
 
     // RFC 7748 sec 6.1: the function produces the all-zero value when it operates on a point of small
     // order, and RFC 8446 sec 7.4.2 makes checking for that and aborting a MUST. Reported here rather
-    // than at each caller, so a shared secret a peer can force to a known constant never leaves this
+    // than at each caller. Thus a shared secret a peer can force to a known constant never leaves this
     // function as ok. The check ORs the bytes together, which is the method RFC 7748 gives: it
     // eliminates the standard side channel a comparison would open.
     uint8_t any = 0;

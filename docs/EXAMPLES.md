@@ -1,15 +1,14 @@
 # Examples
 
-The library ships 152 runnable examples under `examples/`, grouped by
-the OSI layer the feature lives at and numbered within each group. **Each example
-has its own README** with a detailed walkthrough, the build flags it needs, how
-to build and run it, and the full source reproduced with teaching comments - so
-this page is just the index. Click any example below.
+The library ships 152 runnable examples under `examples/`. Each group is an OSI layer, and the
+examples have numbers in each group. **Each example has its own README.** It gives a
+walkthrough, the build flags of the example, the build and run steps, and the full source with
+comments for a new user. This page is only the index: click an example below.
 
 ## Building and running an example
 
-Most examples need WiFi: open the `.ino` and set `SSID` / `PASSWORD` before
-flashing. Compile one for an ESP32 board with `pio ci`:
+Most examples need WiFi: open the `.ino`, and set `SSID` / `PASSWORD` before you flash the board.
+Compile one for an ESP32 board with `pio ci`:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
@@ -17,21 +16,21 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/L6-Presentation/WebSocket/WebSocket.ino
 ```
 
-> **The build_flags gotcha.** A sketch's `#define PROTOCORE_ENABLE_X 1` only affects
-> the sketch's own translation unit; the library is compiled separately and will
-> not see it, producing link errors like `undefined reference to begin_tls`. When
-> building with `pio ci`, pass each feature's flag as `build_flags` (the `-D...`
-> form above) so the **library** is compiled with it too. Each example's README
-> lists the exact flags. In the Arduino IDE the library compiles with your sketch,
-> so the in-sketch `#define` (or setting it in `protocore_config.h`) is enough.
+> **The build_flags pitfall.** The `#define PROTOCORE_ENABLE_X 1` of a sketch affects only the
+> translation unit of the sketch. The library builds separately and does not see the define, and thus
+> the link fails with errors such as `undefined reference to begin_tls`. For a build with
+> `pio ci`, give the flag of each feature as `build_flags` (the `-D...` form above), and then the
+> **library** gets the flag too. The README of each example lists the exact flags. In the Arduino IDE,
+> the library builds with your sketch, and thus a `#define` in the sketch, or in `protocore_config.h`,
+> is enough there.
 
 ## Troubleshooting
 
-- **`undefined reference to ...`** - the build_flags gotcha above; pass the flags to the library build.
-- **`#error "... requires ..."`** - an illegal flag combination; see the [build-flag dependency tree](../README.md#build-flag-dependencies).
-- **No WiFi** - set `SSID`/`PASSWORD`; TLS examples also need wall-clock time (pair with the SNTP example).
-- **`begin()` returns negative** - a capacity constant is too small for the configured pools (the compile-time checks in `protocore_config.h` catch most first).
-- **Built but not flashed** - `pio ci` only compiles; use `pio run -t upload` from a project containing the sketch.
+- **`undefined reference to ...`** - the build_flags pitfall above. Give the flags to the library build.
+- **`#error "... requires ..."`** - an illegal flag combination. See the [dependency tree of the build flags](../README.md#build-flag-dependencies).
+- **No WiFi** - set `SSID`/`PASSWORD`. The TLS examples also need the wall clock time (use the SNTP example with them).
+- **`begin()` returns negative** - a capacity constant is too small for the configured pool. The compile-time checks in `protocore_config.h` find most of these first.
+- **The board does not run the new sketch** - `pio ci` only builds. Use `pio run -t upload` from a project that has the sketch in it.
 
 <!-- BEGIN GENERATED EXAMPLE INDEX (tools/ci_tooling/generate/gen_examples.py) -->
 
@@ -42,7 +41,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 <details open>
 <summary>CORE · Foundation · 10 examples</summary>
 
-<p class="pc-desc">Start here: the core tutorial path (Basic -> Advanced -> Expert -> Sysadmin -> Configuration), then the server-architecture examples - the preempting task queue, lanes, and interface forwarding:</p>
+<p class="pc-desc">Start here: the lesson path (Basic -> Advanced -> Expert -> Sysadmin -> Configuration). Then the server architecture examples: the preempt task queue, the lanes and the interface forward:</p>
 
 - @subpage md_examples_2Foundation_2Advanced_2README "Advanced"
 - @subpage md_examples_2Foundation_2Basic_2README "Basic"
@@ -53,14 +52,14 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2Foundation_2IPv6_2README "IPv6"
 - @subpage md_examples_2Foundation_2PreemptLanes_2README "PreemptLanes"
 - @subpage md_examples_2Foundation_2PreemptQueue_2README "PreemptQueue"
-- @subpage md_examples_2Foundation_2Sysadmin_2README "Sysadmin"
+- @subpage md_examples_2Foundation_2Sysadmin_2README "System Admin"
 
 </details>
 
 <details>
 <summary>HW · Peripherals · 6 examples</summary>
 
-<p class="pc-desc">On-chip and add-on interface hardware - Ethernet (internal + W5500), CAN, Wi-Fi capture, and DMA ingest:</p>
+<p class="pc-desc">Interface hardware on the chip and on added boards: Ethernet (internal + W5500), CAN, Wi-Fi capture and DMA input:</p>
 
 - @subpage md_examples_2Peripherals_2CanCapture_2README "CanCapture"
 - @subpage md_examples_2Peripherals_2DmaIngest_2README "DmaIngest"
@@ -74,7 +73,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 <details>
 <summary>HW · Drivers · 18 examples</summary>
 
-<p class="pc-desc">External chip drivers over I2C / SPI / UART - sensors, ADC / PWM / current monitors, an RTC, and radio-module gateways:</p>
+<p class="pc-desc">Drivers for external chips over I2C / SPI / UART: sensors, ADC / PWM / current monitors, an RTC, and gateways for radio modules:</p>
 
 - @subpage md_examples_2Drivers_2Ads1115_2README "Ads1115"
 - @subpage md_examples_2Drivers_2EnOceanGateway_2README "EnOceanGateway"
@@ -100,7 +99,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 <details>
 <summary>L4 · Transport · 7 examples</summary>
 
-<p class="pc-desc">Connections, encryption, and flood defense:</p>
+<p class="pc-desc">Connections, encryption and flood defense:</p>
 
 - @subpage md_examples_2L4-Transport_2AcceptThrottle_2README "AcceptThrottle"
 - @subpage md_examples_2L4-Transport_2DiffServ_2README "DiffServ"
@@ -130,11 +129,11 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 <details>
 <summary>L6 · Presentation · 15 examples</summary>
 
-<p class="pc-desc">Parsing, codecs, auth, WebSocket/SSE:</p>
+<p class="pc-desc">The parser, each codec, auth, WebSocket/SSE:</p>
 
 - @subpage md_examples_2L6-Presentation_2AuthLockout_2README "AuthLockout"
 - @subpage md_examples_2L6-Presentation_2BasicAuth_2README "BasicAuth"
-- @subpage md_examples_2L6-Presentation_2Cbor_2README "Cbor"
+- @subpage md_examples_2L6-Presentation_2Cbor_2README "CBOR"
 - @subpage md_examples_2L6-Presentation_2DigestAuth_2README "DigestAuth"
 - @subpage md_examples_2L6-Presentation_2FormParams_2README "FormParams"
 - @subpage md_examples_2L6-Presentation_2ForwardedTrust_2README "ForwardedTrust"
@@ -153,7 +152,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 <details>
 <summary>L7 · Application · 89 examples</summary>
 
-<p class="pc-desc">Routing, protocols, services, and clients:</p>
+<p class="pc-desc">Routes, protocols, services and clients:</p>
 
 - @subpage md_examples_2L7-Application_2AdsClient_2README "AdsClient"
 - @subpage md_examples_2L7-Application_2AuditLog_2README "AuditLog"
@@ -178,10 +177,10 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L7-Application_2Euromap77_2README "Euromap77"
 - @subpage md_examples_2L7-Application_2FileServing_2README "FileServing"
 - @subpage md_examples_2L7-Application_2FileUpload_2README "FileUpload"
-- @subpage md_examples_2L7-Application_2Gpib_2README "Gpib"
+- @subpage md_examples_2L7-Application_2Gpib_2README "GPIB"
 - @subpage md_examples_2L7-Application_2GpioMap_2README "GpioMap"
 - @subpage md_examples_2L7-Application_2GraphQL_2README "GraphQL"
-- @subpage md_examples_2L7-Application_2Guardrails_2README "Guardrails"
+- @subpage md_examples_2L7-Application_2Guardrails_2README "Guard Limits"
 - @subpage md_examples_2L7-Application_2HaasMdc_2README "HaasMdc"
 - @subpage md_examples_2L7-Application_2HeidenhainLsv2_2README "HeidenhainLsv2"
 - @subpage md_examples_2L7-Application_2HiSlip_2README "HiSlip"
@@ -196,7 +195,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L7-Application_2MediaStreaming_2README "MediaStreaming"
 - @subpage md_examples_2L7-Application_2MeshCache_2README "MeshCache"
 - @subpage md_examples_2L7-Application_2Middleware_2README "Middleware"
-- @subpage md_examples_2L7-Application_2Mnt_2README "Mnt"
+- @subpage md_examples_2L7-Application_2Mnt_2README "Mount"
 - @subpage md_examples_2L7-Application_2ModbusScan_2README "ModbusScan"
 - @subpage md_examples_2L7-Application_2ModbusTcp_2README "ModbusTcp"
 - @subpage md_examples_2L7-Application_2MqttClient_2README "MqttClient"
@@ -223,7 +222,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L7-Application_2RegexRoutes_2README "RegexRoutes"
 - @subpage md_examples_2L7-Application_2ResponseHeaders_2README "ResponseHeaders"
 - @subpage md_examples_2L7-Application_2Robotics_2README "Robotics"
-- @subpage md_examples_2L7-Application_2Scpi_2README "Scpi"
+- @subpage md_examples_2L7-Application_2Scpi_2README "SCPI"
 - @subpage md_examples_2L7-Application_2SimaticSerial_2README "SimaticSerial"
 - @subpage md_examples_2L7-Application_2SmbFileClient_2README "SmbFileClient"
 - @subpage md_examples_2L7-Application_2SmtpAlert_2README "SmtpAlert"
@@ -231,15 +230,15 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L7-Application_2SnmpTrap_2README "SnmpTrap"
 - @subpage md_examples_2L7-Application_2SNTP_2README "SNTP"
 - @subpage md_examples_2L7-Application_2SpaFallback_2README "SpaFallback"
-- @subpage md_examples_2L7-Application_2Stats_2README "Stats"
+- @subpage md_examples_2L7-Application_2Stats_2README "Statistics"
 - @subpage md_examples_2L7-Application_2StatsdMetrics_2README "StatsdMetrics"
 - @subpage md_examples_2L7-Application_2Syslog_2README "Syslog"
 - @subpage md_examples_2L7-Application_2Telemetry_2README "Telemetry"
-- @subpage md_examples_2L7-Application_2Templating_2README "Templating"
+- @subpage md_examples_2L7-Application_2Templating_2README "Templates"
 - @subpage md_examples_2L7-Application_2TimeSourceFallback_2README "TimeSourceFallback"
-- @subpage md_examples_2L7-Application_2Totp_2README "Totp"
+- @subpage md_examples_2L7-Application_2Totp_2README "TOTP"
 - @subpage md_examples_2L7-Application_2UdpTelemetry_2README "UdpTelemetry"
-- @subpage md_examples_2L7-Application_2Umati_2README "Umati"
+- @subpage md_examples_2L7-Application_2Umati_2README "UMATI"
 - @subpage md_examples_2L7-Application_2Vxi11_2README "Vxi11"
 - @subpage md_examples_2L7-Application_2WebDav_2README "WebDav"
 - @subpage md_examples_2L7-Application_2Webhook_2README "Webhook"

@@ -65,7 +65,7 @@ size_t protocore_goose_frame(const uint8_t *dst, const uint8_t *src, uint16_t ap
                              uint8_t *out, size_t cap);
 
 /** @brief The decoded fields of a received GOOSE frame. String / blob members point INTO the source buffer
- *  and are NOT NUL-terminated (each has an explicit length), so the caller must keep the buffer alive. */
+ *  and are NOT NUL-terminated (each has an explicit length). Thus the caller must keep the buffer alive. */
 typedef struct
 {
     uint16_t appid;       ///< GOOSE APPID from the header

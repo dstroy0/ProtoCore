@@ -7,6 +7,7 @@ protocore_add_module(services/file_transfer/ftp/ftp_session
   PRIVATE_DEPS
     server/core/worker
     mmgr
+    network_drivers/application/dns/dial
     network_drivers/transport/tcp/client
     server/clock
     services/file_transfer/ftp/ftp

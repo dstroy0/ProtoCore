@@ -4,26 +4,26 @@
 
 ## What this example teaches
 
-Some deployments want a **wired** uplink - PoE cameras, panel-mount controllers, RF-noisy
-factory floors, anything that can't rely on Wi-Fi. With `PROTOCORE_ENABLE_ETHERNET` the physical
+Some sites want a **wired** uplink. Examples are a PoE camera, a controller in a panel, and a factory with
+much RF noise. Each other place that cannot depend on Wi-Fi also wants it. With `PROTOCORE_ENABLE_ETHERNET` the physical
 layer gains `Physical.eth->init()` alongside `Physical.wifi->init()`:
 
 ```cpp
 Physical.eth_init(protocore_physical_span());          // ETH.begin() with the ETH_PHY_* build-flag config
 while (!protocore_physical_eth_up()) delay(250);
-// ... server.begin(80) - now serving over Ethernet
+// ... begin_http(80, NULL) - now serving over Ethernet
 ```
 
-It is a thin wrapper over the Arduino **ETH** library for an RMII PHY (LAN8720 / TLK110 /
-RTL8201 / DP83848). Nothing else changes: the egress reporting already classifies a wired
-route as `PROTOCORE_IF_ETH`, so `Physical.link->egress()`, per-route STA/AP/ETH interface filters, and
-every protocol work over the wired link the moment it has an IP. Wi-Fi and Ethernet can also
-run together (dual-homed) - the stack picks the default route.
+It is a thin wrapper over the Arduino **ETH** library, for an RMII PHY (LAN8720 / TLK110 / RTL8201 /
+DP83848). Nothing else changes. The egress report already puts a wired route in the class
+`PROTOCORE_IF_ETH`. Thus `Physical.link->egress()`, the STA/AP/ETH interface filter of each route, and each
+protocol work over the wired link when it has an IP. Wi-Fi and Ethernet can also run together (two
+interfaces), and the stack selects the default route.
 
 ## PHY configuration
 
 The PHY pins, address, type, and clock source come from the standard `ETH_PHY_*` build
-flags (they vary by board). This example is tuned for a generic LAN8720:
+flags (they are different on each board). The values of this example are for a usual LAN8720:
 
 | Flag            | Value                |
 | --------------- | -------------------- |
@@ -34,18 +34,19 @@ flags (they vary by board). This example is tuned for a generic LAN8720:
 | `ETH_PHY_MDIO`  | `18`                 |
 | `ETH_CLK_MODE`  | `ETH_CLOCK_GPIO0_IN` |
 
-Common boards differ - e.g. **WT32-ETH01** uses `ETH_PHY_POWER=16`, **Olimex ESP32-POE**
+Common boards are different. For example, **WT32-ETH01** uses `ETH_PHY_POWER=16`, and `Olimex ESP32-POE`
 uses `ETH_PHY_ADDR=0 ETH_PHY_POWER=12 ETH_CLK_MODE=ETH_CLOCK_GPIO17_OUT`. Set the flags for
 your hardware.
 
 ## ESP32-P4 (verified)
 
 On the **ESP32-P4** the RMII PHY drives the P4's built-in EMAC (no external SPI chip). A board
-whose arduino-esp32 variant already defines the `ETH_PHY_*` pins needs **no** `ETH_PHY_*` flags -
-`Physical.eth->init()`'s no-arg `ETH.begin()` picks them up. **HW-verified (2026-07-19)** on a
-**Waveshare ESP32-P4-POE-ETH** (onboard IP101 PHY: `MDC=31 MDIO=52 POWER=51`, `EMAC_CLK_EXT_IN`,
-phy addr 0) built under arduino-esp32 3.x - link came up 100M full-duplex + DHCP and the server
-answered HTTP over pure wired Ethernet:
+whose arduino-esp32 variant already defines the `ETH_PHY_*` pins needs **no** `ETH_PHY_*` flags. The
+`ETH.begin()` with no arguments in `Physical.eth->init()` gets them.
+
+**Verified on hardware**, on a **Waveshare ESP32-P4-POE-ETH**, built with arduino-esp32 3.x. That board
+has an IP101 PHY on the board: `MDC=31 MDIO=52 POWER=51`, `EMAC_CLK_EXT_IN`, PHY address 0. The link came
+up at 100M full duplex with DHCP, and the server answered HTTP over wired Ethernet only:
 
 ```sh
 # arduino-esp32 3.x; the waveshare_p4_poe_eth variant supplies the IP101 pins, so only the library
@@ -55,12 +56,12 @@ arduino-cli compile --fqbn esp32:esp32:waveshare_p4_poe_eth \
   examples/Peripherals/Ethernet/Ethernet.ino
 ```
 
-For a P4 board without a ready-made variant, pass the pins explicitly (from the board's schematic),
+For a P4 board with no variant, give the pins explicitly (from the schematic of the board),
 e.g. `-DPROTOCORE_ENABLE_ETHERNET=1 -DETH_PHY_TYPE=ETH_PHY_IP101 -DETH_PHY_ADDR=0 -DETH_PHY_MDC=31 -DETH_PHY_MDIO=52 -DETH_PHY_POWER=51 -DETH_CLK_MODE=EMAC_CLK_EXT_IN`.
 
-## Build-flag note
+## A note on the build flag
 
-The flags must reach the library build, so pass them as build flags:
+The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \

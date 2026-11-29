@@ -3,13 +3,13 @@
 The modules under services/machine_tool build their node tree by hand, as a Browse switch of
 add_obj / add_var / add_prop calls. What is easy to get wrong is not the shape but what each edge
 DECLARES: the ReferenceType the parent reaches a child by, the child's NodeClass, and its
-TypeDefinition. A client browsing for a HasProperty reference does not find a HasComponent one, so a
+TypeDefinition. A client browsing for a HasProperty reference does not find a HasComponent one. Thus a
 model that gets it wrong is unreadable by a conforming client without erroring anywhere.
 
     opcua_conform.py <module.c> <NodeSet2.xml> [more.xml ...]
 
 A companion model builds on others and each names its own in <RequiredModel>; pass the whole chain.
-Instance-of and subtype-of are followed (see uaspace.py), so a child declared on a container's type,
+Instance-of and subtype-of are followed (see uaspace.py). Thus a child declared on a container's type,
 or on that type's base type in another NodeSet, still matches.
 
 One line per edge the module publishes:
@@ -39,7 +39,7 @@ ADD = re.compile(
 CASE = re.compile(r"^\s*case\s+(?P<label>[A-Z_][A-Z0-9_]*)\s*:", re.M)
 
 # What each helper declares. A type of None means the helper takes the TypeDefinition as an argument
-# - a type the companion model owns rather than a core one - so only the reference and the NodeClass
+# - a type the companion model owns and not a core one - so only the reference and the NodeClass
 # are checked here and the id is verified against the NodeSet by hand.
 KIND = {
     "obj": ("UAObject", "HasComponent", "BaseObjectType"),
@@ -57,8 +57,8 @@ KIND = {
 def module_tree(path):
     """The (parent BrowseName, child BrowseName, kind) edges the Browse switch publishes.
 
-    A case label is named by whichever add_* call elsewhere in the file targets it, so the tree
-    reads in the module's own terms rather than in its enum spelling.
+    A case label is named by whichever add_* call elsewhere in the file targets it. Thus the tree
+    reads in the module's own terms and not in its enum spelling.
     """
     s = io.open(path, encoding="utf-8", errors="replace").read()
     label_of = {}
@@ -78,7 +78,7 @@ def resolve_parent(space, parent):
     """The published nodes this parent names, and how that name was reached.
 
     A case label that no add_* call targets keeps its enum spelling (MOTIONDEVICE), because the tree
-    reaches it through a computed id rather than by name. Those still have to be checked, so the
+    reaches it through a computed id and not by name. Those still have to be checked. Thus the
     label is normalized - underscores dropped, case folded, `Type` tried - and the match is reported
     as inferred so it is never mistaken for the module's own word.
     """
@@ -111,7 +111,7 @@ def verdict(space, edge):
             if node.cls != want_cls:
                 return "CLASS", "published as %s, served as %s%s" % (node.cls, want_cls, how)
             if want_type is None:
-                # The helper takes the type as an argument, so only the reference is mechanical.
+                # The helper takes the type as an argument. Thus only the reference is mechanical.
                 if ref == want_ref:
                     return "TYPED", "published %s -> %s; the id is the caller's%s" % (ref, typedef, how)
                 best = "published %s, served %s%s" % (ref, want_ref, how)

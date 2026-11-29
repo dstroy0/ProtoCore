@@ -4,13 +4,13 @@
 
 ## What this example teaches
 
-CBOR (RFC 8949) encodes the same data as JSON in a fraction of the bytes, which
-matters for high-rate telemetry or constrained uplinks. This serves a small
-`{heap, uptime, rssi}` map as `application/cbor` using the zero-heap CBOR writer,
-streamed through the binary-safe chunked writer.
+CBOR (RFC 8949) gives the same data as JSON in a small part of the bytes. That is important for telemetry
+at a high rate, or for an uplink with little bandwidth. This serves a small `{heap, uptime, rssi}` map as
+`application/cbor`. It uses the CBOR writer, which uses no heap, and streams it through the chunked writer,
+which is safe for binary data.
 
-**Encoding with `mmgr_span`.** You initialize the writer over a stack buffer,
-declare the map size, then emit key/value pairs; `w.overflow` reports overflow and
+**Encoding with `mmgr_span`.** You start the writer over a stack buffer,
+give the map size, then write the key/value pairs. `w.overflow` reports overflow and
 `w.pos` gives the encoded length:
 
 ```cpp
@@ -25,10 +25,10 @@ Cbor.put_str(&w, "rssi"); Cbor.put_int(&w, Physical.wifi->rssi());   // signed
 ctx.len = w.overflow ? 0 : w.pos;           // page these bytes out below
 ```
 
-**Why `send_chunked()`.** The response is binary, so it is sent with the
-binary-safe `send_chunked()` rather than the C-string `send()`. `send_chunked()`
-pulls the body from a `ChunkSource` generator, which hands back the encoded bytes a
-slice at a time (here the whole small map in one go) and returns 0 to finish:
+**Why `send_chunked()`.** The response is binary, and thus the sketch sends it with
+`send_chunked()`, which is safe for binary data. It does not use `send()`, which takes a C string.
+`send_chunked()` gets the body from a `ChunkSource` generator. The generator gives back the encoded bytes
+one part at a time (here the whole small map in one part). It returns 0 to finish:
 
 ```cpp
 struct CborCtx { uint8_t buf[64]; size_t len, off; };
@@ -41,10 +41,10 @@ static size_t protocore_cbor_source(uint8_t *out, size_t cap, void *vctx) {
 ...
 static CborCtx ctx;                                 // static: must outlive the call
 /* encode into ctx.buf, set ctx.len/off ... */
-server.send_chunked(id, 200, "application/cbor", protocore_cbor_source, &ctx);
+send_chunked(id, 200, "application/cbor", protocore_cbor_source, &ctx);
 ```
 
-For a text-based compact binary alternative, see [MsgPack](../MsgPack).
+For a different compact binary format, see [MsgPack](../MsgPack).
 
 ## Build and run
 
@@ -60,12 +60,28 @@ curl -s http://<ip>/telemetry.cbor | xxd      # inspect the compact binary
 
 ## Annotated source
 
-The complete sketch ([Cbor.ino](Cbor.ino)), reproduced verbatim with added
-explanatory comments:
+The complete sketch ([`Cbor.ino`](Cbor.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file Cbor.ino
+ * @brief Serve telemetry as compact binary CBOR (PROTOCORE_ENABLE_CBOR).
+ *
+ * Encodes a small {heap, uptime, rssi} map with the zero-heap CBOR writer into a
+ * stack buffer and streams the bytes as application/cbor (via the chunked writer,
+ * which is binary-safe). CBOR is a few bytes where the JSON equivalent is dozens,
+ * which matters for high-rate telemetry or constrained uplinks.
+ *
+ * NOTE: enable it for the whole build (a .ino #define does not reach the
+ * separately compiled library). In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_CBOR=1
+ * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
+ *
+ * Try: curl -s http://<ip>/telemetry.cbor | xxd
+ */
 
 #define PROTOCORE_ENABLE_CBOR 1
 
@@ -76,10 +92,10 @@ explanatory comments:
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
 
-// One CBOR map {"heap","uptime","rssi"}, encoded into a ctx buffer and paged out
-// by the chunk source (the same pattern scales to an arbitrarily large body).
+// One CBOR map {"heap","uptime","rssi"}, encoded once into a ctx buffer and then
+// paged out by the chunk source. (The body is tiny, but the same pattern serves an
+// arbitrarily large one: produce the next slice each call, return 0 when drained.)
 struct CborCtx
 {
     uint8_t buf[64];
@@ -89,10 +105,14 @@ static size_t protocore_cbor_source(uint8_t *out, size_t cap, void *vctx)
 {
     CborCtx *c = (CborCtx *)vctx;
     if (c->off >= c->len)
-        return 0; // done
+    {
+        return 0;
+    }
     size_t n = c->len - c->off;
     if (n > cap)
+    {
         n = cap;
+    }
     memcpy(out, c->buf + c->off, n);
     c->off += n;
     return n;
@@ -111,13 +131,13 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    server.on("/telemetry.cbor", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/telemetry.cbor", HTTP_GET, [](uint8_t id, HttpReq *) {
         static CborCtx ctx; // static: must outlive send_chunked
         mmgr_span w;
-        const SpatiumCfg w_args = {.buf =  ctx.buf, .cap = sizeof(ctx.buf)};
+        const SpatiumCfg w_args = {.buf = ctx.buf, .cap = sizeof(ctx.buf)};
         w = spat.from(&w_args);
         Cbor.put_map(&w, 3);
         Cbor.put_str(&w, "heap");
@@ -125,16 +145,16 @@ void setup()
         Cbor.put_str(&w, "uptime");
         Cbor.put_uint(&w, millis() / 1000);
         Cbor.put_str(&w, "rssi");
-        Cbor.put_int(&w, Physical.wifi->rssi());
+        Cbor.put_int(&w, protocore_physical_rssi());
         ctx.len = w.overflow ? 0 : w.pos;
         ctx.off = 0;
-        server.send_chunked(id, 200, "application/cbor", protocore_cbor_source, &ctx);
+        send_chunked(id, 200, "application/cbor", protocore_cbor_source, &ctx);
     });
-    server.begin(80);
+    begin_http(80, NULL);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }
 ```

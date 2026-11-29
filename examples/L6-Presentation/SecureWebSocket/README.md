@@ -4,36 +4,34 @@
 
 ## What this example teaches
 
-Both WebSocket and Server-Sent Events run over the deterministic TLS engine: the
-`wss://` handshake and every frame are encrypted, and SSE events are pushed over
-the same TLS record layer. The key point: **it is transparent to handler code.**
-You register the same `on_ws()` / `on_sse()` routes as in the plaintext examples;
-serving them on a TLS listener is all that changes.
+WebSocket and Server-Sent Events both run over the TLS 1.3 engine of the library. TLS encrypts the
+`wss://` handshake and each frame. The server sends each SSE event over the same TLS record layer. The
+important point: **the handler code does not change.** You register the same `on_ws()` / `on_sse()` routes
+as in the plaintext examples. Only the TLS listener is different.
 
-**Same callbacks, TLS listener.** The WebSocket echo and SSE broadcast are
-identical to [WebSocket](../WebSocket) / [ServerSentEvents](../ServerSentEvents);
-only `begin_tls()` (instead of `begin()`) makes them encrypted on 443:
+**The same callback functions, on a TLS listener.** The WebSocket echo and the SSE broadcast are the same
+as in [WebSocket](../WebSocket) / [ServerSentEvents](../ServerSentEvents). Only `begin_tls()` (in place of
+`begin()`) makes them encrypted on 443:
 
 ```cpp
-server.on_ws("/ws", ws_connect, ws_message, ws_close);
-server.on_sse("/events", protocore_sse_connect);
-int32_t result = server.begin_tls(443, SERVER_CERT_PEM, sizeof(SERVER_CERT_PEM),
-                                       SERVER_KEY_PEM,  sizeof(SERVER_KEY_PEM));
+on_ws("/ws", ws_connect, ws_message, ws_close);
+on_sse("/events", protocore_sse_connect);
+int32_t result =
+    begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), NULL);
 ```
 
-Under the hood, `wss` receive decrypts TLS records straight into the frame parser,
-and SSE is send-only over the same encrypted stream - so handlers still read
-plaintext from `ws_pool[ws_id].buf` and call `ws_send_text` / `protocore_sse_broadcast`
-normally.
+The TLS layer is in the transport. The `wss` receive path removes the encryption of each TLS record before
+the frame parser gets it. SSE only sends, over the same encrypted stream. Thus each handler still reads plaintext from
+`ws_pool[ws_id].buf`, and calls `ws_send_text` / `protocore_sse_broadcast` as usual.
 
-> Demo cert/key as in [HTTPS](../../L4-Transport/HTTPS) - public, demo-only; the PEM blocks
-> are elided below (see the `.ino`).
+The key pair is the same public test key as in [HTTPS](../../L4-Transport/HTTPS): RFC 8032 §7.1, TEST 1.
+Never use it in production.
 
 ## Build and run
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -DPROTOCORE_ENABLE_TLS=1 -DMAX_CONNS=4 -DPROTOCORE_TLS_ARENA_SIZE=32768" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -DPROTOCORE_ENABLE_TLS=1 -DMAX_CONNS=4" \
   --lib="." examples/L6-Presentation/SecureWebSocket/SecureWebSocket.ino
 ```
 
@@ -44,12 +42,34 @@ curl -k -N https://<ip>/events     # live SSE stream over TLS
 
 ## Annotated source
 
-The complete sketch ([SecureWebSocket.ino](SecureWebSocket.ino)). The demo
-PEM cert/key are elided here (see the `.ino`); the C++ is verbatim with comments.
+The complete sketch ([`SecureWebSocket.ino`](SecureWebSocket.ino)), the same as the file:
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file SecureWebSocket.ino
+ * @brief Secure WebSocket (wss://) and Server-Sent Events over TLS.
+ *
+ * WebSocket and SSE both run over the TLS 1.3 engine of the library. TLS encrypts the wss:// handshake,
+ * each frame and each SSE event. The handler code does not change: you register the same on_ws() /
+ * on_sse() routes. Only PROTOCORE_ENABLE_TLS and a TLS listener are necessary. The TLS layer is in the
+ * transport, and thus wss receive gives plaintext records to the frame parser. SSE only sends.
+ *
+ * Flash, open Serial at 115200 for the IP, then (the client cannot check a raw public key, thus -k):
+ *   wss://<ip>/ws       for example a browser console:  new WebSocket("wss://<ip>/ws")
+ *   curl -k -N https://<ip>/events                # live SSE stream over TLS
+ *
+ * WARNING: the key pair below is the public test key of RFC 8032 sec 7.1, TEST 1. Each person can read
+ * it. NEVER use it in production.
+ *
+ * NOTE: the library sources must also see the compile flag of an optional feature. Thus for PlatformIO,
+ * turn them on for the whole build, for example:
+ *     build_flags = -DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_WEBSOCKET=1
+ *                   -DPROTOCORE_ENABLE_TLS_RPK=1 -DPROTOCORE_ENABLE_TLS=1
+ * (Arduino IDE: the build_opt.h beside this sketch already sets them, and thus it builds as it is.)
+ */
 
 #define PROTOCORE_ENABLE_TLS 1
 #define PROTOCORE_ENABLE_TLS_RPK 1
@@ -63,28 +83,28 @@ PEM cert/key are elided here (see the `.ino`); the C++ is verbatim with comments
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
-PC server;
+// The Ed25519 public key (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
+static const uint8_t SERVER_PUBLIC_KEY[32] = {
+    0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe, 0xd3, 0xc9, 0x64, 0x07, 0x3a,
+    0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6, 0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a,
+};
 
-// Throwaway self-signed-style ECDSA P-256 server cert + key. DEMO ONLY.
-static const char SERVER_CERT_PEM[] = R"PEM(-----BEGIN CERTIFICATE-----
-... demo server cert (full PEM in the .ino) ...
------END CERTIFICATE-----
-)PEM";
-static const char SERVER_KEY_PEM[] = R"PEM(-----BEGIN EC PRIVATE KEY-----
-... demo server key - PUBLIC (full PEM in the .ino) ...
------END EC PRIVATE KEY-----
-)PEM";
+// The 32-byte seed that matches it (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
+static const uint8_t SERVER_SEED[32] = {
+    0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
+    0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
+};
 
 void ws_connect(uint8_t ws_id)
 {
-    server.ws_send_text(ws_id, "secure channel up - type something");
+    ws_send_text(ws_id, "secure channel up - type something");
 }
 
-void ws_message(uint8_t ws_id) // payload is plaintext even though the frame was encrypted
+void ws_message(uint8_t ws_id)
 {
     char out[WS_FRAME_SIZE + 8];
     snprintf(out, sizeof(out), "echo: %s", (const char *)ws_pool[ws_id].buf);
-    server.ws_send_text(ws_id, out);
+    ws_send_text(ws_id, out);
 }
 
 void ws_close(uint8_t ws_id)
@@ -94,7 +114,7 @@ void ws_close(uint8_t ws_id)
 
 void protocore_sse_connect(uint8_t protocore_sse_id)
 {
-    server.protocore_sse_send(protocore_sse_id, "subscribed", "tick");
+    protocore_sse_send(protocore_sse_id, "subscribed", "tick", NULL);
 }
 
 void setup()
@@ -111,25 +131,27 @@ void setup()
         Serial.print('.');
     }
     uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
+    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
                   (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
 
-    // Identical callbacks to the plaintext examples...
-    server.on_ws("/ws", ws_connect, ws_message, ws_close);
-    server.on_sse("/events", protocore_sse_connect);
+    on_ws("/ws", ws_connect, ws_message, ws_close);
+    on_sse("/events", protocore_sse_connect);
 
-    // ...only begin_tls() differs: now everything is encrypted on :443.
-    int32_t result = server.begin_tls(443, (const uint8_t *)SERVER_CERT_PEM, sizeof(SERVER_CERT_PEM),
-                                      (const uint8_t *)SERVER_KEY_PEM, sizeof(SERVER_KEY_PEM));
+    int32_t result =
+        begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), NULL);
     if (result < 0)
+    {
         Serial.printf("begin_tls() failed (error %d)\n", result);
+    }
     else
+    {
         Serial.println("wss:// + TLS SSE server on :443");
+    }
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 
     // Push an SSE counter once a second (encrypted over TLS to subscribers).
     static uint32_t last = 0;
@@ -139,7 +161,7 @@ void loop()
         last = millis();
         char buf[24];
         snprintf(buf, sizeof(buf), "%lu", (unsigned long)n++);
-        server.protocore_sse_broadcast("/events", buf, "tick");
+        protocore_sse_broadcast("/events", buf, "tick", NULL);
     }
 }
 ```

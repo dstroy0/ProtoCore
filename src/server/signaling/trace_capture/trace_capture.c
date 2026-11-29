@@ -10,7 +10,7 @@
  * pretrigger_samples (<= the compile-time max) and indexed with a running write cursor;
  * protocore_tc_trigger() reads it out oldest-first into the front of the window buffer. No
  * dynamic memory, no locks: feed() and trigger() are each a single bounded pass with no
- * blocking, so both are safe to call from an ISR (a DMA-complete callback and a GPIO
+ * blocking. Thus both are safe to call from an ISR (a DMA-complete callback and a GPIO
  * trigger ISR respectively).
  */
 
@@ -19,7 +19,7 @@
 #if PROTOCORE_ENABLE_TRACE_CAPTURE
 
 #include "memoria_operor/memoria_operor.h"
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/signaling/trace_capture/trace_capture.h"
 
 #include "server/clock/clock.h" // protocore_cycles()
@@ -49,7 +49,7 @@ struct TraceCaptureStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define TRACE_CAPTURE_OFF_CTX 0u
 static_assert(TRACE_CAPTURE_OFF_CTX + sizeof(struct TraceCaptureStorage) <= PROTOCORE_TRACE_CAPTURE_BORROW,
@@ -72,12 +72,17 @@ typedef struct
 } TraceCaptureOwnCtx;
 static TraceCaptureOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(trace_capture_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TRACE_CAPTURE_BORROW));
+LocusCarcerum(trace_capture_span_site, MMGR_MINIMUM_SECURITY(trace_capture_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_trace_capture_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_TRACE_CAPTURE_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&trace_capture_span_site.trace_capture_span_cells,
+                                                             PROTOCORE_TRACE_CAPTURE_BORROW);
     }
     return s_own.span;
 }
@@ -209,7 +214,7 @@ void protocore_trace_capture_end(uint8_t *work)
     TRACE_CAPTURE_CTX(work)->capturing = EMBED_FALSE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 TraceCaptureVars TraceCaptureV;
 

@@ -4,7 +4,7 @@
 """Compile every capability-gated module with the capability OFF, and say what each one does.
 
 WHY THIS EXISTS. A hardware capability has two arms and the host answers only one of them:
-test/core_setup/hal/host states PROTOCORE_PLATFORM_HAS_BUS 1, so the #else half of every bus-owning
+test/core_setup/hal/host states PROTOCORE_PLATFORM_HAS_BUS 1. Thus the #else half of every bus-owning
 peripheral is text that nothing has ever compiled. Three of them rotted all the way through -
 each defined the pre-namespace flat API while its table went on binding entries that existed only
 in the arm the host does build - and the whole matrix stayed green the entire time, because a green
@@ -48,7 +48,7 @@ INCLUDES = [
     "test",
 ]
 # A capability is a hardware answer the vendor states, which is what makes its off-arm unbuildable
-# by anything the host runs. Read from the file that demands them rather than listed here.
+# by anything the host runs. Read from the file that demands them and not listed here.
 CAPS_FILE = "src/config/hardware_capabilities/hw_caps_en_error.h"
 
 
@@ -105,7 +105,7 @@ def gaters(cap, flags_of):
                 out.append((rel, known[0], known[1]))
             else:
                 # Built by no env at all: the file's own gate is the only thing to go on, and the
-                # verdict is worth less. Said out loud rather than folded in silently.
+                # verdict is worth less. Said out loud and not folded in silently.
                 m = re.search(r"^#if\s+(PROTOCORE_ENABLE_\w+)", s, re.M)
                 out.append((rel, None, ["%s=1" % m.group(1)] if m else []))
     return sorted(out)
@@ -144,7 +144,7 @@ def classify(rel, cap, flags):
         return "compiles", ""
     # An #error ANYWHERE is the module refusing on purpose, and the verdict stops there. gcc does
     # not: it reports the #error and carries on through a file the directive just said should not be
-    # compiled, so pmbus - which refuses correctly - also reported three undefined statics from the
+    # compiled. Thus pmbus - which refuses correctly - also reported three undefined statics from the
     # arm its own refusal skipped. Reading those as the verdict called a correct module broken.
     errs = [ln for ln in log.splitlines() if ERROR_LABEL in ln]
     if any("#error" in e for e in errs):

@@ -16,7 +16,7 @@
  *         then syncs the RTCM3 stream, CRC-validates each frame, decodes the 1005, and prints the base's
  *         ECEF position (and the lat/lon it converts back to).
  *
- * Both modules are u-blox 6/7-class (GT-U7), which do NOT output raw carrier-phase measurements, so the
+ * Both modules are u-blox 6/7-class (GT-U7), which do NOT output raw carrier-phase measurements. Thus the
  * base cannot generate the RTCM *observation* (MSM) messages a rover needs to compute a true cm-level RTK
  * fix - that needs an F9P/M8T-class receiver (u-blox RXM-RAWX). This example therefore proves the whole
  * correction-transport pipeline end to end (survey-in -> caster -> NTRIP client -> RTCM3 decode); swapping
@@ -25,7 +25,7 @@
  * FLASH: set NTRIP_ROLE below (BASE on one board, ROVER on the other). On the rover, set BASE_IP to the
  * base board's IP (printed by the base at boot). Open Serial @ 115200 to watch each side.
  *
- * NOTE (PlatformIO): the caster is compiled into the *library*, so the flag must reach the whole build:
+ * NOTE (PlatformIO): the caster is compiled into the *library*. Thus the flag must reach the whole build:
  * `build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_NTRIP_CASTER=1 -DPROTOCORE_ENABLE_NMEA0183=1`. In the Arduino IDE it is set in build_opt.h.
  */
 
@@ -38,8 +38,13 @@
 #define NTRIP_ROLE_BASE 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "services/timing_position/gnss/gnss_survey/gnss_survey.h"
 #include "services/timing_position/gnss/rtcm3/rtcm3.h"
 #include "services/timing_position/nmea0183/nmea0183.h"
@@ -153,7 +158,7 @@ void loop()
     if (read_nmea_line(line, sizeof(line), &len))
     {
         Nmea0183 m;
-        if (protocore_nmea0183_parse(line, strlen(line), &m) && m.type[0] == 'G' && m.type[1] == 'G' && m.type[2] == 'A')
+        if (protocore_nmea0183_parse(line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX), &m) && m.type[0] == 'G' && m.type[1] == 'G' && m.type[2] == 'A')
         {
             if (!s_surveyed)
             {
@@ -204,11 +209,19 @@ static bool s_streaming = false;
 static void connect_ntrip()
 {
     Serial.printf("connecting to caster %s:%u /%s ...\n", BASE_IP, CASTER_PORT, MOUNTPOINT);
-    TcpClientV.dial.host = BASE_IP;
-    TcpClientV.dial.port = CASTER_PORT;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    s_client = TcpClientV.i32;
+    DialV.dial.host = BASE_IP;
+    DialV.dial.port = CASTER_PORT;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    s_client = DialV.i32;
     if (s_client < 0)
     {
         Serial.println("connect failed; retrying");
@@ -217,7 +230,7 @@ static void connect_ntrip()
     // NTRIP 1.0 request. (A caster that speaks 2.0 answers HTTP/1.1 200; we accept either.)
     char req[96];
     int rn =
-        snprintf(req, sizeof(req), "GET /%s HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n", MOUNTPOINT);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /") - 1u), "GET /"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n") - 1u), " HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MOUNTPOINT))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = spec, .vals = values, .nvals = 1u); }());
     if (rn > 0)
     {
         TcpClientV.cid = s_client;
@@ -264,7 +277,7 @@ static void protocore_rtcm_push(uint8_t b)
         size_t off = protocore_rtcm3_sync(s_rtcm, s_rtcm_len); // drop bytes before the next 0xD3 preamble
         if (off > 0)
         {
-            memmove(s_rtcm, s_rtcm + off, s_rtcm_len - off);
+            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (s_rtcm), .src = (s_rtcm + off), .bytes = (s_rtcm_len - off));
             s_rtcm_len -= off;
         }
         Rtcm3Frame f;
@@ -290,7 +303,7 @@ static void protocore_rtcm_push(uint8_t b)
         {
             Serial.println("RTCM frame CRC mismatch (dropped)");
         }
-        memmove(s_rtcm, s_rtcm + used, s_rtcm_len - used); // consume the frame
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (s_rtcm), .src = (s_rtcm + used), .bytes = (s_rtcm_len - used)); // consume the frame
         s_rtcm_len -= used;
     }
 }

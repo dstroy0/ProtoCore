@@ -15,7 +15,7 @@ This measures the one that works.
     gcovr per env directory -> coverage_reports/<env>.json
     gcovr --add-tracefile   -> test/coverage.xml   (SonarQube generic)
 
-Per env rather than one pass over the whole tree, for the reason gen_coverage.sh already gives: a
+Per env and not one pass over the whole tree, for the reason gen_coverage.sh already gives: a
 single gcovr over every env's objects cannot tell which env exercised which line, and one env that
 aborts takes the whole report with it. A union of per-env tracefiles loses only the env that failed.
 

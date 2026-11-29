@@ -14,7 +14,7 @@ EMBED_BEGIN_DECLS
 frame, the 64-byte sync packet header, and the NEGOTIATE exchange.
  *
  * Windows-share program storage is a common CNC file path (Fanuc / Haas / Mazak / Heidenhain
- * expose one), so a device can read/write `.nc` files over SMB2. This is the pure wire layer:
+ * expose one). Thus a device can read/write `.nc` files over SMB2. This is the pure wire layer:
  * build the little-endian SMB2 messages and parse the responses; the TCP socket is the
  * application's. All fields are little-endian (SMB2 is a little-endian protocol).
  *
@@ -36,17 +36,16 @@ frame, the 64-byte sync packet header, and the NEGOTIATE exchange.
  * signing key (derive_signing_key), and signs the session with AES-128-CMAC (protocore_smb2_sign_cmac /
  * _verify_cmac; crypto/aes_cmac) - the KDF assembly + CMAC cross-checked byte-for-byte against impacket.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing
- * between calls, so there is no state to keep and nothing to wipe. The parameter is there so
- * a caller drives every namespace the same way.
+ * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
+ * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
 // PROTOCORE_SMB2_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert, so a feature
-// combination that does not fit fails to compile rather than overrunning at run time.
+// it into its arena. Its size and its offset are each a static_assert. Thus a feature
+// combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Fixed SMB2 sync header size (MS-SMB2 §2.2.1). */
 #define PROTOCORE_SMB2_HEADER_SIZE 64
@@ -306,7 +305,7 @@ static inline size_t protocore_smb2_cipher_nonce_len(uint16_t cipher)
     }
 }
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     size_t (*transport_frame)(const uint8_t *, uint8_t *, size_t, const uint8_t *, size_t);
@@ -357,7 +356,7 @@ PROTOCORE_NS_LAYOUT(Smb2Ns, transport_frame, transport_len, build_header, parse_
 /**
  * @brief Prefix an SMB2 message with the 4-byte Direct-TCP transport header (`0x00` + a 24-bit
  *        big-endian length) into @p out.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param msg Msg
@@ -368,7 +367,7 @@ size_t protocore_smb2_transport_frame(const uint8_t *work, uint8_t *out, size_t 
                                       size_t msg_len);
 /**
  * @brief Read the Direct-TCP transport length prefix.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
  * @return the SMB2 message length that follows the 4-byte prefix, or 0 if @p len < 4 or the first
@@ -377,7 +376,7 @@ size_t protocore_smb2_transport_frame(const uint8_t *work, uint8_t *out, size_t 
 uint32_t protocore_smb2_transport_len(const uint8_t *work, const uint8_t *buf, size_t len);
 /**
  * @brief Build a 64-byte SMB2 sync header into buf.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param command Command
@@ -391,7 +390,7 @@ size_t protocore_smb2_build_header(const uint8_t *work, uint8_t *buf, size_t cap
                                    uint16_t credit_request, uint64_t message_id, uint32_t tree_id, uint64_t session_id);
 /**
  * @brief Parse a 64-byte SMB2 sync header (validates ProtocolId + StructureSize).
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
  * @param out Out
@@ -400,7 +399,7 @@ size_t protocore_smb2_build_header(const uint8_t *work, uint8_t *buf, size_t cap
 embed_bool protocore_smb2_parse_header(const uint8_t *work, const uint8_t *buf, size_t len, Smb2Header *out);
 /**
  * @brief Build a NEGOTIATE request (header + body) offering SMB 2.0.2 / 2.1 / 3.0 / 3.0.2.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param client_guid the 16-byte client GUID 16 bytes
@@ -411,7 +410,7 @@ size_t protocore_smb2_build_negotiate(const uint8_t *work, uint8_t *buf, size_t 
                                       uint16_t security_mode);
 /**
  * @brief Parse a NEGOTIATE response message (the SMB2 header + §2.2.4 body).
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg the SMB2 message (starting at the sync header, transport prefix already stripped)
  * @param len Len
  * @param out Out
@@ -420,10 +419,11 @@ size_t protocore_smb2_build_negotiate(const uint8_t *work, uint8_t *buf, size_t 
 embed_bool protocore_smb2_parse_negotiate_response(const uint8_t *work, const uint8_t *msg, size_t len,
                                                    Smb2NegotiateResp *out);
 /**
- * @brief Build an SMB 3.1.1 NEGOTIATE request: the dialect list SMB 2.0.2 .. 3.1.1 followed by the
- *        mandatory PREAUTH_INTEGRITY_CAPABILITIES negotiate context (SHA-512 + @p salt), a
- *        SIGNING_CAPABILITIES context advertising AES-CMAC, and an ENCRYPTION_CAPABILITIES context listing
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @brief Build an SMB 3.1.1 NEGOTIATE request: the dialect list SMB 2.0.2 .. 3.1.1, then the
+ *        mandatory PREAUTH_INTEGRITY_CAPABILITIES negotiate context (SHA-512 + @p salt). A
+ *        SIGNING_CAPABILITIES context offers AES-CMAC. When the call offers encryption, an
+ *        ENCRYPTION_CAPABILITIES context gives the ciphers in order of preference (§2.2.3.1.2).
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param client_guid 16 bytes
@@ -438,10 +438,10 @@ size_t protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, siz
                                           uint16_t security_mode, const uint8_t *salt, size_t salt_len,
                                           const uint16_t *ciphers, size_t cipher_count);
 /**
- * @brief Walk the negotiate-context list of a 3.1.1 NEGOTIATE response (located by NegotiateContextOffset
- *        / NegotiateContextCount in the §2.2.4 body) and extract the preauth hash + salt, the signing
- *        algorithm, and the cipher. Every context header and its data are bounds-checked against @p len.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @brief Walk the negotiate-context list of a 3.1.1 NEGOTIATE response, and extract the preauth hash +
+ *        salt, the signing algorithm and the cipher. NegotiateContextOffset / NegotiateContextCount in the
+ *        §2.2.4 body give the list. The call checks each context header and its data against @p len.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg Msg
  * @param len Len
  * @param out Out
@@ -451,13 +451,13 @@ embed_bool protocore_smb2_parse_negotiate_contexts(const uint8_t *work, const ui
                                                    Smb2NegotiateContexts *out);
 /**
  * @brief Seed the preauth-integrity hash with 64 zero bytes (the initial .
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param p P
  */
 void protocore_smb2_preauth_init(const uint8_t *work, SmbPreauth *p);
 /**
  * @brief Fold one handshake message into the preauth-integrity hash: hash = .
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param crypto_work Crypto work
  * @param p P
  * @param msg Msg
@@ -467,7 +467,7 @@ void protocore_smb2_preauth_update(const uint8_t *work, uint8_t *crypto_work, Sm
                                    size_t len);
 /**
  * @brief Build a SESSION_SETUP request (header + §2.2.5 body) carrying a security token.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param message_id the SMB2 MessageId (increments across the exchange)
@@ -482,7 +482,7 @@ size_t protocore_smb2_build_session_setup(const uint8_t *work, uint8_t *buf, siz
                                           size_t sec_len);
 /**
  * @brief Parse a SESSION_SETUP response message (the SMB2 header + §2.2.6 body).
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg the SMB2 message (starting at the sync header, transport prefix already stripped)
  * @param len Len
  * @param out Out
@@ -492,7 +492,7 @@ embed_bool protocore_smb2_parse_session_setup_response(const uint8_t *work, cons
                                                        Smb2SessionSetupResp *out);
 /**
  * @brief Build a TREE_CONNECT request (header + §2.2.9 body) for a share path.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param message_id Message id
@@ -505,7 +505,7 @@ size_t protocore_smb2_build_tree_connect(const uint8_t *work, uint8_t *buf, size
                                          uint64_t session_id, const uint8_t *path_utf16, size_t path_len);
 /**
  * @brief Parse a TREE_CONNECT response message (validates command + StructureSize 16).
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg Msg
  * @param len Len
  * @param out Out
@@ -515,7 +515,7 @@ embed_bool protocore_smb2_parse_tree_connect_response(const uint8_t *work, const
                                                       Smb2TreeConnectResp *out);
 /**
  * @brief Build a CREATE request (header + §2.2.13 body) to open/create a file on the tree.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param message_id Message id
@@ -535,7 +535,7 @@ size_t protocore_smb2_build_create(const uint8_t *work, uint8_t *buf, size_t cap
                                    const uint8_t *name_utf16, size_t name_len);
 /**
  * @brief Parse a CREATE response message (validates command + StructureSize 89, FileId in bounds).
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg Msg
  * @param len Len
  * @param out Out
@@ -545,7 +545,7 @@ embed_bool protocore_smb2_parse_create_response(const uint8_t *work, const uint8
                                                 Smb2CreateResp *out);
 /**
  * @brief Build a CLOSE request (header + §2.2.15 body) for an open FileId.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param message_id Message id
@@ -558,7 +558,7 @@ size_t protocore_smb2_build_close(const uint8_t *work, uint8_t *buf, size_t cap,
                                   uint64_t session_id, uint32_t tree_id, const uint8_t *file_id);
 /**
  * @brief Parse a CLOSE response message (validates command + StructureSize 60).
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg Msg
  * @param len Len
  * @param out Out
@@ -567,7 +567,7 @@ size_t protocore_smb2_build_close(const uint8_t *work, uint8_t *buf, size_t cap,
 embed_bool protocore_smb2_parse_close_response(const uint8_t *work, const uint8_t *msg, size_t len, Smb2CloseResp *out);
 /**
  * @brief Build a READ request (header + §2.2.19 body) for length bytes at .
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param message_id Message id
@@ -583,7 +583,7 @@ size_t protocore_smb2_build_read(const uint8_t *work, uint8_t *buf, size_t cap, 
                                  uint64_t offset);
 /**
  * @brief Parse a READ response message (validates command + StructureSize 17, data within bounds).
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg Msg
  * @param len Len
  * @param out Out
@@ -592,7 +592,7 @@ size_t protocore_smb2_build_read(const uint8_t *work, uint8_t *buf, size_t cap, 
 embed_bool protocore_smb2_parse_read_response(const uint8_t *work, const uint8_t *msg, size_t len, Smb2ReadResp *out);
 /**
  * @brief Build a WRITE request (header + §2.2.21 body) writing data at .
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param message_id Message id
@@ -609,7 +609,7 @@ size_t protocore_smb2_build_write(const uint8_t *work, uint8_t *buf, size_t cap,
                                   size_t data_len, uint64_t offset);
 /**
  * @brief Parse a WRITE response message (validates command + StructureSize 17).
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param msg Msg
  * @param len Len
  * @param out Out
@@ -617,21 +617,22 @@ size_t protocore_smb2_build_write(const uint8_t *work, uint8_t *buf, size_t cap,
  */
 embed_bool protocore_smb2_parse_write_response(const uint8_t *work, const uint8_t *msg, size_t len, Smb2WriteResp *out);
 /**
- * @brief Sign an SMB2 message in place (MS-SMB2 §3.1.4.1, SMB 2.x). Sets SMB2_FLAGS_SIGNED in the Flags
- *        field, zeroes the 16-byte Signature, HMAC-SHA256s the whole message under the 16-byte session
- *        signing @p key, and writes the MAC's first 16 octets into the Signature field.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @brief Sign an SMB2 message in place (MS-SMB2 §3.1.4.1, SMB 2.x). It sets SMB2_FLAGS_SIGNED in the
+ *        Flags field and zeroes the 16-byte Signature. Then it computes HMAC-SHA256 over the whole message
+ *        with the 16-byte session signing @p key. It writes the first 16 octets of the MAC into the
+ *        Signature field.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param crypto_work Crypto work
  * @param key the session signing key (16 octets; the NTLMv2 session key for SMB 2.x) 16 bytes
  * @param msg the full message (header + body), modified in place; must be at least a 64-byte header
- * @param msg_len total message length. A message shorter than the header is left untouched
+ * @param msg_len total message length. The call does not change a message shorter than the header.
  */
 void protocore_smb2_sign(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg, size_t msg_len);
 /**
- * @brief Verify an SMB2 message's signature (MS-SMB2 §3.1.5.1). Recomputes the HMAC-SHA256 over @p msg
- *        with the Signature field zeroed and constant-time-compares the first 16 octets to the received
- *        Signature. @p msg is restored unchanged before returning.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @brief Verify an SMB2 message's signature (MS-SMB2 §3.1.5.1). It computes the HMAC-SHA256 over @p msg
+ *        again, with the Signature field zeroed. Then it compares the first 16 octets to the received
+ *        Signature in constant time. Before it returns, it puts @p msg back to its first state.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param crypto_work Crypto work
  * @param key 16 bytes
  * @param msg Msg
@@ -641,11 +642,11 @@ void protocore_smb2_sign(const uint8_t *work, uint8_t *crypto_work, const uint8_
 embed_bool protocore_smb2_verify(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg,
                                  size_t msg_len);
 /**
- * @brief Sign an SMB2 message in place with AES-128-CMAC (MS-SMB2 §3.1.4.1, SMB 3.x). Identical framing
- *        to ::protocore_smb2_sign - sets SMB2_FLAGS_SIGNED, zeroes the Signature, MACs the whole message under
- *        the 16-byte SMB 3.x signing @p key - but the MAC is AES-CMAC, whose full 16-octet tag is the
- *        Signature. @p msg shorter than a 64-byte header is left untouched.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @brief Sign an SMB2 message in place with AES-128-CMAC (MS-SMB2 §3.1.4.1, SMB 3.x). The steps are
+ *        those of ::protocore_smb2_sign. It sets SMB2_FLAGS_SIGNED, zeroes the Signature and computes a MAC
+ *        over the whole message with the 16-byte SMB 3.x signing @p key. But the MAC is AES-CMAC, and its
+ *        full 16-octet tag is the Signature. The call does not change a @p msg shorter than a 64-byte header.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param crypto_work Crypto work
  * @param key 16 bytes
  * @param msg Msg
@@ -654,10 +655,10 @@ embed_bool protocore_smb2_verify(const uint8_t *work, uint8_t *crypto_work, cons
 void protocore_smb2_sign_cmac(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg,
                               size_t msg_len);
 /**
- * @brief Verify an AES-128-CMAC-signed SMB2 message (MS-SMB2 §3.1.5.1, SMB 3.x). Recomputes the CMAC
- *        with the Signature zeroed and constant-time-compares to the received Signature; @p msg is
- *        restored unchanged.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @brief Verify an AES-128-CMAC-signed SMB2 message (MS-SMB2 §3.1.5.1, SMB 3.x). It computes the CMAC
+ *        again with the Signature zeroed, and compares it to the received Signature in constant time.
+ *        Then it puts @p msg back to its first state.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param crypto_work Crypto work
  * @param key 16 bytes
  * @param msg Msg
@@ -668,7 +669,7 @@ embed_bool protocore_smb2_verify_cmac(const uint8_t *work, uint8_t *crypto_work,
                                       size_t msg_len);
 /**
  * @brief Derive the 16-byte SMB 3.x signing key from the NTLM session key .
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param session_key the 16-byte NTLM ExportedSessionKey (SessionBaseKey for NTLMv2 with no key exch) 16 bytes
  * @param dialect the negotiated DialectRevision (only 3.1.1 vs pre-3.1.1 matters here)
  * @param preauth the 64-byte final preauth-integrity hash; required iff dialect == 3.1.1, else ignored
@@ -679,7 +680,7 @@ embed_bool protocore_smb2_derive_signing_key(const uint8_t *work, const uint8_t 
                                              const uint8_t *preauth, uint8_t *out_key);
 /**
  * @brief Derive the two SMB 3.x cipher keys from the NTLM session key .
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param session_key 16 bytes
  * @param dialect Dialect
  * @param preauth Preauth
@@ -692,11 +693,12 @@ embed_bool protocore_smb2_derive_encryption_keys(const uint8_t *work, const uint
                                                  const uint8_t *preauth, size_t key_len, uint8_t *out_c2s,
                                                  uint8_t *out_s2c);
 /**
- * @brief Encrypt one SMB2 message into a TRANSFORM_HEADER-wrapped blob (MS-SMB2 §3.1.4.3): a 52-byte header
- *        (ProtocolId, the AEAD tag in Signature, @p nonce, OriginalMessageSize, Flags=Encrypted, @p
- *        session_id) followed by the ciphertext. AAD is the header from the Nonce field to its end. The
- *        codec dispatches on @p cipher (AES-128/256-GCM or AES-128/256-CCM).
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @brief Encrypt one SMB2 message into a blob with a TRANSFORM_HEADER (MS-SMB2 §3.1.4.3). The blob is a
+ *        52-byte header and then the ciphertext. The header holds the ProtocolId, the AEAD tag in
+ *        Signature, @p nonce, OriginalMessageSize, Flags=Encrypted and @p session_id. AAD is the header
+ *        from the Nonce field to its end. The codec selects the algorithm from @p cipher (AES-128/256-GCM
+ *        or AES-128/256-CCM).
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param cipher one of Smb2Cipher; selects the key length and AEAD nonce length
  * @param key cipher key (protocore_smb2_cipher_key_len(cipher) bytes, i.e. the C2S key)
  * @param nonce the 16-byte Nonce field; the leading nonce-length bytes must be UNIQUE per key (caller
@@ -710,9 +712,10 @@ embed_bool protocore_smb2_derive_encryption_keys(const uint8_t *work, const uint
 size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *nonce,
                               uint64_t session_id, const uint8_t *msg, size_t msg_len, uint8_t *out, size_t out_cap);
 /**
- * @brief Decrypt a TRANSFORM_HEADER-wrapped SMB2 message (MS-SMB2 §3.1.4.4): validates the ProtocolId and
- *        verifies the AEAD tag (constant time) before exposing any plaintext, dispatching on @p cipher.
- * @param work PROTOCORE_SMB2_BORROW bytes the caller took. Not held past the call.
+ * @brief Decrypt a TRANSFORM_HEADER-wrapped SMB2 message (MS-SMB2 §3.1.4.4). It validates the ProtocolId,
+ *        and verifies the AEAD tag in constant time before it gives out any plaintext. It selects the
+ *        algorithm from @p cipher.
+ * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param cipher one of Smb2Cipher; key the S2C cipher key; out needs >= OriginalMessageSize
  * @param key Key
  * @param in In

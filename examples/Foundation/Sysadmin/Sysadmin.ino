@@ -6,7 +6,7 @@
  * @brief System-administration example: a dark-themed HTML/CSS dashboard, a
  *        stats API, and a clean reboot sequencer.
  *
- * This example showcases:
+ * This example shows:
  *   1. Serving a single-page dashboard from a PROGMEM string.
  *   2. Responsive CSS-grid styling with dark-mode aesthetics.
  *   3. A hardware-stats endpoint (/api/sysinfo): heap, CPU, WiFi RSSI, etc.
@@ -20,6 +20,9 @@
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -276,7 +279,7 @@ const char *get_reset_reason_string(esp_reset_reason_t reason)
 bool verify_admin_privileges(const HttpReq *req)
 {
     const char *token = HttpParser.get_header(protocore_http_parser_span(), req, "X-Admin-Token");
-    return (token && strcmp(token, ADMIN_TOKEN) == 0);
+    return (token && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (token), .cap = MMGR_CARCER_MAX, .other = (ADMIN_TOKEN), .ci = EMBED_FALSE)) == 0);
 }
 
 // --- HttpRoute Handlers ---
@@ -302,27 +305,10 @@ void handle_get_sysinfo(uint8_t slot_id, HttpReq *req)
     Physical.wifi_ssid(protocore_physical_span());
     uint32_t ip = protocore_physical_egress_ipv4();
     char ip_str[16];
-    snprintf(ip_str, sizeof(ip_str), "%u.%u.%u.%u", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-             (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)(ip & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 8) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 16) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 24) & 0xFF)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip_str), .cap = (size_t)(sizeof(ip_str)), .spec = spec, .vals = values, .nvals = 4u); }());
 
     char response_buf[384];
-    snprintf(response_buf, sizeof(response_buf),
-             "{"
-             "\"free_heap\":%u,"
-             "\"min_free_heap\":%u,"
-             "\"max_alloc_heap\":%u,"
-             "\"uptime_ms\":%lu,"
-             "\"reset_reason\":\"%s\","
-             "\"chip_revision\":%d,"
-             "\"cpu_freq_mhz\":%d,"
-             "\"wifi_rssi\":%d,"
-             "\"wifi_ssid\":\"%s\","
-             "\"wifi_channel\":%d,"
-             "\"ip_address\":\"%s\""
-             "}",
-             ESP.getFreeHeap(), ESP.getMinFreeHeap(), ESP.getMaxAllocHeap(), millis(),
-             get_reset_reason_string(esp_reset_reason()), ESP.getChipRevision(), ESP.getCpuFreqMHz(), protocore_physical_rssi(),
-             ssid, protocore_physical_channel(), ip_str);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"free_heap\":") - 1u), "{\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"min_free_heap\":") - 1u), ",\"min_free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"max_alloc_heap\":") - 1u), ",\"max_alloc_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"uptime_ms\":") - 1u), ",\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"reset_reason\":\"") - 1u), ",\"reset_reason\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"chip_revision\":") - 1u), "\",\"chip_revision\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"cpu_freq_mhz\":") - 1u), ",\"cpu_freq_mhz\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"wifi_rssi\":") - 1u), ",\"wifi_rssi\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"wifi_ssid\":\"") - 1u), ",\"wifi_ssid\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"wifi_channel\":") - 1u), "\",\"wifi_channel\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ip_address\":\"") - 1u), ",\"ip_address\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(ESP.getFreeHeap())), MMGR_VU64((uint64_t)(ESP.getMinFreeHeap())), MMGR_VU64((uint64_t)(ESP.getMaxAllocHeap())), MMGR_VU64((uint64_t)(millis())), MMGR_VSTR((const char *)(get_reset_reason_string(esp_reset_reason()))), MMGR_VI64((int64_t)(ESP.getChipRevision())), MMGR_VI64((int64_t)(ESP.getCpuFreqMHz())), MMGR_VI64((int64_t)(protocore_physical_rssi())), MMGR_VSTR((const char *)(ssid)), MMGR_VI64((int64_t)(protocore_physical_channel())), MMGR_VSTR((const char *)(ip_str))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 11u); }());
 
     send_text(slot_id, 200, "application/json", response_buf);
 }

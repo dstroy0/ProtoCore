@@ -9,7 +9,7 @@
  * word out, and a byte run in either direction. Each writes into a caller-owned buffer, takes no
  * heap and no `<stdlib.h>`, and is inline so an unused one costs nothing.
  *
- * The decoders report failure through a negative return rather than a sentinel digit, so a
+ * The decoders report failure through a negative return and not a sentinel digit. Thus a
  * malformed byte can never be mistaken for a valid zero.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -24,7 +24,7 @@
 /**
  * @brief The two digit tables: the only thing this module owns.
  *
- * One definition for the whole library rather than a copy per translation unit. Immutable, so a
+ * One definition for the whole library and not a copy per translation unit. Immutable. Thus a
  * site that only needs a digit indexes it directly instead of going through a call.
  */
 typedef struct
@@ -42,7 +42,7 @@ typedef struct
     uint8_t nibble;   ///< the nibble a digit lookup renders
     char ch;          ///< the character a value lookup reads
     uint32_t v;       ///< the value a u32 render writes
-    embed_bool upper; ///< render A-F rather than a-f
+    embed_bool upper; ///< render A-F and not a-f
 } HexArgs;
 
 /** @brief The buffers a run conversion moves between. */
@@ -115,18 +115,18 @@ typedef struct
     void (*const decode)(const uint8_t *work);
 } HexNs;
 
-// What the table binds, defined once in the .c and taking one parameter each: everything
-// else an entry needs is an operand in HexV or a region of the borrow at a fixed offset.
+// What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
+// is an operand in HexV, or a region of the borrow at a fixed offset.
 void protocore_hex_digit(const uint8_t *work);
 void protocore_hex_val(const uint8_t *work);
 void protocore_hex_u32(const uint8_t *work);
 void protocore_hex_encode(const uint8_t *work);
 void protocore_hex_decode(const uint8_t *work);
 
-// `static const`, initialised HERE rather than `extern` against a definition in the .c: a
-// const object whose initializer every translation unit can see is a COMPILE-TIME FACT, so
-// `Hex.digit(work)` resolves to a named function and becomes a DIRECT call. An extern table
-// leaves the call indirect and the symbol live at every level, -O2 -flto included.
+// The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
+// sees the initializer, and thus the compiler knows the table. Thus `Hex.digit(work)` resolves to a named function and
+// becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
+// included.
 static const HexNs Hex __attribute__((unused)) = {
     .digit = protocore_hex_digit,
     .val = protocore_hex_val,

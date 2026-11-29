@@ -8,11 +8,12 @@ protocore_add_module(network_drivers/tls/handshake
     server/core/worker
     crypto/asymmetric/curve25519
     crypto/asymmetric/ed25519
+    crypto/aead/aesgcm
     crypto/ct_eq
     crypto/x509/x509
     crypto/x509/x509_types
     crypto/x509/x509_verify
     mmgr
-    network_drivers/presentation/http/http3/tls13_rpk
+    network_drivers/tls/tls13_rpk
     network_drivers/tls
 )

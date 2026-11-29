@@ -12,8 +12,9 @@ EMBED_BEGIN_DECLS
  * @file http_parser.h
  * @brief HttpParser..
  *
- * @c work is PROTOCORE_HTTP_PARSER_BORROW bytes the CALLER took, at an address it knows. It is not held past the call,
- * so nothing here aliases it. How those bytes are carved is this module's and is never named here.
+ * @c work is PROTOCORE_HTTP_PARSER_BORROW bytes the CALLER took, at an address it knows. The module does not keep it
+ * after the call. Thus nothing here points into it. This module decides how to divide those bytes, and this header does
+ * not name the division.
  */
 
 EMBED_ENUM_BYTE(ParseState, PARSE_METHOD, PARSE_PATH, PARSE_QUERY, PARSE_VERSION, PARSE_HEADER_KEY, PARSE_HEADER_VAL,
@@ -89,11 +90,11 @@ typedef void (*HttpStreamAbortCb)(HttpReq *req);
  * @brief The per-slot request table every HTTP layer parses into and reads back out of.
  *
  * Not an entry: it is the shared cross-TU substrate a caller indexes by slot, not something the
- * namespace hands out, so it is reached by name.
+ * namespace hands out. Thus it is reached by name.
  */
 extern HttpReq http_pool[CONN_POOL_SLOTS];
 
-/** @brief Dispatch table. Addressed by offset, so the layout is asserted below. */
+/** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     void (*set_stream_hooks)(uint8_t *, HttpStreamBeginCb, HttpStreamDataCb, HttpStreamAbortCb);
@@ -111,7 +112,7 @@ PROTOCORE_NS_LAYOUT(HttpParserNs, set_stream_hooks, reset, feed, get_header, get
 
 /**
  * @brief Set_stream_hooks.
- * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param begin Begin
  * @param data Data
  * @param abort Abort
@@ -120,20 +121,20 @@ void protocore_http_parser_set_stream_hooks(uint8_t *work, HttpStreamBeginCb beg
                                             HttpStreamAbortCb abort);
 /**
  * @brief Reset.
- * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Req
  */
 void protocore_http_parser_reset(const uint8_t *work, HttpReq *req);
 /**
  * @brief Feed.
- * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Req
  * @param byte Byte
  */
 void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte);
 /**
  * @brief Get_header.
- * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Req
  * @param key Key
  * @return The const char *.
@@ -141,7 +142,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
 const char *protocore_http_parser_get_header(const uint8_t *work, const HttpReq *req, const char *key);
 /**
  * @brief Get_cookie.
- * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Req
  * @param name Name
  * @param out Out
@@ -152,7 +153,7 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
                                             size_t out_size);
 /**
  * @brief Forwarded_client.
- * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Req
  * @param ip_out Ip out
  * @param ip_cap Ip cap
@@ -163,7 +164,7 @@ embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const Htt
                                                   embed_bool *is_https);
 /**
  * @brief Get_query.
- * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Req
  * @param key Key
  * @return The const char *.
@@ -171,7 +172,7 @@ embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const Htt
 const char *protocore_http_parser_get_query(const uint8_t *work, const HttpReq *req, const char *key);
 /**
  * @brief Get_form.
- * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Req
  * @param key Key
  * @param out Out
@@ -182,7 +183,7 @@ embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *re
                                           size_t out_size);
 /**
  * @brief Get_param.
- * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. Not held past the call.
+ * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Req
  * @param key Key
  * @return The const char *.
@@ -194,9 +195,9 @@ typedef void (*HttpStreamDataCb)(HttpReq *req, const uint8_t *data, size_t len);
 /**
  * @brief The PROTOCORE_HTTP_PARSER_BORROW bytes this module's state lives in.
  *
- * Stated beside the namespace rather than on it: an entry takes a borrow, and this is where
- * that borrow comes from. Taken once from the end of the pool, which no mark and no release
- * walks, so the state lasts the life of the program.
+ * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
+ * Taken once from the end of the pool, which no mark and no release walks. Thus the state lasts the life of the
+ * program.
  *
  * @return the span.
  */

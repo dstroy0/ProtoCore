@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reducing a file to its shape, so two copies of one tool match after they have drifted apart.
+"""Reducing a file to its shape. Thus two copies of one tool match after they have drifted apart.
 
 An exact hash finds no match between two copies that differ in the header line, in a project name
 inside a docstring, in where a formatter breaks a line, or in one identifier. A reader does not see
@@ -14,13 +14,13 @@ those differences, and a byte comparison fails on each of them.
 `exact` is the SHA-256 of the file with line endings normalized. `shaped` is the hash of what
 remains after four reductions:
 
-  1. Comments and docstrings come off. Most drift between copies is in prose, such as "rather than"
+  1. Comments and docstrings come off. Most drift between copies is in prose, such as "and not"
      in one copy and "instead of" in the other.
   2. String literals fold to one token. A project name inside a message is that project's, and the
      code around it is everybody's.
   3. Numbers keep their value. A bound is part of the algorithm and two tools that differ in one are
      two tools.
-  4. Identifiers renumber by first appearance, so `loculus` and `slot` reach the same token.
+  4. Identifiers renumber by first appearance. Thus `loculus` and `slot` reach the same token.
 
 WHAT THIS DELIBERATELY DOES NOT DO
 
@@ -99,7 +99,7 @@ def _digest(parts):
 def _canon(pairs, keywords):
     """Renumber identifiers by first appearance, keeping keywords and folding literals.
 
-    `pairs` is `(kind, text)`. A name reused later maps to the number it was first given, so a shape
+    `pairs` is `(kind, text)`. A name reused later maps to the number it was first given. Thus a shape
     cannot be reached by accident from a different one.
     """
     seen = {}
@@ -120,7 +120,7 @@ def _canon(pairs, keywords):
 def _c_pairs(text):
     """C family tokens, comments removed by the tokenizer never matching them.
 
-    The regex has no comment alternative, so a `//` line yields its operator tokens. Comments are
+    The regex has no comment alternative. Thus a `//` line yields its operator tokens. Comments are
     blanked before this runs.
     """
     out = []
@@ -135,7 +135,7 @@ def _blank_c_comments(text):
     """Every comment byte becomes a space, with literals and newlines left where they are.
 
     Blanked in place instead of deleted, because a caller counting lines needs the count to hold. A
-    regex over `//.*$` truncates `http://x` inside a literal, so the scan tracks quotes.
+    regex over `//.*$` truncates `http://x` inside a literal. Thus the scan tracks quotes.
     """
     out = []
     at, size = 0, len(text)
@@ -176,7 +176,7 @@ def _blank_c_comments(text):
 def _py_pairs(text):
     """Python tokens with comments, docstrings and layout removed.
 
-    Uses the standard library tokenizer, so an f-string, a nested quote and a line continuation are
+    Uses the standard library tokenizer. Thus an f-string, a nested quote and a line continuation are
     handled by the same code the interpreter uses. A file that fails to tokenize returns None, and
     the caller reports it instead of treating it as empty.
     """
@@ -191,7 +191,7 @@ def _py_pairs(text):
                 continue
             if kind == pytokenize.STRING:
                 # A string alone on a logical line is a docstring. Everything before it on the line
-                # would be an operator or a name, so the previous token settles it.
+                # would be an operator or a name. Thus the previous token settles it.
                 if prev is None or prev in (":", None):
                     prev = value
                     continue
@@ -211,7 +211,7 @@ def _py_pairs(text):
 def _shell_pairs(text):
     """Shell reduced to its non-comment words.
 
-    A shell script has no tokenizer worth writing here, so a comment is a `#` outside quotes and the
+    A shell script has no tokenizer worth writing here. Thus a comment is a `#` outside quotes and the
     rest is split on whitespace. Coarse, and enough to match two copies of one hook.
     """
     out = []

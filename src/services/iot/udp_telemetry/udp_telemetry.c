@@ -11,7 +11,7 @@
  */
 
 #include "services/iot/udp_telemetry/udp_telemetry.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
 #if PROTOCORE_ENABLE_UDP_TELEMETRY
 
@@ -29,7 +29,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The caster's compile-time storage: the collector, and the line being built.
  *
- * All of it BSS, and the line itself lives in the caller's buffer, so a point costs no heap.
+ * All of it BSS, and the line itself lives in the caller's buffer. Thus a point costs no heap.
  *
  * @var UdpTelemetryStorage::collector   the collector address, parsed by a begin
  * @var UdpTelemetryStorage::port        its UDP port
@@ -55,7 +55,7 @@ struct UdpTelemetryStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define UDP_TELEMETRY_OFF_CTX 0u
 static_assert(UDP_TELEMETRY_OFF_CTX + sizeof(struct UdpTelemetryStorage) <= PROTOCORE_UDP_TELEMETRY_BORROW,
@@ -69,7 +69,7 @@ static_assert(UDP_TELEMETRY_OFF_CTX + sizeof(struct UdpTelemetryStorage) <= PROT
         default: (struct UdpTelemetryStorage *)(void *)((w) + UDP_TELEMETRY_OFF_CTX))
 
 // Append s while the line still leaves room for a trailing NUL, latching overflow the first time it
-// does not, so every later append is a no-op.
+// does not. Thus every later append is a no-op.
 static void line_append(uint8_t *work, const char *s)
 {
     struct UdpTelemetryStorage *store = UDP_TELEMETRY_CTX(work);
@@ -146,12 +146,17 @@ typedef struct
 } UdpTelemetryOwnCtx;
 static UdpTelemetryOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(udp_telemetry_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UDP_TELEMETRY_BORROW));
+LocusCarcerum(udp_telemetry_span_site, MMGR_MINIMUM_SECURITY(udp_telemetry_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_udp_telemetry_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_UDP_TELEMETRY_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&udp_telemetry_span_site.udp_telemetry_span_cells,
+                                                             PROTOCORE_UDP_TELEMETRY_BORROW);
     }
     return s_own.span;
 }
@@ -193,7 +198,7 @@ void protocore_udp_telemetry_measurement(uint8_t *work)
 void protocore_udp_telemetry_tag(uint8_t *work)
 {
     // The tag set is comma separated and sits between the measurement and the space that opens the
-    // field set, so an entry appended after a field would read as a field. The line latches
+    // field set. Thus an entry appended after a field would read as a field. The line latches
     // overflow instead.
     if (UDP_TELEMETRY_CTX(work)->have_field)
     {
@@ -259,7 +264,7 @@ void protocore_udp_telemetry_field_float(uint8_t *work)
 // Append ` <timestamp>` (line protocol element 4), Unix nanoseconds.
 void protocore_udp_telemetry_timestamp(uint8_t *work)
 {
-    // The timestamp trails the field set, one space between them, so a line with no field has no
+    // The timestamp trails the field set, one space between them. Thus a line with no field has no
     // point to stamp. The line latches overflow instead.
     if (!UDP_TELEMETRY_CTX(work)->have_field)
     {
@@ -280,7 +285,7 @@ void protocore_udp_telemetry_timestamp(uint8_t *work)
 
 // Send the payload to the collector as one datagram (RFC 768 "User Interface": the data, and the
 // destination port and address). Nothing is acknowledged (RFC 768 "Introduction": delivery and
-// duplicate protection are not guaranteed), so ok reports only that the stack took the octets.
+// duplicate protection are not guaranteed). Thus ok reports only that the stack took the octets.
 void protocore_udp_telemetry_send(uint8_t *work)
 {
     UdpTelemetryV.ok = EMBED_FALSE;
@@ -312,7 +317,7 @@ void protocore_udp_telemetry_write(uint8_t *work)
     protocore_udp_telemetry_send(work);
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 UdpTelemetryVars UdpTelemetryV;
 

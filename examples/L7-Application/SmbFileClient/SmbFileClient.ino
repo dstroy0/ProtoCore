@@ -11,13 +11,13 @@
  * sketch walks you - from scratch - through standing up a Samba share on a Raspberry Pi to
  * serve the file (no prior Windows-networking experience needed).
  *
- * `smb_client` is written against a send/recv seam, so this sketch shows the one piece of glue
+ * `smb_client` is written against a send/recv seam. Thus this sketch shows the one piece of glue
  * a real device needs: `cl_send` / `cl_recv` that move bytes over the shared outbound TCP
  * transport (`protocore_client`). Any transport works the same way.
  *
  * Edit the lines marked "CHANGE ME" below, flash, and open Serial @ 115200.
  *
- * NOTE (PlatformIO): SMB is compiled into the *library*, so the flag must reach the whole
+ * NOTE (PlatformIO): SMB is compiled into the *library*. Thus the flag must reach the whole
  * build: `build_flags = -DPROTOCORE_ENABLE_SMB=1`. In the Arduino IDE it is already set for you in
  * build_opt.h beside this sketch.
  */
@@ -25,8 +25,10 @@
 #define PROTOCORE_ENABLE_SMB 1
 
 #include "protocore.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/application/smb/smb2/smb2.h" // SMB2_FILE_GENERIC_READ / SMB2_FILE_OPEN
 #include "network_drivers/application/smb/smb_client/smb_client.h" // SmbClient: smb_open, smb_read and smb_close
 
@@ -104,11 +106,19 @@ static int cl_recv(void *ctx, uint8_t *buf, size_t cap)
 
 void read_program()
 {
-    TcpClientV.dial.host = SMB_HOST;
-    TcpClientV.dial.port = SMB_PORT;
-    TcpClientV.dial.timeout_ms = 8000;
-    TcpClient.open(protocore_tcp_client_span());
-    int cid = TcpClientV.i32;
+    DialV.dial.host = SMB_HOST;
+    DialV.dial.port = SMB_PORT;
+    DialV.dial.timeout_ms = 8000;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    int cid = DialV.i32;
     if (cid < 0)
     {
         Serial.println("connect failed - is the server reachable on port 445?");
@@ -117,7 +127,7 @@ void read_program()
     SmbXport x = {cid, 0};
 
     SmbConfig cfg;
-    memset(&cfg, 0, sizeof(cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof(cfg)), .val = (uint8_t)(0));
     cfg.user = SMB_USER;
     cfg.pass = SMB_PASS;
     cfg.domain = SMB_DOMAIN;

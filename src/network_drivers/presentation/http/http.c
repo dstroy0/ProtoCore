@@ -9,17 +9,19 @@
  */
 
 #include "network_drivers/presentation/http/http.h"
-#include "cellularum_laboro/cellularum_laboro.h" // str: the bounded-run walks
+#include "cellularum_laboro/cellularum_laboro.h" // The bounded-run walks (str).
 #include "network_drivers/presentation/http/auth/auth.h"
-#include "network_drivers/presentation/http/route/http_route/http_route.h" // HttpRoutes
-#include "network_drivers/session/session.h"                               // the per-connection tables this reads
-#include "network_drivers/transport/tcp/common/common.h"     // TcpConn, conn_pool: the slots a response writes on
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the slot a response writes on
-#include "protocore.h"                                       // http_pool, and the request and route widths
-#include "proximus_operor/proximus_operor.h"         // proxim.read: a captured segment moves into our own buffer
-#include "server/core/worker/worker.h"               // the persistent end this module's state is taken from
-#include "server/io/webdav_handler/webdav_handler.h" // Dav: a DAV mount is intercepted before the route loop
-#include "verba_scribo/verba_scribo.h"               // verba_scribo: the Allow list is appended, not formatted
+#include "network_drivers/presentation/http/route/http_route/http_route.h" // HttpRoutes.
+#include "network_drivers/session/session.h"                               // The per-connection tables that this reads.
+
+#include "network_drivers/transport/tcp/common/common.h"     // TcpConn and conn_pool: the connections of a response.
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the connection of a response.
+#include "protocore.h"                                       // The http_pool, and the request and route widths.
+
+#include "proximus_operor/proximus_operor.h"         // A captured segment moves into our own buffer (proxim.read).
+#include "server/core/worker/worker.h"               // The persistent end that holds the state of this module.
+#include "server/io/webdav_handler/webdav_handler.h" // Dav: the code intercepts a DAV mount before the route loop.
+#include "verba_scribo/verba_scribo.h"               // The code appends the Allow list, and does not format it.
 #if PROTOCORE_ENABLE_AUTH_LOCKOUT
 #include "server/clock/clock.h" // protocore_millis() stamps the attempt the lockout counts
 #include "server/security/auth_lockout/auth_lockout.h"
@@ -31,14 +33,13 @@
 #include "server/security/csrf/csrf.h"
 #endif
 #if PROTOCORE_ENABLE_TLS
-#include "network_drivers/tls/tls.h" // protocore_tls_read: a wss:// slot's records are decrypted here
+#include "network_drivers/tls/tls.h" // The code decrypts the records of a wss:// connection here (protocore_tls_read).
 #endif
 
 /**
  * @brief The root's compile-time storage: the handlers registered against it.
  *
- * All BSS. The blank template lives in rodata, so a reset is a copy rather than a
- * sizeof(HttpStorage) temporary.
+ * All BSS. The blank template is in rodata. Thus a reset copies from it, and needs no temporary of sizeof(HttpStorage).
  */
 struct HttpStorage
 {
@@ -49,7 +50,7 @@ struct HttpStorage
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HTTP_OFF_CTX 0u
 static_assert(HTTP_OFF_CTX + sizeof(struct HttpStorage) <= PROTOCORE_HTTP_BORROW,
@@ -72,12 +73,16 @@ typedef struct
 } HttpOwnCtx;
 static HttpOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(http_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_BORROW));
+LocusCarcerum(http_span_site, MMGR_MINIMUM_SECURITY(http_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_http_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_HTTP_BORROW);
+        s_own.span = (uint8_t *)protocore_plain_persist_from(&http_span_site.http_span_cells, PROTOCORE_HTTP_BORROW);
     }
     return s_own.span;
 }
@@ -96,8 +101,8 @@ void protocore_http_reset(uint8_t *work)
 }
 
 #if PROTOCORE_ENABLE_EDGE_CACHE
-// Edge-cache async-fetch pump seam (see server/web/edge_cache/edge_cache_proxy): a cache miss
-// suspends the client request and drives the non-blocking origin fetch from this slot's poll.
+// Edge-cache async-fetch pump seam (see server/web/edge_cache/edge_cache_proxy). A cache miss suspends the client
+// request. The poll of this connection then drives the origin fetch, which does not block.
 void protocore_http_set_edge_poll(uint8_t *work)
 {
     HTTP_CTX(work)->edge_poll = HttpV.edge_poll;
@@ -216,9 +221,8 @@ void protocore_http_status_text(const uint8_t *work)
 /**
  * @brief Map a method string (from the parsed request line) to an HttpMethod enum.
  *
- * Returns HTTP_METHOD_UNKNOWN for any method the server does not implement, so the
- * dispatcher can answer 501 Not Implemented (RFC 7231 §6.5.2) instead of
- * silently treating it as GET.
+ * Returns HTTP_METHOD_UNKNOWN for each method that the server does not implement. Thus the dispatcher can answer 501
+ * Not Implemented (RFC 7231 §6.5.2). It does not use GET in its place with no error.
  *
  * @param m Null-terminated method string, e.g. "POST".
  * @return Matching HttpMethod enum value, or HTTP_METHOD_UNKNOWN.
@@ -227,10 +231,9 @@ void protocore_http_parse_method(const uint8_t *work)
 {
     (void)work;
     const char *m = HttpV.method_args.token;
-    // Each compare is bounded by the token it is comparing against, not by the buffer @p m came
-    // from: one more byte than the literal is already enough to decide, because a longer method
-    // scans to the bound without finding its terminator and fails on length before any byte is
-    // compared. That keeps this function honest about a caller it does not otherwise constrain.
+    // The token of each compare bounds that compare, and the source buffer of @p m does not. One byte more than the
+    // literal is enough to decide. A longer method scans to the bound, finds no terminator, and fails on length before
+    // the compare of a byte. Thus this function stays correct for a caller that it does not constrain in other ways.
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "GET", .cap = sizeof("GET"), .ci = EMBED_FALSE))
     {
         HttpV.method_of = HTTP_GET;
@@ -308,14 +311,14 @@ void protocore_http_method_name(const uint8_t *work)
 }
 
 /**
- * @brief Test whether a route path matches an incoming request path.
+ * @brief Test if a route path matches an inbound request path.
  *
- * An exact route has to match the whole path.  A wildcard route matches when
- * the path agrees with everything up to (but not including) the trailing `*`.
+ * An exact route must match the whole path. A wildcard route matches when the
+ * path agrees with all text before the last `*`.
  *
- * @param route       Registered route path, potentially ending in `*`.
- * @param is_wildcard True when the route was registered with a trailing `*`.
- * @param req_path    Incoming request path from the parsed HTTP request line.
+ * @param route       Registered route path, which can end in `*`.
+ * @param is_wildcard True when the route registration ends with `*`.
+ * @param req_path    Inbound request path from the parsed HTTP request line.
  * @return True if the route matches the request path.
  */
 void protocore_http_path_matches(const uint8_t *work)
@@ -331,8 +334,8 @@ void protocore_http_path_matches(const uint8_t *work)
         return;
     }
 
-    // Prefix match: compare everything up to (but not including) the '*'. A first difference AT the
-    // bound is the whole prefix agreeing, which is what the scan returns when it never parts.
+    // Prefix match: compare all text before the '*'. A first difference AT the bound means that the whole prefix
+    // agrees. The scan returns that when it finds no difference.
     size_t prefix_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = route, .cap = MAX_PATH_LEN) - 1;
     HttpV.ok = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = route, .other = req_path, .cap = prefix_len,
                           .ci = EMBED_FALSE) == prefix_len;
@@ -363,12 +366,11 @@ static void capture_path_param(HttpReq *req, const char *key, size_t klen, const
 }
 
 /**
- * @brief Segment-by-segment match for routes containing `:name` parameters.
+ * @brief Segment-by-segment match for routes with `:name` parameters.
  *
- * Walks @p route and @p path one `/`-delimited segment at a time. Literal
- * segments must match exactly; a `:name` segment captures the corresponding
- * path segment into @p req->path_params. Both must contain the same number of
- * segments. No wildcard support (`:name` and trailing `*` are not combined).
+ * Walks @p route and @p path one `/`-delimited segment at a time. Literal segments must match exactly. A `:name`
+ * segment captures the matching path segment into @p req->path_params. Both must contain the same number of segments.
+ * No wildcard support: a route cannot have both `:name` and a `*` at its end.
  *
  * @return True on a full match (params captured); false otherwise.
  */
@@ -420,9 +422,8 @@ void protocore_http_match_path_params(const uint8_t *work)
     HttpV.ok = (*r == '\0' && *p == '\0');
 }
 
-// True when the request on this slot used the HEAD method, whose response must
-// carry the same headers as GET but no message body (RFC 7231 §4.3.2). External
-// linkage (declared in protocore.h): the split handler TUs call it.
+// True when the request on this connection used the HEAD method. Its response must carry the same headers as GET, but
+// no message body (RFC 7231 §4.3.2). External linkage (declared in protocore.h), because the split handler TUs call it.
 void protocore_http_req_is_head(const uint8_t *work)
 {
     (void)work;
@@ -430,19 +431,19 @@ void protocore_http_req_is_head(const uint8_t *work)
                           .cap = sizeof("HEAD"), .ci = EMBED_FALSE);
 }
 
-// Append a method token to a comma-separated Allow list, de-duplicating.
+// Append a method token to a comma-separated Allow list, with no duplicates.
 void protocore_http_allow_append(const uint8_t *work)
 {
     (void)work;
     char *buf = HttpV.allow.buf;
     const size_t cap = HttpV.allow.cap;
     const char *m = HttpV.method_args.token;
-    // method_name() hands back one of the seven method literals, so the longest of them is the
+    // method_name() hands back one of the seven method literals. Thus the longest of them is the
     // bound on @p m - the Allow buffer's capacity is the bound on `buf` and says nothing about it.
     //
-    // The search runs to the NUL, not to the capacity: the caller sets only buf[0], so every byte
-    // past the text is whatever the stack held. Scanning those could match a method that was never
-    // appended and return early, and the Allow header would silently lose one.
+    // The search runs to the NUL, and not to the capacity, because the caller sets only buf[0]. Thus each byte past the
+    // text is an old stack value. A scan of those can match a method that the code never appended, and return early.
+    // The Allow header then loses one method with no error.
     size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = cap);
     if (!m[0] || EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = len, .other = m,
                             .other_cap = sizeof("OPTIONS"), .ci = EMBED_FALSE))
@@ -474,11 +475,12 @@ void protocore_http_allow_append(const uint8_t *work)
     }
 }
 
-// Send a terminal text/plain error response that closes the connection: the
-// status reason (e.g. "405 Method Not Allowed"), one optional pre-formatted extra
-// header (CRLF-terminated, e.g. "Allow: GET\r\n"), then Content-Type/Length and
-// "Connection: close". Begins the CONN_CLOSING dwell so the bytes drain before
-// teardown; HEAD omits the body. One owner for the error-and-close path.
+// Send a terminal text/plain error response that closes the connection. It has the status reason (for example "405
+// Method Not Allowed"), and one optional pre-formatted extra header (CRLF-terminated, for example "Allow: GET\r\n").
+// Then it has Content-Type/Length and "Connection: close".
+//
+// Begins the CONN_CLOSING dwell. Thus the bytes drain before the close. HEAD omits the body. One owner for the
+// error-and-close path.
 static void send_error_close(uint8_t slot_id, const char *status, const char *extra_hdr, const char *body)
 {
     const TcpConn *conn = &conn_pool[slot_id];
@@ -516,8 +518,8 @@ static void send_error_close(uint8_t slot_id, const char *status, const char *ex
     int hlen =
         (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header);
 
-    // The last write carries the flush: send_flush is write+output in one marshal, so
-    // the response leaves in a single trip whether or not a body follows the header.
+    // The last write carries the flush, because send_flush is write+output in one marshal. Thus the response leaves in
+    // a single trip, with or without a body after the header.
     HttpV.slot = slot_id;
     Http.req_is_head(protocore_http_span());
     if (blen > 0 && !HttpV.ok)
@@ -563,7 +565,7 @@ static void send_method_not_allowed(uint8_t slot_id, const char *allow)
 
 #if PROTOCORE_ENABLE_AUTH_LOCKOUT
 // The peer's family-tagged source address for the connection in slot_id (unspecified on native /
-// no pcb). Used as the auth-lockout bucket key - the full IPv4 or IPv6 address, so a v6 peer is
+// no pcb). Used as the auth-lockout bucket key - the full IPv4 or IPv6 address. Thus a v6 peer is
 // never flattened onto a shared v4 bucket nor folded into a collideable hash.
 static protocore_ip lockout_client_ip(uint8_t slot_id)
 {
@@ -640,8 +642,8 @@ static embed_bool route_admits(const HttpRoute *r, uint8_t slot_id, HttpReq *req
 #if PROTOCORE_ENABLE_CSRF
 static embed_bool protocore_csrf_gate(uint8_t slot_id, HttpReq *req, HttpMethod method)
 {
-    // Built-in token endpoint: GET /csrf issues a signed token (also set as the
-    // csrf cookie) for clients to echo in X-CSRF-Token on state-changing requests.
+    // Built-in token endpoint: GET /csrf issues a signed token, and also sets it as the csrf cookie. Clients send it
+    // back in X-CSRF-Token on requests that change state.
     if (method == HTTP_GET && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->path, .other = "/csrf",
                                          .cap = sizeof("/csrf"), .ci = EMBED_FALSE))
     {
@@ -673,8 +675,8 @@ static embed_bool protocore_csrf_gate(uint8_t slot_id, HttpReq *req, HttpMethod 
         return EMBED_TRUE;
     }
 
-    // Enforce CSRF on every state-changing method: require a valid signed
-    // X-CSRF-Token header (GET / HEAD / OPTIONS are exempt - not state-changing).
+    // Enforce CSRF on every method that changes state: require a valid signed X-CSRF-Token header. GET / HEAD / OPTIONS
+    // are exempt, because they do not change state.
     if (method == HTTP_POST || method == HTTP_PUT || method == HTTP_PATCH || method == HTTP_DELETE)
     {
         const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "X-CSRF-Token");
@@ -711,7 +713,7 @@ static void handle_ws_route(uint8_t *work, uint8_t slot_id, const HttpReq *req, 
         send_text(slot_id, 400, PROTOCORE_MIME_TEXT_PLAIN, "WebSocket upgrade required");
         return;
     }
-    // RFC 6455 §4.2.1: only version 13 is supported; otherwise 426.
+    // RFC 6455 §4.2.1: the server supports only version 13; for other versions, 426.
     const char *http_parser_text3 = HttpParser.get_header(protocore_http_parser_span(), req, "Sec-WebSocket-Version");
     const char *ws_ver = http_parser_text3;
     if (ws_ver == NULL ||
@@ -720,16 +722,15 @@ static void handle_ws_route(uint8_t *work, uint8_t slot_id, const HttpReq *req, 
         ws_send_version_required(slot_id);
         return;
     }
-    // RFC 6455 4.2.2 step 4, /resource name/: an id that names no handler set is a service this
-    // server does not provide, so answer 404 and abort the handshake. No connection is established,
-    // which 7.1.4 calls Closed.
+    // RFC 6455 4.2.2 step 4, /resource name/: an id that names no handler set is a service that this server does not
+    // provide. Thus answer 404, and abort the handshake. No connection opens, and 7.1.4 calls that state Closed.
     if (r->ws_id == PROTOCORE_WS_NONE)
     {
         send_text(slot_id, 404, PROTOCORE_MIME_TEXT_PLAIN, "No such WebSocket service");
         return;
     }
     // A failed upgrade here means a malformed/oversized Sec-WebSocket-Key (a
-    // client error, RFC 6455 4.2.1), so answer 400 rather than 503.
+    // client error, RFC 6455 4.2.1). Thus answer 400 and not 503.
     if (!ws_do_upgrade(work, slot_id, req, r->ws_id))
     {
         send_text(slot_id, 400, PROTOCORE_MIME_TEXT_PLAIN, "Bad WebSocket handshake");
@@ -744,7 +745,7 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
     protocore_ip cip = lockout_client_ip(slot_id);
 #if PROTOCORE_ENABLE_FORWARDED_TRUST
     // Behind a trusted reverse proxy, key the lockout on the original client (the proxy's Forwarded /
-    // X-Forwarded-For), not the proxy's shared TCP address. Ignored for a direct/untrusted peer, so a
+    // X-Forwarded-For), not the proxy's shared TCP address. Ignored for a direct/untrusted peer. Thus a
     // spoofed header can neither evade a lockout nor frame another address.
     {
         char fbuf[PROTOCORE_IP_STR_MAX];
@@ -766,14 +767,14 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
     uint32_t remain = AuthLockoutV.ms;
     if (remain > 0)
     {
-        // Address is locked out: 429 + Retry-After, no credential check.
+        // The address has a lockout: 429 + Retry-After, and no credential check.
         send_too_many_requests(slot_id, (remain + 999) / 1000);
         return EMBED_FALSE;
     }
 #endif
-    // The auth module's own borrow: the credential table this decision reads and the bytes its
-    // digest hashes run out of are two regions of it, so the caller passes one span rather than
-    // carving a second one for the hash behind a table it cannot see.
+    // The own borrow of the auth module. The credential table that this decision reads, and the bytes of its digest
+    // hash, are two regions of it. Thus the caller passes one span. It does not cut a second one for the hash behind a
+    // table that it cannot see.
     uint8_t *auth_ws = protocore_http_auth_span();
     if (auth_ws == NULL)
     {
@@ -787,7 +788,7 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
     embed_bool stale = AuthV.nonce_args.stale;
     embed_bool ok = AuthV.ok;
 #if PROTOCORE_ENABLE_AUTH_LOCKOUT
-    // A stale-nonce retry carries valid credentials, so it is not a failed
+    // A stale-nonce retry carries valid credentials. Thus it is not a failed
     // attempt: don't count it toward the lockout (nor reset the counter).
     if (ok)
     {
@@ -859,8 +860,7 @@ static embed_bool dispatch_matched_route(uint8_t *work, uint8_t slot_id, HttpReq
     }
 #endif // PROTOCORE_ENABLE_FILE_SERVING
 
-    // ROUTE_HTTP - a HEAD request is served by the GET handler with the
-    // response body suppressed (RFC 7231 §4.3.2).
+    // ROUTE_HTTP: the GET handler serves a HEAD request, with no response body (RFC 7231 §4.3.2).
     embed_bool method_ok = (r->method == method) || (method == HTTP_HEAD && r->method == HTTP_GET);
     if (!method_ok)
     {
@@ -872,7 +872,7 @@ static embed_bool dispatch_matched_route(uint8_t *work, uint8_t slot_id, HttpReq
         HttpV.allow.cap = allow_cap;
         HttpV.method_args.token = HttpV.text;
         Http.allow_append(protocore_http_span());
-        // A GET route also answers HEAD, so advertise it in Allow.
+        // A GET route also answers HEAD. Thus advertise it in Allow.
         if (r->method == HTTP_GET)
         {
             HttpV.allow.buf = allow_buf;
@@ -917,9 +917,8 @@ void protocore_http_match_and_execute(uint8_t *work)
     }
 
 #if PROTOCORE_ENABLE_WEBDAV
-    // A WebDAV mount owns its whole subtree and every method on it (including
-    // PROPFIND/MKCOL/etc., which Http.parse_method() does not recognize), so intercept
-    // before the unknown-method 501 and the normal route loop.
+    // A WebDAV mount owns its whole subtree and every method on it. That also includes PROPFIND/MKCOL/etc., which
+    // Http.parse_method() does not know. Thus intercept before the unknown-method 501 and the normal route loop.
     DavV.try_serve_dav_args.slot_id = slot_id;
     DavV.try_serve_dav_args.req = req;
     Dav.try_serve_dav(protocore_webdav_handler_span());
@@ -979,7 +978,7 @@ void protocore_http_match_and_execute(uint8_t *work)
         }
     }
 
-    // Path existed but the method was not allowed (RFC 7231 §6.5.5).
+    // The path exists, but the route does not permit the method (RFC 7231 §6.5.5).
     if (path_matched)
     {
         send_method_not_allowed(slot_id, allow_buf);
@@ -996,24 +995,24 @@ void protocore_http_match_and_execute(uint8_t *work)
     }
 }
 
-// HTTP's poll pump, installed as the HTTP ProtoHandler's on_poll so the worker dispatch loop pumps
-// HTTP through the same uniform seam as every other protocol, with no HTTP special case in the
-// loop. Runs the file/chunk send pumps, the WebSocket and SSE drains, the keep-alive re-parse, and
-// dispatches a completed request into the route table.
+// The poll pump of HTTP, installed as the on_poll of the HTTP ProtoHandler. Thus the worker dispatch loop pumps HTTP
+// through the same seam as every other protocol, with no HTTP special case in the loop. Runs the file/chunk send pumps,
+// the WebSocket and SSE drains, and the keep-alive re-parse. It also dispatches a completed request into the route
+// table.
 void protocore_http_poll_slot(uint8_t *work)
 {
     const uint8_t i = HttpV.slot;
 #if PROTOCORE_ENABLE_EDGE_CACHE
-    // An edge-cache origin fetch in flight for this slot owns it: pump the fetch and skip the rest of the
-    // HTTP pipeline until it completes (and hands off to send_chunked for the cached response).
+    // An edge-cache origin fetch in flight for this connection owns it. Pump the fetch, and skip the rest of the HTTP
+    // pipeline until the fetch completes. The fetch then gives the cached response to send_chunked.
     if (HTTP_CTX(work)->edge_poll != NULL && HTTP_CTX(work)->edge_poll(i))
     {
         return;
     }
 #endif
 #if PROTOCORE_ENABLE_FILE_SERVING
-    // A file response in flight owns the slot: page out the next window and
-    // skip the rest of the pipeline until the whole body has been sent.
+    // A file response in flight owns the connection. Page out the next window, and skip the rest of the pipeline until
+    // the whole body is out.
     FileServingV.holds_slot_args.slot = i;
     FileServing.holds_slot(protocore_file_serving_span());
     if (FileServingV.ok)
@@ -1031,7 +1030,7 @@ void protocore_http_poll_slot(uint8_t *work)
     }
 
 #if PROTOCORE_ENABLE_WEBSOCKET
-    // WebSocket slot - drain ring buffer and dispatch ready frames
+    // WebSocket connection - drain ring buffer and dispatch ready frames
     WsV.slot = i;
     Ws.find(protocore_ws_span());
     WsConn *ws = WsV.found;
@@ -1042,9 +1041,8 @@ void protocore_http_poll_slot(uint8_t *work)
         ConnPool.tls(protocore_conn_pool_span());
         if (ConnPoolV.ok)
         {
-            // wss://: the bytes are ciphertext, so decrypt records here and
-            // feed the frame parser, dispatching each completed frame as it
-            // finishes (one TLS record may carry several WS frames).
+            // wss://: the bytes are ciphertext. Thus decrypt records here, and feed the frame parser. Dispatch each
+            // completed frame when it finishes, because one TLS record can carry several WS frames.
             uint8_t tbuf[256];
             int n;
             while ((n = protocore_tls_read(i, tbuf, sizeof(tbuf))) > 0)
@@ -1098,21 +1096,20 @@ void protocore_http_poll_slot(uint8_t *work)
             ws_dispatch_close(ws);
             WsV.slot = i;
             Ws.free(protocore_ws_span());
-            // RFC 6455 5.5.1: close the underlying TCP connection after the close
-            // handshake. begin_close moves the slot out of CONN_ACTIVE so the
-            // post-close bytes are NOT re-parsed as a new HTTP request (the
-            // close-frame the WS layer queued still flushes during the dwell).
+            // RFC 6455 5.5.1: close the underlying TCP connection after the close handshake. begin_close moves the
+            // connection out of CONN_ACTIVE. Thus the parser does NOT read the post-close bytes as a new HTTP request.
+            // The close-frame from the WS layer still flushes during the dwell.
             ConnPoolV.slot = i;
             ConnPool.begin_close(protocore_conn_pool_span());
             HttpConnV.slot = i;
             HttpConn.reset(protocore_http_conn_span());
         }
-        return; // slot is owned by WS; skip HTTP dispatch
+        return; // WS owns the connection; skip HTTP dispatch
     }
 #endif // PROTOCORE_ENABLE_WEBSOCKET
 
 #if PROTOCORE_ENABLE_SSE
-    // SSE slot - connection stays open, nothing to parse from client
+    // SSE connection - stays open, nothing to parse from client
     SseV.slot = i;
     Sse.find(protocore_sse_span());
     if (SseV.conn)
@@ -1122,10 +1119,9 @@ void protocore_http_poll_slot(uint8_t *work)
 #endif // PROTOCORE_ENABLE_SSE
 
 #if PROTOCORE_ENABLE_KEEPALIVE
-    // Keep-alive: a slot recycled after a response may already hold the next
-    // (pipelined) request in its ring buffer with no new EVT_DATA to trigger a
-    // parse. Drain it here each tick so it gets dispatched. TLS slots are
-    // skipped - their ring holds ciphertext, decrypted in the session layer.
+    // Keep-alive: after a response, a connection can already hold the next (pipelined) request in its ring buffer. No
+    // new EVT_DATA then starts a parse. Drain it here on each tick, and dispatch it. Skip TLS connections, because
+    // their ring holds ciphertext, and the session layer decrypts it.
     ConnPoolV.slot = i;
     ConnPool.active(protocore_conn_pool_span());
     embed_bool live = ConnPoolV.ok;
@@ -1141,15 +1137,17 @@ void protocore_http_poll_slot(uint8_t *work)
 #endif
 
 #if PROTOCORE_REQUEST_TIMEOUT_MS > 0
-    // Slow-loris defense (the nginx client_header_timeout semantic): bound the request HEADER phase. A
-    // connection that sent its first byte but has not completed its request headers within
-    // PROTOCORE_REQUEST_TIMEOUT_MS is answered 408 and closed, freeing the slot. Unlike the idle timeout, req_start_ms
-    // is NOT reset by a trickle byte (it is armed once, on the first RX byte), so a drip-fed partial header
-    // cannot hold a slot open indefinitely, which is the connection-slot exhaustion this bounds. The deadline is
-    // scoped to the header phase (parse_state < PARSE_BODY, since every header state precedes PARSE_BODY in the
-    // enum) so it never reaps a legitimate slow body: a large streaming upload sits in PARSE_BODY for its whole
-    // duration and is governed by the streaming handler + idle timer, not this deadline. WebSocket / SSE were
-    // already returned above.
+    // Slow-loris defense (the nginx client_header_timeout semantic): bound the request HEADER phase. A connection that
+    // sent its first byte, but has no complete request headers in PROTOCORE_REQUEST_TIMEOUT_MS, gets 408 and a close.
+    // That frees its pool entry. A trickle byte does NOT reset req_start_ms, as it does for the idle timeout. The code
+    // arms it one time, on the first RX byte.
+    //
+    // Thus a slow partial header cannot keep a connection open forever, and fill the pool. The deadline applies only to
+    // the header phase (parse_state < PARSE_BODY). Each header state comes before PARSE_BODY in the enum. Thus the
+    // deadline never reaps a correct slow body. A large stream upload stays in PARSE_BODY for its whole duration. The
+    // stream handler and the idle timer control it, and this deadline does not.
+    //
+    // The code above already returned for WebSocket / SSE.
     ConnPoolV.slot = i;
     ConnPool.active(protocore_conn_pool_span());
     if (ConnPoolV.ok && http_req_start_ms[i] != 0 && http_pool[i].parse_state < PARSE_BODY &&
@@ -1161,7 +1159,7 @@ void protocore_http_poll_slot(uint8_t *work)
     }
 #endif
 
-    // HTTP slot
+    // HTTP connection
     if (http_pool[i].parse_state == PARSE_COMPLETE)
     {
         http_req_start_ms[i] = 0; // request complete: disarm; the next keep-alive request re-arms on its 1st byte
@@ -1187,6 +1185,6 @@ void protocore_http_poll_slot(uint8_t *work)
     }
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 HttpVars HttpV;

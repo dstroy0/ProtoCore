@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "server/security/forwarded_trust/forwarded_trust.h"
-#include "server/core/worker/worker.h" // the persistent end this module's state is taken from
+#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "shared/ip/ip.h"
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -18,15 +18,15 @@ typedef struct
 } protocore_forwarded_trust_rule;
 
 // The CIDR rule table and its count (empty = trust no forwarded header). Only what is not
-// derivable: the region lives at a fixed offset in the caller's borrow, so the macro below computes
-// it from the pointer rather than the context storing it.
+// derivable: the region lives at a fixed offset in the caller's borrow. Thus the macro below computes
+// it from the pointer and not the context storing it.
 typedef struct
 {
     protocore_forwarded_trust_rule rules[PROTOCORE_TRUSTED_PROXY_MAX];
     uint8_t count;
 } protocore_forwarded_trust_ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define FORWARDED_TRUST_OFF_CTX 0u
 static_assert(
@@ -34,10 +34,10 @@ static_assert(
     "PROTOCORE_FORWARDED_TRUST_BORROW is short of the module context - raise it in protocore_config.h, which\n"
     " sums it into its arena");
 
-// A region reached through a cast is only aligned if its OFFSET is: a cellblock aligns each cell to
-// MMGR_CARCER_ALIGN, so a borrow is met by aligning its offset alone. Both sides are
-// compile-time constants, so this is a compile-time claim rather than a runtime branch. The size
-// assert above bounds the far end of the chain and says nothing about where a region begins.
+// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
+// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
+// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
+// nothing about where a region begins.
 static_assert(FORWARDED_TRUST_OFF_CTX % _Alignof(protocore_forwarded_trust_ctx) == 0,
               "FORWARDED_TRUST_OFF_CTX is not a multiple of alignof(protocore_forwarded_trust_ctx) - "
               "FORWARDED_TRUST_CTX() would return a misaligned "
@@ -86,12 +86,17 @@ typedef struct
 } ForwardedTrustOwnCtx;
 static ForwardedTrustOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(forwarded_trust_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FORWARDED_TRUST_BORROW));
+LocusCarcerum(forwarded_trust_span_site, MMGR_MAXIMUM_SECURITY(forwarded_trust_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_forwarded_trust_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist(PROTOCORE_FORWARDED_TRUST_BORROW);
+        s_own.span = (uint8_t *)protocore_secure_persist_from(&forwarded_trust_span_site.forwarded_trust_span_cells,
+                                                              PROTOCORE_FORWARDED_TRUST_BORROW);
     }
     return s_own.span;
 }

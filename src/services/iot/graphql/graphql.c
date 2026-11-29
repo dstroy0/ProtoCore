@@ -8,23 +8,22 @@
  * Sections cite the GraphQL specification, October 2021 release, published by the GraphQL
  * Foundation at spec.graphql.org. It is not an IETF standard and has no RFC number.
  *
- * A recursive-descent parse over the sec 2 grammar fills the fixed field and argument pools, then
- * ExecuteSelectionSet (sec 6.3) and ExecuteField (sec 6.4) walk the parsed selection sets and write
- * the sec 7.1 response map in the sec 7.2.1 JSON form, calling the resolver (sec 6.4.2) for each
- * scalar leaf with the argument values collected along the path (sec 6.4.1). No heap; every pool is
- * BSS owned by one storage instance.
+ * A recursive-descent parse over the sec 2 grammar fills the fixed field and argument pools. Then ExecuteSelectionSet
+ * (sec 6.3) and ExecuteField (sec 6.4) walk the parsed selection sets. They write the sec 7.1 response map in the sec
+ * 7.2.1 JSON form. For each scalar leaf they call the resolver (sec 6.4.2), with the argument values from the path (sec
+ * 6.4.1). No heap; every pool is BSS that one storage instance owns.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
 
 #if PROTOCORE_ENABLE_GRAPHQL
 
-#include "server/core/worker/worker.h" // the cellblock this module's state is taken from
+#include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "services/iot/graphql/graphql.h"
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.eq / cellul.len: the bounded compares and measures
-#include "memoria_operor/memoria_operor.h"       // memor.cpy: the spans a name and a decoded String move with
-#include "verba_scribo/verba_scribo.h"           // verba_*: the text and number writers the builders chain
+#include "cellularum_laboro/cellularum_laboro.h" // The calls cellul.eq and cellul.len: the bounded compares and measures.
+#include "memoria_operor/memoria_operor.h" // The call memor.cpy: the spans that a name and a decoded String move with.
+#include "verba_scribo/verba_scribo.h"     // The verba_* calls: the text and number writers that the builders chain.
 
 EMBED_BEGIN_DECLS
 
@@ -32,12 +31,12 @@ EMBED_BEGIN_DECLS
 // pool, in the order the path collected them.
 typedef struct protocore_gql_args
 {
-    const int *idx; ///< the argument-pool slots that are in scope
+    const int *idx; ///< the argument-pool entries that are in scope
     int count;      ///< how many of them
 } protocore_gql_args;
 
-// One Field of a selection set (spec sec 2.5): its Name, the slice of the argument pool its
-// Arguments occupy, its sub-SelectionSet, and the next Selection beside it.
+// One Field of a selection set (spec sec 2.5). It has its Name, the slice of the argument pool that its Arguments
+// occupy, its sub-SelectionSet, and the next Selection beside it.
 typedef struct
 {
     char name[PROTOCORE_GQL_NAME_MAX];
@@ -61,8 +60,8 @@ typedef struct
     const char *e; // one past the last
 } GqlLexer;
 
-// The response serializer (spec sec 7.2.1): a bump cursor over the caller's buffer that latches
-// @c ovf the first time an append would pass the end, and writes nothing after that.
+// The response serializer (spec sec 7.2.1): a bump cursor over the caller's buffer. It latches @c ovf the first time an
+// append would pass the end, and writes nothing after that.
 typedef struct
 {
     char *o;
@@ -71,9 +70,9 @@ typedef struct
     embed_bool ovf;
 } GqlWriter;
 
-// The parsed ExecutableDocument (spec sec 2.2): the field and argument pools its selection sets are
-// built from, the decoded String octets those arguments point into, the root selection set, and the
-// first request error raised (spec sec 7.1.2).
+// The parsed ExecutableDocument (spec sec 2.2). It has the field and argument pools that make up its selection sets,
+// and the decoded String octets that those arguments point into. It also has the root selection set, and the first
+// request error (spec sec 7.1.2).
 typedef struct
 {
     GqlField fields[PROTOCORE_GQL_MAX_NODES];
@@ -86,8 +85,8 @@ typedef struct
     protocore_gql_result err;
 } GqlDocument;
 
-// The executing operation's state (spec sec 6.2.1): the argument-pool slots in scope along the path
-// from the root, the resolver a leaf calls, and the dotted path it is called with.
+// The state of the operation in execution (spec sec 6.2.1). It has the argument-pool entries in scope on the path from
+// the root. It also has the resolver that a leaf calls, and the dotted path of that call.
 typedef struct
 {
     int scope[PROTOCORE_GQL_MAX_ARGS];
@@ -97,18 +96,18 @@ typedef struct
 } GqlExecution;
 
 /**
- * @brief The executor's compile-time storage: the parse pools and the executing operation.
+ * @brief The executor's compile-time storage: the parse pools and the operation in execution.
  *
- * All of it BSS, so a query costs no heap.
+ * All of it BSS. Thus a query costs no heap.
  */
 struct GraphQLStorage
 {
     GqlDocument doc;   ///< the parsed document (spec sec 2.2)
-    GqlExecution exec; ///< the operation being executed (spec sec 6.2.1)
+    GqlExecution exec; ///< the operation in execution (spec sec 6.2.1)
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
-// region is that pointer plus a compile-time offset, so the assert below proves the span
+// region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define GRAPHQL_OFF_CTX 0u
 static_assert(GRAPHQL_OFF_CTX + sizeof(struct GraphQLStorage) <= PROTOCORE_GRAPHQL_BORROW,
@@ -167,7 +166,7 @@ static embed_bool is_name_continue(char c)
     return is_name_start(c) || (c >= '0' && c <= '9');
 }
 
-// Raise a request error (spec sec 7.1.2), keeping any more specific error already raised.
+// Raise a request error (spec sec 7.1.2). A more specific error from before stays.
 static void flag_request_error(uint8_t *work)
 {
     if (GRAPHQL_CTX(work)->doc.err == PROTOCORE_GQL_OK)
@@ -176,7 +175,7 @@ static void flag_request_error(uint8_t *work)
     }
 }
 
-// Claim the next field slot, cleared; -1 when the pool is full.
+// Claim the next field entry, cleared; -1 when the pool is full.
 static int new_field(uint8_t *work)
 {
     GqlDocument *doc = &GRAPHQL_CTX(work)->doc;
@@ -196,12 +195,11 @@ static int new_field(uint8_t *work)
 
 // Read one Name (spec sec 2.1.9) into @p out, which holds @p cap octets.
 //
-// @p cap is the size of @p out. It is bounded by the CALLER's buffer, not only by
-// PROTOCORE_GQL_NAME_MAX: parse_value() passes a small scratch array that only ever has to hold
-// "true"/"false"/"null", and bounding solely by the global maximum let a longer bareword in an
-// argument position - an EnumValue (sec 2.9.6) such as `{ f(a: LONGENUMVALUE) }`, straight from
-// untrusted document text - write past the end of it. Names still cannot exceed
-// PROTOCORE_GQL_NAME_MAX; whichever limit is tighter wins.
+// @p cap is the size of @p out. The CALLER's buffer bounds it, and not only PROTOCORE_GQL_NAME_MAX. The call
+// parse_value() passes a small scratch array that only ever holds "true"/"false"/"null". A bound by the global maximum
+// alone lets a longer bareword in an argument position write past its end. An example is an EnumValue (sec 2.9.6) such
+// as `{ f(a: LONGENUMVALUE) }`, from untrusted document text. Names still cannot exceed PROTOCORE_GQL_NAME_MAX; the
+// tighter limit wins.
 static embed_bool parse_name(uint8_t *work, GqlLexer *lx, char *out, size_t cap)
 {
     skip_ignored(lx);
@@ -213,9 +211,9 @@ static embed_bool parse_name(uint8_t *work, GqlLexer *lx, char *out, size_t cap)
     size_t i = 0;
     while (lx->p < lx->e && is_name_continue(*lx->p))
     {
-        // `i + 1 >= limit`, not `i >= limit - 1`: equivalent for every limit >= 1, but it also
-        // stays correct if a caller ever passes cap == 0, where `limit - 1` would wrap to SIZE_MAX
-        // and defeat the bound entirely. No separate cap==0 guard needed (and none to leave dead).
+        // The test is `i + 1 >= limit`, and not `i >= limit - 1`. The two are equal for every limit >= 1. The first
+        // also stays correct when a caller passes cap == 0, where `limit - 1` wraps to SIZE_MAX and defeats the bound.
+        // Thus no separate cap==0 guard is necessary, and none stays dead.
         if (i + 1 >= limit)
         {
             GRAPHQL_CTX(work)->doc.err = PROTOCORE_GQL_ERR_LIMIT;
@@ -251,7 +249,7 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
     {
         // StringValue (sec 2.9.4): StringCharacter list between quotation marks, with the
         // EscapedCharacter set `" \ / b f n r t`. Block strings and \u EscapedUnicode are out of
-        // scope, so `\u` and any other escape decode to the octet after the backslash.
+        // scope. Thus `\u` and any other escape decode to the octet after the backslash.
         lx->p++; // opening quote
         char tmp[PROTOCORE_GQL_STRBUF];
         int n = 0;
@@ -385,8 +383,8 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
         else
         {
             v->type = PROTOCORE_GQL_INT;
-            // Negate in signed space: ipart is unsigned (to dodge signed-overflow UB while
-            // accumulating), so -ipart would be a modular unsigned negation, not arithmetic negation.
+            // Negate in signed space. The type of ipart has no sign, to stop signed-overflow UB in the sum. Thus -ipart
+            // is a modular unsigned negation, and not an arithmetic negation.
             v->i = neg ? -(long long)ipart : (long long)ipart;
         }
         return EMBED_TRUE;
@@ -559,7 +557,7 @@ static embed_bool parse_document(uint8_t *work, GqlLexer *lx)
     {
         return EMBED_FALSE;
     }
-    if (peek(lx) != '\0') // a second definition, or trailing junk
+    if (peek(lx) != '\0') // a second definition, or junk at the end
     {
         doc->err = PROTOCORE_GQL_ERR_PARSE;
         return EMBED_FALSE;
@@ -589,8 +587,8 @@ static void w_str(GqlWriter *w, const char *s)
     w_raw(w, s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = w->cap + 1));
 }
 
-// Append @p s as a JSON string: quoted, with `"` and `\` escaped, the named escapes for the three
-// line and tab controls, and \uXXXX for every other C0 control.
+// Append @p s as a JSON string, in quotes. It escapes `"` and `\`, uses the named escapes for the three line and tab
+// controls, and uses \uXXXX for every other C0 control.
 static void w_json_str(GqlWriter *w, const char *s)
 {
     w_raw(w, "\"", 1);
@@ -638,8 +636,8 @@ static void w_json_str(GqlWriter *w, const char *s)
     w_raw(w, "\"", 1);
 }
 
-// CoerceResult (spec sec 6.4.3) for the scalars this module carries, in the sec 7.2.1 JSON forms:
-// Int and Float as numbers, Boolean as true/false, String quoted, Null as null.
+// CoerceResult (spec sec 6.4.3) for the scalars that this module carries, in the sec 7.2.1 JSON forms. Int and Float
+// are numbers, Boolean is true/false, String is in quotes, and Null is null.
 static void w_scalar(GqlWriter *w, const protocore_gql_value *v)
 {
     char b[40];
@@ -683,9 +681,9 @@ static void w_scalar(GqlWriter *w, const protocore_gql_value *v)
 
 static void execute_selection_set(uint8_t *work, GqlWriter *w, int first, int path_len);
 
-// ExecuteField (spec sec 6.4): write the field's response key, then complete its value (sec 6.4.3)
-// by executing its sub-selection set or by resolving the leaf (sec 6.4.2). The dotted path and the
-// arguments in scope are extended for the duration of the field and unwound on the way out.
+// ExecuteField (spec sec 6.4): write the field's response key, then complete its value (sec 6.4.3). Execute its
+// sub-selection set, or resolve the leaf (sec 6.4.2). The call extends the dotted path and the arguments in scope for
+// the duration of the field, and unwinds them on the way out.
 static void execute_field(uint8_t *work, GqlWriter *w, int idx, int path_len)
 {
     GqlExecution *ex = &GRAPHQL_CTX(work)->exec;
@@ -716,9 +714,9 @@ static void execute_field(uint8_t *work, GqlWriter *w, int idx, int path_len)
     int pushed = 0;
     for (int a = 0; a < field->n_args; a++)
     {
-        // scope_n cannot reach the cap: scope[] and args[] are both PROTOCORE_GQL_MAX_ARGS long,
-        // parse_field refuses to record argument number PROTOCORE_GQL_MAX_ARGS, and the fields on
-        // one root-to-leaf path own disjoint slices of that pool - so the guard never bites.
+        // The count scope_n cannot reach the cap. The arrays scope[] and args[] are both PROTOCORE_GQL_MAX_ARGS long,
+        // and parse_field refuses to record argument number PROTOCORE_GQL_MAX_ARGS. The fields on one root-to-leaf path
+        // own disjoint slices of that pool. Thus the guard never bites.
         if (ex->scope_n < PROTOCORE_GQL_MAX_ARGS)
         {
             ex->scope[ex->scope_n++] = field->first_arg + a;
@@ -773,8 +771,8 @@ static void execute_selection_set(uint8_t *work, GqlWriter *w, int first, int pa
 
 // ---- calls ----------------------------------------------------------------
 
-// The argument named ns->argument.name among the values in scope, or NULL. Names are compared
-// case-sensitively (spec sec 2.1.9).
+// The argument named ns->argument.name among the values in scope, or NULL. The compare of names is case-sensitive (spec
+// sec 2.1.9).
 static const GqlArgument *arg_lookup(uint8_t *work)
 {
     const protocore_gql_args *view = GraphQLV.argument.values;
@@ -804,12 +802,17 @@ typedef struct
 } GraphQLOwnCtx;
 static GraphQLOwnCtx s_own;
 
-// Not an entry: an entry takes a borrow and this is where that borrow comes from.
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+ParsMemoriaeInternae(graphql_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_GRAPHQL_BORROW));
+LocusCarcerum(graphql_span_site, MMGR_MINIMUM_SECURITY(graphql_span_cells));
+
+// This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_graphql_span(void)
 {
     if (s_own.span == NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist(PROTOCORE_GRAPHQL_BORROW);
+        s_own.span =
+            (uint8_t *)protocore_plain_persist_from(&graphql_span_site.graphql_span_cells, PROTOCORE_GRAPHQL_BORROW);
     }
     return s_own.span;
 }
@@ -866,7 +869,7 @@ void protocore_graph_ql_execute(uint8_t *work)
     doc->root = -1;
     doc->err = PROTOCORE_GQL_OK;
     ex->scope_n = 0;
-    // Latched here, so a resolver may set the argument members mid-walk without disturbing the walk.
+    // Latched here. Thus a resolver can set the argument members mid-walk, and the walk does not change.
     ex->resolver = GraphQLV.request.resolver;
     ex->path[0] = '\0';
 
@@ -886,9 +889,9 @@ void protocore_graph_ql_execute(uint8_t *work)
 
     if (!parse_document(work, &lx))
     {
-        // A request error is raised before execution begins, so the response map carries a non-empty
-        // errors list and no data entry (spec sec 7.1, sec 7.1.2). Every error is a map with a
-        // message entry (sec 7.1.2 "Error result format").
+        // A request error comes before execution begins. Thus the response map carries a non-empty errors list and no
+        // data entry (spec sec 7.1, sec 7.1.2). Every error is a map with a message entry (sec 7.1.2 "Error result
+        // format").
         const char *msg = (doc->err == PROTOCORE_GQL_ERR_LIMIT) ? "query exceeds a configured limit" : "syntax error";
         GqlWriter w = {out, cap, 0, EMBED_FALSE};
         w_str(&w, "{\"errors\":[{\"message\":");
@@ -899,7 +902,7 @@ void protocore_graph_ql_execute(uint8_t *work)
             out[w.n] = '\0';
             GraphQLV.n = w.n;
         }
-        // every path that makes parse_document() return false has already set doc->err, so the
+        // every path that makes parse_document() return false has already set doc->err. Thus the
         // PROTOCORE_GQL_OK side of this test is unreachable
         GraphQLV.result = doc->err != PROTOCORE_GQL_OK ? doc->err : PROTOCORE_GQL_ERR_PARSE;
         return;
@@ -911,7 +914,7 @@ void protocore_graph_ql_execute(uint8_t *work)
     w_str(&w, "}");
     if (w.ovf || w.n >= cap)
     {
-        // A resolver reads its arguments through this same handle, so ok carries the last accessor's
+        // A resolver reads its arguments through this same handle. Thus ok carries the last accessor's
         // verdict by the time the walk ends. The execute states its own here.
         GraphQLV.ok = EMBED_FALSE;
         GraphQLV.result = PROTOCORE_GQL_ERR_OVERFLOW;
@@ -923,7 +926,7 @@ void protocore_graph_ql_execute(uint8_t *work)
     GraphQLV.ok = EMBED_TRUE;
 }
 
-// Designated, so a member's position in the struct does not decide what it binds to.
+// Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
 GraphQLVars GraphQLV;
 

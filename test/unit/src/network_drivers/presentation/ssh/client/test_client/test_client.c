@@ -50,13 +50,13 @@ static void test_the_role_starts_idle(void)
     TEST_ASSERT_FALSE((SshClient.state(protocore_ssh_client_span()), SshClient.state_of == PROTOCORE_SSH_CLIENT_UP));
 }
 
-// A configuration with no relay to dial cannot start, and the role says so rather than reporting
+// A configuration with no relay to dial cannot start, and the role says so and not reporting
 // a connection it does not have.
 static void test_a_configuration_without_a_host_does_not_start(void)
 {
     static const uint8_t seed[32] = {1};
     protocore_ssh_client_cfg cfg = {0};
-    cfg.host = NULL;
+    cfg.ipv4 = 0u;
     cfg.user = "device";
     cfg.auth_seed = seed;
     cfg.bind_port = 8022;
@@ -67,11 +67,11 @@ static void test_a_configuration_without_a_host_does_not_start(void)
     TEST_ASSERT_FALSE((SshClient.state(protocore_ssh_client_span()), SshClient.state_of == PROTOCORE_SSH_CLIENT_UP));
 }
 
-// RFC 4252 sec 7 authenticates with a key, so a configuration without one cannot authenticate.
+// RFC 4252 sec 7 authenticates with a key. Thus a configuration without one cannot authenticate.
 static void test_a_configuration_without_a_key_does_not_start(void)
 {
     protocore_ssh_client_cfg cfg = {0};
-    cfg.host = "127.0.0.1";
+    cfg.ipv4 = 0x7F000001u; // 127.0.0.1
     cfg.user = "device";
     cfg.auth_seed = NULL;
     cfg.bind_port = 8022;
@@ -88,7 +88,7 @@ static void test_a_null_configuration_does_not_start(void)
     TEST_ASSERT_FALSE((SshClient.state(protocore_ssh_client_span()), SshClient.state_of == PROTOCORE_SSH_CLIENT_UP));
 }
 
-// Ending returns the role to where it began, so a slot is not left claimed behind it.
+// Ending returns the role to where it began. Thus a slot is not left claimed behind it.
 static void test_end_returns_the_role_to_idle(void)
 {
     client_end();

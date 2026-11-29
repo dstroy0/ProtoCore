@@ -44,7 +44,7 @@
  * @endcode
  *
  * The codec is symmetric (like `services/scpi`): the PC-side builders pair with robot-side parsers and
- * vice versa, so a build -> parse round trip is exact and the device can act as either end (streaming
+ * vice versa. Thus a build -> parse round trip is exact and the device can act as either end (streaming
  * controller, or a robot simulator for bench work).
  *
  * Field layout, packet sizes, the type codes, the I/O-type and threshold-type enumerations, and the

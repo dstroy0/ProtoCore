@@ -3,4 +3,5 @@
 #
 # The directories below. A new suite is a new directory and a line here.
 
+add_subdirectory(promisc)
 add_subdirectory(roaming)

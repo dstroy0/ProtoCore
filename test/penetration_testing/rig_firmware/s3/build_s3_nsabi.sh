@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Price the namespace struct in C, on the xtensa target toolchain.
 #
-# Freestanding: -nostdlib with app_main as the entry, so nothing but this file lands in the image and
-# the .text figure is the code under test rather than a framework. -ffunction-sections +
-# --gc-sections is what the real builds use, so the strip behaviour measured here is theirs.
+# Freestanding: -nostdlib with app_main as the entry. Thus nothing but this file lands in the image and
+# the .text figure is the code under test and not a framework. -ffunction-sections +
+# --gc-sections is what the real builds use. Thus the strip behaviour measured here is theirs.
 set -euo pipefail
 cd "$(dirname "$0")"
 

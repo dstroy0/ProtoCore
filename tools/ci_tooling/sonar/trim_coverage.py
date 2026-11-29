@@ -1,7 +1,7 @@
 """Fits the committed coverage report to the sources of the checkout before the SonarCloud scan.
 
 The generic coverage sensor of SonarCloud refuses the whole report when one line it names is past the end of its
-file. The report comes from the last whole-matrix run, so a commit that shortens a covered file puts lines past
+file. The report comes from the last whole-matrix run. Thus a commit that shortens a covered file puts lines past
 its end until the next run. This drops each such line, and each file that the checkout does not hold.
 
 Usage: python tools/ci_tooling/sonar/trim_coverage.py [report]

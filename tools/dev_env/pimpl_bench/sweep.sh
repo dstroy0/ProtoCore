@@ -14,7 +14,7 @@ STD="-std=c11 -D_POSIX_C_SOURCE=200809L"
 MINGW_SYSROOT="/c/Strawberry/c"
 
 # Disassembly of one function, up to the blank line that ends it. Matches on a PREFIX: GCC's LTO
-# privatizes local symbols and renames them (hot_opq.lto_priv.0), so an exact match silently finds
+# privatizes local symbols and renames them (hot_opq.lto_priv.0). Thus an exact match silently finds
 # nothing and reads as "0 calls".
 body_of() {
     objdump -d "$1" 2>/dev/null | awk -v f="<$2" '

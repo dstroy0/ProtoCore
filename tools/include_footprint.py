@@ -50,7 +50,7 @@ TIME_H = "time.h"
 SYMBOL_PROVIDERS = [
     # (regex matching a use of the symbol, [providers, primary first]).
     # Types match as bare words; functions require a following call "(" and a
-    # non-member, non-identifier prefix, so a struct field named `exp`, an AES
+    # non-member, non-identifier prefix. Thus a struct field named `exp`, an AES
     # "round" counter, or `Serial.printf` do not get counted as libc calls.
     (r"\b(?:u?int(?:8|16|32|64)_t|u?int_(?:least|fast)(?:8|16|32|64)_t|u?intptr_t|u?intmax_t)\b", [STDINT_H]),
     (r"\bsize_t\b", [STDDEF_H, STRING_H, STDIO_H, TIME_H]),
@@ -96,7 +96,7 @@ KNOWN_STD_HEADERS = {
 
 # Platform umbrella headers that transitively pull in the C std headers below.
 # Both the ESP32 Arduino core and the native test mock (test/core_setup/hal/host/Arduino.h)
-# provide these, so a file that reaches Arduino.h has them without a direct
+# provide these. Thus a file that reaches Arduino.h has them without a direct
 # include. Modeled so a symbol satisfied only via Arduino.h is not a false
 # "missing include" (it still shows up as an unused direct std include if the
 # file over-declares one).
@@ -123,7 +123,7 @@ def parse_file(path):
     """Return (system_includes, project_includes, symbol_uses) for one file.
 
     symbol_uses maps a used symbol's provider-list (as a tuple) to the set of
-    concrete tokens seen, so we can report what drove each header requirement.
+    concrete tokens seen. Thus we can report what drove each header requirement.
     """
     raw = path.read_text(encoding="utf-8", errors="replace")
     system_incs = []
