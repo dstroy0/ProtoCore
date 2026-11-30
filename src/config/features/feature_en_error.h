@@ -1041,8 +1041,6 @@
 #define PROTOCORE_QUIC_CONN_CTX_BORROW 13952
 #endif
 
-#ifndef PROTOCORE_SECURE_ARENA_SIZE
-
 // The modexp is the largest term. A build compiles one backend or the other, and never both. The software backend also
 // walks the SSH host key in the pool and holds its private exponent there. The accelerated one hands the key to mbedtls
 // instead.
@@ -1249,6 +1247,7 @@
 #define PROTOCORE_X509_VERIFY_BORROW ((size_t)PROTOCORE_RSA_KEY_BYTES + 8u + PROTOCORE_RSA_BORROW)
 #endif
 
+#ifndef PROTOCORE_SECURE_ARENA_SIZE
 #define PROTOCORE_SECURE_ARENA_SIZE                                                                                    \
     (PROTOCORE_SECURE_WORK_BIGNUM + PROTOCORE_SECURE_WORK_AEAD + PROTOCORE_SECURE_WORK_SMB +                           \
      PROTOCORE_SECURE_WORK_SSHCONN + PROTOCORE_SECURE_WORK_TLSCONN + PROTOCORE_SECURE_WORK_SHA1 +                      \
