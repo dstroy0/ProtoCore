@@ -1897,7 +1897,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `POWER_MGMT` | `L7-Application/PowerGovernor` | 945,328 | 116,908 |
 | `DIAG` | `L7-Application/Diagnostics` | 945,368 | 123,168 |
 | `MSGPACK` | `L6-Presentation/MsgPack` | 945,484 | 116,392 |
-| `TOTP` | `L7-Application/Totp` | 945,824 | 123,408 |
+| `TOTP` | `L7-Application/Totp` | 945,808 | 123,408 |
 | `JSON` | `L6-Presentation/Json` | 945,844 | 116,528 |
 | `GRAPHQL` | `L7-Application/GraphQL` | 946,408 | 122,040 |
 | `CONFIG_STORE+CONFIG_IO` | `L7-Application/ConfigExport` | 947,400 | 117,040 |
