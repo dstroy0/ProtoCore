@@ -587,6 +587,22 @@ void test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open()
     TEST_ASSERT_FALSE(ssh_chan[0][id].eof_sent);
 }
 
+// RFC 4254 sec 6.5: on an SFTP subsystem channel, the server of this library is the program. The EOF of the peer ends its
+// input, and it has no more to send. Thus it ends the channel: this end sends EOF and CLOSE (sec 5.3), after the exit
+// status (sec 6.10). A channel with no service stays open, as the case above shows.
+void test_s6_5_peer_eof_ends_an_sftp_subsystem_channel()
+{
+    uint32_t id = open_session(5, 1000);
+    ssh_chan[0][id].service = SSH_CHAN_SERVICE_SFTP;
+    uint8_t pkt[5];
+    pkt[0] = SSH_MSG_CHANNEL_EOF;
+    wr_u32(pkt + 1, id);
+    TEST_ASSERT_EQUAL_INT(0, channel_handle_eof(0, pkt, sizeof(pkt)));
+    TEST_ASSERT_TRUE(ssh_chan[0][id].relay_eof);
+    TEST_ASSERT_TRUE(ssh_chan[0][id].eof_sent);
+    TEST_ASSERT_TRUE(ssh_chan[0][id].close_sent);
+}
+
 void test_s5_3_inbound_eof_does_not_consume_window_space()
 {
     uint32_t id = open_session(5, 1000);

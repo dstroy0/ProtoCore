@@ -20,7 +20,9 @@
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "server/storage/filesystem/filesystem.h"
-#include "server/storage/mnt_ram/mnt_ram.h"
+#include "server/storage/mnt_block/mnt_block.h" // the RAM block buffer between the mount and the flash
+#include "test/core_setup/hal/esp/esp_mnt_fs.h" // protocore_mnt_fs: the mount over an Arduino fs::FS
+#include <LittleFS.h>                           // the store of SFTP and SCP, on the internal flash
 #include <WiFi.h> // the station status and the scan that the bring-up loop prints
 
 #ifdef PROTOCORE_SSH_BENCH
@@ -811,10 +813,20 @@ void setup()
     const int32_t rc = proto_begin(NULL);
     Serial.printf("SSH BEGIN=%ld  (port 22, admin/s3cret)\n", (long)rc);
 
-    // SFTP and SCP serve a RAM volume. The forward takes every target: the rig is for interop, on a bench LAN.
-    MntV.args.backend = MntRam.backend(mnt_work);
+    // SFTP and SCP serve LittleFS on the internal flash, formatted on the first run. The RAM block buffer of the mount
+    // is between them and the flash. Thus the flash takes whole blocks. The forward takes every target: the rig is for
+    // interop, on a bench LAN.
+    if (!LittleFS.begin(true))
+    {
+        Serial.println("LittleFS did not mount");
+    }
+    MntV.args.backend = protocore_mnt_fs(&LittleFS);
+    MntV.args.backend = MntBlock.over(protocore_mnt_block_span());
+    if (MntV.args.backend == NULL)
+    {
+        Serial.println("MNT BLOCK did not take its RAM");
+    }
     Mnt.mount(mnt_work);
-    MntRam.format(mnt_work);
     SshSftp.begin(protocore_ssh_sftp_span());
     SshScp.begin(protocore_ssh_scp_span());
 #if PROTOCORE_SSH_PORT_FORWARD

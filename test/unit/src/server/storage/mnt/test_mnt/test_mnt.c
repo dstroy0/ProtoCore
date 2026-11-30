@@ -28,6 +28,35 @@ void tearDown()
 {
 }
 
+// A root names a directory of the store, and the bind makes it, with each directory above it. Thus a stat of the root
+// finds a directory, and a listing of it opens, before any file is in it, as the "ls /" of an SFTP client asks. The
+// roots of the suite stay bound from case to case, and so this case binds a name that a later case binds too.
+void test_a_bound_root_is_a_directory_of_the_store()
+{
+    Fs.mount = "/local";
+    Fs.begin(protocore_filesystem_span());
+    const int root = Fs.i32;
+    TEST_ASSERT_TRUE(root >= 0);
+
+    protocore_mnt_stat st = {0};
+    Fs.path.root = root;
+    Fs.path.dir = "/";
+    Fs.path.name = "";
+    Fs.io.stat = &st;
+    Fs.stat(protocore_filesystem_span());
+    TEST_ASSERT_TRUE_MESSAGE(Fs.ok, "the root of the bind is not on the store");
+    TEST_ASSERT_TRUE(st.is_dir);
+
+    Fs.path.root = root;
+    Fs.path.dir = "/";
+    Fs.path.name = "";
+    Fs.opendir(protocore_filesystem_span());
+    const int dh = Fs.i32;
+    TEST_ASSERT_TRUE(dh >= 0);
+    Fs.io.handle = dh;
+    Fs.close(protocore_filesystem_span());
+}
+
 void test_write_then_read_file()
 {
     const char *msg = "hello vfs";

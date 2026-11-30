@@ -3,12 +3,13 @@
 
 /**
  * @file ssh_scp.c
- * @brief SCP server - the rcp SINK state machine. See ssh_scp.h.
+ * @brief SCP server - the rcp SINK and SOURCE state machines. See ssh_scp.h.
  *
  * Drives the rcp SINK protocol over an SSH `exec "scp -t <path>"` channel: send a ready ack, read the client's
  * `C<mode> <size> <name>` control line, ack it, stream <size> data bytes straight to the file, read the trailing
- * end-of-record byte, and send the final ack. One file per transfer (no -r); the SOURCE direction (`scp -f`)
- * replies "use sftp get".
+ * end-of-record byte, and send the final ack. Drives the rcp SOURCE protocol over `exec "scp -f <path>"`: wait for the
+ * client's ready ack, send the control line, stream the file as the window of the peer takes it, send the end-of-record
+ * byte, and end the channel at the client's last ack. One file per transfer (no -r).
  *
  * The destination reaches storage as the two pieces it already is - the `-t` target and, when that target is a
  * directory, the control line's filename - so the accessor frames the whole path once. Resolving it here would
@@ -39,7 +40,11 @@ typedef struct
     // cannot name where storage begins.
     int root;
     char leaf[PROTOCORE_FILESYSTEM_PATH_MAX]; ///< one control line's filename, live only until the open
+    uint8_t chunk[PROTOCORE_SSH_SCP_CHUNK];   ///< one send of a download: its control line, or a run of its file
 } SshScpCtx;
+
+static_assert(PROTOCORE_SSH_SCP_CHUNK >= PROTOCORE_FILESYSTEM_PATH_MAX + 32u,
+              "PROTOCORE_SSH_SCP_CHUNK holds the control line of a download: C, the mode, the size and the longest name");
 
 // -1 until bound, not the 0 static storage would give: root 0 is a valid root. Thus a zeroed field
 // would resolve against somebody else's storage before protocore_ssh_scp_begin() ran.
@@ -72,8 +77,10 @@ static_assert(SSH_SCP_OFF_CTX % _Alignof(SshScpCtx) == 0,
 // The status byte is spelled as its own literal so the concatenation boundary is explicit: written
 // as one string, "\x02c" would be read as the single byte 0x2C, because a hex escape consumes every
 // hex digit that follows it and 'c' is one.
-static const char SCP_ERR_NO_SOURCE[] = "\x02"
-                                        "scp download not supported; use sftp get\n";
+static const char SCP_ERR_NO_FILE[] = "\x02"
+                                      "no such file\n";
+static const char SCP_ERR_READ[] = "\x02"
+                                   "read error\n";
 static const char SCP_ERR_BAD_CMD[] = "\x02"
                                       "unsupported scp command\n";
 static const char SCP_ERR_BAD_RECORD[] = "\x02"
@@ -121,13 +128,215 @@ static void close_file(ScpConn *c)
         c->fh = -1;
     }
 }
-static void protocore_scp_end(ScpConn *c)
+// The program of the channel ends: the exit status @p status (RFC 4254 sec 6.10), then EOF and CLOSE (sec 5.3). The
+// scp client reads the status, and a channel that closes with none is a lost connection to it.
+static void scp_finish(ScpConn *c, uint32_t status)
 {
     close_file(c);
     c->active = EMBED_FALSE;
     SshConnectionV.chan.slot = c->slot;
     SshConnectionV.chan.channel = c->channel;
+    SshConnectionV.chan.exit_status = status;
+    SshConnection.channel_send_exit_status(protocore_ssh_connection_span());
+    SshConnectionV.chan.slot = c->slot;
+    SshConnectionV.chan.channel = c->channel;
+    SshConnection.channel_send_eof(protocore_ssh_connection_span());
+    SshConnectionV.chan.slot = c->slot;
+    SshConnectionV.chan.channel = c->channel;
     SshConnection.channel_send_close(protocore_ssh_connection_span());
+}
+
+// A transfer that failed, or a peer that is gone, ends with the exit status 1.
+static void protocore_scp_end(ScpConn *c)
+{
+    scp_finish(c, 1u);
+}
+
+// --- the rcp SOURCE: a download -------------------------------------------------------------------
+//
+// The sink sends one 0 when it is ready. The source then sends the control line "C<mode> <size> <name>\n", the sink
+// acks it, the source sends <size> octets of the file and one 0, and the sink acks that. Each ack of the sink is one 0;
+// any other byte opens an error record, and ends the transfer.
+
+// Open the file that the -f names, and wait for the sink. A file that is not there, or a directory, is an error record.
+static void source_open(ScpConn *c)
+{
+    uint8_t *work = protocore_ssh_scp_span();
+    protocore_mnt_stat st = {0};
+    Fs.path.root = SSH_SCP_CTX(work)->root;
+    Fs.path.dir = c->dest;
+    Fs.path.name = "";
+    Fs.io.stat = &st;
+    Fs.stat(protocore_filesystem_span());
+    if (!Fs.ok || st.is_dir)
+    {
+        err_ack(c, SCP_ERR_NO_FILE, sizeof(SCP_ERR_NO_FILE) - 1);
+        protocore_scp_end(c);
+        return;
+    }
+    Fs.path.root = SSH_SCP_CTX(work)->root;
+    Fs.path.dir = c->dest;
+    Fs.path.name = "";
+    Fs.io.mode = PROTOCORE_MNT_READ;
+    Fs.open(protocore_filesystem_span());
+    c->fh = Fs.i32;
+    if (c->fh < 0)
+    {
+        err_ack(c, SCP_ERR_NO_FILE, sizeof(SCP_ERR_NO_FILE) - 1);
+        protocore_scp_end(c);
+        return;
+    }
+    c->remaining = st.size;
+    c->st = SRC_READY;
+}
+
+// The octets that the window of the peer takes now, of the @p want that the transfer has to send. Zero where the window
+// is closed, until the peer opens it with WINDOW_ADJUST.
+static uint32_t source_budget(const ScpConn *c, uint32_t want)
+{
+    SshConnectionV.chan.slot = c->slot;
+    SshConnectionV.chan.id = c->channel;
+    SshConnection.chan_by_id(protocore_ssh_connection_span());
+    SshChannel *const ch = SshConnectionV.found;
+    if (ch == NULL)
+    {
+        return 0u;
+    }
+    SshConnectionV.flow.f = &ch->flow;
+    SshConnectionV.flow.want = want;
+    SshConnection.flow_send_cap(protocore_ssh_connection_span());
+    return SshConnectionV.u32;
+}
+
+// Send the file as the window takes it, and the end-of-record byte after its last octet. The poll of the connection
+// calls this again until the file is out.
+static void source_pump(ScpConn *c)
+{
+    uint8_t *work = protocore_ssh_scp_span();
+    while (c->active && c->st == SRC_SEND)
+    {
+        if (c->remaining == 0u)
+        {
+            if (source_budget(c, 1u) == 0u)
+            {
+                return;
+            }
+            SshNetworkV.ssh_slot = c->slot;
+            SshNetwork.payload_region(protocore_ssh_network_span());
+            if (SshNetworkV.region == NULL)
+            {
+                return; // the wire is busy; the next poll sends the byte
+            }
+            c->st = SRC_FINAL;
+            ack(c, PROTOCORE_SCP_ACK_OK); // the end-of-record byte of the file
+            return;
+        }
+        // Explicit cast narrows the count, which the bound of PROTOCORE_SSH_SCP_CHUNK holds within 32 bits
+        const uint32_t want =
+            c->remaining < PROTOCORE_SSH_SCP_CHUNK ? (uint32_t)c->remaining : (uint32_t)PROTOCORE_SSH_SCP_CHUNK;
+        const uint32_t budget = source_budget(c, want);
+        if (budget == 0u)
+        {
+            return;
+        }
+        // A frame that waits in the wire goes out before the next one. While it cannot, the wire gives no region, and
+        // the next poll tries again. The file is read only for a send that has its region.
+        SshNetworkV.ssh_slot = c->slot;
+        SshNetwork.payload_region(protocore_ssh_network_span());
+        if (SshNetworkV.region == NULL)
+        {
+            return;
+        }
+        Fs.io.handle = c->fh;
+        Fs.io.buf = SSH_SCP_CTX(work)->chunk;
+        Fs.io.n = budget;
+        Fs.read(protocore_filesystem_span());
+        const int got = Fs.i32;
+        if (got <= 0)
+        {
+            err_ack(c, SCP_ERR_READ, sizeof(SCP_ERR_READ) - 1);
+            protocore_scp_end(c);
+            return;
+        }
+        SshConnectionV.chan.slot = c->slot;
+        SshConnectionV.chan.channel = c->channel;
+        SshConnectionV.chan.data = SSH_SCP_CTX(work)->chunk;
+        // Explicit cast widens the count of the read, which the test above holds above 0
+        SshConnectionV.chan.len = (size_t)got;
+        SshConnection.channel_send_data(protocore_ssh_connection_span());
+        if (SshConnectionV.i32 < 0)
+        {
+            // The send was sized to the window. Thus a refusal is a peer that is gone.
+            protocore_scp_end(c);
+            return;
+        }
+        // Explicit cast widens the count of the read, which the test above holds above 0
+        c->remaining -= (uint64_t)got;
+    }
+}
+
+// The bytes of the sink in a download. Each one is an ack. A 0 moves the exchange one step; any other byte opens an
+// error record of the sink, and the transfer ends.
+static void source_ack(ScpConn *c, const uint8_t *data, size_t len)
+{
+    uint8_t *work = protocore_ssh_scp_span();
+    for (size_t at = 0u; at < len && c->active; at++)
+    {
+        if (data[at] != PROTOCORE_SCP_ACK_OK)
+        {
+            protocore_scp_end(c);
+            return;
+        }
+        if (c->st == SRC_READY)
+        {
+            const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = c->dest,
+                                                 .cap = sizeof(c->dest), .byte = (uint8_t)'/');
+            const char *const name = slash != NULL ? slash + 1 : c->dest;
+            const size_t n = Scp.build_cline(work, 0644u, c->remaining, name, (char *)SSH_SCP_CTX(work)->chunk,
+                                             sizeof(SSH_SCP_CTX(work)->chunk));
+            if (n == 0u)
+            {
+                err_ack(c, SCP_ERR_NO_FILE, sizeof(SCP_ERR_NO_FILE) - 1);
+                protocore_scp_end(c);
+                return;
+            }
+            c->st = SRC_CLINE;
+            SshConnectionV.chan.slot = c->slot;
+            SshConnectionV.chan.channel = c->channel;
+            SshConnectionV.chan.data = SSH_SCP_CTX(work)->chunk;
+            SshConnectionV.chan.len = n;
+            SshConnection.channel_send_data(protocore_ssh_connection_span());
+            if (SshConnectionV.i32 < 0)
+            {
+                protocore_scp_end(c);
+                return;
+            }
+        }
+        else if (c->st == SRC_CLINE)
+        {
+            c->st = SRC_SEND;
+            source_pump(c);
+        }
+        else if (c->st == SRC_FINAL)
+        {
+            scp_finish(c, 0u); // the sink acked the last record
+            return;
+        }
+    }
+}
+
+// Each poll of the connection: a download sends the part of its file that the window of the peer takes now.
+static void protocore_scp_on_poll(uint8_t slot)
+{
+    if (slot >= MAX_SSH_CONNS)
+    {
+        return;
+    }
+    ScpConn *c = &scp_conns[slot];
+    if (c->active && c->st == SRC_SEND)
+    {
+        source_pump(c);
+    }
 }
 
 // The SSH connection of this index closes. Thus the transfer stops, and the file that it writes closes. The channel
@@ -171,8 +380,7 @@ static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cm
     }
     else if (mode == SCP_MODE_SOURCE)
     {
-        err_ack(c, SCP_ERR_NO_SOURCE, sizeof(SCP_ERR_NO_SOURCE) - 1);
-        protocore_scp_end(c);
+        source_open(c);
     }
     else
     {
@@ -194,6 +402,11 @@ static void protocore_scp_on_data(uint8_t slot, uint32_t channel, const uint8_t 
     ScpConn *c = &scp_conns[slot];
     if (!c->active || c->channel != channel)
     {
+        return;
+    }
+    if (c->st == SRC_READY || c->st == SRC_CLINE || c->st == SRC_SEND || c->st == SRC_FINAL)
+    {
+        source_ack(c, data, len);
         return;
     }
 
@@ -282,12 +495,11 @@ static void protocore_scp_on_data(uint8_t slot, uint32_t channel, const uint8_t 
             if (c->err)
             {
                 err_ack(c, SCP_ERR_WRITE, sizeof(SCP_ERR_WRITE) - 1);
+                protocore_scp_end(c);
+                return;
             }
-            else
-            {
-                ack(c, PROTOCORE_SCP_ACK_OK);
-            }
-            protocore_scp_end(c);
+            ack(c, PROTOCORE_SCP_ACK_OK);
+            scp_finish(c, 0u);
             return;
         }
         return; // PROTOCORE_NONE / unexpected
@@ -344,6 +556,8 @@ void protocore_ssh_scp_begin(uint8_t *work)
         SshConnection.set_scp_data_cb(protocore_ssh_connection_span());
         SshConnectionV.scp_close_cb = protocore_scp_on_close;
         SshConnection.set_scp_close_cb(protocore_ssh_connection_span());
+        SshConnectionV.scp_poll_cb = protocore_scp_on_poll;
+        SshConnection.set_scp_poll_cb(protocore_ssh_connection_span());
         SSH_SCP_CTX(work)->registered = EMBED_TRUE;
     }
 }

@@ -177,6 +177,10 @@ void test_timeout_sweep_counts_timeout()
     advance_to(CONN_TIMEOUT_MS + 1);
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
+    // The sweep posted EVT_ERROR, the last event of the connection. The entry goes free when the worker consumes it.
+    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    ConnPoolV.slot = 0;
+    ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
     ConnPool.counters_get(protocore_conn_pool_span());

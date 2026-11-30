@@ -56,13 +56,15 @@ typedef struct
     SshPtyReqCb pty_req_cb;
     SshWindowChangeCb window_change_cb;
     // Unconditional, as every other hook here is. PROTOCORE_SSH_CONNECTION_BORROW has no SFTP or SCP term. Thus a gate
-    // on these four saves no bytes, and needs two forms of each setter: one that records, and one that does nothing.
+    // on these saves no bytes, and needs two forms of each setter: one that records, and one that does nothing.
     SshSftpOpenCb protocore_sftp_open_cb;
     SshSftpDataCb protocore_sftp_data_cb;
     SshSftpCloseCb protocore_sftp_close_cb;
+    SshSftpPollCb protocore_sftp_poll_cb;
     SshScpOpenCb protocore_scp_open_cb;
     SshScpDataCb protocore_scp_data_cb;
     SshScpCloseCb protocore_scp_close_cb;
+    SshScpPollCb protocore_scp_poll_cb;
 } SshConnHandlers;
 
 // A remote-forward binding: a listener this SSH connection asked us to open (RFC 4254 sec 7.1).
@@ -420,6 +422,13 @@ void protocore_ssh_connection_set_sftp_close_cb(const uint8_t *work)
 
     SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_sftp_close_cb = cb;
 }
+void protocore_ssh_connection_set_sftp_poll_cb(const uint8_t *work)
+{
+    (void)work;
+    SshSftpPollCb cb = SshConnectionV.sftp_poll_cb;
+
+    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_sftp_poll_cb = cb;
+}
 
 // The reader is the half that really is conditional - gated in the header too, and nothing calls it
 // when the subsystem is off.
@@ -431,6 +440,10 @@ SshSftpOpenCb protocore_ssh_channel_sftp_open_cb(void)
 SshSftpCloseCb protocore_ssh_channel_sftp_close_cb(void)
 {
     return SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_sftp_close_cb;
+}
+SshSftpPollCb protocore_ssh_channel_sftp_poll_cb(void)
+{
+    return SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_sftp_poll_cb;
 }
 #endif
 
@@ -455,6 +468,13 @@ void protocore_ssh_connection_set_scp_close_cb(const uint8_t *work)
 
     SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_scp_close_cb = cb;
 }
+void protocore_ssh_connection_set_scp_poll_cb(const uint8_t *work)
+{
+    (void)work;
+    SshScpPollCb cb = SshConnectionV.scp_poll_cb;
+
+    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_scp_poll_cb = cb;
+}
 
 // As above: only the reader is conditional.
 #if PROTOCORE_ENABLE_SSH_SCP
@@ -465,6 +485,10 @@ SshScpOpenCb protocore_ssh_channel_scp_open_cb(void)
 SshScpCloseCb protocore_ssh_channel_scp_close_cb(void)
 {
     return SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_scp_close_cb;
+}
+SshScpPollCb protocore_ssh_channel_scp_poll_cb(void)
+{
+    return SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_scp_poll_cb;
 }
 #endif
 
@@ -1917,6 +1941,27 @@ void protocore_ssh_connection_channel_handle_eof(const uint8_t *work)
         return;
     }
     c->relay_eof = EMBED_TRUE; // the peer sends no more; this direction still carries
+    // RFC 4254 sec 6.5: the SFTP subsystem is the program of the channel. The server of this library answers each
+    // request in the pass that received it. Thus the EOF of the peer ends the input of the program, and the program
+    // has no more to send. It ends: the exit status (sec 6.10), then EOF and CLOSE (sec 5.3). A shell or an exec
+    // channel ends when its application ends it.
+    if (c->service == SSH_CHAN_SERVICE_SFTP && !c->close_sent)
+    {
+        const uint32_t channel = c->local_id;
+        SshConnectionV.chan.slot = i;
+        SshConnectionV.chan.channel = channel;
+        SshConnectionV.chan.exit_status = 0u;
+        protocore_ssh_connection_channel_send_exit_status(work);
+        if (!c->eof_sent)
+        {
+            SshConnectionV.chan.slot = i;
+            SshConnectionV.chan.channel = channel;
+            protocore_ssh_connection_channel_send_eof(work);
+        }
+        SshConnectionV.chan.slot = i;
+        SshConnectionV.chan.channel = channel;
+        protocore_ssh_connection_channel_send_close(work);
+    }
     SshConnectionV.i32 = 0;
     return;
 }

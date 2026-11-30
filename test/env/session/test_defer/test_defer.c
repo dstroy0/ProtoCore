@@ -53,6 +53,22 @@ void test_server_defer_routes_by_owner()
     TEST_ASSERT_FALSE(defer(MAX_CONNS, inc, &g_ran));
 }
 
+// A worker task that does not start leaves the workers stopped, and the start reports it. Thus handle() runs the
+// pipeline in the loop of the caller, and does not wait on a worker that is not there.
+void test_a_worker_that_does_not_start_leaves_the_workers_stopped()
+{
+    Workers.stop(protocore_worker_span());
+    mock_task_start_fail_once();
+    Workers.start(protocore_worker_span());
+    TEST_ASSERT_FALSE(WorkersV.ok);
+    Workers.running(protocore_worker_span());
+    TEST_ASSERT_FALSE_MESSAGE(WorkersV.ok, "the workers run with no task");
+    Workers.start(protocore_worker_span());
+    TEST_ASSERT_TRUE(WorkersV.ok);
+    Workers.running(protocore_worker_span());
+    TEST_ASSERT_TRUE(WorkersV.ok);
+}
+
 void test_defer_null_fn_fails()
 {
 

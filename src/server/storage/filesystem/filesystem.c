@@ -186,6 +186,42 @@ static void fs_present(const uint8_t *work)
     Fs.ok = MntV.backend != NULL;
 }
 
+// A root names a directory of the store. The bind makes that directory on a store that is mounted. Thus a stat or a
+// listing of the root finds it, as a request for a path inside the root does. A store with no tree makes it in one
+// step. A store with a tree refuses it while a directory above it is missing, and the bind then makes each directory
+// above it first. A directory that exists already stays as it is.
+static void root_directory_make(uint8_t *work, int id)
+{
+    // The mount is asked directly. A bind with no store is not a failed request, and records nothing in the mask.
+    Mnt.active(work);
+    const protocore_mnt_backend *b = MntV.backend;
+    if (b == NULL || resolve_into(work, 0, id, "", "") == NULL)
+    {
+        return;
+    }
+    char *const path = FILESYSTEM_CTX(work)->path[0];
+    protocore_mnt_stat st = {0};
+    if (b->stat(path, &st) || b->mkdir(path))
+    {
+        return;
+    }
+    // Each separator past the first octet ends the name of a directory above the root. The walk cuts the path there,
+    // makes that directory, and puts the separator back.
+    const char *sep = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path + 1, .cap = PROTOCORE_FILESYSTEM_PATH_MAX - 1u,
+                                 .byte = (uint8_t)'/');
+    while (sep != NULL)
+    {
+        // The place of the separator in the writable path. chr returns an address inside the src that it received.
+        char *const at = path + (sep - path);
+        *at = '\0';
+        (void)b->mkdir(path);
+        *at = '/';
+        sep = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1,
+                         .cap = PROTOCORE_FILESYSTEM_PATH_MAX - (size_t)(at + 1 - path), .byte = (uint8_t)'/');
+    }
+    (void)b->mkdir(path);
+}
+
 static void fs_begin(uint8_t *work)
 {
     const char *name = Fs.mount;
@@ -199,6 +235,9 @@ static void fs_begin(uint8_t *work)
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = FILESYSTEM_CTX(work)->root[i].name, .other = want,
                        .cap = PROTOCORE_FS_ROOT_NAME_MAX, .ci = EMBED_FALSE))
         {
+            // The store can be a new one, or formatted, since the first bind of the name. Thus each bind makes the
+            // directory of the root again where it is missing.
+            root_directory_make(work, (int)i);
             Fs.i32 = (int)i;
             return;
         }
@@ -211,9 +250,13 @@ static void fs_begin(uint8_t *work)
 
     FsRoot *r = &FILESYSTEM_CTX(work)->root[FILESYSTEM_CTX(work)->count];
 
-    // The code keeps one byte of the capacity for the separator below. Thus an append cannot overrun.
+    // The code keeps one byte of the capacity for the separator below. Thus an append cannot overrun. A root is a
+    // directory in the namespace of the store, which is absolute. Thus a name with no leading separator takes one, and
+    // "mnt/sftp" is the directory "/mnt/sftp". A store over a VFS refuses a path that is not absolute.
+    const char *const lead = want[0] == '/' ? "" : "/";
     size_t n = EMBED_CALL(numer.build, NumerosCfg, .out = r->path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX - 1,
-                          .spec = FILESYSTEM_ROOT, .vals = (const mmgr_fval[]){MMGR_VSTR(want)}, .nvals = 1);
+                          .spec = FILESYSTEM_JOIN, .vals = (const mmgr_fval[]){MMGR_VSTR(lead), MMGR_VSTR(want), MMGR_VSTR("")},
+                          .nvals = 3);
     if (n == 0) // a root that does not fit - refused, not truncated into another directory
     {
         Fs.i32 = -1;
@@ -233,6 +276,7 @@ static void fs_begin(uint8_t *work)
 
     int id = (int)FILESYSTEM_CTX(work)->count;
     FILESYSTEM_CTX(work)->count++;
+    root_directory_make(work, id);
     Fs.i32 = id;
 }
 

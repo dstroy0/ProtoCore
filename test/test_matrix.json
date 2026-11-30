@@ -3379,10 +3379,12 @@
         "+<shared/hex/hex.c>",
         "+<test/core_setup/hal/portable/portable_platform.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
-        "+<server/core/worker/worker.c>"
+        "+<server/core/worker/worker.c>",
+        "+<src/server/storage/mnt_block/mnt_block.c>"
       ],
       "tests": [
-        "unit/src/server/storage/mnt/test_mnt"
+        "unit/src/server/storage/mnt/test_mnt",
+        "unit/src/server/storage/mnt/test_mnt_block"
       ]
     },
     "native_modbus": {
@@ -5543,7 +5545,8 @@
         "+<test/core_setup/hal/host/host_peer_conn.c>"
       ],
       "tests": [
-        "unit/src/network_drivers/application/sftp/test_ssh_sftp"
+        "unit/src/network_drivers/application/sftp/test_ssh_sftp",
+        "unit/src/network_drivers/application/sftp/test_ssh_sftp_server"
       ]
     },
     "native_sht3x": {

@@ -87,6 +87,17 @@ static int drain_events(TcpEvt *out, int cap)
     return n;
 }
 
+// The worker consumed the last event of the connection on entry @p slot, EVT_DISCONNECT or EVT_ERROR, and ends it as the
+// session layer does. The entry goes free here, and not before.
+static void end_after_last_event(uint8_t slot)
+{
+    TEST_ASSERT_TRUE_MESSAGE(conn_pool[slot].end_queued, "no last event waits for the entry");
+    TEST_ASSERT_NOT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
+                                                           .word = &conn_pool[slot].state));
+    ConnPoolV.slot = slot;
+    ConnPool.end(protocore_conn_pool_span());
+}
+
 // Put entry @p slot in the state that an accept leaves, with a real accept: a connection from the peer comes to the
 // listener on port 80. The accept takes the lowest free entry, so each free entry below @p slot stays taken until
 // the accept ran. The accept posts EVT_CONNECT, and the drain takes it. Returns the connection of the peer.
@@ -605,6 +616,7 @@ void test_remote_fin_reports_a_normal_close(void)
     TEST_ASSERT_EQUAL_INT(1, drain_events(evts, 4));
     TEST_ASSERT_EQUAL(EVT_DISCONNECT, evts[0].type);
     TEST_ASSERT_EQUAL_UINT8(0, evts[0].slot_id);
+    end_after_last_event(0);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 }
@@ -617,9 +629,10 @@ void test_stack_error_reports_an_abort(void)
     TcpEvt evts[4];
     TEST_ASSERT_EQUAL_INT(1, drain_events(evts, 4));
     TEST_ASSERT_EQUAL(EVT_ERROR, evts[0].type);
+    TEST_ASSERT_NULL(conn_pool[0].pcb);
+    end_after_last_event(0);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
-    TEST_ASSERT_NULL(conn_pool[0].pcb);
 }
 
 // The two signals are different values. Thus a session layer with a switch on the type can tell a
@@ -700,14 +713,15 @@ void test_idle_timeout_aborts_the_connection_and_signals_an_error(void)
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
 
-    TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
-                                                       .word = &conn_pool[0].state));
     TEST_ASSERT_NULL(conn_pool[0].pcb);
     TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count()); // a reset, per sec 3.10.5
 
     TcpEvt evts[4];
     TEST_ASSERT_EQUAL_INT(1, drain_events(evts, 4));
     TEST_ASSERT_EQUAL(EVT_ERROR, evts[0].type); // "aborted", not a normal close
+    end_after_last_event(0);
+    TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
+                                                       .word = &conn_pool[0].state));
 }
 
 void test_idle_timeout_does_not_fire_before_its_deadline(void)
@@ -733,6 +747,7 @@ void test_idle_timeout_survives_the_millisecond_counter_wrap(void)
     advance_to(0xFFFFF000u + ConnPoolV.u32); // wraps through zero
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
+    end_after_last_event(0);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 }
