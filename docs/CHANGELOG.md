@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`f755498`](https://github.com/dstroy0/ProtoCore/commit/f755498375ef85655d62345d93f7232c7921541e))
 - update test report + coverage [skip ci] ([`cff66bf`](https://github.com/dstroy0/ProtoCore/commit/cff66bfbc7f1a59fa8dda9fd8fa0d13520ef6269))
 - update CHANGELOG.md [skip ci] ([`1edf641`](https://github.com/dstroy0/ProtoCore/commit/1edf64120834ac90596f4523ec0907163bc2e085))
 - update CHANGELOG.md [skip ci] ([`8b872d1`](https://github.com/dstroy0/ProtoCore/commit/8b872d19f66c0b155da78a255629e72a57a3107d))
@@ -482,6 +483,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- SCP serves downloads, SFTP waits for room on the wire, the rigs serve LittleFS through a RAM block buffer on full-size partition tables, and pool entries outlive their last queued event. ([`8251278`](https://github.com/dstroy0/ProtoCore/commit/8251278dbdbe25e07d3eb0d769d4e43068096247))
 - idemIP runs under the protocore_net seam in place of lwIP, on the ESP32 rig and on a Linux TAP device, with the races, the frames that went unhandled, the orphan SYN-RECEIVED TCBs and the close that dropped queued data fixed. ([`c433cdb`](https://github.com/dstroy0/ProtoCore/commit/c433cdb24cb055f551a2c4b03d5c65d90701e181))
 - The size of the SSH connection region, the secure pool and the documentation build is what each one takes. Fix the CI warnings and the gcc 15 coverage. ([`8c67c8d`](https://github.com/dstroy0/ProtoCore/commit/8c67c8d5d580332bbecd43b7a05131cff839030f))
 - The harness builds each file at the CMake word, ProtoCore owns `tools/repotools`, the gate permits the conditional operator, and the code fixes most SonarCloud findings. ([`6295582`](https://github.com/dstroy0/ProtoCore/commit/62955824a7570cc10e02835ddb7f21c69e7eb254))
@@ -927,6 +929,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`f9fb667`](https://github.com/dstroy0/ProtoCore/commit/f9fb6672b49b618a9108b665229b3d9a7a40957d))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`46cbf1e`](https://github.com/dstroy0/ProtoCore/commit/46cbf1e5fee2fdf8566d965366c4e3becbba1587))
 - update the ESP32 build footprint table [skip ci] ([`bc599e0`](https://github.com/dstroy0/ProtoCore/commit/bc599e017f67c1ca65c70a7047c4d81d8e16262f))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`017ecb9`](https://github.com/dstroy0/ProtoCore/commit/017ecb9b44bca2fb04d968600cd6fd573d13f58c))
 - update the ESP32 build footprint table [skip ci] ([`5fdce6d`](https://github.com/dstroy0/ProtoCore/commit/5fdce6dcd3b489bb98760d6df6fd4d446fd73222))
