@@ -69,6 +69,10 @@ void test_peer_fin_through_the_wired_callback_closes_the_slot()
 
     (void)protocore_net_host_close_peer(peer);
 
+    // The FIN posted EVT_DISCONNECT, the last event of the connection. The entry closes when the worker consumes it.
+    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    ConnPoolV.slot = 0;
+    ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_NOT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                              .word = &conn_pool[0].state));
 }

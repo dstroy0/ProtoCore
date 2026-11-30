@@ -10,12 +10,11 @@ EMBED_BEGIN_DECLS
 
 /**
  * @file ssh_scp.h
- * @brief SCP server - the rcp SINK state machine over an SSH exec channel (PROTOCORE_ENABLE_SSH_SCP).
+ * @brief SCP server - the rcp SINK and SOURCE state machines over an SSH exec channel (PROTOCORE_ENABLE_SSH_SCP).
  *
- * Drives the SCP/RCP codec (network_drivers/application/scp) over an SSH `exec "scp …"` channel so a
- * client can drop a file onto the device: `scp localfile admin@device:/path`. v1 serves the SINK
- * direction (client -> device, `scp -t`); the SOURCE direction (`scp -f`, device -> client) is a
- * follow-up - use SFTP `get` to download.
+ * Drives the SCP/RCP codec (network_drivers/application/scp) over an SSH `exec "scp …"` channel. A client puts a file
+ * onto the device with `scp localfile admin@device:/path` (the SINK, `scp -t`), and takes one from it with
+ * `scp admin@device:/path localfile` (the SOURCE, `scp -f`).
  *
  * Storage is reached through the filesystem accessor (server/storage/filesystem.h). Thus this file
  * names no vendor type and holds no mount, no root, and no path buffer. Mount the backend and set
@@ -39,7 +38,7 @@ typedef struct
 PROTOCORE_NS_LAYOUT(SshScpNs, begin);
 
 /**
- * @brief Serve SCP uploads onto the mounted filesystem. Installs the channel .
+ * @brief Serve SCP uploads onto the mounted filesystem, and downloads from it. Installs the channel callbacks.
  * @param work PROTOCORE_SSH_SCP_BORROW bytes the caller took. The call does not keep it after it returns.
  */
 void protocore_ssh_scp_begin(uint8_t *work);

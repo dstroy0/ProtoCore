@@ -6686,7 +6686,7 @@ protocore_env(native_mms
 )
 
 # Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified).
-protocore_env(native_mnt
+protocore_env(native_mnt__test_mnt
   SUITE unit/src/server/storage/mnt/test_mnt
   SOURCES
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
@@ -6695,6 +6695,35 @@ protocore_env(native_mnt
     "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt_block/mnt_block.c"
+  DEFINES
+    "PROTOCORE_ENABLE_MNT=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified).
+protocore_env(native_mnt__test_mnt_block
+  SUITE unit/src/server/storage/mnt/test_mnt_block
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt_block/mnt_block.c"
   DEFINES
     "PROTOCORE_ENABLE_MNT=1"
   LIBS
@@ -10145,8 +10174,96 @@ protocore_env(native_session
 )
 
 # The SFTP v3 server subsystem (application/sftp/ssh_sftp.c) driven over a real SSH session channel.
-protocore_env(native_sftp_server
+protocore_env(native_sftp_server__test_ssh_sftp
   SUITE unit/src/network_drivers/application/sftp/test_ssh_sftp
+  SOURCES
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/presentation.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/session/session.c"
+    "${PROTOCORE_ROOT}/src/server/protocore_builtins/protocore_builtins.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/base64/base64.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/poly1305/poly1305.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/chachapoly/chachapoly.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/sftp/ssh_sftp/ssh_sftp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/sftp/sftp/sftp.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/shared/log/log.c"
+    "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_ENABLE_SSH_SFTP=1"
+    "PROTOCORE_ENABLE_MULTIPART=1"
+    "PROTOCORE_ENABLE_TCP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The SFTP v3 server subsystem (application/sftp/ssh_sftp.c) driven over a real SSH session channel.
+protocore_env(native_sftp_server__test_ssh_sftp_server
+  SUITE unit/src/network_drivers/application/sftp/test_ssh_sftp_server
   SOURCES
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"

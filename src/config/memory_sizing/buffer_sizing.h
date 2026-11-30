@@ -2997,6 +2997,14 @@
 #endif
 
 /**
+ * @brief The WRITE status replies that one SFTP session holds while the wire or the window of the peer cannot take
+ * them. A WRITE starts only while the table has a free entry. Thus each WRITE that ends has a place for its reply.
+ */
+#ifndef PROTOCORE_SFTP_HELD_STATUS
+#define PROTOCORE_SFTP_HELD_STATUS 8u
+#endif
+
+/**
  * @brief Largest PROTOCORE_SSH_FXP_DATA payload returned for one READ (a short read - the client re-requests). Kept
  *        within one SSH packet (SSH_PKT_BUF_SIZE minus framing). Thus bump SSH_PKT_BUF_SIZE too for throughput.
  */
@@ -3214,10 +3222,19 @@
 #define PROTOCORE_SOUTHBOUND_BORROW 128u
 #endif
 
-// The SCP server's bound root, its registration flag and one control line's filename. Upload
-// paths. Thus the plaintext end.
+/**
+ * @brief The octets that one send of an SCP download reads from its file: at most one SSH packet of channel data.
+ *
+ * @note The control line of a download is framed in the same buffer. Thus it holds the longest name and its fields.
+ */
+#ifndef PROTOCORE_SSH_SCP_CHUNK
+#define PROTOCORE_SSH_SCP_CHUNK 1024u
+#endif
+
+// The SCP server's bound root, its registration flag, one control line's filename, and the buffer of one send of a
+// download. File names and file bytes. Thus the plaintext end.
 #ifndef PROTOCORE_SSH_SCP_BORROW
-#define PROTOCORE_SSH_SCP_BORROW ((size_t)PROTOCORE_FILESYSTEM_PATH_MAX + 16u)
+#define PROTOCORE_SSH_SCP_BORROW ((size_t)PROTOCORE_FILESYSTEM_PATH_MAX + (size_t)PROTOCORE_SSH_SCP_CHUNK + 16u)
 #endif
 
 /**
@@ -3946,6 +3963,13 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #endif
 #ifndef PROTOCORE_MNT_RAM_FILE_SIZE
 #define PROTOCORE_MNT_RAM_FILE_SIZE 1024 ///< RAM backend: max bytes per file.
+#endif
+// The block buffer of the mount (server/storage/mnt_block): one block of PROTOCORE_FS_BLOCK for each open handle, the
+// state of each handle, the store below and the vtable of the pair, which is 16 pointers with the store. File bytes,
+// no key material. Thus the plaintext end.
+#ifndef PROTOCORE_MNT_BLOCK_BORROW
+#define PROTOCORE_MNT_BLOCK_BORROW                                                                                     \
+    ((size_t)PROTOCORE_MNT_MAX_OPEN * ((size_t)PROTOCORE_FS_BLOCK + 48u) + 16u * sizeof(void *) + 16u)
 #endif
 #ifndef PROTOCORE_MNT_MAX_OPEN
 #define PROTOCORE_MNT_MAX_OPEN 4 ///< Concurrent open handles, files and directory cursors together.

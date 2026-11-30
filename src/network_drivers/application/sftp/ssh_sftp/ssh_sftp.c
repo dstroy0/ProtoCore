@@ -8,7 +8,8 @@
  * Accumulates SSH_FXP_* request packets from the channel byte stream, runs each against the filesystem accessor, and
  * frames responses back with protocore_ssh_channel_send_data. A large WRITE goes straight to the file, and never into a
  * whole buffer; a READ returns a short DATA (the client requests again). A fixed handle table holds open files and
- * directory cursors.
+ * directory cursors. A request runs only when its reply can go out. Otherwise it waits in the accumulator, and the poll
+ * of the connection runs it when the wire and the window of the peer have room.
  *
  * A request path goes to an operation as the bytes that the client sent. This file does not join it, resolve it, or
  * check it for `..`. The accessor owns the root and the traversal guard. A server that resolved would need a root, a
@@ -228,6 +229,56 @@ static void send_handle(uint8_t *work, SftpSession *s, uint32_t id, int hi)
     Sftp.build_handle(work);
     send_resp(work, s, SftpV.n);
 }
+
+// --- room for a reply -----------------------------------------------------------------------------
+// True where one reply can go out now: the window of the peer takes the longest reply, and the wire takes a frame. A
+// request that finds no room waits in the accumulator, and the poll of the connection runs it later. Thus a refused
+// send means a peer that is gone, and never a peer that reads slowly.
+static embed_bool reply_room(const SftpSession *s)
+{
+    SshConnectionV.chan.slot = s->slot;
+    SshConnectionV.chan.id = s->channel;
+    SshConnection.chan_by_id(protocore_ssh_connection_span());
+    const SshChannel *const ch = SshConnectionV.found;
+    if (ch == NULL)
+    {
+        return EMBED_TRUE; // the send refuses, and the session ends
+    }
+    uint32_t need = PROTOCORE_SFTP_RESP_CAP;
+    if (need > ch->flow.peer_max_pkt)
+    {
+        need = ch->flow.peer_max_pkt;
+    }
+    if (ch->flow.peer_window < need)
+    {
+        return EMBED_FALSE; // the peer opens the window with WINDOW_ADJUST
+    }
+    // A frame that waits in the wire goes out first. Where the send storage cannot take it yet, there is no region.
+    SshNetworkV.ssh_slot = s->slot;
+    SshNetwork.payload_region(protocore_ssh_network_span());
+    return SshNetworkV.region != NULL;
+}
+
+// Send the WRITE status replies that wait, in order, while there is room. @return true when none waits.
+static embed_bool held_flush(uint8_t *work, SftpSession *s)
+{
+    uint8_t sent = 0u;
+    while (sent < s->held_count && s->active && reply_room(s))
+    {
+        const SftpHeldStatus *const h = &s->held[sent];
+        send_status(work, s, h->id, h->code, h->code == PROTOCORE_SSH_FX_OK ? "" : "write failed");
+        sent++;
+    }
+    if (sent != 0u)
+    {
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->held, .src = s->held + sent,
+                   .bytes = (size_t)(s->held_count - sent) * sizeof(s->held[0]));
+        // Explicit cast narrows the count, which the bound of PROTOCORE_SFTP_HELD_STATUS holds within 8 bits
+        s->held_count = (uint8_t)(s->held_count - sent);
+    }
+    return s->held_count == 0u;
+}
+
 // --- write streaming ------------------------------------------------------------------------------
 static void write_stream_bytes(SftpSession *s, const uint8_t *data, size_t n)
 {
@@ -249,11 +300,20 @@ static void write_stream_bytes(SftpSession *s, const uint8_t *data, size_t n)
     s->wr_off += n;
     s->wr_remaining -= (uint32_t)n;
 }
+// The data of the WRITE is in the file. Its status goes out now where there is room and no earlier status waits.
+// Otherwise it waits in the table. A WRITE starts only while the table has a free entry.
 static void finish_write(uint8_t *work, SftpSession *s)
 {
-    send_status(work, s, s->wr_id, s->wr_err ? PROTOCORE_SSH_FX_FAILURE : PROTOCORE_SSH_FX_OK,
-                s->wr_err ? "write failed" : "");
+    const uint32_t code = s->wr_err ? PROTOCORE_SSH_FX_FAILURE : PROTOCORE_SSH_FX_OK;
     s->writing = EMBED_FALSE;
+    if (s->held_count == 0u && reply_room(s))
+    {
+        send_status(work, s, s->wr_id, code, s->wr_err ? "write failed" : "");
+        return;
+    }
+    s->held[s->held_count].id = s->wr_id;
+    s->held[s->held_count].code = code;
+    s->held_count++;
 }
 
 // --- READDIR --------------------------------------------------------------------------------------
@@ -877,6 +937,11 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
 {
     for (;;)
     {
+        (void)held_flush(work, s);
+        if (!s->active)
+        {
+            return EMBED_TRUE; // a refused send ended the session
+        }
         if (s->acc_len < 5)
         {
             return EMBED_TRUE; // need the length prefix + the type byte
@@ -891,6 +956,10 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
 
         if (type == PROTOCORE_SSH_FXP_WRITE)
         {
+            if (s->held_count >= PROTOCORE_SFTP_HELD_STATUS)
+            {
+                return EMBED_TRUE; // no entry for its status; the poll runs it when one is free
+            }
             SftpReader r;
             SftpV.rd_init_args.r = &r;
             SftpV.rd_init_args.payload = s->acc + 4;
@@ -963,6 +1032,12 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
         {
             return EMBED_TRUE; // wait for the rest
         }
+        // The replies go out in the order of the requests. Thus the request waits for each WRITE status before it, and
+        // for room for its own reply. The poll runs it then.
+        if (s->held_count != 0u || !reply_room(s))
+        {
+            return EMBED_TRUE;
+        }
         handle_packet(work, s, s->acc, total);
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->acc, .src = s->acc + total, .bytes = s->acc_len - total);
         s->acc_len -= (uint16_t)total;
@@ -996,7 +1071,36 @@ static void protocore_sftp_on_open(uint8_t slot, uint32_t channel)
     s->writing = EMBED_FALSE;
     s->wr_remaining = 0;
     s->wr_handle = -1;
+    s->held_count = 0u;
     // The SFTP VERSION reply goes out when the client's INIT packet arrives.
+}
+
+// The session refuses its channel: a request that the accumulator cannot hold, or a malformed one.
+static void session_refuse(SftpSession *s)
+{
+    SshConnectionV.chan.slot = s->slot;
+    SshConnectionV.chan.channel = s->channel;
+    SshConnection.channel_send_close(protocore_ssh_connection_span());
+    s->active = EMBED_FALSE;
+}
+
+// Each poll of the connection: the session answers the requests that waited for room, and sends the WRITE status
+// replies that waited.
+static void protocore_sftp_on_poll(uint8_t slot)
+{
+    if (slot >= MAX_SSH_CONNS)
+    {
+        return;
+    }
+    SftpSession *s = &sftp_sess[slot];
+    if (!s->active || s->writing || (s->held_count == 0u && s->acc_len < 5u))
+    {
+        return;
+    }
+    if (!process_acc(protocore_ssh_sftp_span(), s))
+    {
+        session_refuse(s);
+    }
 }
 
 static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
@@ -1031,10 +1135,8 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
         size_t space = sizeof(s->acc) - s->acc_len;
         if (space == 0)
         {
-            SshConnectionV.chan.slot = slot;
-            SshConnectionV.chan.channel = s->channel; // a non-WRITE packet too big to buffer
-            SshConnection.channel_send_close(protocore_ssh_connection_span());
-            s->active = EMBED_FALSE;
+            // A request longer than the accumulator, or more requests that wait for room than it holds.
+            session_refuse(s);
             return;
         }
         size_t take = len < space ? len : space;
@@ -1044,11 +1146,12 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
         len -= take;
         if (!process_acc(work, s))
         {
-            SshConnectionV.chan.slot = slot;
-            SshConnectionV.chan.channel = s->channel;
-            SshConnection.channel_send_close(protocore_ssh_connection_span());
-            s->active = EMBED_FALSE;
+            session_refuse(s);
             return;
+        }
+        if (!s->active)
+        {
+            return; // a refused send ended the session
         }
     }
 }
@@ -1078,6 +1181,8 @@ void protocore_ssh_sftp_begin(uint8_t *work)
         SshConnection.set_sftp_data_cb(protocore_ssh_connection_span());
         SshConnectionV.sftp_close_cb = protocore_sftp_on_close;
         SshConnection.set_sftp_close_cb(protocore_ssh_connection_span());
+        SshConnectionV.sftp_poll_cb = protocore_sftp_on_poll;
+        SshConnection.set_sftp_poll_cb(protocore_ssh_connection_span());
         SSH_SFTP_CTX(work)->registered = EMBED_TRUE;
     }
 }

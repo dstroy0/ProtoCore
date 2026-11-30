@@ -75,6 +75,28 @@ void test_begin_binds_its_own_mount(void)
     TEST_ASSERT_EQUAL_INT(Fs.i32, SSH_SCP_CTX(work)->root);
 }
 
+// The name of the root has no leading separator, and its path is absolute, as a store over a VFS takes it. The bind
+// makes that directory on the store. Thus a stat of the root finds a directory before any upload.
+void test_the_root_of_the_service_is_an_absolute_directory(void)
+{
+    uint8_t *work = protocore_ssh_scp_span();
+    SshScp.begin(work);
+    Fs.path.root = SSH_SCP_CTX(work)->root;
+    Fs.path.dir = "/";
+    Fs.path.name = "";
+    Fs.resolve(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_STRING("/mnt/scp", Fs.text);
+
+    protocore_mnt_stat st = {0};
+    Fs.path.root = SSH_SCP_CTX(work)->root;
+    Fs.path.dir = "/";
+    Fs.path.name = "";
+    Fs.io.stat = &st;
+    Fs.stat(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.ok);
+    TEST_ASSERT_TRUE(st.is_dir);
+}
+
 // A handle table starts at -1, not 0: closing handle 0 would take a file another server had open.
 void test_begin_marks_every_connection_as_holding_no_file(void)
 {

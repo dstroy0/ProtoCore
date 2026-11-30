@@ -199,6 +199,18 @@ void test_timeout_does_not_fire_before_deadline()
                                                          .word = &conn_pool[0].state));
 }
 
+// The worker consumed the EVT_ERROR that the sweep posted for entry @p slot, and ends it as the session layer does. The
+// entry goes free here, and not at the sweep. A sweep whose post found the queue full freed the entry at once, and
+// left no event to consume.
+static void end_reaped(uint8_t slot)
+{
+    if (conn_pool[slot].end_queued)
+    {
+        ConnPoolV.slot = slot;
+        ConnPool.end(protocore_conn_pool_span());
+    }
+}
+
 void test_timeout_fires_at_deadline()
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
@@ -207,6 +219,7 @@ void test_timeout_fires_at_deadline()
     set_now_ms(CONN_TIMEOUT_MS);
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
+    end_reaped(0);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
     TEST_ASSERT_NULL(conn_pool[0].pcb);
@@ -225,6 +238,7 @@ void test_timeout_fires_only_on_stale_slots()
     set_now_ms(CONN_TIMEOUT_MS);
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
+    end_reaped(0);
 
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
@@ -247,6 +261,7 @@ void test_active_send_not_reaped()
     ConnPool.touch_active(protocore_conn_pool_span());
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
+    end_reaped(1);
 
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
@@ -476,6 +491,7 @@ void stress_all_slots_timeout_simultaneously()
 
     for (int i = 0; i < MAX_CONNS; i++)
     {
+        end_reaped((uint8_t)i);
         TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                            .word = &conn_pool[i].state));
         TEST_ASSERT_NULL(conn_pool[i].pcb);
@@ -501,6 +517,7 @@ void stress_timeout_arm_recover_cycle()
 
         for (int i = 0; i < MAX_CONNS; i++)
         {
+            end_reaped((uint8_t)i);
             TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                                .word = &conn_pool[i].state));
         }
@@ -525,6 +542,9 @@ void stress_check_timeouts_high_call_rate()
         ConnPoolV.life.worker_id = 0;
         ConnPool.check_timeouts(protocore_conn_pool_span());
     }
+    // Each sweep after the first finds the last event of entries 0 and 1 in the queue, and posts no second one.
+    end_reaped(0);
+    end_reaped(1);
 
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
@@ -1470,6 +1490,7 @@ void test_check_timeouts_detaches_and_aborts_a_real_pcb()
     set_now_ms(CONN_TIMEOUT_MS);
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
+    end_reaped(0);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
     TEST_ASSERT_NULL(conn_pool[0].pcb);
@@ -1542,6 +1563,13 @@ void test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure()
     fill_segments(pcb);
     int before = mock_abort_call_count();
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, NULL, PROTOCORE_NET_OK));
+    // The FIN posted EVT_DISCONNECT. The entry and its block wait for the worker.
+    TEST_ASSERT_EQUAL_INT(before, mock_abort_call_count());
+    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    TEST_ASSERT_EQUAL_PTR(pcb, conn_pool[0].pcb);
+    // The worker consumes the event and closes the block. The close finds no room for the FIN, and aborts.
+    ConnPoolV.slot = 0;
+    ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_INT(before + 1, mock_abort_call_count());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
@@ -1560,6 +1588,8 @@ void test_recv_cb_fin_close_ordinary_path_does_not_abort()
 
     int before = mock_abort_call_count();
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, NULL, PROTOCORE_NET_OK));
+    ConnPoolV.slot = 0;
+    ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_INT(before, mock_abort_call_count());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
@@ -1716,9 +1746,13 @@ void test_err_cb_null_active_and_closing()
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span());
     lowlevel_err_cb(&conn_pool[0], PROTOCORE_NET_ERR_ABRT);
+    // The stack freed the block, and EVT_ERROR waits for the worker. The entry goes free when the worker consumes it.
+    TEST_ASSERT_NULL(conn_pool[0].pcb);
+    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    ConnPoolV.slot = 0;
+    ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
-    TEST_ASSERT_NULL(conn_pool[0].pcb);
 
     conn_pool[1].id = 1;
     conn_pool[1].pcb = pcb;

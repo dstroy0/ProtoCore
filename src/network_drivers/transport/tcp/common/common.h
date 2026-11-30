@@ -74,6 +74,13 @@ typedef struct TcpConn
         proto_slot; ///< Per-protocol session/pool index (0xFF = none): the SSH session, an MQTT/Modbus session, etc.
     protocore_if_kind iface; ///< Interface this connection arrived on; set at accept time.
     uint8_t tls;             ///< Non-zero when this connection is TLS (set at accept time).
+    /**
+     * The last event of the connection, EVT_DISCONNECT or EVT_ERROR, is in the queue of the worker. The worker frees
+     * the entry when it consumes that event. Thus a close does not free it, and no new connection takes the entry
+     * while an event of the old one waits. The task that posts the event sets it, before the detach of the block.
+     * The worker clears it when it consumes the event.
+     */
+    embed_bool end_queued;
     // The response sink and the HTTP/2 and HTTP/3 per-connection fields are HTTP semantics, and are with HTTP. They use
     // the same connection index as key, as http_req_count already does.
 } TcpConn;

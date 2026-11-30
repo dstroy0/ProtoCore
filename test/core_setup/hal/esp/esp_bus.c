@@ -25,6 +25,11 @@
 #include "driver/i2c.h"
 #include "driver/spi_master.h"
 #include "esp_rom_sys.h" // esp_rom_delay_us: the bit-banged recovery clock
+#include "soc/soc_caps.h" // SOC_HP_I2C_NUM: the I2C units of the die
+
+#ifndef SOC_HP_I2C_NUM
+#error "soc_caps.h names no SOC_HP_I2C_NUM: the I2C units of the die are unknown, and i2c_port_id cannot map a bus"
+#endif
 
 #ifndef PROTOCORE_SPI_MAX_TXN
 #define PROTOCORE_SPI_MAX_TXN 4096 // the bytes per transfer that the DMA descriptor holds
@@ -226,10 +231,16 @@ int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order,
 // I2C
 // ---------------------------------------------------------------------------
 
-// The bus index -> the IDF port. Wire uses port 0. Thus a sketch and the core share it.
+// The bus index -> the IDF port. Wire uses port 0. Thus a sketch and the core share it. A die with one HP I2C unit
+// (SOC_HP_I2C_NUM) has no second port, and its second bus is I2C_NUM_MAX, which each IDF I2C call refuses with
+// ESP_ERR_INVALID_ARG.
 static i2c_port_t i2c_port_id(uint8_t bus)
 {
+#if SOC_HP_I2C_NUM > 1
     return bus ? I2C_NUM_1 : I2C_NUM_0;
+#else
+    return bus ? I2C_NUM_MAX : I2C_NUM_0;
+#endif
 }
 
 // Put the address on the bus in the write direction. A 7-bit address is one byte. A 10-bit address is the 11110xx

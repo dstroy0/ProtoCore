@@ -156,6 +156,14 @@ static void conn_release(uint8_t slot)
     // The SCP and SFTP transfers are on an SSH index, and not on this connection. The SSH close closes their files.
 }
 
+// The end of connection @p slot, after its last event. The entry goes to a new connection only after each event of the
+// old one, and ConnPool.end frees it.
+static void conn_end(uint8_t slot)
+{
+    ConnPoolV.slot = slot;
+    ConnPool.end(protocore_conn_pool_span());
+}
+
 // Dispatch one drained event to the protocol handler of its connection. The single-queue (N=1) and per-worker-queue
 // (N>1) drain paths below share it.
 static inline void dispatch_event(const TcpEvt *evt)
@@ -198,6 +206,7 @@ static inline void dispatch_event(const TcpEvt *evt)
             h->on_close(evt->slot_id);
         }
         conn_release(evt->slot_id);
+        conn_end(evt->slot_id);
         break;
     case EVT_ERROR:
         // RFC 9293 sec 3.6 MUST-12: the application must know if the connection closed normally, or if it aborted. Thus
@@ -212,6 +221,7 @@ static inline void dispatch_event(const TcpEvt *evt)
             h->on_close(evt->slot_id);
         }
         conn_release(evt->slot_id);
+        conn_end(evt->slot_id);
         break;
     }
 }

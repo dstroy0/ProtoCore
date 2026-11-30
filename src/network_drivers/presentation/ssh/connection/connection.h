@@ -170,12 +170,16 @@ typedef void (*SshSftpOpenCb)(uint8_t slot, uint32_t channel);
 typedef void (*SshSftpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
 /** @brief The SSH connection at @p slot closes. The SFTP session closes each file that it holds open. */
 typedef void (*SshSftpCloseCb)(uint8_t slot);
+/** @brief Each poll of the SSH connection at @p slot. The SFTP session answers the requests that wait for room. */
+typedef void (*SshSftpPollCb)(uint8_t slot);
 
 #if PROTOCORE_ENABLE_SSH_SFTP
 /** @brief The registered sftp-open callback, or null; fired when sec 6.5 names the subsystem. */
 SshSftpOpenCb protocore_ssh_channel_sftp_open_cb(void);
 /** @brief The registered sftp-close callback, or null. The close of an SSH connection calls it. */
 SshSftpCloseCb protocore_ssh_channel_sftp_close_cb(void);
+/** @brief The registered sftp-poll callback, or null. Each poll of an SSH connection calls it. */
+SshSftpPollCb protocore_ssh_channel_sftp_poll_cb(void);
 #endif
 
 /** @brief The codec accepted an `exec "scp …"` request on @p channel. @p cmd is @p cmd_len bytes, with no NUL at its
@@ -185,12 +189,16 @@ typedef void (*SshScpOpenCb)(uint8_t slot, uint32_t channel, const char *cmd, si
 typedef void (*SshScpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
 /** @brief The SSH connection at @p slot closes. The SCP transfer closes the file that it writes. */
 typedef void (*SshScpCloseCb)(uint8_t slot);
+/** @brief Each poll of the SSH connection at @p slot. A download sends the part of its file that the window takes. */
+typedef void (*SshScpPollCb)(uint8_t slot);
 
 #if PROTOCORE_ENABLE_SSH_SCP
 /** @brief The registered scp-open callback, or null; fired when sec 6.5 names an scp command. */
 SshScpOpenCb protocore_ssh_channel_scp_open_cb(void);
 /** @brief The registered scp-close callback, or null. The close of an SSH connection calls it. */
 SshScpCloseCb protocore_ssh_channel_scp_close_cb(void);
+/** @brief The registered scp-poll callback, or null. Each poll of an SSH connection calls it. */
+SshScpPollCb protocore_ssh_channel_scp_poll_cb(void);
 #endif
 
 // RFC 4250 sec 4.9.3 lists pty-req, env, shell, exec and subsystem under "Connection Protocol
@@ -392,9 +400,11 @@ typedef struct
     SshSftpOpenCb sftp_open_cb;
     SshSftpDataCb sftp_data_cb;
     SshSftpCloseCb sftp_close_cb;
+    SshSftpPollCb sftp_poll_cb;
     SshScpOpenCb scp_open_cb;
     SshScpDataCb scp_data_cb;
     SshScpCloseCb scp_close_cb;
+    SshScpPollCb scp_poll_cb;
 } SshConnectionVars;
 
 /** @brief The operands and the outcome. */
@@ -458,9 +468,11 @@ typedef struct
     void (*const set_sftp_open_cb)(const uint8_t *work);
     void (*const set_sftp_data_cb)(const uint8_t *work);
     void (*const set_sftp_close_cb)(const uint8_t *work);
+    void (*const set_sftp_poll_cb)(const uint8_t *work);
     void (*const set_scp_open_cb)(const uint8_t *work);
     void (*const set_scp_data_cb)(const uint8_t *work);
     void (*const set_scp_close_cb)(const uint8_t *work);
+    void (*const set_scp_poll_cb)(const uint8_t *work);
 } SshConnectionNs;
 
 // What the table binds. The .c defines each one time, and each takes one parameter. All else that an entry needs is an
@@ -744,9 +756,11 @@ void protocore_ssh_connection_set_rforward_cancel_cb(const uint8_t *work);
 void protocore_ssh_connection_set_sftp_open_cb(const uint8_t *work);
 void protocore_ssh_connection_set_sftp_data_cb(const uint8_t *work);
 void protocore_ssh_connection_set_sftp_close_cb(const uint8_t *work);
+void protocore_ssh_connection_set_sftp_poll_cb(const uint8_t *work);
 void protocore_ssh_connection_set_scp_open_cb(const uint8_t *work);
 void protocore_ssh_connection_set_scp_data_cb(const uint8_t *work);
 void protocore_ssh_connection_set_scp_close_cb(const uint8_t *work);
+void protocore_ssh_connection_set_scp_poll_cb(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshConnection.flow_init(work)` resolves to a named
@@ -808,9 +822,11 @@ static const SshConnectionNs SshConnection __attribute__((unused)) = {
     .set_sftp_open_cb = protocore_ssh_connection_set_sftp_open_cb,
     .set_sftp_data_cb = protocore_ssh_connection_set_sftp_data_cb,
     .set_sftp_close_cb = protocore_ssh_connection_set_sftp_close_cb,
+    .set_sftp_poll_cb = protocore_ssh_connection_set_sftp_poll_cb,
     .set_scp_open_cb = protocore_ssh_connection_set_scp_open_cb,
     .set_scp_data_cb = protocore_ssh_connection_set_scp_data_cb,
     .set_scp_close_cb = protocore_ssh_connection_set_scp_close_cb,
+    .set_scp_poll_cb = protocore_ssh_connection_set_scp_poll_cb,
 };
 
 /**

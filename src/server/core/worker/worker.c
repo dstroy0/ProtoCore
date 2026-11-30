@@ -287,12 +287,24 @@ void protocore_workers_start(uint8_t *work)
     }
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &WORKER_CTX(work)->run,
                .value = EMBED_TRUE);
-    for (int i = 0; i < PROTOCORE_WORKER_COUNT; i++)
+    embed_bool started = EMBED_TRUE;
+    for (int i = 0; i < PROTOCORE_WORKER_COUNT && started; i++)
     {
         int core = (PROTOCORE_WORKER_CORE + i) % PROTOCORE_PLATFORM_CORES;
-        protocore_platform_task_start(worker_task, "protocore_worker", PROTOCORE_WORKER_TASK_STACK, (void *)(intptr_t)i,
-                                      PROTOCORE_WORKER_TASK_PRIORITY, &WORKER_CTX(work)->tasks[i], core);
+        started = (embed_bool)(protocore_platform_task_start(worker_task, "protocore_worker",
+                                                             PROTOCORE_WORKER_TASK_STACK, (void *)(intptr_t)i,
+                                                             PROTOCORE_WORKER_TASK_PRIORITY,
+                                                             &WORKER_CTX(work)->tasks[i], core) == PROTOCORE_PLATFORM_PASS);
     }
+    // A task that did not start leaves the workers stopped. The tasks that started see the flag go down and end.
+    // Thus handle() runs the pipeline in the loop of the caller, and the server does not wait on a worker that is not
+    // there.
+    if (!started)
+    {
+        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &WORKER_CTX(work)->run,
+                   .value = EMBED_FALSE);
+    }
+    WorkersV.ok = started;
 }
 
 void protocore_workers_defer(uint8_t *work)

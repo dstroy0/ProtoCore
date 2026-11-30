@@ -170,6 +170,9 @@ typedef struct
  *                                    put in the security layer in secure, for the connections with tls set
  * @var ConnPoolNs::close
  *                                    tear the connection down (RFC 9293 sec 3.9.1 CLOSE)
+ * @var ConnPoolNs::end
+ *                                    free the entry after its last event: the worker consumed EVT_DISCONNECT or
+ *                                    EVT_ERROR, and no event of the connection waits
  * @var ConnPoolNs::abort_slot
  *                                    reset it (RFC 9293 sec 3.9.1 ABORT)
  * @var ConnPoolNs::closing_finalize
@@ -275,6 +278,7 @@ typedef struct
     void (*const raw_send)(const uint8_t *work);
     void (*const secure_install)(const uint8_t *work);
     void (*const close)(const uint8_t *work);
+    void (*const end)(const uint8_t *work);
     void (*const abort_slot)(const uint8_t *work);
     void (*const closing_finalize)(const uint8_t *work);
     void (*const closing_check)(const uint8_t *work);
@@ -320,6 +324,7 @@ void protocore_conn_pool_ack_consumed(const uint8_t *work);
 void protocore_conn_pool_raw_send(const uint8_t *work);
 void protocore_conn_pool_secure_install(const uint8_t *work);
 void protocore_conn_pool_close(const uint8_t *work);
+void protocore_conn_pool_end(const uint8_t *work);
 void protocore_conn_pool_abort_slot(const uint8_t *work);
 void protocore_conn_pool_closing_finalize(const uint8_t *work);
 void protocore_conn_pool_closing_check(const uint8_t *work);
@@ -384,6 +389,7 @@ static const ConnPoolNs ConnPool __attribute__((unused)) = {
     .raw_send = protocore_conn_pool_raw_send,
     .secure_install = protocore_conn_pool_secure_install,
     .close = protocore_conn_pool_close,
+    .end = protocore_conn_pool_end,
     .abort_slot = protocore_conn_pool_abort_slot,
     .closing_finalize = protocore_conn_pool_closing_finalize,
     .closing_check = protocore_conn_pool_closing_check,

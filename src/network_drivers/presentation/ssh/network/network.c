@@ -133,6 +133,21 @@ static embed_bool stream_write(uint8_t i, const uint8_t *buf, size_t len)
     ConnPoolV.io.data = buf;
     ConnPoolV.io.len = (embed_u16)len;
     ConnPool.send(protocore_conn_pool_span());
+    if (!ConnPoolV.ok)
+    {
+        // The frame took its sequence number when the cipher ran over it, and the peer reads the packets in that order
+        // (RFC 4253 sec 6.4). Thus a frame that the send storage cannot take now waits in the wire, and the drain or the
+        // next wire_clear puts it out before any later frame. Each caller frames into the wire, alone, from its start.
+        SshPacketState *const pkt = &ssh_pkt[i];
+        if (pkt->tx_wire != buf)
+        {
+            return EMBED_FALSE;
+        }
+        pkt->tx_off = 0u;
+        pkt->tx_len = len;
+        pkt->tx_ready = EMBED_TRUE;
+        return EMBED_TRUE;
+    }
     ConnPool.flush(protocore_conn_pool_span());
     return EMBED_TRUE;
 }

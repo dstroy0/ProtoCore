@@ -5,3 +5,4 @@
 # list of suites. Thus there is nothing else to keep in step.
 
 add_subdirectory(test_mnt)
+add_subdirectory(test_mnt_block)

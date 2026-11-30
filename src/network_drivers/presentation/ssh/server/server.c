@@ -301,6 +301,22 @@ static void net_poll(uint8_t conn_slot)
     SshConnectionV.fwd.slot = j;
     SshConnection.forward_pump(protocore_ssh_connection_span());
 #endif
+#if PROTOCORE_ENABLE_SSH_SFTP
+    // An SFTP session answers the requests that waited for room on the wire or in the window of the peer.
+    const SshSftpPollCb sftp_poll = protocore_ssh_channel_sftp_poll_cb();
+    if (sftp_poll != NULL)
+    {
+        sftp_poll(j);
+    }
+#endif
+#if PROTOCORE_ENABLE_SSH_SCP
+    // An SCP download sends the part of its file that the window of the peer takes.
+    const SshScpPollCb scp_poll = protocore_ssh_channel_scp_poll_cb();
+    if (scp_poll != NULL)
+    {
+        scp_poll(j);
+    }
+#endif
 
     SshNetworkV.conn_slot = conn_slot;
     SshNetworkV.ssh_slot = j;
