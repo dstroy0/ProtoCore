@@ -276,7 +276,7 @@ The native test matrix has **398 environments**, one for each feature. [`harness
 | `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
 | `native_mlkem_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/hash/test_pqc_mlkem` | ML-KEM-768 (crypto/pqc/mlkem.h) against the NIST ACVP FIPS 203 known-answer vectors for KeyGen, Encaps and Decaps, in mlkem_acvp_kat.h. |
 | `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
-| `native_mnt` | `PROTOCORE_ENABLE_MNT=1` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
+| `native_mnt` | `PROTOCORE_ENABLE_MNT=1` | `unit/src/server/storage/mnt/test_mnt`, `unit/src/server/storage/mnt/test_mnt_block` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 | `native_modbus` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_MODBUS_COILS=256`, `PROTOCORE_MODBUS_DISCRETE_INPUTS=256`, `PROTOCORE_MODBUS_HOLDING_REGS=256`, `PROTOCORE_MODBUS_INPUT_REGS=256`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/test_modbus` | Modbus TCP slave core + RTU framing (services/fieldbus/modbus). |
 | `native_modbus_master` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master` | Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec. |
 | `native_mpr121` | `PROTOCORE_ENABLE_MPR121=1` | `unit/src/server/peripherals/mpr121/test_mpr121` | MPR121 12-channel capacitive touch (server/peripherals/mpr121). |
@@ -378,7 +378,7 @@ The native test matrix has **398 environments**, one for each feature. [`harness
 | `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
 | `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
 | `native_session` | default | `unit/src/network_drivers/session/test_session` | test_session against the native_stack_l46 stack. |
-| `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | The SFTP v3 server subsystem (application/sftp/ssh_sftp.c) driven over a real SSH session channel. |
+| `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp`, `unit/src/network_drivers/application/sftp/test_ssh_sftp_server` | The SFTP v3 server subsystem (application/sftp/ssh_sftp.c) driven over a real SSH session channel. |
 | `native_sftp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP version 3 wire codec (network_drivers/application/sftp, draft-ietf-secsh-filexfer-02). |
 | `native_sha256_kat` | default | `unit/src/crypto/hash/test_digest_vectors` | SHA-256 (crypto/hash/sha256.h) against the RFC 6234 sec 8.5 SHA256 known-answer vectors. |
 | `native_sha256_kat_hw` | `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/hash/test_digest_vectors` | The RFC 6234 SHA-256 vectors a second time with the accelerator arm selected, answered by the host SHA HAL so both arms run natively. |
@@ -718,7 +718,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5605 test cases**, in **349** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5621 test cases**, in **351** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7493,7 +7493,7 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (55 tests)</b></summary>
+<summary><b>test_connection (56 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -7730,6 +7730,16 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
       * `Assert true (ssh_chan[0][id].relay_eof)`
       * `Assert true (ssh_chan[0][id].open)`
       * `Assert false (ssh_chan[0][id].eof_sent)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_5_peer_eof_ends_an_sftp_subsystem_channel</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, channel_handle_eof(0, pkt, sizeof(pkt)))`
+      * `Assert true (ssh_chan[0][id].relay_eof)`
+      * `Assert true (ssh_chan[0][id].eof_sent)`
+      * `Assert true (ssh_chan[0][id].close_sent)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -9653,7 +9663,7 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_defer (3 tests)</b></summary>
+<summary><b>test_defer (4 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_defer_queues_and_the_drain_runs_it_once</b></summary>
@@ -9672,6 +9682,16 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
       * `Assert true (defer(1, inc, &g_ran))`
       * `Assert equal int (1, g_ran)`
       * `Assert false (defer(MAX_CONNS, inc, &g_ran))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_worker_that_does_not_start_leaves_the_workers_stopped</b></summary>
+
+    * **Assertions**:
+      * `Assert false (WorkersV.ok)`
+      * `Assert false message (WorkersV.ok, "the workers run with no task")`
+      * `Assert true (WorkersV.ok)`
+      * `Assert true (WorkersV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -30029,7 +30049,17 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mnt (31 tests)</b></summary>
+<summary><b>test_mnt (32 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bound_root_is_a_directory_of_the_store</b></summary>
+
+    * **Assertions**:
+      * `Assert true (root >= 0)`
+      * `Assert true message (Fs.ok, "the root of the bind is not on the store")`
+      * `Assert true (st.is_dir)`
+      * `Assert true (dh >= 0)`
+  </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_write_then_read_file</b></summary>
@@ -30378,6 +30408,116 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(0u, Fs.bits & PROTOCORE_FS_BAD_ROOT);`
       * `Assert false (Fs.ok)`
       * `Assert true ((Fs.bits & PROTOCORE_FS_STORAGE_EXHAUSTED) != 0)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_mnt_block (10 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_pair_has_a_vtable_and_no_sync_where_the_store_has_none</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (s_block)`
+      * `Assert null (s_block->sync)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_over_no_store_is_null</b></summary>
+
+    * **Assertions**:
+      * `Assert null (MntBlock.over(protocore_mnt_block_span()))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_short_write_stays_in_ram_until_the_close</b></summary>
+
+    * **Assertions**:
+      * `Assert true (h >= 0)`
+      * `Assert equal int (100, s_block->write(h, s_bytes, 100u))`
+      * `Assert equal int (0, (int)s_store->size("/f"))`
+      * `Assert equal int (100, (int)s_store->size("/f"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_block_goes_to_the_store_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (300, s_block->write(h, s_bytes, 300u))`
+      * `Assert equal int (0, (int)s_store->size("/f"))`
+      * `Assert equal int (300, s_block->write(h, s_bytes + 300, 300u))`
+      * `Assert equal int (PROTOCORE_FS_BLOCK, (int)s_store->size("/f"))`
+      * `Assert equal int (600, (int)s_store->size("/f"))`
+      * `Assert equal int (600, s_store->read(r, back, sizeof(back)))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(s_bytes, back, sizeof(back));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_stat_sees_the_bytes_that_wait_in_ram</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (100, s_block->write(h, s_bytes, 100u))`
+      * `Assert true (s_block->stat("/f", &st))`
+      * `TEST_ASSERT_EQUAL_UINT64(100u, st.size);`
+      * `Assert equal int (50, s_block->write(h, s_bytes + 100, 50u))`
+      * `Assert equal int (150, (int)s_store->size("/f"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_seek_to_the_position_keeps_the_block</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (100, s_block->write(h, s_bytes, 100u))`
+      * `Assert true (s_block->seek(h, 100u))`
+      * `Assert equal int (100, s_block->write(h, s_bytes + 100, 100u))`
+      * `Assert equal int (0, (int)s_store->size("/f"))`
+      * `Assert equal int (200, (int)s_store->size("/f"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_seek_away_writes_the_block_and_moves</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (200, s_block->write(h, s_bytes, 200u))`
+      * `Assert true (s_block->seek(h, 50u))`
+      * `Assert equal int (200, (int)s_store->size("/f"))`
+      * `Assert equal int (10, s_block->write(h, s_bytes + 500, 10u))`
+      * `Assert equal int (200, s_store->read(r, back, sizeof(back)))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(s_bytes, back, 50u);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(s_bytes + 500, back + 50, 10u);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(s_bytes + 60, back + 60, 140u);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_reads_through_the_block_give_the_file_in_order</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (700, s_store->write(w, s_bytes, 700u))`
+      * `Assert equal int (10, s_block->read(h, back + at, 10u))`
+      * `Assert true (s_block->seek(h, 0u))`
+      * `Assert equal int (PROTOCORE_FS_BLOCK, s_block->read(h, back, PROTOCORE_FS_BLOCK))`
+      * `Assert equal int (700 - PROTOCORE_FS_BLOCK, s_block->read(h, back + PROTOCORE_FS_BLOCK, 300u))`
+      * `Assert equal int (0, s_block->read(h, back, 10u))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(s_bytes, back, sizeof(back));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_second_handle_reads_what_the_first_wrote</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (100, s_block->write(h, s_bytes, 100u))`
+      * `Assert true (r >= 0)`
+      * `Assert equal int (100, s_block->read(r, back, sizeof(back)))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(s_bytes, back, sizeof(back));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_write_that_the_store_refuses_is_an_error</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, s_block->write(h, big, sizeof(big)))`
+      * `Assert equal int (-1, s_block->write(h, big, 1u))`
   </details>
 
 </details>
@@ -35284,9 +35424,11 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_timeout_sweep_counts_timeout</b></summary>
+    <summary><b>test_timeout_sweep_counts_timeout</b> &mdash; <i>The sweep posted EVT_ERROR, the last event of the connection.</i></summary>
 
+    * **Objective**: The sweep posted EVT_ERROR, the last event of the connection.
     * **Assertions**:
+      * `Assert true (conn_pool[0].end_queued)`
       * `Assert equal (CONN_FREE, (ConnState)`
       * `TEST_ASSERT_EQUAL_UINT32(1, ConnPoolV.obs.counters.closes_timeout);`
       * `Assert equal (PROTOCORE_CONN_R_TIMEOUT, g_reason)`
@@ -52904,7 +53046,7 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ssh_scp (9 tests)</b></summary>
+<summary><b>test_ssh_scp (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_span_carves_the_context</b> &mdash; <i>A borrow arrives zeroed and root 0 is a valid root.</i></summary>
@@ -52931,6 +53073,15 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
     * **Assertions**:
       * `Assert true (SSH_SCP_CTX(work)->root >= 0)`
       * `Assert equal int (Fs.i32, SSH_SCP_CTX(work)->root)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_root_of_the_service_is_an_absolute_directory</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("/mnt/scp", Fs.text)`
+      * `Assert true (Fs.ok)`
+      * `Assert true (st.is_dir)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -53238,6 +53389,41 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
       * `Assert true (n < sizeof(out))`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);`
       * `Assert equal string len ("-rw-r--", out, n < 7 ? n : 7)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_ssh_sftp_server (2 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_waits_while_its_reply_has_no_room</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sftp_sess[0].active)`
+      * `TEST_ASSERT_EQUAL_UINT16(sizeof(init_pkt), sftp_sess[0].acc_len);`
+      * `Assert not null (poll_cb)`
+      * `Assert true (sftp_sess[0].active)`
+      * `TEST_ASSERT_EQUAL_UINT16(sizeof(init_pkt), sftp_sess[0].acc_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_write_status_with_no_room_waits_and_holds_the_requests_behind_it</b> &mdash; <i>uint32 length, byte type, uint32 id, string handle, uint64 offset, string data</i></summary>
+
+    * **Objective**: uint32 length, byte type, uint32 id, string handle, uint64 offset, string data
+    * **Assertions**:
+      * `Assert true (Fs.i32 >= 0)`
+      * `Assert true (s->active)`
+      * `Assert false (s->writing)`
+      * `TEST_ASSERT_EQUAL_UINT16(0, s->acc_len);`
+      * `TEST_ASSERT_EQUAL_UINT8(1, s->held_count);`
+      * `TEST_ASSERT_EQUAL_UINT32(42u, s->held[0].id);`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, s->held[0].code);`
+      * `Assert true (s->active)`
+      * `TEST_ASSERT_EQUAL_UINT16(sizeof(init_pkt), s->acc_len);`
+      * `TEST_ASSERT_EQUAL_UINT8(1, s->held_count);`
+      * `Assert true (Fs.ok)`
+      * `TEST_ASSERT_EQUAL_UINT64(3u, st.size);`
   </details>
 
 </details>
@@ -54093,12 +54279,14 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_port_idle_limit_outlasts_the_pool_limit</b></summary>
+    <summary><b>test_a_port_idle_limit_outlasts_the_pool_limit</b> &mdash; <i>The sweep posted EVT_ERROR, the last event of the connection.</i></summary>
 
+    * **Objective**: The sweep posted EVT_ERROR, the last event of the connection.
     * **Assertions**:
       * `Assert true (TcpListenerV.ok)`
       * `TEST_ASSERT_EQUAL_UINT32(4u * CONN_TIMEOUT_MS, conn_pool[0].idle_ms);`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
+      * `Assert true (conn_pool[0].end_queued)`
       * `Assert equal (CONN_FREE, (ConnState)`
   </details>
 
@@ -54113,6 +54301,7 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
     <summary><b>test_check_timeouts_reaps_a_stale_slot</b></summary>
 
     * **Assertions**:
+      * `Assert true (conn_pool[0].end_queued)`
       * `Assert equal (CONN_FREE, (ConnState)`
   </details>
 
@@ -54263,10 +54452,12 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_peer_fin_through_the_wired_callback_closes_the_slot</b></summary>
+    <summary><b>test_peer_fin_through_the_wired_callback_closes_the_slot</b> &mdash; <i>The FIN posted EVT_DISCONNECT, the last event of the connection.</i></summary>
 
+    * **Objective**: The FIN posted EVT_DISCONNECT, the last event of the connection.
     * **Assertions**:
       * `Assert equal (CONN_ACTIVE, (ConnState)`
+      * `Assert true (conn_pool[0].end_queued)`
       * `Assert not equal (CONN_ACTIVE, (ConnState)`
   </details>
 
@@ -54739,8 +54930,8 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
     * **Assertions**:
       * `Assert equal int (1, drain_events(evts, 4))`
       * `Assert equal (EVT_ERROR, evts[0].type)`
-      * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert null (conn_pool[0].pcb)`
+      * `Assert equal (CONN_FREE, (ConnState)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -54785,11 +54976,11 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
     <summary><b>test_idle_timeout_aborts_the_connection_and_signals_an_error</b></summary>
 
     * **Assertions**:
-      * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert null (conn_pool[0].pcb)`
       * `Assert equal int (aborts_before + 1, mock_abort_call_count())`
       * `Assert equal int (1, drain_events(evts, 4))`
       * `Assert equal (EVT_ERROR, evts[0].type)`
+      * `Assert equal (CONN_FREE, (ConnState)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -58481,8 +58672,9 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>stress_check_timeouts_high_call_rate</b></summary>
+    <summary><b>stress_check_timeouts_high_call_rate</b> &mdash; <i>Each sweep after the first finds the last event of entries 0 and 1 in the queue, and posts no second one.</i></summary>
 
+    * **Objective**: Each sweep after the first finds the last event of entries 0 and 1 in the queue, and posts no second one.
     * **Assertions**:
       * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert equal (CONN_FREE, (ConnState)`
@@ -58866,10 +59058,14 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure</b></summary>
+    <summary><b>test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure</b> &mdash; <i>The FIN posted EVT_DISCONNECT.</i></summary>
 
+    * **Objective**: The FIN posted EVT_DISCONNECT.
     * **Assertions**:
       * `Assert equal int (PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, NULL, PROTOCORE_NET_OK))`
+      * `Assert equal int (before, mock_abort_call_count())`
+      * `Assert true (conn_pool[0].end_queued)`
+      * `Assert equal ptr (pcb, conn_pool[0].pcb)`
       * `Assert equal int (before + 1, mock_abort_call_count())`
       * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert null (conn_pool[0].pcb)`
@@ -58932,11 +59128,13 @@ A full directory of all **5605 test cases**, in **349** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_err_cb_null_active_and_closing</b></summary>
+    <summary><b>test_err_cb_null_active_and_closing</b> &mdash; <i>The stack freed the block, and EVT_ERROR waits for the worker.</i></summary>
 
+    * **Objective**: The stack freed the block, and EVT_ERROR waits for the worker.
     * **Assertions**:
-      * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert null (conn_pool[0].pcb)`
+      * `Assert true (conn_pool[0].end_queued)`
+      * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert null (conn_pool[1].pcb)`
   </details>

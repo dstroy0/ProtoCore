@@ -1037,6 +1037,10 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── mnt.c
 │   │   │   └── mnt.h
+│   │   ├── mnt_block/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── mnt_block.c
+│   │   │   └── mnt_block.h
 │   │   ├── mnt_ram/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── mnt_ram.c
@@ -1813,41 +1817,40 @@ workflow makes this table again from `docs/footprints.json`.
 | Feature | Example | Flash (bytes) | Static RAM (bytes) |
 | :------ | :------ | ------------: | -----------------: |
 | `SIGFOX` | `Drivers/SigfoxUplink` | 363,888 | 28,676 |
-| `NMEA0183+UBX` | `Drivers/UbloxGnss` | 368,128 | 29,628 |
-| `SEN0192` | `Drivers/Sen0192` | 382,220 | 45,788 |
-| `DMA+PREEMPT_QUEUE+DMA_SIMULATE` | `Peripherals/DmaIngest` | 382,644 | 53,788 |
-| `ZWAVE+GATEWAY` | `Drivers/ZWaveGateway` | 382,764 | 46,284 |
-| `ENOCEAN+GATEWAY` | `Drivers/EnOceanGateway` | 382,848 | 46,308 |
-| `ZIGBEE+GATEWAY` | `Drivers/ZigbeeGateway` | 383,480 | 46,564 |
-| `DMA+PREEMPT_QUEUE+GATEWAY+DMA_SIMULATE` | `Drivers/RadioGateway` | 384,236 | 54,108 |
-| `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE` | `Foundation/InterfaceForward` | 384,900 | 54,916 |
-| `LD2410` | `Drivers/Ld2410` | 384,956 | 46,236 |
-| `THREAD+GATEWAY` | `Drivers/ThreadGateway` | 386,124 | 47,076 |
-| `NRF24+GATEWAY` | `Drivers/Nrf24Gateway` | 386,668 | 46,028 |
-| `LORA+GATEWAY` | `Drivers/LoRaGateway` | 386,904 | 46,028 |
-| `PREEMPT_QUEUE` | `Foundation/PreemptQueue` | 387,612 | 48,628 |
-| `PCA9685` | `Drivers/Pca9685` | 390,712 | 48,916 |
-| `MPR121` | `Drivers/Mpr121` | 391,848 | 48,988 |
-| `ADS1115` | `Drivers/Ads1115` | 392,008 | 48,884 |
-| `INA219` | `Drivers/Ina219` | 392,200 | 48,916 |
-| `SHT3X` | `Drivers/Sht3x` | 392,216 | 48,916 |
+| `NMEA0183+UBX` | `Drivers/UbloxGnss` | 368,952 | 29,628 |
+| `SEN0192` | `Drivers/Sen0192` | 382,944 | 30,580 |
+| `ZWAVE+GATEWAY` | `Drivers/ZWaveGateway` | 383,604 | 31,076 |
+| `ENOCEAN+GATEWAY` | `Drivers/EnOceanGateway` | 383,700 | 31,100 |
+| `ZIGBEE+GATEWAY` | `Drivers/ZigbeeGateway` | 384,328 | 31,356 |
+| `DMA+PREEMPT_QUEUE+DMA_SIMULATE` | `Peripherals/DmaIngest` | 384,932 | 39,060 |
+| `LD2410` | `Drivers/Ld2410` | 385,744 | 31,060 |
+| `THREAD+GATEWAY` | `Drivers/ThreadGateway` | 386,968 | 31,868 |
+| `DMA+PREEMPT_QUEUE+GATEWAY+DMA_SIMULATE` | `Drivers/RadioGateway` | 387,320 | 39,924 |
+| `NRF24+GATEWAY` | `Drivers/Nrf24Gateway` | 387,488 | 30,820 |
+| `LORA+GATEWAY` | `Drivers/LoRaGateway` | 387,720 | 30,820 |
+| `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE` | `Foundation/InterfaceForward` | 388,820 | 41,372 |
+| `PREEMPT_QUEUE` | `Foundation/PreemptQueue` | 389,788 | 33,908 |
+| `PCA9685` | `Drivers/Pca9685` | 391,444 | 33,708 |
+| `MPR121` | `Drivers/Mpr121` | 392,572 | 33,772 |
+| `ADS1115` | `Drivers/Ads1115` | 392,736 | 33,676 |
+| `INA219` | `Drivers/Ina219` | 392,928 | 33,708 |
+| `SHT3X` | `Drivers/Sht3x` | 392,944 | 33,692 |
 | `core/SSHCryptoSelfTest` | `L5-Session/SSHCryptoSelfTest` | 408,692 | 66,068 |
-| `PN532+GATEWAY` | `Drivers/NfcGateway` | 413,872 | 47,484 |
-| `ETHERNET` | `Peripherals/Ethernet` | 551,848 | 57,180 |
-| `ETHERNET+ETH_W5500+ETH_W5500_CS+ETH_W5500_RST+ETH_W5500_INT+ETH_W5500_SCK+ETH_W5500_MISO+ETH_W5500_MOSI` | `Peripherals/EthernetW5500` | 587,946 | 57,824 |
+| `PN532+GATEWAY` | `Drivers/NfcGateway` | 414,712 | 32,276 |
+| `ETHERNET` | `Peripherals/Ethernet` | 642,568 | 103,404 |
+| `ETHERNET+ETH_W5500+ETH_W5500_CS+ETH_W5500_RST+ETH_W5500_INT+ETH_W5500_SCK+ETH_W5500_MISO+ETH_W5500_MOSI` | `Peripherals/EthernetW5500` | 679,158 | 104,064 |
 | `IDEMIP` | `Foundation/IdemIpPing` | 862,616 | 119,320 |
-| `WIFI_SNIFFER+PROMISC` | `Peripherals/WifiSniffer` | 921,252 | 63,672 |
-| `IKEV2` | `L5-Session/IKEv2` | 922,068 | 66,264 |
-| `STATSD+UDP` | `L7-Application/StatsdMetrics` | 922,168 | 70,712 |
-| `SNMP+SNMP_TRAP+UDP` | `L7-Application/SnmpTrap` | 922,800 | 85,184 |
-| `DNS_SERVER+UDP` | `L7-Application/DnsServer` | 924,860 | 71,520 |
-| `ESPNOW` | `L7-Application/EspNow` | 926,484 | 63,488 |
+| `IKEV2` | `L5-Session/IKEv2` | 892,208 | 96,512 |
+| `STATSD+UDP` | `L7-Application/StatsdMetrics` | 893,712 | 96,872 |
+| `SNMP+SNMP_TRAP+UDP` | `L7-Application/SnmpTrap` | 894,988 | 98,024 |
+| `DNS_SERVER+UDP` | `L7-Application/DnsServer` | 896,356 | 104,480 |
+| `COAP+COAP_BLOCK+COAP_MAX_PAYLOAD+UDP` | `L7-Application/CoapBlock` | 901,648 | 109,344 |
+| `UDP_TELEMETRY+UDP` | `L7-Application/UdpTelemetry` | 904,080 | 96,488 |
+| `COAP+COAP_OBSERVE+UDP` | `L7-Application/CoapObserve` | 922,496 | 107,240 |
+| `WIFI_SNIFFER+PROMISC` | `Peripherals/WifiSniffer` | 923,560 | 49,632 |
 | `NTP_SERVER+TIME_SOURCE+NMEA0183+NTP+UDP` | `L7-Application/NtpServer` | 927,288 | 70,584 |
-| `COAP+COAP_BLOCK+COAP_MAX_PAYLOAD+UDP` | `L7-Application/CoapBlock` | 929,776 | 76,312 |
-| `COAP+COAP_OBSERVE+UDP` | `L7-Application/CoapObserve` | 931,012 | 74,224 |
 | `DNC+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EthernetDnc` | 931,472 | 85,848 |
 | `DNS_RESOLVER+TCP_CLIENT+LSV2` | `L7-Application/HeidenhainLsv2` | 931,556 | 86,488 |
-| `UDP_TELEMETRY+UDP` | `L7-Application/UdpTelemetry` | 931,740 | 70,344 |
 | `DNS_RESOLVER+TCP_CLIENT+SCPI` | `L7-Application/Scpi` | 932,040 | 86,232 |
 | `DNS_RESOLVER+TCP_CLIENT+HISLIP` | `L7-Application/HiSlip` | 932,256 | 86,488 |
 | `DNS_RESOLVER+TCP_CLIENT+HAAS_MDC` | `L7-Application/HaasMdc` | 933,108 | 85,872 |
@@ -1855,96 +1858,98 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_RESOLVER+TCP_CLIENT+GPIB` | `L7-Application/Gpib` | 934,288 | 86,008 |
 | `RTC+TIME_SOURCE+NTP+UDP` | `Drivers/Rtc` | 936,852 | 73,560 |
 | `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/HttpClient` | 936,952 | 89,512 |
+| `ACCEPT_THROTTLE` | `L4-Transport/AcceptThrottle` | 940,860 | 116,320 |
+| `core/Basic` | `Foundation/Basic` | 940,900 | 116,320 |
+| `core/MediaStreaming` | `L7-Application/MediaStreaming` | 941,160 | 116,320 |
+| `core/CORS` | `L7-Application/CORS` | 941,172 | 116,320 |
+| `OTA_ROLLBACK` | `L7-Application/OtaRollback` | 941,332 | 116,336 |
+| `core/RegexRoutes` | `L7-Application/RegexRoutes` | 941,336 | 116,320 |
+| `PER_IP_THROTTLE` | `L4-Transport/PerIpThrottle` | 941,352 | 116,320 |
+| `core/Middleware` | `L7-Application/Middleware` | 941,384 | 116,320 |
+| `core/PathParams` | `L7-Application/PathParams` | 941,492 | 116,320 |
+| `core/NetEgress` | `L7-Application/NetEgress` | 941,536 | 116,320 |
+| `core/ResponseHeaders` | `L7-Application/ResponseHeaders` | 941,548 | 116,320 |
+| `KEEPALIVE` | `L4-Transport/KeepAlive` | 941,888 | 116,320 |
+| `DIFFSERV` | `L4-Transport/DiffServ` | 941,996 | 116,832 |
+| `core/ChunkedResponse` | `L7-Application/ChunkedResponse` | 942,016 | 116,328 |
+| `PARTITION_MONITOR` | `L7-Application/PartitionMonitor` | 942,308 | 116,400 |
+| `IP_ALLOWLIST` | `L4-Transport/IpAllowlist` | 942,496 | 116,320 |
+| `LOGBUF` | `L7-Application/LogBuffer` | 942,512 | 120,424 |
+| `core/Templating` | `L7-Application/Templating` | 942,544 | 116,360 |
+| `RADIO_POWER+RADIO_WIFI_PS` | `L7-Application/RadioPower` | 942,648 | 116,896 |
+| `GUARDRAILS` | `L7-Application/Guardrails` | 942,684 | 116,832 |
+| `STATS+WEB_ASSETS` | `L7-Application/Stats` | 942,784 | 116,384 |
+| `core/FormParams` | `L6-Presentation/FormParams` | 943,040 | 116,320 |
+| `core/Expert` | `Foundation/Expert` | 943,256 | 116,336 |
+| `PACKML` | `L7-Application/PackML` | 943,488 | 116,392 |
+| `MULTIPART` | `L6-Presentation/Multipart` | 943,760 | 116,336 |
+| `IPV6` | `Foundation/IPv6` | 943,900 | 116,336 |
+| `MODBUS` | `L7-Application/ModbusTcp` | 943,976 | 117,152 |
+| `CBOR` | `L6-Presentation/Cbor` | 944,088 | 116,392 |
+| `SPA_ROUTER` | `L7-Application/SpaFallback` | 944,172 | 116,400 |
+| `TELNET` | `L5-Session/Telnet` | 944,252 | 118,432 |
+| `DEVICE_ID` | `L7-Application/DeviceUuid` | 944,340 | 123,416 |
+| `GPIO_MAP` | `L7-Application/GpioMap` | 944,396 | 116,448 |
+| `SSE` | `L6-Presentation/ServerSentEvents` | 944,460 | 117,416 |
+| `SIMATIC` | `L7-Application/SimaticSerial` | 944,572 | 118,496 |
+| `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 944,880 | 116,384 |
+| `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 944,912 | 117,168 |
+| `POWER_MGMT` | `L7-Application/PowerGovernor` | 945,016 | 116,908 |
+| `DIAG` | `L7-Application/Diagnostics` | 945,052 | 123,168 |
+| `MSGPACK` | `L6-Presentation/MsgPack` | 945,184 | 116,392 |
+| `JSON` | `L6-Presentation/Json` | 945,500 | 116,528 |
+| `TOTP` | `L7-Application/Totp` | 945,504 | 123,408 |
+| `GRAPHQL` | `L7-Application/GraphQL` | 946,064 | 122,040 |
+| `CONFIG_STORE+CONFIG_IO` | `L7-Application/ConfigExport` | 947,064 | 117,040 |
+| `ESPNOW` | `L7-Application/EspNow` | 947,420 | 48,976 |
+| `core/Advanced` | `Foundation/Advanced` | 948,036 | 116,448 |
+| `TELEMETRY` | `L7-Application/Telemetry` | 949,108 | 116,624 |
+| `CSRF` | `L7-Application/Csrf` | 950,184 | 118,560 |
+| `JWT` | `L6-Presentation/JWTAuth` | 951,040 | 124,336 |
 | `DNS_RESOLVER+TCP_CLIENT+ADS` | `L7-Application/AdsClient` | 951,992 | 86,928 |
+| `AUTH` | `L6-Presentation/DigestAuth` | 953,260 | 119,648 |
+| `core/Sysadmin` | `Foundation/Sysadmin` | 954,184 | 116,328 |
+| `AUTH+AUTH_LOCKOUT` | `L6-Presentation/AuthLockout` | 955,312 | 120,928 |
 | `MQTT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/MqttClient` | 956,008 | 112,704 |
 | `RTC+TIME_SOURCE+NTP` | `Drivers/Rtc` | 957,884 | 86,960 |
-| `core/Basic` | `Foundation/Basic` | 961,512 | 72,656 |
-| `ACCEPT_THROTTLE` | `L4-Transport/AcceptThrottle` | 961,540 | 72,656 |
-| `core/MediaStreaming` | `L7-Application/MediaStreaming` | 961,784 | 72,656 |
-| `core/CORS` | `L7-Application/CORS` | 961,796 | 72,656 |
-| `DIFFSERV` | `L4-Transport/DiffServ` | 961,836 | 72,664 |
-| `core/RegexRoutes` | `L7-Application/RegexRoutes` | 961,852 | 72,656 |
-| `OTA_ROLLBACK` | `L7-Application/OtaRollback` | 961,904 | 72,688 |
-| `core/PathParams` | `L7-Application/PathParams` | 961,956 | 72,656 |
-| `core/Middleware` | `L7-Application/Middleware` | 961,972 | 72,656 |
-| `core/NetEgress` | `L7-Application/NetEgress` | 962,040 | 72,656 |
-| `core/ResponseHeaders` | `L7-Application/ResponseHeaders` | 962,200 | 72,656 |
-| `RADIO_POWER+RADIO_WIFI_PS` | `L7-Application/RadioPower` | 962,240 | 72,736 |
-| `LOGBUF` | `L7-Application/LogBuffer` | 962,332 | 76,280 |
-| `PER_IP_THROTTLE` | `L4-Transport/PerIpThrottle` | 962,384 | 72,696 |
-| `core/ChunkedResponse` | `L7-Application/ChunkedResponse` | 962,496 | 72,664 |
-| `KEEPALIVE` | `L4-Transport/KeepAlive` | 962,508 | 72,656 |
-| `GUARDRAILS` | `L7-Application/Guardrails` | 962,568 | 72,704 |
-| `PARTITION_MONITOR` | `L7-Application/PartitionMonitor` | 962,984 | 72,736 |
-| `core/Templating` | `L7-Application/Templating` | 962,984 | 72,696 |
-| `core/InterfaceFilter` | `L7-Application/InterfaceFilter` | 963,312 | 72,656 |
-| `DEVICE_ID` | `L7-Application/DeviceUuid` | 963,340 | 72,880 |
-| `core/Expert` | `Foundation/Expert` | 963,368 | 72,672 |
-| `STATS+WEB_ASSETS` | `L7-Application/Stats` | 963,416 | 72,736 |
-| `core/FormParams` | `L6-Presentation/FormParams` | 963,460 | 72,656 |
-| `DIAG` | `L7-Application/Diagnostics` | 963,524 | 72,656 |
-| `IP_ALLOWLIST` | `L4-Transport/IpAllowlist` | 963,536 | 72,696 |
-| `PACKML` | `L7-Application/PackML` | 963,724 | 72,696 |
-| `SSE` | `L6-Presentation/ServerSentEvents` | 963,752 | 73,272 |
-| `MODBUS` | `L7-Application/ModbusTcp` | 963,828 | 73,040 |
+| `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 960,140 | 121,504 |
+| `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 961,796 | 119,240 |
 | `CONTROL` | `L7-Application/PidTuning` | 963,948 | 80,888 |
-| `IPV6` | `Foundation/IPv6` | 963,948 | 72,712 |
-| `TOTP` | `L7-Application/Totp` | 964,040 | 72,952 |
-| `TELNET` | `L5-Session/Telnet` | 964,092 | 74,288 |
-| `SIMATIC` | `L7-Application/SimaticSerial` | 964,292 | 74,376 |
-| `MULTIPART` | `L6-Presentation/Multipart` | 964,308 | 72,672 |
-| `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 964,612 | 73,056 |
-| `SPA_ROUTER` | `L7-Application/SpaFallback` | 964,688 | 72,728 |
-| `POWER_MGMT` | `L7-Application/PowerGovernor` | 964,876 | 72,796 |
-| `GPIO_MAP` | `L7-Application/GpioMap` | 965,032 | 72,792 |
-| `CBOR` | `L6-Presentation/Cbor` | 965,040 | 72,728 |
-| `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 965,504 | 72,776 |
-| `GRAPHQL` | `L7-Application/GraphQL` | 965,720 | 77,928 |
-| `MSGPACK` | `L6-Presentation/MsgPack` | 966,016 | 72,728 |
-| `JSON` | `L6-Presentation/Json` | 966,108 | 72,864 |
-| `CONFIG_STORE+CONFIG_IO` | `L7-Application/ConfigExport` | 966,140 | 72,840 |
 | `SYSLOG+UDP` | `L7-Application/Syslog` | 966,720 | 80,176 |
 | `OTA` | `L7-Application/OTA` | 968,092 | 124,184 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
 | `NTP+TIME_SOURCE+UDP` | `L7-Application/TimeSourceFallback` | 968,932 | 79,816 |
-| `CSRF` | `L7-Application/Csrf` | 969,184 | 73,968 |
 | `AUDIT_LOG` | `L7-Application/AuditLog` | 969,572 | 77,720 |
-| `TELEMETRY` | `L7-Application/Telemetry` | 969,656 | 72,960 |
 | `WEBSOCKET` | `L6-Presentation/WebSocket` | 969,660 | 75,736 |
-| `JWT` | `L6-Presentation/JWTAuth` | 969,924 | 73,848 |
-| `core/Advanced` | `Foundation/Advanced` | 970,780 | 72,784 |
 | `COAP+UDP` | `L7-Application/CoAP` | 971,156 | 83,296 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
 | `SNMP+UDP` | `L7-Application/SNMP` | 972,904 | 93,104 |
-| `AUTH` | `L6-Presentation/DigestAuth` | 972,956 | 75,504 |
 | `WEB_ASSETS+WEB_TERMINAL+WEBSOCKET` | `L6-Presentation/WebTerminal` | 973,396 | 75,864 |
 | `PROVISIONING+UDP+WEB_ASSETS` | `L7-Application/Provisioning` | 973,452 | 79,632 |
-| `core/Sysadmin` | `Foundation/Sysadmin` | 974,424 | 72,664 |
 | `DEFLATE_RFC1951+WEBSOCKET+WS_DEFLATE` | `L6-Presentation/WebSocketCompression` | 974,460 | 75,896 |
-| `AUTH+AUTH_LOCKOUT` | `L6-Presentation/AuthLockout` | 974,516 | 76,328 |
 | `SMB+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/SmbFileClient` | 978,072 | 95,704 |
-| `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 978,596 | 76,432 |
+| `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 979,698 | 122,332 |
 | `OPCUA` | `L7-Application/OpcUa` | 979,740 | 82,976 |
-| `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 982,216 | 93,256 |
 | `OIDC` | `L7-Application/OidcAuth` | 982,640 | 80,072 |
 | `OPCUA+UMATI` | `L7-Application/Umati` | 987,696 | 83,120 |
 | `OPCUA+ROBOTICS` | `L7-Application/Robotics` | 987,800 | 83,368 |
 | `OPCUA+EUROMAP77` | `L7-Application/Euromap77` | 987,812 | 83,152 |
 | `NTP+TIME_SOURCE` | `L7-Application/TimeSourceFallback` | 988,336 | 114,400 |
+| `MNT` | `L7-Application/Mnt` | 992,604 | 120,392 |
 | `DNS_RESOLVER+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 994,176 | 104,616 |
 | `MDNS` | `L7-Application/mDNS` | 996,584 | 75,072 |
-| `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 997,822 | 77,740 |
+| `FILE_SERVING+MNT` | `L7-Application/FileServing` | 996,604 | 121,144 |
 | `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 998,888 | 75,576 |
-| `MNT` | `L7-Application/Mnt` | 1,012,016 | 73,152 |
-| `FILE_SERVING+MNT` | `L7-Application/FileServing` | 1,015,320 | 73,416 |
+| `MNT+RANGE+FILE_SERVING` | `L7-Application/Range` | 998,920 | 121,144 |
+| `ETAG+FILE_SERVING+MNT` | `L7-Application/ETag` | 1,000,440 | 121,208 |
 | `FILE_SERVING+MNT+UPLOAD` | `L7-Application/FileUpload` | 1,016,156 | 102,184 |
-| `MNT+RANGE+FILE_SERVING` | `L7-Application/Range` | 1,017,804 | 73,416 |
-| `ETAG+FILE_SERVING+MNT` | `L7-Application/ETag` | 1,019,060 | 73,464 |
 | `TLS+TLS_RESUMPTION+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/TlsResumption` | 1,023,648 | 121,344 |
 | `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
+| `HOTSWAP` | `L7-Application/HotSwapStorage` | 1,025,694 | 117,772 |
 | `SSH` | `L5-Session/SSHHostKey` | 1,039,112 | 107,632 |
-| `HOTSWAP` | `L7-Application/HotSwapStorage` | 1,044,790 | 73,620 |
-| `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 1,060,686 | 74,108 |
+| `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,039,614 | 122,908 |
+| `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 1,042,134 | 121,876 |
+| `core/InterfaceFilter` | `L7-Application/InterfaceFilter` | 1,054,568 | 118,384 |
 | `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,101,056 | 119,872 |
 
 <!-- prettier-ignore-end -->
@@ -2556,6 +2561,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SEN0192_BORROW` | `32u` |  |
 | `PROTOCORE_SEN0192_HOLD_MS` | `2000` | Presence stays on for this many ms after the last active (motion) sample, and then clears. |
 | `PROTOCORE_SEN0192_PIN` | `4` | GPIO of the SEN0192 OUT line. |
+| `PROTOCORE_SFTP_HELD_STATUS` | `8u` | The WRITE status replies that one SFTP session holds while the wire or the window of the peer cannot take them. |
 | `PROTOCORE_SFTP_MAX_HANDLES` | `4` | Max concurrent open SFTP handles (files + dirs) per SSH connection. |
 | `PROTOCORE_SFTP_MAX_READ` | `1024` | Largest PROTOCORE_SSH_FXP_DATA payload returned for one READ (a short read - the client re-requests). |
 | `PROTOCORE_SFTP_PKT_BUF` | `2048` | SFTP packet-assembly buffer per SFTP channel (bytes); bounds one non-streamed request/response. |
@@ -2592,6 +2598,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS` | `60000u` |  |
 | `PROTOCORE_SSH_RFWD_BRIDGE_MAX` | `2` | Maximum concurrent bridged connections across all remote forwards. |
 | `PROTOCORE_SSH_RFWD_MAX` | `1` | Maximum concurrent remote-forward listeners (`ssh -R` / `tcpip-forward`). |
+| `PROTOCORE_SSH_SCP_CHUNK` | `1024u` | The octets that one send of an SCP download reads from its file: at most one SSH packet of channel data. |
 | `PROTOCORE_SSH_SLOT_BYTES` | `20096u` | The whole span of one connection: the wire, the session, the exchange, the packet and the rx regions, end to end. |
 | `PROTOCORE_SSH_ZLIB_ACK_DRAM` | `0` | Acknowledge that the SSH compressor is in internal DRAM (no PSRAM). |
 | `PROTOCORE_SSH_ZLIB_IN_PSRAM` | `0` | Place the per-connection SSH compression state in external PSRAM (ESP32). |
