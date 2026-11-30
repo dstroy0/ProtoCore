@@ -118,7 +118,7 @@ size report of each example, and puts them together in [`footprints.json`](footp
 | `THREAD+GATEWAY`                                                                                          | Drivers/ThreadGateway                | 377.9 KB (29.5%)  | 31.1 KB (9.7%)   |
 | `TLS+TLS_RESUMPTION+TLS_RPK+TLS_ARENA_SIZE`                                                               | L4-Transport/TlsResumption           | 999.7 KB (78.1%)  | 118.5 KB (37.0%) |
 | `TLS+TLS_RPK+TLS_ARENA_SIZE`                                                                              | L4-Transport/HTTPS                   | 999.9 KB (78.1%)  | 118.5 KB (37.0%) |
-| `TOTP`                                                                                                    | L7-Application/Totp                  | 923.7 KB (72.2%)  | 120.5 KB (37.7%) |
+| `TOTP`                                                                                                    | L7-Application/Totp                  | 923.6 KB (72.2%)  | 120.5 KB (37.7%) |
 | `UDP_TELEMETRY+UDP`                                                                                       | L7-Application/UdpTelemetry          | 882.9 KB (69.0%)  | 94.2 KB (29.4%)  |
 | `WEBSOCKET`                                                                                               | L6-Presentation/WebSocket            | 946.9 KB (74.0%)  | 74.0 KB (23.1%)  |
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT`                                                         | L7-Application/HttpDelivery          | 1019.5 KB (79.7%) | 119.0 KB (37.2%) |
