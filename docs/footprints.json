@@ -780,7 +780,7 @@
     "example": "L7-Application/Totp",
     "flags": "-DPROTOCORE_ENABLE_TOTP=1",
     "board": "esp32dev",
-    "flash_bytes": 945824,
+    "flash_bytes": 945808,
     "ram_bytes": 123408
   },
   "UDP_TELEMETRY+UDP": {
