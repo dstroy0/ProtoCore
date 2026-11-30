@@ -892,8 +892,10 @@ static embed_bool net_tcp_send(struct IdemipNetStorage *n, uint32_t seq, uint32_
                         tos, ttl, to->res.built);
 }
 
-// The reset that RFC 9293 sec 3.10.7.1 sends for a segment that names no TCB. The addresses come from the frame.
-static void net_tcp_reset_frame(struct IdemipNetStorage *n, const uint8_t *frame)
+// A reply to a segment that names no TCB, with the addresses of the frame. That is the reset of RFC 9293 sec 3.10.7.1,
+// or the SYN,ACK of a SYN cookie (RFC 4987 sec 3.6). The SYN,ACK takes the window of a listener and the MSS option of
+// each SYN,ACK of this end, and no other option.
+static void net_tcp_frame_reply(struct IdemipNetStorage *n, const uint8_t *frame)
 {
     const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
     if ((di->ip_version != 4u && di->ip_version != 6u) || !net_tx_hold(n))
@@ -931,6 +933,12 @@ static void net_tcp_reset_frame(struct IdemipNetStorage *n, const uint8_t *frame
     // Explicit cast keeps the eight control bits of the reply
     b->flags = (uint8_t)di->reply.flags;
     b->ip_version = v6 ? 6u : 4u;
+    if ((b->flags & IDEMIP_TCP_SYN) != 0u)
+    {
+        b->wnd = PROTOCORE_NET_RCV_WND;
+        b->opts = IDEMIP_TCP_OUT_OPT_MSS;
+        b->mss = v6 ? NET_MSS6 : NET_MSS;
+    }
     TcpOut.build(n->u.tcp_out);
     if (to->status != IDEMIP_OK)
     {
@@ -1191,9 +1199,9 @@ static void net_tcp_reply(struct IdemipNetStorage *n, const uint8_t *frame)
     }
     if (di->pcb_kind != IDEMIP_DISPATCH_PCB_TCP || !net_tcb_load(n, di->pcb))
     {
-        if ((di->tcp_act & IDEMIP_TCP_IN_ACT_RST) != 0u)
+        if ((di->tcp_act & IDEMIP_TCP_IN_ACT_RST) != 0u || (di->reply.flags & IDEMIP_TCP_SYN) != 0u)
         {
-            net_tcp_reset_frame(n, frame);
+            net_tcp_frame_reply(n, frame);
         }
         return;
     }
