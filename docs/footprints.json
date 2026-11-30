@@ -675,7 +675,7 @@
     "example": "L7-Application/SnmpTrap",
     "flags": "-DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_SNMP_TRAP=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 896368,
+    "flash_bytes": 896384,
     "ram_bytes": 98024
   },
   "SNMP+UDP": {
