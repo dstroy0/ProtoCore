@@ -195,6 +195,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `accept_style_conflicts.py` |   | `--dry-run`         |                     |
 | `gen_compiledb.sh`          | W |                     | cmake, python3, sed |
 | `merge_compiledb.py`        | W | `--baseline --root` |                     |
+| `python_coverage.py`        |   |                     | python              |
 | `trim_coverage.py`          |   |                     |                     |
 
 ## assets/
