@@ -49,8 +49,9 @@ static uint32_t minimal_now_ms(void)
 #else
     struct timespec now = {0};
     (void)clock_gettime(CLOCK_MONOTONIC, &now);
-    // Explicit casts keep the low 32 bits of the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)((embed_u64)now.tv_sec * 1000u + (embed_u64)now.tv_nsec / 1000000u);
+    // Explicit casts keep the low 32 bits. Unsigned arithmetic is modulo 2^32, and so the sum has the low 32 bits of
+    // the count, which the clock of the stack reads modulo 2^32
+    return (uint32_t)now.tv_sec * 1000u + (uint32_t)(now.tv_nsec / 1000000L);
 #endif
 }
 

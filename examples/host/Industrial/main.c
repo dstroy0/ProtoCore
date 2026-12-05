@@ -98,8 +98,9 @@ static uint32_t industrial_now_ms(void)
 #else
     struct timespec now = {0};
     (void)clock_gettime(CLOCK_MONOTONIC, &now);
-    // Explicit casts keep the low 32 bits of the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)((embed_u64)now.tv_sec * 1000u + (embed_u64)now.tv_nsec / 1000000u);
+    // Explicit casts keep the low 32 bits. Unsigned arithmetic is modulo 2^32, and so the sum has the low 32 bits of
+    // the count, which the clock of the stack reads modulo 2^32
+    return (uint32_t)now.tv_sec * 1000u + (uint32_t)(now.tv_nsec / 1000000L);
 #endif
 }
 
@@ -128,7 +129,7 @@ static embed_bool get_free_heap(SnmpValue *out)
 static void on_modbus_write(uint8_t fc, uint16_t start, uint16_t count)
 {
     char line[96];
-    const mmgr_fval values[] = {MMGR_VHEX((embed_u64)fc), MMGR_VU64((embed_u64)start), MMGR_VU64((embed_u64)count)};
+    const mmgr_fval values[] = {MMGR_VHEX(fc), MMGR_VU64(start), MMGR_VU64(count)};
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = line, .cap = sizeof(line), .spec = MODBUS_WRITE_LINE,
                      .vals = values, .nvals = 3u);
     industrial_say(line);
@@ -141,8 +142,8 @@ static void handle_root(uint8_t slot, HttpReq *request)
     ModbusV.get_holding_reg_args.addr = MB_SETPOINT_HOLD_REG;
     Modbus.get_holding_reg(protocore_modbus_span());
     char body[512];
-    const mmgr_fval values[] = {MMGR_VU64((embed_u64)(millis() / 1000u)), MMGR_VU64(protocore_platform_heap_free()),
-                                MMGR_VU64((embed_u64)MB_SETPOINT_HOLD_REG), MMGR_VU64((embed_u64)ModbusV.value)};
+    const mmgr_fval values[] = {MMGR_VU64(millis() / 1000u), MMGR_VU64(protocore_platform_heap_free()),
+                                MMGR_VU64(MB_SETPOINT_HOLD_REG), MMGR_VU64(ModbusV.value)};
     const size_t n = EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = DASHBOARD_PAGE,
                                 .vals = values, .nvals = 4u);
     if (n >= sizeof(body))
