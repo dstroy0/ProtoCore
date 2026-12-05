@@ -1931,8 +1931,8 @@ workflow makes this table again from `docs/footprints.json`.
 | `DEFLATE_RFC1951+WEBSOCKET+WS_DEFLATE` | `L6-Presentation/WebSocketCompression` | 893,944 | 83,420 |
 | `COAP+UDP` | `L7-Application/CoAP` | 894,848 | 78,884 |
 | `OPCUA` | `L7-Application/OpcUa` | 896,544 | 77,572 |
-| `SNMP+UDP` | `L7-Application/SNMP` | 896,904 | 88,676 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/PortForward` | 896,976 | 112,156 |
+| `SNMP+UDP` | `L7-Application/SNMP` | 897,172 | 88,700 |
 | `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 897,704 | 72,476 |
 | `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 897,892 | 79,164 |
 | `HTTP_CLIENT+WEBHOOK+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/Webhook` | 899,540 | 98,588 |
