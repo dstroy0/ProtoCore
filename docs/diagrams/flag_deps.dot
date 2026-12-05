@@ -21,6 +21,7 @@ digraph flag_deps {
   FTP_SESSION [label="FTP_SESSION", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ftp-session", target="_blank", tooltip="PROTOCORE_ENABLE_FTP_SESSION - needs TCP_CLIENT"];
   HTTP3 [label="HTTP3", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#http3", target="_blank", tooltip="PROTOCORE_ENABLE_HTTP3 - needs UDP"];
   HTTP_CLIENT [label="HTTP_CLIENT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#http-client", target="_blank", tooltip="PROTOCORE_ENABLE_HTTP_CLIENT - needs TCP_CLIENT"];
+  MDNS [label="MDNS", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#mdns", target="_blank", tooltip="PROTOCORE_ENABLE_MDNS - needs UDP"];
   MQTT [label="MQTT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#mqtt", target="_blank", tooltip="PROTOCORE_ENABLE_MQTT - needs TCP_CLIENT"];
   NMEA0183 [label="NMEA0183", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#nmea0183", target="_blank", tooltip="PROTOCORE_ENABLE_NMEA0183 - enables 1"];
   NTP [label="NTP", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ntp", target="_blank", tooltip="PROTOCORE_ENABLE_NTP - needs UDP"];
@@ -44,7 +45,7 @@ digraph flag_deps {
   TCP_CLIENT [label="TCP_CLIENT", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tcp-client", target="_blank", tooltip="PROTOCORE_ENABLE_TCP_CLIENT - needs DNS_RESOLVER - enables 9"];
   TLS [label="TLS", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tls", target="_blank", tooltip="PROTOCORE_ENABLE_TLS"];
   TLS_CLIENT [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e6edf3">TLS_CLIENT  </FONT></TD><TD BGCOLOR="#238636"><FONT COLOR="#eaffef" POINT-SIZE="8.5">TLS</FONT></TD></TR></TABLE>>, fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tls-client", target="_blank", tooltip="PROTOCORE_ENABLE_TLS_CLIENT"];
-  UDP [label="UDP", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#udp", target="_blank", tooltip="PROTOCORE_ENABLE_UDP - enables 14"];
+  UDP [label="UDP", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#udp", target="_blank", tooltip="PROTOCORE_ENABLE_UDP - enables 15"];
   UDP_TELEMETRY [label="UDP_TELEMETRY", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#udp-telemetry", target="_blank", tooltip="PROTOCORE_ENABLE_UDP_TELEMETRY - needs UDP"];
   WEBDAV [label="WEBDAV", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#webdav", target="_blank", tooltip="PROTOCORE_ENABLE_WEBDAV - needs FILE_SERVING"];
   WEB_ASSETS [label="WEB_ASSETS", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#web-assets", target="_blank", tooltip="PROTOCORE_ENABLE_WEB_ASSETS - enables 1"];
@@ -74,6 +75,7 @@ digraph flag_deps {
   UDP -> DTLS;
   UDP -> FLOW_EXPORT;
   UDP -> HTTP3;
+  UDP -> MDNS;
   UDP -> NTP;
   UDP -> NTP_SERVER;
   UDP -> SNMP;

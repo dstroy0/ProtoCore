@@ -21,6 +21,8 @@
 
 #include "protocore_config.h" // the entry point: protocore_types.h for the widths
 
+EMBED_BEGIN_DECLS
+
 /** @brief libpcap header sizes. */
 #define PROTOCORE_PCAP_GLOBAL_HDR_LEN 24
 #define PROTOCORE_PCAP_REC_HDR_LEN 16
@@ -96,5 +98,7 @@ static const PcapNs Pcap __attribute__((unused)) = {
     .global_header = protocore_pcap_global_header,
     .record_header = protocore_pcap_record_header,
 };
+
+EMBED_END_DECLS
 
 #endif // PROTOCORE_PCAP_H

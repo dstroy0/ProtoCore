@@ -78,7 +78,25 @@ EXTERN = re.compile(r"^\s*extern\s+(?:const\s+)?\w+\s+(?:\*+\s*)?(\w+)\s*[;\[]")
 TABLE = re.compile(r"^\s*(?:PROTOCORE_NS\s+|static\s+)?(?:const\s+)?\w+Ns\s+(\w+)\b")
 TOKEN = re.compile(r"\b[A-Za-z_]\w*\b")
 COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
-STRING = re.compile(r'"(?:\\.|[^"\\])*"')
+# A string, a character constant and a comment, read in one pass from the left. Thus a "//" in a string does not open
+# a comment, and a quote in a comment does not open a string. A backslash takes the next character, a newline too.
+# Thus a string that continues on the next line ends at its own closing quote.
+LITERAL_OR_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"' + r"|'(?:\\.|[^'\\\n])*'" + r"|//[^\n]*|/\*.*?\*/", re.S)
+
+
+def code_text(raw):
+    """The source with each string and character constant emptied and each comment removed, its newlines kept."""
+
+    def blank(match):
+        found = match.group(0)
+        kept = "\n" * found.count("\n")
+        if found[0] == '"':
+            return '""' + kept
+        if found[0] == "'":
+            return "''" + kept
+        return kept
+
+    return LITERAL_OR_COMMENT.sub(blank, raw)
 GUARD_TERM = re.compile(r"!?\s*defined\s*(?:\(\s*)?(\w+)\s*\)?|(\w+)")
 
 
@@ -206,7 +224,7 @@ def uses(decl, names, dirs):
                 continue
             with open(os.path.join(here, name), encoding="utf-8", errors="replace") as fh:
                 raw = fh.read()
-            text = STRING.sub('""', COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"), raw))
+            text = code_text(raw)
             stack = []
             for line in text.split("\n"):
                 c = COND.match(line)

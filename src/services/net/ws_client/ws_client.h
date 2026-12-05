@@ -185,13 +185,13 @@ typedef struct
     void (*const check_server_handshake)(const uint8_t *work);
     void (*const build_frame)(const uint8_t *work);
     void (*const parse_frame)(const uint8_t *work);
-    void (*const on_message)(const uint8_t *work);
-    void (*const connect)(const uint8_t *work);
-    void (*const send_text)(const uint8_t *work);
-    void (*const send_binary)(const uint8_t *work);
-    void (*const loop)(const uint8_t *work);
-    void (*const connected)(const uint8_t *work);
-    void (*const close)(const uint8_t *work);
+    void (*const on_message)(uint8_t *work);
+    void (*const connect)(uint8_t *work);
+    void (*const send_text)(uint8_t *work);
+    void (*const send_binary)(uint8_t *work);
+    void (*const loop)(uint8_t *work);
+    void (*const connected)(uint8_t *work);
+    void (*const close)(uint8_t *work);
 } WsClientNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -201,13 +201,13 @@ void protocore_ws_client_build_opening_handshake(const uint8_t *work);
 void protocore_ws_client_check_server_handshake(const uint8_t *work);
 void protocore_ws_client_build_frame(const uint8_t *work);
 void protocore_ws_client_parse_frame(const uint8_t *work);
-void protocore_ws_client_on_message(const uint8_t *work);
-void protocore_ws_client_connect(const uint8_t *work);
-void protocore_ws_client_send_text(const uint8_t *work);
-void protocore_ws_client_send_binary(const uint8_t *work);
-void protocore_ws_client_loop(const uint8_t *work);
-void protocore_ws_client_connected(const uint8_t *work);
-void protocore_ws_client_close(const uint8_t *work);
+void protocore_ws_client_on_message(uint8_t *work);
+void protocore_ws_client_connect(uint8_t *work);
+void protocore_ws_client_send_text(uint8_t *work);
+void protocore_ws_client_send_binary(uint8_t *work);
+void protocore_ws_client_loop(uint8_t *work);
+void protocore_ws_client_connected(uint8_t *work);
+void protocore_ws_client_close(uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `WsClient.accept_for_key(work)` resolves to a named

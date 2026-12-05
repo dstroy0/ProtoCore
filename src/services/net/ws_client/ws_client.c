@@ -662,14 +662,14 @@ static void ws_process_rx(uint8_t *work)
     }
 }
 
-void protocore_ws_client_on_message(const uint8_t *work)
+void protocore_ws_client_on_message(uint8_t *work)
 {
     WS_CLIENT_CTX(work)->on_message = WsClientV.msg.on_message;
 }
 
 // RFC 6455 sec 4.1: dial /host/ and /port/, raise TLS when /secure/ is set, send the client's
 // opening handshake and verify the server's. The connection is established when that verifies.
-void protocore_ws_client_connect(const uint8_t *work)
+void protocore_ws_client_connect(uint8_t *work)
 {
     const char *host = WsClientV.handshake.host;
     const char *resource_name = WsClientV.handshake.resource_name;
@@ -811,7 +811,7 @@ void protocore_ws_client_connect(const uint8_t *work)
     WsClientV.ok = EMBED_TRUE;
 }
 
-void protocore_ws_client_send_text(const uint8_t *work)
+void protocore_ws_client_send_text(uint8_t *work)
 {
     const char *text = WsClientV.msg.text;
     const size_t len =
@@ -819,12 +819,12 @@ void protocore_ws_client_send_text(const uint8_t *work)
     WsClientV.ok = ws_emit_frame(work, (uint8_t)WSC_OP_TEXT, (const uint8_t *)text, len);
 }
 
-void protocore_ws_client_send_binary(const uint8_t *work)
+void protocore_ws_client_send_binary(uint8_t *work)
 {
     WsClientV.ok = ws_emit_frame(work, (uint8_t)WSC_OP_BINARY, WsClientV.msg.data, WsClientV.msg.len);
 }
 
-void protocore_ws_client_loop(const uint8_t *work)
+void protocore_ws_client_loop(uint8_t *work)
 {
     WsClientV.ok = EMBED_FALSE;
     if (!WS_CLIENT_CTX(work)->established)
@@ -840,13 +840,13 @@ void protocore_ws_client_loop(const uint8_t *work)
     WsClientV.ok = EMBED_TRUE;
 }
 
-void protocore_ws_client_connected(const uint8_t *work)
+void protocore_ws_client_connected(uint8_t *work)
 {
     WsClientV.ok = WS_CLIENT_CTX(work)->established;
 }
 
 // RFC 6455 sec 5.5.1 then sec 7.1.1: send a Close frame, then close the WebSocket connection.
-void protocore_ws_client_close(const uint8_t *work)
+void protocore_ws_client_close(uint8_t *work)
 {
     if (WS_CLIENT_CTX(work)->established)
     {
@@ -857,42 +857,42 @@ void protocore_ws_client_close(const uint8_t *work)
 
 #else // no network stack: the codec stands alone and the connection calls answer no
 
-void protocore_ws_client_on_message(const uint8_t *work)
+void protocore_ws_client_on_message(uint8_t *work)
 {
     (void)work;
 }
 
-void protocore_ws_client_connect(const uint8_t *work)
-{
-    (void)work;
-    WsClientV.ok = EMBED_FALSE;
-}
-
-void protocore_ws_client_send_text(const uint8_t *work)
+void protocore_ws_client_connect(uint8_t *work)
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_send_binary(const uint8_t *work)
+void protocore_ws_client_send_text(uint8_t *work)
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_loop(const uint8_t *work)
+void protocore_ws_client_send_binary(uint8_t *work)
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_connected(const uint8_t *work)
+void protocore_ws_client_loop(uint8_t *work)
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_close(const uint8_t *work)
+void protocore_ws_client_connected(uint8_t *work)
+{
+    (void)work;
+    WsClientV.ok = EMBED_FALSE;
+}
+
+void protocore_ws_client_close(uint8_t *work)
 {
     (void)work;
 }

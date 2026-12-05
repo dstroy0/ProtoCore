@@ -41,10 +41,11 @@ the primitives give the correct bytes on your silicon.
 
 ## Build and run
 
-No feature flags needed:
+The build turns on the AES-256-CTR cipher. Without SSH, the board profile of a classic ESP32 leaves it out:
 
 ```sh
-pio ci --board=esp32dev --project-option="framework=arduino" \
+pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_AES256CTR=1" \
   --lib="." examples/L5-Session/SSHCryptoSelfTest/SSHCryptoSelfTest.ino
 ```
 

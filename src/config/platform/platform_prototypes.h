@@ -22,6 +22,10 @@
 //
 // Returns 0 where there is no such concept (host builds): a single context. Thus every comparison
 // trivially agrees and the tripwire is a no-op and not a false alarm.
+EMBED_BEGIN_DECLS
+
 uintptr_t protocore_platform_context_id(void);
+
+EMBED_END_DECLS
 
 #endif // PROTOCORE_PLATFORM_PROTOTYPES_H

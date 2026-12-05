@@ -34,6 +34,8 @@
 // caller passes protocore_session_span(). With the declaration on the server side, the own header of the registry has
 // no .c for the definition.
 
+EMBED_BEGIN_DECLS
+
 /**
  * @brief The protocol registry.
  *
@@ -287,5 +289,7 @@ static const SessionNs Session __attribute__((unused)) = {
  * @return the span.
  */
 uint8_t *protocore_session_span(void);
+
+EMBED_END_DECLS
 
 #endif

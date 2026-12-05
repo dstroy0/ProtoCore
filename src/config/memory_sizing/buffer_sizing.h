@@ -2378,6 +2378,13 @@
 #error "ProtoCore: PROTOCORE_ENABLE_DNS_RESOLVER needs PROTOCORE_ENABLE_UDP"
 #endif
 
+// The portable mDNS responder joins its group and answers over the UDP listener. A port with its own responder sends
+// no datagram of its own. Thus only the portable responder needs the transport.
+#define PROTOCORE_ENABLE_MDNS_NEEDS_UDP (PROTOCORE_ENABLE_UDP || PROTOCORE_HAS_VENDOR_MDNS)
+#if PROTOCORE_ENABLE_MDNS && !PROTOCORE_ENABLE_MDNS_NEEDS_UDP
+#error "ProtoCore: PROTOCORE_ENABLE_MDNS needs PROTOCORE_ENABLE_UDP"
+#endif
+
 #define PROTOCORE_ENABLE_COAP_NEEDS_UDP PROTOCORE_ENABLE_UDP
 #if PROTOCORE_ENABLE_COAP && !PROTOCORE_ENABLE_COAP_NEEDS_UDP
 #error "ProtoCore: PROTOCORE_ENABLE_COAP needs PROTOCORE_ENABLE_UDP"

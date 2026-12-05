@@ -28,6 +28,8 @@
 // Connection-indexed wrappers that the session and application layers call
 // ---------------------------------------------------------------------------
 
+EMBED_BEGIN_DECLS
+
 #if PROTOCORE_ENABLE_KEEPALIVE
 /**
  * @brief Requests served on each connection (HTTP keep-alive fairness bound).
@@ -200,5 +202,7 @@ static const HttpConnNs HttpConn __attribute__((unused)) = {
  * @return the span.
  */
 uint8_t *protocore_http_conn_span(void);
+
+EMBED_END_DECLS
 
 #endif

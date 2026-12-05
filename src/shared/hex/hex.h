@@ -21,6 +21,8 @@
 
 #include "protocore_config.h" // the entry point: protocore_types.h for the widths
 
+EMBED_BEGIN_DECLS
+
 /**
  * @brief The two digit tables: the only thing this module owns.
  *
@@ -134,5 +136,7 @@ static const HexNs Hex __attribute__((unused)) = {
     .encode = protocore_hex_encode,
     .decode = protocore_hex_decode,
 };
+
+EMBED_END_DECLS
 
 #endif // PROTOCORE_HEX_H

@@ -55,7 +55,7 @@ typedef struct
      * the forwarding plane: the ingress ACL, the policy routes, the fan-out (RFC 1812 sec 5.2.1
      * "Forwarding Algorithm")
      */
-    ForwardNs *forward;
+    const ForwardNs *forward;
 #endif
     const IpNs *ip; ///< an internet address as a value (RFC 791, RFC 8200)
 } networkVars;
