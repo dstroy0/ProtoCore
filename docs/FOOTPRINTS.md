@@ -1,144 +1,144 @@
 # ESP32 build footprints
 
-The flash and RAM of each feature on `esp32dev`. The **ESP32 Build** CI gets them from the `pio ci`
-size report of each example, and puts them together in [`footprints.json`](footprints.json).
+The flash and RAM of each feature on the board of its row. The **ESP32 Build** CI gets them from the
+`pio ci` size report of each example, and puts them together in [`footprints.json`](footprints.json).
+The classic die refuses TLS and SSH. An example that turns on one of them builds for an S3 with PSRAM.
 
 > `tools/ci_tooling/generate/example_footprints.py table` writes this file. Do not change it by hand.
 
-| Feature                                                                                                   | Example                              | Flash             | RAM              |
-| --------------------------------------------------------------------------------------------------------- | ------------------------------------ | ----------------- | ---------------- |
-| `ACCEPT_THROTTLE`                                                                                         | L4-Transport/AcceptThrottle          | 920.4 KB (71.9%)  | 113.6 KB (35.5%) |
-| `ADS1115`                                                                                                 | Drivers/Ads1115                      | 383.5 KB (30.0%)  | 32.9 KB (10.3%)  |
-| `AUDIT_LOG`                                                                                               | L7-Application/AuditLog              | 946.8 KB (74.0%)  | 75.9 KB (23.7%)  |
-| `AUTH`                                                                                                    | L6-Presentation/DigestAuth           | 932.5 KB (72.9%)  | 116.8 KB (36.5%) |
-| `AUTH+AUTH_LOCKOUT`                                                                                       | L6-Presentation/AuthLockout          | 934.5 KB (73.0%)  | 118.1 KB (36.9%) |
-| `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST`                                                                       | L6-Presentation/ForwardedTrust       | 939.2 KB (73.4%)  | 118.7 KB (37.1%) |
-| `CBOR`                                                                                                    | L6-Presentation/Cbor                 | 923.6 KB (72.2%)  | 113.7 KB (35.5%) |
-| `COAP+COAP_BLOCK+COAP_MAX_PAYLOAD+UDP`                                                                    | L7-Application/CoapBlock             | 881.9 KB (68.9%)  | 106.8 KB (33.4%) |
-| `COAP+COAP_OBSERVE+UDP`                                                                                   | L7-Application/CoapObserve           | 902.1 KB (70.5%)  | 104.7 KB (32.7%) |
-| `COAP+UDP`                                                                                                | L7-Application/CoAP                  | 948.4 KB (74.1%)  | 81.3 KB (25.4%)  |
-| `CONFIG_STORE+CONFIG_IO`                                                                                  | L7-Application/ConfigExport          | 926.5 KB (72.4%)  | 114.3 KB (35.7%) |
-| `CONTROL`                                                                                                 | L7-Application/PidTuning             | 941.4 KB (73.5%)  | 79.0 KB (24.7%)  |
-| `CSRF`                                                                                                    | L7-Application/Csrf                  | 929.5 KB (72.6%)  | 115.8 KB (36.2%) |
-| `DEFLATE_RFC1951+WEBSOCKET+WS_DEFLATE`                                                                    | L6-Presentation/WebSocketCompression | 951.6 KB (74.3%)  | 74.1 KB (23.2%)  |
-| `DEVICE_ID`                                                                                               | L7-Application/DeviceUuid            | 923.8 KB (72.2%)  | 120.5 KB (37.7%) |
-| `DIAG`                                                                                                    | L7-Application/Diagnostics           | 924.5 KB (72.2%)  | 120.3 KB (37.6%) |
-| `DIFFSERV`                                                                                                | L4-Transport/DiffServ                | 921.5 KB (72.0%)  | 114.1 KB (35.7%) |
-| `DMA+PREEMPT_QUEUE+DMA_SIMULATE`                                                                          | Peripherals/DmaIngest                | 375.9 KB (29.4%)  | 38.1 KB (11.9%)  |
-| `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE`                                                                  | Foundation/InterfaceForward          | 379.7 KB (29.7%)  | 40.4 KB (12.6%)  |
-| `DMA+PREEMPT_QUEUE+GATEWAY+DMA_SIMULATE`                                                                  | Drivers/RadioGateway                 | 378.2 KB (29.6%)  | 39.0 KB (12.2%)  |
-| `DNC+TCP_CLIENT+DNS_RESOLVER`                                                                             | L7-Application/EthernetDnc           | 909.6 KB (71.1%)  | 83.8 KB (26.2%)  |
-| `DNS_RESOLVER`                                                                                            | L7-Application/DnsResolver           | 945.5 KB (73.9%)  | 72.4 KB (22.6%)  |
-| `DNS_RESOLVER+TCP_CLIENT+ADS`                                                                             | L7-Application/AdsClient             | 929.7 KB (72.6%)  | 84.9 KB (26.5%)  |
-| `DNS_RESOLVER+TCP_CLIENT+GPIB`                                                                            | L7-Application/Gpib                  | 912.4 KB (71.3%)  | 84.0 KB (26.2%)  |
-| `DNS_RESOLVER+TCP_CLIENT+HAAS_MDC`                                                                        | L7-Application/HaasMdc               | 911.2 KB (71.2%)  | 83.9 KB (26.2%)  |
-| `DNS_RESOLVER+TCP_CLIENT+HISLIP`                                                                          | L7-Application/HiSlip                | 910.4 KB (71.1%)  | 84.5 KB (26.4%)  |
-| `DNS_RESOLVER+TCP_CLIENT+LSV2`                                                                            | L7-Application/HeidenhainLsv2        | 909.7 KB (71.1%)  | 84.5 KB (26.4%)  |
-| `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183`                                                           | L7-Application/NtripCaster           | 940.8 KB (73.5%)  | 116.4 KB (36.4%) |
-| `DNS_RESOLVER+TCP_CLIENT+OPCUA+OPCUA_CLIENT`                                                              | L7-Application/OpcUaClient           | 970.9 KB (75.8%)  | 102.2 KB (31.9%) |
-| `DNS_RESOLVER+TCP_CLIENT+SCPI`                                                                            | L7-Application/Scpi                  | 910.2 KB (71.1%)  | 84.2 KB (26.3%)  |
-| `DNS_RESOLVER+TCP_CLIENT+VXI11`                                                                           | L7-Application/Vxi11                 | 911.5 KB (71.2%)  | 84.6 KB (26.4%)  |
-| `DNS_SERVER+UDP`                                                                                          | L7-Application/DnsServer             | 876.8 KB (68.5%)  | 102.0 KB (31.9%) |
-| `ENOCEAN+GATEWAY`                                                                                         | Drivers/EnOceanGateway               | 374.7 KB (29.3%)  | 30.4 KB (9.5%)   |
-| `ESPNOW`                                                                                                  | L7-Application/EspNow                | 925.2 KB (72.3%)  | 47.8 KB (14.9%)  |
-| `ETAG+FILE_SERVING+MNT`                                                                                   | L7-Application/ETag                  | 980.2 KB (76.6%)  | 118.4 KB (37.0%) |
-| `ETHERNET`                                                                                                | Peripherals/Ethernet                 | 629.1 KB (49.1%)  | 101.0 KB (31.6%) |
-| `ETHERNET+ETH_W5500+ETH_W5500_CS+ETH_W5500_RST+ETH_W5500_INT+ETH_W5500_SCK+ETH_W5500_MISO+ETH_W5500_MOSI` | Peripherals/EthernetW5500            | 664.9 KB (51.9%)  | 101.6 KB (31.8%) |
-| `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+FILE_SERVING+MNT`                                    | L7-Application/CoreDump              | 1018.3 KB (79.6%) | 120.0 KB (37.5%) |
-| `FILE_SERVING+MNT`                                                                                        | L7-Application/FileServing           | 976.3 KB (76.3%)  | 118.3 KB (37.0%) |
-| `FILE_SERVING+MNT+UPLOAD`                                                                                 | L7-Application/FileUpload            | 992.3 KB (77.5%)  | 99.8 KB (31.2%)  |
-| `GPIO_MAP`                                                                                                | L7-Application/GpioMap               | 923.8 KB (72.2%)  | 113.7 KB (35.5%) |
-| `GRAPHQL`                                                                                                 | L7-Application/GraphQL               | 925.5 KB (72.3%)  | 119.2 KB (37.2%) |
-| `GUARDRAILS`                                                                                              | L7-Application/Guardrails            | 922.2 KB (72.0%)  | 114.1 KB (35.7%) |
-| `HOTSWAP`                                                                                                 | L7-Application/HotSwapStorage        | 1003.3 KB (78.4%) | 115.0 KB (35.9%) |
-| `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER`                                                                     | L7-Application/HttpClient            | 915.0 KB (71.5%)  | 87.4 KB (27.3%)  |
-| `IDEMIP`                                                                                                  | Foundation/IdemIpPing                | 842.4 KB (65.8%)  | 116.5 KB (36.4%) |
-| `IFACE_BRIDGE`                                                                                            | L7-Application/InterfaceBridge       | 958.2 KB (74.9%)  | 119.5 KB (37.3%) |
-| `IKEV2`                                                                                                   | L5-Session/IKEv2                     | 872.7 KB (68.2%)  | 94.2 KB (29.5%)  |
-| `INA219`                                                                                                  | Drivers/Ina219                       | 383.7 KB (30.0%)  | 32.9 KB (10.3%)  |
-| `IPV6`                                                                                                    | Foundation/IPv6                      | 923.4 KB (72.1%)  | 113.6 KB (35.5%) |
-| `IP_ALLOWLIST`                                                                                            | L4-Transport/IpAllowlist             | 922.0 KB (72.0%)  | 113.6 KB (35.5%) |
-| `JSON`                                                                                                    | L6-Presentation/Json                 | 924.9 KB (72.3%)  | 113.8 KB (35.6%) |
-| `JWT`                                                                                                     | L6-Presentation/JWTAuth              | 930.4 KB (72.7%)  | 121.4 KB (37.9%) |
-| `KEEPALIVE`                                                                                               | L4-Transport/KeepAlive               | 921.4 KB (72.0%)  | 113.6 KB (35.5%) |
-| `LD2410`                                                                                                  | Drivers/Ld2410                       | 376.7 KB (29.4%)  | 30.3 KB (9.5%)   |
-| `LOGBUF`                                                                                                  | L7-Application/LogBuffer             | 922.0 KB (72.0%)  | 117.6 KB (36.8%) |
-| `LORA+GATEWAY`                                                                                            | Drivers/LoRaGateway                  | 378.6 KB (29.6%)  | 30.1 KB (9.4%)   |
-| `MDNS`                                                                                                    | L7-Application/mDNS                  | 973.2 KB (76.0%)  | 73.3 KB (22.9%)  |
-| `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE`                                                                 | L7-Application/MdnsAdaptive          | 975.5 KB (76.2%)  | 73.8 KB (23.1%)  |
-| `MNT`                                                                                                     | L7-Application/Mnt                   | 972.5 KB (76.0%)  | 117.6 KB (36.7%) |
-| `MNT+RANGE+FILE_SERVING`                                                                                  | L7-Application/Range                 | 978.7 KB (76.5%)  | 118.3 KB (37.0%) |
-| `MODBUS`                                                                                                  | L7-Application/ModbusTcp             | 923.3 KB (72.1%)  | 114.4 KB (35.8%) |
-| `MODBUS+MODBUS_MASTER`                                                                                    | L7-Application/ModbusScan            | 924.3 KB (72.2%)  | 114.4 KB (35.8%) |
-| `MPR121`                                                                                                  | Drivers/Mpr121                       | 383.4 KB (30.0%)  | 33.0 KB (10.3%)  |
-| `MQTT+TCP_CLIENT+DNS_RESOLVER`                                                                            | L7-Application/MqttClient            | 933.6 KB (72.9%)  | 110.1 KB (34.4%) |
-| `MSGPACK`                                                                                                 | L6-Presentation/MsgPack              | 924.7 KB (72.2%)  | 113.7 KB (35.5%) |
-| `MULTIPART`                                                                                               | L6-Presentation/Multipart            | 923.2 KB (72.1%)  | 113.6 KB (35.5%) |
-| `NMEA0183+UBX`                                                                                            | Drivers/UbloxGnss                    | 360.3 KB (28.1%)  | 28.9 KB (9.0%)   |
-| `NRF24+GATEWAY`                                                                                           | Drivers/Nrf24Gateway                 | 378.4 KB (29.6%)  | 30.1 KB (9.4%)   |
-| `NTP+TIME_SOURCE`                                                                                         | L7-Application/TimeSourceFallback    | 965.2 KB (75.4%)  | 111.7 KB (34.9%) |
-| `NTP+TIME_SOURCE+UDP`                                                                                     | L7-Application/TimeSourceFallback    | 946.2 KB (73.9%)  | 77.9 KB (24.4%)  |
-| `NTP_SERVER+TIME_SOURCE+NMEA0183+NTP+UDP`                                                                 | L7-Application/NtpServer             | 905.6 KB (70.7%)  | 68.9 KB (21.5%)  |
-| `OIDC`                                                                                                    | L7-Application/OidcAuth              | 959.6 KB (75.0%)  | 78.2 KB (24.4%)  |
-| `OPCUA`                                                                                                   | L7-Application/OpcUa                 | 956.8 KB (74.7%)  | 81.0 KB (25.3%)  |
-| `OPCUA+EUROMAP77`                                                                                         | L7-Application/Euromap77             | 964.7 KB (75.4%)  | 81.2 KB (25.4%)  |
-| `OPCUA+ROBOTICS`                                                                                          | L7-Application/Robotics              | 964.6 KB (75.4%)  | 81.4 KB (25.4%)  |
-| `OPCUA+UMATI`                                                                                             | L7-Application/Umati                 | 964.5 KB (75.4%)  | 81.2 KB (25.4%)  |
-| `OTA`                                                                                                     | L7-Application/OTA                   | 945.4 KB (73.9%)  | 121.3 KB (37.9%) |
-| `OTA_ROLLBACK`                                                                                            | L7-Application/OtaRollback           | 920.8 KB (71.9%)  | 113.6 KB (35.5%) |
-| `PACKML`                                                                                                  | L7-Application/PackML                | 922.9 KB (72.1%)  | 113.7 KB (35.5%) |
-| `PARTITION_MONITOR`                                                                                       | L7-Application/PartitionMonitor      | 921.8 KB (72.0%)  | 113.7 KB (35.5%) |
-| `PCA9685`                                                                                                 | Drivers/Pca9685                      | 382.3 KB (29.9%)  | 32.9 KB (10.3%)  |
-| `PER_IP_THROTTLE`                                                                                         | L4-Transport/PerIpThrottle           | 920.9 KB (71.9%)  | 113.6 KB (35.5%) |
-| `PN532+GATEWAY`                                                                                           | Drivers/NfcGateway                   | 405.0 KB (31.6%)  | 31.5 KB (9.8%)   |
-| `POWER_MGMT`                                                                                              | L7-Application/PowerGovernor         | 924.4 KB (72.2%)  | 114.2 KB (35.7%) |
-| `PREEMPT_QUEUE`                                                                                           | Foundation/PreemptQueue              | 380.7 KB (29.7%)  | 33.1 KB (10.3%)  |
-| `PROVISIONING+UDP+WEB_ASSETS`                                                                             | L7-Application/Provisioning          | 950.6 KB (74.3%)  | 77.8 KB (24.3%)  |
-| `RADIO_POWER+RADIO_WIFI_PS`                                                                               | L7-Application/RadioPower            | 922.2 KB (72.0%)  | 114.2 KB (35.7%) |
-| `RELAY+TCP_CLIENT+DNS_RESOLVER`                                                                           | L7-Application/PortForward           | 949.6 KB (74.2%)  | 106.4 KB (33.3%) |
-| `RTC+TIME_SOURCE+NTP`                                                                                     | Drivers/Rtc                          | 935.4 KB (73.1%)  | 84.9 KB (26.5%)  |
-| `RTC+TIME_SOURCE+NTP+UDP`                                                                                 | Drivers/Rtc                          | 914.9 KB (71.5%)  | 71.8 KB (22.4%)  |
-| `SEN0192`                                                                                                 | Drivers/Sen0192                      | 374.0 KB (29.2%)  | 29.9 KB (9.3%)   |
-| `SHT3X`                                                                                                   | Drivers/Sht3x                        | 383.7 KB (30.0%)  | 32.9 KB (10.3%)  |
-| `SIGFOX`                                                                                                  | Drivers/SigfoxUplink                 | 355.4 KB (27.8%)  | 28.0 KB (8.8%)   |
-| `SIMATIC`                                                                                                 | L7-Application/SimaticSerial         | 924.0 KB (72.2%)  | 115.7 KB (36.2%) |
-| `SMB+TCP_CLIENT+DNS_RESOLVER`                                                                             | L7-Application/SmbFileClient         | 955.1 KB (74.6%)  | 93.5 KB (29.2%)  |
-| `SNMP+SNMP_TRAP+UDP`                                                                                      | L7-Application/SnmpTrap              | 875.4 KB (68.4%)  | 95.7 KB (29.9%)  |
-| `SNMP+UDP`                                                                                                | L7-Application/SNMP                  | 950.1 KB (74.2%)  | 90.9 KB (28.4%)  |
-| `SPA_ROUTER`                                                                                              | L7-Application/SpaFallback           | 923.6 KB (72.2%)  | 113.7 KB (35.5%) |
-| `SSE`                                                                                                     | L6-Presentation/ServerSentEvents     | 923.9 KB (72.2%)  | 114.7 KB (35.8%) |
-| `SSH`                                                                                                     | L5-Session/SSHHostKey                | 1014.8 KB (79.3%) | 105.1 KB (32.8%) |
-| `SSH+SSH_SFTP+SSH_SCP+MNT`                                                                                | L5-Session/SSHSftp                   | 1075.2 KB (84.0%) | 117.1 KB (36.6%) |
-| `STATS+METRICS+WEB_ASSETS`                                                                                | L7-Application/PrometheusMetrics     | 924.3 KB (72.2%)  | 113.7 KB (35.5%) |
-| `STATS+WEB_ASSETS`                                                                                        | L7-Application/Stats                 | 922.3 KB (72.1%)  | 113.7 KB (35.5%) |
-| `STATSD+UDP`                                                                                              | L7-Application/StatsdMetrics         | 874.1 KB (68.3%)  | 94.6 KB (29.6%)  |
-| `SYSLOG+UDP`                                                                                              | L7-Application/Syslog                | 944.1 KB (73.8%)  | 78.3 KB (24.5%)  |
-| `TELEMETRY`                                                                                               | L7-Application/Telemetry             | 928.4 KB (72.5%)  | 113.9 KB (35.6%) |
-| `TELNET`                                                                                                  | L5-Session/Telnet                    | 923.6 KB (72.2%)  | 115.7 KB (36.1%) |
-| `THREAD+GATEWAY`                                                                                          | Drivers/ThreadGateway                | 377.9 KB (29.5%)  | 31.1 KB (9.7%)   |
-| `TLS+TLS_RESUMPTION+TLS_RPK+TLS_ARENA_SIZE`                                                               | L4-Transport/TlsResumption           | 999.7 KB (78.1%)  | 118.5 KB (37.0%) |
-| `TLS+TLS_RPK+TLS_ARENA_SIZE`                                                                              | L4-Transport/HTTPS                   | 999.9 KB (78.1%)  | 118.5 KB (37.0%) |
-| `TOTP`                                                                                                    | L7-Application/Totp                  | 925.0 KB (72.3%)  | 120.5 KB (37.7%) |
-| `UDP_TELEMETRY+UDP`                                                                                       | L7-Application/UdpTelemetry          | 884.2 KB (69.1%)  | 94.2 KB (29.4%)  |
-| `WEBSOCKET`                                                                                               | L6-Presentation/WebSocket            | 946.9 KB (74.0%)  | 74.0 KB (23.1%)  |
-| `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT`                                                         | L7-Application/HttpDelivery          | 1020.9 KB (79.8%) | 119.0 KB (37.2%) |
-| `WEB_ASSETS+WEB_TERMINAL+WEBSOCKET`                                                                       | L6-Presentation/WebTerminal          | 950.6 KB (74.3%)  | 74.1 KB (23.2%)  |
-| `WIFI_SNIFFER+PROMISC`                                                                                    | Peripherals/WifiSniffer              | 901.9 KB (70.5%)  | 48.5 KB (15.1%)  |
-| `ZIGBEE+GATEWAY`                                                                                          | Drivers/ZigbeeGateway                | 375.3 KB (29.3%)  | 30.6 KB (9.6%)   |
-| `ZWAVE+GATEWAY`                                                                                           | Drivers/ZWaveGateway                 | 374.6 KB (29.3%)  | 30.3 KB (9.5%)   |
-| `core/Advanced`                                                                                           | Foundation/Advanced                  | 927.4 KB (72.5%)  | 113.7 KB (35.5%) |
-| `core/Basic`                                                                                              | Foundation/Basic                     | 920.4 KB (71.9%)  | 113.6 KB (35.5%) |
-| `core/CORS`                                                                                               | L7-Application/CORS                  | 920.7 KB (71.9%)  | 113.6 KB (35.5%) |
-| `core/ChunkedResponse`                                                                                    | L7-Application/ChunkedResponse       | 921.5 KB (72.0%)  | 113.6 KB (35.5%) |
-| `core/Expert`                                                                                             | Foundation/Expert                    | 922.7 KB (72.1%)  | 113.6 KB (35.5%) |
-| `core/FormParams`                                                                                         | L6-Presentation/FormParams           | 922.5 KB (72.1%)  | 113.6 KB (35.5%) |
-| `core/InterfaceFilter`                                                                                    | L7-Application/InterfaceFilter       | 1031.4 KB (80.6%) | 115.6 KB (36.1%) |
-| `core/MediaStreaming`                                                                                     | L7-Application/MediaStreaming        | 920.7 KB (71.9%)  | 113.6 KB (35.5%) |
-| `core/Middleware`                                                                                         | L7-Application/Middleware            | 920.9 KB (71.9%)  | 113.6 KB (35.5%) |
-| `core/NetEgress`                                                                                          | L7-Application/NetEgress             | 921.0 KB (72.0%)  | 113.6 KB (35.5%) |
-| `core/PathParams`                                                                                         | L7-Application/PathParams            | 921.0 KB (72.0%)  | 113.6 KB (35.5%) |
-| `core/RegexRoutes`                                                                                        | L7-Application/RegexRoutes           | 920.8 KB (71.9%)  | 113.6 KB (35.5%) |
-| `core/ResponseHeaders`                                                                                    | L7-Application/ResponseHeaders       | 921.1 KB (72.0%)  | 113.6 KB (35.5%) |
-| `core/SSHCryptoSelfTest`                                                                                  | L5-Session/SSHCryptoSelfTest         | 399.1 KB (31.2%)  | 64.5 KB (20.2%)  |
-| `core/Sysadmin`                                                                                           | Foundation/Sysadmin                  | 933.4 KB (72.9%)  | 113.6 KB (35.5%) |
-| `core/Templating`                                                                                         | L7-Application/Templating            | 922.0 KB (72.0%)  | 113.6 KB (35.5%) |
+| Feature                                                                                                   | Example                              | Board                  | Flash             | RAM              |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------- | ----------------- | ---------------- |
+| `ACCEPT_THROTTLE`                                                                                         | L4-Transport/AcceptThrottle          | esp32dev               | 857.6 KB (67.0%)  | 106.1 KB (33.2%) |
+| `ADS1115`                                                                                                 | Drivers/Ads1115                      | esp32dev               | 318.5 KB (24.9%)  | 26.7 KB (8.3%)   |
+| `AUDIT_LOG`                                                                                               | L7-Application/AuditLog              | esp32dev               | 868.1 KB (67.8%)  | 117.7 KB (36.8%) |
+| `AUTH`                                                                                                    | L6-Presentation/DigestAuth           | esp32dev               | 869.7 KB (67.9%)  | 109.4 KB (34.2%) |
+| `AUTH+AUTH_LOCKOUT`                                                                                       | L6-Presentation/AuthLockout          | esp32dev               | 871.6 KB (68.1%)  | 110.7 KB (34.6%) |
+| `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST`                                                                       | L6-Presentation/ForwardedTrust       | esp32dev               | 876.4 KB (68.5%)  | 111.2 KB (34.8%) |
+| `CBOR`                                                                                                    | L6-Presentation/Cbor                 | esp32dev               | 861.3 KB (67.3%)  | 106.2 KB (33.2%) |
+| `COAP+COAP_BLOCK+COAP_MAX_PAYLOAD+UDP`                                                                    | L7-Application/CoapBlock             | esp32dev               | 881.9 KB (68.9%)  | 106.8 KB (33.4%) |
+| `COAP+COAP_OBSERVE+UDP`                                                                                   | L7-Application/CoapObserve           | esp32dev               | 902.1 KB (70.5%)  | 104.7 KB (32.7%) |
+| `COAP+UDP`                                                                                                | L7-Application/CoAP                  | esp32dev               | 873.6 KB (68.3%)  | 117.5 KB (36.7%) |
+| `CONFIG_STORE+CONFIG_IO`                                                                                  | L7-Application/ConfigExport          | esp32dev               | 926.5 KB (72.4%)  | 114.3 KB (35.7%) |
+| `CONTROL`                                                                                                 | L7-Application/PidTuning             | esp32dev               | 941.4 KB (73.5%)  | 79.0 KB (24.7%)  |
+| `CSRF`                                                                                                    | L7-Application/Csrf                  | esp32dev               | 929.5 KB (72.6%)  | 115.8 KB (36.2%) |
+| `DEFLATE_RFC1951+WEBSOCKET+WS_DEFLATE`                                                                    | L6-Presentation/WebSocketCompression | esp32dev               | 951.6 KB (74.3%)  | 74.1 KB (23.2%)  |
+| `DEVICE_ID`                                                                                               | L7-Application/DeviceUuid            | esp32dev               | 923.8 KB (72.2%)  | 120.5 KB (37.7%) |
+| `DIAG`                                                                                                    | Foundation/Configuration             | esp32dev               | 863.3 KB (67.4%)  | 112.3 KB (35.1%) |
+| `DIFFSERV`                                                                                                | L4-Transport/DiffServ                | esp32dev               | 858.7 KB (67.1%)  | 106.6 KB (33.3%) |
+| `DMA+PREEMPT_QUEUE+DMA_SIMULATE`                                                                          | Peripherals/DmaIngest                | esp32dev               | 375.9 KB (29.4%)  | 38.1 KB (11.9%)  |
+| `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE`                                                                  | Foundation/InterfaceForward          | esp32dev               | 313.5 KB (24.5%)  | 29.1 KB (9.1%)   |
+| `DMA+PREEMPT_QUEUE+GATEWAY+DMA_SIMULATE`                                                                  | Drivers/RadioGateway                 | esp32dev               | 312.1 KB (24.4%)  | 27.7 KB (8.7%)   |
+| `DNC+TCP_CLIENT+DNS_RESOLVER`                                                                             | L7-Application/EthernetDnc           | esp32dev               | 909.6 KB (71.1%)  | 83.8 KB (26.2%)  |
+| `DNS_RESOLVER`                                                                                            | L7-Application/DnsResolver           | esp32dev               | 945.5 KB (73.9%)  | 72.4 KB (22.6%)  |
+| `DNS_RESOLVER+TCP_CLIENT+ADS`                                                                             | L7-Application/AdsClient             | esp32dev               | 929.7 KB (72.6%)  | 84.9 KB (26.5%)  |
+| `DNS_RESOLVER+TCP_CLIENT+GPIB`                                                                            | L7-Application/Gpib                  | esp32dev               | 912.4 KB (71.3%)  | 84.0 KB (26.2%)  |
+| `DNS_RESOLVER+TCP_CLIENT+HAAS_MDC`                                                                        | L7-Application/HaasMdc               | esp32dev               | 911.2 KB (71.2%)  | 83.9 KB (26.2%)  |
+| `DNS_RESOLVER+TCP_CLIENT+HISLIP`                                                                          | L7-Application/HiSlip                | esp32dev               | 910.4 KB (71.1%)  | 84.5 KB (26.4%)  |
+| `DNS_RESOLVER+TCP_CLIENT+LSV2`                                                                            | L7-Application/HeidenhainLsv2        | esp32dev               | 909.7 KB (71.1%)  | 84.5 KB (26.4%)  |
+| `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183`                                                           | L7-Application/NtripCaster           | esp32dev               | 940.8 KB (73.5%)  | 116.4 KB (36.4%) |
+| `DNS_RESOLVER+TCP_CLIENT+OPCUA+OPCUA_CLIENT`                                                              | L7-Application/OpcUaClient           | esp32dev               | 970.9 KB (75.8%)  | 102.2 KB (31.9%) |
+| `DNS_RESOLVER+TCP_CLIENT+SCPI`                                                                            | L7-Application/Scpi                  | esp32dev               | 910.2 KB (71.1%)  | 84.2 KB (26.3%)  |
+| `DNS_RESOLVER+TCP_CLIENT+VXI11`                                                                           | L7-Application/Vxi11                 | esp32dev               | 911.5 KB (71.2%)  | 84.6 KB (26.4%)  |
+| `DNS_SERVER+UDP`                                                                                          | L7-Application/DnsServer             | esp32dev               | 876.8 KB (68.5%)  | 102.0 KB (31.9%) |
+| `ENOCEAN+GATEWAY`                                                                                         | Drivers/EnOceanGateway               | esp32dev               | 309.4 KB (24.2%)  | 24.1 KB (7.5%)   |
+| `ESPNOW`                                                                                                  | L7-Application/EspNow                | esp32dev               | 925.2 KB (72.3%)  | 47.8 KB (14.9%)  |
+| `ETAG+FILE_SERVING+MNT`                                                                                   | L7-Application/ETag                  | esp32dev               | 980.2 KB (76.6%)  | 118.4 KB (37.0%) |
+| `ETHERNET`                                                                                                | Peripherals/Ethernet                 | esp32dev               | 629.1 KB (49.1%)  | 101.0 KB (31.6%) |
+| `ETHERNET+ETH_W5500+ETH_W5500_CS+ETH_W5500_RST+ETH_W5500_INT+ETH_W5500_SCK+ETH_W5500_MISO+ETH_W5500_MOSI` | Peripherals/EthernetW5500            | esp32dev               | 664.9 KB (51.9%)  | 101.6 KB (31.8%) |
+| `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+FILE_SERVING+MNT`                                    | L7-Application/CoreDump              | esp32dev               | 1018.3 KB (79.6%) | 120.0 KB (37.5%) |
+| `FILE_SERVING+MNT`                                                                                        | L7-Application/FileServing           | esp32dev               | 976.3 KB (76.3%)  | 118.3 KB (37.0%) |
+| `FILE_SERVING+MNT+UPLOAD`                                                                                 | L7-Application/FileUpload            | esp32dev               | 992.3 KB (77.5%)  | 99.8 KB (31.2%)  |
+| `GPIO_MAP`                                                                                                | L7-Application/GpioMap               | esp32dev               | 923.8 KB (72.2%)  | 113.7 KB (35.5%) |
+| `GRAPHQL`                                                                                                 | L7-Application/GraphQL               | esp32dev               | 925.5 KB (72.3%)  | 119.2 KB (37.2%) |
+| `GUARDRAILS`                                                                                              | L7-Application/Guardrails            | esp32dev               | 922.2 KB (72.0%)  | 114.1 KB (35.7%) |
+| `HOTSWAP`                                                                                                 | L7-Application/HotSwapStorage        | esp32dev               | 1003.3 KB (78.4%) | 115.0 KB (35.9%) |
+| `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER`                                                                     | L7-Application/HttpClient            | esp32dev               | 915.0 KB (71.5%)  | 87.4 KB (27.3%)  |
+| `IFACE_BRIDGE`                                                                                            | L7-Application/InterfaceBridge       | esp32dev               | 958.2 KB (74.9%)  | 119.5 KB (37.3%) |
+| `IKEV2`                                                                                                   | L5-Session/IKEv2                     | esp32dev               | 820.7 KB (64.1%)  | 86.8 KB (27.1%)  |
+| `INA219`                                                                                                  | Drivers/Ina219                       | esp32dev               | 318.7 KB (24.9%)  | 26.7 KB (8.3%)   |
+| `IPV6`                                                                                                    | Foundation/IPv6                      | esp32dev               | 923.4 KB (72.1%)  | 113.6 KB (35.5%) |
+| `IP_ALLOWLIST`                                                                                            | L4-Transport/IpAllowlist             | esp32dev               | 859.2 KB (67.1%)  | 106.2 KB (33.2%) |
+| `JSON`                                                                                                    | L6-Presentation/Json                 | esp32dev               | 924.9 KB (72.3%)  | 113.8 KB (35.6%) |
+| `JWT`                                                                                                     | L6-Presentation/JWTAuth              | esp32dev               | 867.7 KB (67.8%)  | 113.4 KB (35.4%) |
+| `KEEPALIVE`                                                                                               | L4-Transport/KeepAlive               | esp32dev               | 858.6 KB (67.1%)  | 106.1 KB (33.2%) |
+| `LD2410`                                                                                                  | Drivers/Ld2410                       | esp32dev               | 314.5 KB (24.6%)  | 24.1 KB (7.5%)   |
+| `LOGBUF`                                                                                                  | L7-Application/LogBuffer             | esp32dev               | 922.0 KB (72.0%)  | 117.6 KB (36.8%) |
+| `LORA+GATEWAY`                                                                                            | Drivers/LoRaGateway                  | esp32dev               | 318.7 KB (24.9%)  | 24.0 KB (7.5%)   |
+| `MDNS`                                                                                                    | L7-Application/mDNS                  | esp32dev               | 973.2 KB (76.0%)  | 73.3 KB (22.9%)  |
+| `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE`                                                                 | L7-Application/MdnsAdaptive          | esp32dev               | 975.5 KB (76.2%)  | 73.8 KB (23.1%)  |
+| `MNT`                                                                                                     | L7-Application/Mnt                   | esp32dev               | 972.5 KB (76.0%)  | 117.6 KB (36.7%) |
+| `MNT+RANGE+FILE_SERVING`                                                                                  | L7-Application/Range                 | esp32dev               | 978.7 KB (76.5%)  | 118.3 KB (37.0%) |
+| `MODBUS`                                                                                                  | L7-Application/ModbusTcp             | esp32dev               | 923.3 KB (72.1%)  | 114.4 KB (35.8%) |
+| `MODBUS+MODBUS_MASTER`                                                                                    | L7-Application/ModbusScan            | esp32dev               | 924.3 KB (72.2%)  | 114.4 KB (35.8%) |
+| `MPR121`                                                                                                  | Drivers/Mpr121                       | esp32dev               | 321.1 KB (25.1%)  | 26.8 KB (8.4%)   |
+| `MQTT+TCP_CLIENT+DNS_RESOLVER`                                                                            | L7-Application/MqttClient            | esp32dev               | 933.6 KB (72.9%)  | 110.1 KB (34.4%) |
+| `MSGPACK`                                                                                                 | L6-Presentation/MsgPack              | esp32dev               | 862.3 KB (67.4%)  | 106.2 KB (33.2%) |
+| `MULTIPART`                                                                                               | L6-Presentation/Multipart            | esp32dev               | 860.5 KB (67.2%)  | 106.2 KB (33.2%) |
+| `NMEA0183+UBX`                                                                                            | Drivers/UbloxGnss                    | esp32dev               | 298.7 KB (23.3%)  | 22.7 KB (7.1%)   |
+| `NRF24+GATEWAY`                                                                                           | Drivers/Nrf24Gateway                 | esp32dev               | 318.5 KB (24.9%)  | 24.0 KB (7.5%)   |
+| `NTP+TIME_SOURCE`                                                                                         | L7-Application/TimeSourceFallback    | esp32dev               | 965.2 KB (75.4%)  | 111.7 KB (34.9%) |
+| `NTP+TIME_SOURCE+UDP`                                                                                     | L7-Application/TimeSourceFallback    | esp32dev               | 946.2 KB (73.9%)  | 77.9 KB (24.4%)  |
+| `NTP_SERVER+TIME_SOURCE+NMEA0183+NTP+UDP`                                                                 | L7-Application/NtpServer             | esp32dev               | 905.6 KB (70.7%)  | 68.9 KB (21.5%)  |
+| `OIDC`                                                                                                    | L7-Application/OidcAuth              | esp32dev               | 959.6 KB (75.0%)  | 78.2 KB (24.4%)  |
+| `OPCUA`                                                                                                   | L7-Application/OpcUa                 | esp32dev               | 956.8 KB (74.7%)  | 81.0 KB (25.3%)  |
+| `OPCUA+EUROMAP77`                                                                                         | L7-Application/Euromap77             | esp32dev               | 964.7 KB (75.4%)  | 81.2 KB (25.4%)  |
+| `OPCUA+ROBOTICS`                                                                                          | L7-Application/Robotics              | esp32dev               | 964.6 KB (75.4%)  | 81.4 KB (25.4%)  |
+| `OPCUA+UMATI`                                                                                             | L7-Application/Umati                 | esp32dev               | 964.5 KB (75.4%)  | 81.2 KB (25.4%)  |
+| `OTA`                                                                                                     | L7-Application/OTA                   | esp32dev               | 945.4 KB (73.9%)  | 121.3 KB (37.9%) |
+| `OTA_ROLLBACK`                                                                                            | L7-Application/OtaRollback           | esp32dev               | 920.8 KB (71.9%)  | 113.6 KB (35.5%) |
+| `PACKML`                                                                                                  | L7-Application/PackML                | esp32dev               | 922.9 KB (72.1%)  | 113.7 KB (35.5%) |
+| `PARTITION_MONITOR`                                                                                       | L7-Application/PartitionMonitor      | esp32dev               | 921.8 KB (72.0%)  | 113.7 KB (35.5%) |
+| `PCA9685`                                                                                                 | Drivers/Pca9685                      | esp32dev               | 317.1 KB (24.8%)  | 26.7 KB (8.3%)   |
+| `PER_IP_THROTTLE`                                                                                         | L4-Transport/PerIpThrottle           | esp32dev               | 858.1 KB (67.0%)  | 106.1 KB (33.2%) |
+| `PN532+GATEWAY`                                                                                           | Drivers/NfcGateway                   | esp32dev               | 341.0 KB (26.6%)  | 25.3 KB (7.9%)   |
+| `POWER_MGMT`                                                                                              | L7-Application/PowerGovernor         | esp32dev               | 924.4 KB (72.2%)  | 114.2 KB (35.7%) |
+| `PREEMPT_QUEUE`                                                                                           | Foundation/PreemptQueue              | esp32dev               | 315.4 KB (24.6%)  | 26.9 KB (8.4%)   |
+| `PROVISIONING+UDP+WEB_ASSETS`                                                                             | L7-Application/Provisioning          | esp32dev               | 950.6 KB (74.3%)  | 77.8 KB (24.3%)  |
+| `RADIO_POWER+RADIO_WIFI_PS`                                                                               | L7-Application/RadioPower            | esp32dev               | 922.2 KB (72.0%)  | 114.2 KB (35.7%) |
+| `RELAY+TCP_CLIENT+DNS_RESOLVER`                                                                           | L7-Application/PortForward           | esp32dev               | 949.6 KB (74.2%)  | 106.4 KB (33.3%) |
+| `RTC+TIME_SOURCE+NTP`                                                                                     | Drivers/Rtc                          | esp32dev               | 935.4 KB (73.1%)  | 84.9 KB (26.5%)  |
+| `RTC+TIME_SOURCE+NTP+UDP`                                                                                 | Drivers/Rtc                          | esp32dev               | 840.0 KB (65.6%)  | 97.6 KB (30.5%)  |
+| `SEN0192`                                                                                                 | Drivers/Sen0192                      | esp32dev               | 312.0 KB (24.4%)  | 23.6 KB (7.4%)   |
+| `SHT3X`                                                                                                   | Drivers/Sht3x                        | esp32dev               | 318.7 KB (24.9%)  | 26.7 KB (8.3%)   |
+| `SIGFOX`                                                                                                  | Drivers/SigfoxUplink                 | esp32dev               | 290.0 KB (22.7%)  | 21.7 KB (6.8%)   |
+| `SIMATIC`                                                                                                 | L7-Application/SimaticSerial         | esp32dev               | 924.0 KB (72.2%)  | 115.7 KB (36.2%) |
+| `SMB+TCP_CLIENT+DNS_RESOLVER`                                                                             | L7-Application/SmbFileClient         | esp32dev               | 955.1 KB (74.6%)  | 93.5 KB (29.2%)  |
+| `SNMP+SNMP_TRAP+UDP`                                                                                      | L7-Application/SnmpTrap              | esp32dev               | 875.4 KB (68.4%)  | 95.7 KB (29.9%)  |
+| `SNMP+UDP`                                                                                                | L7-Application/SNMP                  | esp32dev               | 950.1 KB (74.2%)  | 90.9 KB (28.4%)  |
+| `SPA_ROUTER`                                                                                              | L7-Application/SpaFallback           | esp32dev               | 923.6 KB (72.2%)  | 113.7 KB (35.5%) |
+| `SSE`                                                                                                     | L6-Presentation/ServerSentEvents     | esp32dev               | 861.1 KB (67.3%)  | 107.2 KB (33.5%) |
+| `SSH`                                                                                                     | L5-Session/SSHHostKey                | esp32dev               | 1014.8 KB (79.3%) | 105.1 KB (32.8%) |
+| `SSH+SSH_SFTP+SSH_SCP+MNT`                                                                                | L5-Session/SSHSftp                   | esp32dev               | 1075.2 KB (84.0%) | 117.1 KB (36.6%) |
+| `STATS+METRICS+WEB_ASSETS`                                                                                | L7-Application/PrometheusMetrics     | esp32dev               | 924.3 KB (72.2%)  | 113.7 KB (35.5%) |
+| `STATS+WEB_ASSETS`                                                                                        | L7-Application/Stats                 | esp32dev               | 922.3 KB (72.1%)  | 113.7 KB (35.5%) |
+| `STATSD+UDP`                                                                                              | L7-Application/StatsdMetrics         | esp32dev               | 874.1 KB (68.3%)  | 94.6 KB (29.6%)  |
+| `SYSLOG+UDP`                                                                                              | L7-Application/Syslog                | esp32dev               | 944.1 KB (73.8%)  | 78.3 KB (24.5%)  |
+| `TELEMETRY`                                                                                               | L7-Application/Telemetry             | esp32dev               | 928.4 KB (72.5%)  | 113.9 KB (35.6%) |
+| `TELNET`                                                                                                  | L5-Session/Telnet                    | esp32dev               | 860.8 KB (67.3%)  | 108.2 KB (33.8%) |
+| `THREAD+GATEWAY`                                                                                          | Drivers/ThreadGateway                | esp32dev               | 312.5 KB (24.4%)  | 24.9 KB (7.8%)   |
+| `TLS+TLS_RESUMPTION+TLS_RPK+TLS_ARENA_SIZE`                                                               | L4-Transport/TlsResumption           | esp32-s3-devkitc1-n8r8 | 880.9 KB (27.0%)  | 243.9 KB (76.2%) |
+| `TLS+TLS_RPK+TLS_ARENA_SIZE`                                                                              | L4-Transport/HTTPS                   | esp32dev               | 999.9 KB (78.1%)  | 118.5 KB (37.0%) |
+| `TOTP`                                                                                                    | L7-Application/Totp                  | esp32dev               | 925.0 KB (72.3%)  | 120.5 KB (37.7%) |
+| `UDP_TELEMETRY+UDP`                                                                                       | L7-Application/UdpTelemetry          | esp32dev               | 884.2 KB (69.1%)  | 94.2 KB (29.4%)  |
+| `WEBSOCKET`                                                                                               | L6-Presentation/WebSocket            | esp32dev               | 946.9 KB (74.0%)  | 74.0 KB (23.1%)  |
+| `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT`                                                         | L7-Application/HttpDelivery          | esp32dev               | 1020.9 KB (79.8%) | 119.0 KB (37.2%) |
+| `WEB_ASSETS+WEB_TERMINAL+WEBSOCKET`                                                                       | L6-Presentation/WebTerminal          | esp32dev               | 872.6 KB (68.2%)  | 116.4 KB (36.4%) |
+| `WIFI_SNIFFER+PROMISC`                                                                                    | Peripherals/WifiSniffer              | esp32dev               | 901.9 KB (70.5%)  | 48.5 KB (15.1%)  |
+| `ZIGBEE+GATEWAY`                                                                                          | Drivers/ZigbeeGateway                | esp32dev               | 310.0 KB (24.2%)  | 24.4 KB (7.6%)   |
+| `ZWAVE+GATEWAY`                                                                                           | Drivers/ZWaveGateway                 | esp32dev               | 309.3 KB (24.2%)  | 24.1 KB (7.5%)   |
+| `core/Advanced`                                                                                           | Foundation/Advanced                  | esp32dev               | 864.7 KB (67.6%)  | 106.3 KB (33.2%) |
+| `core/Basic`                                                                                              | Foundation/Basic                     | esp32dev               | 857.6 KB (67.0%)  | 106.1 KB (33.2%) |
+| `core/CORS`                                                                                               | L7-Application/CORS                  | esp32dev               | 857.9 KB (67.0%)  | 106.1 KB (33.2%) |
+| `core/ChunkedResponse`                                                                                    | L7-Application/ChunkedResponse       | esp32dev               | 858.8 KB (67.1%)  | 106.2 KB (33.2%) |
+| `core/Expert`                                                                                             | Foundation/Expert                    | esp32dev               | 859.9 KB (67.2%)  | 106.2 KB (33.2%) |
+| `core/FormParams`                                                                                         | L6-Presentation/FormParams           | esp32dev               | 859.8 KB (67.2%)  | 106.1 KB (33.2%) |
+| `core/InterfaceFilter`                                                                                    | L7-Application/InterfaceFilter       | esp32dev               | 1031.4 KB (80.6%) | 115.6 KB (36.1%) |
+| `core/MediaStreaming`                                                                                     | L7-Application/MediaStreaming        | esp32dev               | 920.7 KB (71.9%)  | 113.6 KB (35.5%) |
+| `core/Middleware`                                                                                         | L7-Application/Middleware            | esp32dev               | 920.9 KB (71.9%)  | 113.6 KB (35.5%) |
+| `core/NetEgress`                                                                                          | L7-Application/NetEgress             | esp32dev               | 921.0 KB (72.0%)  | 113.6 KB (35.5%) |
+| `core/PathParams`                                                                                         | L7-Application/PathParams            | esp32dev               | 921.0 KB (72.0%)  | 113.6 KB (35.5%) |
+| `core/RegexRoutes`                                                                                        | L7-Application/RegexRoutes           | esp32dev               | 920.8 KB (71.9%)  | 113.6 KB (35.5%) |
+| `core/ResponseHeaders`                                                                                    | L7-Application/ResponseHeaders       | esp32dev               | 921.1 KB (72.0%)  | 113.6 KB (35.5%) |
+| `core/SSHCryptoSelfTest`                                                                                  | L5-Session/SSHCryptoSelfTest         | esp32dev               | 399.1 KB (31.2%)  | 64.5 KB (20.2%)  |
+| `core/Sysadmin`                                                                                           | Foundation/Sysadmin                  | esp32dev               | 871.1 KB (68.1%)  | 106.2 KB (33.2%) |
+| `core/Templating`                                                                                         | L7-Application/Templating            | esp32dev               | 922.0 KB (72.0%)  | 113.6 KB (35.5%) |
