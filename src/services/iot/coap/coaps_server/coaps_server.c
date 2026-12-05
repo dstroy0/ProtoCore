@@ -34,7 +34,7 @@ typedef struct
 static CoapsServerOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(coaps_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_COAPS_SERVER_BORROW));
+PROTOCORE_POOL_STORAGE(coaps_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_COAPS_SERVER_BORROW));
 LocusCarcerum(coaps_server_span_site, MMGR_MAXIMUM_SECURITY(coaps_server_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -62,9 +62,9 @@ EMBED_BEGIN_DECLS
 // The HelloRetryRequest cookie binds the peer's IPv4 address (4) and port (2) (RFC 9147 sec 5.1).
 #define PROTOCORE_COAPS_PEER_SER 6
 // RFC 9147 sec 4 Figure 3, the DTLSCiphertext unified header's first byte.
-#define COAPS_UHDR_FIXED_MASK 0xE0u ///< the three high bits
-#define COAPS_UHDR_FIXED 0x20u      ///< which must be 001
-#define COAPS_UHDR_CID 0x10u        ///< the C bit: a Connection ID follows
+#define COAPS_UHDR_FIXED_MASK 0xE0u          ///< the three high bits
+#define COAPS_UHDR_FIXED 0x20u               ///< which must be 001
+#define COAPS_UHDR_CID 0x10u                 ///< the C bit: a Connection ID follows
 #define COAPS_PEER_TEXT PROTOCORE_IP_STR_MAX ///< bytes the address text of a peer occupies, an IPv6 one included
 
 /** @brief One buffered inbound datagram: its octets and the peer it arrived from. */

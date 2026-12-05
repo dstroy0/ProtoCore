@@ -59,8 +59,8 @@ static bool resolver(const char *path, const protocore_gql_args *args, protocore
     if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("net.ip"), .ci = EMBED_FALSE)))
     {
         static char ip[20];
-        uint32_t v4 = protocore_physical_egress_ipv4();
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)(v4 & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((v4 >> 8) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((v4 >> 16) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((v4 >> 24) & 0xFF)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (size_t)(sizeof(ip)), .spec = spec, .vals = values, .nvals = 4u); }());
+        Physical.egress_ip(protocore_physical_span()); // octet n of the egress IPv4 is PhysicalV.ip[n]
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (size_t)(sizeof(ip)), .spec = spec, .vals = values, .nvals = 4u); }());
         out->type = protocore_gql_type::PROTOCORE_GQL_STR;
         out->s = ip;
         return true;
@@ -90,9 +90,8 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/graphql", HTTP_POST, [](uint8_t id, HttpReq *req) {
         char body[512];

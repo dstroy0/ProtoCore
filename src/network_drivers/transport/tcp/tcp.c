@@ -5,9 +5,8 @@
  * @file tcp.c
  * @brief The three sides of TCP, joined. See tcp.h.
  *
- * Nothing runs here. The file exists to hold the one table that names the pool, the listener and
- * the client. Thus a caller reaches all three through @ref Tcp and no half has to know the others
- * exist.
+ * Nothing runs here. The file holds only the table that names the pool, the listener and the
+ * client. Thus a caller gets to all three through @ref Tcp, and no part needs to know the others.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

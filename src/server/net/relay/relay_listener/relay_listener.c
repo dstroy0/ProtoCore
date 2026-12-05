@@ -356,7 +356,7 @@ typedef struct
 static RelayListenerOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(relay_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RELAY_LISTENER_BORROW));
+PROTOCORE_POOL_STORAGE(relay_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RELAY_LISTENER_BORROW));
 LocusCarcerum(relay_listener_span_site, MMGR_MAXIMUM_SECURITY(relay_listener_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

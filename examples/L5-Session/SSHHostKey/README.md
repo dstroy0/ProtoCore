@@ -75,7 +75,7 @@ key never goes into a commit.
 `PROTOCORE_ENABLE_SSH` must reach the library build. Thus pass it as a build flag:
 
 ```sh
-pio ci --board=esp32dev --project-option="framework=arduino" \
+pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
   --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1" \
   --lib="." examples/L5-Session/SSHHostKey/SSHHostKey.ino
 ```

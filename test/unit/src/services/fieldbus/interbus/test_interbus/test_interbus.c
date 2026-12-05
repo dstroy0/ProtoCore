@@ -15,8 +15,8 @@
 // assertion. The frame cases then lean on the published residue: with xorout 0 and the FCS
 // appended big-endian, the CRC over a whole valid frame is zero, whatever the frame carries.
 
-#include "services/fieldbus/interbus/interbus.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/interbus/interbus.h"
 
 #include <unity.h>
 

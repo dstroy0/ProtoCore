@@ -16,9 +16,9 @@
 #include "spatium/spatium.h"                                   // spat.cfrom: the request payload as a read span
 
 #if PROTOCORE_ENABLE_SSH_SFTP || PROTOCORE_ENABLE_SSH_SCP
-// A subsystem/exec CHANNEL_REQUEST may name a file-transfer service (SFTP or SCP). Tag @p c and fire the
-// matching open callback when it does; @p off points at the request-specific arg and may be advanced. Flips
-// *accept true for an accepted SFTP subsystem (exec is already in the base accept set).
+// A subsystem/exec CHANNEL_REQUEST can name a file-transfer service (SFTP or SCP). When it does, tag the
+// channel and fire the matching open callback. `req.off` points at the request-specific argument, and the
+// call can move it. The call sets `accept` for an accepted SFTP subsystem. The base accept set has exec.
 
 void protocore_ssh_app_server_classify(const uint8_t *work)
 {
@@ -27,7 +27,7 @@ void protocore_ssh_app_server_classify(const uint8_t *work)
     const uint32_t channel = SshAppServerV.channel;
     const uint8_t *rtype = SshAppServerV.req.rtype;
     const uint32_t rtype_len = SshAppServerV.req.rtype_len;
-    // The request payload, read from the request-specific argument on; its cursor is handed back below.
+    // The request payload, from the request-specific argument on. The code below gives its cursor back.
     mmgr_cspan req =
         EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = SshAppServerV.req.payload, .cap = SshAppServerV.req.len);
     req.pos = SshAppServerV.req.off;

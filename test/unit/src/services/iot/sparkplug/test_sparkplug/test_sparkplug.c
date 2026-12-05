@@ -11,9 +11,9 @@
 //
 // The topic cases quote sec 4.1's structure and the sec 5.2 example topic verbatim.
 
-#include "services/iot/sparkplug/sparkplug.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/iot/sparkplug/sparkplug.h"
 
 #include <unity.h>
 
@@ -58,7 +58,9 @@ void test_topic_namespace(void)
 {
     TEST_ASSERT_EQUAL_STRING("spBv1.0/Group1/NBIRTH/EdgeNode1", topic("Group1", SPB_MSG_NBIRTH, "EdgeNode1", NULL));
     TEST_ASSERT_TRUE(SparkplugV.ok);
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("spBv1.0/Group1/NBIRTH/EdgeNode1"), .cap = MMGR_CARCER_MAX), SparkplugV.n);
+    TEST_ASSERT_EQUAL_UINT(
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("spBv1.0/Group1/NBIRTH/EdgeNode1"), .cap = MMGR_CARCER_MAX),
+        SparkplugV.n);
 
     // sec 4.1.5: the optional device_id element is the fifth level. Thus a Device topic carries it.
     TEST_ASSERT_EQUAL_STRING("spBv1.0/Group1/DBIRTH/EdgeNode1/Device1",

@@ -203,24 +203,21 @@ the generated `.c`.
 
 **Two exceptions, at the same boundary that section 1 draws.** A `test/core_setup/` adapter whose whole
 task is to wrap a C++ vendor API holds `.cpp`. The extension selects the compiler, and C cannot name the
-vendor type at all. There are three such files:
+vendor type at all. There is one such file:
 
-| File                                            | The C++ it wraps                                           |
-| ----------------------------------------------- | ---------------------------------------------------------- |
-| `test/core_setup/hal/esp/esp_mnt_fs.cpp`        | an Arduino `fs::FS`, turned into a `protocore_mnt_backend` |
-| `test/core_setup/hal/esp/esp_nvs.cpp`           | an Arduino `Preferences` namespace, behind `nvs.h`         |
-| `test/core_setup/physical/esp/physical_esp.cpp` | the Arduino `WiFi` and `ETH` objects, behind `physical.h`  |
+| File                       | The C++ it wraps                                           |
+| -------------------------- | ---------------------------------------------------------- |
+| `ports/esp/esp_mnt_fs.cpp` | an Arduino `fs::FS`, turned into a `protocore_mnt_backend` |
 
-It covers what a driver must use, and never what it publishes. `physical.h` gives the declaration of each name that
-`physical_esp.cpp` defines, between `PROTOCORE_BEGIN_DECLS` and `PROTOCORE_END_DECLS`. Thus each caller
-above the board layer is C that talks to C.
+It covers what a driver must use, and never what it publishes. `esp_mnt_fs.cpp` gives other code only a
+`protocore_mnt_backend`, a table of C functions. Thus each caller above the board layer is C that talks to C.
 
 A `.cpp` file anywhere else under `src/`, or one that gives a C++ type to other code, is a violation, and
 not an instance of this exception. The list is in this document because the next mechanical pass "fixes"
 a rule with an exception that nobody recorded.
 
 Markdown is the documented exception to `snake_case`. Documents use `UPPER_SNAKE`, also the register
-references of each die under `test/core_setup/hal/esp/`.
+references of each die under `ports/esp/`.
 
 **Each test environment and suite has no house prefix.** They are `native_<topic>` and `test_<topic>`. A
 prefix prevents collisions in a shared global namespace. A test environment name lives only in

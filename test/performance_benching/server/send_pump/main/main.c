@@ -6,9 +6,9 @@
 // old snprintf("%x\r\n") size line against the hand-rolled Hex.u32 (shared/hex/hex.h) that
 // replaced it, to size the win on the ESP32 (where newlib snprintf is heavy). Pure - the ChunkSource
 // that fills the body is measured elsewhere. Build/flash: pio run -d performance_benching/server/send_pump -t upload
-#include "numeros_scribo/numeros_scribo.h"
-#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "shared/hex/hex.h"
 
 #include <stdbool.h>
@@ -25,7 +25,11 @@ static uint8_t framed[RESERVE + CHUNK + 2];
 static inline size_t frame_snprintf(uint8_t *body, size_t n)
 {
     char sz[8];
-    int sn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (size_t)(sizeof(sz)), .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)n))}, .nvals = 1u));
+    int sn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (size_t)(sizeof(sz)),
+                              .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL},
+                                                           {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"},
+                                                           MMGR_END},
+                              .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)n))}, .nvals = 1u));
     uint8_t *start = body - sn;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (start), .src = (sz), .bytes = ((size_t)sn));
     body[n] = '\r';

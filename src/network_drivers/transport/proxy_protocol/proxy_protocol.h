@@ -3,17 +3,18 @@
 
 /**
  * @file proxy_protocol.h
- * @brief HAProxy PROXY protocol codec (PROTOCORE_ENABLE_PROXY_PROTOCOL) - zero-heap parser +
- *        builder for the v1 (text) and v2 (binary) headers a load balancer / proxy prepends,
- *        so the server can recover the real client IPv4 when it sits behind one.
+ * @brief HAProxy PROXY protocol codec (PROTOCORE_ENABLE_PROXY_PROTOCOL). A zero-heap parser +
+ *        builder for the v1 (text) and v2 (binary) headers that a load balancer / proxy puts
+ *        first. Thus the server can get the real client IPv4 when it sits behind one.
  *
- * The header is sent once, before the proxied stream:
+ * The proxy sends the header one time, before the proxied stream:
  *  - v1 (text): `PROXY TCP4 <src-ip> <dst-ip> <src-port> <dst-port>\r\n` (space-separated,
  *    CRLF-terminated; also `PROXY TCP6 ...` and `PROXY UNKNOWN\r\n`).
- *  - v2 (binary): a 12-octet signature, then ver_cmd (high nibble version 2, low nibble
- *    command - 0x1 PROXY / 0x0 LOCAL), fam (high nibble address family - 0x1 AF_INET, low
- *    nibble transport - 0x1 STREAM), a 2-octet big-endian address-block length, then the
- *    address block (for TCP/IPv4: src(4) dst(4) src-port(2) dst-port(2), network order).
+ *  - v2 (binary): a 12-octet signature, then ver_cmd. Its high nibble is version 2, and its low
+ *    nibble is the command (0x1 PROXY / 0x0 LOCAL). Then fam: its high nibble is the address
+ *    family (0x1 AF_INET), and its low nibble is the transport (0x1 STREAM). Then a 2-octet
+ *    big-endian address-block length, and the address block. For TCP/IPv4 the block is src(4)
+ *    dst(4) src-port(2) dst-port(2), in network order.
  *
  * This codec handles TCP/IPv4 (the library's address family); IPv6 / UNIX / LOCAL headers
  * parse to their length but yield no addresses. Format per the HAProxy PROXY protocol spec.
@@ -43,7 +44,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     uint8_t version;     ///< 1 or 2
-    embed_bool has_addr; ///< true when TCP/IPv4 addresses were decoded
+    embed_bool has_addr; ///< true when the parse decoded TCP/IPv4 addresses
     uint32_t src_addr;   ///< real client IPv4 (host order)
     uint32_t dst_addr;   ///< proxied destination IPv4
     uint16_t src_port;
@@ -86,8 +87,8 @@ typedef struct
  * and v2 (binary) headers a load balancer / proxy prepends. Thus the server can recover the real client IPv4 when it
  * sits behind one.
  *
- * A caller sets the members a call takes, invokes it through ::ProxyProtocol with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and calls it through ::ProxyProtocol with the bytes
+ * that it runs out of. The caller then reads the outcome off the same handle.
  *
  * @code{.c}
  *   ProxyProtocol.parse_args.buf = ...;
@@ -105,15 +106,16 @@ typedef struct
  * @var ProxyProtocolVars::v2_build_args
  *                                        what v2_build takes: buf, cap, src_addr, dst_addr,
  * @var ProxyProtocolVars::ok
- *                             true if a complete v1/v2 header was parsed; false if absent or not ...
+ *                             true if the parse read a complete v1/v2 header; false for no header or a bad one
  * @var ProxyProtocolVars::n
  *                            the count a call reports
  * @var ProxyProtocolNs::parse
  *                              detect + parse a PROXY header (v1 or v2) at the head of [buf, ...
  * @var ProxyProtocolNs::v1_build
- *                                 build a v1 (text) TCP4 header. Returns bytes written (excluding ...
+ *                                 build a v1 (text) TCP4 header. @c n is the count of written bytes without
+ *                                 the NUL, or 0 when the header does not fit
  * @var ProxyProtocolNs::v2_build
- *                                 build a v2 (binary) TCP/IPv4 PROXY header. Returns 28, or 0 on ...
+ *                                 build a v2 (binary) TCP/IPv4 PROXY header. @c n is 28, or 0 when it does not fit
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.

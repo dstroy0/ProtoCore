@@ -11,9 +11,9 @@
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 TcpConn conn_pool[CONN_POOL_SLOTS];
@@ -123,8 +123,12 @@ static void feed_request(const Hdr *fields, size_t n)
     for (size_t i = 0; i < n; i++)
     {
         bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = sizeof block - bo,
-               HpackV.encode_args.name = fields[i].name, HpackV.encode_args.name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (fields[i].name), .cap = MMGR_CARCER_MAX),
-               HpackV.encode_args.value = fields[i].value, HpackV.encode_args.value_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (fields[i].value), .cap = MMGR_CARCER_MAX),
+               HpackV.encode_args.name = fields[i].name,
+               HpackV.encode_args.name_len =
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (fields[i].name), .cap = MMGR_CARCER_MAX),
+               HpackV.encode_args.value = fields[i].value,
+               HpackV.encode_args.value_len =
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (fields[i].value), .cap = MMGR_CARCER_MAX),
                Hpack.encode_header(NULL), HpackV.n);
     }
 

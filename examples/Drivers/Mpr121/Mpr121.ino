@@ -52,11 +52,11 @@ void loop()
         // Report each electrode that just changed (press or release).
         for (uint8_t e = 0; e < MPR121_ELECTRODES; e++)
         {
-            Mpr121V.is_touched_args.mask = last;
+            Mpr121V.is_touched_args.electrode_bits = last;
             Mpr121V.is_touched_args.e = e;
             Mpr121.is_touched(protocore_mpr121_span());
             bool was = Mpr121V.ok;
-            Mpr121V.is_touched_args.mask = now;
+            Mpr121V.is_touched_args.electrode_bits = now;
             Mpr121V.is_touched_args.e = e;
             Mpr121.is_touched(protocore_mpr121_span());
             bool is = Mpr121V.ok;

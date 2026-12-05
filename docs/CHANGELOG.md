@@ -24,7 +24,7 @@ This file records each important change to ProtoCore.
 - the nvs interface now makes calls one at a time; seven fs entries and one spi transfer had no bound ([`6a02fe1`](https://github.com/dstroy0/ProtoCore/commit/6a02fe171172732c2e3e6716a14ada4baa4e69c5))
 - `put_blob` and `put_str` checked their bounds after the commit, or not at all ([`8f9ffbe`](https://github.com/dstroy0/ProtoCore/commit/8f9ffbe798f6f8dc2516ccf524abb80a8e1113e2))
 - the two backend modules gave a different wrong result for a blob and for a string ([`67924b4`](https://github.com/dstroy0/ProtoCore/commit/67924b4be40529e9704bf2ed07345dc0fd71ff05))
-- the fs backend had no sync, so the WAL could not bind the only persistent store ([`945d590`](https://github.com/dstroy0/ProtoCore/commit/945d5906bcf57d1aa1b43c903f64e5f89d2a4dcb))
+- the fs backend had no sync; thus the WAL could not bind the only persistent store ([`945d590`](https://github.com/dstroy0/ProtoCore/commit/945d5906bcf57d1aa1b43c903f64e5f89d2a4dcb))
 - a `git stash pop` with a conflict put its conflict markers into the changelog ([`4618428`](https://github.com/dstroy0/ProtoCore/commit/46184280dedf657a9fd2ed94580100fc8ee34e18))
 - `modmul` did not guard its operand count; remove the old `.cpp` references ([`9722aaf`](https://github.com/dstroy0/ProtoCore/commit/9722aaf63577ce0af32746cfdb76564edc1ed2fc))
 - the wait for the RSA memory init had the wrong sense; four more that the vendor arm did not prove ([`4fdedaa`](https://github.com/dstroy0/ProtoCore/commit/4fdedaa220ea42d7f60daaee20beff3e0c0afd9c))
@@ -66,8 +66,8 @@ This file records each important change to ProtoCore.
 - drop a wrong KEX guess, and do not take it as the real KEXDH_INIT (RFC 4253 sec 7.1) ([`4f46241`](https://github.com/dstroy0/ProtoCore/commit/4f46241648f7b7344086118f54d1daf71ab9c82a))
 - EXT_INFO belongs to the first NEWKEYS, not every re-key (RFC 8308 sec 2.4) ([`786a29e`](https://github.com/dstroy0/ProtoCore/commit/786a29ef6eb0a426d0e476cd8bf8d5984f0d3db3))
 - the other `ssh_dh_derive_keys_sid` call sites take the two directions ([`5de5ff5`](https://github.com/dstroy0/ProtoCore/commit/5de5ff53b5844c6493a9745a7006c5b211722d4f))
-- native_ssh_pqc builds the SSH transport, so it has to define PC_ENABLE_SSH ([`a92ca33`](https://github.com/dstroy0/ProtoCore/commit/a92ca3346450c55f13d02ac191795a6b7de5f4c7))
-- native_ssh_hardened builds the SSH stack, so it has to define PC_ENABLE_SSH ([`237d1cc`](https://github.com/dstroy0/ProtoCore/commit/237d1ccc4ab67b6ecadd9e01a31f751554d1240e))
+- native_ssh_pqc builds the SSH transport; thus it has to define PC_ENABLE_SSH ([`a92ca33`](https://github.com/dstroy0/ProtoCore/commit/a92ca3346450c55f13d02ac191795a6b7de5f4c7))
+- native_ssh_hardened builds the SSH stack; thus it has to define PC_ENABLE_SSH ([`237d1cc`](https://github.com/dstroy0/ProtoCore/commit/237d1ccc4ab67b6ecadd9e01a31f751554d1240e))
 - four audit findings: the session id binding, the request fields, CR NUL, and the channel guards ([`9f70519`](https://github.com/dstroy0/ProtoCore/commit/9f70519f8a835e5d8c1e7e7065d8cd5825b9734b))
 - refuse a request to change the password, and do not authenticate with the old password ([`d987f3e`](https://github.com/dstroy0/ProtoCore/commit/d987f3eaa7514193c7eb3500e8ff4dbf634dc522))
 - end a subnegotiation only on IAC SE, not a bare 240 ([`9f18230`](https://github.com/dstroy0/ProtoCore/commit/9f18230b11caf83910e6b0b6f00a8e4b4bb273e8))
@@ -485,10 +485,10 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
-- The idemIP adapter sends the SYN,ACK of a SYN cookie from the addresses of the frame, so the rigs serve through a SYN flood. ([`91a5d1a`](https://github.com/dstroy0/ProtoCore/commit/91a5d1aec85deb8a38a6ee2088d1b923c4c7a2aa))
-- The SSH rigs size their arenas, UDP tables and SFTP handles to measured peaks, and a pin of PROTOCORE_SECURE_ARENA_SIZE overrides only the sum. ([`31375ee`](https://github.com/dstroy0/ProtoCore/commit/31375eed5c5a44879572066ad3117579bbc0a709))
-- SCP serves downloads, SFTP waits for room on the wire, the rigs serve LittleFS through a RAM block buffer on full-size partition tables, and pool entries outlive their last queued event. ([`8251278`](https://github.com/dstroy0/ProtoCore/commit/8251278dbdbe25e07d3eb0d769d4e43068096247))
-- idemIP runs under the protocore_net seam in place of lwIP, on the ESP32 rig and on a Linux TAP device, with the races, the frames that went unhandled, the orphan SYN-RECEIVED TCBs and the close that dropped queued data fixed. ([`c433cdb`](https://github.com/dstroy0/ProtoCore/commit/c433cdb24cb055f551a2c4b03d5c65d90701e181))
+- The idemIP adapter sends the SYN,ACK of a SYN cookie from the addresses of the frame. Thus each rig serves through a SYN flood. ([`91a5d1a`](https://github.com/dstroy0/ProtoCore/commit/91a5d1aec85deb8a38a6ee2088d1b923c4c7a2aa))
+- Each SSH rig sets the size of its memory regions, its UDP tables and its SFTP handle table to the measured peak. A pin of `PROTOCORE_SECURE_ARENA_SIZE` sets only the sum. ([`31375ee`](https://github.com/dstroy0/ProtoCore/commit/31375eed5c5a44879572066ad3117579bbc0a709))
+- SCP serves a download, and SFTP waits for room on the wire. Each rig serves LittleFS through a RAM block buffer on a partition table of full size. A pool entry stays after its last event in the queue. ([`8251278`](https://github.com/dstroy0/ProtoCore/commit/8251278dbdbe25e07d3eb0d769d4e43068096247))
+- idemIP runs under the `protocore_net` interface, on the ESP32 rig and on a Linux TAP device. This fixes each race and each frame that had no handler. It also fixes each orphan SYN-RECEIVED TCB, and the close that dropped data in the queue. ([`c433cdb`](https://github.com/dstroy0/ProtoCore/commit/c433cdb24cb055f551a2c4b03d5c65d90701e181))
 - The size of the SSH connection region, the secure pool and the documentation build is what each one takes. Fix the CI warnings and the gcc 15 coverage. ([`8c67c8d`](https://github.com/dstroy0/ProtoCore/commit/8c67c8d5d580332bbecd43b7a05131cff839030f))
 - The harness builds each file at the CMake word, ProtoCore owns `tools/repotools`, the gate permits the conditional operator, and the code fixes most SonarCloud findings. ([`6295582`](https://github.com/dstroy0/ProtoCore/commit/62955824a7570cc10e02835ddb7f21c69e7eb254))
 - The const borrow reaches each caller that only reads it, each operand pointer goes back to NULL, and the bot stops on a conflict. ([`71047f8`](https://github.com/dstroy0/ProtoCore/commit/71047f8d65a2aa9c0884da5f6d44c29107f830eb))
@@ -498,7 +498,7 @@ This file records each important change to ProtoCore.
 - Merge pull request #53 from `dstroy0/dependabot/npm_and_yarn/cspell-10.5.1` ([`4391a84`](https://github.com/dstroy0/ProtoCore/commit/4391a84631f523e20aeaa3f2319a8f443433833b))
 - Each read-only borrow is const down to its context, and the operand records drop each dead pointer. The prose and ASD-STE100 ratchets gate each commit, with a list of common engineering words. ([`2de01bf`](https://github.com/dstroy0/ProtoCore/commit/2de01bf050aa96104a189abdebaddffeef51de1a))
 - CI scans a coverage report that fits the checkout, and the core has the TCP transport and the HTTP parser. The tree passes clang-format and Prettier. ([`e47bf0c`](https://github.com/dstroy0/ProtoCore/commit/e47bf0c4ae638c823a79fea3ca0df4d89737ac8a))
-- ProtoCore runs on `embedded_types`, MMgr and idemIP, in place of its own types, libc and lwIP. The classic ESP32 profile turns off each feature that a build does not ask for. ([`92c7e6e`](https://github.com/dstroy0/ProtoCore/commit/92c7e6e319051766f5e6f83bf926f1c08b38d9a9))
+- ProtoCore runs on `embedded_types`, MMgr and idemIP, in place of its own types and libc. The classic ESP32 profile turns off each feature that a build does not ask for. ([`92c7e6e`](https://github.com/dstroy0/ProtoCore/commit/92c7e6e319051766f5e6f83bf926f1c08b38d9a9))
 - The TCP engine sends again what the peer does not acknowledge, with the RFC 6298 timer and the RFC 5681 fast retransmission. It probes a closed window, and ends a connection after R2 or a silent FIN-WAIT-2. ([`783ae11`](https://github.com/dstroy0/ProtoCore/commit/783ae119d9391303de41aecfd77f9f55421f6578))
 - The TCP engine acts on each TCP decision of idemIP over the pool entries. The stack holds one transmit buffer for each interface that the engine uses. ([`8d539c0`](https://github.com/dstroy0/ProtoCore/commit/8d539c0324b053965a5c1b794dbe49efc68175cf))
 - ProtoCore carries idemIP behind `PROTOCORE_ENABLE_IDEMIP`. It has a stack module over its units, and a Wi-Fi link driver on an MMgr ring. The settings headers give the size of both. ([`425eaeb`](https://github.com/dstroy0/ProtoCore/commit/425eaeb17888b1ce9234471c8639f241b94c1e6b))
@@ -762,7 +762,7 @@ This file records each important change to ProtoCore.
 - remove `restrict`, because it has nothing to promise now ([`3f56f82`](https://github.com/dstroy0/ProtoCore/commit/3f56f82dcba7d198271f389dfc80986ee6a27fad))
 - an operand group is not always called `<entry>_args` ([`cf4fbfd`](https://github.com/dstroy0/ProtoCore/commit/cf4fbfd517c45c276cedaa3eaf0e15340069578b))
 - thread, 120 call sites ([`1c64d60`](https://github.com/dstroy0/ProtoCore/commit/1c64d602a786cd0635704331bf5ec537e6ea07b8))
-- five more, on the fixes rather than on anything new ([`0838dc5`](https://github.com/dstroy0/ProtoCore/commit/0838dc58e31c3ea4e5bd987c5d43ccfc48d8cf3b))
+- five more, on the fixes and on nothing new ([`0838dc5`](https://github.com/dstroy0/ProtoCore/commit/0838dc58e31c3ea4e5bd987c5d43ccfc48d8cf3b))
 - always put a declaration of a result local, with a new name when that name has a use ([`d803b7b`](https://github.com/dstroy0/ProtoCore/commit/d803b7b1b90a8be896aea8de760dcc177a70781b))
 - a write of the result is not a read of it, and a second write of it gave bad data ([`c658578`](https://github.com/dstroy0/ProtoCore/commit/c658578470f2f8ca053fa5d5aa5797c3336a4ed9))
 - the result window ends at whichever comes first, not at whichever exists ([`7280f57`](https://github.com/dstroy0/ProtoCore/commit/7280f572493b2112c758cd513d455c5662735590))
@@ -1173,7 +1173,7 @@ This file records each important change to ProtoCore.
 - the `mem` `Ns` replaces each `mem*` call, and the TLS 1.3 key schedule takes a borrow from the secure pool ([`99a1d32`](https://github.com/dstroy0/ProtoCore/commit/99a1d32d9d0af9c880cd2817f2c4cfbcc563a655))
 - the codec frames and flags, the worker moves the bytes ([`ddf437a`](https://github.com/dstroy0/ProtoCore/commit/ddf437adf94e6cebb944464836ca9ace374675d9))
 - the DNS and TCP client open does not block, and the UDP send rings are not in the code now ([`6b00f02`](https://github.com/dstroy0/ProtoCore/commit/6b00f028fccf7c79ebd5e50890d2310bc28d586b))
-- one wire format, read from RFC 5905 rather than copied per role ([`275c910`](https://github.com/dstroy0/ProtoCore/commit/275c91024e8d137beacad7c893266951eb4232fe))
+- one wire format, read from RFC 5905 and not copied per role ([`275c910`](https://github.com/dstroy0/ProtoCore/commit/275c91024e8d137beacad7c893266951eb4232fe))
 - two paths, which the capability selects; remove `PROTOCORE_HOT` ([`ceef723`](https://github.com/dstroy0/ProtoCore/commit/ceef723b22dd2e81e919419010efbb95720d67e1))
 
 ### Testing
@@ -1268,7 +1268,7 @@ This file records each important change to ProtoCore.
 - the compression suite builds the KDF inputs `struct` too ([`30c6e9b`](https://github.com/dstroy0/ProtoCore/commit/30c6e9be5583b0cc7cabba51bf32f5fcd59927d8))
 - build the KDF inputs `struct` at the call sites ([`c7dc087`](https://github.com/dstroy0/ProtoCore/commit/c7dc0876d33ecc5412ba444e28a61544f37cf1d1))
 - cover the three RFC 4252/4254 MUSTs that no test covered ([`02d701d`](https://github.com/dstroy0/ProtoCore/commit/02d701d8dc1723003a733ac8a3007eec4c392ca3))
-- the hardening ECDSA case models a completed KEX, so it sets have_session_id ([`881a299`](https://github.com/dstroy0/ProtoCore/commit/881a29916d34ba8fda135248ebd0adc2d35189cd))
+- the hardening ECDSA case models a completed KEX; thus it sets have_session_id ([`881a299`](https://github.com/dstroy0/ProtoCore/commit/881a29916d34ba8fda135248ebd0adc2d35189cd))
 - update each test suite that fixed the four old behaviors ([`f983d9d`](https://github.com/dstroy0/ProtoCore/commit/f983d9dbae0d40bc7caffa32f972d3a359a0bea7))
 - move `performance_benching` to the ESP-IDF CMake layout ([`98b2ae3`](https://github.com/dstroy0/ProtoCore/commit/98b2ae3b86ae279e076094a4a96a699826e6be93))
 - a frame for the statsd host bench, and the shared `bench_project/host_bench` ([`44bf844`](https://github.com/dstroy0/ProtoCore/commit/44bf844ec6970ee0eb966290c97b78b4de0f0bb5))
@@ -1330,7 +1330,7 @@ This file records each important change to ProtoCore.
 - Bump version: 1.0.4 → 1.0.5 ([`6471ed0`](https://github.com/dstroy0/ProtoCore/commit/6471ed074b76dca02bfd70c2ed8370af17735995))
 
 <h3>Features</h3>
-- a portable SNTP client, so the wall clock exists off the SDK's ([`a3a566b`](https://github.com/dstroy0/ProtoCore/commit/a3a566b73b759031ca8af89cd3e50cf85e41cda7))
+- a portable SNTP client; thus the wall clock exists off the SDK's ([`a3a566b`](https://github.com/dstroy0/ProtoCore/commit/a3a566b73b759031ca8af89cd3e50cf85e41cda7))
 
 </details>
 
@@ -1346,7 +1346,7 @@ This file records each important change to ProtoCore.
 - Bump version: 1.0.3 → 1.0.4 ([`4133d81`](https://github.com/dstroy0/ProtoCore/commit/4133d81ba3b5db692bbe698318e10803d4415623))
 
 <h3>Features</h3>
-- a portable responder, so mDNS exists on a part with no vendor component ([`5d5cff5`](https://github.com/dstroy0/ProtoCore/commit/5d5cff529e318024726456cbbc658e07c3a83601))
+- a portable responder; thus mDNS exists on a part with no vendor component ([`5d5cff5`](https://github.com/dstroy0/ProtoCore/commit/5d5cff529e318024726456cbbc658e07c3a83601))
 - one DNS name codec, and dns_server reads names through it ([`7bb62fb`](https://github.com/dstroy0/ProtoCore/commit/7bb62fb6436034a2f43182081be873cfce2a4294))
 
 <h3>Refactor</h3>
@@ -1402,7 +1402,7 @@ This file records each important change to ProtoCore.
 - the mount point table becomes empty with the routes that are its index ([`89d0f15`](https://github.com/dstroy0/ProtoCore/commit/89d0f15f59a213050e192b524f1d2ec6fe50db15))
 - the credential table becomes empty with the routes that are its index ([`0d4d7b3`](https://github.com/dstroy0/ProtoCore/commit/0d4d7b36c6f0fd9424a3610734a52409929a8090))
 - the two tables with a long life take the arena end that no mark walks, and give their span ([`1dc4faa`](https://github.com/dstroy0/ProtoCore/commit/1dc4faaec2152b98ee692f5c058fcefec182278d))
-- the route table borrowed from an init nothing called, so every registration failed ([`b8a5610`](https://github.com/dstroy0/ProtoCore/commit/b8a5610885db4db7e7d4a47f4ae8bd52b14ba313))
+- the route table borrowed from an init nothing called; thus every registration failed ([`b8a5610`](https://github.com/dstroy0/ProtoCore/commit/b8a5610885db4db7e7d4a47f4ae8bd52b14ba313))
 - the presentation environments build `protostr`, which the string operations of the layer use ([`f75a39a`](https://github.com/dstroy0/ProtoCore/commit/f75a39a385f8460d097aed837973b3b3c20a35f8))
 - `presentation.c` includes `runops.h` for the header scan, and the route environments build `protomem.c` ([`134ad41`](https://github.com/dstroy0/ProtoCore/commit/134ad41e90fb70023b2cf30da64e0a003d5ee967))
 - each environment that builds `protocore.c` builds the network table that it uses ([`b2138ea`](https://github.com/dstroy0/ProtoCore/commit/b2138ea586830c6eb233ee6ba8e994ff6731af56))
@@ -1671,7 +1671,7 @@ This file records each important change to ProtoCore.
 - the `tls.h` stub functions had parameters with no name and empty parameter lists ([`f7473b7`](https://github.com/dstroy0/ProtoCore/commit/f7473b74c665afad71ca7d7883ad256cbb822690))
 - the crypto headers reach the entry point, and not `stdint.h` and a board header ([`b28706d`](https://github.com/dstroy0/ProtoCore/commit/b28706d789f19a4608e50d5ecfbb759db633ff27))
 - crypto headers tested PROTOCORE_HOT before anything defined it ([`8e2d8a6`](https://github.com/dstroy0/ProtoCore/commit/8e2d8a612ef7c9d26f2d3a4609411d679a3fea23))
-- physical_esp is C++ (Arduino WiFi/ETH), so it is .cpp again ([`94e594b`](https://github.com/dstroy0/ProtoCore/commit/94e594be7c64edde41309d9f60b8214972576f6c))
+- physical_esp is C++ (Arduino WiFi/ETH); thus it is .cpp again ([`94e594b`](https://github.com/dstroy0/ProtoCore/commit/94e594be7c64edde41309d9f60b8214972576f6c))
 - an OIDC arena leak that rejected every token, and two more lost scope guards ([`2ce967e`](https://github.com/dstroy0/ProtoCore/commit/2ce967efd8c4ac702dbbfe666d9fb5904dbce418))
 - the last of the residue in `test/`, and three environments that did not link their own dependencies ([`0555cec`](https://github.com/dstroy0/ProtoCore/commit/0555cecf637023807c342c33124bef7bf31158f0))
 - brace assignment, lambdas, and six more default arguments in `test/` ([`03004b4`](https://github.com/dstroy0/ProtoCore/commit/03004b469491ec91a6d34911b8777647054e46c0))
@@ -1706,7 +1706,7 @@ This file records each important change to ProtoCore.
 <h3>Refactor</h3>
 - drop the rationale that only justified a coverage exclusion ([`3f4a17b`](https://github.com/dstroy0/ProtoCore/commit/3f4a17ba10499502d93cad11473910ce89fae257))
 - remove every gcovr exclusion marker from src/ ([`2aea443`](https://github.com/dstroy0/ProtoCore/commit/2aea44338c75aed5baa4af13c3833f5b8d86163d))
-- the event record leaves tcp.h, so the sketches stop parsing the entries ([`3741068`](https://github.com/dstroy0/ProtoCore/commit/3741068fb5b5ca94fd7484997b57e550b0b747a2))
+- the event record leaves tcp.h; thus the sketches stop parsing the entries ([`3741068`](https://github.com/dstroy0/ProtoCore/commit/3741068fb5b5ca94fd7484997b57e550b0b747a2))
 - move `stdatomic.h` from `types.h` to `ring.h` ([`5bd5d17`](https://github.com/dstroy0/ProtoCore/commit/5bd5d1794a64793be6cae86fe7d926d1f7fda7b7))
 
 <h3>Testing</h3>
@@ -2069,9 +2069,9 @@ This file records each important change to ProtoCore.
 - take the address at the other DTLS record key call sites ([`1abde1d`](https://github.com/dstroy0/ProtoCore/commit/1abde1d2a093cba8d736bb81667b63133b373691))
 - pass the DTLS record keys by address now that the parameter is a pointer ([`c434e05`](https://github.com/dstroy0/ProtoCore/commit/c434e059e809e65f22c9b846ea0605e59927cf67))
 - restore the DtlsCipher member prefix and the explicit AEAD tag argument ([`f74a76b`](https://github.com/dstroy0/ProtoCore/commit/f74a76b9f6a4f41cc55a824c2dcd0c9d1fb1a69d))
-- turn on SSE in `native_sse`, and remove the lwIP mock from two host test suite files ([`99f0477`](https://github.com/dstroy0/ProtoCore/commit/99f047751dda64cd8a16cd6fb64fbc26484217c4))
+- turn on SSE in `native_sse`, and remove a stack mock from two host test suite files ([`99f0477`](https://github.com/dstroy0/ProtoCore/commit/99f047751dda64cd8a16cd6fb64fbc26484217c4))
 - stop the wipe of the capture by `tcp_capture_disable()`, and build `arena.c` for `native_workers` ([`b5ee846`](https://github.com/dstroy0/ProtoCore/commit/b5ee846c030276bf208e68e669ab5bba35530b71))
-- give the host interface the write failure hook that the lwIP mock owned ([`6632f2a`](https://github.com/dstroy0/ProtoCore/commit/6632f2af4b5905d9571ec2239541e59ca388010c))
+- give the host interface the write failure hook that a stack mock owned ([`6632f2a`](https://github.com/dstroy0/ProtoCore/commit/6632f2af4b5905d9571ec2239541e59ca388010c))
 - convert the workers suite to C ([`73e47fe`](https://github.com/dstroy0/ProtoCore/commit/73e47fecd7e342aa482f82149cdea88aadfc3a64))
 - drop the default arguments from build_v3_raw_scoped ([`80defe6`](https://github.com/dstroy0/ProtoCore/commit/80defe6c7b4f8564f96586c89dd789a1a34f009d))
 - restore the `SnmpTag` member prefix across the snmp test suite files ([`cf1c116`](https://github.com/dstroy0/ProtoCore/commit/cf1c116f4d05339e2b8f8def063b7171042efd51))
@@ -2081,7 +2081,7 @@ This file records each important change to ProtoCore.
 - COPY onto the root collection answers 409, observed not assumed ([`36a0e70`](https://github.com/dstroy0/ProtoCore/commit/36a0e70a281ab51a9bcccc684cd8914002747ebf))
 - temporary diagnostic on the COPY-onto-root response ([`e252cfe`](https://github.com/dstroy0/ProtoCore/commit/e252cfe8a74403ea52be4561a883e4c559e98138))
 - refuse a copy onto the root collection, and do not make it ([`35d9463`](https://github.com/dstroy0/ProtoCore/commit/35d9463bcd49b760773a91999f77a6fb83ee78bb))
-- a real filesystem always has a root, so the bare mount resolves ([`3359b12`](https://github.com/dstroy0/ProtoCore/commit/3359b125e9215a662ac7004be44c9ef63f0382b8))
+- a real filesystem always has a root; thus the bare mount resolves ([`3359b12`](https://github.com/dstroy0/ProtoCore/commit/3359b125e9215a662ac7004be44c9ef63f0382b8))
 - stop a WebDAV `DELETE` through the write that it needs, and not through a handle ([`313a5a8`](https://github.com/dstroy0/ProtoCore/commit/313a5a8ebe852663ea5553b79acab8733084ad6e))
 - add a medium that refuses every write ([`91e0506`](https://github.com/dstroy0/ProtoCore/commit/91e0506fc2586ef45e6a0a070b39dd7c5d048513))
 - each WebDAV storage reject comes from the medium now ([`bb8615c`](https://github.com/dstroy0/ProtoCore/commit/bb8615cc75a2b6642ec6fc6ac2ee9f14ecf090d2))

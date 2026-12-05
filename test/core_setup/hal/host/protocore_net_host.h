@@ -20,9 +20,9 @@
 #ifndef PROTOCORE_PROTOCORE_NET_HOST_H
 #define PROTOCORE_PROTOCORE_NET_HOST_H
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include <Arduino.h> // the virtual clock the host time base reads: millis() / set_millis()
 #include <stddef.h>
 #include <stdint.h>
@@ -866,7 +866,9 @@ static inline int protocore_queue_push(protocore_platform_queue q, const void *i
     {
         return PROTOCORE_PLATFORM_FALSE; // full at the depth create asked for, the way a kernel queue refuses
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&g_protocore_queues.buf[slot][(at % PROTOCORE_QUEUE_DEPTH) * PROTOCORE_QUEUE_ITEM]), .src = (item), .bytes = (g_protocore_queues.item[slot]));
+    EMBED_CALL(memor.cpy, MemoriaCfg,
+               .dst = (&g_protocore_queues.buf[slot][(at % PROTOCORE_QUEUE_DEPTH) * PROTOCORE_QUEUE_ITEM]),
+               .src = (item), .bytes = (g_protocore_queues.item[slot]));
     return PROTOCORE_PLATFORM_OK;
 }
 
@@ -939,7 +941,10 @@ static inline int protocore_platform_queue_recv(protocore_platform_queue q, void
         }
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item), .src = (&g_protocore_queues.buf[slot][(g_protocore_queues.tail[slot] % PROTOCORE_QUEUE_DEPTH) * PROTOCORE_QUEUE_ITEM]), .bytes = (g_protocore_queues.item[slot]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item),
+               .src = (&g_protocore_queues
+                            .buf[slot][(g_protocore_queues.tail[slot] % PROTOCORE_QUEUE_DEPTH) * PROTOCORE_QUEUE_ITEM]),
+               .bytes = (g_protocore_queues.item[slot]));
     g_protocore_queues.tail[slot]++;
     return PROTOCORE_PLATFORM_OK;
 }
@@ -1073,7 +1078,9 @@ static inline int protocore_platform_host_task_run_named(const char *name)
     }
     for (int i = 0; i < PROTOCORE_TASK_MAX; i++)
     {
-        if (g_protocore_tasks.started[i] && g_protocore_tasks.name[i] && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_protocore_tasks.name[i]), .other = (name), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+        if (g_protocore_tasks.started[i] && g_protocore_tasks.name[i] &&
+            (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_protocore_tasks.name[i]), .other = (name),
+                         .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             return protocore_platform_host_task_run(g_protocore_tasks.handle[i]);
         }
@@ -1098,7 +1105,8 @@ static inline int protocore_platform_host_tasks_run_all(void)
 /** @brief Forget every started task. Thus one case does not inherit another's. */
 static inline void protocore_platform_host_tasks_reset(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_tasks), .val = (uint8_t)(0), .bytes = (sizeof(g_protocore_tasks)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_tasks), .val = (uint8_t)(0),
+               .bytes = (sizeof(g_protocore_tasks)));
     protocore_platform_task_start_fail_once = 0;
 }
 static inline void protocore_platform_task_notify(protocore_platform_task t)
@@ -1149,7 +1157,7 @@ static inline protocore_platform_task protocore_platform_task_self(void)
     return (void *)1;
 }
 
-#include "vendor/idemip/idemip_answers.h" // PROTOCORE_ALLOW_LATE_INCLUDE: ordered - the protocore_net_* calls over idemIP
+#include "ports/idemip/idemip_answers.h" // PROTOCORE_ALLOW_LATE_INCLUDE: ordered - the protocore_net_* calls over idemIP
 #include "test/core_setup/hal/host/host_peer.h" // PROTOCORE_ALLOW_LATE_INCLUDE: ordered - the peer the suites drive
 
 #endif // PROTOCORE_PROTOCORE_NET_HOST_H

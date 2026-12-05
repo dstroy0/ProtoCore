@@ -11,10 +11,10 @@
 // The numeric NodeIds and StatusCodes below are the OPC Foundation's own registry assignments (NodeIds.csv,
 // StatusCode.csv).
 
-#include "services/opcua/opcua.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/opcua/opcua.h"
 
 #include <unity.h>
 
@@ -789,7 +789,8 @@ void test_variant_round_trip(void)
     UaReader r4 = {buf, w.n, 0, EMBED_FALSE};
     TEST_ASSERT_TRUE(protocore_ua_r_variant(&r4, &got));
     TEST_ASSERT_EQUAL_INT32(5, got.str_len);
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (got.str), .other = ("hello"), .bytes = (5))));
+    TEST_ASSERT_EQUAL_INT(0,
+                          ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (got.str), .other = ("hello"), .bytes = (5))));
 
     // a null Variant is the encoding byte 0 alone
     w.n = 0;

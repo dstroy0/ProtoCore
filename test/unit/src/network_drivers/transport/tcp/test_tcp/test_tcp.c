@@ -16,19 +16,20 @@
 // Every entry takes the borrow its module's state lives in and reports on the namespace. Thus a case
 // sets the operands, calls with the span, and reads the outcome back off the same handle.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/lower/lower.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
 #include "network_drivers/transport/tcp/tcp.h"
+#include "ports/idemip/idemip_net.h" // protocore_net_tcp_find
 #include "server/clock/clock.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
 static uint8_t *g_conn;     // the pool's borrow
 static uint8_t *g_listener; // the listening side's
 
-static uint8_t *g_lower;    // the seam's
+static uint8_t *g_lower; // the seam's
 // Move the virtual clock and take the stamp a dispatch pass would. Clock.ms is where the last
 // reading landed. Thus a case that drives a module directly stamps for itself.
 static void advance_to(uint32_t ms)
@@ -69,15 +70,15 @@ void tearDown(void)
 }
 
 // Put entry @p slot in the state that an accept leaves, with a real accept: a connection from the peer comes to the
-// listener on port 80. The accept takes the lowest free entry, so each free entry below @p slot stays taken until
+// listener on port 80. The accept takes the lowest free entry. Thus each free entry below @p slot stays taken until
 // the accept ran. Returns the connection of the peer.
 static int arm_slot(uint8_t slot)
 {
     embed_bool held[MAX_CONNS] = {0};
     for (uint8_t i = 0; i < slot; i++)
     {
-        held[i] = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[i].state) ==
-                  CONN_FREE;
+        held[i] =
+            EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[i].state) == CONN_FREE;
         if (held[i])
         {
             ConnPoolV.slot = i;
@@ -101,7 +102,7 @@ static int arm_slot(uint8_t slot)
 }
 
 // RFC 9293 sec 3.10.7.4 second check: a RST to a passive OPEN in SYN-RECEIVED returns the connection to LISTEN. The
-// listener is the one in LISTEN, and the TCB that the SYN opened goes back. A SYN for each TCB and one more, each
+// listener stays in LISTEN, and the TCB that the SYN opened goes back. A SYN for each TCB and one more, each
 // refused, thus leaves each TCB free, and a connection opens after them.
 void test_a_refused_syn_ack_gives_its_tcb_back(void)
 {
@@ -112,10 +113,30 @@ void test_a_refused_syn_ack_gives_its_tcb_back(void)
     TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(80u));
 }
 
+// RFC 4987 sec 3.6: a SYN that finds no TCB free gets a SYN,ACK whose ISS is a cookie, and the SYN leaves no state.
+// The ACK of the client brings the cookie back in SEG.ACK - 1. A valid cookie opens a TCB then, and the listener
+// accepts the connection. Each TCB holds an open connection when the SYN arrives. Thus only a cookie answers it. One
+// connection then goes, and the ACK opens a TCB in its place.
+void test_a_syn_cookie_opens_the_connection_at_the_ack(void)
+{
+    int open[IDEMIP_TCP_PCBS];
+    for (unsigned i = 0u; i < IDEMIP_TCP_PCBS; i++)
+    {
+        open[i] = host_peer_connect(HOST_PEER_TEST_PORT);
+        TEST_ASSERT_NOT_EQUAL_INT_MESSAGE(-1, open[i], "a connection did not open to fill the TCBs");
+    }
+    const int conn = host_peer_syn_held(HOST_PEER_TEST_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT_MESSAGE(-1, conn, "a SYN that found no TCB free got no SYN,ACK");
+    TEST_ASSERT_NULL_MESSAGE(host_peer_stack_pcb(conn), "the SYN opened a TCB, and a cookie leaves no state");
+    host_peer_reset(open[0]);
+    host_peer_handshake_finish(conn);
+    TEST_ASSERT_NOT_NULL_MESSAGE(host_peer_stack_pcb(conn), "the ACK with the cookie opened no connection");
+}
+
 // RFC 9293 sec 3.10.4 CLOSE in CLOSE-WAIT: "Queue this request until all preceding SENDs have been segmentized; then
-// send a FIN segment, enter LAST-ACK state." The peer closed and reads nothing, and so the data and the FIN wait. An ACK
-// of each octet that went out is not an ACK of the FIN, which did not go out. When the peer reads again, the data and
-// the FIN arrive.
+// send a FIN segment, enter LAST-ACK state." The peer closed and reads nothing, and so the data and the FIN wait. An
+// ACK of each octet that went out is not an ACK of the FIN, which did not go out. When the peer reads again, the data
+// and the FIN arrive.
 void test_a_close_behind_waiting_data_sends_the_data_and_the_fin(void)
 {
     protocore_pcb *const pcb = host_peer_test_open();
@@ -133,6 +154,35 @@ void test_a_close_behind_waiting_data_sends_the_data_and_the_fin(void)
     host_peer_pump();
     TEST_ASSERT_EQUAL_UINT(sizeof(text) - 1u, tcp_captured_len());
     TEST_ASSERT_TRUE_MESSAGE(host_peer_fin_seen(conn), "the FIN behind the data did not go out");
+}
+
+// RFC 9293 sec 3.10.4 CLOSE in ESTABLISHED: "In any case, enter FIN-WAIT-1 state." The FIN of this end waits behind
+// data. The stalled peer does not take that data, and the FIN of the peer arrives first. Sec 3.10.7.4 eighth:
+// FIN-WAIT-1 with our FIN not acknowledged enters CLOSING. The ACK of our FIN then enters TIME-WAIT (sec 3.10.7.4
+// fifth), and the TIME-WAIT TCB keeps its block until the 2 MSL timeout. A path through LAST-ACK frees the block at
+// that ACK.
+void test_a_close_before_the_fin_of_the_peer_ends_in_time_wait(void)
+{
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    const int conn = host_peer_conn_of(pcb);
+    const uint16_t local_port = pcb->local_port;
+    const uint16_t remote_port = pcb->remote_port;
+    host_peer_stall(conn, EMBED_TRUE);
+    tcp_capture_reset();
+    static const char text[] = "pc-close-first";
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK,
+                          protocore_net_write(pcb, text, (uint16_t)(sizeof(text) - 1u), PROTOCORE_NET_WRITE_COPY));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(pcb));
+    TEST_ASSERT_FALSE_MESSAGE(host_peer_fin_seen(conn), "the FIN went out before the data that it waits behind");
+    host_peer_close(conn);
+    (void)host_peer_window(conn);
+    host_peer_stall(conn, EMBED_FALSE);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_UINT(sizeof(text) - 1u, tcp_captured_len());
+    TEST_ASSERT_TRUE_MESSAGE(host_peer_fin_seen(conn), "the FIN behind the data did not go out");
+    TEST_ASSERT_NOT_NULL_MESSAGE(protocore_net_tcp_find(local_port, remote_port),
+                                 "the TCB left TIME-WAIT out: it went through LAST-ACK and closed");
 }
 
 // ---------------------------------------------------------------------------
@@ -249,7 +299,7 @@ void test_timeout_ms_reports_what_init_was_configured_with(void)
     ConnPoolV.life.conn_timeout_ms = 4242;
     Tcp.conn->init(g_conn);
     Tcp.conn->timeout_ms(g_conn);
-    TEST_ASSERT_EQUAL_UINT32(4242, ConnPoolV.u32); // init and timeout_ms are not swapped
+    TEST_ASSERT_EQUAL_UINT32(4242, ConnPoolV.u32); // init and timeout_ms each reach their own function
 }
 
 void test_active_count_counts_and_stop_clears(void)
@@ -273,8 +323,8 @@ void test_sndbuf_reports_the_room_the_stack_offers(void)
     TEST_ASSERT_EQUAL_UINT16(protocore_net_sndbuf(conn_pool[0].pcb), ConnPoolV.u16);
 }
 
-// send and send_flush both write; only send_flush pushes. Both are checked by what reaches the
-// wire, which is the only thing that tells them from the other members of their type.
+// send and send_flush both write; only send_flush pushes. The test checks both by what reaches the
+// wire. Only that tells them from the other members of their type.
 void test_send_and_send_flush_both_reach_the_wire(void)
 {
     (void)arm_slot(0);
@@ -298,7 +348,7 @@ void test_send_and_send_flush_both_reach_the_wire(void)
 
 void test_raw_send_writes_to_a_control_block_with_no_slot(void)
 {
-    (void)arm_slot(0); // raw_send needs the block bound to some slot to be considered live
+    (void)arm_slot(0); // raw_send sends only from a block that an entry holds
     size_t before = tcp_captured_len();
 
     ConnPoolV.pcb = conn_pool[0].pcb;
@@ -313,7 +363,7 @@ void test_flush_is_accepted_on_a_live_slot(void)
 {
     (void)arm_slot(0);
     ConnPoolV.slot = 0;
-    Tcp.conn->flush(g_conn); // no wire effect to observe; it must not disturb the slot
+    Tcp.conn->flush(g_conn); // no wire effect to observe; it must not disturb the entry
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
 }
@@ -342,7 +392,7 @@ void test_close_frees_the_slot_and_abort_slot_resets_it(void)
     Tcp.conn->abort_slot(g_conn);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[1].state));
-    TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count()); // the reset is what tells them apart
+    TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count()); // only the reset tells them apart
 }
 
 void test_begin_close_takes_the_slot_into_the_drain_dwell(void)
@@ -361,8 +411,8 @@ void test_begin_close_takes_the_slot_into_the_drain_dwell(void)
                                                           .word = &conn_pool[0].state)); // not close(), which frees it
 }
 
-// A port with its own idle limit, as an SSH port has, keeps a quiet connection past the limit of the pool, and frees it
-// at its own limit.
+// A port with its own idle limit, as an SSH port has, keeps a quiet connection past the limit of the pool. It frees the
+// connection at its own limit.
 void test_a_port_idle_limit_outlasts_the_pool_limit(void)
 {
     TcpListenerV.bind.port = 80;
@@ -435,8 +485,8 @@ void test_ack_consumed_reopens_the_window(void)
     TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1, host_peer_window(conn));
 }
 
-// The listener takes both IP versions, as a listener of lwIP of the type IPADDR_TYPE_ANY does. A connection over IPv6
-// reaches the same slot, its block names the IPv6 address of the peer, and its text arrives whole (RFC 9293 over RFC
+// The listener takes both IP versions. A connection over IPv6
+// reaches the same entry, its block names the IPv6 address of the peer, and its text arrives whole (RFC 9293 over RFC
 // 8200).
 void test_a_connection_over_ipv6_is_accepted_and_carries_text(void)
 {
@@ -530,7 +580,7 @@ static protocore_net_err on_v6_connected(void *arg, protocore_pcb *pcb, protocor
     return PROTOCORE_NET_OK;
 }
 
-// An active open over IPv6 (RFC 9293 sec 3.10.1 over RFC 8200): the SYN goes from the global address of the stack,
+// An active open over IPv6 (RFC 9293 sec 3.10.1 over RFC 8200). The SYN goes from the global address of the stack,
 // the handshake completes, and the block names both IPv6 ends.
 void test_an_active_open_over_ipv6_completes(void)
 {
@@ -550,8 +600,8 @@ void test_an_active_open_over_ipv6_completes(void)
     protocore_net_abort(pcb);
 }
 
-// detach and abort belong to the seam below the pool, and act on a bare control block that no slot
-// holds - which is what a late callback after a teardown reaches.
+// detach and abort belong to the seam below the pool, and act on a bare control block that no entry
+// holds. A late callback after a teardown reaches such a block.
 void test_detach_and_abort_act_on_a_bare_control_block(void)
 {
     protocore_pcb *const bare = protocore_net_host_pcb();
@@ -647,7 +697,7 @@ void test_add_dynamic_and_stop_dynamic_are_their_own_pair(void)
     TcpListenerV.idx = 2;
     Tcp.listener->stop_dynamic(g_listener);
     TEST_ASSERT_FALSE(listener_pool[2].active);
-    TEST_ASSERT_TRUE(listener_pool[0].active); // the one setUp bound is untouched
+    TEST_ASSERT_TRUE(listener_pool[0].active); // the one setUp bound stays active
 }
 
 // set_dscp names the port, not the row, and preserves the sentinel and not masking it.

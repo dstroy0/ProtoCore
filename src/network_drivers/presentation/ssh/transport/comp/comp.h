@@ -16,11 +16,11 @@ EMBED_BEGIN_DECLS
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
-// PROTOCORE_COMP_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
+// PROTOCORE_COMP_BORROW - the bytes this module runs out of - has its value in protocore_config.h, which
+// adds it to its arena. Its size and its offset are each a static_assert. Thus a feature combination
+// that does not fit fails to compile, and does not overrun at run time.
 
-/** @brief Negotiated compression algorithm, held per direction. */
+/** @brief Negotiated compression algorithm, one for each direction. */
 EMBED_ENUM_BYTE(SshCompAlg,
                 SSH_COMP_NONE = 0,        ///< no compression
                 SSH_COMP_ZLIB = 1,        ///< "zlib" (RFC 4253) - starts right after NEWKEYS
@@ -43,20 +43,20 @@ typedef struct
 PROTOCORE_NS_LAYOUT(CompNs, reset, set_s2c, on_newkeys, on_auth_success, s2c_active, s2c, set_c2s, c2s_active, c2s);
 
 /**
- * @brief Reset compression state for slot i (fresh connection). Does NOT run .
+ * @brief Reset the compression state of connection i (a new connection). A re-key does NOT run it.
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  */
 void protocore_comp_reset(uint8_t *work, uint8_t i);
 /**
- * @brief Record the s2c algorithm negotiated in KEXINIT (::SshCompAlg).
+ * @brief Record the s2c algorithm that KEXINIT selected (::SshCompAlg).
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @param alg Alg
  */
 void protocore_comp_set_s2c(uint8_t *work, uint8_t i, SshCompAlg alg);
 /**
- * @brief NEWKEYS completed: start the stream now if `zlib` was negotiated .
+ * @brief NEWKEYS completed: start the stream now if KEXINIT selected `zlib`.
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  */
@@ -75,7 +75,7 @@ void protocore_comp_on_auth_success(uint8_t *work, uint8_t i);
  */
 embed_bool protocore_comp_s2c_active(uint8_t *work, uint8_t i);
 /**
- * @brief Compress one outbound payload, continuing the session's zlib stream.
+ * @brief Compress one outbound payload into the zlib stream of the session.
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @param src Src
@@ -102,7 +102,7 @@ void protocore_comp_set_c2s(uint8_t *work, uint8_t i, SshCompAlg alg);
  */
 embed_bool protocore_comp_c2s_active(uint8_t *work, uint8_t i);
 /**
- * @brief Decompress one inbound payload, continuing the session's .
+ * @brief Decompress one inbound payload from the zlib stream of the session.
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @param src Src
@@ -120,8 +120,8 @@ int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_
  *
  * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
  * The transport and the server both drive the same connection's streams. Thus the bytes belong to this module and not
- * to either caller. Taken once from the end of the plaintext pool, which no mark and no release walks, because a
- * zlib@openssh.com stream takes its window over from one packet to the next.
+ * to either caller. The bytes come one time from the end of the plaintext pool, which no mark and no release walks.
+ * A zlib@openssh.com stream keeps its window from one packet to the next.
  *
  * @return the span.
  */

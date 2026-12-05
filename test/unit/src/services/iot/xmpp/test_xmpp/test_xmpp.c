@@ -10,10 +10,10 @@
 // header case pins the three fixed values RFC 6120 requires on it. The stanza cases pin the element
 // names of sec 8.2 and the common attribute names of sec 8.1.
 
-#include "services/iot/xmpp/xmpp.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/iot/xmpp/xmpp.h"
 
 #include <unity.h>
 
@@ -116,8 +116,11 @@ void test_stream_header(void)
     XmppV.stream.to = "im.example.com";
     Xmpp.stream_open(xmpp_work);
     TEST_ASSERT_TRUE(XmppV.ok);
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX, .other = ("from="), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX, .other = (" to=\"im.example.com\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
+                                                 .other = ("from="), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
+                                    .other = (" to=\"im.example.com\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6120 sec 8.2.1 `<message/>` with the sec 8.1 common attributes, carrying the `<body/>` of

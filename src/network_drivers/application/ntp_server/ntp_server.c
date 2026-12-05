@@ -126,7 +126,7 @@ typedef struct
 static NtpServerOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ntp_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_NTP_SERVER_BORROW));
+PROTOCORE_POOL_STORAGE(ntp_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_NTP_SERVER_BORROW));
 LocusCarcerum(ntp_server_span_site, MMGR_MINIMUM_SECURITY(ntp_server_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

@@ -63,15 +63,37 @@ PY_KEYWORDS = set("""False None True and as assert async await break class conti
     finally for from global if import in is lambda nonlocal not or pass raise return try while with
     yield match case self""".split())
 
-C_TOKEN = re.compile(
-    r"""
-      (?P<id>[A-Za-z_]\w*)
-    | (?P<num>0[xX][0-9A-Fa-f]+[uUlL]*|\d+\.?\d*([eE][-+]?\d+)?[uUlLfF]*)
-    | (?P<str>"(\\.|[^"\\])*"|'(\\.|[^'\\])*')
-    | (?P<op><<=|>>=|\.\.\.|->|\+\+|--|<<|>>|&&|\|\||[-+*/%&|^!<>=]=|\#\#|[-+*/%&|^~!<>=?:;,.(){}\[\]\#])
-    """,
-    re.VERBOSE,
+# The C token kinds, in the order the tokenizer tries them at one position. A number is a hex form or a decimal form.
+C_TOKEN_KINDS = (
+    ("id", re.compile(r"[A-Za-z_]\w*")),
+    ("num", re.compile(r"0[xX][0-9A-Fa-f]+[uUlL]*")),
+    ("num", re.compile(r"\d+(?:\.\d*)?(?:[eE][-+]?\d+)?[uUlLfF]*")),
+    ("str", re.compile(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'")),
+    ("op", re.compile(r"<<=?|>>=?|\.\.\.|->|\+\+|--|&&|\|\||##|[-+*/%&|^!<>=]=?|[~?:;,.(){}\[\]#]")),
 )
+# A character that can open a token. The tokenizer skips every other character.
+C_TOKEN_START = re.compile(r"[\w\"'<>.+*/%&|^~!=?:;,(){}\[\]#-]")
+
+
+def c_tokens(text):
+    """(kind, text) of each C token of text, in order. The walk steps over a character that opens no token."""
+    out = []
+    start = C_TOKEN_START.search(text)
+    while start:
+        pos = start.start()
+        found = None
+        for kind, pattern in C_TOKEN_KINDS:
+            hit = pattern.match(text, pos)
+            if hit:
+                found = (kind, hit)
+                break
+        if found:
+            out.append((found[0], found[1].group()))
+            pos = found[1].end()
+        else:
+            pos += 1
+        start = C_TOKEN_START.search(text, pos)
+    return out
 
 
 class ShapeOf:
@@ -120,15 +142,10 @@ def _canon(pairs, keywords):
 def _c_pairs(text):
     """C family tokens, comments removed by the tokenizer never matching them.
 
-    The regex has no comment alternative. Thus a `//` line yields its operator tokens. Comments are
+    The tokenizer has no comment kind. Thus a `//` line yields its operator tokens. Comments are
     blanked before this runs.
     """
-    out = []
-    for found in C_TOKEN.finditer(text):
-        kind = found.lastgroup
-        if kind in ("id", "num", "str", "op"):
-            out.append((kind, found.group()))
-    return out
+    return c_tokens(text)
 
 
 def _blank_c_comments(text):

@@ -11,11 +11,11 @@
 // each derivation is written out beside its bytes. A compressor that agreed with its own decompressor
 // but wrote a non-conforming stream would pass every round-trip and fail here.
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/codec/deflate/deflate/deflate.h"
 #include "network_drivers/presentation/codec/inflate/inflate.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 

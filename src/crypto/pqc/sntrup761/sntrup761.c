@@ -93,7 +93,7 @@ static inline int32_t negative_mask(int32_t x)
 
 static void uint32_divmod_uint14(uint32_t *Qout, uint16_t *rout, uint32_t x, uint16_t m)
 {
-    uint32_t qpart, mask, v = 0x80000000u / m;
+    uint32_t qpart, select_mask, v = 0x80000000u / m;
     qpart = (uint32_t)((x * (uint64_t)v) >> 31);
     x -= qpart * m;
     *Qout = qpart;
@@ -102,9 +102,9 @@ static void uint32_divmod_uint14(uint32_t *Qout, uint16_t *rout, uint32_t x, uin
     *Qout += qpart;
     x -= m;
     *Qout += 1;
-    mask = (uint32_t)negative_mask((int32_t)x);
-    x += mask & (uint32_t)m;
-    *Qout += mask;
+    select_mask = (uint32_t)negative_mask((int32_t)x);
+    x += select_mask & (uint32_t)m;
+    *Qout += select_mask;
     *rout = (uint16_t)x;
 }
 
@@ -283,9 +283,50 @@ static inline void int32_minmax(int32_t *pp, int32_t *pq)
     *pq = y ^ swap;
 }
 
+// Runs the comparators of one column of the network: x[j + p] against x[j + r], for r = q, q/2, ... while r > p.
+static inline void sort_column(int32_t *x, long long j, long long p, long long q)
+{
+    int32_t a = x[j + p];
+    for (long long r = q; r > p; r >>= 1)
+    {
+        int32_minmax(&a, &x[j + r]);
+    }
+    x[j + p] = a;
+}
+
+// Runs the columns of one block of the network, from i up to i + p.
+static inline void sort_block(int32_t *x, long long i, long long p, long long q)
+{
+    for (long long j = i; j < i + p; ++j)
+    {
+        sort_column(x, j, p, q);
+    }
+}
+
+// Runs the partial block at the head of one merge level, from j up to i + p, and steps i past it. Gives 1 when the walk
+// reaches n - q, which ends the level. The control values (i, j, p, q) depend on n alone, and never on the sorted data.
+// For n = P = 761 the walk always ends at i + p. The other end serves the other values of n of the upstream djbsort.
+static inline int sort_level_head(int32_t *x, long long n, long long p, long long q, long long *i, long long *j)
+{
+    for (;;)
+    {
+        if (*j == n - q)
+        {
+            return 1;
+        }
+        sort_column(x, *j, p, q);
+        ++*j;
+        if (*j == *i + p)
+        {
+            *i += 2 * p;
+            return 0;
+        }
+    }
+}
+
 static void crypto_sort_int32(int32_t *x, long long n)
 {
-    long long top, p, q, r, i, j;
+    long long top, p, q, i, j;
     // The sole caller (crypto_sort_uint32, itself only called from Short_fromlist) always passes
     // n = P = 761, a fixed compile-time constant. Thus n < 2 can never hold for any host input.
     if (n < 2)
@@ -316,59 +357,21 @@ static void crypto_sort_int32(int32_t *x, long long n)
         j = 0;
         for (q = top; q > p; q >>= 1)
         {
-            if (j != i)
+            if (j != i && sort_level_head(x, n, p, q, &i, &j))
             {
-                for (;;)
-                {
-                    // The (i,j,p,q) control values driving this network depend only on n, which is
-                    // always P = 761 (see crypto_sort_int32's n < 2 note above) - never on the data
-                    // being sorted. For n = 761 this inner loop always exits via j == i + p below;
-                    // confirmed by exhaustively tracing the (i,j,p,q) sequence for n = 761, where this
-                    // arm is never taken. Verbatim upstream djbsort shape kept for other n (see file
-                    // header); unreachable from any host input at this file's fixed P.
-                    if (j == n - q)
-                    {
-                        goto done;
-                    }
-                    int32_t a = x[j + p];
-                    for (r = q; r > p; r >>= 1)
-                    {
-                        int32_minmax(&a, &x[j + r]);
-                    }
-                    x[j + p] = a;
-                    ++j;
-                    if (j == i + p)
-                    {
-                        i += 2 * p;
-                        break;
-                    }
-                }
+                continue;
             }
             while (i + p <= n - q)
             {
-                for (j = i; j < i + p; ++j)
-                {
-                    int32_t a = x[j + p];
-                    for (r = q; r > p; r >>= 1)
-                    {
-                        int32_minmax(&a, &x[j + r]);
-                    }
-                    x[j + p] = a;
-                }
+                sort_block(x, i, p, q);
                 i += 2 * p;
             }
             j = i;
             while (j < n - q)
             {
-                int32_t a = x[j + p];
-                for (r = q; r > p; r >>= 1)
-                {
-                    int32_minmax(&a, &x[j + r]);
-                }
-                x[j + p] = a;
+                sort_column(x, j, p, q);
                 ++j;
             }
-        done:;
         }
     }
 }
@@ -798,19 +801,19 @@ static void Decrypt(small_t *r, const Fq *c, const small_t *f, const small_t *gi
 {
     Fq cf[PROTOCORE_SNTRUP_P], cf3[PROTOCORE_SNTRUP_P];
     small_t e[PROTOCORE_SNTRUP_P], ev[PROTOCORE_SNTRUP_P];
-    int mask, i;
+    int weight_mask, i;
     Rq_mult_small(cf, c, f);
     Rq_mult3(cf3, cf);
     R3_fromRq(e, cf3);
     R3_mult(ev, e, ginv);
-    mask = Weightw_mask(ev);
+    weight_mask = Weightw_mask(ev);
     for (i = 0; i < PROTOCORE_SNTRUP_W; ++i)
     {
-        r[i] = (small_t)(((ev[i] ^ 1) & ~mask) ^ 1);
+        r[i] = (small_t)(((ev[i] ^ 1) & ~weight_mask) ^ 1);
     }
     for (i = PROTOCORE_SNTRUP_W; i < PROTOCORE_SNTRUP_P; ++i)
     {
-        r[i] = (small_t)(ev[i] & ~mask);
+        r[i] = (small_t)(ev[i] & ~weight_mask);
     }
 }
 
@@ -899,12 +902,12 @@ embed_bool protocore_sntrup761_dec(uint8_t *work, const uint8_t *sk, const uint8
     Rounded_decode(cp, ct, scr16, scr32);
     Decrypt(r, cp, f, ginv);
     Hide(work, cnew, r_enc, r, pk, cache, scr16, scr32); // re-encrypt: FO check
-    int mask = Ciphertexts_diff_mask(ct, cnew);
+    int diff_mask = Ciphertexts_diff_mask(ct, cnew);
     for (int i = 0; i < PROTOCORE_SMALL_BYTES; ++i)
     {
-        r_enc[i] = (uint8_t)(r_enc[i] ^ (mask & (r_enc[i] ^ rho[i]))); // implicit reject -> rho
+        r_enc[i] = (uint8_t)(r_enc[i] ^ (diff_mask & (r_enc[i] ^ rho[i]))); // implicit reject -> rho
     }
-    HashSession(work, ss, 1 + mask, r_enc, ct);
+    HashSession(work, ss, 1 + diff_mask, r_enc, ct);
     return EMBED_TRUE;
 }
 

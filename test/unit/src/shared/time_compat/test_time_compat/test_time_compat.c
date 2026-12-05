@@ -6,22 +6,23 @@
 // The conversion is arithmetic on the count of days, and it calls no runtime function. It fills the CALLER's struct.
 // A response is formatted from a worker thread, and a shared static would take writes from each other thread.
 //
-// The runtime's own conversion is the oracle: gmtime_r on POSIX, gmtime_s on the Windows CRT. A test may call the C
-// library, and the library under test does not.
+// The oracle is a calendar walk in this file. It steps one day at a time with a table of the days in each month and
+// the Gregorian leap rule. The conversion computes each date in closed form, and so the two methods agree only when
+// both are correct.
 //
-// The field conventions are C's, not this module's: tm_year counts from 1900, tm_mon from 0,
-// tm_wday from Sunday, tm_yday from 0. Each expected value below is derived from the Unix epoch's
-// own definition, shown in the comment that carries it.
+// The fields count as TimeCompatCivil states: the full year, the month from 0, the day of the week from Sunday, and
+// the day of the year from 0. Each expected value below comes from the definition of the Unix epoch, in the comment
+// beside it.
 
-#include "shared/time_compat/time_compat.h"
 #include "memoria_operor/memoria_operor.h"
-
-#include <stdio.h> // snprintf: the message of a case, in test code only
-#include <time.h>  // gmtime_r / gmtime_s: the oracle
+#include "shared/time_compat/time_compat.h"
+#include "verba_scribo/verba_scribo.h" // verba_numerus: the day of a failure, in its message
 
 #include <unity.h>
 
 static uint8_t time_compat_work[16]; // the borrow an entry takes; TimeCompat never reads it
+
+#define TIME_COMPAT_TEST_DAY_S 86400
 
 void setUp(void)
 {
@@ -30,165 +31,224 @@ void tearDown(void)
 {
 }
 
-static struct tm *conv(time_t epoch, struct tm *dst)
+static TimeCompatCivil *conv(int64_t epoch, TimeCompatCivil *dst)
 {
     TimeCompatV.args.epoch = epoch;
     TimeCompatV.args.out = dst;
     TimeCompat.gmtime(time_compat_work);
-    return TimeCompatV.tm_out;
+    return TimeCompatV.civil_out;
 }
 
-// The conversion of the runtime: the oracle. NULL where the runtime cannot convert the instant.
-static struct tm *oracle(time_t epoch, struct tm *dst)
+// One date of the walk, with the count of days from 1970-01-01 that names it.
+typedef struct
 {
-#if defined(_WIN32)
-    return (gmtime_s(dst, &epoch) == 0) ? dst : NULL;
-#else
-    return gmtime_r(&epoch, dst);
-#endif
+    int64_t day;
+    int32_t year;
+    uint8_t month; // 0 for January
+    uint8_t mday;
+    uint8_t wday; // 0 for Sunday
+    uint16_t yday;
+} CalendarWalk;
+
+static embed_bool walk_leap(int32_t year)
+{
+    return (embed_bool)((year % 4 == 0 && year % 100 != 0) || year % 400 == 0);
 }
 
-// Each field that the conversion writes agrees with the runtime at @p epoch.
-static void agree_at(time_t epoch)
+static uint8_t walk_month_days(int32_t year, uint8_t month)
 {
-    struct tm got;
-    struct tm want;
-    TEST_ASSERT_NOT_NULL(conv(epoch, &got));
-    TEST_ASSERT_NOT_NULL(oracle(epoch, &want));
-    char where[48];
-    (void)snprintf(where, sizeof(where), "epoch %lld", (long long)epoch);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(want.tm_year, got.tm_year, where);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(want.tm_mon, got.tm_mon, where);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(want.tm_mday, got.tm_mday, where);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(want.tm_hour, got.tm_hour, where);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(want.tm_min, got.tm_min, where);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(want.tm_sec, got.tm_sec, where);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(want.tm_wday, got.tm_wday, where);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(want.tm_yday, got.tm_yday, where);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(0, got.tm_isdst, where);
+    static const uint8_t days[12] = {31u, 28u, 31u, 30u, 31u, 30u, 31u, 31u, 30u, 31u, 30u, 31u};
+    return (uint8_t)(days[month] + ((month == 1u && walk_leap(year)) ? 1u : 0u));
 }
 
-// From the epoch to the end of year 2999, the range that the Windows CRT converts. The step is 1 day, 1 hour, 1
-// minute and 7 seconds. Thus each field and each day of the week takes each of its values, and the 400-year cycle,
-// the century years and the leap days are all inside the walk.
-void test_agrees_with_the_runtime_to_year_3000(void)
+static void walk_forward(CalendarWalk *walk)
 {
-    const int64_t last = 32503679999; // 2999-12-31 23:59:59 UTC
-    const int64_t step = 86400 + 3600 + 60 + 7;
-    for (int64_t epoch = 0; epoch <= last; epoch += step)
+    walk->day += 1;
+    walk->wday = (uint8_t)((walk->wday + 1u) % 7u);
+    if (walk->mday < walk_month_days(walk->year, walk->month))
     {
-        agree_at((time_t)epoch);
+        walk->mday = (uint8_t)(walk->mday + 1u);
+        walk->yday = (uint16_t)(walk->yday + 1u);
+        return;
     }
-    agree_at((time_t)last);
+    walk->mday = 1u;
+    if (walk->month < 11u)
+    {
+        walk->month = (uint8_t)(walk->month + 1u);
+        walk->yday = (uint16_t)(walk->yday + 1u);
+        return;
+    }
+    walk->month = 0u;
+    walk->year += 1;
+    walk->yday = 0u;
 }
 
-// Before the epoch, where the count of days is negative and the division rounds toward minus infinity. The Windows
-// CRT converts no instant before 1970. Thus there the case has no oracle, and it reports that it did not run.
-void test_agrees_with_the_runtime_before_1970(void)
+static void walk_backward(CalendarWalk *walk)
 {
-#if defined(_WIN32)
-    TEST_IGNORE_MESSAGE("the Windows CRT converts no instant before 1970");
-#else
-    const int64_t step = 86400 + 3600 + 60 + 7;
-    for (int64_t epoch = -2208988800; epoch < 0; epoch += step) // from 1900-01-01
+    walk->day -= 1;
+    walk->wday = (uint8_t)((walk->wday + 6u) % 7u);
+    if (walk->mday > 1u)
     {
-        agree_at((time_t)epoch);
+        walk->mday = (uint8_t)(walk->mday - 1u);
+        walk->yday = (uint16_t)(walk->yday - 1u);
+        return;
     }
-    agree_at((time_t)-1);
-#endif
+    if (walk->month > 0u)
+    {
+        walk->month = (uint8_t)(walk->month - 1u);
+        walk->mday = walk_month_days(walk->year, walk->month);
+        walk->yday = (uint16_t)(walk->yday - 1u);
+        return;
+    }
+    walk->year -= 1;
+    walk->month = 11u;
+    walk->mday = 31u;
+    walk->yday = (uint16_t)(walk_leap(walk->year) ? 365u : 364u);
+}
+
+// Each field of the conversion agrees with the walk, at one second of the day that the day count picks. Thus every
+// hour, minute and second takes each of its values across the walk.
+static void agree_with_walk(const CalendarWalk *walk)
+{
+    const int64_t second_of_day = (walk->day * 3727) % TIME_COMPAT_TEST_DAY_S;
+    const int64_t positive_second = (second_of_day < 0) ? second_of_day + TIME_COMPAT_TEST_DAY_S : second_of_day;
+    const int64_t epoch = walk->day * TIME_COMPAT_TEST_DAY_S + positive_second;
+    TimeCompatCivil got;
+    char where[32];
+    size_t at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = where, .cap = sizeof(where), .at = 0u,
+                           .text = walk->day < 0 ? "day -" : "day ");
+    // Explicit cast takes the magnitude of the day count, which the walk keeps far inside 64 bits
+    at = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = where, .cap = sizeof(where), .at = at,
+                    .val = (uint64_t)(walk->day < 0 ? -walk->day : walk->day));
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = where, .cap = sizeof(where), .at = at);
+
+    TEST_ASSERT_NOT_NULL_MESSAGE(conv(epoch, &got), where);
+    TEST_ASSERT_EQUAL_INT32_MESSAGE(walk->year, got.year, where);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(walk->month, got.month, where);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(walk->mday, got.mday, where);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(walk->wday, got.wday, where);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(walk->yday, got.yday, where);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)(positive_second / 3600), got.hour, where);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)((positive_second % 3600) / 60), got.minute, where);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)(positive_second % 60), got.second, where);
+}
+
+// Each day from the epoch to 2999-12-31. The 400-year cycle, the century years and the leap days are all inside the
+// walk.
+void test_agrees_with_the_walk_to_year_3000(void)
+{
+    CalendarWalk walk = {.day = 0, .year = 1970, .month = 0u, .mday = 1u, .wday = 4u, .yday = 0u};
+    while (walk.year < 3000)
+    {
+        agree_with_walk(&walk);
+        walk_forward(&walk);
+    }
+}
+
+// Each day from 1969-12-31 back to 1900-01-01, where the count of days is negative and the division rounds toward
+// minus infinity.
+void test_agrees_with_the_walk_before_1970(void)
+{
+    CalendarWalk walk = {.day = 0, .year = 1970, .month = 0u, .mday = 1u, .wday = 4u, .yday = 0u};
+    walk_backward(&walk);
+    while (walk.year >= 1900)
+    {
+        agree_with_walk(&walk);
+        walk_backward(&walk);
+    }
 }
 
 // Epoch 0 is 1970-01-01 00:00:00 UTC, a Thursday, by the definition of the Unix epoch.
-// tm_year = 1970-1900 = 70; tm_mon = 0 (January); tm_wday = 4 (Thursday); tm_yday = 0.
 void test_epoch_zero_is_the_definition(void)
 {
-    struct tm t;
+    TimeCompatCivil t;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
-    TEST_ASSERT_NOT_NULL(conv((time_t)0, &t));
-    TEST_ASSERT_EQUAL_INT(70, t.tm_year);
-    TEST_ASSERT_EQUAL_INT(0, t.tm_mon);
-    TEST_ASSERT_EQUAL_INT(1, t.tm_mday);
-    TEST_ASSERT_EQUAL_INT(0, t.tm_hour);
-    TEST_ASSERT_EQUAL_INT(0, t.tm_min);
-    TEST_ASSERT_EQUAL_INT(0, t.tm_sec);
-    TEST_ASSERT_EQUAL_INT(4, t.tm_wday); // Thursday
-    TEST_ASSERT_EQUAL_INT(0, t.tm_yday);
+    TEST_ASSERT_NOT_NULL(conv(0, &t));
+    TEST_ASSERT_EQUAL_INT32(1970, t.year);
+    TEST_ASSERT_EQUAL_UINT8(0u, t.month);
+    TEST_ASSERT_EQUAL_UINT8(1u, t.mday);
+    TEST_ASSERT_EQUAL_UINT8(0u, t.hour);
+    TEST_ASSERT_EQUAL_UINT8(0u, t.minute);
+    TEST_ASSERT_EQUAL_UINT8(0u, t.second);
+    TEST_ASSERT_EQUAL_UINT8(4u, t.wday); // Thursday
+    TEST_ASSERT_EQUAL_UINT16(0u, t.yday);
 }
 
 // The result is written into the caller's storage and reported as that same pointer, which is what
 // makes it safe to call from two worker threads at once.
 void test_fills_caller_storage(void)
 {
-    struct tm a, b;
+    TimeCompatCivil a;
+    TimeCompatCivil b;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&b), .val = (uint8_t)(0), .bytes = (sizeof(b)));
 
-    struct tm *ra = conv((time_t)0, &a);
-    struct tm *rb = conv((time_t)86400, &b);
+    const TimeCompatCivil *const first = conv(0, &a);
+    const TimeCompatCivil *const second = conv(TIME_COMPAT_TEST_DAY_S, &b);
 
-    TEST_ASSERT_EQUAL_PTR(&a, ra);
-    TEST_ASSERT_EQUAL_PTR(&b, rb);
-    TEST_ASSERT_NOT_EQUAL(a.tm_mday, b.tm_mday); // the first did not follow the second
-    TEST_ASSERT_EQUAL_INT(1, a.tm_mday);
-    TEST_ASSERT_EQUAL_INT(2, b.tm_mday);
+    TEST_ASSERT_EQUAL_PTR(&a, first);
+    TEST_ASSERT_EQUAL_PTR(&b, second);
+    TEST_ASSERT_NOT_EQUAL(a.mday, b.mday); // the first did not follow the second
+    TEST_ASSERT_EQUAL_UINT8(1u, a.mday);
+    TEST_ASSERT_EQUAL_UINT8(2u, b.mday);
 }
 
 // 86400 seconds is exactly one day: 1970-01-02, a Friday.
 void test_one_day_advances_one_date(void)
 {
-    struct tm t;
+    TimeCompatCivil t;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
-    TEST_ASSERT_NOT_NULL(conv((time_t)86400, &t));
-    TEST_ASSERT_EQUAL_INT(70, t.tm_year);
-    TEST_ASSERT_EQUAL_INT(0, t.tm_mon);
-    TEST_ASSERT_EQUAL_INT(2, t.tm_mday);
-    TEST_ASSERT_EQUAL_INT(5, t.tm_wday); // Friday
-    TEST_ASSERT_EQUAL_INT(1, t.tm_yday);
+    TEST_ASSERT_NOT_NULL(conv(TIME_COMPAT_TEST_DAY_S, &t));
+    TEST_ASSERT_EQUAL_INT32(1970, t.year);
+    TEST_ASSERT_EQUAL_UINT8(0u, t.month);
+    TEST_ASSERT_EQUAL_UINT8(2u, t.mday);
+    TEST_ASSERT_EQUAL_UINT8(5u, t.wday); // Friday
+    TEST_ASSERT_EQUAL_UINT16(1u, t.yday);
 }
 
 // The last second of the first day. Thus every time field is at its maximum without the date moving.
 void test_end_of_first_day(void)
 {
-    struct tm t;
+    TimeCompatCivil t;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
-    TEST_ASSERT_NOT_NULL(conv((time_t)86399, &t));
-    TEST_ASSERT_EQUAL_INT(1, t.tm_mday);
-    TEST_ASSERT_EQUAL_INT(23, t.tm_hour);
-    TEST_ASSERT_EQUAL_INT(59, t.tm_min);
-    TEST_ASSERT_EQUAL_INT(59, t.tm_sec);
+    TEST_ASSERT_NOT_NULL(conv(TIME_COMPAT_TEST_DAY_S - 1, &t));
+    TEST_ASSERT_EQUAL_UINT8(1u, t.mday);
+    TEST_ASSERT_EQUAL_UINT8(23u, t.hour);
+    TEST_ASSERT_EQUAL_UINT8(59u, t.minute);
+    TEST_ASSERT_EQUAL_UINT8(59u, t.second);
 }
 
-// 2^31-1: the last instant a signed 32-bit time_t names, 2038-01-19 03:14:07 UTC, a Tuesday.
+// 2^31-1: the last second that a signed 32-bit count names, 2038-01-19 03:14:07 UTC, a Tuesday.
 void test_signed_32_bit_limit(void)
 {
-    struct tm t;
+    TimeCompatCivil t;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
-    TEST_ASSERT_NOT_NULL(conv((time_t)2147483647, &t));
-    TEST_ASSERT_EQUAL_INT(138, t.tm_year); // 2038-1900
-    TEST_ASSERT_EQUAL_INT(0, t.tm_mon);    // January
-    TEST_ASSERT_EQUAL_INT(19, t.tm_mday);
-    TEST_ASSERT_EQUAL_INT(3, t.tm_hour);
-    TEST_ASSERT_EQUAL_INT(14, t.tm_min);
-    TEST_ASSERT_EQUAL_INT(7, t.tm_sec);
-    TEST_ASSERT_EQUAL_INT(2, t.tm_wday); // Tuesday
+    TEST_ASSERT_NOT_NULL(conv(2147483647, &t));
+    TEST_ASSERT_EQUAL_INT32(2038, t.year);
+    TEST_ASSERT_EQUAL_UINT8(0u, t.month); // January
+    TEST_ASSERT_EQUAL_UINT8(19u, t.mday);
+    TEST_ASSERT_EQUAL_UINT8(3u, t.hour);
+    TEST_ASSERT_EQUAL_UINT8(14u, t.minute);
+    TEST_ASSERT_EQUAL_UINT8(7u, t.second);
+    TEST_ASSERT_EQUAL_UINT8(2u, t.wday); // Tuesday
 }
 
-// 2000 is a leap year (divisible by 400). Thus Feb 29 exists and tm_yday counts it.
+// 2000 is a leap year (divisible by 400). Thus Feb 29 exists and yday counts it.
 //   1970-01-01 .. 2000-01-01 = 30*365 + 7 leap days = 10957 days
-//   + 31 (January) + 28 = 11016 days -> 2000-02-29, tm_yday = 59 (0-based)
+//   + 31 (January) + 28 = 11016 days -> 2000-02-29, yday = 59 (0-based)
 void test_leap_day_2000(void)
 {
-    struct tm t;
+    TimeCompatCivil t;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
-    TEST_ASSERT_NOT_NULL(conv((time_t)(11016 * 86400), &t));
-    TEST_ASSERT_EQUAL_INT(100, t.tm_year); // 2000-1900
-    TEST_ASSERT_EQUAL_INT(1, t.tm_mon);    // February
-    TEST_ASSERT_EQUAL_INT(29, t.tm_mday);
-    TEST_ASSERT_EQUAL_INT(59, t.tm_yday);
+    TEST_ASSERT_NOT_NULL(conv((int64_t)11016 * TIME_COMPAT_TEST_DAY_S, &t));
+    TEST_ASSERT_EQUAL_INT32(2000, t.year);
+    TEST_ASSERT_EQUAL_UINT8(1u, t.month); // February
+    TEST_ASSERT_EQUAL_UINT8(29u, t.mday);
+    TEST_ASSERT_EQUAL_UINT16(59u, t.yday);
 }
 
 // A null destination is refused and not written through, and reported as null.
 void test_null_destination_is_refused(void)
 {
-    TEST_ASSERT_NULL(conv((time_t)0, NULL));
+    TEST_ASSERT_NULL(conv(0, NULL));
 }

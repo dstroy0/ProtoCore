@@ -154,7 +154,7 @@ extern FileSend file_send[CONN_POOL_SLOTS];
 #if PROTOCORE_ENABLE_SSH_SCP
 /**
  * @brief One SCP transfer in progress on a connection. That is its step in the rcp exchange, as the SINK of an upload
- * or the SOURCE of a download, the file that it writes or reads, and the count of file bytes that must still move.
+ * or the SOURCE of a download. It also holds the file that it writes or reads, and the count of file bytes to move.
  *
  * A transfer spans many channel messages. Thus it is what the CONNECTION carries between them.
  * Session opens and closes the connection. Thus session holds it.
@@ -206,16 +206,6 @@ typedef struct
     uint8_t pend[PROTOCORE_SFTP_ENTRY_MAX];
 } SftpHandle;
 
-/** @brief The status reply of one WRITE that waits for room on the wire: the id of the request and its status code. */
-typedef struct
-{
-    uint32_t id;
-    uint32_t code;
-} SftpHeldStatus;
-
-static_assert(PROTOCORE_SFTP_HELD_STATUS > 0u && PROTOCORE_SFTP_HELD_STATUS <= 255u,
-              "PROTOCORE_SFTP_HELD_STATUS is counted in the uint8_t held_count of SftpSession");
-
 typedef struct
 {
     embed_bool active;
@@ -234,10 +224,6 @@ typedef struct
     uint32_t wr_remaining;
     uint32_t wr_id;
     embed_bool wr_err;
-    // The status replies of WRITEs that ended while no reply could go out, in the order of the requests. They go out
-    // before the next request of the session runs.
-    uint8_t held_count;
-    SftpHeldStatus held[PROTOCORE_SFTP_HELD_STATUS];
     SftpHandle handles[PROTOCORE_SFTP_MAX_HANDLES];
 } SftpSession;
 

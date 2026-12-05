@@ -60,10 +60,10 @@ null borrow is then stale. Delete that case, and do not restore the dead branche
 a build and a run of the whole matrix. The --debug, --coverage and --report-out flags imply it, because each
 reads the build or the Unity output of one env.
 
-A HWCAP NEVER GOES OUT OF AN ENV. An unresolved symbol that a test/core_setup/hal/<vendor>/ arm defines means
-that the CAP IS OFF. Turn it on, and build that arm. Do not swap in the hal/portable half, and do not drop
+A HWCAP NEVER GOES OUT OF AN ENV. An unresolved symbol that a ports/<port>/ arm defines means
+that the CAP IS OFF. Turn it on, and build that arm. Do not swap in the ports/portable half, and do not drop
 the hal source or the flag. If you do, the env passes, the tests of the hardware arm stop, and nothing reports
-it. A hw arm in src/ MOVES to core_setup, under a guard, and stays in the tree.
+it. A hw arm in src/ MOVES to ports/<port>/, under a guard, and stays in the tree.
 
 THE HOST DRIVES EVERYTHING, AND BOTH ARMS. The halves are mutually exclusive. Thus one env cannot hold both.
 Give each half its own env, with the same suite in both `tests` lists:
@@ -392,8 +392,8 @@ HWCAP_REFUSAL = """update of %s refused: this drops a capability arm and puts no
 
   %s
 
-A capability is two mutually exclusive arms: test/core_setup/hal/<vendor>/ under
-PROTOCORE_HAS_HW_<X>, and test/core_setup/hal/portable/ under !PROTOCORE_HAS_HW_<X>. Both ship, and
+A capability is two mutually exclusive arms: ports/<port>/ under
+PROTOCORE_HAS_HW_<X>, and ports/portable/ under !PROTOCORE_HAS_HW_<X>. Both ship, and
 the host drives BOTH. An env with neither arm still links and passes. But the arm that the hardware
 runs then has no test, and nothing reports it.
 
@@ -413,8 +413,8 @@ removal. The twin env above gets its arm in this way."""
 
 
 def hal_arm(path):
-    """The hal vendor directory a src entry names, or None. `+<test/core_setup/hal/host/x.c>` -> host."""
-    m = re.search(r"test/core_setup/hal/([^/]+)/", path.replace("\\", "/"))
+    """The arm a src entry names, or None. `+<ports/host/x.c>` -> host, `+<test/core_setup/hal/host/x.c>` -> host."""
+    m = re.search(r"(?:ports|test/core_setup/hal)/(host|portable|esp)/", path.replace("\\", "/"))
     return m.group(1) if m else None
 
 
@@ -833,7 +833,8 @@ FORCE_FULL_EXACT = {
 FORCE_FULL_PREFIX = (
     "tools/",
     ".github/workflows/",
-    # The host branch of the platform: every native env resolves its vendor stand-ins here.
+    # The ports, and the test doubles of the host: every native env resolves its platform here.
+    "ports/",
     "test/core_setup/",
     "test/support/",
     "test/fixtures/",
@@ -1161,6 +1162,7 @@ def _flag_split(flags):
 # The sources include/CMakeLists.txt builds as pc_mmgr. Every env links them. Thus no env names them.
 MMGR_SOURCES = [
     "include/MMgr/src/clz/clz.c",
+    "include/MMgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
     "include/MMgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
     "include/MMgr/src/ascii_persona_bitorum/ascii_persona_bitorum.c",
     "include/MMgr/src/bitorum_introitus_exitus/bitorum_introitus_exitus.c",
@@ -1168,13 +1170,12 @@ MMGR_SOURCES = [
     "include/MMgr/src/proximus_operor/proximus_operor.c",
     "include/MMgr/src/verbum_scrutor/verbum_scrutor.c",
     "include/MMgr/src/memoria_operor/memoria_operor.c",
-    "include/MMgr/src/memoria_operor/memoria_linea.c",
     "include/MMgr/src/cellularum_laboro/cellularum_laboro.c",
-    "include/MMgr/src/cellularum_laboro/cellularum_linea.c",
     "include/MMgr/src/spatium/spatium.c",
     "include/MMgr/src/octetus_introitus_exitus/octetus_introitus_exitus.c",
     "include/MMgr/src/locus_carcerum/locus_carcerum.c",
     "include/MMgr/src/memoria_anularis/memoria_anularis.c",
+    "include/MMgr/src/memoria_vector/memoria_vector.c",
     "include/MMgr/src/memoria_externa/memoria_externa.c",
     "include/MMgr/src/transformo/transformo.c",
     "include/MMgr/src/memoriam_praetereo/memoriam_praetereo.c",
@@ -1209,8 +1210,8 @@ def idemip_sources():
 def _resolve_src(globs):
     """Expand an env's build_src_filter '+<glob>' entries into repo-relative .c paths.
 
-    The step reads an entry under src/ first, and then from the repo root, because test/core_setup/ is a root directory.
-    Thus the backends that an env names there ("test/core_setup/hal/portable/portable_bignum.c") resolve only from the
+    The step reads an entry under src/ first, and then from the repo root, because ports/ is a root directory.
+    Thus the backends that an env names there ("ports/portable/portable_bignum.c") resolve only from the
     root. The step reports an entry that matches neither, and does not drop it.
 
     The result has each path one time, for any count of entries that reach it. An env that extends a stack base gets the

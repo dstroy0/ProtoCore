@@ -7,7 +7,7 @@
 // host-testable half of the service - no sockets, no heap, no TLS - so every call here exercises the
 // exact production code path, just like the modbus worked example. Deliberately out of scope: the
 // ESP32-only transport half (pc_mqtt_connect / publish / subscribe / loop), which drives a real
-// lwIP/mbedTLS broker session. This rig has no network peer. Thus the QoS state machine and socket I/O
+// TCP/TLS broker session. This rig has no network peer. Thus the QoS state machine and socket I/O
 // are never invoked - only the deterministic CPU-side codec is benched.
 //
 // Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
@@ -18,8 +18,8 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "services/iot/mqtt/mqtt/mqtt.h"
 
 #include <stdbool.h>

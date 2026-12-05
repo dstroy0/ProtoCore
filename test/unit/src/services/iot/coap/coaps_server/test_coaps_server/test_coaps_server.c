@@ -1,22 +1,22 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h"
 #include "crypto/hash/sha256/sha256.h"
-#include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
 #include "network_drivers/presentation/security/dtls/dtls_record/dtls_record.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/transport/udp/server/server.h" // UdpListener: what the server binds and what drains it
 #include "server/clock/clock.h"
 #include "services/iot/coap/coap/coap.h"
 #include "services/iot/coap/coaps_server/coaps_server.h"
 #include <stdint.h>
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -93,7 +93,8 @@ static embed_bool take_out_for(const char *ip, uint16_t port, OutDg *dst)
     for (size_t i = 0; i < protocore_net_host_dgram_n; i++)
     {
         const protocore_net_host_dgram *d = &protocore_net_host_dgrams[i];
-        if (d->dst_port != port || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d->addr), .other = (want.bytes), .bytes = (sizeof d->addr))) != 0)
+        if (d->dst_port != port || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d->addr), .other = (want.bytes),
+                                                    .bytes = (sizeof d->addr))) != 0)
         {
             continue;
         }
@@ -168,7 +169,8 @@ static embed_bool take_out_for(const char *ip, uint16_t port, OutDg *dst)
 {
     for (int i = 0; i < g_out_n; i++)
     {
-        if (g_out[i].port == port && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_out[i].ip), .other = (ip), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+        if (g_out[i].port == port && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_out[i].ip), .other = (ip),
+                                                  .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             *dst = g_out[i];
             for (int j = i; j + 1 < g_out_n; j++)
@@ -217,11 +219,14 @@ void setUp()
     out_reset();
 
     Ed25519.pubkey(tw, SERVER_ED_SEED, g_server_cert);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0),
+               .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 32;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (SERVER_ED_SEED), .bytes = (32));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.cookie_key), .src = (SERVER_COOKIE_KEY), .bytes = (32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (SERVER_ED_SEED),
+               .bytes = (32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.cookie_key), .src = (SERVER_COOKIE_KEY),
+               .bytes = (32));
     CoapsServerV.identity.rng = test_rng;
     CoapsServerV.bind.port = PROTOCORE_COAPS_PORT;
     CoapsServer.begin(protocore_coaps_server_span());
@@ -724,37 +729,44 @@ static void test_begin_rejects_invalid_cfg(void)
 {
     CoapsServerV.bind.port = PROTOCORE_COAPS_PORT;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0),
+               .bytes = (sizeof CoapsServerV.identity));
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0),
+               .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 32;
     CoapsServerV.identity.rng = NULL;
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0),
+               .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.rng = test_rng;
     CoapsServerV.identity.cert_der = NULL;
     CoapsServerV.identity.cert_len = 32;
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0),
+               .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.rng = test_rng;
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 0;
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0), .bytes = (sizeof CoapsServerV.identity));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0),
+               .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 32;
     CoapsServerV.identity.rng = test_rng;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (SERVER_ED_SEED), .bytes = (32));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.cookie_key), .src = (SERVER_COOKIE_KEY), .bytes = (32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (SERVER_ED_SEED),
+               .bytes = (32));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.cookie_key), .src = (SERVER_COOKIE_KEY),
+               .bytes = (32));
     CoapsServerV.bind.port = 0;
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_TRUE(CoapsServerV.ok);

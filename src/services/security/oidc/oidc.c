@@ -405,14 +405,12 @@ void protocore_oidc_jwks_find(const uint8_t *work)
 
     while (p < all_end)
     {
+        // The walk stops when no further object opens, or when the open one does not close.
         const char *obj =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(all_end - p), .val = '{');
-        if (!obj)
-        {
-            break;
-        }
-        const char *end =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = obj, .bytes = (size_t)(all_end - obj), .val = '}');
+        const char *end = obj ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = obj,
+                                                         .bytes = (size_t)(all_end - obj), .val = '}')
+                              : NULL;
         if (!end)
         {
             break;
@@ -498,7 +496,7 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
     size_t hn = Base64V.n;
     if (hn == 0)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
         OidcV.result = PROTOCORE_OIDC_ERR_FORMAT;
         return;
     }
@@ -508,7 +506,7 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = alg, .other = "RS256", .cap = sizeof("RS256"),
                     .ci = EMBED_FALSE))
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
         OidcV.result = PROTOCORE_OIDC_ERR_ALG;
         return;
     }
@@ -521,7 +519,7 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
     Base64.url_decode(work);
     if (Base64V.n != PROTOCORE_OIDC_RSA_BYTES)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
         OidcV.result = PROTOCORE_OIDC_ERR_FORMAT;
         return;
     }
@@ -537,7 +535,7 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
         .cap = PROTOCORE_RSA_BORROW);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = vws))
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
         OidcV.result = PROTOCORE_OIDC_ERR_SIGNATURE; // pool exhausted: fail closed
         return;
     }
@@ -550,10 +548,10 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
     RsaV.verify_args.hash = PROTOCORE_RSA_HASH_SHA256;
     Rsa.verify(vws.buf);
     const embed_bool verified = RsaV.ok;
-    protocore_secure_guard()->persistent_buf_release(vws.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(vws.buf, protocore_secure_owner());
     if (!verified)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
         OidcV.result = PROTOCORE_OIDC_ERR_SIGNATURE;
         return;
     }
@@ -567,7 +565,7 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
     size_t pn = Base64V.n;
     if (pn == 0)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
         OidcV.result = PROTOCORE_OIDC_ERR_FORMAT;
         return;
     }
@@ -585,7 +583,7 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
             !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = iss, .other = want_iss, .cap = want_len + 1u,
                         .ci = EMBED_FALSE))
         {
-            protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
             OidcV.result = PROTOCORE_OIDC_ERR_ISS;
             return;
         }
@@ -594,7 +592,7 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
     const char *want_aud = OidcV.expect.aud;
     if (want_aud && *want_aud && !aud_contains(ps, pe, want_aud))
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
         OidcV.result = PROTOCORE_OIDC_ERR_AUD;
         return;
     }
@@ -605,14 +603,14 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
     int64_t exp = 0;
     if (!get_int64(ps, pe, "exp", &exp) || now >= exp)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
         OidcV.result = PROTOCORE_OIDC_ERR_EXPIRED;
         return;
     }
     int64_t nbf = 0;
     if (get_int64(ps, pe, "nbf", &nbf) && now < nbf)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
         OidcV.result = PROTOCORE_OIDC_ERR_NOT_YET;
         return;
     }
@@ -621,13 +619,13 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
     get_str(ps, pe, "sub", OidcV.claims.sub, sizeof(OidcV.claims.sub));
     get_str(ps, pe, "email", OidcV.claims.email, sizeof(OidcV.claims.email));
     get_int64(ps, pe, "iat", &OidcV.claims.iat);
-    protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
     OidcV.result = PROTOCORE_OIDC_OK;
 }
 
 // The whole of OIDC Core sec 3.1.3.7: resolve the signing key from the JWK Set by the token's `kid`,
 // then validate against it. A token with no `kid` takes the first usable RSA JWK.
-void protocore_oidc_verify(uint8_t *work)
+void protocore_oidc_verify(const uint8_t *work)
 {
     claims_clear(&OidcV.claims);
     protocore_oidc_token_kid(work);

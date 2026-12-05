@@ -13,8 +13,8 @@
 // each width, with the exact octets beside it. The `Remaining Length` separates one Control Packet from the next on a
 // byte stream. Thus an off-by-one there puts the session out of step.
 
-#include "services/iot/mqtt/mqtt/mqtt.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/iot/mqtt/mqtt/mqtt.h"
 
 #include <unity.h>
 

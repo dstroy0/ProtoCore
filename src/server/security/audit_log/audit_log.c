@@ -197,7 +197,7 @@ typedef struct
 static AuditLogOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(audit_log_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_AUDIT_LOG_BORROW));
+PROTOCORE_POOL_STORAGE(audit_log_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_AUDIT_LOG_BORROW));
 LocusCarcerum(audit_log_span_site, MMGR_MAXIMUM_SECURITY(audit_log_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -287,7 +287,7 @@ void protocore_audit_log_append(uint8_t *work)
         {
             chain_hash(ws.buf, prev, e, e->hash);
         }
-        protocore_secure_guard()->persistent_buf_release(ws.buf, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
     }
     AUDIT_LOG_CTX(work)->count++;
 
@@ -352,13 +352,13 @@ void protocore_audit_log_verify(uint8_t *work)
             {
                 *first_broken_seq = e->seq;
             }
-            protocore_secure_guard()->persistent_buf_release(ws.buf, protocore_secure_owner());
+            protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
             AuditLogV.ok = EMBED_FALSE;
             return;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = expected, .src = e->hash, .bytes = PROTOCORE_AUDIT_HASH_LEN);
     }
-    protocore_secure_guard()->persistent_buf_release(ws.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
     AuditLogV.ok = EMBED_TRUE;
     return;
 }

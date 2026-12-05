@@ -1,14 +1,14 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-#include "numeros_scribo/numeros_scribo.h"
 #include "crypto/hash/md/md.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/ntlm/ntlm.h"
 #include "network_drivers/application/smb/ntlmssp/ntlmssp.h"
 #include "network_drivers/application/smb/smb2/smb2.h"
 #include "network_drivers/application/smb/smb_client/smb_client.h"
 #include "network_drivers/application/smb/spnego/spnego.h"
-#include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
 
 #include <unity.h>
 
@@ -1891,7 +1891,12 @@ void test_open_encrypted_all_ciphers()
         SmbHandle h;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
         char cmsg[48];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(cmsg), .cap = (size_t)(sizeof(cmsg)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cipher 0x") - 1u), "cipher 0x"}, {MMGR_FK_HEX, 4u, 0u, NULL}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)(ciphers[ci]))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(cmsg), .cap = (size_t)(sizeof(cmsg)),
+                         .spec =
+                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cipher 0x") - 1u), "cipher 0x"},
+                                                  {MMGR_FK_HEX, 4u, 0u, NULL},
+                                                  MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)(ciphers[ci]))}, .nvals = 1u));
         SmbResult smb_client_value =
             SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
         TEST_ASSERT_EQUAL_INT_MESSAGE(SMB_OK, smb_client_value, cmsg);

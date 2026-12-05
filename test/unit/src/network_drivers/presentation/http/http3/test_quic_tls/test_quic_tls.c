@@ -15,10 +15,10 @@
 
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/hash/sha256/sha256.h"
-#include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
-#include "network_drivers/tls/tls13_msg/tls13_msg.h"
-#include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
+#include "network_drivers/tls/key_schedule/key_schedule.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 
 #include <unity.h>
 
@@ -172,8 +172,10 @@ static void server_start(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_cfg)));
     g_cfg.cert_der = CERT_DER;
     g_cfg.cert_len = sizeof(CERT_DER);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.ed25519_seed), .val = (uint8_t)(0x42), .bytes = (sizeof(g_cfg.ed25519_seed)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.ephemeral_priv), .val = (uint8_t)(0x77), .bytes = (sizeof(g_cfg.ephemeral_priv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.ed25519_seed), .val = (uint8_t)(0x42),
+               .bytes = (sizeof(g_cfg.ed25519_seed)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.ephemeral_priv), .val = (uint8_t)(0x77),
+               .bytes = (sizeof(g_cfg.ephemeral_priv)));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.random), .val = (uint8_t)(0x5A), .bytes = (sizeof(g_cfg.random)));
     QuicTp.defaults(quic_tp_work, &g_cfg.params);
     g_cfg.params.initial_max_data = 65536;

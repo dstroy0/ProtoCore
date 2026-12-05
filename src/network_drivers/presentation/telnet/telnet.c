@@ -16,7 +16,7 @@
 #include "numeros_scribo/numeros_scribo.h" // numer.build: a console line is a spec, not a format string
 #include "server/core/worker/worker.h"     // The persistent end that holds the state of this module.
 
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the slot a call acts on
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the connection of a call
 #include "server/core/proto_handler/proto_handler.h"
 #include <stdarg.h>
 
@@ -33,7 +33,7 @@ EMBED_BEGIN_DECLS
 #define OPT_ECHO 1
 #define OPT_SGA 3
 
-// IAC parser state per connection (a mutually-exclusive state, not a wire value).
+// The IAC parser state of a connection. The states exclude each other, and none is a wire value.
 EMBED_ENUM_BYTE(TelnetState, TN_NORMAL, TN_IAC, TN_OPT, TN_SB, TN_SB_IAC);
 
 typedef struct
@@ -48,16 +48,16 @@ typedef struct
 } Nvt;
 
 /**
- * @brief The console's compile-time storage: the per-slot connection table.
+ * @brief The compile-time storage of the console: the connection table.
  *
  * All BSS. Thus a telnet client costs no heap.
  */
 struct TelnetStorage
 {
     Nvt tn[MAX_TELNET_CONNS];
-    uint8_t rx[RX_BUF_SIZE]; ///< where a slot's bytes are staged for the IAC walk
-    TelnetCommandCb cmd_cb;  ///< what a completed line is handed to
-    Nvt *conn;               ///< the row bound to the slot a call names, or NULL
+    uint8_t rx[RX_BUF_SIZE]; ///< the bytes of a connection, kept for the IAC walk
+    TelnetCommandCb cmd_cb;  ///< the callback that gets a completed line
+    Nvt *conn;               ///< the row of the connection that a call names, or NULL
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -85,7 +85,7 @@ typedef struct
 static TelnetOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(telnet_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TELNET_BORROW));
+PROTOCORE_POOL_STORAGE(telnet_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TELNET_BORROW));
 LocusCarcerum(telnet_span_site, MMGR_MINIMUM_SECURITY(telnet_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -99,7 +99,7 @@ uint8_t *protocore_telnet_span(void)
     return s_own.span;
 }
 
-// Point TELNET_CTX(work)->conn at the row bound to ns->slot, or NULL.
+// Point `TELNET_CTX(work)->conn` at the row of the connection `ns->slot`, or NULL.
 static void find_conn(uint8_t *work)
 {
     TELNET_CTX(work)->conn = NULL;
@@ -118,9 +118,7 @@ static void command_send(uint8_t slot, const void *data, size_t n)
     ConnPoolV.slot = slot;
     ConnPool.active(protocore_conn_pool_span());
     if (!ConnPoolV.ok ||
-        // fixed nonzero literal length. (Marker must sit on this line: gcov attributes
-        // the whole multi-line condition's branches to the "if" line, not the operand's
-        // own line - a marker on the next line silently fails to exclude anything.)
+        // Each caller gives the fixed length of a literal, and that length is not zero.
         n == 0)
     {
         return;
@@ -131,10 +129,10 @@ static void command_send(uint8_t slot, const void *data, size_t n)
     ConnPool.flush(protocore_conn_pool_span());
 }
 
-// Send Telnet *data* (echo + application output): a literal IAC byte (0xFF) MUST be
-// doubled so the client does not read it as a command introducer (RFC 854). Sends
-// runs of non-IAC bytes directly and emits "\xff\xff" for each IAC. Protocol commands
-// (IAC WILL/DO/...) use command_send directly - they send IAC intentionally.
+// Send Telnet *data* (echo + application output). The sender MUST double a literal IAC byte
+// (0xFF), so that the client does not read it as the start of a command (RFC 854). This sends
+// runs of other bytes directly, and "\xff\xff" for each IAC. Protocol commands (IAC WILL/DO/...)
+// use command_send directly, because their IAC is a command.
 static void data_send(uint8_t slot, const void *data, size_t n)
 {
     ConnPoolV.slot = slot;
@@ -230,9 +228,9 @@ static void line_dispatch(uint8_t slot, Nvt *t)
 // Process one decoded data byte (not part of an IAC sequence).
 static void nvt_data(uint8_t slot, Nvt *t, uint8_t b)
 {
-    // RFC 854: a CR is followed by LF for a new line or by NUL for a carriage return alone. Both end
-    // the line, and the byte that completes the pair is consumed here and not falling through to
-    // the control-byte arm below, which would drop the NUL and leave the line undispatched.
+    // RFC 854: LF follows a CR for a new line, and NUL follows a CR for a carriage return alone.
+    // Both pairs end the line. This arm takes the second byte of the pair. The control-byte arm
+    // below would drop the NUL, and the line would not go to dispatch.
     if (t->saw_cr)
     {
         t->saw_cr = EMBED_FALSE;
@@ -272,7 +270,7 @@ static void nvt_data(uint8_t slot, Nvt *t, uint8_t b)
     }
 }
 
-// The worker fills this slot's scratch once, then the IAC state machine walks it.
+// The worker fills the scratch of this connection one time, then the IAC state machine walks it.
 void protocore_telnet_rx(uint8_t *work)
 {
     find_conn(work);
@@ -292,8 +290,8 @@ void protocore_telnet_rx(uint8_t *work)
     {
         const uint8_t b = TELNET_CTX(work)->rx[i];
         switch (t->st)
-        // (TN_NORMAL/TN_IAC/TN_OPT/TN_SB/TN_SB_IAC) has a case below; the compiler's defensive "no case
-        // matched" branch can't be reached from any host input
+        // Each state (TN_NORMAL/TN_IAC/TN_OPT/TN_SB/TN_SB_IAC) has a case below. No host input can
+        // get to the "no case matched" branch of the compiler.
         {
         case TN_NORMAL:
             if (b == T_IAC)
@@ -354,7 +352,7 @@ void protocore_telnet_rx(uint8_t *work)
         case TN_SB_IAC:
             if (b == T_SE)
             {
-                t->st = TN_NORMAL; // IAC SE closes the subnegotiation; its contents are ignored
+                t->st = TN_NORMAL; // IAC SE closes the subnegotiation. This end ignores its contents.
             }
             else
             {
@@ -374,7 +372,7 @@ void protocore_telnet_on_command(uint8_t *work)
     TELNET_CTX(work)->cmd_cb = TelnetV.cb;
 }
 
-// RFC 854: application output travels the NVT data stream. Thus a literal IAC is doubled on the way.
+// RFC 854: application output goes on the NVT data stream. Thus the send doubles a literal IAC.
 static void broadcast(uint8_t *work, const char *s, size_t n)
 {
     for (int i = 0; i < MAX_TELNET_CONNS; i++)
@@ -430,8 +428,8 @@ void protocore_telnet_client_count(uint8_t *work)
     TelnetV.u8 = c;
 }
 
-// The session layer's seam dictates these shapes. So they stay as they are and carry the slot onto
-// the handle before the call that does the work.
+// The seam of the session layer sets these shapes. Thus they stay as they are, and put the
+// connection on the handle before the call that does the work.
 static void evt_accept(uint8_t slot)
 {
     TelnetV.slot = slot;
@@ -448,10 +446,11 @@ static void evt_close(uint8_t slot)
     protocore_telnet_close(protocore_telnet_span());
 }
 
-// The Telnet ProtoHandler (Layer 5 dispatch seam) - installed by the builtins list through this
-// accessor. Thus this module carries no dependency on the session layer.
-// Designated. Thus a member's position in the struct does not decide what it binds to. on_abort and
-// on_poll are unset: a null on_abort falls back to on_close, and this protocol is not polled.
+// The Telnet ProtoHandler (Layer 5 dispatch seam). The builtins list installs it through this
+// accessor. Thus this module has no dependency on the session layer.
+// The initializer names each member. Thus the position of a member in the struct does not decide
+// what it binds to. on_abort and on_poll stay unset. A null on_abort falls back to on_close, and
+// this protocol has no poll.
 static const ProtoHandler s_telnet_handler = {.on_accept = evt_accept, .on_data = evt_rx, .on_close = evt_close};
 
 void protocore_telnet_proto_handler(const uint8_t *work)

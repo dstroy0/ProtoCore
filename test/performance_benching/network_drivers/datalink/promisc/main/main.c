@@ -13,8 +13,8 @@
 // ```
 //   idf.py -C test/performance_benching/promisc -t upload --upload-port COM7
 // ```
-#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/datalink/promisc/promisc.h"
 #include "shared/pcap/pcap.h"
 

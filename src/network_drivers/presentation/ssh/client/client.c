@@ -135,7 +135,7 @@ typedef struct
 static SshClientOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ssh_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_CLIENT_BORROW));
+PROTOCORE_POOL_STORAGE(ssh_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_CLIENT_BORROW));
 LocusCarcerum(ssh_client_span_site, MMGR_MAXIMUM_SECURITY(ssh_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -295,7 +295,7 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
     SshTransport.exchange_hash(protocore_ssh_transport_span());
     if (SshTransportV.i32 != 0)
     {
-        mmgr_zero_buf(k_be, sizeof(k_be));
+        mmgr_buf_zero(k_be, sizeof(k_be));
         return EMBED_FALSE;
     }
     h_len = SshTransportV.kexhash.hash_len;
@@ -303,7 +303,7 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
 
     if (!ssh_hostkey_verify(SSH_CLI_SLOT, ks, ks_len, sig, sig_len, H, h_len))
     {
-        mmgr_zero_buf(k_be, sizeof(k_be));
+        mmgr_buf_zero(k_be, sizeof(k_be));
         cli_fail("relay signature verification failed");
         return EMBED_FALSE;
     }
@@ -315,7 +315,7 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
     const uint8_t *sid = ssh_session_id(SSH_CLI_SLOT, &sid_len);
     if (sid == NULL)
     {
-        mmgr_zero_buf(k_be, sizeof(k_be));
+        mmgr_buf_zero(k_be, sizeof(k_be));
         cli_fail("no session identifier after key exchange");
         return EMBED_FALSE;
     }
@@ -334,10 +334,10 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
                                  .k_is_string = k_is_string,
                                  .is512 = is512};
     ssh_kex_install_keys(SSH_CLI_SLOT, &kdf_in);
-    mmgr_zero_buf(k_be, sizeof(k_be));
-    mmgr_zero_buf(SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv, sizeof(((SshClientStorage *)0)->kex_priv));
+    mmgr_buf_zero(k_be, sizeof(k_be));
+    mmgr_buf_zero(SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv, sizeof(((SshClientStorage *)0)->kex_priv));
 #if PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761
-    mmgr_zero_buf((uint8_t *)&SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb, sizeof(((SshClientStorage *)0)->hyb));
+    mmgr_buf_zero((uint8_t *)&SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb, sizeof(((SshClientStorage *)0)->hyb));
 #endif
 
     uint8_t nk = SSH_MSG_NEWKEYS;
@@ -445,8 +445,8 @@ static embed_bool build_kex_public(void)
         BignumV.to_bytes_args.in = &e;
         Bignum.to_bytes(work);
         SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len = 256;
-        mmgr_zero_buf(&x, sizeof(x));
-        mmgr_zero_buf(&e, sizeof(e));
+        mmgr_buf_zero(&x, sizeof(x));
+        mmgr_buf_zero(&e, sizeof(e));
         return EMBED_TRUE;
     }
 #if PROTOCORE_ENABLE_PQC_KEX
@@ -461,9 +461,9 @@ static embed_bool build_kex_public(void)
         RngV.fill_args.len = sizeof(z);
         Rng.fill(protocore_rng_span());
         MlKem.keygen(work, d, z, ek, SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb.mlkem_dk);
-        mmgr_zero_buf(d, sizeof(d));
-        mmgr_zero_buf(z, sizeof(z));
-        mmgr_zero_buf(ek, sizeof(ek)); // ek persists inside mlkem_dk
+        mmgr_buf_zero(d, sizeof(d));
+        mmgr_buf_zero(z, sizeof(z));
+        mmgr_buf_zero(ek, sizeof(ek)); // ek persists inside mlkem_dk
         RngV.fill_args.out = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
         RngV.fill_args.len = 32;
         Rng.fill(protocore_rng_span());
@@ -486,7 +486,7 @@ static embed_bool build_kex_public(void)
             return EMBED_FALSE;
         }
         Sntrup761.keypair(work, pk, SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb.sntrup_sk);
-        protocore_plain_guard()->persistent_buf_release(
+        protocore_plain_guard()->buf_release(
             pk, protocore_plain_owner()); // pk persists inside sntrup_sk at PROTOCORE_SNTRUP761_SK_PK_OFFSET
         RngV.fill_args.out = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
         RngV.fill_args.len = 32;
@@ -498,6 +498,9 @@ static embed_bool build_kex_public(void)
         return EMBED_TRUE;
     }
 #endif
+    default:
+        // A key exchange that this build leaves out has no public value.
+        break;
     }
     return EMBED_FALSE;
 }
@@ -551,7 +554,7 @@ static embed_bool handle_server_kexinit(const uint8_t *p, size_t len)
         embed_bool ok =
             EMBED_CALL(spat.ok, SpatiumCfg, .span = w) && (SshClient.msg.payload = out, SshClient.msg.len = w.pos,
                                                            cli_send(protocore_ssh_client_span()), SshClient.ok);
-        protocore_plain_guard()->persistent_buf_release(out, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(out, protocore_plain_owner());
         return ok;
     }
 #endif
@@ -582,7 +585,7 @@ static embed_bool handle_server_kexinit(const uint8_t *p, size_t len)
         embed_bool ok =
             EMBED_CALL(spat.ok, SpatiumCfg, .span = w) && (SshClient.msg.payload = out, SshClient.msg.len = w.pos,
                                                            cli_send(protocore_ssh_client_span()), SshClient.ok);
-        protocore_plain_guard()->persistent_buf_release(out, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(out, protocore_plain_owner());
         return ok;
     }
 #endif
@@ -652,12 +655,10 @@ static void cli_crypto_work(const uint8_t *work)
 // algorithm, and negotiates the ones that the remote server supports. It uses the transport crypto. Thus each primitive
 // uses the hardware of the target.
 //
-// RSA/DH use the MPI unit, and AES/SHA their own units. NIST P-256 (ecdh-sha2-nistp256 + ecdsa-sha2-nistp256) uses the
-// ECC / ECDSA accelerators where they exist. On the P4, the ecc_alt/ecdsa_alt of mbedTLS route to them
-// (esp_ecc_point_multiply / esp_ecdsa_verify), at ~5 ms per point-mul on hardware.
-//
-// curve25519/ed25519 and ML-KEM-768 have no hardware path on any ESP32, because the ECC unit does only NIST prime
-// curves. Thus those run in software on every variant.
+// RSA/DH use the MPI unit, and AES/SHA their own units where the HALs drive them. NIST P-256 (ecdh-sha2-nistp256 +
+// ecdsa-sha2-nistp256) and curve25519/ed25519 run each field multiply on the single-shot MODMULT of the MPI unit.
+// That is where the die has one (crypto/asymmetric/ecdsa and fe25519). On every other die, they run in software.
+// ML-KEM-768 runs in software on every variant.
 static const char NAME_ED25519[] = "ssh-ed25519";
 
 // Frame @p payload as a binary packet (encrypted after NEWKEYS), and write it to the remote server.
@@ -1196,7 +1197,7 @@ static void cli_fail(const char *why)
 // here for the life of one connection.
 static void cli_wipe(void)
 {
-    mmgr_zero_buf(protocore_ssh_client_span(), sizeof(SshClientStorage));
+    mmgr_buf_zero(protocore_ssh_client_span(), sizeof(SshClientStorage));
 }
 
 EMBED_END_DECLS

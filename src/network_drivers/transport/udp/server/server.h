@@ -3,18 +3,18 @@
 
 /**
  * @file server.h
- * @brief Layer 4 UDP, the receiving side: bound ports, their receive rings, and the drain.
+ * @brief Layer 4 UDP, the receive side: bound ports, their receive rings, and the drain.
  *
- * One slot per bound port, and one receive ring per slot. The stack's receive trampoline is its
- * sole producer; poll() is its sole consumer and calls the handler once per datagram. Thus the
- * handler runs in the task that calls poll(), not in the stack's thread.
+ * One entry for each bound port, and one receive ring for each entry. The receive trampoline of the
+ * stack is the only producer of a ring. `poll()` is its only consumer, and calls the handler one time
+ * for each datagram. Thus the handler runs in the task that calls poll(), not in the stack thread.
  *
- * The ring carries framed entries: address, port, and length ahead of the payload. A frame is
- * published once, whole. Thus the consumer never observes a partial one, and a datagram that does not
- * fit the free space is dropped at the trampoline.
+ * The ring holds framed entries: address, port and length before the payload. The trampoline puts a
+ * frame in the ring one time, whole. Thus the consumer never sees a partial frame. The trampoline
+ * drops a datagram that does not fit the free space.
  *
- * Sending is not queued. reply() and sendto() carry the caller's buffer to the wire inside one
- * marshaled call and report what the stack did with it.
+ * A send has no queue. `reply()` and `sendto()` take the buffer of the caller to the wire inside one
+ * marshaled call, and report what the stack did with it.
  *
  * Reached through ::UdpListener.
  *
@@ -34,16 +34,16 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The sender of a received datagram.
  *
- * Address and port by value, copied out of the ring frame by poll(), plus the slot the datagram
- * arrived on so a reply leaves from the same endpoint. Valid for the duration of the handler call.
- * The layout lives in server.c so no stack type escapes the transport.
+ * Address and port by value, which poll() copies out of the ring frame. It also has the entry where
+ * the datagram arrived. Thus a reply leaves from the same endpoint. It is valid while the handler
+ * runs. The layout is in server.c. Thus no stack type goes out of the transport.
  */
 struct protocore_udp_peer;
 
 /**
  * @brief Datagram handler, invoked once per received datagram by poll().
  *
- * @param data  contiguous payload, staged out of the slot's receive ring.
+ * @param data  contiguous payload, copied out of the receive ring of the port.
  * @param len   payload length in bytes.
  * @param peer  reply token, valid only during this call.
  * @param ctx   the opaque context passed to listen().
@@ -54,9 +54,10 @@ typedef void (*protocore_udp_handler)(const uint8_t *data, size_t len, const str
 /** @brief RFC 768 "the creation of new receive ports": what binding one takes. */
 typedef struct
 {
-    protocore_udp_handler handler; ///< what a received datagram is delivered to
-    void *handler_ctx;             ///< the opaque context that handler is given back
+    protocore_udp_handler handler; ///< the handler that gets each received datagram
+    void *handler_ctx;             ///< the opaque context that the handler gets back
     const char *group_ip;          ///< the group to join, as text: an IPv4 group joins by IGMP, an IPv6 one by MLD
+    uint8_t multicast_ttl;         ///< the TTL or Hop Limit of a send to a group, 0 for 1 (RFC 1112 sec 6.1)
 } UdpBindArgs;
 
 /** @brief RFC 768 "an operation that allows a datagram to be sent": where it goes and what it carries. */
@@ -72,24 +73,25 @@ typedef struct
 typedef struct
 {
     const struct protocore_udp_peer *peer; ///< the sender a reply answers
-    char *ip_out;                          ///< where its address is formatted
+    char *ip_out;                          ///< where the call writes its address as text
     size_t ip_cap;                         ///< how much room that has
-    uint16_t *port_out;                    ///< where its port is written
+    uint16_t *port_out;                    ///< where the call writes its port
 } UdpPeerArgs;
 
 /**
- * @brief The receiving side of UDP.
+ * @brief The receive side of UDP.
  *
  * RFC 768 "User Interface": the creation of new receive ports, and receive operations on them that
- * return the data octets and an indication of source port and source address. A caller sets the
- * members a call takes, invokes it through ::UdpListener, and reads the outcome off the same handle.
+ * return the data octets and an indication of source port and source address. A caller sets the members
+ * that a call takes, and calls it through ::UdpListener. The caller then reads the outcome off the
+ * same handle.
  *
  * @var UdpListenerVars::port
  *                                     the receive port a call acts on
  * @var UdpListenerVars::bind
- *                                     what creating a receive port takes
+ *                                     what the creation of a receive port takes
  * @var UdpListenerVars::send_args
- *                                     what sending a datagram takes
+ *                                     what the send of a datagram takes
  * @var UdpListenerVars::peer_args
  *                                     what a sender lookup reads and writes
  * @var UdpListenerVars::ok
@@ -101,30 +103,30 @@ typedef struct
  * @var UdpListenerNs::listen_multicast
  *                                       bind a port and join an IPv4 or IPv6 group on every interface
  * @var UdpListenerNs::leave_multicast
- *                                       leave the group bound on a port and free its slot
+ *                                       leave the group bound on a port and free its entry
  * @var UdpListenerNs::poll
  *                                       deliver received datagrams to their handlers
  * @var UdpListenerNs::reply
- *                                       answer the peer a handler was given
+ *                                       answer the peer that a handler got
  * @var UdpListenerNs::peer_addr
  *                                       copy a peer's address and port out
  * @var UdpListenerNs::sendto
  *                                       send from a bound port to an arbitrary destination
  * @var UdpListenerNs::close
- *                                       unbind a port and free its slot, leaving any group first
+ *                                       leave any group, then unbind a port and free its entry
  * @var UdpListenerNs::joined_group
  *                                       the group a port joined, formatted, or NULL
  *
  * reply() and sendto() send the caller's bytes from where they already are, and report whether the
- * stack took them. There is nothing between the caller and the wire: a refusal means the datagram
- * did not leave, the caller's buffer is untouched, and the caller sends it again. A datagram longer
- * than ::PROTOCORE_UDP_RX_BUF_SIZE is refused.
+ * stack took them. There is nothing between the caller and the wire. A refusal means that the
+ * datagram did not leave, and the buffer of the caller has no change. The caller sends it again.
+ * The send refuses a datagram longer than ::PROTOCORE_UDP_RX_BUF_SIZE.
  */
 typedef struct
 {
     uint16_t port;         ///< the receive port every call names
-    UdpBindArgs bind;      ///< what creating a receive port takes (RFC 768 User Interface)
-    UdpSendArgs send_args; ///< what sending a datagram takes
+    UdpBindArgs bind;      ///< what the creation of a receive port takes (RFC 768 User Interface)
+    UdpSendArgs send_args; ///< what the send of a datagram takes
     UdpPeerArgs peer_args; ///< what a sender lookup reads and writes
     embed_bool ok;
     const char *text;

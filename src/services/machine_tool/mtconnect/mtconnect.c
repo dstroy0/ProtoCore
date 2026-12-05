@@ -89,7 +89,7 @@ static_assert(MTC_OFF_RING % _Alignof(MtConnectObs) == 0,
 static uint8_t *s_span;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(mtconnect_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MTCONNECT_BORROW));
+PROTOCORE_POOL_STORAGE(mtconnect_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MTCONNECT_BORROW));
 LocusCarcerum(mtconnect_span_site, MMGR_MINIMUM_SECURITY(mtconnect_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -245,18 +245,18 @@ static const char *mtc_cat_str(protocore_mtc_category cat)
 static void put_creation_time(uint8_t *work)
 {
     Clock.millis(Clock.internal);
-    struct tm tmv;
-    TimeCompatV.args.epoch = (time_t)(Clock.ms / 1000u);
+    TimeCompatCivil tmv;
+    TimeCompatV.args.epoch = (int64_t)(Clock.ms / 1000u);
     TimeCompatV.args.out = &tmv;
     TimeCompat.gmtime(work);
     put(work, "\" creationTime=\"");
-    if (TimeCompatV.tm_out == NULL)
+    if (TimeCompatV.civil_out == NULL)
     {
         put(work, "1970-01-01T00:00:00Z");
         return;
     }
-    const uint32_t f[6] = {(uint32_t)(tmv.tm_year + 1900), (uint32_t)(tmv.tm_mon + 1), (uint32_t)tmv.tm_mday,
-                           (uint32_t)tmv.tm_hour,          (uint32_t)tmv.tm_min,       (uint32_t)tmv.tm_sec};
+    const uint32_t f[6] = {(uint32_t)tmv.year, (uint32_t)tmv.month + 1u, (uint32_t)tmv.mday,
+                           (uint32_t)tmv.hour, (uint32_t)tmv.minute,     (uint32_t)tmv.second};
     const uint8_t width[6] = {4, 2, 2, 2, 2, 2};
     const char sep[6] = {'-', '-', 'T', ':', ':', 'Z'};
     char ts[21];

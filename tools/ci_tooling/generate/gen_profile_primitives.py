@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writes the primitive defaults of the classic ESP32 profile, in vendor/board_profiles/esp/esp32_defaults.h.
+"""Writes the primitive defaults of the classic ESP32 profile, in ports/board_profiles/esp/esp32_defaults.h.
 
 The classic profile turns each feature off. A primitive, such as a hash, a cipher or Base64, is on exactly when a
 feature that uses it is on. This tool finds those features in src/ and writes one default for each primitive:
@@ -33,7 +33,7 @@ ROOT = dr.repo_root(__file__)
 sys.path.insert(0, os.path.join(ROOT, "tools", "ci_tooling", "build"))
 import gen_modules  # noqa: E402
 
-PROFILE = os.path.join(ROOT, "vendor", "board_profiles", "esp", "esp32_defaults.h")
+PROFILE = os.path.join(ROOT, "ports", "board_profiles", "esp", "esp32_defaults.h")
 TOOL = "tools/ci_tooling/generate/gen_profile_primitives.py"
 BEGIN = "// BEGIN GENERATED primitive_defaults (%s)" % TOOL
 END = "// END GENERATED primitive_defaults"
@@ -74,12 +74,21 @@ COND = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$")
 DEFINE = re.compile(r"^\s*#\s*define\s+(\w+)")
 TYPEDEF_END = re.compile(r"^\}\s*(\w+)\s*;")
 FUNC = re.compile(r"^[A-Za-z_][\w \t\*]*?\b(\w+)\s*\(")
-EXTERN = re.compile(r"^\s*extern\s+(?:const\s+)?\w+\s+\**\s*(\w+)\s*[;\[]")
+EXTERN = re.compile(r"^\s*extern\s+(?:const\s+)?\w+\s+(?:\*+\s*)?(\w+)\s*[;\[]")
 TABLE = re.compile(r"^\s*(?:PROTOCORE_NS\s+|static\s+)?(?:const\s+)?\w+Ns\s+(\w+)\b")
 TOKEN = re.compile(r"\b[A-Za-z_]\w*\b")
 COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
 STRING = re.compile(r'"(?:\\.|[^"\\])*"')
-GUARD = re.compile(r"^!?\s*defined\s*\(?\s*\w+_H\s*\)?$|^\w+_H$")
+GUARD_TERM = re.compile(r"!?\s*defined\s*(?:\(\s*)?(\w+)\s*\)?|(\w+)")
+
+
+def is_guard(term):
+    """True when term is a header guard `X_H`, or a test of one with `defined`."""
+    m = GUARD_TERM.fullmatch(term)
+    name = (m.group(1) or m.group(2)) if m else ""
+    return len(name) > 2 and name.endswith("_H")
+
+
 KEYWORDS = {
     "static",
     "void",
@@ -219,7 +228,7 @@ def uses(decl, names, dirs):
                         if flag == own:
                             continue
                         parts = ([module_gate] if module_gate else []) + [
-                            s for s in stack if not GUARD.match(strip_parens(s))
+                            s for s in stack if not is_guard(strip_parens(s))
                         ]
                         terms = [t for t in split_and(" && ".join(parts)) if t != flag] if parts else []
                         if terms not in found[flag]:

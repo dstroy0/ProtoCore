@@ -13,8 +13,8 @@
 // for NAV-PVT (92 octets), NAV-TIMEUTC (20) and NAV-SAT (8 + 12*numSvs): each test plants a distinct
 // value at a published offset and asserts the decoder reads it from there.
 
-#include "services/timing_position/ubx/ubx.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/timing_position/ubx/ubx.h"
 
 #include <unity.h>
 

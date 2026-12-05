@@ -9,8 +9,8 @@
 // spells SOH or ETB with any other octet cannot be framed by a peer. The frame cases carry their
 // LRC worked out octet by octet in the comment. Thus a wrong XOR span cannot be reproduced here.
 
-#include "services/fieldbus/directnet/directnet.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/directnet/directnet.h"
 
 #include <unity.h>
 

@@ -3,7 +3,7 @@
 
 /**
  * @file ssh.c
- * @brief Every byte the connections use, one span per slot.
+ * @brief Every byte that the connections use, one span for each connection.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -53,7 +53,7 @@ typedef struct
 static SshOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ssh_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_BORROW));
+PROTOCORE_POOL_STORAGE(ssh_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_BORROW));
 LocusCarcerum(ssh_span_site, MMGR_MAXIMUM_SECURITY(ssh_span_cells));
 
 // The cellblock of each connection, apart from the secure arena and from each other. On a 32-bit word, a cellblock
@@ -61,7 +61,7 @@ LocusCarcerum(ssh_span_site, MMGR_MAXIMUM_SECURITY(ssh_span_cells));
 static_assert(MAX_SSH_CONNS >= 1 && MAX_SSH_CONNS <= 8,
               "MAX_SSH_CONNS takes one cellblock for each connection, and the table below names 8 at most");
 #define SSH_CONN_CELLBLOCK(index_)                                                                                     \
-    ParsMemoriaeInternae(ssh_conn_##index_##_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SLOT_BYTES));              \
+    PROTOCORE_POOL_STORAGE(ssh_conn_##index_##_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SLOT_BYTES));            \
     LocusCarcerum(ssh_conn_##index_##_site, MMGR_MAXIMUM_SECURITY(ssh_conn_##index_##_cells))
 SSH_CONN_CELLBLOCK(0);
 #if MAX_SSH_CONNS > 1
@@ -123,7 +123,8 @@ uint8_t *protocore_ssh_span(void)
     {
         return NULL;
     }
-    // A connection that has no span takes it. Each cellblock holds one span. Thus a refused take refuses each later call too.
+    // A connection that has no span takes it. Each cellblock holds one span. Thus a refused take refuses each later
+    // call too.
     embed_bool taken = EMBED_TRUE;
     for (uint8_t i = 0u; i < MAX_SSH_CONNS; i++)
     {

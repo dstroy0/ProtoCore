@@ -7,8 +7,8 @@
 // accepts). Thus it measures the pure relay bookkeeping + copy cost. The real sockets are elsewhere.
 //
 // Build/flash:  idf.py -C test/performance_benching/relay -t upload --upload-port COM7
-#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "server/net/relay/relay/relay.h"
 
 #include <stdbool.h>

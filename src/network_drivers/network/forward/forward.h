@@ -6,10 +6,12 @@
  * @brief Layer 3 (Network) - the interface forwarding plane (PROTOCORE_ENABLE_FORWARD).
  *
  * RFC 1812 sec 5 "INTERNET LAYER - FORWARDING". A frame that arrives on one interface runs the
- * forwarding walk-through (sec 5.2) and leaves on every interface it is permitted to leave on. The
- * steps this plane runs over opaque bytes are the access list (sec 5.3.9 "Packet Filtering and
- * Access Lists"), the next hop (sec 5.2.4.3 "Next Hop Address"), the controls on forwarding
- * (sec 5.3.11 "Controls on Forwarding"), and the drop under load (sec 5.3.6 "Congestion Control").
+ * forwarding walk-through (sec 5.2). It leaves on every interface that the rules permit. This plane
+ * runs these steps over opaque bytes:
+ *   - the access list (sec 5.3.9 "Packet Filtering and Access Lists")
+ *   - the next hop (sec 5.2.4.3 "Next Hop Address")
+ *   - the controls on forwarding (sec 5.3.11 "Controls on Forwarding")
+ *   - the drop under load (sec 5.3.6 "Congestion Control").
  *
  * The interfaces are layer 1's, over PROTOCORE_PHY_MAX_IFACES rows; this plane reads that registry
  * and calls its send. A (src, dst) pair forwards when an ALLOW control matches and no DENY does; a
@@ -18,11 +20,11 @@
  * PROTOCORE_FWD_MAX_RULES controls, PROTOCORE_FWD_MAX_ACL access-list entries,
  * PROTOCORE_FWD_MAX_ROUTES policy routes.
  *
- * A policy route matches a frame by the same byte pattern the access list uses - any field at a
- * known offset, an EtherType, an IP protocol, a port, an address prefix - and binds it to one
- * egress interface ahead of the (src, dst) fan-out; the first matching route wins. The access list
- * runs first, and the rate cap, the never-reflect step and the counted drop apply to the chosen
- * next hop.
+ * A policy route matches a frame by the same byte pattern as the access list. The pattern can be any
+ * field at a known offset, an EtherType, an IP protocol, a port or an address prefix. The route binds
+ * the frame to one egress interface before the (src, dst) fan-out, and the first route that matches
+ * wins. The access list runs first. The rate cap, the never-reflect step and the counted drop apply to
+ * the selected next hop.
  *
  * The inspection hook (PROTOCORE_FWD_INSPECT) runs an application callback on every frame after the
  * access list and before the route lookup. The callback returns a verdict that passes or drops it.
@@ -53,7 +55,7 @@ EMBED_BEGIN_DECLS
  */
 EMBED_ENUM_BYTE(protocore_fwd_action, PROTOCORE_FWD_DENY = 0, PROTOCORE_FWD_ALLOW = 1, );
 
-/** @brief Wildcard source interface: an entry carrying it matches a frame from any interface. */
+/** @brief Wildcard source interface: an entry with it matches a frame from any interface. */
 #define PROTOCORE_FWD_IF_ANY 0xFF
 
 /** @brief Forwarding counters, monotonic since the last reset. */
@@ -73,12 +75,12 @@ typedef struct
 /** @brief The verdict an inspection hook returns for a frame. */
 EMBED_ENUM_BYTE(protocore_fwd_verdict,
                 PROTOCORE_FWD_INSPECT_PASS = 0, ///< the frame continues to the route lookup and the fan-out
-                PROTOCORE_FWD_INSPECT_DROP = 1, ///< the frame is dropped and counted as inspect_dropped
+                PROTOCORE_FWD_INSPECT_DROP = 1, ///< the plane drops the frame, and counts it as inspect_dropped
 );
 
 /**
- * @brief Ingress inspection hook: reads @p len bytes at @p data arriving on @p src_if and returns a
- *        ::protocore_fwd_verdict. Runs after the access list and before the route lookup.
+ * @brief Ingress inspection hook: it reads the @p len bytes at @p data from @p src_if, and returns a
+ *        ::protocore_fwd_verdict. It runs after the access list and before the route lookup.
  */
 typedef protocore_fwd_verdict (*protocore_fwd_inspect_fn)(uint8_t src_if, const uint8_t *data, uint16_t len, void *ctx);
 #endif
@@ -88,25 +90,25 @@ typedef struct
 {
     uint8_t dst_if;              ///< the destination interface the pair names
     protocore_fwd_action action; ///< ALLOW forwards the pair, DENY blocks it
-    uint16_t rate_cap_per_sec;   ///< frames per second the pair takes; 0 is uncapped (RFC 1812 sec 5.3.6)
+    uint16_t rate_cap_per_sec;   ///< frames per second the pair takes; 0 is no cap (RFC 1812 sec 5.3.6)
 } FwdRuleArgs;
 
 /**
  * @brief The byte pattern an access-list entry or a policy route matches on: @c patlen bytes at
- *        @c offset, compared under @c mask. RFC 1812 sec 5.3.9.
+ *        @c offset, compared under @c pattern_mask. RFC 1812 sec 5.3.9.
  */
 typedef struct
 {
-    const uint8_t *pattern; ///< the bytes to match, read only during the call that stores them
-    const uint8_t *mask;    ///< the bits of each pattern byte that are compared
-    uint16_t offset;        ///< byte offset into the frame where the pattern starts
-    uint8_t patlen;         ///< pattern length, up to PROTOCORE_FWD_ACL_PATLEN; 0 matches any content
+    const uint8_t *pattern;      ///< the bytes to match, read only during the call that stores them
+    const uint8_t *pattern_mask; ///< the bits of each pattern byte that the match compares
+    uint16_t offset;             ///< byte offset into the frame where the pattern starts
+    uint8_t patlen;              ///< pattern length, up to PROTOCORE_FWD_ACL_PATLEN; 0 matches any content
 } FwdMatchArgs;
 
 /** @brief The access list's two verdicts: one entry's, and the one a frame matching none takes. */
 typedef struct
 {
-    protocore_fwd_action action;   ///< what the entry being added does to a matching frame
+    protocore_fwd_action action;   ///< what the new entry does to a frame that matches it
     protocore_fwd_action fallback; ///< what a frame matching no entry takes
 } FwdAclArgs;
 
@@ -114,7 +116,7 @@ typedef struct
 typedef struct
 {
     uint8_t egress_if;         ///< the one interface a matched frame leaves on
-    uint16_t rate_cap_per_sec; ///< frames per second to that next hop; 0 is uncapped
+    uint16_t rate_cap_per_sec; ///< frames per second to that next hop; 0 is no cap
 } FwdRouteArgs;
 
 /** @brief The received frame the forwarding algorithm runs on. RFC 1812 sec 5.2.1. */
@@ -125,7 +127,7 @@ typedef struct
 } FwdFrameArgs;
 
 #if PROTOCORE_FWD_INSPECT
-/** @brief The inspection hook and the pointer it is handed back. */
+/** @brief The inspection hook, and the pointer that it gets back. */
 typedef struct
 {
     protocore_fwd_inspect_fn fn; ///< what runs on every frame; NULL leaves the hook off
@@ -186,7 +188,7 @@ typedef struct
     FwdRouteArgs route; ///< the next hop a policy route binds to
     FwdFrameArgs frame; ///< the frame the forwarding algorithm runs on
 #if PROTOCORE_FWD_INSPECT
-    FwdInspectArgs inspect; ///< the inspection hook and the pointer it is handed back
+    FwdInspectArgs inspect; ///< the inspection hook, and the pointer that it gets back
 #endif
     embed_bool ok;
     uint8_t n;
@@ -228,6 +230,9 @@ void protocore_forward_get_stats(uint8_t *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Forward.reset(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
+//
+// The initializer names each member. A feature flag splits the table, and a positional list would move every member
+// below that arm.
 static const ForwardNs Forward __attribute__((unused)) = {
     .reset = protocore_forward_reset,
     .add_rule = protocore_forward_add_rule,

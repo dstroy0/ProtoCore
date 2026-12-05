@@ -179,7 +179,7 @@ It still does not work? Watch the log of the mail server while the ESP32 tries:
 
 - **Encrypted mail (SMTPS), e.g. a real provider.** Set `cfg.tls = true` and
   `cfg.port = 465`, and build with TLS on: add `-DPROTOCORE_ENABLE_TLS=1` next to
-  `-DPROTOCORE_ENABLE_SMTP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1`. Then TLS encrypts the whole conversation.
+  `-DPROTOCORE_ENABLE_SMTP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1`. Then TLS encrypts the whole conversation.
 
 - **Send a text message (SMS).** Most phone networks accept an address of an "email to SMS gateway".
   Put that address in `MAIL_TO`, for example `5551234567@txt.att.net` for AT&T in the US. To find it,
@@ -196,7 +196,7 @@ SMTP lives inside the library. Thus the flag must reach the whole build:
 pio ci examples/L7-Application/SmtpAlert \
   --board esp32dev \
   --lib "." \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SMTP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SMTP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1"
 ```
 
 (The Arduino IDE reads the flag from `build_opt.h` beside the sketch automatically.)

@@ -15,9 +15,7 @@
 #include "network_drivers/application/sftp/sftp/sftp.h"
 #include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
-#include "shared/time_compat/time_compat.h" // protocore_gmtime_r (portable reentrant UTC)
-
-#include <time.h>
+#include "shared/time_compat/time_compat.h" // TimeCompat.gmtime: the UTC fields of a file date
 
 EMBED_BEGIN_DECLS
 
@@ -626,23 +624,23 @@ void protocore_sftp_format_longname(const uint8_t *work)
     }
     mode[10] = '\0';
 
-    struct tm tmv;
+    TimeCompatCivil tmv;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &tmv, .val = 0, .bytes = sizeof(tmv));
-    TimeCompatV.args.epoch = (time_t)mtime; // mtime==0 -> epoch, a harmless placeholder date
+    TimeCompatV.args.epoch = (int64_t)mtime; // mtime==0 -> epoch, a harmless placeholder date
     TimeCompatV.args.out = &tmv;
     TimeCompat.gmtime(work);
-    // mtime is a uint32_t. Thus t is always inside the range every gmtime implementation accepts and the
-    // conversion yields tm_mon in [0,11] by definition; tmv is zeroed above. Thus even a failed conversion
-    // leaves month 0. The range test is purely a bounds guard on the kMonths[] index below.
-    int mon = (tmv.tm_mon >= 0 && tmv.tm_mon < 12) ? tmv.tm_mon : 0;
+    // mtime is a uint32_t. Thus the instant is always inside the range of the conversion, and the month
+    // is 0 to 11 by definition. The code above sets tmv to zero. Thus a failed conversion leaves month 0.
+    // The range test only guards the kMonths[] index below.
+    const unsigned mon = (tmv.month < 12u) ? tmv.month : 0u;
 
-    // Clipping appenders here, not the fail-closed ones. `longname` is the
-    // draft-ietf-secsh-filexfer display field ("an expanded format for the file name, similar to
-    // what is returned by ls -l"). Thus a short rendering is correct where a refused one would leave
-    // a directory listing with an empty column. The wire framing is the separate length-prefixed
-    // string written by protocore_sftp_wr_string, and that is never clipped. The date is appended in
-    // place and not staged: the two column widths are what `ls -l` alignment means, and
-    // verba_numerus.u64_clip states them directly.
+    // The appenders here clip, and do not fail closed. `longname` is the draft-ietf-secsh-filexfer
+    // display field ("an expanded format for the file name, similar to what is returned by ls -l"). Thus a short text
+    // is correct, where
+    // a refusal would leave a directory listing with an empty column. The wire framing is the separate
+    // length-prefixed string that protocore_sftp_wr_string writes, and it never clips. The date goes
+    // directly into its place, with no copy. The two column widths are the `ls -l` alignment, and
+    // verba_numerus.u64_clip gives them directly.
     size_t sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = mode);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " 1 0 0 ");
@@ -653,10 +651,10 @@ void protocore_sftp_format_longname(const uint8_t *work)
         EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = kMonths[mon]);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " ");
     sb_out = EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint64_t)tmv.tm_mday, .columns = 2);
+                        .val = (uint64_t)tmv.mday, .columns = 2);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " ");
     sb_out = EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint64_t)(tmv.tm_year + 1900), .columns = 5);
+                        .val = (uint64_t)tmv.year, .columns = 5);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " ");
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = name);
     SftpV.n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);

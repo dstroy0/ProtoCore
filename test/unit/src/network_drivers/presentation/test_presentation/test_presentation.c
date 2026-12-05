@@ -1,13 +1,13 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-#include "numeros_scribo/numeros_scribo.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/presentation.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "rx_feed.h"
 #include "server/core/proto_handler/proto_handler.h"
 #if PROTOCORE_ENABLE_WEBSOCKET
@@ -403,7 +403,14 @@ void test_body_over_buf_size_is_413()
 
     char req[RX_BUF_SIZE];
     int big = BODY_BUF_SIZE + 10;
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST /big HTTP/1.1\r\nContent-Length: ") - 1u), "POST /big HTTP/1.1\r\nContent-Length: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(big))}, .nvals = 1u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                                   (uint16_t)(sizeof("POST /big HTTP/1.1\r\nContent-Length: ") - 1u),
+                                                   "POST /big HTTP/1.1\r\nContent-Length: "},
+                                                  MMGR_I64,
+                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                                  MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(big))}, .nvals = 1u));
     push(0, req);
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -427,7 +434,10 @@ void test_overflow_path_sets_414()
         req[i] = 'x';
     }
     req[MAX_PATH_LEN + 10] = '\0';
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (req) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req), .cap = sizeof(req)), .src = (" HTTP/1.1\r\n\r\n"), .cap = sizeof(req) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req), .cap = sizeof(req)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg,
+               .dst = (req) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req), .cap = sizeof(req)),
+               .src = (" HTTP/1.1\r\n\r\n"),
+               .cap = sizeof(req) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req), .cap = sizeof(req)));
     push(0, req);
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -598,13 +608,21 @@ void stress_path_at_exact_limit_no_error()
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
     TEST_ASSERT_NOT_EQUAL(PARSE_ERROR, http_pool[0].parse_state);
-    TEST_ASSERT_EQUAL(MAX_PATH_LEN - 1, (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (http_pool[0].path), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL(MAX_PATH_LEN - 1,
+                      (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (http_pool[0].path), .cap = MMGR_CARCER_MAX));
 }
 
 void stress_body_exactly_buf_size_all_stored()
 {
     char hdr[128];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST /b HTTP/1.1\r\nContent-Length: ") - 1u), "POST /b HTTP/1.1\r\nContent-Length: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(BODY_BUF_SIZE))}, .nvals = 1u));
+    ((int)EMBED_CALL(
+        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST /b HTTP/1.1\r\nContent-Length: ") - 1u),
+                                      "POST /b HTTP/1.1\r\nContent-Length: "},
+                                     MMGR_I64,
+                                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                     MMGR_END},
+        .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(BODY_BUF_SIZE))}, .nvals = 1u));
     push(0, hdr);
     TcpConn *s = &conn_pool[0];
     for (int i = 0; i < BODY_BUF_SIZE; i++)

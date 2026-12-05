@@ -41,7 +41,7 @@ It also removes idle connections:
 ```cpp
 void loop() {
     protocore_coaps_server_poll(); // DTLS handshakes + retransmission + idle reaping
-    handle();     // the TCP server (CoAPs runs off lwIP UDP callbacks + this poll)
+    handle();     // the TCP server (CoAPs runs off UDP callbacks + this poll)
 }
 ```
 

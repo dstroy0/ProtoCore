@@ -22,7 +22,7 @@
 #define PROTOCORE_HASH_MASK (SSH_ZLIB_HASH_SIZE - 1)
 #define PROTOCORE_WINDOW PROTOCORE_SSH_ZLIB_WINDOW // max back-reference distance (power of two)
 #define PROTOCORE_MAX_CHAIN 128                    // bounded hash-chain walk per position
-#define PROTOCORE_NONE 0xFFFF                      // empty hash slot / chain terminator
+#define PROTOCORE_NONE 0xFFFF                      // empty hash entry / chain terminator
 
 // Emit one raw byte (only valid on a byte boundary: the zlib header and sync marker).
 static void put_byte(mmgr_bitor *w, uint8_t b)
@@ -35,7 +35,7 @@ static void put_byte(mmgr_bitor *w, uint8_t b)
     w->out[w->cnt++] = b;
 }
 
-// 3-byte rolling hash into a SSH_ZLIB_HASH_SIZE bucket.
+// The hash of 3 bytes, into a SSH_ZLIB_HASH_SIZE bucket.
 static inline int hash3(const uint8_t *p)
 {
     return (int)(((uint32_t)p[0] << 10 ^ (uint32_t)p[1] << 5 ^ (uint32_t)p[2]) & PROTOCORE_HASH_MASK);
@@ -139,8 +139,8 @@ int protocore_zlib_packet(uint8_t *work, SshDeflate *z, const uint8_t *src, size
     w.nbits = 0;
     w.overflow = EMBED_FALSE;
 
-    // RFC 1950 zlib header, once at stream start: CMF=0x78 (deflate, 32 KB window), FLG=0x9C
-    // (default level, FCHECK making 0x789C divisible by 31). Byte-aligned, before any deflate bits.
+    // RFC 1950 zlib header, one time at stream start: CMF=0x78 (deflate, 32 KB window), FLG=0x9C
+    // (default level; FCHECK makes 0x789C divisible by 31). Byte-aligned, before any deflate bits.
     if (!z->header_sent)
     {
         put_byte(&w, 0x78);
@@ -148,7 +148,7 @@ int protocore_zlib_packet(uint8_t *work, SshDeflate *z, const uint8_t *src, size
         z->header_sent = EMBED_TRUE;
     }
 
-    // One fixed-Huffman block, not final: BFINAL=0 (1 bit), BTYPE=01 (2 bits, value 1).
+    // One fixed-Huffman block that is not the last: BFINAL=0 (1 bit), BTYPE=01 (2 bits, value 1).
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 1);
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 1, .bit_count = 2);
 
@@ -208,8 +208,8 @@ int protocore_zlib_packet(uint8_t *work, SshDeflate *z, const uint8_t *src, size
         }
     }
 
-    // End-of-block, then a Z_SYNC_FLUSH: byte-align via an empty stored block and KEEP its
-    // 0x00 0x00 0xff 0xff tail on the wire (SSH sends it; a zlib inflate() flushes at the boundary).
+    // End-of-block, then a Z_SYNC_FLUSH: byte-align through an empty stored block. KEEP its
+    // 0x00 0x00 0xff 0xff tail on the wire. SSH sends it, and a zlib inflate() flushes at the boundary.
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = z->ll_code[256],
                .bit_count = z->ll_len[256]);                                   // end-of-block symbol
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 1); // BFINAL=0 (empty stored block)

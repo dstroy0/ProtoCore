@@ -214,18 +214,18 @@ static void poly1305_finish(uint8_t *work, const uint8_t *key, uint8_t tag[PROTO
     uint32_t g4 = h[4] + c - (1u << 26);
 
     // Select h if h < p, else h + -p; branch-free.
-    uint32_t mask = (g4 >> 31) - 1; // all-ones when g4 has no borrow (h >= p) -> pick g
-    g0 &= mask;
-    g1 &= mask;
-    g2 &= mask;
-    g3 &= mask;
-    g4 &= mask;
-    mask = ~mask;
-    h[0] = (h[0] & mask) | g0;
-    h[1] = (h[1] & mask) | g1;
-    h[2] = (h[2] & mask) | g2;
-    h[3] = (h[3] & mask) | g3;
-    h[4] = (h[4] & mask) | g4;
+    uint32_t select_mask = (g4 >> 31) - 1; // all-ones when g4 has no borrow (h >= p) -> pick g
+    g0 &= select_mask;
+    g1 &= select_mask;
+    g2 &= select_mask;
+    g3 &= select_mask;
+    g4 &= select_mask;
+    select_mask = ~select_mask;
+    h[0] = (h[0] & select_mask) | g0;
+    h[1] = (h[1] & select_mask) | g1;
+    h[2] = (h[2] & select_mask) | g2;
+    h[3] = (h[3] & select_mask) | g3;
+    h[4] = (h[4] & select_mask) | g4;
 
     // Reassemble h into four 32-bit words (h mod 2^128).
     uint32_t f0 = (h[0]) | (h[1] << 26);

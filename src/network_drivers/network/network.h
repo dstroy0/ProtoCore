@@ -5,11 +5,11 @@
  * @file network.h
  * @brief Layer 3 (Network) - the internet layer: the modules it carries, and its bring-up call.
  *
- * RFC 1122 sec 3 "INTERNET LAYER PROTOCOLS" is what sits here: IP (RFC 791) for v4 and RFC 8200
- * for v6, with address assignment and ICMP beside them. The platform's TCP/IP stack holds the route
- * table and performs RFC 1122 sec 3.3.1 "Routing Outbound Datagrams" itself, the Local/Remote
- * Decision (sec 3.3.1.1) and Gateway Selection (sec 3.3.1.2) included. Thus ::NetworkNs::init runs no
- * routing of its own. The layer names the modules a caller reaches through it.
+ * RFC 1122 sec 3 "INTERNET LAYER PROTOCOLS" sits here: IP (RFC 791) for v4 and RFC 8200 for v6,
+ * with address assignment and ICMP beside them. The TCP/IP stack of the platform holds the route
+ * table. It does RFC 1122 sec 3.3.1 "Routing Outbound Datagrams" itself, with the Local/Remote
+ * Decision (sec 3.3.1.1) and Gateway Selection (sec 3.3.1.2). Thus ::NetworkNs::init runs no routing
+ * of its own. The layer names the modules that a caller gets through it.
  *
  * The module exports one symbol, @ref network. Everything in network.c has internal linkage.
  *
@@ -22,7 +22,7 @@
 
 #include "shared/ip/ip.h"
 
-#include "protocore_config.h" // first: the feature flags the includes below are gated on
+#include "protocore_config.h" // first: the feature flags of the includes below
 #if PROTOCORE_ENABLE_FORWARD
 #include "network_drivers/network/forward/forward.h" // ForwardNs: carried below as network.forward
 #endif
@@ -32,18 +32,18 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The internet layer (RFC 1122 sec 3), and the modules it carries.
  *
- * A caller invokes a call through ::network, passing its borrow, and reaches a
- * carried module by its member of ::networkV: `networkV.ip->parse(work)`.
+ * A caller makes a call through ::network with its borrow. It gets a carried module by its member of
+ * ::networkV: `networkV.ip->parse(work)`.
  *
  * @var networkVars::ip
  *                           an internet address as a value: parse, format, classify, compare
- *                           (RFC 791 sec 1.4 addressing, RFC 8200 for v6)
+ *                           (RFC 791 sec 1.4 addresses, RFC 8200 for v6)
  * @var NetworkNs::init
  *                           bring the layer up. It runs no work: the platform stack holds the route
  *                           table and selects the path (RFC 791 sec 1.4 "Operation")
  *
- * Each carried module is named by pointer. One behind a feature flag is declared under that flag,
- * so the layer names only what the image already contains.
+ * The layer names each carried module by pointer. It declares a module behind a feature flag under
+ * that flag. Thus the layer names only what the image contains.
  *
  * No argument members: init reads nothing. No result members: init reports nothing.
  * No storage member: the layer holds nothing of its own, each carried module owns its state.

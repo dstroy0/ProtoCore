@@ -16,15 +16,26 @@
 #ifndef PROTOCORE_TIME_COMPAT_H
 #define PROTOCORE_TIME_COMPAT_H
 
-#include <time.h> // struct tm and time_t, the types that the conversion fills and reads
+#include "protocore_config.h" // the entry point: protocore_types.h for the widths
 
-#include "protocore_config.h" // the entry point
+/** @brief One instant in UTC, field by field, in the proleptic Gregorian calendar. */
+typedef struct
+{
+    int32_t year;   ///< the Gregorian year, 1970 for the Unix epoch
+    uint16_t yday;  ///< the day of the year, 0 for 1 January
+    uint8_t month;  ///< the month, 0 for January to 11 for December
+    uint8_t mday;   ///< the day of the month, 1 to 31
+    uint8_t hour;   ///< 0 to 23
+    uint8_t minute; ///< 0 to 59
+    uint8_t second; ///< 0 to 59
+    uint8_t wday;   ///< the day of the week, 0 for Sunday to 6 for Saturday
+} TimeCompatCivil;
 
 /** @brief The instant a conversion reads, and the storage it fills. */
 typedef struct
 {
-    time_t epoch;   ///< seconds since the Unix epoch
-    struct tm *out; ///< the caller's destination; must be non-null
+    int64_t epoch;        ///< seconds since the Unix epoch
+    TimeCompatCivil *out; ///< the caller's destination; must be non-null
 } TimeCompatArgs;
 
 /**
@@ -32,19 +43,19 @@ typedef struct
  *
  * @var TimeCompatVars::args
  *                                the instant a conversion reads, and the storage it fills
- * @var TimeCompatVars::tm_out
- *                                @c args.out on success, or NULL when the year does not fit an int
+ * @var TimeCompatVars::civil_out
+ *                                @c args.out on success, or NULL when the year does not fit an int32_t
  * @var TimeCompatNs::gmtime
  *                              convert to broken-down UTC
  *
- * Reentrant: the destination is the caller's. tm_isdst is always 0, because UTC has no daylight time.
+ * Reentrant: the destination is the caller's. UTC has no daylight time, and so the fields hold none.
  *
  * No storage member: nothing is held between calls.
  */
 typedef struct
 {
     TimeCompatArgs args;
-    struct tm *tm_out;
+    TimeCompatCivil *civil_out;
 } TimeCompatVars;
 
 /** @brief The operands and the outcome. */

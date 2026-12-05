@@ -1,11 +1,11 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/network/forward/forward.h"
 #include "server/clock/clock.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -330,7 +330,7 @@ void test_acl_deny_by_byte_pattern()
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
-    ForwardV.match.mask = msk;
+    ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = 1;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
@@ -359,7 +359,7 @@ void test_acl_allowlist_default_deny()
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
-    ForwardV.match.mask = msk;
+    ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = 1;
     ForwardV.acl.action = PROTOCORE_FWD_ALLOW;
     Forward.acl_add(protocore_forward_span());
@@ -384,14 +384,14 @@ void test_acl_first_match_wins()
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = p1;
-    ForwardV.match.mask = m1;
+    ForwardV.match.pattern_mask = m1;
     ForwardV.match.patlen = 1;
     ForwardV.acl.action = PROTOCORE_FWD_ALLOW;
     Forward.acl_add(protocore_forward_span());
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = NULL;
-    ForwardV.match.mask = NULL;
+    ForwardV.match.pattern_mask = NULL;
     ForwardV.match.patlen = 0;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
@@ -414,7 +414,7 @@ void test_acl_src_any_content_wildcard()
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = NULL;
-    ForwardV.match.mask = NULL;
+    ForwardV.match.pattern_mask = NULL;
     ForwardV.match.patlen = 0;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
@@ -436,7 +436,7 @@ void test_acl_entry_src_mismatch_falls_through()
     ForwardV.src_if = 2;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
-    ForwardV.match.mask = msk;
+    ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = 1;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
@@ -460,7 +460,7 @@ void test_acl_short_frame_skips_entry()
     ForwardV.src_if = 1;
     ForwardV.match.offset = 4;
     ForwardV.match.pattern = pat;
-    ForwardV.match.mask = msk;
+    ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = 2;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
@@ -474,7 +474,7 @@ void test_acl_add_validation_and_table_full()
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = big;
-    ForwardV.match.mask = bm;
+    ForwardV.match.pattern_mask = bm;
     ForwardV.match.patlen = PROTOCORE_FWD_ACL_PATLEN + 1;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
@@ -484,7 +484,7 @@ void test_acl_add_validation_and_table_full()
         ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
         ForwardV.match.offset = 0;
         ForwardV.match.pattern = NULL;
-        ForwardV.match.mask = NULL;
+        ForwardV.match.pattern_mask = NULL;
         ForwardV.match.patlen = 0;
         ForwardV.acl.action = PROTOCORE_FWD_ALLOW;
         Forward.acl_add(protocore_forward_span());
@@ -493,7 +493,7 @@ void test_acl_add_validation_and_table_full()
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = NULL;
-    ForwardV.match.mask = NULL;
+    ForwardV.match.pattern_mask = NULL;
     ForwardV.match.patlen = 0;
     ForwardV.acl.action = PROTOCORE_FWD_ALLOW;
     Forward.acl_add(protocore_forward_span());
@@ -506,7 +506,7 @@ void test_acl_add_null_pointer_validation()
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = NULL;
-    ForwardV.match.mask = msk;
+    ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = 1;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
@@ -514,7 +514,7 @@ void test_acl_add_null_pointer_validation()
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
-    ForwardV.match.mask = NULL;
+    ForwardV.match.pattern_mask = NULL;
     ForwardV.match.patlen = 1;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
@@ -528,7 +528,7 @@ static embed_bool route_firstbyte(uint8_t src, char c, uint8_t egress, uint16_t 
     ForwardV.src_if = src;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
-    ForwardV.match.mask = msk;
+    ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = 1;
     ForwardV.route.egress_if = egress;
     ForwardV.route.rate_cap_per_sec = cap;
@@ -631,7 +631,7 @@ void test_route_default_any_content()
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = NULL;
-    ForwardV.match.mask = NULL;
+    ForwardV.match.pattern_mask = NULL;
     ForwardV.match.patlen = 0;
     ForwardV.route.egress_if = 2;
     ForwardV.route.rate_cap_per_sec = 0;
@@ -659,7 +659,7 @@ void test_route_add_validation_and_table_full()
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
-    ForwardV.match.mask = msk;
+    ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = PROTOCORE_FWD_ACL_PATLEN + 1;
     ForwardV.route.egress_if = 2;
     ForwardV.route.rate_cap_per_sec = 0;
@@ -668,7 +668,7 @@ void test_route_add_validation_and_table_full()
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = NULL;
-    ForwardV.match.mask = msk;
+    ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = 1;
     ForwardV.route.egress_if = 2;
     ForwardV.route.rate_cap_per_sec = 0;
@@ -677,7 +677,7 @@ void test_route_add_validation_and_table_full()
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
-    ForwardV.match.mask = NULL;
+    ForwardV.match.pattern_mask = NULL;
     ForwardV.match.patlen = 1;
     ForwardV.route.egress_if = 2;
     ForwardV.route.rate_cap_per_sec = 0;
@@ -745,7 +745,7 @@ void test_inspect_runs_after_acl()
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
-    ForwardV.match.mask = msk;
+    ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = 1;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());

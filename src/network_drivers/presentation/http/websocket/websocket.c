@@ -356,7 +356,7 @@ void protocore_ws_send_frame(uint8_t *work)
                 rsv1 = 0x40;
             }
         }
-        protocore_plain_guard()->persistent_buf_release(scr, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(scr, protocore_plain_owner());
     }
 #endif
 
@@ -369,7 +369,7 @@ void protocore_ws_send_frame(uint8_t *work)
     {
         embed_bool sent = ws_emit_one(slot, (uint8_t)(0x80 | rsv1 | (uint8_t)opcode), payload, len);
 #if PROTOCORE_ENABLE_WS_DEFLATE
-        protocore_plain_guard()->persistent_buf_release(cbuf, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(cbuf, protocore_plain_owner());
 #endif
         WsV.ok = sent;
         return;
@@ -388,7 +388,7 @@ void protocore_ws_send_frame(uint8_t *work)
         if (!ws_emit_one(slot, b0, payload + off, chunk))
         {
 #if PROTOCORE_ENABLE_WS_DEFLATE
-            protocore_plain_guard()->persistent_buf_release(cbuf, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(cbuf, protocore_plain_owner());
 #endif
             return;
         }
@@ -396,7 +396,7 @@ void protocore_ws_send_frame(uint8_t *work)
         first = EMBED_FALSE;
     }
 #if PROTOCORE_ENABLE_WS_DEFLATE
-    protocore_plain_guard()->persistent_buf_release(cbuf, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(cbuf, protocore_plain_owner());
 #endif
     WsV.ok = EMBED_TRUE;
 }
@@ -496,9 +496,9 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
                 (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(INFLATE_SCRATCH_SIZE, protocore_plain_owner());
             if (!in || !out || !tbl)
             {
-                protocore_plain_guard()->persistent_buf_release(tbl, protocore_plain_owner());
-                protocore_plain_guard()->persistent_buf_release(out, protocore_plain_owner());
-                protocore_plain_guard()->persistent_buf_release(in, protocore_plain_owner());
+                protocore_plain_guard()->buf_release(tbl, protocore_plain_owner());
+                protocore_plain_guard()->buf_release(out, protocore_plain_owner());
+                protocore_plain_guard()->buf_release(in, protocore_plain_owner());
                 WsV.conn = ws;
                 WsV.frame.code = WS_CLOSE_PROTOCOL;
                 protocore_ws_close(work); // arena exhausted: fail closed
@@ -522,9 +522,9 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
             InflateResult rc = InflateV.value;
             if (rc == INFLATE_ERR_OVERFLOW)
             {
-                protocore_plain_guard()->persistent_buf_release(tbl, protocore_plain_owner());
-                protocore_plain_guard()->persistent_buf_release(out, protocore_plain_owner());
-                protocore_plain_guard()->persistent_buf_release(in, protocore_plain_owner());
+                protocore_plain_guard()->buf_release(tbl, protocore_plain_owner());
+                protocore_plain_guard()->buf_release(out, protocore_plain_owner());
+                protocore_plain_guard()->buf_release(in, protocore_plain_owner());
                 WsV.conn = ws;
                 WsV.frame.code = WS_CLOSE_TOO_BIG;
                 protocore_ws_close(work);
@@ -533,9 +533,9 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
             }
             if (rc != INFLATE_OK)
             {
-                protocore_plain_guard()->persistent_buf_release(tbl, protocore_plain_owner());
-                protocore_plain_guard()->persistent_buf_release(out, protocore_plain_owner());
-                protocore_plain_guard()->persistent_buf_release(in, protocore_plain_owner());
+                protocore_plain_guard()->buf_release(tbl, protocore_plain_owner());
+                protocore_plain_guard()->buf_release(out, protocore_plain_owner());
+                protocore_plain_guard()->buf_release(in, protocore_plain_owner());
                 WsV.conn = ws;
                 WsV.frame.code = WS_CLOSE_PROTOCOL;
                 protocore_ws_close(work);
@@ -545,9 +545,9 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ws->buf, .src = out, .bytes = dlen);
             ws->msg_len = dlen;
             ws->msg_compressed = EMBED_FALSE;
-            protocore_plain_guard()->persistent_buf_release(tbl, protocore_plain_owner());
-            protocore_plain_guard()->persistent_buf_release(out, protocore_plain_owner());
-            protocore_plain_guard()->persistent_buf_release(in, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(tbl, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(out, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(in, protocore_plain_owner());
         }
 #endif
         // Whole message received - surface it to the application.
@@ -651,42 +651,28 @@ void protocore_ws_feed_byte(uint8_t *work)
                 ws->parse_state = WS_ERROR;
                 return;
             }
-            // RFC 6455 §5.4: the fragment order of data frames.
-            if (!ws_is_control(ws->opcode))
+            // RFC 6455 §5.4: the fragment order of data frames. A continuation with no message in progress is illegal.
+            // A new text/binary frame while a message is still open is illegal too, since the previous message must
+            // finish first.
+            const embed_bool data_frame = !ws_is_control(ws->opcode);
+            const embed_bool continuation = ws->opcode == WS_OP_CONTINUATION;
+            if (data_frame && continuation != (ws->fragmenting != 0))
             {
-                if (ws->opcode == WS_OP_CONTINUATION)
-                {
-                    // A continuation with no message in progress is illegal.
-                    if (!ws->fragmenting)
-                    {
-                        WsV.conn = ws;
-                        WsV.frame.code = WS_CLOSE_PROTOCOL;
-                        protocore_ws_close(work);
-                        ws->parse_state = WS_ERROR;
-                        return;
-                    }
-                }
-                else
-                {
-                    // A new text/binary frame while a message is still open is
-                    // illegal - the previous message must finish first.
-                    if (ws->fragmenting)
-                    {
-                        WsV.conn = ws;
-                        WsV.frame.code = WS_CLOSE_PROTOCOL;
-                        protocore_ws_close(work);
-                        ws->parse_state = WS_ERROR;
-                        return;
-                    }
-                    // Start of a new data message.
-                    ws->msg_opcode = ws->opcode;
-                    ws->msg_len = 0;
+                WsV.conn = ws;
+                WsV.frame.code = WS_CLOSE_PROTOCOL;
+                protocore_ws_close(work);
+                ws->parse_state = WS_ERROR;
+                return;
+            }
+            if (data_frame && !continuation) // the start of a new data message
+            {
+                ws->msg_opcode = ws->opcode;
+                ws->msg_len = 0;
 #if PROTOCORE_ENABLE_WS_DEFLATE
-                    // RSV1 on the first frame of a data message marks it compressed (RFC 7692). The parser obeys it
-                    // only when the handshake negotiated permessage-deflate.
-                    ws->msg_compressed = ws->pmd && (rsv & 0x40);
+                // RSV1 on the first frame of a data message marks it compressed (RFC 7692). The parser obeys it
+                // only when the handshake negotiated permessage-deflate.
+                ws->msg_compressed = ws->pmd && (rsv & 0x40);
 #endif
-                }
             }
             // Validate reserved bits. RSV2/RSV3 are never legal; RSV1 is legal only
             // as the per-message compression flag set above (pmd + new data frame).
@@ -867,7 +853,7 @@ void protocore_ws_reset_frame(uint8_t *work)
 }
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ws_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WS_BORROW));
+PROTOCORE_POOL_STORAGE(ws_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WS_BORROW));
 LocusCarcerum(ws_span_site, MMGR_MAXIMUM_SECURITY(ws_span_cells));
 
 // Designated. Thus a member's position in the struct does not decide what it binds to. This function is not an entry.

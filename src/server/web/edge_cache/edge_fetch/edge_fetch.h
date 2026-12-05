@@ -40,7 +40,7 @@ EMBED_BEGIN_DECLS
 typedef struct EdgeFetchTransport
 {
     int (*open)(void *ctx, const char *host, uint16_t port,
-                uint32_t timeout_ms); ///< cid >= 0, ::PROTOCORE_EDGE_FETCH_OPEN_BUSY, or < 0 on failure
+                uint32_t timeout_ms);            ///< cid >= 0, ::PROTOCORE_EDGE_FETCH_OPEN_BUSY, or < 0 on failure
     embed_bool (*connected)(void *ctx, int cid); ///< step the open along; true once it is up
     embed_bool (*send)(void *ctx, int cid, const void *data, size_t len);
     size_t (*read)(void *ctx, int cid, uint8_t *buf, size_t cap); ///< 0 = nothing available right now

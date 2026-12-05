@@ -241,6 +241,34 @@ static const char *intern(uint8_t *work, const char *s, int len)
     return dst;
 }
 
+// Decodes the octet after a backslash in a StringValue (sec 2.9.4). An escape other than b, f, n, r or t stands for the
+// octet itself. Thus the quotation mark, the backslash and the solidus decode to themselves.
+static inline char escape_decode(char esc)
+{
+    char ch = esc;
+    switch (esc)
+    {
+    case 'b':
+        ch = '\b';
+        break;
+    case 'f':
+        ch = '\f';
+        break;
+    case 'n':
+        ch = '\n';
+        break;
+    case 't':
+        ch = '\t';
+        break;
+    case 'r':
+        ch = '\r';
+        break;
+    default:
+        break;
+    }
+    return ch;
+}
+
 // Read one Value (spec sec 2.9): StringValue, IntValue, FloatValue, BooleanValue or NullValue.
 static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *v)
 {
@@ -258,37 +286,8 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
             char ch = *lx->p++;
             if (ch == '\\' && lx->p < lx->e)
             {
-                char esc = *lx->p++;
-                switch (esc)
-                {
-                case 'b':
-                    ch = '\b';
-                    break;
-                case 'f':
-                    ch = '\f';
-                    break;
-                case 'n':
-                    ch = '\n';
-                    break;
-                case 't':
-                    ch = '\t';
-                    break;
-                case 'r':
-                    ch = '\r';
-                    break;
-                case '"':
-                    ch = '"';
-                    break;
-                case '\\':
-                    ch = '\\';
-                    break;
-                case '/':
-                    ch = '/';
-                    break;
-                default:
-                    ch = esc;
-                    break;
-                }
+                ch = escape_decode(*lx->p);
+                lx->p++;
             }
             if (n >= (int)sizeof(tmp) - 1)
             {
@@ -803,7 +802,7 @@ typedef struct
 static GraphQLOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(graphql_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_GRAPHQL_BORROW));
+PROTOCORE_POOL_STORAGE(graphql_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_GRAPHQL_BORROW));
 LocusCarcerum(graphql_span_site, MMGR_MINIMUM_SECURITY(graphql_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

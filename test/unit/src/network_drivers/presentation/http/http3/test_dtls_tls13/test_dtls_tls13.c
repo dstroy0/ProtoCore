@@ -11,9 +11,9 @@
 // emits. test_rfc8446_hello_retry_request_random and test_rfc8410_ed25519_spki are those two.
 
 #include "crypto/asymmetric/ed25519/ed25519.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

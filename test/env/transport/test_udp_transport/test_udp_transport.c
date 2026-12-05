@@ -1,11 +1,11 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/udp/client/client.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "shared/ip/ip.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -142,8 +142,8 @@ void test_counts_repeated_announcements()
     TEST_ASSERT_EQUAL_INT(12, g_calls);
 }
 
-// An IPv6 group joins through MLD: the stack reports its membership (RFC 2710 sec 4), and a datagram to the group
-// reaches the handler. ff02::fb is the group of Multicast DNS (RFC 6762 sec 3).
+// An IPv6 group joins through MLD. The stack reports its membership (RFC 2710 sec 4), and a datagram to the group
+// reaches the handler. The group of Multicast DNS is ff02::fb (RFC 6762 sec 3).
 void test_an_ipv6_group_is_joined_and_its_datagram_reaches_the_handler()
 {
     static const uint8_t group[16] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0xFBu};
@@ -516,7 +516,8 @@ void test_send_paths_are_captured()
     inject(5683, "192.168.1.30", 5683, (const uint8_t *)"q", 1);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_UINT(5, (unsigned)sent_len());
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("reply"), .other = (sent_bytes()), .bytes = (5))));
+    TEST_ASSERT_EQUAL_INT(
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("reply"), .other = (sent_bytes()), .bytes = (5))));
 
     TEST_ASSERT_EQUAL_UINT16(5683, protocore_net_host_udp_at(protocore_net_host_udp_count() - 1)->dst_port);
 
@@ -541,7 +542,8 @@ void test_send_paths_are_captured()
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     TEST_ASSERT_EQUAL_UINT(6, (unsigned)sent_len());
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("notify"), .other = (sent_bytes()), .bytes = (6))));
+    TEST_ASSERT_EQUAL_INT(
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("notify"), .other = (sent_bytes()), .bytes = (6))));
 }
 
 void test_a_refused_send_reports_the_refusal()

@@ -12,11 +12,11 @@
 // The key and value length limits come from the store this writes into: config_store.h states
 // "Keys are limited to 15 chars (NVS), plus null".
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "server/storage/config_io/config_io.h"
 #include "server/storage/config_store/config_store.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -292,11 +292,13 @@ void test_import_drops_a_line_past_the_store_limits(void)
     size_t pos = 0;
 
     const char *empty_key = "=novalue\n";
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text + pos), .src = (empty_key), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (empty_key), .cap = MMGR_CARCER_MAX)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text + pos), .src = (empty_key),
+               .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (empty_key), .cap = MMGR_CARCER_MAX)));
     pos += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (empty_key), .cap = MMGR_CARCER_MAX);
 
     const char *long_key = "0123456789abcdef=5\n"; // 16 characters before the '='
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text + pos), .src = (long_key), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (long_key), .cap = MMGR_CARCER_MAX)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text + pos), .src = (long_key),
+               .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (long_key), .cap = MMGR_CARCER_MAX)));
     pos += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (long_key), .cap = MMGR_CARCER_MAX);
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text + pos), .src = ("ssid="), .bytes = (5));

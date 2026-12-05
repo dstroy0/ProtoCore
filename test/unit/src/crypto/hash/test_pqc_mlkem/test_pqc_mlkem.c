@@ -172,14 +172,16 @@ void test_tampered_ciphertext_implicitly_rejects(void)
     g_ct[0] ^= 0x01;
     mlkem_decaps(g_dk, g_ct, rej1);
     mlkem_decaps(g_dk, g_ct, rej2);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (real), .other = (rej1), .bytes = (32))) != 0); // not the real key
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(rej1, rej2, 32);  // deterministic
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (real), .other = (rej1), .bytes = (32))) !=
+                     0);                          // not the real key
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(rej1, rej2, 32); // deterministic
     g_ct[0] ^= 0x01;
 
     g_ct[MLKEM768_CT_BYTES - 1] ^= 0x80;
     mlkem_decaps(g_dk, g_ct, rej3);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (real), .other = (rej3), .bytes = (32))) != 0);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (rej1), .other = (rej3), .bytes = (32))) != 0); // a different ciphertext, a different reject key
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (rej1), .other = (rej3), .bytes = (32))) !=
+                     0); // a different ciphertext, a different reject key
     g_ct[MLKEM768_CT_BYTES - 1] ^= 0x80;
 
     mlkem_decaps(g_dk, g_ct, rej1); // restored: the real key comes back
@@ -218,12 +220,14 @@ void test_seeds_determine_the_key_pair(void)
 
     d[0] ^= 0x01;
     mlkem_keygen(d, z, ek2, dk2);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ek), .other = (ek2), .bytes = (MLKEM768_EK_BYTES))) != 0);
+    TEST_ASSERT_TRUE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ek), .other = (ek2), .bytes = (MLKEM768_EK_BYTES))) != 0);
     d[0] ^= 0x01;
 
     // z only feeds the implicit-reject value. Thus ek is unchanged and only dk's tail moves.
     z[0] ^= 0x01;
     mlkem_keygen(d, z, ek2, dk2);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_ek, ek2, MLKEM768_EK_BYTES);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_dk), .other = (dk2), .bytes = (MLKEM768_DK_BYTES))) != 0);
+    TEST_ASSERT_TRUE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_dk), .other = (dk2), .bytes = (MLKEM768_DK_BYTES))) != 0);
 }

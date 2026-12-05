@@ -29,8 +29,8 @@ EMBED_BEGIN_DECLS
  * aes128gcm; key/iv/sn derivation from protocore_hkdf (HKDF-Expand-Label). Phase 1 supports the one
  * cipher suite the whole hand-rolled TLS 1.3 stack uses: TLS_AES_128_GCM_SHA256.
  *
- * Pure, zero heap, host-tested. Not the mbedTLS TCP-TLS engine (network_drivers/tls) - this is the
- * self-contained datagram record layer.
+ * Pure, zero heap, host-tested. This is the self-contained datagram record layer, and not the TCP record
+ * layer of the TLS of ProtoCore (network_drivers/tls).
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.

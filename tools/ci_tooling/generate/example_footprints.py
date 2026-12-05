@@ -4,8 +4,10 @@
 Three subcommands, used by .github/workflows/esp32-build.yml:
 
   example_footprints.py matrix
-      Print a one-line JSON array of {name, ino, flags, feature} for every
-      example .ino, to drive the build matrix. `flags` is the first
+      Print a one-line JSON array of {name, ino, flags, feature, die, board,
+      fqbn} for every example .ino, to drive the build matrix. `die`, `board`
+      and `fqbn` name an S3 with PSRAM for an example that turns on a feature the
+      classic die refuses, and the classic die otherwise. `flags` is the first
       `build_flags=...` documented in the example's README (empty if none);
       `feature` is the example's PROTOCORE_ENABLE_* signature (e.g. "TLS+MTLS"), or
       "core/<name>" when it enables nothing.
@@ -15,19 +17,21 @@ Three subcommands, used by .github/workflows/esp32-build.yml:
       changed `src/services/<sub>/` feature (matched by the `services/<sub>/`
       include in its .ino). Any other changed library path - `src/` (protocore,
       shared primitives, network drivers, a top-level `services/*.h`),
-      `test/core_setup/`, or `include/` - is shared code and falls back to the FULL
+      `ports/`, or `include/` - is shared code and falls back to the FULL
       matrix, the safe default. Empty stdin -> FULL. Thus a workflow_dispatch /
       schedule / first push still rebuilds everything.
 
   example_footprints.py fragment <build.log> <out.json>
-      Parse the `Flash:`/`RAM:` "used N bytes" lines from a `pio ci` build log and
-      write one footprint fragment {feature, example, flags, board, flash_bytes,
-      ram_bytes}, taking feature/example/flags from the EX_* env vars.
+      Parse the `Flash:`/`RAM:` "used N bytes from M bytes" lines from a `pio ci`
+      build log and write one footprint fragment {feature, example, flags, board,
+      flash_bytes, flash_capacity, ram_bytes, ram_capacity}, taking
+      feature/example/flags/board from the EX_* env vars.
 
   example_footprints.py merge <frag_dir> <out.json>
       Merge every fragment under <frag_dir> (recursively) into <out.json>, keyed
       by `feature`, overwriting an existing entry and keeping entries this run did
-      not touch. Output is sorted and stable for a clean diff.
+      not touch. An entry whose example directory no longer exists leaves the record. The
+      output has a stable sort order for a clean diff.
 
   example_footprints.py table <in.json> <out.md>
       Render the per-feature flash/RAM table (docs/FOOTPRINTS.md) from <in.json>.
@@ -43,9 +47,21 @@ from tools.ci_tooling.lib import affected_common as ac
 
 EX_ROOT = "examples"
 
-# esp32dev capacities (bytes) for the percentage columns; from the pio size report.
+# esp32dev capacities (bytes) for the percentage columns of a record without its own; from the pio size report.
 FLASH_CAP = 1310720
 RAM_CAP = 327680
+
+# The classic die refuses these features (src/config/features/feature_en_error.h). An example that turns one of
+# them on builds for an S3 with PSRAM. Each die has a PlatformIO board, an Arduino FQBN and the package of its vendor
+# archives.
+CLASSIC_REFUSED_FEATURES = ("PROTOCORE_ENABLE_TLS", "PROTOCORE_ENABLE_SSH", "PROTOCORE_ENABLE_SSH_CLIENT")
+DIE_CLASSIC = {"die": "esp32", "board": "esp32dev", "fqbn": "esp32:esp32:esp32"}
+DIE_S3 = {"die": "esp32s3", "board": "esp32-s3-devkitc1-n8r8", "fqbn": "esp32:esp32:esp32s3:PSRAM=opi"}
+
+
+def die_for_flags(flags):
+    enabled = set(re.findall(r"-D(PROTOCORE_[A-Z0-9_]+)=1\b", flags))
+    return DIE_S3 if enabled.intersection(CLASSIC_REFUSED_FEATURES) else DIE_CLASSIC
 
 
 def find_flags(readme):
@@ -80,6 +96,7 @@ def all_items():
                 "ino": ino.replace(os.sep, "/"),
                 "flags": flags,
                 "feature": feature_key(flags, os.path.basename(d)),
+                **die_for_flags(flags),
             }
         )
     return items
@@ -109,8 +126,8 @@ def affected_items(items, changed, base=None, head=None):
             continue  # additive gate -> inert for every example that does not enable it
         elif f.startswith("src/services/") and f.count("/") >= 3:
             features.add(f.split("/")[2])  # src/services/<group>/<module>/f.c -> "<group>"
-        elif f.startswith(("src/", "test/core_setup/", "include/")):
-            return items  # shared/core library source (CMakeLists.txt globs src/ + test/core_setup/) -> FULL
+        elif f.startswith(("src/", "ports/", "include/")):
+            return items  # shared/core library source (CMakeLists.txt globs src/ + ports/) -> FULL
         elif f == "tools/ci_tooling/generate/example_footprints.py" or (
             f.startswith(".github/workflows/") and f.endswith("build.yml")
         ):
@@ -151,17 +168,19 @@ def _opt(argv, name):
 def cmd_fragment(logpath, outpath):
     log = open(logpath, encoding="utf-8", errors="replace").read()
 
-    def used(label):
-        m = re.search(label + r":.*?used\s+(\d+)\s+bytes", log)
-        return int(m.group(1)) if m else 0
+    def size_report(label, group):
+        m = re.search(label + r":.*?used\s+(\d+)\s+bytes\s+from\s+(\d+)\s+bytes", log)
+        return int(m.group(group)) if m else 0
 
     frag = {
         "feature": os.environ.get("EX_FEATURE", ""),
         "example": os.environ.get("EX_NAME", ""),
         "flags": os.environ.get("EX_FLAGS", ""),
-        "board": "esp32dev",
-        "flash_bytes": used("Flash"),
-        "ram_bytes": used("RAM"),
+        "board": os.environ.get("EX_BOARD", DIE_CLASSIC["board"]),
+        "flash_bytes": size_report("Flash", 1),
+        "flash_capacity": size_report("Flash", 2),
+        "ram_bytes": size_report("RAM", 1),
+        "ram_capacity": size_report("RAM", 2),
     }
     json.dump(frag, open(outpath, "w", encoding="utf-8", newline="\n"), indent=2)
     print(frag)
@@ -174,6 +193,10 @@ def cmd_merge(frag_dir, out_path):
             data = json.load(open(out_path, encoding="utf-8"))
         except json.JSONDecodeError:
             data = {}
+    # An entry whose example directory is gone describes no build of this tree. Thus it leaves the record.
+    data = {
+        feat: entry for feat, entry in data.items() if os.path.isdir(os.path.join(EX_ROOT, entry.get("example", "")))
+    }
     n = 0
     for frag in sorted(glob.glob(os.path.join(frag_dir, "**", "*.json"), recursive=True)):
         try:
@@ -183,7 +206,11 @@ def cmd_merge(frag_dir, out_path):
         feat = e.get("feature")
         if not feat:
             continue
-        data[feat] = {k: e[k] for k in ("example", "flags", "board", "flash_bytes", "ram_bytes") if k in e}
+        data[feat] = {
+            k: e[k]
+            for k in ("example", "flags", "board", "flash_bytes", "flash_capacity", "ram_bytes", "ram_capacity")
+            if k in e
+        }
         n += 1
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(dict(sorted(data.items())), f, indent=2)
@@ -200,19 +227,21 @@ def cmd_table(in_path, out_path):
     lines = [
         "# ESP32 build footprints",
         "",
-        "The flash and RAM of each feature on `esp32dev`. The **ESP32 Build** CI gets them from the `pio ci`",
-        "size report of each example, and puts them together in [`footprints.json`](footprints.json).",
+        "The flash and RAM of each feature on the board of its row. The **ESP32 Build** CI gets them from the",
+        "`pio ci` size report of each example, and puts them together in [`footprints.json`](footprints.json).",
+        "The classic die refuses TLS and SSH. An example that turns on one of them builds for an S3 with PSRAM.",
         "",
         "> `tools/ci_tooling/generate/example_footprints.py table` writes this file. Do not change it by hand.",
         "",
-        "| Feature | Example | Flash | RAM |",
-        "| --- | --- | --- | --- |",
+        "| Feature | Example | Board | Flash | RAM |",
+        "| --- | --- | --- | --- | --- |",
     ]
     for feat in sorted(data):
         e = data[feat]
         lines.append(
-            f"| `{feat}` | {e.get('example', '')} | "
-            f"{fmt(e.get('flash_bytes', 0), FLASH_CAP)} | {fmt(e.get('ram_bytes', 0), RAM_CAP)} |"
+            f"| `{feat}` | {e.get('example', '')} | {e.get('board', DIE_CLASSIC['board'])} | "
+            f"{fmt(e.get('flash_bytes', 0), e.get('flash_capacity') or FLASH_CAP)} | "
+            f"{fmt(e.get('ram_bytes', 0), e.get('ram_capacity') or RAM_CAP)} |"
         )
     open(out_path, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
     print(f"wrote {out_path}: {len(data)} rows")

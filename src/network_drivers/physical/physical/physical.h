@@ -14,7 +14,7 @@
  * the 6-octet hardware address ARP resolves to (RFC 826 sec "Packet format", ar$hln = 6).
  *
  * Bring-up runs in the backend the PROTOCORE_VENDOR_* selector compiled
- * (`test/core_setup/physical/<vendor>/`), reached through the seam declared below. Failover between
+ * (`ports/<port>/`), reached through the seam declared below. Failover between
  * interfaces belongs to the stack, which reselects the default route when a link drops. Thus this
  * layer adds no manager and no tick. It reads the live default route each time it is asked which
  * interface carries outbound traffic (RFC 1122 sec 3.3.1.2 gateway selection).
@@ -32,7 +32,7 @@
 #include "protocore_config.h" // protocore_if_kind
 
 // There is always a physical (L1) backend to drive. The bring-up (radio, Ethernet PHY, the stack's
-// interface access) lives beside its owner - test/core_setup/physical/<vendor>/ for silicon,
+// interface access) lives beside its owner - ports/<port>/ for silicon,
 // test/core_setup/hal/host/physical/ everywhere else, which is a link that can actually be up and
 // answers from it. Every build compiles one of the two. Thus a link is driven for real on a host as
 // well as on a part.
@@ -170,7 +170,7 @@ protocore_if_kind protocore_net_classify_ip(uint32_t egress_ip, uint32_t sta_ip,
  *
  * Power save and monitor mode are properties of the radio. Thus they belong to the layer that owns
  * the radio. These names carry no platform vocabulary; the flavoring happens at the edge, in
- * test/core_setup/physical/<vendor>/. Each one reports failure when the selected backend has no radio
+ * ports/<port>/. Each one reports failure when the selected backend has no radio
  * (PROTOCORE_PHYSICAL_HAS_BACKEND == 0). Thus callers build and run headless on any target. They are
  * reached through ::Radio, which is radio_power.h's handle.
  * ------------------------------------------------------------------------------------------ */
@@ -304,6 +304,8 @@ typedef struct
  *                                the interface kind a call reports
  * @var PhysicalVars::u32
  *                                an IPv4 a call reports, network byte order
+ * @var PhysicalVars::ip
+ *                                the same IPv4 as octets: ip[0] is the first octet of a.b.c.d (RFC 791 app. B)
  * @var PhysicalVars::n
  *                                the SSID length a readout wrote
  * @var PhysicalVars::u8
@@ -371,7 +373,10 @@ typedef struct
     PhysicalIfaceArgs iface;
     embed_bool ok;
     protocore_if_kind if_kind;
-    uint32_t u32;
+    union {
+        uint32_t u32;
+        uint8_t ip[4];
+    };
     size_t n;
     uint8_t u8;
     int8_t i8;

@@ -80,6 +80,7 @@ The complete sketch ([`Syslog.ino`](Syslog.ino)), the same as the file:
 #define PROTOCORE_ENABLE_SYSLOG 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/net/syslog/syslog.h"
 
@@ -94,7 +95,7 @@ static const uint16_t SYSLOG_PORT = 514;           // 514 = IANA syslog; use 514
 static void access_log(const char *method, const char *path, int status, int len)
 {
     char line[96];
-    snprintf(line, sizeof(line), "%s %s -> %d (%d bytes)", method, path, status, len);
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" -> ") - 1u), " -> "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (") - 1u), " ("}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes)") - 1u), " bytes)"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)), MMGR_VI64((int64_t)(status)), MMGR_VI64((int64_t)(len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (size_t)(sizeof(line)), .spec = spec, .vals = values, .nvals = 4u); }());
     SyslogV.record.severity = status >= 500   ? SYSLOG_ERR
                   : status >= 400 ? SYSLOG_WARNING
                                   : SYSLOG_INFO;
@@ -115,9 +116,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     SyslogV.collector.addr = SYSLOG_SERVER;
     SyslogV.collector.port = SYSLOG_PORT;
@@ -152,8 +152,7 @@ void loop()
     {
         last = millis();
         char hb[48];
-        snprintf(hb, sizeof(hb), "heartbeat uptime=%lus heap=%u", (unsigned long)(millis() / 1000),
-                 (unsigned)ESP.getFreeHeap());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("heartbeat uptime=") - 1u), "heartbeat uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s heap=") - 1u), "s heap="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)(millis() / 1000))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hb), .cap = (size_t)(sizeof(hb)), .spec = spec, .vals = values, .nvals = 2u); }());
         SyslogV.record.severity = SYSLOG_INFO;
         SyslogV.record.msg = hb;
         Syslog.log(protocore_syslog_span());

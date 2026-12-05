@@ -47,7 +47,7 @@ HOW THIS TREE BUILDS - READ THIS BEFORE YOU CHANGE A BUILD FILE
   names the suite that it runs, and does not repeat the files of that suite.
 
 ```
-    build modules    check every declaration under src/, vendor/, include/ and test/core_setup
+    build modules    check every declaration under src/, ports/, include/ and test/core_setup
     build suites     check every declaration under test/unit and test/env
     build cmake      test/CMakeLists.txt: one target and one ctest per env
     build split      a pair still sharing a directory (dry run by default)
@@ -79,7 +79,7 @@ A HWCAP IS NEVER REMOVED. NOT ONE TIME, AND NOT TO MAKE A LINK SUCCEED.
   The fix is to turn it on, and build the arm. Never swap in the portable half, never delete the
   hw source from the env, and never drop the flag.
 
-  A hw arm in src/ that calls vendor silicon MOVES to test/core_setup/hal/<vendor>/, and gets a
+  A hw arm in src/ that calls vendor silicon MOVES to ports/<port>/, and gets a
   guard there. Do not delete it, because the move keeps the vendor cap testable on the host. Both
   arms always stay.
 
@@ -654,7 +654,7 @@ BUILD = {
         "but not declared a dependency, a declared dependency nothing includes, a gate the .c "
         "carries and the declaration does not, a SOURCES file that is not there, a DEPS naming a "
         "module nothing declares, and a path that is not the directory it sits in. "
-        "THE WHOLE TREE, not just src/ - vendor/, include/ and test/core_setup declare modules too. "
+        "THE WHOLE TREE, not just src/ - ports/, include/ and test/core_setup declare modules too. "
         "The DEPS check is the one nothing else does: a module is an OBJECT library, which never "
         "links, so a dependency naming a target that does not exist is resolved by no one at any "
         "stage and silently is not a dependency. "
@@ -913,7 +913,8 @@ PY_WRITE = re.compile(
     r"""open\s*\([^)]*?["'][wax]b?\+?["']|\.write_text\(|\.write_bytes\(|json\.dump\s*\(|"""
     r"""shutil\.(?:copy|copy2|copyfile|copytree|move)\s*\(|os\.(?:replace|rename)\s*\("""
 )
-SH_WRITE = re.compile(r"(?m)(?:^|[^0-9<>&])>>?\s*[^&\s]|(?:^|[|;&(]\s*|\s)(?:cp|mv|tee|install|mkdir)\s")
+SH_REDIRECT = re.compile(r"(?m)(?:^|[^0-9<>&])>>?\s*[^&\s]")
+SH_COPY = re.compile(r"(?m)(?:^|[|;&(]\s*|\s)(?:cp|mv|tee|install|mkdir)\s")
 
 # Flags the file itself READS. A flag it merely hands to something else is that tool's flag. Thus
 # only a declaration or a comparison counts: argparse declares one, and `!=` / `in argv` reads one.
@@ -923,7 +924,8 @@ PY_FLAG = re.compile(
     r"""|(?:not\s+in|in|==|!=)\s*["'](--[a-z0-9][a-z0-9-]*)["']"""
     r"""|argv\.(?:remove|count|index)\(\s*["'](--[a-z0-9][a-z0-9-]*)["']"""
 )
-SH_FLAG = re.compile(r"(?m)^\s*(--[a-z0-9][a-z0-9-]*)\)|\[\s*\"\$\w+\"\s*=\s*\"?(--[a-z0-9][a-z0-9-]*)")
+SH_FLAG_CASE = re.compile(r"(?m)^\s*(--[a-z0-9][a-z0-9-]*)\)")
+SH_FLAG_TEST = re.compile(r"\[\s*\"\$\w+\"\s*=\s*\"?(--[a-z0-9][a-z0-9-]*)")
 
 # Commands a Python file hands to the OS.
 PY_EXEC = re.compile(
@@ -985,7 +987,7 @@ SH_WORD = re.compile(r"(?m)(?:^|[|;&(]|\$\(|`|\bthen\b|\bdo\b|&&|\|\|)\s*([A-Za-
 # A shell script names the tool in three ways: at a command position, in a variable, and in the list of a for. The
 # script pimpl_bench loops `for CC in gcc cc`. The script build_envs keeps pio in PIO="$HOME/.../pio". The script
 # compile_examples keeps the whole ssh command line in one local.
-SH_ASSIGN = re.compile(r"(?m)^\s*(?:local\s+|export\s+|declare\s+)?[A-Za-z_]\w*=[\"']?([^\"'\n]*)")
+SH_ASSIGN = re.compile(r"(?m)^\s*(?:(?:local|export|declare)\s+)?[A-Za-z_]\w*=[\"']?([^\"'\n]*)")
 SH_FOR = re.compile(r"(?m)\bfor\s+\w+\s+in\s+([^;\n]+)")
 
 
@@ -1056,8 +1058,9 @@ def scan_file(path):
         if re.search(r"sys\.executable", src):
             shells.append("python")
     else:
-        writes = bool(SH_WRITE.search(src))
-        flags = [g for m in SH_FLAG.finditer(src) for g in m.groups() if g]
+        writes = bool(SH_REDIRECT.search(src) or SH_COPY.search(src))
+        found = sorted([*SH_FLAG_CASE.finditer(src), *SH_FLAG_TEST.finditer(src)], key=lambda m: m.start())
+        flags = [m.group(1) for m in found]
         shells = sh_commands(src)
     shells = [os.path.basename(s) for s in shells if "/" not in s and "\\" not in s]
     shells = [s for s in shells if s in EXTERNALS or s.endswith("-cli")]

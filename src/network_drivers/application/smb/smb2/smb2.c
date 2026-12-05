@@ -983,7 +983,7 @@ embed_bool protocore_smb2_derive_signing_key(const uint8_t *work, const uint8_t 
         (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_KDF_BORROW, protocore_secure_owner());
     embed_bool kdf_ok = Kdf.ctr_hmac_sha256(w, session_key, 16, fixed, n, out_key, 16);
     const embed_bool derived = kdf_ok;
-    protocore_secure_guard()->persistent_buf_release(w, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w, protocore_secure_owner());
     return derived;
 }
 
@@ -1032,7 +1032,7 @@ static embed_bool smb3_derive_cipher_key(const uint8_t session_key[16], uint16_t
         (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_KDF_BORROW, protocore_secure_owner());
     embed_bool kdf_ok = Kdf.ctr_hmac_sha256(w, session_key, 16, fixed, n, out_key, key_len);
     const embed_bool derived = kdf_ok;
-    protocore_secure_guard()->persistent_buf_release(w, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w, protocore_secure_owner());
     return derived;
 }
 
@@ -1100,7 +1100,7 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
         Aes128GcmV.seal_args.tag_out = tag;
         Aes128Gcm.seal(g);
         Aes128Gcm.key_wipe(g);
-        protocore_secure_guard()->persistent_buf_release(g, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(g, protocore_secure_owner());
     }
         ok = EMBED_TRUE;
         break;
@@ -1121,7 +1121,7 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
         AesGcmV.seal_args.tag_out = tag;
         AesGcm.seal(gcm);
         AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->persistent_buf_release(gcm, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
         ok = EMBED_TRUE;
         break;
@@ -1131,7 +1131,7 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
             (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESCCM_BORROW, protocore_secure_owner());
         embed_bool aes_ccm_ok = AesCcm.seal(c, key, key_len, out + 20, nonce_len, aad, 32, msg, msg_len, ct, tag);
         ok = aes_ccm_ok;
-        protocore_secure_guard()->persistent_buf_release(c, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(c, protocore_secure_owner());
     }
     break;
     default:
@@ -1199,7 +1199,7 @@ size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_
         Aes128Gcm.open(g);
         ok = Aes128GcmV.ok;
         Aes128Gcm.key_wipe(g);
-        protocore_secure_guard()->persistent_buf_release(g, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(g, protocore_secure_owner());
     }
     break;
     case SMB2_ENCRYPTION_AES256_GCM: {
@@ -1220,7 +1220,7 @@ size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_
         AesGcm.open(gcm);
         ok = AesGcmV.ok;
         AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->persistent_buf_release(gcm, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     break;
     case SMB2_ENCRYPTION_AES128_CCM:
@@ -1229,7 +1229,7 @@ size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_
             (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESCCM_BORROW, protocore_secure_owner());
         embed_bool aes_ccm_ok = AesCcm.open(c, key, key_len, aad, nonce_len, aad, 32, ct, ct_len, tag, out);
         ok = aes_ccm_ok;
-        protocore_secure_guard()->persistent_buf_release(c, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(c, protocore_secure_owner());
     }
     break;
     default:

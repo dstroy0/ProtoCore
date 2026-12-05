@@ -49,7 +49,7 @@ static void sha1_of(const uint8_t *data, size_t len, uint8_t out[PROTOCORE_SHA1_
     {
         Sha1.hash(w, data, len, out);
     }
-    secure_guard->persistent_buf_release(w, protocore_secure_owner());
+    secure_guard->buf_release(w, protocore_secure_owner());
 }
 
 // RFC 2104 sec 2 H(K XOR opad, H(K XOR ipad, text)) with text the 8-byte counter C: K is zero-padded
@@ -133,20 +133,20 @@ static uint64_t time_step(const uint8_t *work)
 }
 
 // HOTP(K,C) for the counter the caller set (RFC 4226 sec 5.3).
-void protocore_totp_hotp(uint8_t *work)
+void protocore_totp_hotp(const uint8_t *work)
 {
     TotpV.u32 = hotp_value(TotpV.k, TotpV.keylen, TotpV.step.counter, otp_digit(work));
 }
 
 // RFC 6238 sec 4.2 TOTP = HOTP(K, T).
-void protocore_totp_totp(uint8_t *work)
+void protocore_totp_totp(const uint8_t *work)
 {
     TotpV.u32 = hotp_value(TotpV.k, TotpV.keylen, time_step(work), otp_digit(work));
 }
 
 // RFC 6238 sec 6: match the submitted OTP against T and every step within the drift limit forward
 // and backward of it. Steps below the epoch are skipped; a negative drift matches nothing.
-void protocore_totp_verify(uint8_t *work)
+void protocore_totp_verify(const uint8_t *work)
 {
     TotpV.ok = EMBED_FALSE;
     const int32_t drift = TotpV.check.drift;

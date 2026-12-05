@@ -23,7 +23,7 @@ CHECK = os.path.join(HERE, "utils", "maint", "prose", "docs_check")
 UNREAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "grade_unread.py")
 
 # A finding line, and the first ":<line>:" after at least one octet of path inside it.
-SITE = re.compile(r"^\s*(?:prose|BREAK)\s+(.*)$")
+SITE = re.compile(r"^\s*(?:prose|BREAK)\s(.*)$")
 LINE_MARK = re.compile(r":(\d+):\s*")
 
 
@@ -45,8 +45,9 @@ def main():
     displayed = 0
     for line in (done.stdout + done.stderr).split("\n"):
         site = SITE.match(line)
-        mark = LINE_MARK.search(site.group(1), 1) if site else None
-        found = (site.group(1)[: mark.start()], mark.group(1), site.group(1)[mark.end() :]) if mark else None
+        rest = site.group(1).lstrip() if site else ""
+        mark = LINE_MARK.search(rest, 1) if site else None
+        found = (rest[: mark.start()], mark.group(1), rest[mark.end() :]) if mark else None
         if not found:
             continue
         name, number, what = found[0], int(found[1]), found[2]

@@ -21,8 +21,8 @@ struct ProtoHandler;
 /**
  * @brief The ProtoHandler for sockets accepted on a forwarded listener (RFC 4254 sec 7.2).
  *
- * Listening is this role's (sec 4.1); the sec 7.1 bindings that decide which listeners exist are
- * the connection protocol's. The builtins list installs this handler.
+ * The listen belongs to this role (sec 4.1). The sec 7.1 bindings that decide which listeners
+ * exist belong to the connection protocol. The builtins list installs this handler.
  */
 
 #endif
@@ -46,9 +46,9 @@ struct ProtoHandler;
  * @var SshServerNs::rfwd_listener_close
  *                                        release one
  * @var SshServerNs::proto_handler
- *                                        the dispatch seam an SSH slot is driven through
+ *                                        the dispatch seam that drives an SSH connection
  * @var SshServerNs::rfwd_proto_handler
- *                                        the same for a forwarded slot
+ *                                        the same for a forwarded connection
  */
 typedef struct
 {
@@ -73,17 +73,17 @@ typedef struct
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SshServerV, or a region of the borrow at a fixed offset.
 /**
- * @brief Start listening on @p bind_port for a sec 7.1 remote forward.
+ * @brief Open a listener on @p bind_port for a sec 7.1 remote forward.
  *
  * "The 'address to bind' and 'port number to bind' specify the IP address... and port on which
- * connections for forwarding are to be accepted." Which bindings exist is the connection protocol's
- * decision; the socket that accepts on one is this role's. Thus the pool it comes from is here.
+ * connections for forwarding are to be accepted." The connection protocol decides which bindings
+ * exist. The socket that accepts on a binding belongs to this role. Thus its pool is here.
  *
  * @post SshServerV.i32: An opaque handle for ssh_rfwd_listener_close() and protocore_ssh_forward_binding(),
  *         or -1 when there is no listener capacity or the port could not be bound.
  */
 void protocore_ssh_server_rfwd_listener_open(const uint8_t *work);
-/** @brief Stop accepting on a handle from ssh_rfwd_listener_open(). Open bridges are unaffected. */
+/** @brief Stop the accept on a handle from ssh_rfwd_listener_open(). Open bridges stay open. */
 void protocore_ssh_server_rfwd_listener_close(const uint8_t *work);
 void protocore_ssh_server_proto_handler(const uint8_t *work);
 void protocore_ssh_server_rfwd_proto_handler(const uint8_t *work);

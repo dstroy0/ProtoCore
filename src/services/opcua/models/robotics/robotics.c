@@ -250,7 +250,7 @@ typedef struct
 static RoboticsOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(robotics_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_ROBOTICS_BORROW));
+PROTOCORE_POOL_STORAGE(robotics_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_ROBOTICS_BORROW));
 LocusCarcerum(robotics_span_site, MMGR_MINIMUM_SECURITY(robotics_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

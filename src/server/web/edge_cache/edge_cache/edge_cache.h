@@ -496,7 +496,7 @@ typedef struct
     void (*const store_free_entry)(const uint8_t *work);
     void (*const is_storeable)(const uint8_t *work);
     void (*const build_conditional)(const uint8_t *work);
-    void (*const apply_304)(uint8_t *work);
+    void (*const apply_304)(const uint8_t *work);
 } EdgeCacheNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -524,7 +524,7 @@ void protocore_edge_cache_store_purge_prefix(const uint8_t *work);
 void protocore_edge_cache_store_free_entry(const uint8_t *work);
 void protocore_edge_cache_is_storeable(const uint8_t *work);
 void protocore_edge_cache_build_conditional(const uint8_t *work);
-void protocore_edge_cache_apply_304(uint8_t *work);
+void protocore_edge_cache_apply_304(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `EdgeCache.header_value(work)` resolves to a named

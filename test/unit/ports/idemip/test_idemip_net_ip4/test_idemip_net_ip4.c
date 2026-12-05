@@ -1,0 +1,117 @@
+// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Host tests for the IPv4 send path of the idemIP adapter (ports/idemip/idemip_net.c): the source address, the next
+// hop, and ARP. The peer of test/core_setup/hal/host plays the other hosts on the link and the gateway.
+//
+// RFC 1122 sec 3.2.1.3 keeps the address 0.0.0.0 out of the source of a datagram after initialization. Sec 3.3.1 sends
+// a datagram for another network to the gateway. Sec 2.3.2.1 limits the ARP REQUESTs for one address.
+
+#include "ports/idemip/idemip_net.h" // protocore_net_set_addr4
+#include "protocore_net_host.h"
+
+#include <unity.h>
+
+/** @brief The local port of the datagrams of this suite. */
+#define IP4_TEST_PORT 5402u
+
+/** @brief An address of the network of the stack that holds no ARP row in the stack. */
+#define IP4_UNRESOLVED (HOST_PEER_STACK_IP + 10u)
+
+static protocore_udp_pcb *s_pcb;
+
+void setUp(void)
+{
+    host_peer_begin();
+    s_pcb = protocore_net_udp_new();
+    TEST_ASSERT_NOT_NULL(s_pcb);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(s_pcb, PROTOCORE_NET_ADDR_ANY, IP4_TEST_PORT));
+    protocore_net_host_udp_reset();
+}
+
+void tearDown(void)
+{
+    protocore_net_udp_remove(s_pcb);
+    s_pcb = NULL;
+}
+
+// One datagram of four octets to @p dst, port 9. The result of the send.
+static protocore_net_err send_to(uint32_t dst)
+{
+    protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
+    TEST_ASSERT_NOT_NULL(b);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = "ping", .bytes = 4u);
+    protocore_net_ip to;
+    // Explicit casts take one octet each out of the word
+    protocore_net_ip4_set(&to, (uint8_t)(dst >> 24), (uint8_t)(dst >> 16), (uint8_t)(dst >> 8), (uint8_t)dst);
+    const protocore_net_err sent = protocore_net_udp_sendto(s_pcb, b, &to, 9u);
+    protocore_net_pbuf_free(b);
+    return sent;
+}
+
+// The datagram of this suite that the peer took, or NULL where none came.
+static const protocore_net_host_dgram *taken(void)
+{
+    host_peer_pump();
+    for (size_t i = 0u; i < protocore_net_host_dgram_n; i++)
+    {
+        if (protocore_net_host_dgrams[i].src_port == IP4_TEST_PORT)
+        {
+            return &protocore_net_host_dgrams[i];
+        }
+    }
+    return NULL;
+}
+
+// RFC 1122 sec 3.2.1.3 (a): the address 0.0.0.0 is a source only while the host learns its own address. Thus the
+// stack refuses a send of an application while the interface has no address. The limited
+// broadcast address needs no route. Thus only the refusal keeps the datagram off the link.
+void test_a_datagram_with_no_address_is_refused(void)
+{
+    TEST_ASSERT_TRUE(protocore_net_set_addr4(0u, 0u, 0u));
+    TEST_ASSERT_NOT_EQUAL_INT(PROTOCORE_NET_OK, send_to(0xFFFFFFFFu));
+    TEST_ASSERT_NULL(taken());
+}
+
+// RFC 1122 sec 3.3.1.1: a mask of 32 bits puts no other host on the network of the interface. Thus a datagram to the
+// peer goes to the gateway, and not to the Ethernet broadcast address.
+void test_a_host_mask_sends_through_the_gateway(void)
+{
+    TEST_ASSERT_TRUE(protocore_net_set_addr4(HOST_PEER_STACK_IP, 0xFFFFFFFFu, HOST_PEER_GATEWAY));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, send_to(HOST_PEER_IP));
+    const protocore_net_host_dgram *const d = taken();
+    TEST_ASSERT_NOT_NULL(d);
+    TEST_ASSERT_FALSE(d->link_broadcast);
+}
+
+// RFC 1122 sec 3.3.1.1: a directed broadcast for another network is an address of that network. Thus it goes to the
+// gateway, and not to the Ethernet broadcast address of this link.
+void test_an_off_net_directed_broadcast_goes_through_the_gateway(void)
+{
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, send_to(0xC63364FFu));
+    const protocore_net_host_dgram *const d = taken();
+    TEST_ASSERT_NOT_NULL(d);
+    TEST_ASSERT_FALSE(d->link_broadcast);
+}
+
+// RFC 1122 sec 3.3.6: the directed broadcast of the network of the interface goes to the Ethernet broadcast address.
+void test_the_directed_broadcast_of_the_network_goes_to_each_host(void)
+{
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, send_to((HOST_PEER_STACK_IP & HOST_PEER_MASK) | ~HOST_PEER_MASK));
+    const protocore_net_host_dgram *const d = taken();
+    TEST_ASSERT_NOT_NULL(d);
+    TEST_ASSERT_TRUE(d->link_broadcast);
+}
+
+// RFC 1122 sec 2.3.2.1: the host MUST NOT flood ARP REQUESTs for one address, at most one each second. Five sends to
+// an unresolved address before the REPLY comes thus draw one REQUEST. The last datagram goes out after the REPLY.
+void test_an_unresolved_hop_draws_one_request(void)
+{
+    for (unsigned i = 0u; i < 5u; i++)
+    {
+        TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, send_to(IP4_UNRESOLVED));
+    }
+    TEST_ASSERT_EQUAL_UINT(1u, host_peer_arp_requests());
+    host_peer_advance(100u);
+    TEST_ASSERT_NOT_NULL(taken());
+}

@@ -36,7 +36,7 @@ typedef struct
 static WifiSnifferOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(wifi_sniffer_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WIFI_SNIFFER_BORROW));
+PROTOCORE_POOL_STORAGE(wifi_sniffer_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WIFI_SNIFFER_BORROW));
 LocusCarcerum(wifi_sniffer_span_site, MMGR_MINIMUM_SECURITY(wifi_sniffer_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

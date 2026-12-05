@@ -35,7 +35,7 @@ typedef struct
 static HotswapOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(hotswap_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HOTSWAP_BORROW));
+PROTOCORE_POOL_STORAGE(hotswap_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HOTSWAP_BORROW));
 LocusCarcerum(hotswap_span_site, MMGR_MINIMUM_SECURITY(hotswap_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

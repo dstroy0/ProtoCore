@@ -12,7 +12,7 @@
  * and the outbound Initial / Handshake / 1-RTT packets coalesced back into datagrams. Application
  * streams surface through the callbacks below. Thus the transport engine has no HTTP dependency.
  *
- * Transport-free (no lwIP): @ref QuicConnNs::recv takes a received datagram and @ref QuicConnNs::send
+ * Transport-free: @ref QuicConnNs::recv takes a received datagram and @ref QuicConnNs::send
  * pulls the next one to transmit. Thus the engine is host-testable by shuttling byte buffers between a
  * server connection and a client written in the test. protocore_quic_server wires it to protocore_udp.
  *

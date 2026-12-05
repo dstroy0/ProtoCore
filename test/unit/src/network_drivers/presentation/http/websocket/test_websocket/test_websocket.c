@@ -1,13 +1,13 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "crypto/hash/sha1/sha1.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/presentation/http/websocket/websocket.h"
 #include "network_drivers/transport/tcp/common/common.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "rx_feed.h"
 #include <unity.h>
@@ -38,7 +38,7 @@ static size_t ws_scratch_available(void)
     {
         size_t mid = lo + (hi - lo + 1u) / 2u;
         void *p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
-        protocore_plain_guard()->persistent_buf_release(p, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(p, protocore_plain_owner());
         if (p != NULL)
         {
             lo = mid;
@@ -126,7 +126,8 @@ void test_sha1_rfc6455_handshake_key()
 
     const char *input = "dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     uint8_t digest[PROTOCORE_SHA1_DIGEST_LEN];
-    Sha1.hash(tw, (const uint8_t *)input, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (input), .cap = MMGR_CARCER_MAX), digest);
+    Sha1.hash(tw, (const uint8_t *)input,
+              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (input), .cap = MMGR_CARCER_MAX), digest);
 
     const uint8_t expected[PROTOCORE_SHA1_DIGEST_LEN] = {0xB3, 0x7A, 0x4F, 0x2C, 0xC0, 0x62, 0x4F, 0x16, 0x90, 0xF6,
                                                          0x46, 0x06, 0xCF, 0x38, 0x59, 0x45, 0xB2, 0xBE, 0xC4, 0xEA};
@@ -138,7 +139,8 @@ void test_sha1_different_inputs_different_digests()
     uint8_t d1[PROTOCORE_SHA1_DIGEST_LEN], d2[PROTOCORE_SHA1_DIGEST_LEN];
     Sha1.hash(tw, (const uint8_t *)"abc", 3, d1);
     Sha1.hash(tw, (const uint8_t *)"abd", 3, d2);
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d1), .other = (d2), .bytes = (PROTOCORE_SHA1_DIGEST_LEN))));
+    TEST_ASSERT_NOT_EQUAL(
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d1), .other = (d2), .bytes = (PROTOCORE_SHA1_DIGEST_LEN))));
 }
 
 void test_base64_encode_one_byte()
@@ -542,7 +544,9 @@ void test_ws_parse_payload_stored_correctly()
     WsConn *ws = WsV.found;
     const char *text = "Hello";
     uint8_t frame[16];
-    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
+    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text,
+                              (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX),
+                              EMBED_TRUE);
     push_bytes(0, frame, flen);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1121,7 +1125,9 @@ void stress_ws_parse_incremental_byte_by_byte()
     WsConn *ws = WsV.found;
     const char *text = "Incremental";
     uint8_t frame[20];
-    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
+    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text,
+                              (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX),
+                              EMBED_TRUE);
     for (size_t i = 0; i < flen; i++)
     {
         push_bytes(0, &frame[i], 1);
@@ -1169,8 +1175,12 @@ void stress_ws_parse_two_consecutive_frames()
     const char *t1 = "first";
     const char *t2 = "second";
     uint8_t f1[16], f2[16];
-    size_t l1 = build_frame(f1, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)t1, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t1), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
-    size_t l2 = build_frame(f2, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)t2, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t2), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
+    size_t l1 =
+        build_frame(f1, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)t1,
+                    (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t1), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
+    size_t l2 =
+        build_frame(f2, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)t2,
+                    (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t2), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
 
     push_bytes(0, f1, l1);
     WsV.conn = ws;
@@ -1375,7 +1385,7 @@ void test_ws_permessage_deflate_scratch_exhausted_closes()
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
 
-    protocore_plain_guard()->persistent_buf_release(hog, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
 }
 
 static void feed_compressed_with_arena_leaving(size_t leave)
@@ -1400,7 +1410,7 @@ static void feed_compressed_with_arena_leaving(size_t leave)
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
-    protocore_plain_guard()->persistent_buf_release(hog, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
 }
 
 void test_ws_permessage_deflate_partial_scratch_failures()
@@ -1418,7 +1428,9 @@ void test_ws_pmd_negotiated_uncompressed_frame_accepted()
     ws->pmd = EMBED_TRUE;
     const char *text = "plain";
     uint8_t frame[16];
-    size_t n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
+    size_t n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text,
+                           (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX),
+                           EMBED_TRUE);
     push_bytes(0, frame, n);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1466,7 +1478,7 @@ void test_ws_outbound_binary_and_scratch_starved()
     TEST_ASSERT_EQUAL_UINT8(0x80 | (uint8_t)WS_OP_BINARY, s[0]);
     tcp_capture_disable();
 
-    protocore_plain_guard()->persistent_buf_release(hog, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
     hog = protocore_plain_guard()->temporary_buf_alloc(ws_scratch_available() - (DEFLATE_SCRATCH_SIZE + 8),
                                                        protocore_plain_owner());
     TEST_ASSERT_NOT_NULL(hog);
@@ -1480,7 +1492,7 @@ void test_ws_outbound_binary_and_scratch_starved()
     s = (const uint8_t *)tcp_captured();
     TEST_ASSERT_EQUAL_UINT8(0x80 | (uint8_t)WS_OP_BINARY, s[0]);
     tcp_capture_disable();
-    protocore_plain_guard()->persistent_buf_release(hog, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
 }
 
 void test_ws_outbound_pmd_zero_len_and_control()
@@ -1750,7 +1762,7 @@ void test_ws_send_frame_fragmentation_mid_send_failure()
     Ws.set_frag_size(protocore_ws_span());
     const uint8_t msg[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     tcp_capture_reset();
-    // The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets: the
+    // The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets. The
     // second fragment does not fit.
     TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 6u));
     WsV.conn = ws;

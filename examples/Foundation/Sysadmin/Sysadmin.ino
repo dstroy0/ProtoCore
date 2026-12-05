@@ -11,7 +11,7 @@
  *   2. Responsive CSS-grid styling with dark-mode aesthetics.
  *   3. A hardware-stats endpoint (/api/sysinfo): heap, CPU, WiFi RSSI, etc.
  *   4. A clean reboot sequence: respond to the client first, then restart in
- *      loop() after a 1 s delay so lwIP buffers flush cleanly.
+ *      loop() after a 1 s delay so the transmit buffers flush cleanly.
  *   5. Restricting admin APIs with a custom header check (X-Admin-Token).
  *
  * To run this example:
@@ -303,9 +303,9 @@ void handle_get_sysinfo(uint8_t slot_id, HttpReq *req)
     PhysicalV.read.text = ssid;
     PhysicalV.read.cap = sizeof(ssid);
     Physical.wifi_ssid(protocore_physical_span());
-    uint32_t ip = protocore_physical_egress_ipv4();
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     char ip_str[16];
-    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)(ip & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 8) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 16) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 24) & 0xFF)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip_str), .cap = (size_t)(sizeof(ip_str)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip_str), .cap = (size_t)(sizeof(ip_str)), .spec = spec, .vals = values, .nvals = 4u); }());
 
     char response_buf[384];
     ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"free_heap\":") - 1u), "{\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"min_free_heap\":") - 1u), ",\"min_free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"max_alloc_heap\":") - 1u), ",\"max_alloc_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"uptime_ms\":") - 1u), ",\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"reset_reason\":\"") - 1u), ",\"reset_reason\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"chip_revision\":") - 1u), "\",\"chip_revision\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"cpu_freq_mhz\":") - 1u), ",\"cpu_freq_mhz\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"wifi_rssi\":") - 1u), ",\"wifi_rssi\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"wifi_ssid\":\"") - 1u), ",\"wifi_ssid\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"wifi_channel\":") - 1u), "\",\"wifi_channel\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ip_address\":\"") - 1u), ",\"ip_address\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(ESP.getFreeHeap())), MMGR_VU64((uint64_t)(ESP.getMinFreeHeap())), MMGR_VU64((uint64_t)(ESP.getMaxAllocHeap())), MMGR_VU64((uint64_t)(millis())), MMGR_VSTR((const char *)(get_reset_reason_string(esp_reset_reason()))), MMGR_VI64((int64_t)(ESP.getChipRevision())), MMGR_VI64((int64_t)(ESP.getCpuFreqMHz())), MMGR_VI64((int64_t)(protocore_physical_rssi())), MMGR_VSTR((const char *)(ssid)), MMGR_VI64((int64_t)(protocore_physical_channel())), MMGR_VSTR((const char *)(ip_str))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 11u); }());
@@ -344,9 +344,9 @@ void setup()
         Serial.print(".");
     }
     Serial.println("\nWiFi Online!");
-    uint32_t ip = protocore_physical_egress_ipv4();
-    Serial.printf("Access the dashboard via: http://%u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("Access the dashboard via: http://%u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2],
+                  PhysicalV.ip[3]);
 
     set_cors("*");
 

@@ -15,10 +15,10 @@
 //   test/performance_benching/server/send_pump/host.c -o /tmp/sp && /tmp/sp
 // ```
 
-#include "numeros_scribo/numeros_scribo.h"
 #include "host_bench.h"
-#include <stdint.h>
 #include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include <stdint.h>
 
 #define RESERVE 8
 #define CHUNK 1440 // CHUNK_BUF_SIZE (one TCP MSS)
@@ -28,7 +28,11 @@
 static size_t frame_snprintf(uint8_t *framed, uint8_t *body, size_t n)
 {
     char sz[8];
-    int sn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (size_t)(sizeof(sz)), .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)n))}, .nvals = 1u));
+    int sn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (size_t)(sizeof(sz)),
+                              .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL},
+                                                           {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"},
+                                                           MMGR_END},
+                              .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)n))}, .nvals = 1u));
     uint8_t *start = body - sn;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (start), .src = (sz), .bytes = ((size_t)sn));
     body[n] = '\r';

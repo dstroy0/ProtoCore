@@ -30,7 +30,7 @@ embed_bool protocore_docstore_put(protocore_doc_store *ds, const char *id, uint1
     return protocore_dbm_put(ds->db, id, id_len, json, json_len);
 }
 
-long protocore_docstore_get(protocore_doc_store *ds, const char *id, uint16_t id_len, uint8_t *buf, size_t cap)
+long protocore_docstore_get(const protocore_doc_store *ds, const char *id, uint16_t id_len, uint8_t *buf, size_t cap)
 {
     return protocore_dbm_get(ds->db, id, id_len, buf, cap);
 }

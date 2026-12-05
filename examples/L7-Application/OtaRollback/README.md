@@ -77,6 +77,7 @@ The complete sketch ([`OtaRollback.ino`](OtaRollback.ino)), the same as the file
 #define PROTOCORE_ENABLE_OTA_ROLLBACK 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/update/ota_rollback/ota_rollback.h"
 
@@ -101,14 +102,13 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/ota-state", HTTP_GET, [](uint8_t id, HttpReq *) {
         char b[48];
         OtaRollback.state(ota_rollback_work);
-        snprintf(b, sizeof(b), "{\"img_state\":%u}", (unsigned)OtaRollbackV.img_state);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"img_state\":") - 1u), "{\"img_state\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)OtaRollbackV.img_state))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "application/json", b);
     });
     begin_http(80, NULL);

@@ -188,7 +188,6 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_HTTP_ROUTE:=1 \
                          PROTOCORE_ENABLE_HW_HEALTH:=1 \
                          PROTOCORE_ENABLE_ICCP:=1 \
-                         PROTOCORE_ENABLE_IDEMIP:=1 \
                          PROTOCORE_ENABLE_IEC60870:=1 \
                          PROTOCORE_ENABLE_IFACE_BRIDGE:=1 \
                          PROTOCORE_ENABLE_IKEV2:=1 \
@@ -334,6 +333,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_THREAD:=1 \
                          PROTOCORE_ENABLE_TIME_SOURCE:=1 \
                          PROTOCORE_ENABLE_TLS:=1 \
+                         PROTOCORE_ENABLE_TLS_CLIENT:=1 \
                          PROTOCORE_ENABLE_TLS_POLICY:=1 \
                          PROTOCORE_ENABLE_TLS_RESUMPTION:=1 \
                          PROTOCORE_ENABLE_TLS_RPK:=1 \

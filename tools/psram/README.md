@@ -3,19 +3,29 @@
 
 # Put a large static pool in PSRAM (no heap): a complete guide, step by step
 
-This guide shows how to move a large static ProtoCore pool into the external **PSRAM**, step by step. The
-PSRAM is much larger than the small internal RAM of the ESP32. It uses **no heap at all**. Two pool flags
-use it:
+This guide shows how to move each large static ProtoCore pool into the external **PSRAM**, step by step. The
+PSRAM is much larger than the small internal RAM of the ESP32. It uses **no heap at all**.
 
-| Flag                               | Pool                                                  |
-| ---------------------------------- | ----------------------------------------------------- |
-| `PROTOCORE_H2_POOL_IN_PSRAM=1`     | the HTTP/2 engine pool (~`MAX_CONNS` x 28 KB)         |
-| `PROTOCORE_QUIC_SERVER_IN_PSRAM=1` | the QUIC server pool (QuicConn + H3Conn) and its ring |
+`PROTOCORE_POOLS_IN_PSRAM` puts each pool in PSRAM. `ports/board_profiles/pool_placement.h` sets it to 1 where
+three facts hold. The die has PSRAM support. The core lets `.bss` sit in external memory. The board states that
+it has PSRAM. Each flag below follows it, and a flag that you set takes its place for that one pool:
+
+| Flag                             | Pool                                                  |
+| -------------------------------- | ----------------------------------------------------- |
+| `PROTOCORE_TLS_ARENA_IN_PSRAM`   | the TLS arena                                         |
+| `PROTOCORE_H2_POOL_IN_PSRAM`     | the HTTP/2 engine pool (~`MAX_CONNS` x 28 KB)         |
+| `PROTOCORE_TCP_CLIENT_IN_PSRAM`  | the outbound TCP client pool                          |
+| `PROTOCORE_SSH_ZLIB_IN_PSRAM`    | the SSH compression state of each connection          |
+| `PROTOCORE_QUIC_SERVER_IN_PSRAM` | the QUIC server pool (QuicConn + H3Conn) and its ring |
+
+Each other pool that uses `PROTOCORE_POOL_STORAGE` follows `PROTOCORE_POOLS_IN_PSRAM` too. A frame pool that a
+driver reads by DMA, and a pool that an interrupt reads, stay in internal RAM.
 
 It needs **no knowledge before you start**. If you already know `.bss`, PSRAM and `sdkconfig`, go to
 [The two paths](#the-two-paths).
 
-**You need this only for each pool in the table.** `PROTOCORE_ENABLE_HTTP2` on a board with a bounded DRAM needs
+**In the standard core, `.bss` stays out of PSRAM.** Thus each pool stays in internal RAM until you build the core
+again, as this guide shows. `PROTOCORE_ENABLE_HTTP2` on a board with a bounded DRAM needs
 `PROTOCORE_H2_POOL_IN_PSRAM=1`, and the build stops with an error without it. `PROTOCORE_ENABLE_HTTP3` needs
 `PROTOCORE_QUIC_SERVER_IN_PSRAM=1`, or `PROTOCORE_QUIC_SERVER_ACK_DRAM=1` to accept the pool in internal DRAM.
 
@@ -39,8 +49,8 @@ EXT_RAM_BSS_ATTR static uint8_t pool[48000];   // "put this in PSRAM, please"
 ```
 
 Then, _if the build of the framework allows it_, the linker puts `pool` in a special section,
-`.ext_ram.bss`, which is in PSRAM. That uses no heap. The library does exactly this when you set one of the
-flags above.
+`.ext_ram.bss`, which is in PSRAM. That uses no heap. The library does the same for each pool that a flag above
+puts in PSRAM.
 
 **The problem (it is the reason for this guide).** `EXT_RAM_BSS_ATTR` works only if the build of the
 framework has one setting on:
@@ -332,9 +342,9 @@ After the install of the libraries, it applies two small compatibility fixes by 
 it. The two are different in a way that breaks a sketch build:
 
 1. It removes the new `include/newlib/platform_include/errno.h` shim, which is an `#include_next` wrapper.
-   With the include order of `arduino-cli`, that `#include_next` gets the lwip `errno.h` beside it, and
-   not the `errno.h` of `newlib`. Then `<errno.h>` does not define `errno`, and `FS/vfs_api.cpp` fails with
-   `'errno' was not declared`. The standard libraries do not have that file.
+   With the include order of `arduino-cli`, that `#include_next` gets the network stack `errno.h` of the
+   core beside it, and not the `errno.h` of `newlib`. Then `<errno.h>` does not define `errno`, and
+   `FS/vfs_api.cpp` fails with `'errno' was not declared`. The standard libraries do not have that file.
 2. It makes `__wrap_esp_log_write` / `__wrap_esp_log_writev` local in `libespressif__esp_diagnostics.a`. The
    newer `esp_diagnostics` puts a wrapper on those log symbols. They collide with the
    `esp32-hal-log-wrapper.c` of the Arduino core itself, with a link error for a second definition. The same

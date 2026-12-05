@@ -307,6 +307,42 @@ static size_t scan_string(const char *s, size_t i)
     return 0;
 }
 
+// Scan one JSON object or array at s[i] to the bracket that closes it. A string inside it may hold brackets. Return the
+// index just past the close, or 0 on an unterminated container or string.
+static size_t scan_container(const char *s, size_t i)
+{
+    const char open = s[i];
+    const char close = (open == '{') ? '}' : ']';
+    int depth = 0;
+    while (s[i])
+    {
+        if (s[i] == '"')
+        {
+            const size_t e = scan_string(s, i);
+            if (!e)
+            {
+                return 0;
+            }
+            i = e;
+            continue;
+        }
+        if (s[i] == open)
+        {
+            depth++;
+        }
+        else if (s[i] == close)
+        {
+            depth--;
+            if (depth == 0)
+            {
+                return i + 1;
+            }
+        }
+        i++;
+    }
+    return 0;
+}
+
 // Scan one JSON value at s[i] (no leading ws); return the index just past it, or 0 on error.
 static size_t scan_value(const char *s, size_t i)
 {
@@ -316,36 +352,7 @@ static size_t scan_value(const char *s, size_t i)
     }
     if (s[i] == '{' || s[i] == '[')
     {
-        char open = s[i];
-        char close = (open == '{') ? '}' : ']';
-        int depth = 0;
-        while (s[i])
-        {
-            if (s[i] == '"')
-            {
-                size_t e = scan_string(s, i);
-                if (!e)
-                {
-                    return 0;
-                }
-                i = e;
-                continue;
-            }
-            if (s[i] == open)
-            {
-                depth++;
-            }
-            else if (s[i] == close)
-            {
-                depth--;
-                if (depth == 0)
-                {
-                    return i + 1;
-                }
-            }
-            i++;
-        }
-        return 0;
+        return scan_container(s, i);
     }
     // bare token: number / true / false / null
     size_t start = i;

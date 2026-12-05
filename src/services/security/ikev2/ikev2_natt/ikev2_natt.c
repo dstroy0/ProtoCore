@@ -74,7 +74,7 @@ static size_t natd_hash(const uint8_t *init_spi, const uint8_t *resp_spi, const 
         return 0;
     }
     Sha1.hash(w.buf, in, n, out);
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     return PROTOCORE_IKE_NATD_HASH_LEN;
 }
 

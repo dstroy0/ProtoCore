@@ -77,7 +77,7 @@ typedef struct
     char cache_control_buf[CACHE_CONTROL_BUF_SIZE];
     char extra_hdr[CONN_POOL_SLOTS][EXTRA_HDR_BUF_SIZE];
 } RespCtx;
-static RespCtx s_resp;
+static PROTOCORE_POOL_PLACEMENT RespCtx s_resp;
 
 embed_bool protocore_resp_cors_enabled(void)
 {
@@ -439,7 +439,7 @@ void chunk_send_pump(uint8_t slot_id)
     ConnPoolV.slot = slot_id;
     ConnPool.touch_active(protocore_conn_pool_span());
 
-    // Frame each chunk in ONE buffer. Thus it goes out in a single tcpip_thread round-trip, and not in three (size
+    // Frame each chunk in ONE buffer. Thus it goes out in a single stack-task round-trip, and not in three (size
     // line, body, CRLF), each a ~23 us marshal on the device. Reserve CHUNK_HDR_RESERVE bytes before the body for the
     // "<hex>\r\n" size line, and 2 after it for the CRLF at the end. Thus the source writes the body in place. The
     // whole "<hex>\r\n<body>\r\n" is then one Tcp.conn->send, with no extra copy.
@@ -907,7 +907,7 @@ void protocore_resp_end(uint8_t slot_id, int code, int body_len, embed_bool keep
     if (!pre_flushed)
     {
         ConnPoolV.slot = slot_id;
-        ConnPool.flush(protocore_conn_pool_span()); // a pre_flushed caller already did tcp_output in its final send
+        ConnPool.flush(protocore_conn_pool_span()); // a pre_flushed caller already did the output in its final send
     }
     if (!keep)
     {
@@ -1111,7 +1111,7 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
 
     // HEAD responses carry the headers (incl. Content-Length) but no body. For a
     // body that fits the header scratch, coalesce headers+body into a single send
-    // so the response costs one tcpip_thread round-trip and not two. The final
+    // so the response costs one stack-task round-trip and not two. The final
     // write carries the flush (Tcp.conn->send_flush) and protocore_resp_end skips it. Thus a
     // small keep-alive response is one marshal (write+output).
     if (!head && payload_len > 0 && (size_t)hlen + (size_t)payload_len <= sizeof(header))

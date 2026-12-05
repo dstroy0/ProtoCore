@@ -14,8 +14,8 @@
 // decisions at once: the length field excludes the mnemonic, the prefix is big-endian, and the
 // mnemonic is four raw ASCII octets with no terminator.
 
-#include "services/machine_tool/lsv2/lsv2.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/machine_tool/lsv2/lsv2.h"
 
 #include <unity.h>
 

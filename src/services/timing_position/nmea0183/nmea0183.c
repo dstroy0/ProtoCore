@@ -81,23 +81,10 @@ embed_bool protocore_nmea0183_parse(const char *s, size_t len, Nmea0183 *out)
         return EMBED_FALSE;
     }
 
-    // Find the '*' that introduces the checksum, stopping at any CR/LF.
-    size_t star = 0;
-    embed_bool found = EMBED_FALSE;
-    for (size_t i = 1; i < len; i++)
-    {
-        if (s[i] == '*')
-        {
-            star = i;
-            found = EMBED_TRUE;
-            break;
-        }
-        if (s[i] == '\r' || s[i] == '\n')
-        {
-            break;
-        }
-    }
-    if (!found || star + 2 >= len) // need two checksum hex digits after '*'
+    // Find the '*' that introduces the checksum. The search stops at a CR, a LF or a NUL, which end the sentence.
+    const size_t star = 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + 1, .cap = len - 1u,
+                                        .other = "*\r\n", .other_cap = sizeof("*\r\n"), .ci = EMBED_FALSE);
+    if (star >= len || s[star] != '*' || star + 2 >= len) // need two checksum hex digits after '*'
     {
         return EMBED_FALSE;
     }

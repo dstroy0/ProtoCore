@@ -13,9 +13,9 @@
 // standard itself publishes and not against this implementation's own output. The catalogued
 // CRC-16/ARC check value for "123456789" is asserted beside them as an independent second anchor.
 
-#include "server/peripherals/sdi12/sdi12.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "server/peripherals/sdi12/sdi12.h"
 
 #include <unity.h>
 
@@ -126,12 +126,14 @@ void test_corrupt_data_fails_the_crc(void)
     Sdi12.check_crc(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
 
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (resp), .src = ("0+3.15OqZ"), .cap = MMGR_CARCER_MAX); // one data digit moved
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (resp), .src = ("0+3.15OqZ"),
+               .cap = MMGR_CARCER_MAX); // one data digit moved
     Sdi12V.check_crc_args.resp = resp;
     Sdi12V.check_crc_args.len = 9;
     Sdi12.check_crc(sdi12_work);
     TEST_ASSERT_FALSE(Sdi12V.ok);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (resp), .src = ("0+3.14OqY"), .cap = MMGR_CARCER_MAX); // one CRC octet moved
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (resp), .src = ("0+3.14OqY"),
+               .cap = MMGR_CARCER_MAX); // one CRC octet moved
     Sdi12V.check_crc_args.resp = resp;
     Sdi12V.check_crc_args.len = 9;
     Sdi12.check_crc(sdi12_work);
@@ -367,7 +369,8 @@ void test_spec_measurement_responses(void)
         uint16_t ready = 0xFFFF;
         uint8_t n = 0xFF;
         Sdi12V.parse_measure_args.resp = CASES[i].resp;
-        Sdi12V.parse_measure_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].resp), .cap = MMGR_CARCER_MAX);
+        Sdi12V.parse_measure_args.len =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].resp), .cap = MMGR_CARCER_MAX);
         Sdi12V.parse_measure_args.addr = &addr;
         Sdi12V.parse_measure_args.ready_sec = &ready;
         Sdi12V.parse_measure_args.num_values = &n;

@@ -4,8 +4,8 @@
 // FreeRTOS queue mock for native host builds
 
 #pragma once
-#include "memoria_operor/memoria_operor.h"
 #include "FreeRTOS.h"
+#include "memoria_operor/memoria_operor.h"
 
 inline QueueHandle_t xQueueCreate(uint32_t, size_t)
 {

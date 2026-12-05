@@ -5,9 +5,9 @@
  * @file host_peer.h
  * @brief The peer of a host suite: the far end of the host link, which speaks ARP, TCP and UDP to the stack.
  *
- * A suite drives the stack of idemIP through this peer. The peer answers ARP for its own address and for the gateway,
- * opens TCP connections to the stack, sends data on them, takes and acknowledges each segment that the stack sends,
- * and keeps each octet of TCP data and each UDP datagram that the stack sent.
+ * A suite drives the stack of idemIP through this peer. The peer answers ARP for its own address and for the gateway.
+ * It opens TCP connections to the stack, and sends data on them. It takes and acknowledges each segment that the stack
+ * sends, and keeps each octet of TCP data and each UDP datagram that the stack sent.
  *
  * The capture calls that the suites name read what the peer kept: tcp_captured() and the protocore_net_host_*
  * calls. Each one runs the stack and the peer until the wire is quiet before it reads.
@@ -24,9 +24,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "embed_compiler_directives.h"    // EMBED_BEGIN_DECLS
-#include "embed_types.h"                  // embed_bool
-#include "vendor/idemip/idemip_answers.h" // protocore_pcb, protocore_net_ip, protocore_net_err
+#include "embed_compiler_directives.h"   // EMBED_BEGIN_DECLS
+#include "embed_types.h"                 // embed_bool
+#include "ports/idemip/idemip_answers.h" // protocore_pcb, protocore_net_ip, protocore_net_err
 
 EMBED_BEGIN_DECLS
 
@@ -34,7 +34,7 @@ EMBED_BEGIN_DECLS
  * @brief The address of interface 0 of the stack, host order: 192.0.2.200 (RFC 5737).
  *
  * @note The suites name the low addresses of the network as remote hosts, 192.0.2.1 most of all. The stack takes an
- *       address that no suite names, and so a datagram from a remote host never carries the address of the stack.
+ *       address that no suite names. Thus a datagram from a remote host never carries the address of the stack.
  */
 #define HOST_PEER_STACK_IP 0xC00002C8u
 /** @brief The address of the peer, host order: 192.0.2.2. */
@@ -73,8 +73,8 @@ void host_peer_pump(void);
 int host_peer_connect(uint16_t port);
 
 /**
- * @brief Send a SYN from the peer to @p port of the stack, and answer the SYN,ACK of the stack with a RST, as the kernel
- *        of a host that sent no SYN answers one.
+ * @brief Send a SYN from the peer to @p port of the stack, and answer the SYN,ACK of the stack with a RST. The kernel
+ * of a host that sent no SYN answers one the same way.
  *
  * @return true where the stack answered the SYN with a SYN,ACK
  */
@@ -87,6 +87,16 @@ embed_bool host_peer_syn_refused(uint16_t port);
  * @return the connection of the peer, or -1 when the stack holds no global address or did not answer the SYN
  */
 int host_peer_connect6(uint16_t port);
+
+/**
+ * @brief Send a SYN to @p port of the stack, and hold back the ACK of its SYN,ACK.
+ *
+ * @return the connection, or -1 where the stack sent no SYN,ACK
+ */
+int host_peer_syn_held(uint16_t port);
+
+/** @brief Send the ACK that host_peer_syn_held() kept back on connection @p conn. */
+void host_peer_handshake_finish(int conn);
 
 /** @brief Send @p len octets of data on connection @p conn. The octets that the window of the stack takes go out. */
 size_t host_peer_send(int conn, const void *data, size_t len);
@@ -133,8 +143,8 @@ void host_peer_stall(int conn, embed_bool stall);
 embed_bool host_peer_room(protocore_pcb *pcb, uint16_t room);
 
 /**
- * @brief Leave @p left segments free in the TCB of @p pcb. The call takes the others with one-octet writes, and the peer
- *        holds its ACK of them back, until host_peer_hold() stops the hold. The capture does not take the writes.
+ * @brief Leave @p left segments free in the TCB of @p pcb. The call takes the others with one-octet writes, and the
+ * peer holds its ACK of them back, until host_peer_hold() stops the hold. The capture does not take the writes.
  *
  * @return EMBED_TRUE where the TCB has @p left segments free now
  */
@@ -191,14 +201,74 @@ void host_peer_udp_send(uint16_t src_port, uint16_t dst_port, const void *data, 
  */
 embed_bool host_peer_dhcp_lease(uint32_t address, uint32_t dns);
 
+/** @brief Answer each of the next @p count DHCPREQUEST messages with a DHCPNAK (RFC 2131 sec 4.3.2). */
+void host_peer_dhcp_nak(unsigned count);
+
+/** @brief The DHCPDECLINE messages that the stack sent (RFC 2131 sec 4.4.1). */
+unsigned host_peer_dhcp_declines(void);
+
+/** @brief Send one ARP Announcement of @p address from the peer (RFC 5227 sec 1.1), as a second host that uses it. */
+void host_peer_arp_announce(uint32_t address);
+
+/** @brief The ARP Probes that the stack sent (RFC 5227 sec 1.1): REQUESTs with a sender IP address of zero. */
+unsigned host_peer_arp_probes(void);
+
+/** @brief The ARP Announcements that the stack sent (RFC 5227 sec 1.1): REQUESTs with the same sender and target. */
+unsigned host_peer_arp_announcements(void);
+
+/** @brief The other ARP REQUESTs that the stack sent (RFC 826): those that resolve an address. */
+unsigned host_peer_arp_requests(void);
+
 /**
- * @brief Bring IPv6 up on the link, as the router of the link does: the peer advertises the prefix HOST_PEER_PREFIX6
+ * @brief The MTU of the path behind the gateway (RFC 1191 sec 2). 0 is no limit.
+ *
+ * The gateway drops each IPv4 datagram of the stack that has DF set and passes @p mtu. It answers each one with a
+ * Datagram Too Big. @p quote_shift moves the quoted TCP sequence number, as a forged message does (RFC 5927 sec 7.2).
+ */
+void host_peer_path_mtu(uint16_t mtu, uint32_t quote_shift);
+
+/** @brief The Datagram Too Big messages that the gateway sent (RFC 1191 sec 2). */
+unsigned host_peer_too_bigs(void);
+
+/** @brief The longest TCP text of the stack that the path carried since the last call. The call sets it to 0. */
+uint16_t host_peer_tcp_text_max(void);
+
+/** @brief The last IPv4 TCP segment of the stack had DF set (RFC 1191 sec 3). */
+embed_bool host_peer_tcp_df(void);
+
+/**
+ * @brief Bring IPv6 up on the link, as the router of the link does. The peer advertises the prefix HOST_PEER_PREFIX6
  *        (RFC 4861 sec 6.2), and answers each Router Solicitation after this call. The virtual clock moves over the
  *        Duplicate Address Detection of the stack (RFC 4862 sec 5.4).
  *
  * @return EMBED_TRUE when the stack holds a preferred global address, which @p global takes where it is not NULL
  */
 embed_bool host_peer_ipv6_up(protocore_net_ip *global);
+
+/**
+ * @brief Send one Neighbor Solicitation for @p target to @p dst (RFC 4861 sec 4.3). It comes from the unspecified
+ *        address when @p from_unspecified is true, and from the link-local address of the peer otherwise. It carries
+ *        a Source Link-Layer Address option when @p sllao is true.
+ *
+ * @return the Neighbor Advertisements that the stack sent in answer
+ */
+unsigned host_peer_ns_answers(const uint8_t target[16], const uint8_t dst[16], embed_bool from_unspecified,
+                              embed_bool sllao);
+
+/**
+ * @brief Send one Neighbor Advertisement for @p target to @p dst, with the flags @p flags (RFC 4861 sec 4.4). It comes
+ *        from the link-local address of the peer, with a Target Link-Layer Address option.
+ */
+void host_peer_na_inject(const uint8_t target[16], const uint8_t dst[16], uint8_t flags);
+
+/** @brief Move the virtual clock @p ms forward, in steps of a tenth of a second, and pump after each step. */
+void host_peer_advance(uint32_t ms);
+
+/**
+ * @brief Send one Router Advertisement of the prefix HOST_PEER_PREFIX6, with the Retrans Timer @p retrans_ms (RFC 4861
+ *        sec 4.2, 0 for unspecified). Each later answer to a Router Solicitation carries the same field.
+ */
+void host_peer_ra_send(uint32_t retrans_ms);
 
 /** @brief The Multicast Listener Reports that the peer keeps a record of. */
 #define HOST_PEER_MLD_LOG 8u
@@ -210,8 +280,18 @@ embed_bool host_peer_ipv6_up(protocore_net_ip *global);
 embed_bool host_peer_mld_reported(const uint8_t group[16]);
 
 /**
- * @brief Send one UDP datagram from the global IPv6 address of the peer to the IPv6 address @p dst, a group or a
- *        unicast address, at @p dst_port.
+ * @brief The IPv6 source of the first Multicast Listener Report for @p group, into @p source.
+ *
+ * @return EMBED_FALSE where the stack sent no report for @p group since the case began
+ */
+embed_bool host_peer_mld_report_source(const uint8_t group[16], uint8_t source[16]);
+
+/** @brief The Multicast Listener Done messages (RFC 2710 sec 4) that the stack sent since the case began. */
+unsigned host_peer_mld_dones(void);
+
+/**
+ * @brief Send one UDP datagram from the global IPv6 address of the peer to the IPv6 address @p dst, at @p dst_port.
+ *        The address @p dst is a group or a unicast address.
  */
 void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, size_t len);
 
@@ -237,7 +317,11 @@ typedef struct
     uint16_t src_port;
     uint16_t dst_port;
     uint8_t tos;
-    uint32_t ms; ///< the virtual clock when the peer took it
+    uint8_t ttl;               ///< the TTL of IPv4, or the Hop Limit of IPv6
+    embed_bool link_broadcast; ///< the frame went to the Ethernet broadcast address
+    embed_bool df;             ///< the IPv4 header had DF set (RFC 791 sec 3.1)
+    uint16_t ip_id;            ///< the Identification field of the IPv4 header (RFC 791 sec 3.1)
+    uint32_t ms;               ///< the virtual clock when the peer took it
     uint16_t len;
     uint8_t data[PROTOCORE_NET_HOST_DGRAM_LEN];
 } protocore_net_host_dgram;
@@ -268,8 +352,8 @@ protocore_pcb *host_peer_test_open(void);
 protocore_pcb *protocore_net_host_pcb(void);
 
 /**
- * @brief Arm the response that the peer sends as a server. The first request that the stack sends on a connection it
- *        opened to the peer draws the response, and a FIN after it. @p data stays the caller's [BORROWS].
+ * @brief Arm the response that the peer sends as a server. The first request of the stack on a connection to the peer
+ *        draws the response, and a FIN after it. @p data stays the caller's [BORROWS].
  */
 void protocore_net_host_arm_reply(const void *data, size_t len);
 
@@ -293,8 +377,7 @@ void protocore_net_host_udp_reset(void);
  *
  * @return 1 when the stack has a binding on @p port, 0 when it has none
  */
-int protocore_net_host_udp_deliver(uint16_t port, const char *src_ip, uint16_t src_port, const void *data,
-                                   uint16_t n);
+int protocore_net_host_udp_deliver(uint16_t port, const char *src_ip, uint16_t src_port, const void *data, uint16_t n);
 
 /** @brief Drop the captures, the connections of the peer, and each connection and binding of the stack. */
 void protocore_net_host_reset(void);

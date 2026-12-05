@@ -5,7 +5,7 @@
  * @file aes256ctr.c
  * @brief AES-256-CTR implementation (see aes256ctr.h).
  *
- * HW path: the AES-256 block runs on the part's AES accelerator (test/core_setup/hal/esp/esp_aes_hal.h).
+ * HW path: the AES-256 block runs on the part's AES accelerator (ports/esp/esp_aes_hal.h).
  * SW path: the compact software AES-256 of aes_block.h (256-byte forward S-box + GF(2^8)
  * MixColumns). The CTR framing over that block - keystream, counter advance, XOR - is one body.
  *
@@ -111,6 +111,19 @@ static_assert(
 // CTR framing (RFC 3686 / NIST SP800-38A), one body over the seam above
 // ---------------------------------------------------------------------------
 
+// Adds one to the big-endian 16-byte counter block. The carry goes through all 16 bytes. Thus the time does not depend
+// on the value of the counter.
+static void counter_step(uint8_t *counter)
+{
+    unsigned carry = 1u;
+    for (int j = 15; j >= 0; j--)
+    {
+        const unsigned sum = (unsigned)counter[j] + carry;
+        counter[j] = (uint8_t)sum;
+        carry = sum >> 8;
+    }
+}
+
 // XOR the CTR keystream over @p len bytes, advancing @p counter in place.
 static void aes256ctr_stream(uint8_t *work, const uint8_t *key, uint8_t *counter, const uint8_t *in, uint8_t *out,
                              size_t len)
@@ -123,14 +136,8 @@ static void aes256ctr_stream(uint8_t *work, const uint8_t *key, uint8_t *counter
     {
         if (pos == 0)
         {
-            blk_enc(blk, counter, ks);    // keystream = AES(counter)
-            for (int j = 15; j >= 0; j--) // then advance the big-endian counter by one block
-            {
-                if (++counter[j])
-                {
-                    break;
-                }
-            }
+            blk_enc(blk, counter, ks); // keystream = AES(counter)
+            counter_step(counter);     // then advance the counter by one block
         }
         out[i] = in[i] ^ ks[pos];
         pos = (uint8_t)((pos + 1u) & 0x0fu);

@@ -18,8 +18,7 @@
 // way. Thus PMBUS on a vendor with no bus master is not a configuration - it is two requirements
 // that cannot both hold, and the failure belongs here and not three includes deep.
 #if !PROTOCORE_HAS_BUS
-#error                                                                                                                 \
-    "ProtoCore: PROTOCORE_ENABLE_PMBUS needs a bus master (an I2C master). Provide one in test/core_setup/hal/<vendor>, or\
+#error "ProtoCore: PROTOCORE_ENABLE_PMBUS needs a bus master (an I2C master). Provide one in ports/<port>, or\
  turn the driver off - there is no software stand-in for a part on the other end of a bus."
 #endif
 

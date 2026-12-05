@@ -7,9 +7,8 @@ Role: the *device is the server* (ProtoConn::PROTO_SSH on :22). This peer drives
 client (the authoritative SSH-2 stack) forced onto the device's preferred modern suite -
 curve25519-sha256 KEX, ssh-ed25519 host key, chacha20-poly1305@openssh.com record layer - then RFC
 4252 password auth and an RFC 4254 shell channel. It proves the device's binary-packet emit path
-works end to end, not just the crypto primitives: the KEX-stall bug fixed in v5.95.13 passed every
-host unit test because they wired the emit callback themselves; only a real client catches "the server
-completes KEX but never actually replies".
+works end to end, beyond the crypto primitives. The host unit tests wire the emit callback themselves;
+only a real client catches a server that completes KEX and then sends no reply.
 
 With ``--matrix`` it goes further: it reads the algorithms the server actually advertises (from the
 OpenSSH ``-vv`` trace) and then forces the client onto **each** one in turn - every KEX, host-key,
@@ -45,9 +44,7 @@ _MARKER = "pc-interop-echo-42"
 
 
 def add_args(p) -> None:
-    p.add_argument(
-        "--host", required=True, help="device IP / hostname (the SSH server)"
-    )
+    p.add_argument("--host", required=True, help="device IP / hostname (the SSH server)")
     p.add_argument("--port", type=int, default=22, help="device SSH port (default 22)")
     p.add_argument("--user", default="admin", help="username (default admin)")
     p.add_argument("--password", default="s3cret", help="password (default s3cret)")
@@ -80,20 +77,14 @@ def _password_route(args):
     if sshpass:
         return [sshpass, "-p", args.password], None
     _ASKPASS.parent.mkdir(parents=True, exist_ok=True)
-    _ASKPASS.write_bytes(
-        ("#!/bin/sh\nprintf '%s\\n' \"$" + _ASKPASS_ENV + '"\n').encode("ascii")
-    )
+    _ASKPASS.write_bytes(("#!/bin/sh\nprintf '%s\\n' \"$" + _ASKPASS_ENV + '"\n').encode("ascii"))
     _ASKPASS.chmod(0o755)
-    env = dict(
-        os.environ, SSH_ASKPASS=str(_ASKPASS), SSH_ASKPASS_REQUIRE="force", DISPLAY=":0"
-    )
+    env = dict(os.environ, SSH_ASKPASS=str(_ASKPASS), SSH_ASKPASS_REQUIRE="force", DISPLAY=":0")
     env[_ASKPASS_ENV] = args.password
     return [], env
 
 
-def _session(
-    ssh, route, args, *, kex=None, hostkey=None, cipher=None, mac=None, verbose="-v"
-):
+def _session(ssh, route, args, *, kex=None, hostkey=None, cipher=None, mac=None, verbose="-v"):
     """Run one OpenSSH session forcing the given algorithms; return (trace, stdout, timed_out)."""
     prefix, env = route
     cmd = prefix + [ssh, verbose, "-tt", "-p", str(args.port),
@@ -135,9 +126,7 @@ def run(args) -> bool:
     route = _password_route(args)
 
     # --- core check: the default modern tuple completes a full session ------------------------------
-    trace, out, timed_out = _session(
-        ssh, route, args, kex=_KEX, hostkey=_HOSTKEY, cipher=_CIPHER, verbose="-vv"
-    )
+    trace, out, timed_out = _session(ssh, route, args, kex=_KEX, hostkey=_HOSTKEY, cipher=_CIPHER, verbose="-vv")
     if timed_out:
         pr.check(
             "SSH session completes within the timeout",
@@ -171,11 +160,7 @@ def run(args) -> bool:
     # --- optional full matrix: force every algorithm the server advertises --------------------------
     if args.matrix:
         offer = _server_offer(trace)
-        pr.info(
-            "server advertises: kex=[{kex}] hostkey=[{hostkey}] cipher=[{cipher}] mac=[{mac}]".format(
-                **offer
-            )
-        )
+        pr.info("server advertises: kex=[{kex}] hostkey=[{hostkey}] cipher=[{cipher}] mac=[{mac}]".format(**offer))
         client_kex = set(_client_supported(ssh))
         for kex in offer["kex"].split(","):
             if kex in ("ext-info-s", "kex-strict-s-v00@openssh.com") or not kex:

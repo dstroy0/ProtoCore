@@ -21,8 +21,8 @@
 // reaching for it is a compile error and not a link-time surprise, and the owning module keys
 // its own refusing arm off the same macro.
 //
-// Every one is implemented once per arm - test/core_setup/hal/<vendor> on silicon,
-// test/core_setup/hal/portable on the host - so a test drives the real module against the mock rather
+// Every one is implemented once per arm - ports/<port> on silicon,
+// ports/portable on the host - so a test drives the real module against the mock rather
 // than compiling the module out. Plain int and uint32_t only: this header carries <stdint.h> and
 // nothing else, and it is reached before the library's own types exist.
 

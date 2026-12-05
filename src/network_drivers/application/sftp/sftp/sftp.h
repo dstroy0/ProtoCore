@@ -307,8 +307,8 @@ typedef struct
  * @brief SFTP protocol v3 wire codec (SSH_FXP_*, draft-ietf-secsh-filexfer-02) - the pure, host-testable half of the
  * SSH SFTP subsystem (PROTOCORE_ENABLE_SSH_SFTP).
  *
- * A caller sets the members a call takes, invokes it through ::Sftp with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and calls it through ::Sftp with the bytes that
+ * it runs out of. The caller then reads the outcome off the same handle.
  *
  * @code{.c}
  *   Sftp.rd_init_args.r = ...;
@@ -374,7 +374,7 @@ typedef struct
  * @var SftpVars::u64
  *                     what a call reports
  * @var SftpVars::n
- *                   the string length written (excluding NUL), clamped to cap-1
+ *                   the length of the written string, without the NUL, clamped to cap-1
  * @var SftpNs::rd_init
  *                       rd_init
  * @var SftpNs::rd_u8
@@ -402,11 +402,13 @@ typedef struct
  * @var SftpNs::wr_attrs
  *                        wr_attrs
  * @var SftpNs::wr_finish
- *                         backfill the length prefix (= off-4). the total packet length, or 0 ...
+ *                         backfill the length prefix (= off-4). @c n is the total packet length, or 0 on an
+ *                         overflow
  * @var SftpNs::wr_pos
- *                      position where the next byte will be written (used to remember a ...
+ *                      the position of the next byte that the writer puts. A caller keeps it for a later patch.
  * @var SftpNs::wr_patch_u32
- *                            overwrite a big-endian uint32 already written at at (for ...
+ *                            overwrite a big-endian uint32 that the writer put at @c at. A patch past the cap
+ *                            does nothing.
  * @var SftpNs::frame_len
  *                         the full length of the leading packet in buf (4-byte prefix + ...
  * @var SftpNs::build_version
@@ -418,7 +420,7 @@ typedef struct
  * @var SftpNs::build_attrs
  *                           build_attrs
  * @var SftpNs::build_data
- *                          PROTOCORE_SSH_FXP_DATA carrying data[0..dlen)
+ *                          PROTOCORE_SSH_FXP_DATA with data[0..dlen)
  * @var SftpNs::build_name1
  *                           PROTOCORE_SSH_FXP_NAME with one entry (filename + longname + attrs) ...
  * @var SftpNs::format_longname

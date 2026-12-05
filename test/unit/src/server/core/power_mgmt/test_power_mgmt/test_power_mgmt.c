@@ -22,9 +22,9 @@
 
 #include "server/core/power_mgmt/power_mgmt.h"
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 void setUp(void)
@@ -419,7 +419,10 @@ static int parse_number(const char *s, int i)
 static int parse_literal(const char *s, int i, const char *lit)
 {
     const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (lit), .cap = MMGR_CARCER_MAX);
-    return (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (s + i), .other = (lit), .cap = (n), .ci = EMBED_FALSE) < (size_t)(n)) == 0 ? i + (int)n : -1;
+    return (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (s + i), .other = (lit), .cap = (n), .ci = EMBED_FALSE) <
+            (size_t)(n)) == 0
+               ? i + (int)n
+               : -1;
 }
 
 static int keep(const char *s, int from, int to)
@@ -592,7 +595,8 @@ static int has_literal(const char *lit)
 {
     for (int i = 0; i < g_ntok; i++)
     {
-        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_tok[i]), .other = (lit), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_tok[i]), .other = (lit), .cap = MMGR_CARCER_MAX,
+                         .ci = EMBED_FALSE)) == 0)
         {
             return 1;
         }
@@ -616,7 +620,9 @@ void test_every_report_is_a_json_text(void)
                 p.throttled = thr ? EMBED_TRUE : EMBED_FALSE;
                 p.recovering = rec ? EMBED_TRUE : EMBED_FALSE;
                 TEST_ASSERT_TRUE_MESSAGE(json_ok(report(&p, TEMP[t], sizeof(g_json))), g_json);
-                TEST_ASSERT_EQUAL_UINT((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_json), .cap = MMGR_CARCER_MAX), (unsigned)PowerV.n);
+                TEST_ASSERT_EQUAL_UINT(
+                    (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_json), .cap = MMGR_CARCER_MAX),
+                    (unsigned)PowerV.n);
             }
         }
     }

@@ -35,13 +35,14 @@
  *                                  error, or the idle sweep).
  *
  * Every terminal edge detaches the control block before it gives the control block to the stack. From that point, the
- * FIN and its retransmission belong to the stack (RFC 9293 sec 3.6). The stack task posts no event for a detached block.
+ * FIN and its retransmission belong to the stack (RFC 9293 sec 3.6). The stack task posts no event for a detached
+ * block.
  *
- * A connection has one last event at most: EVT_DISCONNECT or EVT_ERROR. TcpConn::end_queued is set while it waits in the
- * queue of the worker. An entry goes free only when no event of its connection waits. Thus a close frees it at once
- * where no last event waits, and the worker frees it when it consumes the last event (ConnPool.end). The events name a
- * connection by its entry. Thus an entry that a new connection took while an event of the old one waited would give
- * that event to the new connection.
+ * A connection has one last event at most: EVT_DISCONNECT or EVT_ERROR. TcpConn::end_queued is true while that event
+ * waits in the queue of the worker. An entry goes free only when no event of its connection waits. Thus a close frees
+ * it at once where no last event waits, and the worker frees it when it consumes the last event (ConnPool.end). The
+ * events name a connection by its entry. Thus an entry that a new connection took while an event of the old one waited
+ * would give that event to the new connection.
  *
  * This enum is here and not in common.h, because `server/signaling` reads the state of an entry. It reaches this layer
  * through protocore.h. The enum is one packed byte.

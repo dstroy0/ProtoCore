@@ -12,10 +12,10 @@
 // set and sec 2.1 says a producer should not encode those. Thus this builder writes "client.example.com"
 // where the RFC's display copy wrote "client%2Eexample%2Ecom". Both decode to the same URI.
 
-#include "services/security/oauth2/oauth2.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/security/oauth2/oauth2.h"
 
 #include <unity.h>
 
@@ -103,15 +103,21 @@ void test_pkce_code_verifier_is_appended_when_set(void)
 void test_rfc3986_percent_encoding(void)
 {
     (void)build_code("ABCXYZabcxyz0189-._~", "https://client.example.com/cb", "id", NULL, NULL, sizeof(g_body));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("&code=ABCXYZabcxyz0189-._~"), .other_cap = MMGR_CARCER_MAX))); // the unreserved set passes through
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("&code=ABCXYZabcxyz0189-._~"),
+        .other_cap = MMGR_CARCER_MAX))); // the unreserved set passes through
 
     // Space 0x20, "/" 0x2F, ":" 0x3A, "&" 0x26, "=" 0x3D, "+" 0x2B, "%" 0x25, and DEL 0x7F.
     (void)build_code("a b/c:d&e=f+g%h\x7f", "https://x/cb", "id", NULL, NULL, sizeof(g_body));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("&code=a%20b%2Fc%3Ad%26e%3Df%2Bg%25h%7F"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL((
+        (char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
+                                   .other = ("&code=a%20b%2Fc%3Ad%26e%3Df%2Bg%25h%7F"), .other_cap = MMGR_CARCER_MAX)));
 
     // A non-ASCII octet is encoded as itself, not folded: U+00E9 in UTF-8 is C3 A9.
     (void)build_code("caf\xc3\xa9", "https://x/cb", "id", NULL, NULL, sizeof(g_body));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("&code=caf%C3%A9"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
+                                    .other = ("&code=caf%C3%A9"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6749 sec 6: grant_type=refresh_token with the refresh token the section's example issues.
@@ -269,7 +275,9 @@ void test_code_exchange_then_refresh(void)
 {
     (void)build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3", "gX1fBat3bV", NULL,
                      sizeof(g_body));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("grant_type=authorization_code"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
+                                    .other = ("grant_type=authorization_code"), .other_cap = MMGR_CARCER_MAX)));
 
     static const char JSON[] = "{\"access_token\":\"2YotnFZFEjr1zCsicMWpAA\",\"token_type\":\"Bearer\","
                                "\"expires_in\":3600,\"refresh_token\":\"tGzv3JOkF0XG5Qx2TlKWIA\"}";

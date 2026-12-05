@@ -1,0 +1,337 @@
+// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file idemip_answers.h
+ * @brief The idemIP answer to the protocore_net_* calls: the TCP, UDP, packet buffer and address calls.
+ *
+ * idemIP is the TCP/IP stack of each target. One task owns each unit of idemIP. That task drains each
+ * receive ring, runs the tick of idemIP and acts on each decision of idemIP. It calls the callbacks that the
+ * transport sets on a control block. On a target with a
+ * scheduler, the task runs on core 0, beside the radio.
+ *
+ * A call from another task goes to the stack task through protocore_net_call_marshal. The caller waits
+ * until the stack task runs the call. A call from the stack task runs at once.
+ *
+ * An address is ::protocore_ip, the form of idemIP: the IP version and 16 octets in network order. A
+ * packet buffer names
+ * the segment text in the receive buffer of the link. protocore_net_pbuf_free gives that buffer back.
+ *
+ * The platform answer includes this header. The source of this module reads idemIP. This header reads
+ * only the counts of idemIP, because a sketch includes it and idemIP has names that ProtoCore also has.
+ *
+ * @author  Douglas Quigg (dstroy0)
+ * @date    2026
+ */
+
+#ifndef PROTOCORE_VENDOR_IDEMIP_ANSWERS_H
+#define PROTOCORE_VENDOR_IDEMIP_ANSWERS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "embed_atomic.h"              // embed_atomic_u32: the done word of a marshaled call
+#include "shared/ip/ip_form/ip_form.h" // protocore_ip: the address of the stack
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+    // ---------------------------------------------------------------------------
+    // The address
+    // ---------------------------------------------------------------------------
+
+    /** @brief The address of the stack is ::protocore_ip, the form of idemIP. No call converts it. */
+    typedef protocore_ip protocore_net_ip;
+
+#define PROTOCORE_NET_TYPE_ANY PROTOCORE_IP_NONE
+#define PROTOCORE_NET_TYPE_V4 PROTOCORE_IP_V4
+#define PROTOCORE_NET_TYPE_V6 PROTOCORE_IP_V6
+
+    /** @brief The unspecified address, of each version. It names each local address. */
+    static inline const protocore_net_ip *protocore_net_any(void)
+    {
+        static const protocore_net_ip any = {PROTOCORE_IP_NONE, {0}};
+        return &any;
+    }
+#define PROTOCORE_NET_ADDR_ANY protocore_net_any()
+#define PROTOCORE_NET_ADDR_ANY4 protocore_net_any()
+#define PROTOCORE_NET_ADDR_ANY4_P protocore_net_any()
+
+#define protocore_net_ip_is_v4(a) ((a) && (a)->family == PROTOCORE_IP_V4)
+#define protocore_net_ip_is_v6(a) ((a) && (a)->family == PROTOCORE_IP_V6)
+#define protocore_net_ip_as_v4(a) (a)
+#define protocore_net_ip_as_v6(a) (a)
+#define protocore_net_ip6_bytes(a) ((const uint8_t *)(a)->bytes)
+#define protocore_net_ip6_wbytes(a) ((uint8_t *)(a)->bytes)
+#define protocore_net_ip6_mark(a) ((a)->family = PROTOCORE_IP_V6)
+
+    /** @brief The four octets of an IPv4 address as a word whose memory holds them in network order. */
+    static inline uint32_t protocore_net_ip4_u32(const protocore_net_ip *a)
+    {
+        uint32_t word = 0u;
+        if (a == NULL)
+        {
+            return 0u;
+        }
+        uint8_t *const octet = (uint8_t *)&word;
+        octet[0] = a->bytes[0];
+        octet[1] = a->bytes[1];
+        octet[2] = a->bytes[2];
+        octet[3] = a->bytes[3];
+        return word;
+    }
+
+    /** @brief Write the IPv4 address b0.b1.b2.b3 into @p a. The twelve octets after it are zero. */
+    static inline void protocore_net_ip4_set(protocore_net_ip *a, uint8_t b0, uint8_t b1, uint8_t b2, uint8_t b3)
+    {
+        if (a == NULL)
+        {
+            return;
+        }
+        const protocore_net_ip v4 = {PROTOCORE_IP_V4, {b0, b1, b2, b3}};
+        *a = v4;
+    }
+
+    /** @brief Read the address text @p s into @p out. False where the text is not an address. */
+    int protocore_net_ip_parse(const char *s, protocore_net_ip *out);
+
+    /** @brief Write the text of @p a into @p buf, @p cap octets with the terminator, and return @p buf. */
+    char *protocore_net_ip_print(const protocore_net_ip *a, char *buf, int cap);
+
+    // ---------------------------------------------------------------------------
+    // The packet buffer and the result codes
+    // ---------------------------------------------------------------------------
+
+#define PROTOCORE_NET_PBUF_TRANSPORT 0
+#define PROTOCORE_NET_PBUF_RAM 0
+
+    /**
+     * @brief One run of octets. A received run names the segment text in the receive buffer of the link.
+     *
+     * @var protocore_pbuf::next    the next run of the same packet, NULL at the last one
+     * @var protocore_pbuf::payload the first octet of this run
+     * @var protocore_pbuf::tot_len the octets of this run and each run after it
+     * @var protocore_pbuf::len     the octets of this run
+     */
+    typedef struct protocore_pbuf
+    {
+        struct protocore_pbuf *next;
+        void *payload;
+        uint16_t tot_len;
+        uint16_t len;
+    } protocore_pbuf;
+
+    typedef int8_t protocore_net_err;
+
+#define PROTOCORE_NET_OK 0
+#define PROTOCORE_NET_ERR_MEM (-1)
+#define PROTOCORE_NET_ERR_BUF (-2)
+#define PROTOCORE_NET_ERR_INPROGRESS (-5)
+#define PROTOCORE_NET_ERR_VAL (-6)
+#define PROTOCORE_NET_ERR_USE (-8)
+#define PROTOCORE_NET_ERR_CONN (-11)
+#define PROTOCORE_NET_ERR_ABRT (-13)
+#define PROTOCORE_NET_ERR_RST (-14)
+#define PROTOCORE_NET_ERR_CLSD (-15)
+#define PROTOCORE_NET_ERR_ARG (-16)
+
+#define PROTOCORE_NET_WRITE_COPY 0x01
+#define PROTOCORE_NET_OPT_REUSEADDR 0x04
+
+    // ---------------------------------------------------------------------------
+    // The control blocks
+    // ---------------------------------------------------------------------------
+
+    typedef struct protocore_pcb protocore_pcb;
+    typedef struct protocore_udp_pcb protocore_udp_pcb;
+
+    typedef protocore_net_err (*protocore_net_recv_fn)(void *, protocore_pcb *, protocore_pbuf *, protocore_net_err);
+    typedef protocore_net_err (*protocore_net_sent_fn)(void *, protocore_pcb *, uint16_t);
+    typedef protocore_net_err (*protocore_net_accept_fn)(void *, protocore_pcb *, protocore_net_err);
+    typedef protocore_net_err (*protocore_net_connect_fn)(void *, protocore_pcb *, protocore_net_err);
+    typedef void (*protocore_net_err_fn)(void *, protocore_net_err);
+    typedef void (*protocore_net_udp_recv_fn)(void *, protocore_udp_pcb *, protocore_pbuf *, const protocore_net_ip *,
+                                              uint16_t);
+
+    /**
+     * @brief The control block of one TCP connection or one listener. It names one TCB or one listener of
+     *        idemIP, and it holds the callbacks that the transport set.
+     *
+     * @var protocore_pcb::tos          the DS field that the segments of the connection carry
+     * @var protocore_pcb::ttl          the TTL that the segments of the connection carry (RFC 9293 MUST-49)
+     * @var protocore_pcb::local_port   the local port
+     * @var protocore_pcb::remote_port  the remote port, 0 for a listener
+     * @var protocore_pcb::local_ip     the local address
+     * @var protocore_pcb::remote_ip    the remote address
+     * @var protocore_pcb::so_options   the PROTOCORE_NET_OPT_* set
+     * @var protocore_pcb::snd_queuelen the segments that the peer did not acknowledge
+     * @var protocore_pcb::arg          the first argument of each callback
+     * @var protocore_pcb::on_recv      the text, or the FIN as a NULL buffer
+     * @var protocore_pcb::on_sent      the octets that the peer acknowledged
+     * @var protocore_pcb::on_accept    a connection that a listener took
+     * @var protocore_pcb::on_connect   the SYN of an active OPEN got its answer
+     * @var protocore_pcb::on_err       the connection went away. The block is free when the call runs.
+     * @var protocore_pcb::index        the TCB, or the IPv4 listener of idemIP
+     * @var protocore_pcb::index6       the IPv6 listener of idemIP. A listener takes both IP versions, and so it holds
+     * one listener of each version. The value is 0xFFFF where the block holds none.
+     * @var protocore_pcb::kind         free, a connection or a listener
+     */
+    struct protocore_pcb
+    {
+        uint8_t tos;
+        uint8_t ttl;
+        uint16_t local_port;
+        uint16_t remote_port;
+        protocore_net_ip local_ip;
+        protocore_net_ip remote_ip;
+        uint32_t so_options;
+        uint16_t snd_queuelen;
+        void *arg;
+        protocore_net_recv_fn on_recv;
+        protocore_net_sent_fn on_sent;
+        protocore_net_accept_fn on_accept;
+        protocore_net_connect_fn on_connect;
+        protocore_net_err_fn on_err;
+        uint16_t index;
+        uint16_t index6;
+        uint8_t kind;
+    };
+
+    /**
+     * @brief The control block of one UDP binding. It names one entry of the UdpPcb unit of idemIP.
+     *
+     * @var protocore_udp_pcb::tos           the DS field that the datagrams of the binding carry
+     * @var protocore_udp_pcb::multicast_ttl the TTL, or the IPv6 Hop Limit, of a datagram to a group. It is 1 when the
+     *                                       block opens (RFC 1112 sec 6.1, RFC 3493 sec 5.2).
+     * @var protocore_udp_pcb::local_port    the local port
+     * @var protocore_udp_pcb::arg           the first argument of the callback
+     * @var protocore_udp_pcb::on_recv       one datagram for the binding
+     * @var protocore_udp_pcb::so_options    the PROTOCORE_NET_OPT_* set
+     * @var protocore_udp_pcb::index         the IPv4 entry of idemIP
+     * @var protocore_udp_pcb::index6        the IPv6 entry of idemIP. One block takes both versions, and so it holds
+     * one entry of each.
+     * @var protocore_udp_pcb::in_use        the block names an entry
+     */
+    struct protocore_udp_pcb
+    {
+        uint8_t tos;
+        uint8_t multicast_ttl;
+        uint16_t local_port;
+        void *arg;
+        protocore_net_udp_recv_fn on_recv;
+        uint32_t so_options;
+        uint16_t index;
+        uint16_t index6;
+        uint8_t in_use;
+    };
+
+    // ---------------------------------------------------------------------------
+    // The TCP calls. Each one runs in the stack task.
+    // ---------------------------------------------------------------------------
+
+    protocore_pcb *protocore_net_new(int type);
+    protocore_net_err protocore_net_bind(protocore_pcb *p, const protocore_net_ip *a, uint16_t port);
+    protocore_pcb *protocore_net_listen(protocore_pcb *p, uint8_t backlog);
+    protocore_net_err protocore_net_connect(protocore_pcb *p, const protocore_net_ip *a, uint16_t port,
+                                            protocore_net_connect_fn fn);
+    protocore_net_err protocore_net_close(protocore_pcb *p);
+    void protocore_net_abort(protocore_pcb *p);
+    void protocore_net_arg(protocore_pcb *p, void *arg);
+    void protocore_net_on_recv(protocore_pcb *p, protocore_net_recv_fn fn);
+    void protocore_net_on_sent(protocore_pcb *p, protocore_net_sent_fn fn);
+    void protocore_net_on_accept(protocore_pcb *p, protocore_net_accept_fn fn);
+    void protocore_net_on_err(protocore_pcb *p, protocore_net_err_fn fn);
+    protocore_net_err protocore_net_write(protocore_pcb *p, const void *data, uint16_t len, uint8_t flags);
+    protocore_net_err protocore_net_output(protocore_pcb *p);
+    void protocore_net_recved(protocore_pcb *p, uint16_t len);
+    uint16_t protocore_net_sndbuf(protocore_pcb *p);
+    void protocore_net_nagle_disable(protocore_pcb *p);
+    void protocore_net_rcv_wnd_update(protocore_pcb *p, uint16_t len);
+    void protocore_net_opt_set(void *p, uint32_t opt);
+
+    // ---------------------------------------------------------------------------
+    // The packet buffer calls
+    // ---------------------------------------------------------------------------
+
+    void protocore_net_pbuf_free(protocore_pbuf *p);
+    uint16_t protocore_net_pbuf_copy(const protocore_pbuf *p, void *dst, uint16_t len, uint16_t off);
+    protocore_pbuf *protocore_net_pbuf_alloc(int layer, uint16_t len, int type);
+
+    // ---------------------------------------------------------------------------
+    // The UDP calls. Each one runs in the stack task.
+    // ---------------------------------------------------------------------------
+
+    protocore_udp_pcb *protocore_net_udp_new(void);
+    protocore_net_err protocore_net_udp_bind(protocore_udp_pcb *p, const protocore_net_ip *a, uint16_t port);
+    void protocore_net_udp_recv(protocore_udp_pcb *p, protocore_net_udp_recv_fn fn, void *arg);
+    protocore_net_err protocore_net_udp_sendto(protocore_udp_pcb *p, protocore_pbuf *b, const protocore_net_ip *a,
+                                               uint16_t port);
+    void protocore_net_udp_remove(protocore_udp_pcb *p);
+
+#define PROTOCORE_NET_HAS_IGMP 1
+#define PROTOCORE_NET_HAS_IPV6 1
+
+    protocore_net_err protocore_net_igmp_join(const protocore_net_ip *nif, const protocore_net_ip *grp);
+    protocore_net_err protocore_net_igmp_leave(const protocore_net_ip *nif, const protocore_net_ip *grp);
+
+    /** @brief The IPv6 group calls. Each one runs in the stack task. */
+    protocore_net_err protocore_net_mld6_join(const protocore_net_ip *nif, const protocore_net_ip *grp);
+    protocore_net_err protocore_net_mld6_leave(const protocore_net_ip *nif, const protocore_net_ip *grp);
+
+    // ---------------------------------------------------------------------------
+    // The name server. Each call runs in the stack task.
+    // ---------------------------------------------------------------------------
+
+    /**
+     * @brief Give the stack the name server that the resolver asks. The first server of each DHCPACK takes its place
+     *        again (RFC 2132 sec 3.8).
+     *
+     * @param server an IPv4 or an IPv6 address
+     * @return       PROTOCORE_NET_OK; PROTOCORE_NET_ERR_ARG where @p server is not an address; PROTOCORE_NET_ERR_CONN
+     *               where the stack cannot start
+     */
+    protocore_net_err protocore_net_dns_server_set(const protocore_net_ip *server);
+
+    /**
+     * @brief The name server that the resolver asks: the last one that a DHCPACK or ::protocore_net_dns_server_set
+     *        gave. False where neither gave one.
+     */
+    embed_bool protocore_net_dns_server_get(protocore_net_ip *server);
+
+    // ---------------------------------------------------------------------------
+    // The marshal into the stack task
+    // ---------------------------------------------------------------------------
+
+    /**
+     * @brief The first member of the record of each marshaled call. The function casts it back to that record.
+     *
+     * @var protocore_net_call::fn     the function that the stack task runs
+     * @var protocore_net_call::caller the task that waits for the result
+     * @var protocore_net_call::result what the function returned
+     * @var protocore_net_call::done   the stack task ran the function
+     */
+    typedef struct protocore_net_call
+    {
+        protocore_net_err (*fn)(struct protocore_net_call *);
+        void *caller;
+        protocore_net_err result;
+        embed_atomic_u32 done;
+    } protocore_net_call;
+
+    /**
+     * @brief Run @p fn on @p c in the stack task, and return what it returned.
+     *
+     * The stack task runs the call at once. Another task posts the call to the stack task and waits until it ran.
+     */
+    protocore_net_err protocore_net_call_marshal(protocore_net_err (*fn)(protocore_net_call *), protocore_net_call *c);
+
+    /** @brief True when the caller is the stack task. */
+    int protocore_net_in_stack_context(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // PROTOCORE_VENDOR_IDEMIP_ANSWERS_H

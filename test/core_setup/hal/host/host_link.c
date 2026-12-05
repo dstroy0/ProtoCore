@@ -6,16 +6,16 @@
  * @brief The host wire as the link driver of interface 0. See host_link.h.
  *
  * Each receive buffer of the stack is one loculus of an MMgr ring. A put holds the loculus with the buffer and the
- * length of the frame as its keepout, and the byte stream of the ring carries the number of the buffer, in the order
+ * length of the frame as its keepout. The byte stream of the ring carries the number of the buffer, in the order
  * the frames arrived. Dma gives a buffer back in any order, and the release drops its loculus. The frames that the
  * stack sends go on a second ring, each one a length and its octets, as the UDP server queues a datagram.
  */
 
 #include "test/core_setup/hal/host/host_link.h"
 
-#include "memoria_anularis/memoria_anularis.h" // anularis: the receive loculi and the two byte streams
-#include "memoria_operor/memoria_operor.h"     // memor: the copy of a frame into its receive buffer
-#include "vendor/idemip/idemip_net.h"          // the frame buffers of the stack, and its link
+#include "memoria_anularis/memoria_anularis.h" // The receive loculi and the two byte streams (anularis).
+#include "memoria_operor/memoria_operor.h"     // The copy of a frame into its receive buffer (memor).
+#include "ports/idemip/idemip_net.h"           // the frame buffers of the stack, and its link
 
 // The host wire is the link of a host build, and a target has its own link driver.
 #if !PROTOCORE_VENDOR_ESP
@@ -84,20 +84,20 @@ embed_bool protocore_host_link_put(const uint8_t *frame, size_t len)
         return EMBED_FALSE;
     }
     // The first free buffer, as in the allocation of the connection pool. It must be free and have no hold.
-    embed_word buffers = ~(embed_word)0u;
-    if (IDEMIP_RX_DESCRIPTORS < EMBED_WORD_BITS)
-    {
-        buffers = ((embed_word)1u << IDEMIP_RX_DESCRIPTORS) - 1u;
-    }
+#if IDEMIP_RX_DESCRIPTORS < EMBED_WORD_BITS
+    const embed_word buffers = ((embed_word)1u << IDEMIP_RX_DESCRIPTORS) - 1u;
+#else
+    const embed_word buffers = ~(embed_word)0u;
+#endif
     const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &s_host_link_rx);
     const embed_iword slot = EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = ready & buffers);
     if (slot < 0)
     {
         return EMBED_FALSE;
     }
-    // Explicit cast widens the slot, which the test above holds at 0 or above
+    // Explicit cast widens the index, which the test above holds at 0 or above
     uint8_t *const buffer = protocore_net_rx_frames() + ((size_t)slot * IDEMIP_DMA_BUF_STRIDE);
-    // Explicit cast widens the slot, which the test above holds at 0 or above
+    // Explicit cast widens the index, which the test above holds at 0 or above
     const embed_bool held = EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_host_link_rx,
                                        .index = (size_t)slot, .src = buffer, .bytes = len);
     if (!held)
@@ -105,7 +105,7 @@ embed_bool protocore_host_link_put(const uint8_t *frame, size_t len)
         return EMBED_FALSE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buffer, .src = frame, .bytes = len);
-    // Explicit cast narrows the slot, which IDEMIP_RX_DESCRIPTORS holds below 256
+    // Explicit cast narrows the index, which IDEMIP_RX_DESCRIPTORS holds below 256
     const uint8_t number = (uint8_t)slot;
     return EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_host_link_rx, .src = &number, .bytes = 1u);
 }
@@ -113,8 +113,7 @@ embed_bool protocore_host_link_put(const uint8_t *frame, size_t len)
 size_t protocore_host_link_take(uint8_t *out, size_t cap)
 {
     host_link_rings_set();
-    if (out == NULL ||
-        EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_host_link_sent) < HOST_LINK_SENT_HEADER)
+    if (out == NULL || EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_host_link_sent) < HOST_LINK_SENT_HEADER)
     {
         return 0u;
     }
@@ -148,9 +147,8 @@ void protocore_host_link_reset(void)
 static IdemIpPhyLink host_link_state(void)
 {
     const embed_bool up = (embed_bool)!s_host_link.down;
-    const IdemIpPhyLink state = {.speed = up ? IDEMIP_PHY_SPEED_100 : IDEMIP_PHY_SPEED_NONE,
-                                 .full_duplex = up,
-                                 .up = up};
+    const IdemIpPhyLink state = {
+        .speed = up ? IDEMIP_PHY_SPEED_100 : IDEMIP_PHY_SPEED_NONE, .full_duplex = up, .up = up};
     return state;
 }
 

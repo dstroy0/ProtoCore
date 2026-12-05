@@ -14,7 +14,7 @@
  * All five capabilities are on. The padded call of idemIP is off. A compile definition of the same name
  * replaces a value here.
  *
- * The receive buffers of each interface are PROTOCORE_RX_BUFFERS, from vendor/board_profiles/stack_profile.h,
+ * The receive buffers of each interface are PROTOCORE_RX_BUFFERS, from ports/board_profiles/stack_profile.h,
  * the part of the board profile that idemIP reads. The pin budget below keeps IDEMIP_MAX_PINNED_FRAMES under
  * that count, as idemip_config.h asserts. The budget is 8 IPv4 fragments, 4 IPv6 fragments, and 2 segments
  * out of order on each of the 5 TCP connections. With the 4 frames that wait on ARP and the 4 that wait on
@@ -55,7 +55,7 @@
 #define IDEMIP_TIME_DETERMINISM_GRADE 2
 #endif
 
-#include "vendor/board_profiles/stack_profile.h" // PROTOCORE_RX_BUFFERS: the receive buffers of each interface
+#include "ports/board_profiles/stack_profile.h" // PROTOCORE_RX_BUFFERS: the receive buffers of each interface
 
 #ifndef IDEMIP_RX_DESCRIPTORS
 #define IDEMIP_RX_DESCRIPTORS PROTOCORE_RX_BUFFERS
@@ -73,8 +73,8 @@
 #define IDEMIP_TCP_OOSEQ_SEGS 2u
 #endif
 
-// A UDP block of ProtoCore takes both IP versions, as a block of lwIP of the type IPADDR_TYPE_ANY does. Each block
-// thus holds one entry of idemIP for each version, and 8 blocks take 16 entries.
+// A UDP block of ProtoCore takes both IP versions. Each block thus holds one entry of idemIP for each version, and 8
+// blocks take 16 entries.
 #ifndef IDEMIP_UDP_PCBS
 #define IDEMIP_UDP_PCBS 16u
 #endif

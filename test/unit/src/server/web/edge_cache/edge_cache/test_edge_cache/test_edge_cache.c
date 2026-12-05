@@ -32,13 +32,13 @@
 // cache. RFC 9110 sec 4.2.3 does set which parts of a URI compare case-insensitively. Thus that
 // part of the key has a fixed rule.
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/http_range/http_range.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "shared/http_date/http_date.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -679,7 +679,8 @@ void test_cache_key_is_canonical(void)
     EdgeCacheV.key_canon_args.out_cap = sizeof(b);
     EdgeCache.key_canon(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.n > 0);
-    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE))); // path case-sensitive
+    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX,
+                                          .ci = EMBED_FALSE))); // path case-sensitive
 
     EdgeCacheV.key_canon_args.method = "GET";
     EdgeCacheV.key_canon_args.host = "example.com";
@@ -699,7 +700,8 @@ void test_cache_key_is_canonical(void)
     EdgeCacheV.key_canon_args.out_cap = sizeof(b);
     EdgeCache.key_canon(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.n > 0);
-    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE))); // the method is part of the key
+    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX,
+                                          .ci = EMBED_FALSE))); // the method is part of the key
 
     // With no query in the key, the two queries share one key. With the query, they get two keys.
     EdgeCacheV.key_canon_args.method = "GET";
@@ -739,7 +741,8 @@ void test_cache_key_is_canonical(void)
     EdgeCacheV.key_canon_args.out_cap = sizeof(b);
     EdgeCache.key_canon(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.n > 0);
-    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
+    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX,
+                                          .ci = EMBED_FALSE)));
 
     char small[8];
     EdgeCacheV.key_canon_args.method = "GET";
@@ -780,13 +783,19 @@ void test_key_digest_matches_the_published_sha256_vector(void)
 static const char *lookup_accept_gzip(void *ctx, const char *name)
 {
     (void)ctx;
-    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("accept-encoding"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 ? "gzip" : NULL;
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("accept-encoding"), .cap = MMGR_CARCER_MAX,
+                        .ci = EMBED_FALSE)) == 0
+               ? "gzip"
+               : NULL;
 }
 
 static const char *lookup_accept_br(void *ctx, const char *name)
 {
     (void)ctx;
-    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("accept-encoding"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 ? "br" : NULL;
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("accept-encoding"), .cap = MMGR_CARCER_MAX,
+                        .ci = EMBED_FALSE)) == 0
+               ? "br"
+               : NULL;
 }
 
 static const char *lookup_nothing(void *ctx, const char *name)
@@ -851,9 +860,12 @@ void test_rfc9111_vary_secondary_key(void)
     EdgeCache.vary_serialize(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
 
-    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (gzip), .other = (br), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
-    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (gzip), .other = (absent), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
-    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (absent), .other = (present_empty), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
+    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (gzip), .other = (br),
+                                          .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
+    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (gzip), .other = (absent),
+                                          .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
+    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (absent), .other = (present_empty),
+                                          .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
 
     char spelled[PROTOCORE_EDGE_VARY_MAX];
     EdgeCacheV.vary_serialize_args.vary_header = "accept-encoding";
@@ -909,7 +921,8 @@ void test_rfc9111_vary_secondary_key(void)
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(one);
     EdgeCache.vary_serialize(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
-    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (two), .other = (one), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
+    TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (two), .other = (one),
+                                          .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
 }
 
 static EdgeCacheStore g_store;
@@ -1036,7 +1049,8 @@ void test_rfc9111_store_find_resolves_the_vary_variant(void)
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
     EdgeEntry *g = store("GET\nexample.com\n/a", vk);
     TEST_ASSERT_NOT_NULL(g);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g->vary_names), .src = ("Accept-Encoding"), .bytes = (sizeof("Accept-Encoding")));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g->vary_names), .src = ("Accept-Encoding"),
+               .bytes = (sizeof("Accept-Encoding")));
 
     EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_br;
@@ -1047,7 +1061,8 @@ void test_rfc9111_store_find_resolves_the_vary_variant(void)
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
     EdgeEntry *b = store("GET\nexample.com\n/a", vk);
     TEST_ASSERT_NOT_NULL(b);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b->vary_names), .src = ("Accept-Encoding"), .bytes = (sizeof("Accept-Encoding")));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b->vary_names), .src = ("Accept-Encoding"),
+               .bytes = (sizeof("Accept-Encoding")));
 
     EdgeCacheV.store_find_args.s = &g_store;
     EdgeCacheV.store_find_args.canon = "GET\nexample.com\n/a";
@@ -1294,7 +1309,8 @@ void test_rfc9111_conditional_request_carries_the_stored_validators(void)
     TEST_ASSERT_TRUE(EdgeCacheV.n > 0);
     TEST_ASSERT_EQUAL_STRING("If-None-Match: \"abc123\"\r\n", out);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e->last_modified), .src = ("Sun, 06 Nov 1994 08:49:37 GMT"), .bytes = (sizeof("Sun, 06 Nov 1994 08:49:37 GMT")));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e->last_modified), .src = ("Sun, 06 Nov 1994 08:49:37 GMT"),
+               .bytes = (sizeof("Sun, 06 Nov 1994 08:49:37 GMT")));
     EdgeCacheV.build_conditional_args.e = e;
     EdgeCacheV.build_conditional_args.out = out;
     EdgeCacheV.build_conditional_args.cap = sizeof(out);
@@ -1345,7 +1361,8 @@ void test_rfc9111_a_304_freshens_and_keeps_the_stored_content(void)
                                             "\r\n";
     EdgeCacheV.apply_304_args.e = e;
     EdgeCacheV.apply_304_args.new_hdrs = NOT_MODIFIED;
-    EdgeCacheV.apply_304_args.hdr_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (NOT_MODIFIED), .cap = MMGR_CARCER_MAX);
+    EdgeCacheV.apply_304_args.hdr_len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (NOT_MODIFIED), .cap = MMGR_CARCER_MAX);
     EdgeCacheV.apply_304_args.response_time_epoch = NOV6_1994;
     EdgeCacheV.apply_304_args.now_ms = 5000u;
     EdgeCache.apply_304(edge_cache_work);

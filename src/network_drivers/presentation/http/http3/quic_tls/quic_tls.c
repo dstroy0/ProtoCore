@@ -67,7 +67,7 @@ static void ks_bind(QuicTls *qt)
 }
 
 // verify_data over @p transcript_hash under @p base_secret (RFC 8446 sec 4.4.4).
-static void ks_finished(uint8_t *work, QuicTls *qt, const uint8_t *base_secret, const uint8_t *transcript_hash,
+static void ks_finished(const uint8_t *work, QuicTls *qt, const uint8_t *base_secret, const uint8_t *transcript_hash,
                         uint8_t *out)
 {
     ks_bind(qt);
@@ -480,7 +480,8 @@ void protocore_quic_tls_server_recv_crypto(uint8_t *work)
         return;
     }
     size_t off = 0;
-    while (off + 4 <= len)
+    embed_bool finished_here = EMBED_FALSE; // a message of this call completed the handshake
+    while (off + 4 <= len && !finished_here)
     {
         uint32_t mlen = (uint32_t)((data[off + 1] << 16) | (data[off + 2] << 8) | data[off + 3]);
         size_t total = 4 + mlen;
@@ -494,10 +495,7 @@ void protocore_quic_tls_server_recv_crypto(uint8_t *work)
             return;
         }
         off += total;
-        if (qt->state == QTLS_DONE)
-        {
-            break;
-        }
+        finished_here = qt->state == QTLS_DONE;
     }
     QuicTlsServerV.n = off;
 }

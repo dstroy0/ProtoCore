@@ -23,7 +23,6 @@ static uint8_t http_date_work[16];      // the borrow an entry takes; HttpDate n
 
 #include "network_drivers/application/ntp_service/ntp_service.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
-#include <time.h>                      // time_t: the epoch this module reports
 
 #include "endian/endian.h"                               // endian.rd32be / endian.wr32be: the timestamp fields
 #include "network_drivers/application/ntp/ntp.h"         // the packet this role asks with
@@ -35,14 +34,14 @@ EMBED_BEGIN_DECLS
 
 // A successful sync moves the clock well past this sentinel (2021-01-01 UTC);
 // a cold-booted RTC sits near the Unix epoch.
-static const time_t PROTOCORE_NTP_PLAUSIBLE_EPOCH = 1609459200;
+static const int64_t PROTOCORE_NTP_PLAUSIBLE_EPOCH = 1609459200;
 
 // All SNTP client state, owned by one instance (internal linkage): the epoch the last reply
 // carried, the millisecond it arrived so the clock can advance between syncs, the cookie that
 // reply had to echo, and the request buffer. One named owner, unreachable cross-TU.
 typedef struct
 {
-    time_t epoch;     ///< Unix seconds at the moment of the last accepted reply, 0 when never synced
+    int64_t epoch;    ///< Unix seconds at the moment of the last accepted reply, 0 when never synced
     uint32_t sync_ms; ///< protocore_millis() when that reply arrived
     uint32_t cookie;  ///< the transmit stamp the reply must echo as its origin
     mmgr_span req;    ///< the request in flight, borrowed once and held
@@ -81,11 +80,11 @@ typedef struct
 static NtpServiceOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ntp_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_NTP_SERVICE_BORROW));
+PROTOCORE_POOL_STORAGE(ntp_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_NTP_SERVICE_BORROW));
 LocusCarcerum(ntp_service_span_site, MMGR_MINIMUM_SECURITY(ntp_service_span_cells));
 
 // The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ntp_service_text_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_NTP_PACKET_LEN));
+PROTOCORE_POOL_STORAGE(ntp_service_text_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_NTP_PACKET_LEN));
 LocusCarcerum(ntp_service_text_site, MMGR_MAXIMUM_SECURITY(ntp_service_text_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -163,7 +162,7 @@ static void ntp_reply(const uint8_t *data, size_t len, const struct protocore_ud
     {
         return;
     }
-    time_t epoch = (time_t)(secs - PROTOCORE_NTP_UNIX_OFFSET);
+    const int64_t epoch = (int64_t)(secs - PROTOCORE_NTP_UNIX_OFFSET);
     if (epoch <= PROTOCORE_NTP_PLAUSIBLE_EPOCH)
     {
         return; // a server that answers with a pre-2021 clock is not one to follow
@@ -248,12 +247,12 @@ void protocore_ntp_service_epoch(uint8_t *work)
     }
     // The reply fixed one instant; the monotonic clock carries it forward from there.
     uint32_t elapsed = ntp_now() - NTP_SERVICE_CTX(work)->sync_ms;
-    NtpServiceV.value = NTP_SERVICE_CTX(work)->epoch + (time_t)(elapsed / 1000u);
+    NtpServiceV.value = NTP_SERVICE_CTX(work)->epoch + (int64_t)(elapsed / 1000u);
 }
 
 void protocore_ntp_service_set_test_epoch(uint8_t *work)
 {
-    time_t epoch = NtpServiceV.set_test_epoch_args.epoch;
+    const int64_t epoch = NtpServiceV.set_test_epoch_args.epoch;
 
     NTP_SERVICE_CTX(work)->epoch = epoch;
     NTP_SERVICE_CTX(work)->sync_ms = ntp_now();

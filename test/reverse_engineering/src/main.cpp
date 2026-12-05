@@ -67,13 +67,13 @@
 #define DAQ_FRONTEND DAQ_FRONTEND_SCPI_SCOPE
 #endif
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/ntp_service/ntp_service.h" // protocore_ntp_* - wall-clock sync (see wall_clock_us_now())
 #include "network_drivers/transport/tcp/client/client.h"         // protocore_client_*
 #include "server/clock/clock.h" // protocore_millis(), pcdelay(), protocore_cycles_to_ns()
 #include <Arduino.h>
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 #include <WiFi.h>
 #include <math.h>
 
@@ -436,7 +436,8 @@ void setup()
     {
         char idn[96];
         protocore_scpi_build(idn, sizeof(idn), protocore_scpi_common(ScpiCommon::SCPI_IDN_Q), nullptr, 0);
-        protocore_client_send(g_scope_cid, idn, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (idn), .cap = MMGR_CARCER_MAX));
+        protocore_client_send(g_scope_cid, idn,
+                              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (idn), .cap = MMGR_CARCER_MAX));
         char reply[96];
         scpi_read_line(reply, sizeof(reply), 2000);
         Serial.printf("[+] Scope *IDN?: %s\n", reply);
@@ -566,7 +567,8 @@ static void on_dma_complete(const protocore_dma_event *ev, void *)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&item), .bytes = (sizeof(item)), .val = (uint8_t)(0));
     uint16_t n = (ev->len < sizeof(item.msg.bytes)) ? ev->len : sizeof(item.msg.bytes);
     item.msg.len = n;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item.msg.bytes), .src = (ev->data), .bytes = (n)); // must copy now - ev->data is only valid until the next completion
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item.msg.bytes), .src = (ev->data),
+               .bytes = (n)); // must copy now - ev->data is only valid until the next completion
     protocore_pq_post_lane_from_isr(protocore_pq_lane::PROTOCORE_PQ_LANE_DMA, &item);
 }
 

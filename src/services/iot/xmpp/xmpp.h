@@ -160,8 +160,8 @@ typedef struct
     void (*const message)(uint8_t *work);
     void (*const presence)(uint8_t *work);
     void (*const iq)(uint8_t *work);
-    void (*const stanza_name)(uint8_t *work);
-    void (*const attr)(uint8_t *work);
+    void (*const stanza_name)(const uint8_t *work);
+    void (*const attr)(const uint8_t *work);
 } XmppNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -171,8 +171,8 @@ void protocore_xmpp_stream_open(uint8_t *work);
 void protocore_xmpp_message(uint8_t *work);
 void protocore_xmpp_presence(uint8_t *work);
 void protocore_xmpp_iq(uint8_t *work);
-void protocore_xmpp_stanza_name(uint8_t *work);
-void protocore_xmpp_attr(uint8_t *work);
+void protocore_xmpp_stanza_name(const uint8_t *work);
+void protocore_xmpp_attr(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Xmpp.escape(work)` resolves to a named function

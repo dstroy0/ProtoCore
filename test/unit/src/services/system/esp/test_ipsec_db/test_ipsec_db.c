@@ -13,8 +13,8 @@
 // The SAD side is the SPI-keyed lookup of sec 4.4.2. RFC 4303 sec 3.3.3 fixes the outbound sequence number at 1 for the
 // first packet, and forbids a cycle.
 
-#include "services/system/esp/ipsec_db/ipsec_db.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/system/esp/ipsec_db/ipsec_db.h"
 
 #include <unity.h>
 

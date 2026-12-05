@@ -28,7 +28,7 @@
 // undefined reference, and a link with two gives a duplicate definition. Both fail the build, and neither selects one
 // with no error.
 
-// AES-GCM. 1 = the vendor supplies an accelerated AEAD (test/core_setup/hal/<vendor>); 0 = the portable
+// AES-GCM. 1 = the vendor supplies an accelerated AEAD (ports/<port>); 0 = the portable
 // software backend, which is software AES plus a table GHASH.
 //
 // Not a small difference, and not a preference. A seal of 1 KiB on an ESP32-S3 at 240 MHz measures 81,085 cycles for
@@ -36,14 +36,14 @@
 // legitimate choice where there is no vendor, but the build must state that choice.
 #ifndef PROTOCORE_HAS_HW_AESGCM
 #error                                                                                                                 \
-    "ProtoCore: this vendor must state PROTOCORE_HAS_HW_AESGCM (1 = accelerated AEAD in test/core_setup/hal/<vendor>, 0 = portable software AES + table GHASH, ~7.6x slower where measured). Choosing software is fine; defaulting into it is not."
+    "ProtoCore: this vendor must state PROTOCORE_HAS_HW_AESGCM (1 = accelerated AEAD in ports/<port>, 0 = portable software AES + table GHASH, ~7.6x slower where measured). Choosing software is fine; defaulting into it is not."
 #endif
 
-// DH-2048 / RSA modexp. 1 = the vendor supplies an accelerated backend. 0 = the portable software Montgomery backend
-// (test/core_setup/hal/portable). That backend is data-dependent, and NOT constant time (see SECURITY.md, timing).
+// DH-2048 modexp. 1 = the vendor supplies an accelerated backend. 0 = the portable software Montgomery backend
+// (ports/portable). Both are constant time in the exponent (see SECURITY.md, timing).
 #ifndef PROTOCORE_HAS_HW_BIGNUM
 #error                                                                                                                 \
-    "ProtoCore: this vendor must state PROTOCORE_HAS_HW_BIGNUM (1 = accelerated backend in test/core_setup/hal/<vendor>, 0 = portable software Montgomery, which is not constant time). Choosing software crypto is fine; defaulting into it is not."
+    "ProtoCore: this vendor must state PROTOCORE_HAS_HW_BIGNUM (1 = accelerated backend in ports/<port>, 0 = portable constant-time software Montgomery). Choosing software crypto is fine; defaulting into it is not."
 #endif
 
 // SHA-1 / SHA-256 / SHA-512. 1 = the vendor supplies a hashing peripheral and a backend over it;
@@ -54,7 +54,7 @@
 // inside the same handshake transcript.
 #ifndef PROTOCORE_HAS_HW_SHA
 #error                                                                                                                 \
-    "ProtoCore: this vendor must state PROTOCORE_HAS_HW_SHA (1 = a hashing peripheral in test/core_setup/hal/<vendor>, 0 = the portable software compression functions). Choosing software is fine; defaulting into it is not."
+    "ProtoCore: this vendor must state PROTOCORE_HAS_HW_SHA (1 = a hashing peripheral in ports/<port>, 0 = the portable software compression functions). Choosing software is fine; defaulting into it is not."
 #endif
 
 // AES block, and the CTR / CMAC / CCM modes over it. 1 = the vendor supplies an AES peripheral;
@@ -64,7 +64,7 @@
 // other. Thus a build states each. The block cipher is what this one answers for.
 #ifndef PROTOCORE_HAS_HW_AES
 #error                                                                                                                 \
-    "ProtoCore: this vendor must state PROTOCORE_HAS_HW_AES (1 = an AES peripheral in test/core_setup/hal/<vendor>, 0 = the portable software AES). Choosing software is fine; defaulting into it is not."
+    "ProtoCore: this vendor must state PROTOCORE_HAS_HW_AES (1 = an AES peripheral in ports/<port>, 0 = the portable software AES). Choosing software is fine; defaulting into it is not."
 #endif
 
 // X25519 and ECDSA over P-256. 1 = the vendor supplies an accelerated curve backend; 0 = the
@@ -74,7 +74,7 @@
 // curve point math. A part can accelerate either alone.
 #ifndef PROTOCORE_HAS_HW_ECC
 #error                                                                                                                 \
-    "ProtoCore: this vendor must state PROTOCORE_HAS_HW_ECC (1 = an accelerated curve backend in test/core_setup/hal/<vendor>, 0 = the portable software field arithmetic, which is not constant time on every curve). Choosing software is fine; defaulting into it is not."
+    "ProtoCore: this vendor must state PROTOCORE_HAS_HW_ECC (1 = an accelerated curve backend in ports/<port>, 0 = the portable software field arithmetic, which is not constant time on every curve). Choosing software is fine; defaulting into it is not."
 #endif
 
 // mDNS / DNS-SD. 1 = the vendor ships its own responder component, and the wrapper drives that. 0 = the portable
@@ -149,7 +149,7 @@
 // above sets.
 #ifndef PROTOCORE_HAS_BUS
 #error                                                                                                                 \
-    "ProtoCore: this vendor must state PROTOCORE_HAS_BUS (1 = an I2C / SPI / UART master in test/core_setup/hal/<vendor>, 0 = none, and every bus owner refuses). Choosing none is fine; defaulting into it is not."
+    "ProtoCore: this vendor must state PROTOCORE_HAS_BUS (1 = an I2C / SPI / UART master in ports/<port>, 0 = none, and every bus owner refuses). Choosing none is fine; defaulting into it is not."
 #endif
 
 // Digital pins. 1 = there is a seam to drive. 0 = there is none, and every pin driver resolves to its arm that refuses.
@@ -157,7 +157,7 @@
 // master.
 #ifndef PROTOCORE_HAS_GPIO
 #error                                                                                                                 \
-    "ProtoCore: this vendor must state PROTOCORE_HAS_GPIO (1 = protocore_platform_gpio_mode / _read / _write in test/core_setup/hal/<vendor>, 0 = none, and every pin driver refuses). Choosing none is fine; defaulting into it is not."
+    "ProtoCore: this vendor must state PROTOCORE_HAS_GPIO (1 = protocore_platform_gpio_mode / _read / _write in ports/<port>, 0 = none, and every pin driver refuses). Choosing none is fine; defaulting into it is not."
 #endif
 
 // Tasks to run on. 1 = there is a scheduler. Thus the pipeline runs on its own worker, and a delay sleeps. 0 = there is

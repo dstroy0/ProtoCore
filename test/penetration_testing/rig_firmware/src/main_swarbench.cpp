@@ -18,11 +18,11 @@
 // and SRCBANNED does not constrain it.
 //
 // Build/flash: see ../BENCH.md and s3/build_s3_swarbench.sh.
-#include <Arduino.h>
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "numeros_scribo/numeros_scribo.h"
+#include <Arduino.h>
 
 #include "device_bench.h"           // DBENCH_CYCLES
 #include "mmgr/protostr/protostr.h" // str: the bounded-run walks
@@ -107,13 +107,19 @@ static void stage()
 {
     for (int k = 0; k < NH; k++)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hdrs[k]), .src = (hdr_src[k]), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdr_src[k]), .cap = MMGR_CARCER_MAX) + 1));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hdrs_copy[k]), .src = (hdr_src[k]), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdr_src[k]), .cap = MMGR_CARCER_MAX) + 1));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (probes[k]), .src = (probe_src[k]), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (probe_src[k]), .cap = MMGR_CARCER_MAX) + 1));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hdrs[k]), .src = (hdr_src[k]),
+                   .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdr_src[k]), .cap = MMGR_CARCER_MAX) + 1));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hdrs_copy[k]), .src = (hdr_src[k]),
+                   .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdr_src[k]), .cap = MMGR_CARCER_MAX) + 1));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (probes[k]), .src = (probe_src[k]),
+                   .bytes =
+                       (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (probe_src[k]), .cap = MMGR_CARCER_MAX) + 1));
     }
     for (int k = 0; k < NR; k++)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (routes[k]), .src = (route_src[k]), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (route_src[k]), .cap = MMGR_CARCER_MAX) + 1));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (routes[k]), .src = (route_src[k]),
+                   .bytes =
+                       (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (route_src[k]), .cap = MMGR_CARCER_MAX) + 1));
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (longhay), .bytes = (sizeof(longhay) - 1), .val = (uint8_t)('a'));
     longhay[sizeof(longhay) - 1] = '\0';
@@ -149,7 +155,10 @@ static void checks()
         for (int j = 0; j < NH; j++)
         {
             a += str.eq(hdrs[k], hdrs_copy[j], BCAP, EMBED_FALSE) ? 1u : 0u;
-            b += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[k]), .cap = MMGR_CARCER_MAX, .other = (hdrs_copy[j]), .ci = EMBED_FALSE)) == 0) ? 1u : 0u;
+            b += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[k]), .cap = MMGR_CARCER_MAX,
+                               .other = (hdrs_copy[j]), .ci = EMBED_FALSE)) == 0)
+                     ? 1u
+                     : 0u;
         }
     }
     CHECK("eq_str vs strcmp", a, b);
@@ -161,7 +170,10 @@ static void checks()
         for (int j = 0; j < NH; j++)
         {
             a += str.eq(hdrs[k], probes[j], BCAP, EMBED_TRUE) ? 1u : 0u;
-            b += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[k]), .cap = MMGR_CARCER_MAX, .other = (probes[j]), .ci = EMBED_TRUE)) == 0) ? 1u : 0u;
+            b += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[k]), .cap = MMGR_CARCER_MAX,
+                               .other = (probes[j]), .ci = EMBED_TRUE)) == 0)
+                     ? 1u
+                     : 0u;
         }
     }
     CHECK("eq_str_ci vs strcasecmp", a, b);
@@ -171,20 +183,30 @@ static void checks()
     for (int k = 0; k < NR; k++)
     {
         a += str.has(routes[k], BCAP, "/:", sizeof("/:"), EMBED_FALSE) ? 1u : 0u;
-        b += (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[k]), .cap = MMGR_CARCER_MAX, .other = ("/:"), .other_cap = MMGR_CARCER_MAX)) != NULL) ? 1u : 0u;
+        b += (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[k]), .cap = MMGR_CARCER_MAX,
+                                          .other = ("/:"), .other_cap = MMGR_CARCER_MAX)) != NULL)
+                 ? 1u
+                 : 0u;
         const char *f = str.find(routes[k], BCAP, "/:", sizeof("/:"), EMBED_FALSE);
-        const char *s = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[k]), .cap = MMGR_CARCER_MAX, .other = ("/:"), .other_cap = MMGR_CARCER_MAX));
+        const char *s =
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[k]), .cap = MMGR_CARCER_MAX,
+                                        .other = ("/:"), .other_cap = MMGR_CARCER_MAX));
         a += (uint32_t)(f == NULL ? 0 : (f - routes[k]) + 1);
         b += (uint32_t)(s == NULL ? 0 : (s - routes[k]) + 1);
     }
     CHECK("has+find vs strstr", a, b);
 
     a = (uint32_t)(uintptr_t)str.find(longhay, sizeof(longhay), "boundary=", sizeof("boundary="), EMBED_FALSE);
-    b = (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (longhay), .cap = MMGR_CARCER_MAX, .other = ("boundary="), .other_cap = MMGR_CARCER_MAX));
+    b = (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (longhay),
+                                                         .cap = MMGR_CARCER_MAX, .other = ("boundary="),
+                                                         .other_cap = MMGR_CARCER_MAX));
     CHECK("find long vs strstr", a, b);
 
     (void)str.copy(dst, hdrs[1], BCAP);
-    CHECK("copy vs strncpy", (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (dst), .cap = MMGR_CARCER_MAX, .other = (hdrs[1]), .ci = EMBED_FALSE)), 0);
+    CHECK("copy vs strncpy",
+          (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (dst), .cap = MMGR_CARCER_MAX, .other = (hdrs[1]),
+                       .ci = EMBED_FALSE)),
+          0);
 }
 
 // The faster shape depends on the distribution. Thus the bench makes the corpus with the distribution as the knob, and
@@ -199,8 +221,8 @@ static const uint32_t DENS[ND] = {2u, 4u, 8u, 16u, 32u};
 // The label of a row of the sweep. The density takes two columns, with the space on its right.
 static void swar_label(char *out, size_t cap, uint32_t density, const char *tail)
 {
-    static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, 2u, "A="}, MMGR_U32, MMGR_STR, {MMGR_FK_LIT, 0u, 1u, " "},
-                                      MMGR_STR, MMGR_END};
+    static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, 2u, "A="}, MMGR_U32, MMGR_STR,
+                                      {MMGR_FK_LIT, 0u, 1u, " "},  MMGR_STR, MMGR_END};
     const mmgr_fval values[] = {MMGR_VU32(density), MMGR_VSTR(density < 10u ? " " : ""), MMGR_VSTR(tail)};
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = cap, .spec = spec, .vals = values, .nvals = 3u);
 }
@@ -321,45 +343,70 @@ static void swar_bench_task(void *)
 
     Serial.println("CB --- short strings (HTTP field names, 4-18 bytes) ---");
     BENCH("scan_nul", 4000, g_sink += (uint32_t)str.len(hdrs[g_i++ % NH], BCAP));
-    BENCH("strnlen", 4000, g_sink += (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]), .cap = (BCAP)));
+    BENCH("strnlen", 4000,
+          g_sink += (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]), .cap = (BCAP)));
     BENCH("eq_str", 4000, g_sink += str.eq(hdrs[g_i % NH], hdrs_copy[g_i++ % NH], BCAP, EMBED_FALSE));
-    BENCH("strcmp", 4000, g_sink += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[g_i % NH]), .cap = MMGR_CARCER_MAX, .other = (hdrs_copy[g_i++ % NH]), .ci = EMBED_FALSE)) == 0));
+    BENCH("strcmp", 4000,
+          g_sink += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[g_i % NH]), .cap = MMGR_CARCER_MAX,
+                                  .other = (hdrs_copy[g_i++ % NH]), .ci = EMBED_FALSE)) == 0));
     BENCH("eq_str_ci", 4000, g_sink += str.eq(hdrs[g_i % NH], probes[g_i++ % NH], BCAP, EMBED_TRUE));
-    BENCH("strcasecmp", 4000, g_sink += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[g_i % NH]), .cap = MMGR_CARCER_MAX, .other = (probes[g_i++ % NH]), .ci = EMBED_TRUE)) == 0));
+    BENCH("strcasecmp", 4000,
+          g_sink += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[g_i % NH]), .cap = MMGR_CARCER_MAX,
+                                  .other = (probes[g_i++ % NH]), .ci = EMBED_TRUE)) == 0));
     BENCH("diff_ci", 4000, g_sink += (uint32_t)str.diff(hdrs[g_i % NH], probes[g_i++ % NH], 8, EMBED_TRUE));
-    BENCH("strncasecmp", 4000, g_sink += ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (hdrs[g_i % NH]), .cap = (8), .other = (probes[g_i++ % NH]), .ci = EMBED_TRUE) < (size_t)(8)) == 0));
+    BENCH("strncasecmp", 4000,
+          g_sink += ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (hdrs[g_i % NH]), .cap = (8),
+                                 .other = (probes[g_i++ % NH]), .ci = EMBED_TRUE) < (size_t)(8)) == 0));
     BENCH("copy", 4000, g_sink += (uint32_t)str.copy(dst, hdrs[g_i++ % NH], BCAP));
-    BENCH("strncpy", 4000, g_sink += (uint32_t)(uintptr_t)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]), .cap = (BCAP), .dst = (dst)));
+    BENCH("strncpy", 4000,
+          g_sink += (uint32_t)(uintptr_t)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]),
+                                                    .cap = (BCAP), .dst = (dst)));
 
     Serial.println("CB --- long buffer (512 B), needle near the end ---");
     BENCH("scan_nul long", 400, g_sink += (uint32_t)str.len(longhay + (g_i++ & 15), 512));
-    BENCH("strnlen long", 400, g_sink += (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = (512)));
+    BENCH("strnlen long", 400,
+          g_sink += (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = (512)));
     BENCH("find long", 400,
           g_sink +=
           (uint32_t)(uintptr_t)str.find(longhay + (g_i++ & 15), 512, "boundary=", sizeof("boundary="), EMBED_FALSE));
-    BENCH("strstr long", 400, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = MMGR_CARCER_MAX, .other = ("boundary="), .other_cap = MMGR_CARCER_MAX)));
+    BENCH("strstr long", 400,
+          g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(
+              cellul.find, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = MMGR_CARCER_MAX,
+              .other = ("boundary="), .other_cap = MMGR_CARCER_MAX)));
 
     // A one-byte needle is the question that scan_nul already answers, about a different byte. Thus these rows are the
     // convergence test: find must cost scan_nul plus one XOR for each word. Compare against "scan_nul long" above, and
     // not against strstr.
     BENCH("find 1byte long", 400,
           g_sink += (uint32_t)(uintptr_t)str.find(longhay + (g_i++ & 15), 512, "?", sizeof("?"), EMBED_FALSE));
-    BENCH("strchr 1byte long", 400, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('?'))));
+    BENCH("strchr 1byte long", 400,
+          g_sink +=
+          (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)),
+                                                           .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('?'))));
 
     // 6 bytes: one carrier word plus 2. Thus two whole loads that overlap settle the needle, and not one load and a
     // 2-byte walk. "boundary=" at 9 exceeds 2*PROTOCORE_SWAR_BYTES, and does not.
     BENCH("find 6B long", 400,
           g_sink +=
           (uint32_t)(uintptr_t)str.find(longhay + (g_i++ & 15), 512, "ndary=", sizeof("ndary="), EMBED_FALSE));
-    BENCH("strstr 6B long", 400, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = MMGR_CARCER_MAX, .other = ("ndary="), .other_cap = MMGR_CARCER_MAX)));
+    BENCH("strstr 6B long", 400,
+          g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(
+              cellul.find, CatenaFinitaCfg, .src = (longhay + (g_i++ & 15)), .cap = MMGR_CARCER_MAX,
+              .other = ("ndary="), .other_cap = MMGR_CARCER_MAX)));
 
     Serial.println("CB --- dense first byte: route path searched for \"/:\" ---");
     BENCH("find /:", 4000,
           g_sink += (uint32_t)(uintptr_t)str.find(routes[g_i++ % NR], BCAP, "/:", sizeof("/:"), EMBED_FALSE));
     BENCH("has /:", 4000, g_sink += str.has(routes[g_i++ % NR], BCAP, "/:", sizeof("/:"), EMBED_FALSE));
-    BENCH("strstr /:", 4000, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[g_i++ % NR]), .cap = MMGR_CARCER_MAX, .other = ("/:"), .other_cap = MMGR_CARCER_MAX)));
+    BENCH("strstr /:", 4000,
+          g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(
+              cellul.find, CatenaFinitaCfg, .src = (routes[g_i++ % NR]), .cap = MMGR_CARCER_MAX, .other = ("/:"),
+              .other_cap = MMGR_CARCER_MAX)));
     BENCH("has GET", 4000, g_sink += str.has(hdrs[g_i++ % NH], BCAP, "GET", sizeof("GET"), EMBED_FALSE));
-    BENCH("strstr GET", 4000, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]), .cap = MMGR_CARCER_MAX, .other = ("GET"), .other_cap = MMGR_CARCER_MAX)));
+    BENCH("strstr GET", 4000,
+          g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg,
+                                                                     .src = (hdrs[g_i++ % NH]), .cap = MMGR_CARCER_MAX,
+                                                                     .other = ("GET"), .other_cap = MMGR_CARCER_MAX)));
 
     // The pattern as bits, and not as characters. P is the pattern word, M says which bits are
     // significant, and a hit is (w ^ P) & M == 0. Three masks over the same corpus and the same
@@ -528,7 +575,10 @@ static void swar_bench_task(void *)
         swar_label(_lbl, sizeof(_lbl), DENS[_d], "len4");
         BENCH(_lbl, 400, g_sink += (uint32_t)(uintptr_t)str.find(_h, DLEN, "aaaa", sizeof("aaaa"), EMBED_FALSE));
         swar_label(_lbl, sizeof(_lbl), DENS[_d], "strstr2");
-        BENCH(_lbl, 400, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (_h), .cap = MMGR_CARCER_MAX, .other = ("aa"), .other_cap = MMGR_CARCER_MAX)));
+        BENCH(_lbl, 400,
+              g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (_h),
+                                                                         .cap = MMGR_CARCER_MAX, .other = ("aa"),
+                                                                         .other_cap = MMGR_CARCER_MAX)));
     }
 
     // Needle length 1..4 over ONE corpus with ONE first byte. Thus the density stays fixed, and the
@@ -543,12 +593,20 @@ static void swar_bench_task(void *)
           g_sink += (uint32_t)(uintptr_t)str.find(routes[g_i++ % NR], BCAP, "/ap", sizeof("/ap"), EMBED_FALSE));
     BENCH("len4 /api", 4000,
           g_sink += (uint32_t)(uintptr_t)str.find(routes[g_i++ % NR], BCAP, "/api", sizeof("/api"), EMBED_FALSE));
-    BENCH("len3 strstr", 4000, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[g_i++ % NR]), .cap = MMGR_CARCER_MAX, .other = ("/ap"), .other_cap = MMGR_CARCER_MAX)));
-    BENCH("len4 strstr", 4000, g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (routes[g_i++ % NR]), .cap = MMGR_CARCER_MAX, .other = ("/api"), .other_cap = MMGR_CARCER_MAX)));
+    BENCH("len3 strstr", 4000,
+          g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(
+              cellul.find, CatenaFinitaCfg, .src = (routes[g_i++ % NR]), .cap = MMGR_CARCER_MAX, .other = ("/ap"),
+              .other_cap = MMGR_CARCER_MAX)));
+    BENCH("len4 strstr", 4000,
+          g_sink += (uint32_t)(uintptr_t)((char *)(size_t)EMBED_CALL(
+              cellul.find, CatenaFinitaCfg, .src = (routes[g_i++ % NR]), .cap = MMGR_CARCER_MAX, .other = ("/api"),
+              .other_cap = MMGR_CARCER_MAX)));
 
     Serial.println("CB --- mismatch at byte 0 (the common dispatch case) ---");
     BENCH("eq_str_ci miss", 4000, g_sink += str.eq(hdrs[g_i++ % NH], "zzzzzzzz", sizeof("zzzzzzzz"), EMBED_TRUE));
-    BENCH("strcasecmp miss", 4000, g_sink += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]), .cap = MMGR_CARCER_MAX, .other = ("zzzzzzzz"), .ci = EMBED_TRUE)) == 0));
+    BENCH("strcasecmp miss", 4000,
+          g_sink += ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (hdrs[g_i++ % NH]), .cap = MMGR_CARCER_MAX,
+                                  .other = ("zzzzzzzz"), .ci = EMBED_TRUE)) == 0));
 
     Serial.printf("CB done (sink=%u, checkfail=%u)\n", (unsigned)g_sink, (unsigned)g_bad);
     vTaskDelete(nullptr);

@@ -52,7 +52,6 @@ void lowlevel_err_cb(void *arg, protocore_net_err err);
  */
 typedef struct
 {
-    embed_bool (*const conn_begin)(uint8_t slot); ///< At the accept: start the handshake of the connection.
     int (*const write)(uint8_t slot, const void *data,
                        size_t len);        ///< At a send: seal the bytes. Below zero is a fail.
     void (*const conn_end)(uint8_t slot);  ///< At a graceful close: send close_notify, and release the context.

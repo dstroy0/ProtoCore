@@ -17,8 +17,8 @@
 // natively and not one only silicon can answer.
 
 #include "crypto/asymmetric/bignum/bignum.h"
-#include "server/core/worker/worker.h"
 #include "memoria_operor/memoria_operor.h"
+#include "server/core/worker/worker.h"
 
 #include <unity.h>
 

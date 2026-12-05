@@ -134,14 +134,14 @@ void protocore_cclink_set_bit(const uint8_t *work)
     {
         return;
     }
-    uint8_t mask = (uint8_t)(1u << (index % 8));
+    uint8_t bit_mask = (uint8_t)(1u << (index % 8));
     if (value)
     {
-        bits[index / 8] |= mask;
+        bits[index / 8] |= bit_mask;
     }
     else
     {
-        bits[index / 8] &= (uint8_t)~mask;
+        bits[index / 8] &= (uint8_t)~bit_mask;
     }
 }
 

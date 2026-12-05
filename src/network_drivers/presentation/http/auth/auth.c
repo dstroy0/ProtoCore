@@ -159,7 +159,7 @@ static void sha256_hex(uint8_t *work, const uint8_t *data, size_t len, char out[
 static uint8_t *s_span;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(http_auth_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_AUTH_BORROW));
+PROTOCORE_POOL_STORAGE(http_auth_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_AUTH_BORROW));
 LocusCarcerum(http_auth_span_site, MMGR_MAXIMUM_SECURITY(http_auth_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow. Registration, the rekey

@@ -59,7 +59,7 @@ typedef struct
 static RadioOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(radio_power_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RADIO_POWER_BORROW));
+PROTOCORE_POOL_STORAGE(radio_power_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RADIO_POWER_BORROW));
 LocusCarcerum(radio_power_span_site, MMGR_MINIMUM_SECURITY(radio_power_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

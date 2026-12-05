@@ -1,8 +1,11 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/hash/sha256/sha256.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/h3_conn/h3_conn.h"
 #include "network_drivers/presentation/http/http3/h3_frame/h3_frame.h"
 #include "network_drivers/presentation/http/http3/qpack/qpack.h"
@@ -12,14 +15,11 @@
 #include "network_drivers/presentation/http/http3/quic_server/quic_server.h"
 #include "network_drivers/presentation/http/http3/quic_tp/quic_tp.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
-#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "protocore_net_host.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -254,7 +254,8 @@ static size_t extract_crypto(const uint8_t *p, size_t len, uint8_t *out)
         off += n;
         if (f.type == QUIC_FT_CRYPTO)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data), .bytes = ((size_t)f.crypto.length));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data),
+                       .bytes = ((size_t)f.crypto.length));
             got += (size_t)f.crypto.length;
         }
     }
@@ -415,14 +416,17 @@ static embed_bool response_ok(QuicPacketKeys *ap_s)
                 }
                 else if (hf.type == H3_DATA)
                 {
-                    if (hf.length == 8 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (hp), .other = ("hello h3"), .bytes = (8))) == 0)
+                    if (hf.length == 8 &&
+                        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (hp), .other = ("hello h3"), .bytes = (8))) == 0)
                     {
                         data_ok = EMBED_TRUE;
                     }
                 }
                 so += hf.header_len + (size_t)hf.length;
             }
-            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (status), .other = ("200"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 && data_ok)
+            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (status), .other = ("200"), .cap = MMGR_CARCER_MAX,
+                             .ci = EMBED_FALSE)) == 0 &&
+                data_ok)
             {
                 return EMBED_TRUE;
             }
@@ -773,7 +777,7 @@ void test_quic_server_replies_to_the_captured_peer()
     uint8_t dg[1500];
     size_t dl = make_client_initial(dg, sizeof(dg));
     // The longest text of a dotted quad, 15 characters, from a source that names one host. RFC 1122 sec 3.2.1.3
-    // discards a datagram from a broadcast source, so 255.255.255.255 does not arrive.
+    // discards a datagram from a broadcast source. Thus 255.255.255.255 does not arrive.
     feed(dg, dl, "223.255.255.254", 40009, 0);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);

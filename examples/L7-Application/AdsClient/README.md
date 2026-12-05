@@ -1,6 +1,6 @@
 # AdsClient - read a TwinCAT PLC over Beckhoff ADS
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_ADS`, `PROTOCORE_ENABLE_TCP_CLIENT`, `PROTOCORE_ENABLE_DNS_RESOLVER`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_ADS`, `PROTOCORE_ENABLE_TCP_CLIENT`, `PROTOCORE_ENABLE_DNS_RESOLVER`, `PROTOCORE_ENABLE_UDP`
 
 ## What this example teaches
 
@@ -51,7 +51,7 @@ PLC. Before it will connect:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_ADS=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_ADS=1" \
   --lib="." examples/L7-Application/AdsClient/AdsClient.ino
 ```
 

@@ -5,22 +5,23 @@
  * @file client.c
  * @brief Layer 4 (Transport) - the active OPEN: the outbound client pool. See client.h.
  *
- * Mirrors the server transport's cross-thread rule: every raw stack call runs in the stack's own
- * context. Each slot owns its pcb and an SPSC wire ring (producer = the stack's recv callback;
- * consumer = the caller's loop/blocking task). The rings use atomic indices, per the ordering rule
- * in mmgr/ring.h, which is what makes a producer's writes visible before the advanced index.
+ * This file uses the cross-thread rule of the server transport: every raw stack call runs in the
+ * context of the stack. Each connection owns its pcb and an SPSC wire ring. The producer is the
+ * recv callback of the stack. The consumer is the loop or the blocking task of the caller. The rings
+ * use atomic indices, by the ordering rule in mmgr/ring.h. That rule makes the writes of a producer
+ * visible before the index moves.
  */
 
 #include "client.h"
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
-// Compiles only when a client transport is enabled (HTTP client / MQTT / WS client). See PROTOCORE_ENABLE_TCP_CLIENT
+// This file compiles only with a client transport (HTTP client / MQTT / WS client). See PROTOCORE_ENABLE_TCP_CLIENT
 // in protocore_config.h.
 #if PROTOCORE_ENABLE_TCP_CLIENT
 
-#include "../../diffserv/diffserv.h"  // DiffServ DSCP marking for outbound client connections (compiles out when off)
-#include "config/platform/platform.h" // the stack's TCP, under our names
+#include "../../diffserv/diffserv.h"           // The DSCP mark of an outbound client connection, when DiffServ is on.
+#include "config/platform/platform.h"          // The TCP of the stack, under the names of this library.
 #include "memoria_anularis/memoria_anularis.h" // the SPSC ring drain (same primitive as the server)
 
 #include "network_drivers/transport/tcp/lower/lower.h" // TcpLower: the TTL stamp on the outbound pcb
@@ -42,11 +43,11 @@ static TcpClientOwnCtx s_own;
 #include <esp_attr.h> // EXT_RAM_BSS_ATTR, and sdkconfig.h: CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
 #if !defined(CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY) || !MMGR_ENABLE_EXTRAM
 #error                                                                                                                 \
-    "PROTOCORE_TCP_CLIENT_IN_PSRAM needs MMGR_ENABLE_EXTRAM=1, MMGR_EXTRAM_ATTR=EXT_RAM_BSS_ATTR and a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. The stock arduino-esp32 core has it off, and the span would then stay in internal DRAM. See tools/psram/README.md."
+    "PROTOCORE_TCP_CLIENT_IN_PSRAM needs MMGR_ENABLE_EXTRAM=1, MMGR_EXTRAM_ATTR=EXT_RAM_BSS_ATTR and a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. Without it, the span would stay in internal DRAM. See tools/psram/README.md."
 #endif
 ParsMemoriaeExternum(tcp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_CLIENT_BORROW));
 #else
-ParsMemoriaeInternae(tcp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_CLIENT_BORROW));
+PROTOCORE_POOL_STORAGE(tcp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_CLIENT_BORROW));
 #endif
 LocusCarcerum(tcp_client_span_site, MMGR_MINIMUM_SECURITY(tcp_client_span_cells));
 
@@ -72,7 +73,7 @@ typedef struct
     embed_atomic_u32 connected;
     embed_atomic_u32 closed; // peer FIN or error
     uint32_t timer;          // millis the open started at
-    uint32_t timeout_ms;     // what the connect is given
+    uint32_t timeout_ms;     // the time limit of the connect
     uint8_t rx[PROTOCORE_CLIENT_RX_BUF];
     mmgr_ring ring; // producer the stack recv cb, consumer the caller: SPSC, same as the server ring
 } ClientConn;
@@ -81,7 +82,7 @@ static_assert(MMGR_RING_POW2(PROTOCORE_CLIENT_RX_BUF),
               "PROTOCORE_CLIENT_RX_BUF must be a power of two: a ring index wraps with a mask");
 
 /**
- * @brief The dialing side's compile-time storage: the outbound slot pool.
+ * @brief The compile-time storage of the dial side: the outbound connection pool.
  *
  * All of it BSS. Thus a client connection costs no heap and nothing lands on a task stack.
  */
@@ -108,7 +109,7 @@ static_assert(TCP_CLIENT_OFF_CTX + sizeof(struct TcpClientStorage) <= PROTOCORE_
         const uint8_t *: (const struct TcpClientStorage *)(const void *)((w) + TCP_CLIENT_OFF_CTX),                    \
         default: (struct TcpClientStorage *)(void *)((w) + TCP_CLIENT_OFF_CTX))
 
-// --- stack callbacks (stack context); arg = the owning ClientConn* -----------
+// --- stack callbacks (stack context); arg = the ClientConn* of the connection -
 
 static protocore_net_err cc_recv(void *arg, protocore_pcb *tpcb, protocore_pbuf *p, protocore_net_err err)
 {
@@ -136,11 +137,11 @@ static protocore_net_err cc_recv(void *arg, protocore_pcb *tpcb, protocore_pbuf 
         (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &c->ring, .src = (const uint8_t *)q->payload,
                          .bytes = q->len);
     }
-    // Do NOT tcp_recved() here. The window is reopened by protocore_client_read() as the
-    // caller drains (ack-on-consume). So it tracks ring occupancy and the peer can
-    // never overflow the ring - same model as the server transport. ACKing on copy
-    // would decouple the window from drainage and deadlock a large inbound transfer
-    // once PROTOCORE_CLIENT_RX_BUF < TCP_WND.
+    // Do NOT call protocore_net_recved() here. TcpClient.read opens the window again as the caller
+    // drains (ack-on-consume). Thus the window follows the ring fill, and the peer can never
+    // overflow the ring. The server transport uses the same model. An ACK on copy would cut
+    // the window off from the drain, and lock a large inbound transfer when
+    // PROTOCORE_CLIENT_RX_BUF < TCP_WND.
     protocore_net_pbuf_free(p);
     return PROTOCORE_NET_OK;
 }
@@ -219,8 +220,8 @@ static protocore_net_err cc_do_connect(protocore_net_call *cd)
     TcpLower.apply_ttl(protocore_tcp_lower_span());
 #if PROTOCORE_ENABLE_DIFFSERV
     {
-        // Mark the outbound connection with the server-wide default DSCP (the SYN onward). Runs in
-        // tcpip_thread (this is the marshalled connect op). Thus touching the pcb is race-free.
+        // Mark the outbound connection with the server-wide default DSCP (the SYN onward). This runs in
+        // the stack task (it is the marshalled connect op). Thus an access to the pcb has no race.
         uint8_t dscp = protocore_diffserv_default_dscp();
         if (dscp)
         {
@@ -279,11 +280,11 @@ static protocore_net_err cc_do_recved(protocore_net_call *cd)
 
 // --- public API --------------------------------------------------------------
 
-// Step the slot in TCP_CLIENT_CTX(work)->conn. Nothing waits: the timer of the slot bounds the connect, and a caller
-// reaches this from its own tick through connected(), is_closed(), available() or read().
-// The one time source (server/clock/clock.h). Clock.ms is where the last reading landed, and the
-// caller polling this module is in a loop of its own with no dispatch pass in it. Thus the reading is
-// taken here.
+// Step the connection in `TCP_CLIENT_CTX(work)->conn`. Nothing waits. The timer of the connection bounds the
+// connect, and a caller gets here from its own tick through connected(), is_closed(), available() or read().
+//
+// The one time source (server/clock/clock.h). Clock.ms holds the last reading. The caller of this module
+// polls in a loop of its own, with no dispatch pass in it. Thus this function takes the reading.
 static uint32_t cc_now(void)
 {
     Clock.millis(Clock.internal);
@@ -409,9 +410,9 @@ void protocore_tcp_client_available(uint8_t *work)
         return;
     }
     TCP_CLIENT_CTX(work)->conn = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];
-    // Step the open here too, not only in connected() / is_closed(): a caller that polls a slot by
-    // asking what has arrived would otherwise never advance a connect that has not come up, and sit
-    // on an empty ring until its own timer expired.
+    // Step the open here too, not only in connected() / is_closed(). A caller can poll a connection
+    // only for the bytes that arrived. Without this step, that caller does not move a connect that
+    // is not up. It then waits on an empty ring until its own timer ends.
     cc_pump(work);
     TcpClientV.n = EMBED_CALL(anularis.available, AnularisCfg, .ring = &TCP_CLIENT_CTX(work)->conn->ring);
 }

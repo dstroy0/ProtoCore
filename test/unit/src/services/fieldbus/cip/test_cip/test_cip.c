@@ -13,8 +13,8 @@
 // so class-8-bit is 0x20, instance-8-bit is 0x24 and attribute-8-bit is 0x30. Each expected octet
 // below is assembled from those bit fields and not copied out of the encoder.
 
-#include "services/fieldbus/cip/cip.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/cip/cip.h"
 
 #include <unity.h>
 

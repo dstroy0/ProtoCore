@@ -11,7 +11,7 @@ digraph flag_deps {
   COAP [label="COAP", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#coap", target="_blank", tooltip="PROTOCORE_ENABLE_COAP - needs UDP - enables 1"];
   COAP_BLOCK [label="COAP_BLOCK", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#coap-block", target="_blank", tooltip="PROTOCORE_ENABLE_COAP_BLOCK - needs COAP"];
   DNC [label="DNC", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dnc", target="_blank", tooltip="PROTOCORE_ENABLE_DNC - needs TCP_CLIENT"];
-  DNS_RESOLVER [label="DNS_RESOLVER", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dns-resolver", target="_blank", tooltip="PROTOCORE_ENABLE_DNS_RESOLVER - enables 1"];
+  DNS_RESOLVER [label="DNS_RESOLVER", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dns-resolver", target="_blank", tooltip="PROTOCORE_ENABLE_DNS_RESOLVER - needs UDP - enables 1"];
   DNS_SERVER [label="DNS_SERVER", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dns-server", target="_blank", tooltip="PROTOCORE_ENABLE_DNS_SERVER - needs UDP"];
   DTLS [label="DTLS", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dtls", target="_blank", tooltip="PROTOCORE_ENABLE_DTLS - needs UDP"];
   EDGE_CACHE [label="EDGE_CACHE", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#edge-cache", target="_blank", tooltip="PROTOCORE_ENABLE_EDGE_CACHE - enables 1"];
@@ -43,7 +43,8 @@ digraph flag_deps {
   SYSLOG [label="SYSLOG", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#syslog", target="_blank", tooltip="PROTOCORE_ENABLE_SYSLOG - needs UDP"];
   TCP_CLIENT [label="TCP_CLIENT", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tcp-client", target="_blank", tooltip="PROTOCORE_ENABLE_TCP_CLIENT - needs DNS_RESOLVER - enables 9"];
   TLS [label="TLS", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tls", target="_blank", tooltip="PROTOCORE_ENABLE_TLS"];
-  UDP [label="UDP", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#udp", target="_blank", tooltip="PROTOCORE_ENABLE_UDP - enables 13"];
+  TLS_CLIENT [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e6edf3">TLS_CLIENT  </FONT></TD><TD BGCOLOR="#238636"><FONT COLOR="#eaffef" POINT-SIZE="8.5">TLS</FONT></TD></TR></TABLE>>, fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tls-client", target="_blank", tooltip="PROTOCORE_ENABLE_TLS_CLIENT"];
+  UDP [label="UDP", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#udp", target="_blank", tooltip="PROTOCORE_ENABLE_UDP - enables 14"];
   UDP_TELEMETRY [label="UDP_TELEMETRY", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#udp-telemetry", target="_blank", tooltip="PROTOCORE_ENABLE_UDP_TELEMETRY - needs UDP"];
   WEBDAV [label="WEBDAV", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#webdav", target="_blank", tooltip="PROTOCORE_ENABLE_WEBDAV - needs FILE_SERVING"];
   WEB_ASSETS [label="WEB_ASSETS", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#web-assets", target="_blank", tooltip="PROTOCORE_ENABLE_WEB_ASSETS - enables 1"];
@@ -68,6 +69,7 @@ digraph flag_deps {
   TCP_CLIENT -> SSH_CLIENT;
   TCP_CLIENT -> WS_CLIENT;
   UDP -> COAP;
+  UDP -> DNS_RESOLVER;
   UDP -> DNS_SERVER;
   UDP -> DTLS;
   UDP -> FLOW_EXPORT;

@@ -13,10 +13,10 @@
 // The report is held to RFC 8259: sec 4's object grammar, sec 5's array grammar, and sec 3's
 // literal-name production for the boolean, which is the lowercase word and never a quoted string.
 
-#include "server/storage/partition_monitor/partition_monitor.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "server/storage/partition_monitor/partition_monitor.h"
 
 #include <unity.h>
 
@@ -218,7 +218,9 @@ void test_a_label_is_escaped_per_rfc8259_section_7(void)
     PartitionMonitorV.json_args.cap = sizeof(out);
     PartitionMonitor.json(partition_monitor_work);
     (void)PartitionMonitorV.n;
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\"label\":\"a\\\"b\\\\c\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"label\":\"a\\\"b\\\\c\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // A buffer too small for the whole document reports 0 and leaves an empty string: a truncated

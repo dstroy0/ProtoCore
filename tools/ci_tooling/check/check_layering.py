@@ -39,15 +39,15 @@ SRC = ROOT / "src"
 # protocore.h is the library entry header and sits in include/, beside src/ and not in it. It is
 # what pulls in most of the module headers. Thus a walk that skips it reports them all as unincluded.
 ENTRY = ROOT / "include"
-# The directory test/core_setup/ is also beside src/, and every include of it writes that prefix. Thus the key of
+# The directory ports/ is also beside src/, and every include of it writes that prefix. Thus the key of
 # its headers starts at the repo root. They carry a layer for resolve(), and the walk does not read them as sources.
-SETUP = ROOT / "test" / "core_setup"
+PORTS = ROOT / "ports"
 
 BASELINE = bl.path_for(__file__, "layering_baseline")
 
 # Low to high. The number is the rank an include may not increase.
 LAYERS = (
-    ("test/core_setup/", 0),
+    ("ports/", 0),
     ("shared/", 1),
     ("mmgr/", 2),
     ("crypto/", 3),
@@ -88,8 +88,9 @@ ORPHAN_ALLOW = {
         "include/idemip_capabilities.h gives the IDEMIP_ENABLE_* values; include/idemIP/src/idemip_config.h"
         " reads it through the include path"
     ),
-    "network_drivers/physical/wifi_link/wifi_link.h": (
-        "a public API that the application includes (examples/Foundation/IdemIpPing); native_wifi_link tests it"
+    "shared/console/console.h": (
+        "a public API that a program includes to write its text to the console"
+        " (examples/esp-idf/conversion_canary, test/interop)"
     ),
     "shared/speed_opt/speed_opt.h": (
         "PROTOCORE_OPTIMIZE_O2 for an application .cpp that needs inlining; it is an integration point, and"
@@ -145,9 +146,9 @@ def sources():
             yield fn, ENTRY / fn
 
 
-def setup_headers():
-    """The test/core_setup/ headers, with keys from the repo root, because an include names that path."""
-    for dirpath, dirs, files in os.walk(SETUP):
+def port_headers():
+    """The ports/ headers, with keys from the repo root, because an include names that path."""
+    for dirpath, dirs, files in os.walk(PORTS):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for fn in sorted(files):
             if fn.endswith(".h"):
@@ -202,9 +203,9 @@ def main(argv):
     known_files = {}
     for rel, path in sources():
         known_files[rel] = path
-    # What an include may name: the walked sources plus the test/core_setup/ headers under them.
+    # What an include may name: the walked sources plus the ports/ headers under them.
     targets = dict(known_files)
-    for rel, path in setup_headers():
+    for rel, path in port_headers():
         targets.setdefault(rel, path)
 
     findings = []

@@ -3,8 +3,8 @@
 Work that is not complete, and the known limitations, with the highest impact approximately first. The items
 are in sections by area. Each item names its files, and thus you can find the fix easily.
 
-Each optional service uses only the base SDK and lwIP. You add no Arduino library for it. mDNS uses
-the ESP-IDF `mdns` component, and the captive portal DNS uses a raw lwIP UDP socket. A `PROTOCORE_ENABLE_*`
+Each optional service uses only the base SDK and idemIP. You add no Arduino library for it. mDNS uses
+the ESP-IDF `mdns` component, and the captive portal DNS uses a UDP socket. A `PROTOCORE_ENABLE_*`
 flag (default off) controls each service.
 
 ## Status at a glance
@@ -125,7 +125,7 @@ sections below give the details of each item (search for the bold name). The sta
 - **Concurrent TLS** (`MAX_TLS_CONNS` > 1) - the library and the PSRAM build are complete. The live test
   with two clients over a long time is still open, and it needs a second test rig.
 - **Ethernet PHY** - the RMII start is in the tree, with a hardware verification on a Waveshare
-  ESP32-P4-POE-ETH (the IP101 PHY on the board). `Physical.eth->init()` serves real HTTP over wired Ethernet
+  ESP32-P4-POE-ETH (the IP101 PHY on the board). `Physical.eth_init` serves real HTTP over wired Ethernet
   only. [DELIVERED.md](DELIVERED.md) has the details.
 - **CoAP scope** - the `/.well-known/core` discovery is in the tree. A separate response and the
   removal of a duplicate CON are out of scope, by decision.
@@ -195,9 +195,8 @@ entry, and the other items are work.
 
 ### Residue
 
-- [ ] **`include/protocore.h`**: `MwResult` is a type name that is not `protocore_snake_case`. `struct tcp_pcb;`
-      is an lwIP forward declaration that the file does not use. The doc example of the middleware uses
-      `Serial.printf`, a vendor idiom in public documentation.
+- [ ] **`include/protocore.h`**: `MwResult` is a type name that is not `protocore_snake_case`. The documentation
+      example of the middleware uses `Serial.printf`, a vendor idiom in public documentation.
 
 ## Ideas from the discussion thread
 

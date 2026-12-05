@@ -15,10 +15,10 @@
 
 #include "crypto/aead/aes128gcm/aes128gcm.h"
 #include "crypto/kdf/hkdf/hkdf.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
 #include "server/core/worker/worker.h"
 #include "spatium/spatium.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -164,7 +164,7 @@ void test_fips197_aes128_block(void)
     Aes128GcmV.block_args.out = out;
     Aes128Gcm.block_encrypt(w.buf);
     Aes128Gcm.block_wipe(w.buf);
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     TEST_ASSERT_EQUAL_MEMORY(want, out, 16);
 }
 
@@ -351,7 +351,8 @@ void test_rfc9001_a2_client_initial(void)
     TEST_ASSERT_EQUAL_UINT(22u, hdr_len);
     size_t crypto_len = hx(CRYPTO_FRAME, g_pkt + hdr_len, sizeof(g_pkt) - hdr_len);
     TEST_ASSERT_EQUAL_UINT(245u, crypto_len);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pkt + hdr_len + crypto_len), .val = (uint8_t)(0), .bytes = (1162 - crypto_len)); // PADDING frames are zero octets
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pkt + hdr_len + crypto_len), .val = (uint8_t)(0),
+               .bytes = (1162 - crypto_len)); // PADDING frames are zero octets
 
     // Length 0x449e = 1182 = 4 packet-number octets + 1162 payload + 16 tag. Thus pn_offset is 18
     size_t quic_crypto_n =

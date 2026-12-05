@@ -13,10 +13,10 @@
 // arithmetic, and those counts are what frames one message off a byte stream. A count off by one
 // desynchronizes the connection and not corrupting a single message.
 
-#include "services/iot/nats/nats.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/iot/nats/nats.h"
 
 #include <unity.h>
 
@@ -42,8 +42,10 @@ static void bind_out(void)
 static void expect(const char *want)
 {
     TEST_ASSERT_TRUE_MESSAGE(NatsV.ok, want);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), NatsV.n, want);
-    TEST_ASSERT_EQUAL_MEMORY_MESSAGE(want, g_out, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), want);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX),
+                                   NatsV.n, want);
+    TEST_ASSERT_EQUAL_MEMORY_MESSAGE(
+        want, g_out, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), want);
 }
 
 static embed_bool parse(const char *wire, size_t len)
@@ -340,7 +342,8 @@ void test_malformed_control_lines_are_refused(void)
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX)), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(
+            parse(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX)), BAD[i]);
         TEST_ASSERT_EQUAL_UINT(0u, NatsV.consumed);
     }
 }

@@ -123,7 +123,7 @@ embed_bool protocore_h3_frame_parse_settings(const uint8_t *work, const uint8_t 
     return EMBED_TRUE;
 }
 
-size_t protocore_h3_frame_build_data(uint8_t *work, uint8_t *out, size_t cap, const uint8_t *data, size_t len)
+size_t protocore_h3_frame_build_data(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *data, size_t len)
 {
     size_t h3_frame_n = H3Frame.write_header(work, out, cap, H3_DATA, len);
     size_t hn = h3_frame_n;
@@ -138,7 +138,7 @@ size_t protocore_h3_frame_build_data(uint8_t *work, uint8_t *out, size_t cap, co
     return hn + len;
 }
 
-size_t protocore_h3_frame_build_headers(uint8_t *work, uint8_t *out, size_t cap, const uint8_t *block, size_t len)
+size_t protocore_h3_frame_build_headers(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *block, size_t len)
 {
     size_t h3_frame_n = H3Frame.write_header(work, out, cap, H3_HEADERS, len);
     size_t hn = h3_frame_n;
@@ -153,7 +153,7 @@ size_t protocore_h3_frame_build_headers(uint8_t *work, uint8_t *out, size_t cap,
     return hn + len;
 }
 
-size_t protocore_h3_frame_build_settings(uint8_t *work, uint8_t *out, size_t cap, const uint64_t *ids,
+size_t protocore_h3_frame_build_settings(const uint8_t *work, uint8_t *out, size_t cap, const uint64_t *ids,
                                          const uint64_t *vals, size_t n)
 {
     size_t plen = 0;
@@ -190,7 +190,7 @@ size_t protocore_h3_frame_build_settings(uint8_t *work, uint8_t *out, size_t cap
     return o;
 }
 
-size_t protocore_h3_frame_build_goaway(uint8_t *work, uint8_t *out, size_t cap, uint64_t stream_id)
+size_t protocore_h3_frame_build_goaway(const uint8_t *work, uint8_t *out, size_t cap, uint64_t stream_id)
 {
     size_t quic_varint_n = QuicVarint.len(work, stream_id);
     size_t plen = quic_varint_n;

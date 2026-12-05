@@ -14,7 +14,7 @@ EMBED_BEGIN_DECLS
  *
  * Tier 3 of the IPsec roadmap item is the ESP datapath. Its two halves separate cleanly: this pure,
  * host-testable PACKET transform (encapsulate a payload into an ESP packet / verify + decapsulate one),
- * and the device-side network-layer integration (hooking lwIP's IP input/output + the SAD/SPD), which is
+ * and the device-side network-layer integration (the IP input/output hook + the SAD/SPD), which is
  * a separate, later track. This file is only the transform, gated with the IKEv2 feature (its Child-SA
  * keys - SK_ei / SK_er from Ike.child_keymat - drive it) and reusing the library's AES-256-GCM.
  *

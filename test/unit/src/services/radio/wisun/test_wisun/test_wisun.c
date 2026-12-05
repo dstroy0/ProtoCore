@@ -10,10 +10,10 @@
 // states it is 16 octets long. Thus reproducing it octet for octet settles the header packing, the
 // option delta, and the total length in one assertion.
 
-#include "services/radio/wisun/wisun.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/radio/wisun/wisun.h"
 
 #include <unity.h>
 

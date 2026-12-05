@@ -5,6 +5,7 @@
 # list of modules. Thus there is nothing else to keep in step.
 
 add_subdirectory(can)
+add_subdirectory(console)
 add_subdirectory(crc)
 add_subdirectory(der)
 add_subdirectory(hex)

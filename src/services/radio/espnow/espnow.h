@@ -208,7 +208,7 @@ typedef struct
     void (*const peer_has)(uint8_t *work);
     void (*const peer_remove)(uint8_t *work);
     void (*const peer_count)(uint8_t *work);
-    void (*const begin)(uint8_t *work);
+    void (*const begin)(const uint8_t *work);
     void (*const add_peer)(uint8_t *work);
     void (*const send)(const uint8_t *work);
     void (*const broadcast)(const uint8_t *work);
@@ -223,7 +223,7 @@ void protocore_espnow_peer_add(uint8_t *work);
 void protocore_espnow_peer_has(uint8_t *work);
 void protocore_espnow_peer_remove(uint8_t *work);
 void protocore_espnow_peer_count(uint8_t *work);
-void protocore_espnow_begin(uint8_t *work);
+void protocore_espnow_begin(const uint8_t *work);
 void protocore_espnow_add_peer(uint8_t *work);
 void protocore_espnow_send(const uint8_t *work);
 void protocore_espnow_broadcast(const uint8_t *work);

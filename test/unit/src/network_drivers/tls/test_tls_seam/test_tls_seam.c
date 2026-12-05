@@ -13,11 +13,12 @@
 // links with no error. If it is the ONLY definition of its name, no TLS data moves, and nothing fails. Thus these cases
 // make it impossible to add such a stub with no failure.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "rx_feed.h"
-#include "memoria_operor/memoria_operor.h"
+#include "server/core/worker/worker.h" // the secure pool that the connection borrows come from
 
 #include <unity.h>
 
@@ -28,6 +29,28 @@ static const uint8_t SERVER_ED_SEED[32] = {0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0
 static const uint8_t SERVER_ED_PUB[32] = {0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe,
                                           0xd3, 0xc9, 0x64, 0x07, 0x3a, 0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6,
                                           0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a};
+
+// A ClientHello in one record (RFC 8446 sec 4.1.2, sec 5.1). It offers TLS 1.3, TLS_AES_128_GCM_SHA256, the x25519
+// group with a key share, and the ed25519 signature scheme. The key share is the public key of the client in RFC 8448
+// sec 3.
+static const uint8_t CLIENT_HELLO_RECORD[117] = {
+    0x16, 0x03, 0x01, 0x00, 0x70,                                     // TLSPlaintext: handshake, 112 octets
+    0x01, 0x00, 0x00, 0x6c,                                           // ClientHello, 108 octets
+    0x03, 0x03,                                                       // legacy_version
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, // random
+    0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, //
+    0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f,       //
+    0x00,                                                             // legacy_session_id: empty
+    0x00, 0x02, 0x13, 0x01,                                           // cipher_suites: TLS_AES_128_GCM_SHA256
+    0x01, 0x00,                                                       // legacy_compression_methods: null
+    0x00, 0x41,                                                       // extensions, 65 octets
+    0x00, 0x2b, 0x00, 0x03, 0x02, 0x03, 0x04,                         // supported_versions: TLS 1.3
+    0x00, 0x0a, 0x00, 0x04, 0x00, 0x02, 0x00, 0x1d,                   // supported_groups: x25519
+    0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07,                   // signature_algorithms: ed25519
+    0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1d, 0x00, 0x20,       // key_share: x25519, 32 octets
+    0x99, 0x38, 0x1d, 0xe5, 0x60, 0xe4, 0xbd, 0x43, 0xd2, 0x3d, 0x8e, //
+    0x43, 0x5a, 0x7d, 0xba, 0xfe, 0xb3, 0xc0, 0x6e, 0x51, 0xc1, 0x3c, //
+    0xae, 0x4d, 0x54, 0x13, 0x69, 0x1e, 0x52, 0x9a, 0xaf, 0x2c};
 
 static protocore_pcb g_pcb;
 
@@ -109,6 +132,72 @@ void test_begin_binds_the_slot_and_leaves_it_unestablished(void)
 
     TEST_ASSERT_NOT_NULL(protocore_tls_conn_at(0));
     TEST_ASSERT_FALSE(protocore_tls_established(0)); // No ClientHello arrived yet.
+}
+
+// The worker begins a connection at its first pump. The accept runs in the stack task, and it does not write the
+// operands that the begin writes. Thus no begin comes before this pump. The pump begins the connection, and it answers
+// the ClientHello with the flight of the server. The ServerHello record goes first (RFC 8446 sec 5.1).
+void test_the_first_pump_begins_the_connection(void)
+{
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    arm_slot(0);
+    conn_pool[0].pcb = pcb;
+    push(0, CLIENT_HELLO_RECORD, sizeof(CLIENT_HELLO_RECORD));
+    tcp_capture_reset();
+
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
+
+    size_t sent_length = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&sent_length);
+    TEST_ASSERT_TRUE(sent_length > PROTOCORE_TLS_PLAINTEXT_HDR_LEN);
+    TEST_ASSERT_EQUAL_HEX8(0x16u, sent[0]);
+    const TlsConn *const connection = protocore_tls_conn_at(0);
+    TEST_ASSERT_EQUAL_UINT8(0u, connection->alert);
+}
+
+// RFC 8446 sec 6.1: each party MUST send a close_notify alert before it closes its write side. After the flight of the
+// server, the connection holds its application write keys. Thus the end seals the alert in one TLSCiphertext record
+// (sec 5.2). The outer type is application_data, and the body is the alert, its inner type and the tag of the AEAD.
+void test_the_end_seals_a_close_notify_under_the_write_keys(void)
+{
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    arm_slot(0);
+    conn_pool[0].pcb = pcb;
+    push(0, CLIENT_HELLO_RECORD, sizeof(CLIENT_HELLO_RECORD));
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
+    tcp_capture_reset();
+
+    protocore_tls_conn_end(0);
+
+    static const uint8_t SEALED_HEADER[5] = {0x17u, 0x03u, 0x03u, 0x00u, 0x13u}; // 2 + 1 + 16 octets of body
+    size_t sent_length = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&sent_length);
+    TEST_ASSERT_EQUAL_UINT(sizeof(SEALED_HEADER) + 0x13u, sent_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(SEALED_HEADER, sent, sizeof(SEALED_HEADER));
+}
+
+// A connection that has no write keys yet sends the close_notify in a TLSPlaintext record (RFC 8446 sec 5.1, sec 6.1).
+void test_the_end_of_a_connection_with_no_keys_sends_a_plain_close_notify(void)
+{
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    arm_slot(0);
+    conn_pool[0].pcb = pcb;
+    TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
+    tcp_capture_reset();
+
+    protocore_tls_conn_end(0);
+
+    static const uint8_t PLAIN_CLOSE_NOTIFY[7] = {0x15u, 0x03u, 0x03u, 0x00u, 0x02u, 0x01u, 0x00u};
+    size_t sent_length = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&sent_length);
+    TEST_ASSERT_EQUAL_UINT(sizeof(PLAIN_CLOSE_NOTIFY), sent_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PLAIN_CLOSE_NOTIFY, sent, sizeof(PLAIN_CLOSE_NOTIFY));
 }
 
 // The call refuses a connection index outside the pool, and does not index it.
@@ -279,6 +368,27 @@ void test_free_wipes_the_key_generations(void)
     TEST_ASSERT_FALSE(c->hs_rx.ready);
 
     TEST_ASSERT_FALSE(protocore_tls_established(0));
+}
+
+// The secure pool holds MAX_TLS_CONNS connection borrows, and each live connection on any index takes one. Thus the
+// free of a connection gives its borrow back to the pool, and the pool has the bytes it had before the begin. The
+// flight of the server signs the CertificateVerify and runs X25519 in the borrow. A write past its end overwrites the
+// owner word at its foot, and the pool then refuses the release.
+void test_a_free_gives_the_connection_borrow_back(void)
+{
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    const size_t available_before = protocore_secure_guard()->buf_available();
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    arm_slot(0);
+    conn_pool[0].pcb = pcb;
+    push(0, CLIENT_HELLO_RECORD, sizeof(CLIENT_HELLO_RECORD));
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
+    TEST_ASSERT_TRUE(protocore_secure_guard()->buf_available() < available_before);
+
+    protocore_tls_conn_free(0);
+
+    TEST_ASSERT_EQUAL_UINT(available_before, protocore_secure_guard()->buf_available());
 }
 
 // The connection index can start again after a free, on the bytes that the previous connection used.

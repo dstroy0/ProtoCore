@@ -19,9 +19,9 @@ EMBED_BEGIN_DECLS
 /**
  * @brief The one address a preference step reads.
  *
- * The sort asks for the preference of a key it holds and of the element it is comparing against. Thus
- * the operand differs per call and cannot be read off the namespace's own args. It rides here
- * instead, which is the one parameter every private step takes.
+ * The sort asks for the preference of a key that it holds, and of the element in the compare. Thus
+ * the operand is different on each call, and a step cannot read it off the args of the namespace. It
+ * goes here. This is the only parameter of every private step.
  */
 typedef struct
 {
@@ -51,7 +51,7 @@ static_assert(HAPPY_EYEBALLS_OFF_CTX % _Alignof(HappyEyeballsCtx) == 0,
         const uint8_t *: (const HappyEyeballsCtx *)(const void *)((w) + HAPPY_EYEBALLS_OFF_CTX),                       \
         default: (HappyEyeballsCtx *)(void *)((w) + HAPPY_EYEBALLS_OFF_CTX))
 
-// Effective family for interleave: an IPv4-mapped IPv6 address is treated as IPv4.
+// Effective family for interleave: an IPv4-mapped IPv6 address counts as IPv4.
 static embed_bool eff_is_v6(uint8_t *work)
 {
     return HAPPY_EYEBALLS_CTX(work)->ip->family == PROTOCORE_IP_V6 &&
@@ -101,7 +101,7 @@ typedef struct
 static HappyEyeballsOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(happy_eyeballs_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HAPPY_EYEBALLS_BORROW));
+PROTOCORE_POOL_STORAGE(happy_eyeballs_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HAPPY_EYEBALLS_BORROW));
 LocusCarcerum(happy_eyeballs_span_site, MMGR_MINIMUM_SECURITY(happy_eyeballs_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -194,7 +194,7 @@ void protocore_happy_eyeballs_order(uint8_t *work)
         {
             out[o++] = list[v4[iv4++]];
         }
-        else if (iv6 < nv6) // the preferred family is exhausted; drain the other
+        else if (iv6 < nv6) // the preferred family has no more addresses; drain the other
         {
             out[o++] = list[v6[iv6++]];
         }

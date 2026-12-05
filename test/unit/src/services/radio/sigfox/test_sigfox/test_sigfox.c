@@ -13,9 +13,9 @@
 // - a modem rejects any other rendering, and the payload silently becomes a different one if the
 // nibble order is swapped.
 
-#include "services/radio/sigfox/sigfox.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/radio/sigfox/sigfox.h"
 
 #include <unity.h>
 
@@ -39,7 +39,8 @@ void test_sigfox_published_uplink_example(void)
     TEST_ASSERT_EQUAL_STRING("AT$SF=496F54456173746572456767\r\n", out);
     // "AT$SF=" is 6, the hex is 2 per octet, and the command ends CR LF; the NUL is past the count.
     TEST_ASSERT_EQUAL_UINT16(6 + 24 + 2, n);
-    TEST_ASSERT_EQUAL_UINT16((uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX),
+                             n);
     TEST_ASSERT_EQUAL_CHAR('\0', out[n]);
 }
 

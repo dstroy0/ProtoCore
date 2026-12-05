@@ -1,14 +1,14 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-#include "numeros_scribo/numeros_scribo.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "server/clock/clock.h"
 #include "services/iot/coap/coap/coap.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -229,7 +229,8 @@ static size_t build(uint8_t *buf, uint8_t type, uint8_t code, const uint8_t *tok
     enc_init(&e, buf, type, code, token, tkl, mid);
     for (int i = 0; i < npaths; i++)
     {
-        enc_option(&e, 11, (const uint8_t *)paths[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (paths[i]), .cap = MMGR_CARCER_MAX));
+        enc_option(&e, 11, (const uint8_t *)paths[i],
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (paths[i]), .cap = MMGR_CARCER_MAX));
     }
     if (req_cf >= 0)
     {
@@ -248,7 +249,8 @@ static size_t build(uint8_t *buf, uint8_t type, uint8_t code, const uint8_t *tok
     }
     for (int i = 0; i < nq; i++)
     {
-        enc_option(&e, 15, (const uint8_t *)queries[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (queries[i]), .cap = MMGR_CARCER_MAX));
+        enc_option(&e, 15, (const uint8_t *)queries[i],
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (queries[i]), .cap = MMGR_CARCER_MAX));
     }
     if (payload && plen)
     {
@@ -1020,9 +1022,15 @@ void test_well_known_core_discovery()
     TEST_ASSERT_TRUE(d.payload_len < sizeof(body));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (body), .src = (d.payload), .bytes = (d.payload_len));
     body[d.payload_len] = '\0';
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("</temp>"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("</ro>"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX, .other = ("</a/b>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
+                                    .other = ("</temp>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
+                                    .other = ("</ro>"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
+                                    .other = ("</a/b>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_well_known_core_rejects_post()
@@ -1658,7 +1666,8 @@ static size_t build_observe_get(uint8_t *buf, const char *path, int observe, con
     enc_init(&e, buf, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_GET, token, tkl, mid);
     uint8_t ov = (uint8_t)observe;
     enc_option(&e, 6, observe ? &ov : NULL, observe ? 1 : 0);
-    enc_option(&e, 11, (const uint8_t *)path, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX));
+    enc_option(&e, 11, (const uint8_t *)path,
+               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX));
     return e.len;
 }
 
@@ -2108,7 +2117,11 @@ void test_dedup_eviction_and_update()
     {
         at_ms(1000 + (uint32_t)i);
         char ip[16];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (size_t)(sizeof(ip)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("10.0.1.") - 1u), "10.0.1."}, MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (size_t)(sizeof(ip)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("10.0.1.") - 1u), "10.0.1."},
+                                                      MMGR_I64,
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         CoapV.exchange.src_ip = ip;
         CoapV.exchange.src_port = 5683;
         CoapV.exchange.mid = (uint16_t)(0x100 + i);

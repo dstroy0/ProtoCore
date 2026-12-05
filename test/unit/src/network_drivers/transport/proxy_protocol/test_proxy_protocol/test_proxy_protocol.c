@@ -40,9 +40,9 @@
 
 #include "network_drivers/transport/proxy_protocol/proxy_protocol.h"
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 static uint8_t proxy_protocol_work[16]; // the borrow an entry takes; ProxyProtocol never reads it

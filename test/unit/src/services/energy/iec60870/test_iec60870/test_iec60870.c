@@ -15,8 +15,8 @@
 // layout is the single detail an implementation gets wrong, and a controlling station that reads
 // N(S) one bit off acknowledges the wrong telegram and silently drops or duplicates measurements.
 
-#include "services/energy/iec60870/iec60870.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/energy/iec60870/iec60870.h"
 
 #include <unity.h>
 

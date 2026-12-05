@@ -28,10 +28,10 @@
 // The direction and level cases are properties, and not names. A reader must tell the four declared directions apart. A
 // level is a flag on both the parse and the write paths.
 
-#include "server/signaling/gpio_map/gpio_map.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "server/signaling/gpio_map/gpio_map.h"
 
 #include <unity.h>
 
@@ -183,7 +183,10 @@ static const char *jv_number(const char *p)
 static const char *jv_lit(const char *p, const char *want)
 {
     const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX);
-    return (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = (want), .cap = (n), .ci = EMBED_FALSE) < (size_t)(n)) == 0 ? p + n : NULL;
+    return (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = (want), .cap = (n), .ci = EMBED_FALSE) <
+            (size_t)(n)) == 0
+               ? p + n
+               : NULL;
 }
 
 // sec 5: array = begin-array [ value *( value-separator value ) ] end-array
@@ -452,7 +455,8 @@ static int jv_has_string(const char *beg, const char *fin, const char *want)
             }
             char buf[64];
             jv_unescape(p, e, buf, sizeof(buf));
-            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (buf), .other = (want), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (buf), .other = (want), .cap = MMGR_CARCER_MAX,
+                             .ci = EMBED_FALSE)) == 0)
             {
                 return 1;
             }
@@ -600,7 +604,8 @@ void test_an_empty_table_is_an_empty_array(void)
     const char *fin[1];
     TEST_ASSERT_TRUE(jv_text(s));
     TEST_ASSERT_EQUAL_INT(0, jv_elements(s, beg, fin, 1));
-    TEST_ASSERT_EQUAL_INT((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX), GpioMapV.n);
+    TEST_ASSERT_EQUAL_INT((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX),
+                          GpioMapV.n);
 }
 
 // A prefix of the table is the same document with fewer elements. Thus the separator goes between elements, and never
@@ -687,7 +692,9 @@ void test_the_four_directions_are_told_apart(void)
     {
         for (int j = i + 1; j < 4; j++)
         {
-            TEST_ASSERT_TRUE_MESSAGE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name[i]), .other = (name[j]), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0, "two directions share one name");
+            TEST_ASSERT_TRUE_MESSAGE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name[i]), .other = (name[j]),
+                                                  .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0,
+                                     "two directions share one name");
         }
     }
 }
@@ -700,14 +707,16 @@ void test_an_undeclared_direction_is_not_named_as_an_output(void)
     const char *unknown = dir_name((protocore_gpio_dir)99);
     TEST_ASSERT_NOT_NULL(unknown);
     TEST_ASSERT_TRUE(unknown[0] != '\0');
-    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (unknown), .other = (out_name), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (unknown), .other = (out_name),
+                                  .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
 }
 
 // A caller must budget for the document plus its terminator. The value `cap = strlen + 1` is the smallest buffer that
 // gives it. The value n counts the octets without the terminator.
 void test_the_smallest_buffer_that_holds_the_report(void)
 {
-    const int32_t need = (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (uint32_t)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
+    const int32_t need = (int32_t)EMBED_CALL(
+        cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (uint32_t)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(need > 0);
 
     const char *s = render(TABLE, 3, (uint32_t)need + 1u);
@@ -721,7 +730,8 @@ void test_the_smallest_buffer_that_holds_the_report(void)
 // the short buffer reports negative.
 void test_a_report_that_does_not_fit_is_reported_as_such(void)
 {
-    const int32_t need = (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (uint32_t)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
+    const int32_t need = (int32_t)EMBED_CALL(
+        cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (uint32_t)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(need > 0);
 
     for (uint32_t cap = 1; cap <= (uint32_t)need; cap++)
@@ -821,7 +831,8 @@ void test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin(void)
     {
         uint8_t pin = 0xAA;
         uint8_t level = 0xAA;
-        const embed_bool ok = parse_set(BODY[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BODY[i]), .cap = MMGR_CARCER_MAX), &pin, &level);
+        const embed_bool ok = parse_set(
+            BODY[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BODY[i]), .cap = MMGR_CARCER_MAX), &pin, &level);
         TEST_ASSERT_TRUE_MESSAGE(!ok || pin != 2u, BODY[i]);
     }
 }
@@ -856,7 +867,10 @@ void test_an_incomplete_set_request_is_refused(void)
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(parse_set(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &pin, &level), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(
+            parse_set(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &pin,
+                      &level),
+            BAD[i]);
     }
     TEST_ASSERT_EQUAL_UINT8(0xAAu, pin);
     TEST_ASSERT_EQUAL_UINT8(0xAAu, level);

@@ -95,7 +95,7 @@ typedef struct
 static CsrfOwnCtx s_csrf;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(csrf_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_CSRF_BORROW));
+PROTOCORE_POOL_STORAGE(csrf_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_CSRF_BORROW));
 LocusCarcerum(csrf_span_site, MMGR_MAXIMUM_SECURITY(csrf_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow. It is flat, as

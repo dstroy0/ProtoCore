@@ -19,10 +19,10 @@
 #ifndef PROTOCORE_PROTOCORE_NET_PCAP_H
 #define PROTOCORE_PROTOCORE_NET_PCAP_H
 
+#include "memoria_operor/memoria_operor.h"
 #include "protocore_config.h" // must be complete before pcap.h is reached
 #include "shared/pcap/pcap.h" // PROTOCORE_DLT_RAW, the global and record headers
 #include <stdint.h>
-#include "memoria_operor/memoria_operor.h"
 
 #include "protocore_net_host.h" // the log this renders
 

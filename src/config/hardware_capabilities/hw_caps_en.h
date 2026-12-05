@@ -16,18 +16,10 @@
 // not answer is 0, and 0 means that the part has no such seam. The PROTOCORE_HAS_* questions in
 // hw_caps_en_error.h read them. Thus this file settles them first.
 
-// TLS. 1 = the vendor ships a TLS stack, and network_drivers/tls drives it (mbedTLS over lwIP on
-// ESP). 0 = the portable TLS 1.3 in network_drivers/tls. That is the same hand-rolled stack that
-// the QUIC and DTLS handshakes already run: TLS_AES_128_GCM_SHA256, X25519, an Ed25519 raw public
-// key.
-//
-// The two differ in the peers they connect to, and not only in speed. A vendor stack brings X.509:
-// chain validation, name matching, RSA and ECDSA certificates. Thus a browser can connect. The
-// portable one authenticates by raw public key, and gives TLS to a part with no vendor stack. Take
-// the vendor stack wherever there is one.
-//
-// Whether a vendor engine exists to call. Silicon has one; a host build has one when an env states
-// this. Thus silicon drives the vendor BIO path, and it does not resolve to the portable arm.
+// TLS. The library has one TLS engine: the portable TLS 1.3 in network_drivers/tls. The QUIC and
+// DTLS handshakes run the same engine: TLS_AES_128_GCM_SHA256, X25519, an Ed25519 raw public key.
+// No vendor TLS stack exists in the tree, and no code reads this flag. It is an integration point
+// for a vendor TLS stack, and it stays 0.
 #ifndef PROTOCORE_PLATFORM_HAS_VENDOR_TLS
 #define PROTOCORE_PLATFORM_HAS_VENDOR_TLS 0
 #endif

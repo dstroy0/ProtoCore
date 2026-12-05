@@ -39,9 +39,9 @@
 // "MACRO, <var>, <value>" decode. The [NGC] Example Response for ?Q600 is the two-field
 // "MACRO, 0.0". Thus no document supplies a row with a variable number.
 
-#include "services/machine_tool/haas_mdc/haas_mdc.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/machine_tool/haas_mdc/haas_mdc.h"
 
 #include <unity.h>
 
@@ -57,13 +57,15 @@ static void assert_field(const HaasMdcResp *r, size_t idx, const char *want)
     const char *p = NULL;
     size_t l = 0;
     TEST_ASSERT_TRUE_MESSAGE(protocore_haas_mdc_field(r, idx, &p, &l), want);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), l, want);
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), l,
+                                     want);
     TEST_ASSERT_EQUAL_MEMORY_MESSAGE(want, p, l, want);
 }
 
 static void assert_slice(const char *p, size_t l, const char *want)
 {
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), l, want);
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), l,
+                                     want);
     TEST_ASSERT_EQUAL_MEMORY_MESSAGE(want, p, l, want);
 }
 

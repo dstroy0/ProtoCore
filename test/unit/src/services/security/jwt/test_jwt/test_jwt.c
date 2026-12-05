@@ -10,9 +10,9 @@
 // RFC 7515 sec 4.1.1 and RFC 8725 sec 3.1, the Bearer cases from RFC 6750 sec 2.1, the time claims
 // from RFC 7519 sec 4.1.4 and 4.1.5, and the scope syntax from RFC 6749 sec 3.3.
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "services/security/jwt/jwt.h"
 
 #include <unity.h>
@@ -99,12 +99,17 @@ void test_alg_must_name_hs256(void)
         "eyJhbGciOiJIUzM4NCJ9", // {"alg":"HS384"}
         "eyJ0eXAiOiJKV1QifQ",   // {"typ":"JWT"}, no alg at all
     };
-    const char *rest = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
+    const char *rest = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A1),
+                                                   .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
     for (size_t i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
     {
         char token[256];
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token), .src = (HEADERS[i]), .cap = MMGR_CARCER_MAX);
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)), .src = (rest), .cap = sizeof(token) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg,
+                   .dst = (token) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)),
+                   .src = (rest),
+                   .cap =
+                       sizeof(token) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)));
         TEST_ASSERT_FALSE_MESSAGE(verify(token, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)), HEADERS[i]);
     }
 }
@@ -127,7 +132,10 @@ void test_malformed_serializations_are_refused(void)
     // A fourth segment is the JWE serialization, and not a JWS serialization.
     char four[256];
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (four), .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (four) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (four), .cap = sizeof(four)), .src = (".AAAA"), .cap = sizeof(four) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (four), .cap = sizeof(four)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg,
+               .dst = (four) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (four), .cap = sizeof(four)),
+               .src = (".AAAA"),
+               .cap = sizeof(four) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (four), .cap = sizeof(four)));
     TEST_ASSERT_FALSE(verify(four, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)));
 
     // A signature segment that is not the 43 characters an unpadded base64url 256-bit MAC takes.
@@ -153,7 +161,11 @@ void test_bearer_credentials(void)
     {
         char field[256];
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field), .src = (SCHEMES[i]), .cap = MMGR_CARCER_MAX);
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)), .src = (RFC7515_A1), .cap = sizeof(field) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg,
+                   .dst = (field) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)),
+                   .src = (RFC7515_A1),
+                   .cap =
+                       sizeof(field) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)));
         JwtV.token.credentials = field;
         JwtV.key.secret = RFC7515_A1_KEY;
         JwtV.key.secret_len = sizeof(RFC7515_A1_KEY);
@@ -287,7 +299,10 @@ void test_verify_mac_at_needs_both(void)
 
     char field[256];
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field), .src = ("Bearer "), .cap = MMGR_CARCER_MAX);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)), .src = (RFC7515_A1), .cap = sizeof(field) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg,
+               .dst = (field) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)),
+               .src = (RFC7515_A1),
+               .cap = sizeof(field) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)));
     JwtV.token.credentials = field;
     JwtV.time.now = 1300819379L;
     Jwt.verify_bearer_at(jwt_work);

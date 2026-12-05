@@ -47,10 +47,10 @@ typedef struct
     uint8_t status_hi;
 } Mpr121TouchedArgs;
 
-/** @brief What is_touched takes: mask, e. */
+/** @brief What is_touched takes: electrode_bits, e. */
 typedef struct
 {
-    uint16_t mask;
+    uint16_t electrode_bits;
     uint8_t e;
 } Mpr121IsTouchedArgs;
 
@@ -111,7 +111,7 @@ typedef struct
  * @var Mpr121Vars::touched_args
  *                                what touched takes: status_lo, status_hi
  * @var Mpr121Vars::is_touched_args
- *                                   what is_touched takes: mask, e
+ *                                   what is_touched takes: electrode_bits, e
  * @var Mpr121Vars::proximity_args
  *                                  what proximity takes: status_hi
  * @var Mpr121Vars::overcurrent_args

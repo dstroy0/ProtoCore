@@ -14,7 +14,7 @@
 #include "crypto/ct_eq/ct_eq.h" // protocore_ct_eq: the Finished compare
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
-#include "server/core/worker/worker.h" // mmgr_zero_buf
+#include "server/core/worker/worker.h" // mmgr_buf_zero
 
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h" // protocore_ed25519_pubkey for the RFC 7250 RawPublicKey
@@ -457,7 +457,7 @@ static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, s
     Tls13KsV.step.ch_sh_hash = hash;
     Tls13KsV.step.ecdhe_len = 32;
     Tls13Ks.handshake(work);
-    mmgr_zero_buf(ecdhe, sizeof(ecdhe)); // every epoch-2 and epoch-3 key derives from these 32 bytes
+    mmgr_buf_zero(ecdhe, sizeof(ecdhe)); // every epoch-2 and epoch-3 key derives from these 32 bytes
     DtlsRecord.keys_derive(work, &c->ep2_srv, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_SERVER_HS);
     DtlsRecord.keys_derive(work, &c->ep2_cli, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_CLIENT_HS);
     c->ep2_ready = EMBED_TRUE;
@@ -581,7 +581,7 @@ static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, s
 }
 
 // Verify the client's Finished and complete the handshake.
-static int handle_client_finished(uint8_t *work, DtlsConn *c, const uint8_t *msg, size_t msg_len)
+static int handle_client_finished(const uint8_t *work, DtlsConn *c, const uint8_t *msg, size_t msg_len)
 {
     if (msg[0] != TLS_HS_FINISHED || msg_len != 4 + c->ks.len)
     {

@@ -13,10 +13,10 @@
 // on the wire. Thus the builder's QNAME is checked against a name the standard itself lays out rather
 // than against this encoder's own idea of one.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/dns/dns_resolver/dns_resolver.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore_net_host.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

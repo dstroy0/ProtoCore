@@ -13,8 +13,8 @@
 //   src/services/storage/wal/wal_store.c src/services/storage/dbm/dbm.c src/services/storage/docstore/docstore.c
 //   src/network_drivers/presentation/codec/json/json.c src/services/storage/sqlite/sqlite_format.c
 //   src/services/iot/redis_resp/redis_resp.c src/memoria_operor/memoria_operor.h.c
-#include "numeros_scribo/numeros_scribo.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "numeros_scribo/numeros_scribo.h"
 //   src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bench_ds && /tmp/bench_ds
 // ```
 
@@ -170,18 +170,28 @@ int main(void)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (val), .val = (uint8_t)(0x5A), .bytes = (sizeof(val)));
         for (int k = 0; k < 100; k++)
         {
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(keys[k]), .cap = (size_t)(sizeof(keys[k])), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("k") - 1u), "k"}, {MMGR_FK_DEC, 5u, 0u, NULL}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(k))}, .nvals = 1u));
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(keys[k]), .cap = (size_t)(sizeof(keys[k])),
+                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("k") - 1u), "k"},
+                                                          {MMGR_FK_DEC, 5u, 0u, NULL},
+                                                          MMGR_END},
+                             .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(k))}, .nvals = 1u));
         }
         for (int k = 0; k < 100; k++)
         {
-            protocore_dbm_put(&db, keys[k], (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (keys[k]), .cap = MMGR_CARCER_MAX), val, sizeof(val));
+            protocore_dbm_put(
+                &db, keys[k],
+                (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (keys[k]), .cap = MMGR_CARCER_MAX), val,
+                sizeof(val));
         }
         int idx = 0;
         double nput = 0.0;
         HBENCH_NS(
             500000,
             {
-                protocore_dbm_put(&db, keys[idx], (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (keys[idx]), .cap = MMGR_CARCER_MAX), val, sizeof(val));
+                protocore_dbm_put(
+                    &db, keys[idx],
+                    (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (keys[idx]), .cap = MMGR_CARCER_MAX), val,
+                    sizeof(val));
                 idx = (idx + 1) % 100;
             },
             nput);
@@ -193,7 +203,10 @@ int main(void)
         HBENCH_NS(
             2000000,
             {
-                sink += protocore_dbm_get(&db, keys[idx], (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (keys[idx]), .cap = MMGR_CARCER_MAX), out, sizeof(out));
+                sink += protocore_dbm_get(
+                    &db, keys[idx],
+                    (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (keys[idx]), .cap = MMGR_CARCER_MAX), out,
+                    sizeof(out));
                 idx = (idx + 1) % 100;
             },
             nget);
@@ -216,9 +229,28 @@ int main(void)
         {
             char id[8];
             char doc[80];
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (size_t)(sizeof(id)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("u") - 1u), "u"}, {MMGR_FK_DEC, 5u, 0u, NULL}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(k))}, .nvals = 1u));
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(doc), .cap = (size_t)(sizeof(doc)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"city\":\"") - 1u), "{\"city\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"age\":") - 1u), "\",\"age\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"n\":") - 1u), ",\"n\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)((k % 2) ? "paris" : "lyon")), MMGR_VI64((int64_t)(20 + k % 40)), MMGR_VI64((int64_t)(k))}, .nvals = 3u));
-            protocore_docstore_put(&ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX), (const uint8_t *)doc, (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX));
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (size_t)(sizeof(id)),
+                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("u") - 1u), "u"},
+                                                          {MMGR_FK_DEC, 5u, 0u, NULL},
+                                                          MMGR_END},
+                             .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(k))}, .nvals = 1u));
+            ((int)EMBED_CALL(
+                numer.build, NumerosCfg, .out = (char *)(doc), .cap = (size_t)(sizeof(doc)),
+                .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"city\":\"") - 1u), "{\"city\":\""},
+                                             MMGR_STR,
+                                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"age\":") - 1u), "\",\"age\":"},
+                                             MMGR_I64,
+                                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"n\":") - 1u), ",\"n\":"},
+                                             MMGR_I64,
+                                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                             MMGR_END},
+                .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)((k % 2) ? "paris" : "lyon")),
+                                            MMGR_VI64((int64_t)(20 + k % 40)), MMGR_VI64((int64_t)(k))},
+                .nvals = 3u));
+            protocore_docstore_put(
+                &ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX),
+                (const uint8_t *)doc,
+                (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX));
         }
         volatile uint32_t sink = 0;
         double nf = 0.0;

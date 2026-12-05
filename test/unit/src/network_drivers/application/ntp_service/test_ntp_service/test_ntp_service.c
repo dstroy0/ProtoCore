@@ -15,12 +15,12 @@
 // NTP or SNTP client uses it to avoid bogus messages". Without that check any off-path datagram
 // arriving on the client port sets the wall clock, and every other assertion here still passes.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/ntp/ntp.h"
 #include "network_drivers/application/ntp_service/ntp_service.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore_net_host.h"
 #include <Arduino.h> // set_millis: the host virtual clock this module's epoch advances off
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

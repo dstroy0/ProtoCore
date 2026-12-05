@@ -5,7 +5,7 @@
  * @file host_peer_conn.c
  * @brief The block that a host suite binds to the entries of the connection pool that it sets up by hand.
  *
- * The peer is below the TCP transport, and this file is the one part of the host setup that knows the
+ * The peer is below the TCP transport, and this file is the only part of the host setup that knows the
  * transport. Thus only an env that builds the transport takes it.
  */
 
@@ -43,7 +43,7 @@ protocore_pcb *protocore_net_host_pcb(void)
     host_peer_pump();
     const int open = host_peer_conn_of(s_shared);
     // The close of the transport clears the callbacks of the block before its FIN goes out. Thus a block that lost
-    // the sent callback of this file is closed, also while the peer has no FIN from it yet.
+    // the sent callback of this file had its close, also while the peer has no FIN from it yet.
     const embed_bool live = (embed_bool)(s_shared != NULL && s_shared->on_sent == host_peer_conn_sent);
     if (open >= 0 && live && !host_peer_fin_seen(open))
     {

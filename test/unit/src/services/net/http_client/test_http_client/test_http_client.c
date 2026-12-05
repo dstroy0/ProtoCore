@@ -17,10 +17,10 @@
 // response-splitting failure sec 6.3 item 3 exists to name. So it is the one rule here whose
 // violation is a security bug and not a formatting one.
 
-#include "services/net/http_client/http_client.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/net/http_client/http_client.h"
 
 #include <unity.h>
 
@@ -77,7 +77,8 @@ static void parse(const char *text)
 
 static void assert_body(const char *want)
 {
-    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), HttpClientV.body_len);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX),
+                             HttpClientV.body_len);
     TEST_ASSERT_EQUAL_MEMORY(want, g_msg + HttpClientV.body_off, HttpClientV.body_len);
 }
 
@@ -175,7 +176,8 @@ void test_get_request_message(void)
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT) - 1, HttpClientV.n);
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_req, HttpClientV.n);
     // a request with no content declares no Content-Length
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Content-Length"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                                 .other = ("Content-Length"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 9110 sec 7.2 with sec 4.2.1 / 4.2.2: the authority's port is in Host only when it is not the
@@ -190,20 +192,28 @@ void test_host_field_carries_only_a_non_default_port(void)
 
     TEST_ASSERT_TRUE(split("http://example.com:80/x"));
     HttpClient.build_request(http_client_work());
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Host: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                    .other = ("Host: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_TRUE(split("https://example.com:443/x"));
     HttpClient.build_request(http_client_work());
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Host: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                    .other = ("Host: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_TRUE(split("http://example.com:8080/x"));
     HttpClient.build_request(http_client_work());
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Host: example.com:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                    .other = ("Host: example.com:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     // 443 is not the default for http. Thus it is carried
     TEST_ASSERT_TRUE(split("http://example.com:443/x"));
     HttpClient.build_request(http_client_work());
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Host: example.com:443\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                    .other = ("Host: example.com:443\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 9110 sec 8.3 Content-Type and sec 8.6 Content-Length accompany the enclosed content, and the
@@ -246,8 +256,12 @@ void test_post_defaults_the_content_type(void)
     HttpClient.build_request(http_client_work());
 
     TEST_ASSERT_TRUE(HttpClientV.n > 0);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Content-Type: application/octet-stream\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX, .other = ("Content-Length: 3\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+        .other = ("Content-Type: application/octet-stream\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                    .other = ("Content-Length: 3\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_MEMORY(BODY, g_req + HttpClientV.n - sizeof(BODY), sizeof(BODY));
 }
 
@@ -420,6 +434,7 @@ void test_body_offset_is_past_the_field_section(void)
 {
     static const char MSG[] = "HTTP/1.1 200 OK\r\nServer: x\r\nContent-Length: 3\r\n\r\nabc";
     parse(MSG);
-    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX) - 3, HttpClientV.body_off);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX) - 3,
+                             HttpClientV.body_off);
     assert_body("abc");
 }

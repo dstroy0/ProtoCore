@@ -1,8 +1,8 @@
 // Ethernet - run the server over a wired Ethernet PHY instead of Wi-Fi.
 //
 // Some deployments want a wired uplink (PoE cameras, panel-mount controllers, noisy RF
-// environments). With PROTOCORE_ENABLE_ETHERNET the physical layer gains Physical.eth->init()
-// alongside Physical.wifi->init() - a thin wrapper over the Arduino ETH library for an RMII
+// environments). With PROTOCORE_ENABLE_ETHERNET the physical layer gains Physical.eth_init
+// alongside Physical.wifi_init - a thin wrapper over the Arduino ETH library for an RMII
 // PHY (LAN8720 / TLK110 / RTL8201 / DP83848). Once the link has an IP the server accepts on
 // it with no other change: the egress reporting already classifies a wired route as
 // protocore_if_kind::PROTOCORE_IF_ETH. Thus per-route interface filters and everything else just work.
@@ -43,7 +43,7 @@ void setup()
 {
     Serial.begin(115200);
 
-    // Physical.eth->init() brings up the RMII PHY (ETH.begin with the ETH_PHY_* flags). Check the return
+    // Physical.eth_init brings up the RMII PHY (ETH.begin with the ETH_PHY_* flags). Check PhysicalV.ok
     // before polling for a link - a PHY that never installed would spin this loop forever.
     Physical.eth_init(protocore_physical_span());
     if (!PhysicalV.ok)
@@ -64,9 +64,8 @@ void setup()
         Serial.println("\nEthernet link did not come up (cable / DHCP?)");
         return;
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // Ethernet is the egress here
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // Ethernet is the egress here: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET, handle_root);
     on_http("/api/status", HTTP_GET, handle_status);

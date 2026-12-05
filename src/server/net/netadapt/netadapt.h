@@ -16,7 +16,7 @@
  *    a node on a network with no DHCP server still comes up. Triggers once the elapsed wait exceeds the
  *    timeout or the retry budget is spent.
  *
- * Pure, zero heap, no stdlib, host-testable; the app applies the results (lwIP window / netif config).
+ * Pure, zero heap, no stdlib, host-testable; the app applies the results (TCP window / interface config).
  */
 
 #ifndef PROTOCORE_NETADAPT_H

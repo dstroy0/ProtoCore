@@ -1391,6 +1391,87 @@ static void close_conn(uint8_t slot)
     ConnPool.close(protocore_conn_pool_span()); // transport owns detach + slot reset + close
 }
 
+// Answers one MSG request: it builds the response of the service in s_opcua.resp, and gives its length. A request
+// that does not parse sets *malformed and gives 0. An unknown service answers with a ServiceFault, so that the
+// client never hangs.
+static size_t opcua_service_answer(const OpcUaMsg *msg, size_t msg_size, uint32_t seq, int64_t now,
+                                   embed_bool *malformed)
+{
+    size_t n = 0;
+    if (msg->type_id == OPCUA_ID_GET_ENDPOINTS_REQ)
+    {
+        n = protocore_opcua_build_get_endpoints_response(msg, &s_opcua.server_info, seq, now, s_opcua.resp,
+                                                         sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_CREATE_SESSION_REQ)
+    {
+        n = protocore_opcua_build_create_session_response(msg, ++s_opcua.session_id, ++s_opcua.auth_token, 1200000.0,
+                                                          &s_opcua.server_info, seq, now, s_opcua.resp,
+                                                          sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_ACTIVATE_SESSION_REQ)
+    {
+        n = protocore_opcua_build_activate_session_response(msg, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_READ_REQ)
+    {
+        OpcUaReadRequest rr;
+        if (!protocore_opcua_parse_read(s_opcua.msg, msg_size, &rr))
+        {
+            *malformed = EMBED_TRUE;
+            return 0;
+        }
+        OpcUaVariant vals[PROTOCORE_OPCUA_READ_MAX];
+        uint32_t sts[PROTOCORE_OPCUA_READ_MAX];
+        for (uint32_t i = 0; i < rr.count; i++)
+        {
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &vals[i], .val = 0, .bytes = sizeof(vals[i]));
+            embed_bool ok = s_opcua.read_handler &&
+                            s_opcua.read_handler(rr.items[i].ns, rr.items[i].id, rr.items[i].attribute, &vals[i]);
+            sts[i] = ok ? OPCUA_STATUS_GOOD : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
+        }
+        n = protocore_opcua_build_read_response(&rr, vals, sts, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_BROWSE_REQ)
+    {
+        OpcUaBrowseRequest br;
+        if (!protocore_opcua_parse_browse(s_opcua.msg, msg_size, &br))
+        {
+            *malformed = EMBED_TRUE;
+            return 0;
+        }
+        n = protocore_opcua_build_browse_response(&br, s_opcua.browse_handler, seq, now, s_opcua.resp,
+                                                  sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_WRITE_REQ)
+    {
+        OpcUaWriteRequest wr;
+        if (!protocore_opcua_parse_write(s_opcua.msg, msg_size, &wr))
+        {
+            *malformed = EMBED_TRUE;
+            return 0;
+        }
+        uint32_t res[PROTOCORE_OPCUA_WRITE_MAX];
+        for (uint32_t i = 0; i < wr.count; i++)
+        {
+            res[i] = s_opcua.write_handler ? s_opcua.write_handler(wr.items[i].ns, wr.items[i].id,
+                                                                   wr.items[i].attribute, &wr.items[i].value)
+                                           : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
+        }
+        n = protocore_opcua_build_write_response(&wr, res, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_CLOSE_SESSION_REQ)
+    {
+        n = protocore_opcua_build_close_session_response(msg, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+    }
+    else // unknown/unsupported service -> ServiceFault (so the client never hangs)
+    {
+        n = protocore_opcua_build_service_fault(msg, OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED, seq, now, s_opcua.resp,
+                                                sizeof(s_opcua.resp));
+    }
+    return n;
+}
+
 void protocore_opcua_rx(uint8_t slot)
 {
     ConnPoolV.slot = slot;
@@ -1482,77 +1563,12 @@ void protocore_opcua_rx(uint8_t slot)
             }
             int64_t now = protocore_opcua_filetime_from_unix(opcua_unix_now());
             uint32_t seq = ++s_opcua.seq;
-            size_t n = 0;
-            if (m.type_id == OPCUA_ID_GET_ENDPOINTS_REQ)
+            embed_bool malformed = EMBED_FALSE;
+            const size_t n = opcua_service_answer(&m, h.size, seq, now, &malformed);
+            if (malformed)
             {
-                n = protocore_opcua_build_get_endpoints_response(&m, &s_opcua.server_info, seq, now, s_opcua.resp,
-                                                                 sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_CREATE_SESSION_REQ)
-            {
-                n = protocore_opcua_build_create_session_response(&m, ++s_opcua.session_id, ++s_opcua.auth_token,
-                                                                  1200000.0, &s_opcua.server_info, seq, now,
-                                                                  s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_ACTIVATE_SESSION_REQ)
-            {
-                n = protocore_opcua_build_activate_session_response(&m, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_READ_REQ)
-            {
-                OpcUaReadRequest rr;
-                if (!protocore_opcua_parse_read(s_opcua.msg, h.size, &rr))
-                {
-                    close_conn(slot);
-                    return;
-                }
-                OpcUaVariant vals[PROTOCORE_OPCUA_READ_MAX];
-                uint32_t sts[PROTOCORE_OPCUA_READ_MAX];
-                for (uint32_t i = 0; i < rr.count; i++)
-                {
-                    EMBED_CALL(memor.set, MemoriaCfg, .dst = &vals[i], .val = 0, .bytes = sizeof(vals[i]));
-                    embed_bool ok = s_opcua.read_handler && s_opcua.read_handler(rr.items[i].ns, rr.items[i].id,
-                                                                                 rr.items[i].attribute, &vals[i]);
-                    sts[i] = ok ? OPCUA_STATUS_GOOD : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
-                }
-                n = protocore_opcua_build_read_response(&rr, vals, sts, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_BROWSE_REQ)
-            {
-                OpcUaBrowseRequest br;
-                if (!protocore_opcua_parse_browse(s_opcua.msg, h.size, &br))
-                {
-                    close_conn(slot);
-                    return;
-                }
-                n = protocore_opcua_build_browse_response(&br, s_opcua.browse_handler, seq, now, s_opcua.resp,
-                                                          sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_WRITE_REQ)
-            {
-                OpcUaWriteRequest wr;
-                if (!protocore_opcua_parse_write(s_opcua.msg, h.size, &wr))
-                {
-                    close_conn(slot);
-                    return;
-                }
-                uint32_t res[PROTOCORE_OPCUA_WRITE_MAX];
-                for (uint32_t i = 0; i < wr.count; i++)
-                {
-                    res[i] = s_opcua.write_handler ? s_opcua.write_handler(wr.items[i].ns, wr.items[i].id,
-                                                                           wr.items[i].attribute, &wr.items[i].value)
-                                                   : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
-                }
-                n = protocore_opcua_build_write_response(&wr, res, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_CLOSE_SESSION_REQ)
-            {
-                n = protocore_opcua_build_close_session_response(&m, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            else // unknown/unsupported service -> ServiceFault (so the client never hangs)
-            {
-                n = protocore_opcua_build_service_fault(&m, OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED, seq, now,
-                                                        s_opcua.resp, sizeof(s_opcua.resp));
+                close_conn(slot);
+                return;
             }
             if (n > 0)
             {

@@ -3,7 +3,7 @@
 
 /**
  * @file network.h
- * @brief Decoupled stream I/O: ring buffer in, framed bytes out, one SSH slot per socket.
+ * @brief Decoupled stream I/O: ring buffer in, framed bytes out, one SSH connection on each socket.
  */
 
 #ifndef PROTOCORE_NETWORK_NETWORK_H
@@ -16,12 +16,12 @@ EMBED_BEGIN_DECLS
 struct ProtoHandler;
 
 /**
- * @brief Which transport a slot's byte stream belongs to.
+ * @brief The transport of the byte stream of a connection.
  *
- * RFC 4253 sec 4: "SSH works over any 8-bit clean, binary-transparent transport", and sec 4 gives
- * the two ends different ones - the listening role's stream is a socket this end accepted, the
- * initiating role's is one it dialled. They are separate pools with separate handle spaces. Thus the
- * handle alone does not say which array it indexes.
+ * RFC 4253 sec 4: "SSH works over any 8-bit clean, binary-transparent transport". Sec 4 gives the two
+ * ends different transports. The stream of the server role is a socket that this end accepted. The
+ * stream of the client role is a socket that this end dialed. They are separate pools with separate
+ * handle spaces. Thus the handle alone does not tell which array it indexes.
  */
 EMBED_ENUM_BYTE(SshStreamKind,
                 SSH_STREAM_ACCEPTED = 0, ///< inbound: the handle indexes conn_pool[]
@@ -46,7 +46,7 @@ typedef struct
 /** @brief RFC 4254 sec 7.2: the client connection of a bridged channel. */
 typedef struct
 {
-    int cid; ///< the client slot a channel adopts, or the one a lookup names
+    int cid; ///< the client socket that a channel adopts, or the one that a lookup names
 } SshChanDialArgs;
 
 /** @brief Where a channel read writes. */
@@ -57,7 +57,7 @@ typedef struct
 } SshChanReadArgs;
 
 /**
- * @brief The binding between an SSH slot and the byte stream underneath it.
+ * @brief The binding between an SSH connection and the byte stream under it.
  *
  * RFC 4253 sec 4: "SSH works over any 8-bit clean, binary-transparent transport." Nothing here is
  * one of the three components of RFC 4251 sec 1. This is the stream they run on, and the roles that
@@ -67,28 +67,28 @@ typedef struct
  * the same handle.
  *
  * @var SshNetworkNs::claim
- *                             bind an SSH slot to a stream: the handle and which pool it indexes
+ *                             bind an SSH connection to a stream: the handle and the pool it indexes
  * @var SshNetworkNs::release
- *                             mark an SSH slot unowned
+ *                             mark an SSH connection entry free
  * @var SshNetworkNs::slot_free
- *                               lowest unowned SSH slot, or 0xFF when the pool is full
+ *                               the lowest free SSH connection entry, or 0xFF when the pool is full
  * @var SshNetworkNs::owns
  *                             true when @c ssh_slot is bound to @c conn_slot
  * @var SshNetworkNs::tx_drain
  *                             put the packet the codec flagged on the wire, as the window allows
  * @var SshNetworkNs::emit
- *                             frame one SSH message and hand it to the slot's worker
+ *                             frame one SSH message and give it to the worker of the connection
  * @var SshNetworkNs::write_msg
  *                                   frame one built SSH message and write it now
  * @var SshNetworkNs::payload_region
- *                                   the span a message may be built in for a frame without a copy
+ *                                   the span where a caller can build a message for a frame without a copy
  * @var SshNetworkNs::write_msg_at
  *                                   frame what is already in that span and write it
  *
  * @var SshNetworkVars::ssh_slot
- *                                  the SSH slot a call acts on
+ *                                  the SSH connection of a call
  * @var SshNetworkVars::conn_slot
- *                                  the stream slot it is bound to
+ *                                  the socket of its stream
  * @var SshNetworkVars::handle
  *                                  the stream handle a claim binds
  * @var SshNetworkVars::stream
@@ -104,17 +104,17 @@ typedef struct
  * @var SshNetworkVars::i32
  *                                  a call's signed outcome
  * @var SshNetworkVars::u8
- *                                  the lowest unowned slot, or 0xFF when the pool is full
+ *                                  the lowest free entry, or 0xFF when the pool is full
  * @var SshNetworkVars::n
  *                                  a byte count a call reports
  * @var SshNetworkVars::region
- *                                  the span a message may be built in for a frame without a copy
+ *                                  the span where a caller can build a message for a frame without a copy
  */
 
 typedef struct
 {
-    uint8_t ssh_slot;          ///< the SSH slot a call acts on
-    uint8_t conn_slot;         ///< the stream slot it is bound to
+    uint8_t ssh_slot;          ///< the SSH connection of a call
+    uint8_t conn_slot;         ///< the socket of its stream
     int handle;                ///< the stream handle a claim binds
     SshStreamRef stream;       ///< which pool that handle indexes, and the channel it carries
     SshNetMsgArgs msg;         ///< the message bytes an emit or a write carries
@@ -126,8 +126,8 @@ typedef struct
     size_t n;
     uint8_t *region;
 #if PROTOCORE_ENABLE_TCP_CLIENT
-    // Bridging a channel to a socket of our own needs the client half of the transport. Thus these
-    // exist exactly when TcpClient does.
+    // A bridge from a channel to a socket of this end needs the client half of the transport. Thus
+    // these exist only when TcpClient exists.
 #endif // PROTOCORE_ENABLE_TCP_CLIENT
 } SshNetworkVars;
 

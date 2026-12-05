@@ -126,7 +126,7 @@ typedef struct
 static WebTerminalOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(web_terminal_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WEB_TERMINAL_BORROW));
+PROTOCORE_POOL_STORAGE(web_terminal_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WEB_TERMINAL_BORROW));
 LocusCarcerum(web_terminal_span_site, MMGR_MAXIMUM_SECURITY(web_terminal_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -207,18 +207,26 @@ void protocore_web_terminal_println(uint8_t *work)
     (void)work;
     const char *s = WebTerminalV.println_args.s;
 
-    char buf[TERM_TX_BUF_SIZE];
+    // The line borrows its bytes, and gives them back after the print. The print operand then names no text.
+    char *const buf = (char *)protocore_plain_guard()->temporary_buf_alloc(TERM_TX_BUF_SIZE, protocore_plain_owner());
+    if (buf == NULL)
+    {
+        return;
+    }
     size_t sb_buf = 0;
+    sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = TERM_TX_BUF_SIZE, .at = sb_buf,
+                        .text = s ? s : "");
     sb_buf =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = sizeof(buf), .at = sb_buf, .text = s ? s : "");
-    sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = sizeof(buf), .at = sb_buf, .text = "\n");
+        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = TERM_TX_BUF_SIZE, .at = sb_buf, .text = "\n");
     // The print reads the text to its terminator. Thus the terminator goes in before the print.
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = sizeof(buf), .at = sb_buf) == 0)
+    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = TERM_TX_BUF_SIZE, .at = sb_buf) == 0)
     {
         buf[0] = '\0';
     }
     WebTerminalV.print_args.s = buf;
     protocore_web_terminal_print(work);
+    WebTerminalV.print_args.s = NULL;
+    protocore_plain_guard()->buf_release(buf, protocore_plain_owner());
 }
 
 void protocore_web_terminal_client_count(uint8_t *work)

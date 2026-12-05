@@ -13,9 +13,9 @@
 // resource name carries a tab or a quote either escapes correctly or produces a document the VTN
 // rejects outright, and the failure only shows up on the one device whose name contains it.
 
-#include "services/energy/openadr/openadr.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/energy/openadr/openadr.h"
 
 #include <unity.h>
 
@@ -60,12 +60,22 @@ void test_event_carries_every_interval_in_order(void)
 
     size_t n = protocore_openadr_event("P", "E", iv, 3u, g_out, sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0u);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("{\"id\":0,\"interval\":{\"start\":1000,\"duration\":60}"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("{\"id\":1,\"interval\":{\"start\":1001,\"duration\":60}"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("{\"id\":2,\"interval\":{\"start\":1002,\"duration\":60}"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"values\":[0.250]"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+        .other = ("{\"id\":0,\"interval\":{\"start\":1000,\"duration\":60}"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+        .other = ("{\"id\":1,\"interval\":{\"start\":1001,\"duration\":60}"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+        .other = ("{\"id\":2,\"interval\":{\"start\":1002,\"duration\":60}"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"values\":[0.250]"), .other_cap = MMGR_CARCER_MAX)));
     // Two interval objects are separated, never concatenated.
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("}]},{\"id\":1"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("}]},{\"id\":1"), .other_cap = MMGR_CARCER_MAX)));
 
     // No intervals is an empty array, not a missing member.
     n = protocore_openadr_event("P", "E", NULL, 0u, g_out, sizeof(g_out));
@@ -93,9 +103,15 @@ void test_rfc8259_string_escaping(void)
 {
     size_t n = protocore_openadr_report("a\"b", "c\\d", "e\tf\rg\nh", 0.0, 0u, g_out, sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0u);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"programID\":\"a\\\"b\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"eventID\":\"c\\\\d\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"resourceName\":\"e\\tf\\rg\\nh\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"programID\":\"a\\\"b\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"eventID\":\"c\\\\d\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"resourceName\":\"e\\tf\\rg\\nh\""), .other_cap = MMGR_CARCER_MAX)));
     // No raw control octet survives into the document.
     for (size_t i = 0; i < n; i++)
     {
@@ -105,14 +121,22 @@ void test_rfc8259_string_escaping(void)
     // A control character with no named form takes the six-character \u00XX escape.
     n = protocore_openadr_report("\x01\x1f", "e", "r", 0.0, 0u, g_out, sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0u);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"programID\":\"\\u0001\\u001f\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"programID\":\"\\u0001\\u001f\""), .other_cap = MMGR_CARCER_MAX)));
 
     // A null string member serializes as the empty string and not being dropped.
     n = protocore_openadr_report(NULL, NULL, NULL, 0.0, 0u, g_out, sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0u);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"programID\":\"\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"eventID\":\"\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"resourceName\":\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"programID\":\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"eventID\":\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"resourceName\":\"\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // Values are emitted with three decimal places and half-up rounding at the milli-unit. Each case
@@ -135,7 +159,10 @@ void test_payload_value_formatting(void)
     {
         size_t n = protocore_openadr_report("P", "E", "R", CASES[i].value, 0u, g_out, sizeof(g_out));
         TEST_ASSERT_TRUE(n > 0u);
-        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = (CASES[i].want), .other_cap = MMGR_CARCER_MAX)), CASES[i].want);
+        TEST_ASSERT_NOT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                        .other = (CASES[i].want), .other_cap = MMGR_CARCER_MAX)),
+            CASES[i].want);
     }
 }
 
@@ -143,9 +170,13 @@ void test_payload_value_formatting(void)
 void test_timestamps_are_plain_decimal_integers(void)
 {
     TEST_ASSERT_TRUE(protocore_openadr_report("P", "E", "R", 0.0, 0u, g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("{\"start\":0}"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("{\"start\":0}"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_TRUE(protocore_openadr_report("P", "E", "R", 0.0, 4294967295u, g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("{\"start\":4294967295}"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("{\"start\":4294967295}"), .other_cap = MMGR_CARCER_MAX)));
 
     OpenAdrInterval iv;
     iv.start = 4294967295u;
@@ -153,7 +184,9 @@ void test_timestamps_are_plain_decimal_integers(void)
     iv.type = "LOAD_CONTROL";
     iv.value = 0.0;
     TEST_ASSERT_TRUE(protocore_openadr_event("P", "E", &iv, 1u, g_out, sizeof(g_out)) > 0u);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"start\":4294967295,\"duration\":4294967295"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+        .other = ("\"start\":4294967295,\"duration\":4294967295"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // A buffer that cannot hold the whole document reports 0 and not a truncated object: half a JSON

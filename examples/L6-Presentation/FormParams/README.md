@@ -4,30 +4,31 @@
 
 ## What this example teaches
 
-This shows the three access functions for request data together. `http_get_form()` is for the
-`application/x-www-form-urlencoded` body fields, `http_get_query()` is for the parameters of the query
-string, and `http_get_header()` is for the request headers. They take no memory from the heap, and each reads
+This shows the three access functions for request data together. `HttpParser.get_form` is for the
+`application/x-www-form-urlencoded` body fields, `HttpParser.get_query` is for the parameters of the query
+string, and `HttpParser.get_header` is for the request headers. They take no memory from the heap, and each reads
 into a buffer that the caller gives.
 
-**Form fields on demand.** `http_get_form()` reads a named field out of the body
+**Form fields on demand.** `HttpParser.get_form` reads a named field out of the body
 into your buffer, and returns if it found it. It works only with the
 `Content-Type: application/x-www-form-urlencoded` header. It returns the raw value with no decode, as
-`http_get_query()` does:
+`HttpParser.get_query` does:
 
 ```cpp
-char name[48], email[64];
-bool have_name  = http_get_form(req, "name",  name,  sizeof(name));
-bool have_email = http_get_form(req, "email", email, sizeof(email));
+char name[48];
+char email[64];
+bool have_name = HttpParser.get_form(protocore_http_parser_span(), req, "name", name, sizeof(name));
+bool have_email = HttpParser.get_form(protocore_http_parser_span(), req, "email", email, sizeof(email));
 ```
 
-**More than one source.** A `?debug=1` query parameter (read with `http_get_query`) turns on more output.
-That output also shows the `User-Agent` header (read with `http_get_header`). Thus one request reads from
+**More than one source.** A `?debug=1` query parameter (read with `HttpParser.get_query`) turns on more
+output. That output also shows the `User-Agent` header (read with `HttpParser.get_header`). Thus one request reads from
 the body, the query string and a header at the same time:
 
 ```cpp
-const char *debug = http_get_query(req, "debug");
+const char *debug = HttpParser.get_query(protocore_http_parser_span(), req, "debug");
 if (debug && strcmp(debug, "1") == 0) {
-    const char *ua = http_get_header(req, "User-Agent");
+    const char *ua = HttpParser.get_header(protocore_http_parser_span(), req, "User-Agent");
     // ...include ua in the response...
 }
 ```
@@ -58,11 +59,11 @@ The complete sketch ([`FormParams.ino`](FormParams.ino)), the same as the file:
  * @file FormParams.ino
  * @brief Reading `application/x-www-form-urlencoded` POST fields.
  *
- * http_get_form() parses a named field out of the request body on demand into a
- * caller-supplied buffer. It is gated on the
- * `Content-Type: application/x-www-form-urlencoded` header and returns the raw
- * (un-decoded) value, matching http_get_query(). Query-string params
- * (http_get_query) and request headers (http_get_header) are also shown.
+ * HttpParser.get_form parses a named field out of the request body on demand into a
+ * caller-supplied buffer. It reads only a request with the
+ * `Content-Type: application/x-www-form-urlencoded` header, and returns the raw
+ * (un-decoded) value, as HttpParser.get_query does. The sketch also reads a query-string
+ * parameter (HttpParser.get_query) and a request header (HttpParser.get_header).
  *
  * Flash, open Serial @ 115200 for the IP, then:
  *   curl -X POST http://<ip>/form -d "name=ada&email=ada@example.com"
@@ -70,6 +71,9 @@ The complete sketch ([`FormParams.ino`](FormParams.ino)), the same as the file:
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -93,16 +97,14 @@ void handle_form(uint8_t slot_id, HttpReq *req)
     // ?debug=1 in the query string mirrors the User-Agent header back too.
     const char *debug = HttpParser.get_query(protocore_http_parser_span(), req, "debug");
     char body[256];
-    if (debug && strcmp(debug, "1") == 0)
+    if (debug && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (debug), .cap = MMGR_CARCER_MAX, .other = ("1"), .ci = EMBED_FALSE)) == 0)
     {
         const char *ua = HttpParser.get_header(protocore_http_parser_span(), req, "User-Agent");
-        snprintf(body, sizeof(body), "{\"name\":\"%s\",\"email\":\"%s\",\"ua\":\"%s\"}", have_name ? name : "",
-                 have_email ? email : "", ua ? ua : "");
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"name\":\"") - 1u), "{\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"ua\":\"") - 1u), "\",\"ua\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(have_name ? name : "")), MMGR_VSTR((const char *)(have_email ? email : "")), MMGR_VSTR((const char *)(ua ? ua : ""))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
     }
     else
     {
-        snprintf(body, sizeof(body), "{\"name\":\"%s\",\"email\":\"%s\"}", have_name ? name : "",
-                 have_email ? email : "");
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"name\":\"") - 1u), "{\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(have_name ? name : "")), MMGR_VSTR((const char *)(have_email ? email : ""))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
     }
     send_text(slot_id, 200, "application/json", body);
 }
@@ -120,9 +122,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/form", HTTP_POST, handle_form);
 

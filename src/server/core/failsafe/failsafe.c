@@ -50,7 +50,7 @@ typedef struct
 static FailsafeOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(failsafe_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FAILSAFE_BORROW));
+PROTOCORE_POOL_STORAGE(failsafe_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FAILSAFE_BORROW));
 LocusCarcerum(failsafe_span_site, MMGR_MINIMUM_SECURITY(failsafe_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -140,7 +140,7 @@ void protocore_failsafe_check(uint8_t *work)
 {
     const uint32_t now = FailsafeV.args.now;
 
-    uint32_t mask = 0;
+    uint32_t breach_bits = 0;
     for (int i = 0; i < PROTOCORE_FAILSAFE_MAX_LIFELINES; i++)
     {
         protocore_lifeline *l = &FAILSAFE_CTX(work)->lines[i];
@@ -152,7 +152,7 @@ void protocore_failsafe_check(uint8_t *work)
         {
             continue;
         }
-        mask |= (1u << i);
+        breach_bits |= (1u << i);
         if (l->breached) // fire once per stuck episode
         {
             continue;
@@ -163,7 +163,7 @@ void protocore_failsafe_check(uint8_t *work)
             FAILSAFE_CTX(work)->cb(i, l->name, FAILSAFE_CTX(work)->cb_arg);
         }
     }
-    FailsafeV.breached = mask;
+    FailsafeV.breached = breach_bits;
 }
 
 // append a literal into out[*n], bounded by cap (leaving room for the NUL); truncates safely on overflow.

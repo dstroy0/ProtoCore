@@ -6,7 +6,7 @@
 
 Some sites want a **wired** uplink. Examples are a PoE camera, a controller in a panel, and a factory with
 much RF noise. Each other place that cannot depend on Wi-Fi also wants it. With `PROTOCORE_ENABLE_ETHERNET` the physical
-layer gains `Physical.eth->init()` alongside `Physical.wifi->init()`:
+layer gains `Physical.eth_init` alongside `Physical.wifi_init`:
 
 ```cpp
 Physical.eth_init(protocore_physical_span());          // ETH.begin() with the ETH_PHY_* build-flag config
@@ -16,7 +16,7 @@ while (!protocore_physical_eth_up()) delay(250);
 
 It is a thin wrapper over the Arduino **ETH** library, for an RMII PHY (LAN8720 / TLK110 / RTL8201 /
 DP83848). Nothing else changes. The egress report already puts a wired route in the class
-`PROTOCORE_IF_ETH`. Thus `Physical.link->egress()`, the STA/AP/ETH interface filter of each route, and each
+`PROTOCORE_IF_ETH`. Thus `Physical.egress`, the STA/AP/ETH interface filter of each route, and each
 protocol work over the wired link when it has an IP. Wi-Fi and Ethernet can also run together (two
 interfaces), and the stack selects the default route.
 
@@ -42,7 +42,7 @@ your hardware.
 
 On the **ESP32-P4** the RMII PHY drives the P4's built-in EMAC (no external SPI chip). A board
 whose arduino-esp32 variant already defines the `ETH_PHY_*` pins needs **no** `ETH_PHY_*` flags. The
-`ETH.begin()` with no arguments in `Physical.eth->init()` gets them.
+`ETH.begin()` with no arguments in `Physical.eth_init` gets them.
 
 **Verified on hardware**, on a **Waveshare ESP32-P4-POE-ETH**, built with arduino-esp32 3.x. That board
 has an IP101 PHY on the board: `MDC=31 MDIO=52 POWER=51`, `EMAC_CLK_EXT_IN`, PHY address 0. The link came

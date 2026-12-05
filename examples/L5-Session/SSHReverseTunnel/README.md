@@ -62,13 +62,13 @@ awk '{print $2}' /etc/ssh/ssh_host_ed25519_key.pub | base64 -d | sha256sum
 ## Build
 
 ```sh
-pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1" \
+pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1" \
   --lib="." examples/L5-Session/SSHReverseTunnel/SSHReverseTunnel.ino
 ```
 
-The smaller channel count and the smaller client RX buffer hold this in the ~122 KB internal DRAM of the
-classic ESP32. The reverse client holds a relay connection, and one bridge for each channel.
+The classic ESP32 refuses SSH. Build this example for another die, such as the S3. The reverse client holds a
+relay connection, and one bridge for each channel.
 
 A board with PSRAM or a large SRAM uses the larger default values of the variant, from its board profile.
 For the ML-KEM hybrid, add `-DPROTOCORE_ENABLE_PQC_KEX=1`, and run the tunnel task with a >= 20 KB stack,

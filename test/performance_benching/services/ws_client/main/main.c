@@ -3,7 +3,7 @@
 //
 // On-device CCOUNT microbenchmark for the WebSocket client codec (services/net/ws_client): the RFC 6455
 // handshake builder, the Sec-WebSocket-Accept derivation, and the masked frame build/parse. Pure;
-// the lwIP/TLS transport is out of scope.
+// the TCP/TLS transport is out of scope.
 //
 // Build/flash:  idf.py -C test/performance_benching/ws_client -t upload --upload-port COM7
 #include "device_bench.h"

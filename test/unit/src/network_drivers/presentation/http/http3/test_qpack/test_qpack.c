@@ -12,10 +12,10 @@
 // those octets because Huffman coding is the encoder's choice (sec 5). So it is checked by decoding
 // its output and by the representation byte it selects.
 
-#include "network_drivers/presentation/http/http3/qpack/qpack.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/http/http3/qpack/qpack.h"
 
 #include <unity.h>
 
@@ -85,7 +85,9 @@ static size_t encode_one(const char *name, const char *value)
 {
     size_t qpack_n = Qpack.encode_prefix(qpack_work, g_out, sizeof(g_out));
     size_t p = qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, g_out + p, sizeof(g_out) - p, name, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX), value, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (value), .cap = MMGR_CARCER_MAX));
+    qpack_n = Qpack.encode_header(qpack_work, g_out + p, sizeof(g_out) - p, name,
+                                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX), value,
+                                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (value), .cap = MMGR_CARCER_MAX));
     size_t h = qpack_n;
     return (p && h) ? p + h : 0;
 }
@@ -249,8 +251,10 @@ void test_field_section_round_trip(void)
     TEST_ASSERT_EQUAL_UINT(2u, o);
     for (size_t i = 0; i < 4; i++)
     {
-        size_t qpack_n = Qpack.encode_header(qpack_work, g_out + o, sizeof(g_out) - o, FIELDS[i].name,
-                                             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FIELDS[i].name), .cap = MMGR_CARCER_MAX), FIELDS[i].value, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FIELDS[i].value), .cap = MMGR_CARCER_MAX));
+        size_t qpack_n = Qpack.encode_header(
+            qpack_work, g_out + o, sizeof(g_out) - o, FIELDS[i].name,
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FIELDS[i].name), .cap = MMGR_CARCER_MAX), FIELDS[i].value,
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FIELDS[i].value), .cap = MMGR_CARCER_MAX));
         size_t h = qpack_n;
         TEST_ASSERT_TRUE(h > 0);
         o += h;

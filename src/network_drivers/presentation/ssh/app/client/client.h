@@ -26,7 +26,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Derive the ssh-ed25519 public key (32 bytes) from a private @p seed.
  *
- * Convenience for provisioning: print/serve this so it can be added to the relay's `authorized_keys`
+ * For provisioning: print or serve this key, and add it to the `authorized_keys` of the SSH server
  * (as `ssh-ed25519 <base64(0x0000000b "ssh-ed25519" 0x00000020 <pub>)>`).
  */
 
@@ -41,7 +41,7 @@ EMBED_BEGIN_DECLS
  * @var SshAppClientVars::seed
  *                                  the 32-byte signing seed a key derivation starts from
  * @var SshAppClientVars::pub
- *                                  where its public half is written
+ *                                  where the derivation writes its public half
  * @var SshAppClientVars::ok
  *                                  the forward is up
  * @var SshAppClientVars::state

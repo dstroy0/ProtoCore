@@ -6,7 +6,7 @@
 
 The RMII path ([Ethernet](../Ethernet)) needs a chip with an Ethernet MAC in the chip. The
 **ESP32-S3 has no RMII MAC**. Thus a wired link there uses an **SPI Ethernet controller** - the
-WIZnet **W5500** - over the HSPI bus. With `PROTOCORE_ETH_W5500=1`, `Physical.eth->init()` calls the
+WIZnet **W5500** - over the HSPI bus. With `PROTOCORE_ETH_W5500=1`, `Physical.eth_init` calls the
 arduino-esp32 3.x ETH SPI API (`ETH.begin(ETH_PHY_W5500, ...)`); once the link has a DHCP IP the
 server accepts on it with no other change:
 
@@ -17,7 +17,7 @@ while (!protocore_physical_eth_up()) delay(250);
 ```
 
 Nothing else changes. The egress report already puts the wired route in the class
-`protocore_if_kind::PROTOCORE_IF_ETH`. Thus `Physical.link->egress()`, the STA/AP/ETH interface filter of
+`protocore_if_kind::PROTOCORE_IF_ETH`. Thus `Physical.egress`, the STA/AP/ETH interface filter of
 each route, and each protocol work over the link when it has an IP.
 
 ## Wiring (ESP32-S3-DevKitC, HSPI)

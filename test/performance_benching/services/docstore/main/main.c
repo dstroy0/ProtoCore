@@ -20,15 +20,14 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "numeros_scribo/numeros_scribo.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/docstore/docstore.h"
 #include "services/storage/wal/wal_store/wal_store.h"
-
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -86,7 +85,10 @@ static protocore_doc_store g_ds;
 
 static bool put_s(const char *id, const char *json)
 {
-    return protocore_docstore_put(&g_ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX), (const uint8_t *)json, (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX));
+    return protocore_docstore_put(
+        &g_ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX),
+        (const uint8_t *)json,
+        (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX));
 }
 
 // Field-query fill: NUM_DOCS documents split 2:1 paris/lyon, bodies lifted verbatim from
@@ -113,7 +115,11 @@ void dbench_run(void)
         for (int i = 0; i < NUM_DOCS; i++)
         {
             char id[8];
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (size_t)(sizeof(id)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("d") - 1u), "d"}, {MMGR_FK_DEC, 3u, 0u, NULL}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (size_t)(sizeof(id)),
+                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("d") - 1u), "d"},
+                                                          {MMGR_FK_DEC, 3u, 0u, NULL},
+                                                          MMGR_END},
+                             .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
             put_s(id, (i % 3 == 0) ? doc_lyon : doc_paris);
         }
         // Seed the put/get target (same id + literal body as test_put_get_del).
@@ -128,7 +134,8 @@ void dbench_run(void)
         // Replacement body for the overwrite bench below (test_put_get_del's "alice2" update) - length
         // computed once per pass, outside the timed expr.
         static const char *put_update_json = "{\"name\":\"alice2\",\"age\":31}";
-        const uint32_t put_update_len = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (put_update_json), .cap = MMGR_CARCER_MAX);
+        const uint32_t put_update_len =
+            (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (put_update_json), .cap = MMGR_CARCER_MAX);
 
         // Overwrite an existing document: protocore_docstore_put is protocore_dbm_put underneath. Thus this still
         // appends one WAL record per call - N is sized to stay well inside one pass's g_disk capacity.

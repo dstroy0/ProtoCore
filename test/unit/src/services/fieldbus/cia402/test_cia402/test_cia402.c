@@ -11,10 +11,10 @@
 // written out as the standard's bit pattern with its don't-care bits both cleared and set. Thus a
 // wrong mask cannot pass on the canonical value alone.
 
+#include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/canopen/canopen.h"
 #include "services/fieldbus/cia402/cia402.h"
 #include "shared/can/can.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

@@ -27,8 +27,8 @@
  */
 
 // Build the AEAD nonce: the 64-bit record number, right-aligned in the 12-byte write IV, XOR the IV
-// (RFC 8446 sec 5.3). The high 4 bytes of the IV are left as they are. Same construction as QUIC and
-// DTLS, which is why those three record layers agree on the shape and differ only in the counter.
+// (RFC 8446 sec 5.3). The high 4 bytes of the IV stay as they are. QUIC and DTLS use the same
+// construction. Thus those three record layers agree on the shape, and differ only in the counter.
 static void build_nonce(TlsRecordKeys *keys)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys->nonce, .src = keys->iv, .bytes = PROTOCORE_TLS_RECORD_IV_LEN);
@@ -38,9 +38,9 @@ static void build_nonce(TlsRecordKeys *keys)
     }
 }
 
-// The two record suites, and the four places they differ: the key length, the keyed context, the seal
-// and the open. Everything else about a record - the header, the nonce, the padding, the inner type -
-// is the same either way. Thus the suite is read here and nowhere else.
+// The two record suites, and the four places where they differ: the key length, the keyed context, the
+// seal and the open. All other parts of a record are the same for both: the header, the nonce, the
+// padding and the inner type. Thus only this code reads the suite.
 static_assert(PROTOCORE_AES128GCM_BORROW <= PROTOCORE_TLS_RECORD_AEAD_BORROW &&
                   PROTOCORE_AESGCM_BORROW <= PROTOCORE_TLS_RECORD_AEAD_BORROW,
               "PROTOCORE_TLS_RECORD_AEAD_BORROW must cover both record AEAD contexts - raise it in "
@@ -50,6 +50,14 @@ static_assert(PROTOCORE_AES128GCM_IV_LEN == PROTOCORE_TLS_RECORD_IV_LEN &&
               "both record AEADs must take the same 12-octet nonce the sec 5.3 construction builds");
 static_assert(PROTOCORE_AES128GCM_TAG_LEN == PROTOCORE_AESGCM_TAG_LEN,
               "both record AEADs must produce the same tag length the record body is sized on");
+// The secure-pool term that this file declares against PROTOCORE_SECURE_ARENA_SIZE. The key derivation takes the key of
+// the suite and the work bytes of HKDF-SHA384 from the temporary end, and releases both before it returns.
+static_assert(PROTOCORE_SECURE_WORK_TLS_RECORD >= (PROTOCORE_AESGCM_KEY_LEN > PROTOCORE_AES128GCM_KEY_LEN
+                                                       ? (size_t)PROTOCORE_AESGCM_KEY_LEN
+                                                       : (size_t)PROTOCORE_AES128GCM_KEY_LEN) +
+                                                      (size_t)PROTOCORE_HKDF_SHA384_BORROW,
+              "PROTOCORE_SECURE_WORK_TLS_RECORD must cover the key and the HKDF-SHA384 bytes of one key derivation: "
+              "raise it in protocore_config.h");
 
 // Whether the suite's key schedule and transcript run on SHA-384 (RFC 8446 sec 7.1).
 embed_bool protocore_tls_cipher_is384(TlsCipher c)
@@ -159,8 +167,8 @@ static void hdr_write(uint8_t *out, uint8_t content_type, size_t body_len)
 }
 
 // HKDF-Expand-Label of the traffic secret under the "tls13 " prefix, into out.
-static void expand_label(uint8_t *work, TlsCipher cipher, uint8_t *scratch, const uint8_t *secret, const char *label,
-                         uint8_t *out, size_t out_len)
+static void expand_label(const uint8_t *work, TlsCipher cipher, uint8_t *scratch, const uint8_t *secret,
+                         const char *label, uint8_t *out, size_t out_len)
 {
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.is384 = protocore_tls_cipher_is384(cipher);
@@ -179,11 +187,12 @@ void protocore_tls_record_keys_derive(uint8_t *work)
     out->seq = 0;
     out->ready = EMBED_FALSE;
 
-    // The suite's key and a 12-byte IV, each HKDF-Expand-Label of the traffic secret under the
-    // "tls13 " prefix (RFC 8446 sec 7.3): 16 octets of key for AEAD_AES_128_GCM, 32 for
-    // AEAD_AES_256_GCM. The key is borrowed and wiped: the expanded schedule is what the AEAD needs
-    // afterwards. Thus no raw key stays resident. The HKDF's own bytes are the wider suite's, since the
-    // schedule under a SHA-384 connection runs HKDF-SHA384.
+    // The key of the suite and a 12-byte IV. Each is an HKDF-Expand-Label of the traffic secret under
+    // the "tls13 " prefix (RFC 8446 sec 7.3). The key is 16 octets for AEAD_AES_128_GCM, and 32 for
+    // AEAD_AES_256_GCM. The key is a temporary borrow, and the code wipes it.
+    //
+    // After that, the AEAD needs only the expanded schedule. Thus no raw key stays resident. The HKDF bytes have the
+    // size of the wider suite, because the schedule of a SHA-384 connection runs HKDF-SHA384.
     const size_t key_len = cipher_key_len(out->cipher);
     mmgr_span k =
         EMBED_CALL(spat.from, SpatiumCfg,
@@ -195,8 +204,8 @@ void protocore_tls_record_keys_derive(uint8_t *work)
                               .cap = PROTOCORE_HKDF_SHA384_BORROW);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = k) || !EMBED_CALL(spat.ok, SpatiumCfg, .span = ws))
     {
-        protocore_secure_guard()->persistent_buf_release(ws.buf, protocore_secure_owner());
-        protocore_secure_guard()->persistent_buf_release(k.buf, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(k.buf, protocore_secure_owner());
         EMBED_CALL(memor.set, MemoriaCfg, .dst = out->iv, .bytes = sizeof(out->iv), .val = 0);
         return; // no key material: every protect/unprotect below fails closed on the unkeyed context
     }
@@ -204,8 +213,8 @@ void protocore_tls_record_keys_derive(uint8_t *work)
     expand_label(work, out->cipher, ws.buf, TlsRecordV.key.secret, "iv", out->iv, sizeof(out->iv));
     // The arm may refuse the key; without a keyed context every record operation must refuse too.
     out->ready = aead_key_init(out->cipher, out->gcm, k.buf);
-    protocore_secure_guard()->persistent_buf_release(ws.buf, protocore_secure_owner());
-    protocore_secure_guard()->persistent_buf_release(k.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(k.buf, protocore_secure_owner());
 }
 
 void protocore_tls_record_keys_wipe(const uint8_t *work)
@@ -213,8 +222,8 @@ void protocore_tls_record_keys_wipe(const uint8_t *work)
     (void)work;
     TlsRecordKeys *keys = TlsRecordV.key.keys;
     aead_key_wipe(keys->cipher, keys->gcm);
-    mmgr_zero_buf(keys->iv, sizeof(keys->iv));
-    mmgr_zero_buf(keys->nonce, sizeof(keys->nonce));
+    mmgr_buf_zero(keys->iv, sizeof(keys->iv));
+    mmgr_buf_zero(keys->nonce, sizeof(keys->nonce));
     keys->ready = EMBED_FALSE;
     keys->seq = 0;
 }
@@ -258,8 +267,8 @@ void protocore_tls_record_plaintext_parse(const uint8_t *work)
     {
         return; // truncated: the stream has not delivered the whole record yet
     }
-    // legacy_record_version is not checked: RFC 8446 sec 5.1 requires receivers to ignore it, and a
-    // real ClientHello arrives carrying 0x0301.
+    // The parse does not check legacy_record_version. RFC 8446 sec 5.1 requires receivers to ignore
+    // it, and a real ClientHello arrives with 0x0301.
     TlsRecordV.plain.view->content_type = rec[0];
     TlsRecordV.plain.view->fragment = rec + PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
     TlsRecordV.plain.view->frag_len = length;
@@ -290,7 +299,7 @@ void protocore_tls_record_protect(const uint8_t *work)
     {
         return;
     }
-    // TLSInnerPlaintext is content || content_type; the AEAD adds the tag. No padding is added.
+    // TLSInnerPlaintext is content || content_type. The AEAD adds the tag. The seal adds no padding.
     const size_t inner_len = pt_len + 1;
     const size_t body_len = inner_len + PROTOCORE_TLS_TAG_LEN;
     const size_t total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + body_len;
@@ -299,11 +308,11 @@ void protocore_tls_record_protect(const uint8_t *work)
         return;
     }
 
-    // The header carries application_data(23) whatever the real type is, and the length of the sealed
-    // body. It is the associated data. Thus it is written before the seal reads it.
+    // The header carries application_data(23) for every real type, and the length of the sealed body.
+    // It is the associated data. Thus the code writes it before the seal reads it.
     hdr_write(out, PROTOCORE_TLS_CT_APPLICATION_DATA, body_len);
 
-    // Assemble the inner plaintext where it will be sealed (seal permits out == pt).
+    // Put the inner plaintext where the seal reads it (the seal permits out == pt).
     if (pt_len != 0)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + PROTOCORE_TLS_PLAINTEXT_HDR_LEN, .src = pt, .bytes = pt_len);
@@ -362,8 +371,8 @@ void protocore_tls_record_unprotect(const uint8_t *work)
     }
     out_info->content_type = out[n - 1];
     out_info->pt_len = n - 1;
-    // sec 5.4: the same rule on receipt - a zero-length Handshake or Alert record is fatal, and the
-    // sequence number does not advance for a record the connection is about to terminate on.
+    // Sec 5.4, the same rule on receipt: a zero-length Handshake or Alert record is fatal. The sequence
+    // number does not move on for a record that ends the connection.
     if (out_info->pt_len == 0 &&
         (out_info->content_type == PROTOCORE_TLS_CT_HANDSHAKE || out_info->content_type == PROTOCORE_TLS_CT_ALERT))
     {

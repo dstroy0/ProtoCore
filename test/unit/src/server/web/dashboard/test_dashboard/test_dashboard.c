@@ -12,9 +12,9 @@
 // this module's. Thus a quote in one lands straight in the layout document. Without an escape, the page's JSON.parse
 // throws. Then the whole dashboard is blank, and not only one widget is wrong.
 
-#include "server/web/dashboard/dashboard.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "server/web/dashboard/dashboard.h"
 
 #include <unity.h>
 
@@ -172,7 +172,10 @@ void test_every_widget_style_has_a_name(void)
     const char *doc = layout();
     for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++)
     {
-        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX, .other = (NAMES[i]), .other_cap = MMGR_CARCER_MAX)), NAMES[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
+                                        .other = (NAMES[i]), .other_cap = MMGR_CARCER_MAX)),
+            NAMES[i]);
     }
 }
 
@@ -188,12 +191,19 @@ void test_a_label_is_escaped_per_rfc8259_section_7(void)
     Dashboard.configure(protocore_dashboard_span());
 
     const char *doc = layout();
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX, .other = ("\"label\":\"say \\\"hi\\\"\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX, .other = ("\"key\":\"back\\\\slash\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX, .other = ("\"unit\":\"\\\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"label\":\"say \\\"hi\\\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"key\":\"back\\\\slash\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("\"unit\":\"\\\"\""), .other_cap = MMGR_CARCER_MAX)));
 
     // The same key reaches the values document, and has an escape there too.
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (values()), .cap = MMGR_CARCER_MAX, .other = ("\"back\\\\slash\":0"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (values()), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"back\\\\slash\":0"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 8259 sec 7 names the control characters U+0000 through U+001F, with the quote and the reverse solidus. An encoder

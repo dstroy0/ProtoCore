@@ -14,9 +14,9 @@
 // Appendix C.4 and C.6. The last is the sec 5.1 rule: a decoder MUST treat an integer past the implementation's limit
 // as a decoding error.
 
-#include "network_drivers/presentation/codec/hpack_prim/hpack_prim.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "network_drivers/presentation/codec/hpack_prim/hpack_prim.h"
 
 #include <unity.h>
 

@@ -368,7 +368,7 @@ def parse_features(path=FEATURES_MD):
     i = 0
     n = len(lines)
     while i < n:
-        m = re.match(r"^## (.+?)\s*$", lines[i])
+        m = re.match(r"^## (.+)", lines[i])
         if not m:
             i += 1
             continue

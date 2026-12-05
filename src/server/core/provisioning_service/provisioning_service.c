@@ -28,8 +28,8 @@
 #include "network_drivers/application/web_assets/web_assets.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/udp/server/server.h" // UdpListener: the catch-all DNS binds a port
+#include "ports/nvs.h"                                   // the credentials outlive the reboot that applies them
 #include "protocore.h"
-#include "test/core_setup/hal/nvs.h" // the credentials outlive the reboot that applies them
 
 // The entries that this file calls before their definitions.
 
@@ -44,7 +44,7 @@ typedef struct
 static ProvOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(provisioning_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PROVISIONING_BORROW));
+PROTOCORE_POOL_STORAGE(provisioning_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PROVISIONING_BORROW));
 LocusCarcerum(provisioning_span_site, MMGR_MAXIMUM_SECURITY(provisioning_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -94,7 +94,8 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
     }
 
     size_t o = 0;
-    for (const char *q = val; *q && *q != '&'; q++)
+    const char *q = val;
+    while (*q && *q != '&')
     {
         char c = *q;
         if (c == '+')
@@ -127,6 +128,7 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
         {
             break;
         }
+        q++;
     }
     out[o] = '\0';
     return EMBED_TRUE;
@@ -313,11 +315,7 @@ void protocore_prov_begin(uint8_t *work, const char *ap_ssid)
     PhysicalV.wifi.password = NULL;
     Physical.wifi_ap_init(protocore_physical_span()); // AP mode is implied by which bring-up you call
     Physical.wifi_ap_ip(protocore_physical_span());
-    uint32_t ip = PhysicalV.u32; // network byte order
-    PROVISIONING_SERVICE_CTX(work)->ap_ip[0] = (uint8_t)(ip & 0xFF);
-    PROVISIONING_SERVICE_CTX(work)->ap_ip[1] = (uint8_t)((ip >> 8) & 0xFF);
-    PROVISIONING_SERVICE_CTX(work)->ap_ip[2] = (uint8_t)((ip >> 16) & 0xFF);
-    PROVISIONING_SERVICE_CTX(work)->ap_ip[3] = (uint8_t)((ip >> 24) & 0xFF);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = PROVISIONING_SERVICE_CTX(work)->ap_ip, .src = PhysicalV.ip, .bytes = 4u);
 
     // Catch-all DNS on UDP/53 via the transport-layer UDP service (callback-driven).
     UdpListenerV.port = 53;

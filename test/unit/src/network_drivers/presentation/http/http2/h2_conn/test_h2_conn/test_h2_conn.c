@@ -1,12 +1,12 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http2/h2_conn/h2_conn.c"
 #include "network_drivers/presentation/http/http2/h2_frame/h2_frame.h"
 #include "network_drivers/presentation/http/http2/hpack/hpack.c"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -933,7 +933,8 @@ static void open_stream_with_content_length(uint8_t *c, uint32_t id, const char 
     size_t bo = build_request(block, sizeof block);
     bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = sizeof block - bo,
            HpackV.encode_args.name = "content-length", HpackV.encode_args.name_len = 14, HpackV.encode_args.value = cl,
-           HpackV.encode_args.value_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cl), .cap = MMGR_CARCER_MAX), Hpack.encode_header(NULL), HpackV.n);
+           HpackV.encode_args.value_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cl), .cap = MMGR_CARCER_MAX),
+           Hpack.encode_header(NULL), HpackV.n);
     uint8_t hf[224];
     TEST_ASSERT_TRUE(
         (H2ConnV.recv_args.data = hf,

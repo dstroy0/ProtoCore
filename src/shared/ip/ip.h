@@ -10,13 +10,12 @@
  * address without caring whether it is v4 or v6. The address bytes are stored in network
  * (big-endian, left-to-right) order: a v4 address uses bytes[0..3], a v6 address bytes[0..15].
  *
- * Pure and host-testable - no lwIP, no Arduino, no heap, no stdlib parsing. The parser
- * implements RFC 4291 §2.2 text forms (dotted-quad v4; v6 with `::` zero-compression and the
- * embedded-v4 `::ffff:a.b.c.d` tail); the formatter emits the RFC 5952 canonical form
- * (lower-case, no leading zeros, the longest zero run compressed to `::`, v4-mapped shown as
- * dotted). ESP32 dual-stack bring-up (enabling IPv6 on the netif) lives in the physical layer
- * behind PROTOCORE_ENABLE_IPV6. The TCP/UDP listeners already bind IPADDR_TYPE_ANY. Thus the server
- * accepts v6 connections the moment the interface has a v6 address.
+ * Pure and host-testable - no Arduino, no heap, no stdlib parsing. The parser reads the text forms of RFC 4291
+ * §2.2: dotted-quad v4, and v6 with `::` zero-compression and the embedded-v4 `::ffff:a.b.c.d` tail. The formatter
+ * emits the RFC 5952 canonical form: lower-case, no leading zeros, the longest zero run compressed to `::`, and
+ * v4-mapped shown as dotted. The physical layer starts the ESP32 dual stack (IPv6 on the netif) behind
+ * PROTOCORE_ENABLE_IPV6. The TCP/UDP listeners already bind the address of any. Thus the server accepts v6
+ * connections the moment the interface has a v6 address.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -26,12 +25,12 @@
 #define PROTOCORE_IP_H
 
 #include "protocore_config.h" // the entry point; it sets the widths and reaches protocore_types.h for embed_bool
-#include "shared/ip/ip_form.h" // protocore_ip and its family: the form of idemIP
+#include "shared/ip/ip_form/ip_form.h" // protocore_ip and its family: the form of idemIP
 
 EMBED_BEGIN_DECLS
 
-static_assert(sizeof(protocore_ip_family) == 1, "protocore_ip_family must stay one byte (EMBED_ENUM_BYTE); "
-                                                "protocore_ip is embedded wherever an address is stored");
+static_assert(sizeof(IpFamily) == 1, "IpFamily must stay one byte (EMBED_ENUM_BYTE); "
+                                     "protocore_ip is embedded wherever an address is stored");
 
 /** @brief Address scope, in rough order of reachability (used for allow/deny policy + logging). */
 EMBED_ENUM_BYTE(protocore_ip_scope,

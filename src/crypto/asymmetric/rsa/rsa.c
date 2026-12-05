@@ -5,10 +5,11 @@
  * @file rsa.c
  * @brief RSA-2048 PKCS#1 v1.5 verify and sign (RFC 8017 sec 8.2, see rsa.h).
  *
- * One context and one set of entries; only the modular multiply has two arms - the accelerator's
- * single-shot MODMULT where the part carries one, a schoolbook product and a bit-serial reduction
- * below where it does not. The square-and-multiply ladder, the PKCS#1 v1.5 encoding, the digest and
- * the constant-time compare sit above the seam and are the same either way.
+ * One context and one set of entries; only the modular multiply has arms. The accelerator's single-shot
+ * MODMULT runs it where the part carries one. The Montgomery multiply of the classic ESP32 block runs it
+ * there, and the ladder then runs in the Montgomery domain. A schoolbook product and a bit-serial
+ * reduction run it on every other part. The square-and-multiply ladder, the PKCS#1 v1.5 encoding, the
+ * digest and the constant-time compare sit above the seam and are the same on each arm.
  *
  * The context is this file's. The module's own borrow is split by offset into the region the SHA-256
  * runs in, the region the SHA-512 runs in, the region the bignum conversions run in, and the working
@@ -28,14 +29,14 @@
 
 EMBED_BEGIN_DECLS
 
-// The one definition of RsaCtx - private to this TU, and the same members on both arms. The
+// The one definition of RsaCtx - private to this TU, and the same members on each arm. The
 // accelerator multiplies two residues; it does not raise one to a power, encode a block, or hash a
-// message. Those are this file's. Thus the state an operation carries is the same either way and only
-// the multiply below has two arms.
+// message. Those are this file's. Thus the state an operation carries is the same on each arm and only
+// the multiply below has arms.
 //
 // An entry stages a multiply's operands here and the seam reads them. Thus the seam carries one
-// parameter. Only what is not derivable: the context lives at a fixed offset in the caller's borrow,
-// so a macro computes it from the pointer and not anything storing it.
+// parameter. Only what is not derivable: the context lives at a fixed offset in the caller's borrow.
+// Thus a macro computes it from the pointer, and nothing stores it.
 typedef struct
 {
     const uint8_t *msg;                          ///< the message the digest covers
@@ -49,6 +50,7 @@ typedef struct
     protocore_bignum base;                       ///< the value the ladder raises
     protocore_bignum exp;                        ///< the exponent the ladder walks
     protocore_bignum acc;                        ///< the accumulator, and the result
+    protocore_bignum product;                    ///< acc * base at each bit, which a mask keeps or drops
     protocore_bignum rr;                         ///< R^2 mod n, the accelerator's other Montgomery constant
     uint32_t prod[2 * PROTOCORE_BN_LIMBS];       ///< the double-width product a software multiply builds
     uint8_t digest[PROTOCORE_SHA512_DIGEST_LEN]; ///< the message digest, the selected algorithm's length
@@ -57,7 +59,7 @@ typedef struct
 } RsaCtx;
 
 // The caller's borrow, split: a region for each digest this drives through its own namespace, a
-// region the bignum conversions run in, then the working set the ladder runs on. One split, both arms.
+// region the bignum conversions run in, then the working set the ladder runs on. One split, each arm.
 #define RSA_OFF_SHA256 0u
 #define RSA_OFF_SHA512 (RSA_OFF_SHA256 + PROTOCORE_SHA256_BORROW)
 #define RSA_OFF_BIGNUM (RSA_OFF_SHA512 + PROTOCORE_SHA512_BORROW)
@@ -112,9 +114,10 @@ const uint8_t protocore_pkcs1_sha512_digestinfo[PROTOCORE_PKCS1_SHA512_DIGESTINF
 // drawn here and not around the ladder. PROTOCORE_RSA_MODMUL_HW is what the crypto HAL states per die,
 // exactly as crypto/asymmetric/ecdsa.c and crypto/asymmetric/fe25519.h do; a host build reaches the
 // same function through the HAL's host arm. Thus the accelerated path is compiled and run off target.
+// PROTOCORE_RSA_CLASSIC states the classic ESP32 block, which the HAL drives by its Montgomery multiply.
 // ---------------------------------------------------------------------------
 
-#if PROTOCORE_RSA_MODMUL_HW
+#if PROTOCORE_RSA_MODMUL_HW || defined(PROTOCORE_RSA_CLASSIC)
 // m' = -n^-1 mod 2^32 by Newton, and R^2 mod n by 4096 conditional doublings from 1. Both are
 // functions of the modulus alone. Thus a ladder derives them once and every multiply under it reuses
 // them. Newton doubles the correct low bits each round, and an odd seed starts with three. Thus five
@@ -157,7 +160,9 @@ static void rsa_mont(uint8_t *work)
         }
     }
 }
+#endif
 
+#if PROTOCORE_RSA_MODMUL_HW
 static void rsa_modmul_begin(uint8_t *work)
 {
     protocore_rsa_hw_acquire();
@@ -175,9 +180,48 @@ static void rsa_modmul_end(const uint8_t *work)
     (void)work;
     protocore_rsa_hw_release();
 }
+#elif defined(PROTOCORE_RSA_CLASSIC)
+// z = x*y*R^-1 mod n, R = 2^2048, on the classic block. The block gives a value below 2n. Thus one masked subtract
+// canonicalizes it, and its time does not depend on the operands.
+static void rsa_modmul(uint8_t *work)
+{
+    RsaCtx *ctx = RSA_CTX(work);
+    protocore_rsa_montmul(ctx->z, ctx->x, ctx->y, ctx->n.d, ctx->mprime, PROTOCORE_BN_LIMBS);
+    (void)bn_csub_ct(ctx->z, ctx->n.d, 0u, PROTOCORE_BN_LIMBS);
+}
+
+// The ladder runs in the Montgomery domain. There, base * R is the base, and R mod n is one. The ladder sets the
+// accumulator to one before this. Thus a multiply by R^2 moves each of the two in.
+static void rsa_modmul_begin(uint8_t *work)
+{
+    RsaCtx *ctx = RSA_CTX(work);
+    protocore_rsa_hw_acquire();
+    rsa_mont(work);
+    ctx->x = ctx->base.d;
+    ctx->y = ctx->rr.d;
+    ctx->z = ctx->base.d;
+    rsa_modmul(work);
+    ctx->x = ctx->acc.d;
+    ctx->y = ctx->rr.d;
+    ctx->z = ctx->acc.d;
+    rsa_modmul(work);
+}
+
+// A multiply by 1 moves the accumulator out of the Montgomery domain: acc * R * 1 * R^-1 = acc.
+static void rsa_modmul_end(uint8_t *work)
+{
+    RsaCtx *ctx = RSA_CTX(work);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ctx->product.d, .val = 0, .bytes = sizeof(ctx->product.d));
+    ctx->product.d[0] = 1u;
+    ctx->x = ctx->acc.d;
+    ctx->y = ctx->product.d;
+    ctx->z = ctx->acc.d;
+    rsa_modmul(work);
+    protocore_rsa_hw_release();
+}
 #endif
 
-#if !PROTOCORE_RSA_MODMUL_HW
+#if !PROTOCORE_RSA_MODMUL_HW && !defined(PROTOCORE_RSA_CLASSIC)
 // Full 2*PROTOCORE_BN_LIMBS-limb product of two PROTOCORE_BN_LIMBS-limb little-endian integers.
 static void bn_mul_full(const uint32_t *a, const uint32_t *b, uint32_t *p)
 {
@@ -194,22 +238,14 @@ static void bn_mul_full(const uint32_t *a, const uint32_t *b, uint32_t *p)
             p[i + j] = (uint32_t)cur;
             carry = cur >> 32;
         }
-        int k = i + PROTOCORE_BN_LIMBS;
-        // a and b are both PROTOCORE_BN_LIMBS limbs. Thus their full product is bounded by
-        // 2*PROTOCORE_BN_LIMBS limbs. Carry propagation out of the top half can never still be pending
-        // when k reaches 2*PROTOCORE_BN_LIMBS. The "k < 2*PROTOCORE_BN_LIMBS" half of this guard is
-        // defensive and provably unreachable.
-        while (carry && k < 2 * PROTOCORE_BN_LIMBS)
-        {
-            const uint64_t cur = (uint64_t)p[k] + carry;
-            p[k] = (uint32_t)cur;
-            carry = cur >> 32;
-            k++;
-        }
+        // No earlier row reaches limb i + PROTOCORE_BN_LIMBS. Thus it is still zero, and the row's last carry is the
+        // whole of it. One store, whatever the carry.
+        p[i + PROTOCORE_BN_LIMBS] = (uint32_t)carry;
     }
 }
 
-// out = p mod m, bit-serial from the top of the double-width product.
+// out = p mod m, bit-serial from the top of the double-width product. Each bit costs one shift and one masked
+// subtract. Thus the time does not depend on p or m.
 static void bn_reduce_full(const uint32_t *p, const uint32_t *m, uint32_t *out)
 {
     uint32_t r[PROTOCORE_BN_LIMBS + 1];
@@ -229,22 +265,8 @@ static void bn_reduce_full(const uint32_t *p, const uint32_t *m, uint32_t *out)
         }
         r[0] |= (p[bit >> 5] >> (bit & 31)) & 1u;
 
-        embed_bool ge = r[PROTOCORE_BN_LIMBS] != 0;
-        if (!ge)
-        {
-            ge = bn_cmp_raw(r, m, PROTOCORE_BN_LIMBS) >= 0;
-        }
-        if (ge)
-        {
-            uint64_t borrow = 0;
-            for (int k = 0; k < PROTOCORE_BN_LIMBS; k++)
-            {
-                const uint64_t v = (uint64_t)r[k] - m[k] - borrow;
-                r[k] = (uint32_t)v;
-                borrow = (v >> 32) & 1u;
-            }
-            r[PROTOCORE_BN_LIMBS] -= (uint32_t)borrow;
-        }
+        // r is below 2m. Thus one subtract of m canonicalizes it, and the borrow out clears the top limb.
+        r[PROTOCORE_BN_LIMBS] -= bn_csub_ct(r, m, r[PROTOCORE_BN_LIMBS], PROTOCORE_BN_LIMBS);
     }
     for (int k = 0; k < PROTOCORE_BN_LIMBS; k++)
     {
@@ -252,7 +274,7 @@ static void bn_reduce_full(const uint32_t *p, const uint32_t *m, uint32_t *out)
     }
 }
 
-static void rsa_modmul_begin(uint8_t *work)
+static void rsa_modmul_begin(const uint8_t *work)
 {
     (void)work;
 }
@@ -268,13 +290,15 @@ static void rsa_modmul_end(const uint8_t *work)
 {
     (void)work;
 }
-#endif // !PROTOCORE_RSA_MODMUL_HW (software multiply)
+#endif // !PROTOCORE_RSA_MODMUL_HW && !PROTOCORE_RSA_CLASSIC (software multiply)
 
 // --- the ladder and the encoding (one arm, both multiplies) ----------------
 
-// acc = base^exp mod n, square-and-multiply from the exponent's top set bit. Both operands are the
-// context's and so is the accumulator. Thus a round stages three pointers and nothing moves.
-static void rsa_modexp(uint8_t *work)
+// acc = base^exp mod n, square-and-multiply. Each exponent bit costs one square and one multiply, and a mask keeps
+// the product where the bit is 1. Thus the work at each bit does not depend on the bit. A secret exponent (the d of a
+// sign) is walked over all 2048 bits. A public exponent (the e of a verify) starts at its top set bit, which tells
+// nothing that e does not already tell.
+static void rsa_modexp(uint8_t *work, embed_bool exp_secret)
 {
     RsaCtx *ctx = RSA_CTX(work);
 
@@ -282,20 +306,23 @@ static void rsa_modexp(uint8_t *work)
     ctx->acc.d[0] = 1u;
 
     int top_limb = PROTOCORE_BN_LIMBS - 1;
-    while (top_limb >= 0 && ctx->exp.d[top_limb] == 0u)
-    {
-        top_limb--;
-    }
-    if (top_limb < 0)
-    {
-        return; // exp == 0 -> the accumulator is already 1
-    }
     int top_bit = 31;
-    // ctx->exp.d[top_limb] != 0 by the scan above. Thus this finds a set bit before top_bit passes 0;
-    // the "top_bit >= 0" half of the guard is defensive, not reachable.
-    while (top_bit >= 0 && !((ctx->exp.d[top_limb] >> top_bit) & 1u))
+    if (!exp_secret)
     {
-        top_bit--;
+        while (top_limb >= 0 && ctx->exp.d[top_limb] == 0u)
+        {
+            top_limb--;
+        }
+        if (top_limb < 0)
+        {
+            return; // exp == 0 -> the accumulator is already 1
+        }
+        // ctx->exp.d[top_limb] != 0 by the scan above. Thus this finds a set bit before top_bit passes 0;
+        // the "top_bit >= 0" half of the guard is defensive, not reachable.
+        while (top_bit >= 0 && !((ctx->exp.d[top_limb] >> top_bit) & 1u))
+        {
+            top_bit--;
+        }
     }
 
     rsa_modmul_begin(work);
@@ -308,13 +335,11 @@ static void rsa_modexp(uint8_t *work)
             ctx->y = ctx->acc.d;
             ctx->z = ctx->acc.d;
             rsa_modmul(work);
-            if ((ctx->exp.d[limb] >> bit) & 1u)
-            {
-                ctx->x = ctx->acc.d;
-                ctx->y = ctx->base.d;
-                ctx->z = ctx->acc.d;
-                rsa_modmul(work);
-            }
+            ctx->x = ctx->acc.d;
+            ctx->y = ctx->base.d;
+            ctx->z = ctx->product.d;
+            rsa_modmul(work);
+            bn_select_ct(ctx->acc.d, ctx->product.d, (ctx->exp.d[limb] >> bit) & 1u, PROTOCORE_BN_LIMBS);
         }
     }
     rsa_modmul_end(work);
@@ -358,13 +383,14 @@ static void rsa_encode(uint8_t *work)
 
 // RFC 8017 sec B.2.1: the mask generation function PSS masks its data block with. Hash(seed ||
 // counter) blocks, concatenated, truncated to mask_len.
-static void mgf1_sha256(uint8_t *work, const uint8_t *seed, size_t seed_len, uint8_t *mask, size_t mask_len)
+static void mgf1_sha256(uint8_t *work, const uint8_t *seed, size_t seed_len, uint8_t *mgf_mask, size_t mask_len)
 {
     uint8_t buf[PROTOCORE_SHA256_DIGEST_LEN + 4u];
     uint8_t block[PROTOCORE_SHA256_DIGEST_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = seed, .bytes = seed_len);
     uint32_t counter = 0;
-    for (size_t off = 0; off < mask_len; counter++)
+    size_t off = 0;
+    while (off < mask_len)
     {
         buf[seed_len + 0u] = (uint8_t)(counter >> 24);
         buf[seed_len + 1u] = (uint8_t)(counter >> 16);
@@ -373,8 +399,9 @@ static void mgf1_sha256(uint8_t *work, const uint8_t *seed, size_t seed_len, uin
         Sha256.hash(RSA_SHA256(work), buf, seed_len + 4u, block);
         const size_t left = mask_len - off;
         const size_t n = left < PROTOCORE_SHA256_DIGEST_LEN ? left : (size_t)PROTOCORE_SHA256_DIGEST_LEN;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mask + off, .src = block, .bytes = n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mgf_mask + off, .src = block, .bytes = n);
         off += n;
+        counter++;
     }
 }
 
@@ -476,7 +503,7 @@ void protocore_rsa_verify(uint8_t *work)
         return;
     }
 
-    rsa_modexp(work);
+    rsa_modexp(work, EMBED_FALSE);
 
     BignumV.to_bytes_args.bytes = ctx->recovered;
     BignumV.to_bytes_args.in = &ctx->acc;
@@ -539,7 +566,7 @@ void protocore_rsa_sign(uint8_t *work)
         return;
     }
 
-    rsa_modexp(work);
+    rsa_modexp(work, EMBED_TRUE);
 
     BignumV.to_bytes_args.bytes = RsaV.sign_args.sig;
     BignumV.to_bytes_args.in = &ctx->acc;

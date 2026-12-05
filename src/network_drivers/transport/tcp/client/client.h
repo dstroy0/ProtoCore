@@ -7,24 +7,24 @@
  * @file client.h
  * @brief Layer 4 (Transport) - the active OPEN: the outbound client transport.
  *
- * RFC 9293 sec 3.9.1.1 gives OPEN an active/passive flag; this is the active side, the dialing
+ * RFC 9293 sec 3.9.1.1 gives OPEN an active/passive flag. This file is the active side, the dial
  * peer of the passive OPEN in server.h.
  *
- * A small fixed pool of outbound connections so the application's clients
- * (services/net/http_client, services/iot/mqtt, services/net/ws_client) no longer each own a
- * private raw stack at L7. As with the server transport, every raw stack call is marshaled into
- * the stack's own context (see lower.h). Thus the main-loop/worker task never races it. All storage
- * is static (no heap).
+ * A small fixed pool of outbound connections. Thus the clients of the application
+ * (services/net/http_client, services/iot/mqtt, services/net/ws_client) own no private raw stack at
+ * L7. As in the server transport, every raw stack call goes through a marshal into the context of
+ * the stack (see lower.h). Thus the main-loop/worker task never races it. All storage is static
+ * (no heap).
  *
- * The receive ring carries **wire bytes**: for a plaintext connection those are
- * the application bytes; for a TLS connection they are ciphertext and the caller
- * carries plaintext octets: there is no client-side TLS engine in the library. Thus nothing
- * BIO at protocore_client_send() / protocore_client_read().
+ * The receive ring carries **wire bytes**. For a plaintext connection, those are the application
+ * bytes. For a TLS connection, they are ciphertext. The library has no client-side TLS engine. Thus
+ * a caller that needs TLS runs its own engine, with protocore_client_send() / protocore_client_read()
+ * as its BIO.
  *
- * Nothing here blocks. open() takes a slot, sends the connect to the address, and returns a cid at once. The slot
- * carries its own timer. The caller asks connected() or is_closed() from its own loop, and the timeout_ms that it
- * passed bounds the connect. The transport dials an address, and never a name. A caller with a name resolves it first,
- * through network_drivers/application/dns/dial.
+ * Nothing here blocks. open() takes a connection, sends the connect to the address, and returns a cid
+ * at once. The connection has its own timer. The caller asks connected() or is_closed() from its own
+ * loop, and the timeout_ms that it passed bounds the connect. The transport dials an address, and never a name. A
+ * caller with a name resolves it first, through network_drivers/application/dns/dial.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -33,12 +33,12 @@
 
 EMBED_BEGIN_DECLS
 
-/** @brief RFC 9293 sec 3.9.1.1 active OPEN: where a connection is dialled, and how long it may take. */
+/** @brief RFC 9293 sec 3.9.1.1 active OPEN: where a dial goes, and its time limit. */
 typedef struct
 {
     uint32_t ipv4;       ///< the IPv4 address it dials, in host order. Zero is no address
     uint16_t port;       ///< the port it dials
-    uint32_t timeout_ms; ///< what the connect is given
+    uint32_t timeout_ms; ///< the time limit of the connect
 } TcpDialArgs;
 
 /** @brief The bytes a send or a read moves. Nothing a dial reads. */
@@ -53,11 +53,11 @@ typedef struct
 /**
  * @brief The outbound side of TCP.
  *
- * A caller sets the members a call takes, invokes it through ::TcpClient, and reads the outcome off
- * the same handle. The slot pool itself is internal.
+ * A caller sets the members that a call takes, and calls it through ::TcpClient. The caller then
+ * reads the outcome off the same handle. The connection pool is internal.
  *
  * @var TcpClientVars::cid
- *                                 the slot a call acts on
+ *                                 the connection of a call
  * @var TcpClientVars::dial
  *                                 what an active OPEN dials
  * @var TcpClientVars::io
@@ -69,7 +69,7 @@ typedef struct
  * @var TcpClientVars::n
  *                                 a byte count a call reports
  * @var TcpClientNs::open
- *                              take a slot and send the connect; cid >= 0, or < 0 when none is free
+ *                              take a connection and send the connect; cid >= 0, or < 0 when none is free
  * @var TcpClientNs::connected
  *                              step the open along, and report whether the handshake completed
  * @var TcpClientNs::is_closed
@@ -81,14 +81,14 @@ typedef struct
  * @var TcpClientNs::read
  *                              drain buffered wire bytes
  * @var TcpClientNs::close
- *                              tear the connection down and free the slot
+ *                              close the connection and free its entry
  *
  * open() returns before the connection exists. The caller polls connected() until it is true, or is_closed() is,
- * and closes the slot on either failure.
+ * and closes the connection on either failure.
  */
 typedef struct
 {
-    int cid;            ///< the slot every call names
+    int cid;            ///< the connection that every call names
     TcpDialArgs dial;   ///< what an active OPEN dials (RFC 9293 sec 3.9.1.1)
     TcpClientIoArgs io; ///< the bytes a send or a read moves
     embed_bool ok;

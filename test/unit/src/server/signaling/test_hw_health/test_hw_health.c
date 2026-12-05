@@ -10,9 +10,9 @@
 // object grammar and sec 6's int production ("leading zeros are not allowed"), which is a published
 // grammar and not whatever this builder happens to produce.
 
-#include "server/signaling/hw_health/hw_health.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "server/signaling/hw_health/hw_health.h"
 
 #include <unity.h>
 

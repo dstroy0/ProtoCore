@@ -92,6 +92,8 @@ The complete sketch ([`WebTerminal.ino`](WebTerminal.ino)), the same as the file
 #define PROTOCORE_ENABLE_WEB_ASSETS 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/web/web_terminal/web_terminal.h"
@@ -118,7 +120,7 @@ static const mmgr_field HEARTBEAT[] = {{MMGR_FK_LIT, 0, 7, "uptime "},
 void on_command(const char *line, uint8_t client_id)
 {
     (void)client_id;
-    if (strcmp(line, "help") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("help"), .ci = EMBED_FALSE)) == 0)
     {
         WebTerminalV.println_args.s = "commands: help, heap, uptime, <echo>";
         WebTerminal.println(protocore_web_terminal_span());
@@ -127,13 +129,13 @@ void on_command(const char *line, uint8_t client_id)
 
     // Build the line from its spec, then hand the text to the terminal.
     char out[96];
-    if (strcmp(line, "heap") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)) == 0)
     {
         const mmgr_fval reply_heap_vals[] = {MMGR_VU32((uint32_t)ESP.getFreeHeap())};
         const NumerosCfg reply_heap_build = {out, sizeof(out), 0u, REPLY_HEAP, reply_heap_vals, 1u};
         numer.build(&reply_heap_build);
     }
-    else if (strcmp(line, "uptime") == 0)
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)) == 0)
     {
         const mmgr_fval reply_uptime_vals[] = {MMGR_VU32((uint32_t)millis())};
         const NumerosCfg reply_uptime_build = {out, sizeof(out), 0u, REPLY_UPTIME, reply_uptime_vals, 1u};
@@ -162,9 +164,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
     Serial.println("Open http://<ip>/terminal in a browser");
 
     WebTerminalV.begin_args.path = "/terminal";

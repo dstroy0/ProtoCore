@@ -48,9 +48,9 @@
 // The running context and the observation ring belong to the module, and come out of the borrow.
 // Thus the cases that check the sequence count get to them through MTC_CTX. That is in the .c. This
 // file includes the .c. Thus the env itself does not build it.
-#include "services/machine_tool/mtconnect/mtconnect.c"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/machine_tool/mtconnect/mtconnect.c"
 
 #include <unity.h>
 
@@ -128,9 +128,11 @@ static int xml_wf(const char *s)
     int depth = 0;
     int rooted = 0;
 
-    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = ("<?xml"), .cap = (5), .ci = EMBED_FALSE) < (size_t)(5)) == 0)
+    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = ("<?xml"), .cap = (5), .ci = EMBED_FALSE) <
+         (size_t)(5)) == 0)
     {
-        p = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX, .other = ("?>"), .other_cap = MMGR_CARCER_MAX));
+        p = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
+                                        .other = ("?>"), .other_cap = MMGR_CARCER_MAX));
         if (!p)
         {
             return 0;
@@ -152,7 +154,9 @@ static int xml_wf(const char *s)
                 q++;
             }
             depth--;
-            if ((size_t)(q - b) != nlen[depth] || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (b), .other = (nbeg[depth]), .cap = (nlen[depth]), .ci = EMBED_FALSE) < (size_t)(nlen[depth])) != 0)
+            if ((size_t)(q - b) != nlen[depth] ||
+                (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (b), .other = (nbeg[depth]), .cap = (nlen[depth]),
+                            .ci = EMBED_FALSE) < (size_t)(nlen[depth])) != 0)
             {
                 return 0;
             }
@@ -274,7 +278,8 @@ static const char *find_tag_from(const char *p, const char *name)
     const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
     for (; *p; p++)
     {
-        if (*p != '<' || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (name), .cap = (n), .ci = EMBED_FALSE) < (size_t)(n)) != 0)
+        if (*p != '<' || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (name), .cap = (n),
+                                     .ci = EMBED_FALSE) < (size_t)(n)) != 0)
         {
             continue;
         }
@@ -316,7 +321,10 @@ static int attr_present(const char *tag, const char *attr)
             }
             continue;
         }
-        if (xml_space(*p) && (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (attr), .cap = (n), .ci = EMBED_FALSE) < (size_t)(n)) == 0 && p[1 + n] == '=')
+        if (xml_space(*p) &&
+            (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (attr), .cap = (n), .ci = EMBED_FALSE) <
+             (size_t)(n)) == 0 &&
+            p[1 + n] == '=')
         {
             return 1;
         }
@@ -344,7 +352,10 @@ static void attr_value(const char *tag, const char *attr, char *out, size_t cap)
             }
             continue;
         }
-        if (!xml_space(*p) || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (attr), .cap = (n), .ci = EMBED_FALSE) < (size_t)(n)) != 0 || p[1 + n] != '=' || p[2 + n] != '"')
+        if (!xml_space(*p) ||
+            (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (attr), .cap = (n), .ci = EMBED_FALSE) <
+             (size_t)(n)) != 0 ||
+            p[1 + n] != '=' || p[2 + n] != '"')
         {
             continue;
         }
@@ -354,31 +365,36 @@ static void attr_value(const char *tag, const char *attr, char *out, size_t cap)
         {
             if (*v == '&')
             {
-                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&amp;"), .cap = (5), .ci = EMBED_FALSE) < (size_t)(5)) == 0)
+                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&amp;"), .cap = (5),
+                                .ci = EMBED_FALSE) < (size_t)(5)) == 0)
                 {
                     out[k++] = '&';
                     v += 5;
                     continue;
                 }
-                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&lt;"), .cap = (4), .ci = EMBED_FALSE) < (size_t)(4)) == 0)
+                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&lt;"), .cap = (4),
+                                .ci = EMBED_FALSE) < (size_t)(4)) == 0)
                 {
                     out[k++] = '<';
                     v += 4;
                     continue;
                 }
-                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&gt;"), .cap = (4), .ci = EMBED_FALSE) < (size_t)(4)) == 0)
+                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&gt;"), .cap = (4),
+                                .ci = EMBED_FALSE) < (size_t)(4)) == 0)
                 {
                     out[k++] = '>';
                     v += 4;
                     continue;
                 }
-                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&quot;"), .cap = (6), .ci = EMBED_FALSE) < (size_t)(6)) == 0)
+                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&quot;"), .cap = (6),
+                                .ci = EMBED_FALSE) < (size_t)(6)) == 0)
                 {
                     out[k++] = '"';
                     v += 6;
                     continue;
                 }
-                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&apos;"), .cap = (6), .ci = EMBED_FALSE) < (size_t)(6)) == 0)
+                if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&apos;"), .cap = (6),
+                                .ci = EMBED_FALSE) < (size_t)(6)) == 0)
                 {
                     out[k++] = '\'';
                     v += 6;
@@ -401,7 +417,8 @@ static void text_of(const char *doc, const char *name, char *out, size_t cap)
     {
         return;
     }
-    const char *v = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (tag), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('>')));
+    const char *v = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (tag), .cap = MMGR_CARCER_MAX,
+                                                .byte = (uint8_t)('>')));
     if (!v)
     {
         return;
@@ -412,31 +429,36 @@ static void text_of(const char *doc, const char *name, char *out, size_t cap)
     {
         if (*v == '&')
         {
-            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&amp;"), .cap = (5), .ci = EMBED_FALSE) < (size_t)(5)) == 0)
+            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&amp;"), .cap = (5),
+                            .ci = EMBED_FALSE) < (size_t)(5)) == 0)
             {
                 out[k++] = '&';
                 v += 5;
                 continue;
             }
-            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&lt;"), .cap = (4), .ci = EMBED_FALSE) < (size_t)(4)) == 0)
+            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&lt;"), .cap = (4),
+                            .ci = EMBED_FALSE) < (size_t)(4)) == 0)
             {
                 out[k++] = '<';
                 v += 4;
                 continue;
             }
-            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&gt;"), .cap = (4), .ci = EMBED_FALSE) < (size_t)(4)) == 0)
+            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&gt;"), .cap = (4),
+                            .ci = EMBED_FALSE) < (size_t)(4)) == 0)
             {
                 out[k++] = '>';
                 v += 4;
                 continue;
             }
-            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&quot;"), .cap = (6), .ci = EMBED_FALSE) < (size_t)(6)) == 0)
+            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&quot;"), .cap = (6),
+                            .ci = EMBED_FALSE) < (size_t)(6)) == 0)
             {
                 out[k++] = '"';
                 v += 6;
                 continue;
             }
-            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&apos;"), .cap = (6), .ci = EMBED_FALSE) < (size_t)(6)) == 0)
+            if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&apos;"), .cap = (6),
+                            .ci = EMBED_FALSE) < (size_t)(6)) == 0)
             {
                 out[k++] = '\'';
                 v += 6;
@@ -1069,8 +1091,10 @@ void test_a_data_item_carries_its_required_attributes_and_a_published_category(v
     }
     TEST_ASSERT_EQUAL_STRING("", g_missing);
 
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX, .other = ("name=\"\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX, .other = ("units=\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
+                                                 .other = ("name=\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
+                                                 .other = ("units=\"\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // DeviceType (Devices xsd lines 1043-1044) marks uuid and name required and ComponentType (line
@@ -1265,7 +1289,8 @@ void test_overflow_reports_zero_length(void)
     TEST_ASSERT_EQUAL_size_t(0u, MtConnectV.n);
 
     TEST_ASSERT_TRUE(build_streams() > 0);
-    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX), build_streams());
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX),
+                             build_streams());
 }
 
 // mtconnect.h line 181: the first sequence number that the agent assigns, with 0 read as 1. Line 189: each add assigns

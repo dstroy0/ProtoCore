@@ -31,9 +31,9 @@ const Tls13Kdf DTLS13_KDF = {"dtls13"};
  * @var Tls13KsInternal::ns  the handle a caller sets a call's members on
  */
 
-// The four places the suite's hash reaches: the two HKDF forms, the empty-transcript digest, and the
-// Finished MAC. Every step below runs through these. Thus the hash is chosen once per primitive and the
-// schedule's own shape does not branch on it.
+// The four places of the suite hash: the two HKDF forms, the empty-transcript digest, and the Finished
+// MAC. Every step below runs through these. Thus each primitive selects the hash one time, and the
+// shape of the schedule does not branch on it.
 
 // Hash.length for the bound suite (RFC 8446 sec 7.1).
 static size_t hash_len(embed_bool is384)
@@ -127,6 +127,7 @@ static void finished_hmac(embed_bool is384, uint8_t *work, const uint8_t *key, c
 
 void protocore_tls13_ks_expand_label(const uint8_t *work)
 {
+    (void)work;
     expand(Tls13KsV.bind.kdf, Tls13KsV.bind.is384, Tls13KsV.derive_args.work, Tls13KsV.derive_args.secret,
            Tls13KsV.derive_args.label, Tls13KsV.derive_args.out, Tls13KsV.derive_args.out_len);
 }
@@ -267,8 +268,8 @@ void protocore_tls13_ks_transcript_update(uint8_t *work)
     Sha256.update(work, Tls13KsV.transcript_args.data, Tls13KsV.transcript_args.len);
 }
 
-// Finalizing compresses the padded blocks into a copy of the state. Thus the running context is
-// untouched and keeps taking messages.
+// The finalize compresses the padded blocks into a copy of the state. Thus the running context has no
+// change, and continues to take messages.
 void protocore_tls13_ks_transcript_peek(uint8_t *work)
 {
     if (Tls13KsV.bind.ks->is384)

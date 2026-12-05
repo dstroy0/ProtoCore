@@ -50,17 +50,35 @@ def _doc_brief(cfg, name):
         ln = re.sub(r"^\s*\*\s?", "", ln.strip())
         body.append(ln)
     text = " ".join(body).replace("@brief ", "").strip()
-    text = re.sub(r"\s*\((PROTOCORE_[A-Z0-9_]+)\)", "", text)  # drop the "(FLAG)" tag
+    parts = re.split(r"\(PROTOCORE_[A-Z0-9_]+\)", text)  # drop the "(FLAG)" tag, with the space before it
+    text = "".join(p.rstrip() for p in parts[:-1]) + parts[-1]
     text = re.sub(r"\s+", " ", text)
     # first sentence only, keep it terse
     m2 = re.match(r"((?:[^.!]|[.!](?!\s|$))+[.!])(?:\s|$)", text)
     return (m2.group(1) if m2 else text).strip()
 
 
+GUARD_IFNDEF = re.compile(r"#ifndef ([A-Z][A-Z0-9_]+)")
+
+
+def config_guards(cfg):
+    """Each (name, value) of an `#ifndef NAME` line that the line `#define NAME value` follows. A bare define has
+    the value ""."""
+    lines = cfg.split("\n")
+    guards = []
+    for line, nxt in zip(lines, lines[1:]):
+        m = GUARD_IFNDEF.fullmatch(line.rstrip())
+        head = "#define " + m.group(1) if m else ""
+        rest = nxt[len(head) :] if m and nxt.startswith(head) else None
+        if rest is not None and (rest == "" or rest[0].isspace()):
+            guards.append((m.group(1), rest.strip()))
+    return guards
+
+
 def parse_config():
     """Return (flags, consts): each a list of (name, default, description)."""
     cfg = "\n".join(open(path, encoding="utf-8").read() for path in (CONFIG_H, SIZING_H))
-    guards = re.findall(r"^#ifndef ([A-Z][A-Z0-9_]+)\s*\n#define \1(?:\s+(.+?))?\s*$", cfg, re.M)
+    guards = config_guards(cfg)
     flags, consts = [], []
     for name, val in guards:
         if name in SKIP_CONSTS:

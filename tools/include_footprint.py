@@ -81,7 +81,7 @@ SYMBOL_PROVIDERS = [
 SYMBOL_PROVIDERS = [(re.compile(pat), heads) for pat, heads in SYMBOL_PROVIDERS]
 
 # Every header this tool reasons about (used to classify "unused system include"
-# vs. a header we simply do not model, e.g. a layer header like lwip/tcp.h).
+# vs. a header we simply do not model, e.g. a vendor SDK header).
 KNOWN_STD_HEADERS = {
     STDDEF_H,
     STDINT_H,

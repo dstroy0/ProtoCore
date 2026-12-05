@@ -12,9 +12,9 @@
 // character for character pins the array, the object, the label spelling, the member order and the
 // Number rendering all at once.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/codec/cbor/cbor.h"
 #include "services/iot/senml/senml.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

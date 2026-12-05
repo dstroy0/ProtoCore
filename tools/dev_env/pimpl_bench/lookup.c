@@ -1,4 +1,4 @@
-// Bitmask walk versus linear equality scan, for the pcb->slot lookup.
+// Bitmask walk versus linear equality scan, for the lookup of pcb->slot.
 //
 // The question: to find which pool slot holds a given control block, is it faster to compare every
 // slot's pointer, or to walk only the occupied slots via a ctz over the free bitmap?
@@ -9,10 +9,10 @@
 //
 // Reported as the MINIMUM over trials - the run least disturbed by scheduling.
 
+#include "memoria_operor/memoria_operor.h"
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include <stdatomic.h>
 #include <stdint.h>
-#include "memoria_operor/memoria_operor.h"
 
 #ifndef SLOTS
 #define SLOTS 8
@@ -24,7 +24,7 @@
 typedef struct
 {
     void *pcb;
-    uint8_t pad[24]; // keep the stride realistic; the real slot is not just a pointer
+    uint8_t pad[24]; // keep the stride realistic; the real entry is not just a pointer
 } Slot;
 
 static Slot pool[SLOTS];
@@ -176,7 +176,12 @@ static double timeit_plain(const void *target, uint32_t occupied)
 int main(void)
 {
     const int levels[] = {SLOTS, SLOTS / 2, 1};
-    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("slots=") - 1u), "slots="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(SLOTS))}, 1u);
+    protocore_console_put(PROTOCORE_CONSOLE_OUT,
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("slots=") - 1u), "slots="},
+                                               MMGR_I64,
+                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                               MMGR_END},
+                          (const mmgr_fval[]){MMGR_VI64((int64_t)(SLOTS))}, 1u);
     static const char head[] = "live   case  | scan ns    mask ns    mask-noat  | winner\n";
     protocore_console_write(PROTOCORE_CONSOLE_OUT, head, sizeof(head) - 1u);
     for (unsigned L = 0; L < sizeof(levels) / sizeof(levels[0]); L++)
@@ -185,7 +190,7 @@ int main(void)
         occupy(live);
         uint32_t occupied = ~atomic_load_explicit(&freemask, memory_order_acquire) & slot_all(SLOTS);
 
-        // hit: the LAST live slot. Thus both do their full work before answering
+        // hit: the LAST live entry. Thus both do their full work before they answer
         const void *hit = (const void *)(uintptr_t)(0x1000 + live - 1);
         const void *miss = (const void *)(uintptr_t)0xDEAD;
 

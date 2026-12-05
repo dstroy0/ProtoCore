@@ -485,7 +485,7 @@ typedef struct
 static DavOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(webdav_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WEBDAV_BORROW));
+PROTOCORE_POOL_STORAGE(webdav_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WEBDAV_BORROW));
 LocusCarcerum(webdav_span_site, MMGR_MAXIMUM_SECURITY(webdav_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -534,6 +534,52 @@ void protocore_dav_try_serve_dav(uint8_t *work)
         return;
     }
     DavV.ok = EMBED_FALSE;
+}
+
+// Writes one PROPFIND response entry for each child of the open directory d, after the entries at len. The listing
+// stops at the end of the directory, at PROTOCORE_WEBDAV_MAX_ENTRIES, or when the buffer is full. Gives the new length.
+static size_t dav_list_children(uint8_t *work, int d, size_t cap, size_t len, const char *self_href)
+{
+    int count = 0;
+    embed_bool more = EMBED_TRUE;
+    while (more && count < PROTOCORE_WEBDAV_MAX_ENTRIES)
+    {
+        // One readdir hands back the entry's facts and its own name together. Thus a child
+        // costs one call and the name it writes is already the leaf.
+        protocore_mnt_stat cst;
+        Fs.io.handle = d;
+        Fs.io.stat = &cst;
+        Fs.io.name_out = WEBDAV_HANDLER_CTX(work)->child;
+        Fs.io.name_cap = sizeof(WEBDAV_HANDLER_CTX(work)->child);
+        Fs.readdir(protocore_filesystem_span());
+        if (!Fs.ok)
+        {
+            return len;
+        }
+        char chref[MAX_PATH_LEN + 80];
+        size_t sb_chref = 0;
+        sb_chref = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = chref, .cap = sizeof(chref), .at = sb_chref,
+                              .text = self_href);
+        sb_chref = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = chref, .cap = sizeof(chref), .at = sb_chref,
+                              .text = WEBDAV_HANDLER_CTX(work)->child);
+        sb_chref = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = chref, .cap = sizeof(chref), .at = sb_chref,
+                              .text = cst.is_dir ? "/" : "");
+        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = chref, .cap = sizeof(chref), .at = sb_chref) == 0)
+        {
+            chref[0] = '\0';
+        }
+        char cmtbuf[40];
+        FileServingV.http_rfc1123_args.epoch = (int64_t)cst.mtime;
+        FileServingV.http_rfc1123_args.out = cmtbuf;
+        FileServingV.http_rfc1123_args.cap = sizeof(cmtbuf);
+        FileServing.http_rfc1123(protocore_file_serving_span());
+        const size_t before = len;
+        len = Webdav.ms_entry(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len, chref, cst.is_dir, (uint32_t)cst.size,
+                              cmtbuf, cst.is_dir ? "" : mime_type(WEBDAV_HANDLER_CTX(work)->child));
+        more = len != before; // an entry that does not fit stops the listing
+        count++;
+    }
+    return len;
 }
 
 static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const HttpRoute *r)
@@ -1002,7 +1048,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         }
         embed_bool isdir = fst.is_dir;
         uint32_t fsize = (uint32_t)fst.size;
-        time_t mtime = (time_t)fst.mtime;
+        const int64_t mtime = (int64_t)fst.mtime;
 
         const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Depth");
         int webdav_i32 = Webdav.depth(work, http_parser_text, 1);
@@ -1067,54 +1113,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
                 dav_send_status(slot_id, 404, "");
                 return;
             }
-            int count = 0;
-            for (;;)
-            {
-                // One readdir hands back the entry's facts and its own name together. Thus a child
-                // costs one call and the name it writes is already the leaf.
-                protocore_mnt_stat cst;
-                Fs.io.handle = d;
-                Fs.io.stat = &cst;
-                Fs.io.name_out = WEBDAV_HANDLER_CTX(work)->child;
-                Fs.io.name_cap = sizeof(WEBDAV_HANDLER_CTX(work)->child);
-                Fs.readdir(protocore_filesystem_span());
-                if (!Fs.ok)
-                {
-                    break;
-                }
-                if (count >= PROTOCORE_WEBDAV_MAX_ENTRIES)
-                {
-                    break;
-                }
-                char chref[MAX_PATH_LEN + 80];
-                size_t sb_chref = 0;
-                sb_chref = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = chref, .cap = sizeof(chref),
-                                      .at = sb_chref, .text = self_href);
-                sb_chref = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = chref, .cap = sizeof(chref),
-                                      .at = sb_chref, .text = WEBDAV_HANDLER_CTX(work)->child);
-                sb_chref = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = chref, .cap = sizeof(chref),
-                                      .at = sb_chref, .text = cst.is_dir ? "/" : "");
-                if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = chref, .cap = sizeof(chref), .at = sb_chref) ==
-                    0)
-                {
-                    chref[0] = '\0';
-                }
-                char cmtbuf[40];
-                FileServingV.http_rfc1123_args.epoch = (time_t)cst.mtime;
-                FileServingV.http_rfc1123_args.out = cmtbuf;
-                FileServingV.http_rfc1123_args.cap = sizeof(cmtbuf);
-                FileServing.http_rfc1123(protocore_file_serving_span());
-                size_t before = len;
-                size_t webdav_n = Webdav.ms_entry(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len, chref, cst.is_dir,
-                                                  (uint32_t)cst.size, cmtbuf,
-                                                  cst.is_dir ? "" : mime_type(WEBDAV_HANDLER_CTX(work)->child));
-                len = webdav_n;
-                if (len == before)
-                {
-                    break; // buffer full - stop listing
-                }
-                count++;
-            }
+            len = dav_list_children(work, d, cap, len, self_href);
             Fs.io.handle = d;
             Fs.close(protocore_filesystem_span());
         }

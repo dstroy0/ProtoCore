@@ -5,18 +5,18 @@
 ## What this example teaches
 
 A route path can contain `:name` segments that capture the matching part of the
-request path; you read the captured value back with `http_get_param()`. Literal
+request path; you read the captured value back with `HttpParser.get_param`. Literal
 segments must match exactly, and a route may capture up to `MAX_PATH_PARAMS`
 (default 4) segments.
 
 **Name and read the parameters.** Put `:id` (or other names) in the path. In the handler,
-`http_get_param(req, "id")` returns the value from the path:
+`HttpParser.get_param(protocore_http_parser_span(), req, "id")` returns the value from the path:
 
 ```cpp
 // route: /users/:id
-const char *id = http_get_param(req, "id");
+const char *id = HttpParser.get_param(protocore_http_parser_span(), req, "id");
 // route: /users/:id/posts/:slug  -> two captures
-const char *slug = http_get_param(req, "slug");
+const char *slug = HttpParser.get_param(protocore_http_parser_span(), req, "slug");
 ```
 
 **The registration order is important.** The router tries the routes in the order of their registration.
@@ -56,7 +56,7 @@ The complete sketch ([`PathParams.ino`](PathParams.ino)), the same as the file:
  * @brief Capturing `:name` segments from the request path.
  *
  * A route path containing one or more `:name` segments captures the matching
- * path segment; the value is read back with http_get_param(). Literal segments
+ * path segment, and HttpParser.get_param reads the value back. Literal segments
  * must match exactly. Up to MAX_PATH_PARAMS (default 4) per route.
  *
  * Flash, open Serial @ 115200 for the IP, then:
@@ -65,6 +65,7 @@ The complete sketch ([`PathParams.ino`](PathParams.ino)), the same as the file:
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -76,7 +77,7 @@ void handle_user(uint8_t slot_id, HttpReq *req)
 {
     const char *id = HttpParser.get_param(protocore_http_parser_span(), req, "id");
     char body[96];
-    snprintf(body, sizeof(body), "{\"user_id\":\"%s\"}", id ? id : "?");
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"user_id\":\"") - 1u), "{\"user_id\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(id ? id : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
@@ -86,7 +87,7 @@ void handle_user_post(uint8_t slot_id, HttpReq *req)
     const char *id = HttpParser.get_param(protocore_http_parser_span(), req, "id");
     const char *slug = HttpParser.get_param(protocore_http_parser_span(), req, "slug");
     char body[160];
-    snprintf(body, sizeof(body), "{\"user_id\":\"%s\",\"slug\":\"%s\"}", id ? id : "?", slug ? slug : "?");
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"user_id\":\"") - 1u), "{\"user_id\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"slug\":\"") - 1u), "\",\"slug\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(id ? id : "?")), MMGR_VSTR((const char *)(slug ? slug : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
@@ -103,9 +104,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Register the more specific route first; routes match in registration order.
     on_http("/users/:id/posts/:slug", HTTP_GET, handle_user_post);

@@ -12,8 +12,8 @@
 // lengths. Thus its octets come from a reference ENCODER. The expected value is still the plaintext
 // that was handed to it, never an implementation's output.
 
-#include "network_drivers/presentation/codec/inflate/inflate.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/codec/inflate/inflate.h"
 
 #include <unity.h>
 

@@ -165,6 +165,7 @@ EMBED_INLINE void protocore_delay_us(uint32_t us)
     uint32_t start = protocore_platform_micros();
     while (protocore_platform_micros() - start < us)
     {
+        // The wait does no work. The loop only reads the clock until the delay ends.
     }
 }
 

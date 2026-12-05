@@ -37,8 +37,8 @@
 // PROPERTIES, NO PUBLISHED VALUE: the round-trip, residue, refusal and bounds cases. They hold for
 // any byte order.
 
-#include "services/machine_tool/fanuc_j519/fanuc_j519.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/machine_tool/fanuc_j519/fanuc_j519.h"
 
 #include <unity.h>
 

@@ -18,7 +18,7 @@ thus they never drift.
 
 <!-- prettier-ignore-start -->
 
-**261 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
+**262 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
 
 <a href="https://dstroy0.github.io/ProtoCore/features.html" title="Browse every feature">
   <img alt="Feature map: the OSI stack and the feature groups on each layer" src="diagrams/features_map.svg" width="100%">
@@ -32,7 +32,7 @@ thus they never drift.
 | **Transport (L4)** | 8 | Accept Throttle, IP Allowlist, Keep-Alive, Per IP Throttle, … |
 | **Session (L5)** | 5 | SSH, SSH Compression, SSH SCP, SSH SFTP, … |
 | **Presentation (L6)** | 21 | Auth, Auth Lockout, CBOR, CloudEvents, … |
-| **Application (L7)** | 172 | AD9238, Adaptive mDNS, ADS (Beckhoff), AMQP, … |
+| **Application (L7)** | 173 | AD9238, Adaptive mDNS, ADS (Beckhoff), AMQP, … |
 
 **[Browse all of them →](https://dstroy0.github.io/ProtoCore/features.html)**: a filter, a group for each layer and one line for each feature. The full descriptions are in [FEATURES.md](FEATURES.md). Both pages come from it, and thus they cannot drift.
 
@@ -67,10 +67,10 @@ L6  src/network_drivers/presentation/
 L5  src/network_drivers/session/
         session.c/.h                              FreeRTOS event queue drain
 L4  src/network_drivers/transport/
-        tcp/tcp.c/.h                              lwIP callbacks, ring buffers, timeouts
+        tcp/tcp.c/.h                              Stack callbacks, ring buffers, timeouts
         tcp/server/server.c/.h                    Per-port TCP listener, per-listener queue
 L3  src/network_drivers/network/
-        network.c/.h                              lwIP stub
+        network.c/.h                              Internet layer bring-up
 L2  src/network_drivers/datalink/
         datalink.c/.h                             Espressif WiFi driver stub
 L1  src/network_drivers/physical/
@@ -1037,10 +1037,6 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── mnt.c
 │   │   │   └── mnt.h
-│   │   ├── mnt_block/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── mnt_block.c
-│   │   │   └── mnt_block.h
 │   │   ├── mnt_ram/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── mnt_ram.c
@@ -1722,6 +1718,7 @@ src/
 │   │   ├── can.h
 │   │   └── CMakeLists.txt
 │   ├── console/
+│   │   ├── CMakeLists.txt
 │   │   └── console.h
 │   ├── crc/
 │   │   ├── CMakeLists.txt
@@ -1740,10 +1737,12 @@ src/
 │   │   ├── http_date.c
 │   │   └── http_date.h
 │   ├── ip/
+│   │   ├── ip_form/
+│   │   │   ├── CMakeLists.txt
+│   │   │   └── ip_form.h
 │   │   ├── CMakeLists.txt
 │   │   ├── ip.c
-│   │   ├── ip.h
-│   │   └── ip_form.h
+│   │   └── ip.h
 │   ├── log/
 │   │   ├── CMakeLists.txt
 │   │   ├── log.c
@@ -1839,7 +1838,6 @@ workflow makes this table again from `docs/footprints.json`.
 | `PN532+GATEWAY` | `Drivers/NfcGateway` | 414,712 | 32,276 |
 | `ETHERNET` | `Peripherals/Ethernet` | 642,880 | 103,404 |
 | `ETHERNET+ETH_W5500+ETH_W5500_CS+ETH_W5500_RST+ETH_W5500_INT+ETH_W5500_SCK+ETH_W5500_MISO+ETH_W5500_MOSI` | `Peripherals/EthernetW5500` | 679,466 | 104,064 |
-| `IDEMIP` | `Foundation/IdemIpPing` | 862,616 | 119,320 |
 | `IKEV2` | `L5-Session/IKEv2` | 892,208 | 96,512 |
 | `STATSD+UDP` | `L7-Application/StatsdMetrics` | 893,712 | 96,872 |
 | `SNMP+SNMP_TRAP+UDP` | `L7-Application/SnmpTrap` | 894,988 | 98,024 |
@@ -1982,7 +1980,7 @@ The compile time configuration gives each byte of memory that the library uses:
 makes no heap allocation.
 
 After `proto_begin()`, only one allocation can occur. It is inside the construction of the Arduino
-`fs::File`, in the mount backend that `serve_file()` uses (`test/core_setup/hal/esp/esp_mnt_fs.cpp`). That
+`fs::File`, in the mount backend that `serve_file()` uses (`ports/esp/esp_mnt_fs.cpp`). That
 is a detail of the Arduino FS implementation, and the library does not control it.
 
 Each pool above is a fixed BSS array, with a size from the compile time constants. Thus the memory cost
@@ -2276,6 +2274,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_THREAD` | `0` |  |
 | `PROTOCORE_ENABLE_TIME_SOURCE` | `0` |  |
 | `PROTOCORE_ENABLE_TLS` | `0` |  |
+| `PROTOCORE_ENABLE_TLS_CLIENT` | `0` |  |
 | `PROTOCORE_ENABLE_TLS_POLICY` | `0` |  |
 | `PROTOCORE_ENABLE_TLS_RESUMPTION` | `0` |  |
 | `PROTOCORE_ENABLE_TLS_RPK` | `0` |  |
@@ -2342,7 +2341,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `CORS_HDR_BUF_SIZE` | `192` | Size of the pre-built CORS header block stored in PC. |
 | `DIGEST_AUTH_HDR_MAX` | `384` | Capacity for the full `Authorization` header value (Digest auth). |
 | `EXTRA_HDR_BUF_SIZE` | `256` | Per-connection buffer for app-supplied custom response headers and cookies. |
-| `FILE_CHUNK_SIZE` | `1024` | Bytes read from the filesystem and passed to tcp_write() per loop(). |
+| `FILE_CHUNK_SIZE` | `1024` | Bytes read from the filesystem and passed to protocore_net_write() per loop(). |
 | `JSON_MAX_DEPTH` | `8` | Maximum object/array depth for the JsonWriter (see json.h). |
 | `MAX_AUTH_LEN` | `32` | Maximum username or password length for HTTP Basic Authentication. |
 | `MAX_BOUNDARY_LEN` | `72` | Maximum MIME boundary length (RFC 2046 allows up to 70 characters). |
@@ -2450,7 +2449,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_H2_MAX_CONTINUATION` | `8` | CONTINUATION frames one header block may span (RFC 9113 sec 6.10). |
 | `PROTOCORE_H2_MAX_FRAME` | `16384` | Largest HTTP/2 frame that the server accepts, in bytes (advertised as SETTINGS_MAX_FRAME_SIZE). |
 | `PROTOCORE_H2_MAX_STREAMS` | `8` | Max concurrent HTTP/2 streams per connection (advertised as MAX_CONCURRENT_STREAMS). |
-| `PROTOCORE_H2_POOL_IN_PSRAM` | `0` | Place the HTTP/2 connection-engine pool in external PSRAM (ESP32). |
 | `PROTOCORE_H3_CRYPTO_BUF` | `2048` | Maximum bytes of one QUIC/TLS handshake CRYPTO flight (RFC 9001). |
 | `PROTOCORE_H3_MAX_STREAMS` | `8` | Maximum concurrent request streams per HTTP/3 connection. |
 | `PROTOCORE_H3_QPACK_BLOCK` | `256` |  |
@@ -2540,7 +2538,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_PQ_ITEM_SIZE` | `32` | Bytes per preempting-queue item (the posted item must fit). |
 | `PROTOCORE_PQ_STACK` | `4096` | Stack (bytes) for each task of the preempt queue (ESP32). |
 | `PROTOCORE_PROTOBUF_BORROW` | `512u` |  |
-| `PROTOCORE_QUIC_INGEST_RING` | `8` | Datagrams buffered from the lwIP thread until the server poll drains them. |
+| `PROTOCORE_QUIC_INGEST_RING` | `8` | Datagrams buffered from the stack task until the server poll drains them. |
 | `PROTOCORE_QUIC_MAX_CONNS` | `2` | Simultaneous HTTP/3 connections. |
 | `PROTOCORE_QUIC_MAX_DATAGRAM` | `1350` | Largest UDP payload the QUIC transport sends or accepts (conservative, under a 1500 MTU). |
 | `PROTOCORE_RADIO_MAX_TX_DBM` | `0` | Max TX power cap in dBm (2..20); 0 = leave the platform default. |
@@ -2561,7 +2559,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SEN0192_BORROW` | `32u` |  |
 | `PROTOCORE_SEN0192_HOLD_MS` | `2000` | Presence stays on for this many ms after the last active (motion) sample, and then clears. |
 | `PROTOCORE_SEN0192_PIN` | `4` | GPIO of the SEN0192 OUT line. |
-| `PROTOCORE_SFTP_HELD_STATUS` | `8u` | The WRITE status replies that one SFTP session holds while the wire or the window of the peer cannot take them. |
 | `PROTOCORE_SFTP_MAX_HANDLES` | `4` | Max concurrent open SFTP handles (files + dirs) per SSH connection. |
 | `PROTOCORE_SFTP_MAX_READ` | `1024` | Largest PROTOCORE_SSH_FXP_DATA payload returned for one READ (a short read - the client re-requests). |
 | `PROTOCORE_SFTP_PKT_BUF` | `2048` | SFTP packet-assembly buffer per SFTP channel (bytes); bounds one non-streamed request/response. |
@@ -2601,7 +2598,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SSH_SCP_CHUNK` | `1024u` | The octets that one send of an SCP download reads from its file: at most one SSH packet of channel data. |
 | `PROTOCORE_SSH_SLOT_BYTES` | `20096u` | The whole span of one connection: the wire, the session, the exchange, the packet and the rx regions, end to end. |
 | `PROTOCORE_SSH_ZLIB_ACK_DRAM` | `0` | Acknowledge that the SSH compressor is in internal DRAM (no PSRAM). |
-| `PROTOCORE_SSH_ZLIB_IN_PSRAM` | `0` | Place the per-connection SSH compression state in external PSRAM (ESP32). |
 | `PROTOCORE_SSH_ZLIB_MAX_IN` | `2048` | Largest uncompressed payload that the s2c compressor accepts in one call (bytes). |
 | `PROTOCORE_SSH_ZLIB_WINDOW` | `8192` | SSH s2c DEFLATE sliding-window size in bytes (max back-reference distance). |
 | `PROTOCORE_STATSD_BORROW` | `512u` |  |
@@ -2612,14 +2608,12 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SYSLOG_DEFAULT_PORT` | `514` | Default syslog collector UDP port (RFC 5426 well-known 514; overridable at runtime via Syslog.collector.port + Syslog.init and here for a non-standard collector). |
 | `PROTOCORE_SYSLOG_FIELD_MAX` | `32` | Maximum syslog HOSTNAME / APP-NAME field length (with the NUL). |
 | `PROTOCORE_SYSLOG_MSG_MAX` | `256` | Maximum formatted syslog datagram length in bytes (RFC 5424 line). |
-| `PROTOCORE_TCP_CLIENT_IN_PSRAM` | `0` | Place the span of the outbound TCP client pool in external PSRAM (ESP32). |
 | `PROTOCORE_TCP_NODELAY` | `1` | Disable Nagle's algorithm (set TCP_NODELAY) on every accepted connection. |
 | `PROTOCORE_TC_MAX_WINDOW_SAMPLES` | `4096` | Max samples a window may hold (pretrigger_samples + posttrigger_samples), static-allocated. |
 | `PROTOCORE_THEMES_INCLUDE_TRADEMARKED` | `1` | Include the trademark-named themes in the embedded set (default on / open-source). |
 | `PROTOCORE_THREAD_MAX_DATA` | `256` | Max spinel payload bytes carried in one HDLC-lite frame. |
 | `PROTOCORE_TIME_SOURCE_MAX` | `4` | Maximum registered time sources. |
 | `PROTOCORE_TLS_ACK_MULTI_CONN_DRAM` | `0` | Acknowledge that a MAX_TLS_CONNS > 1 build has a size that fits. |
-| `PROTOCORE_TLS_ARENA_IN_PSRAM` | `0` | Place the TLS arena in external PSRAM instead of internal DRAM (ESP32). |
 | `PROTOCORE_TLS_MAX_FRAG_LEN` | `0` | Cap TLS records via the Maximum Fragment Length extension (RFC 6066). |
 | `PROTOCORE_TLS_TICKET_LIFETIME_S` | `86400u` | The ticket_lifetime of a session ticket in seconds, and the time between two ticket keys. |
 | `PROTOCORE_TLS_TICKET_MAX` | `256u` | The largest session ticket that a client keeps, in bytes (RFC 8446 sec 4.6.1). |
@@ -2780,8 +2774,8 @@ void sse_connect(uint8_t sse_id);
 **Helper Functions**
 
 ```c
-const char *http_get_header(const HttpReq *req, const char *key); // case-insensitive
-const char *http_get_query (const HttpReq *req, const char *key); // case-sensitive
+const char *HttpParser.get_header(protocore_http_parser_span(), req, key); // case-insensitive
+const char *HttpParser.get_query(protocore_http_parser_span(), req, key);  // case-sensitive
 ```
 
 </details>

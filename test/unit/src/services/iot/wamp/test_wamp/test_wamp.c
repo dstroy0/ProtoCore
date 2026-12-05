@@ -9,9 +9,9 @@
 // insignificant. Thus the expected strings are the same messages in the compact spelling this writer
 // emits. The reader cases scan the specification's own received messages.
 
-#include "services/iot/wamp/wamp.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/iot/wamp/wamp.h"
 
 #include <unity.h>
 
@@ -342,7 +342,10 @@ void test_read_across_nested_elements(void)
     WampV.parse.index = 5;
     Wamp.element(wamp_work);
     TEST_ASSERT_TRUE(WampV.ok);
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("{\"color\": \"orange\", \"sizes\": [23, 42, 7]}"), .cap = MMGR_CARCER_MAX), WampV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                      .src = ("{\"color\": \"orange\", \"sizes\": [23, 42, 7]}"),
+                                      .cap = MMGR_CARCER_MAX),
+                           WampV.n);
     TEST_ASSERT_EQUAL_MEMORY("{\"color\": \"orange\", \"sizes\": [23, 42, 7]}", WampV.text, WampV.n);
 }
 

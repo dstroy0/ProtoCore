@@ -13,10 +13,10 @@
 // dump, character for character. Thus the fields this extracts are the fields a real part prints
 // and not the ones a hand-written sample happened to contain.
 
-#include "server/core/exc_decoder/exc_decoder.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "server/core/exc_decoder/exc_decoder.h"
 
 #include <unity.h>
 
@@ -208,7 +208,8 @@ void test_the_frame_list_stops_at_its_capacity(void)
 void test_the_cause_is_bounded(void)
 {
     TEST_ASSERT_TRUE(decode("panic'ed (ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789).\n"));
-    TEST_ASSERT_EQUAL_size_t(sizeof(g_info.cause) - 1u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_info.cause), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_size_t(sizeof(g_info.cause) - 1u,
+                             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_info.cause), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_STRING("ABCDEFGHIJKLMNOPQRSTUVWXYZ01234", g_info.cause);
 
     TEST_ASSERT_TRUE(decode("Core 0 panic'ed (Trunc"));

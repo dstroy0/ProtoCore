@@ -35,12 +35,12 @@
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<shared/utf8/utf8.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -76,7 +76,7 @@
       "src": [
         "+<server/peripherals/ads1115/ads1115.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -130,7 +130,7 @@
         "+<crypto/hash/sha256/sha256.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": ["unit/src/server/security/audit_log/test_audit_log"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
@@ -163,7 +163,7 @@
         "+<server/security/auth_lockout/auth_lockout.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/server/security/auth_lockout/test_auth_lockout"
@@ -194,7 +194,7 @@
       "flags": [],
       "src": [
         "+<network_drivers/presentation/codec/base64/base64.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/codec/base64/test_base64"
@@ -210,7 +210,7 @@
       ],
       "src": [
         "+<network_drivers/presentation/codec/base64/base64.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/codec/base64/test_base64"
@@ -239,7 +239,7 @@
         "+<server/signaling/bus_capture/bus_capture.c>",
         "+<shared/pcap/pcap.c>",
         "+<test/core_setup/hal/host/host_platform.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -266,7 +266,7 @@
         "+<server/peripherals/smbus/smbus.c>",
         "+<server/clock/clock.c>",
         "+<shared/crc/crc.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -369,7 +369,7 @@
         "+<server/core/worker/worker.c>",
         "+<network_drivers/application/dns/dial/dial.c>",
         "+<network_drivers/transport/tcp/client/client.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
         "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
@@ -381,7 +381,7 @@
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -412,7 +412,7 @@
         "+<network_drivers/presentation/codec/json/json.c>",
         "+<network_drivers/presentation/http/http_parser/http_parser.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/iot/cloudevents/test_cloudevents"
@@ -422,7 +422,7 @@
       ]
     },
     "native_coap": {
-      "desc": "CoAP server (RFC 7252) message codec + resource dispatch. Pure core - no\nlwIP/UDP - so it unit-tests on the host (udp_transport provides host stubs).",
+      "desc": "CoAP server (RFC 7252) message codec + resource dispatch. Pure core - no\nUDP - so it unit-tests on the host (udp_transport provides host stubs).",
       "flags": [
         "-DPROTOCORE_ENABLE_COAP=1",
         "-DPROTOCORE_ENABLE_COAP_BLOCK=1",
@@ -440,9 +440,9 @@
         "+<shared/ip/ip.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -470,9 +470,9 @@
         "+<shared/ip/ip.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -508,7 +508,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
@@ -518,7 +518,7 @@
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -555,7 +555,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<crypto/mac/ghash/ghash.c>",
@@ -565,7 +565,7 @@
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -602,7 +602,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<crypto/mac/ghash/ghash.c>",
@@ -612,7 +612,7 @@
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -731,13 +731,13 @@
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/hash/sha512/sha512.c>",
         "+<server/security/csrf/csrf.c>",
         "+<server/security/auth_lockout/auth_lockout.c>",
         "+<server/clock/time_source/time_source.c>",
         "+<server/storage/config_store/config_store.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<server/signaling/device_id/device_id.c>",
         "+<network_drivers/presentation/codec/inflate/inflate.c>",
         "+<network_drivers/presentation/codec/deflate/deflate/deflate.c>",
@@ -812,7 +812,7 @@
         "+<network_drivers/physical/physical/physical.c>",
         "+<network_drivers/physical/radio_power/radio_power.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c>",
         "+<shared/crc/crc.c>",
         "+<shared/hex/hex.c>",
@@ -827,10 +827,7 @@
         "+<network_drivers/datalink/promisc/promisc.c>",
         "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
-        "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
-        "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<network_drivers/transport/net_addr/net_addr.c>"
       ],
       "tests": [
         "env/fieldbus/test_dispatch"
@@ -846,7 +843,7 @@
         "+<network_drivers/presentation/http/http_parser/http_parser.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "env/http/test_compliance"
@@ -870,9 +867,9 @@
       "src": [
         "+<server/storage/config_store/config_store.c>",
         "+<server/storage/config_io/config_io.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": ["unit/src/server/storage/config_io/test_config_io"],
@@ -883,8 +880,8 @@
       "flags": ["-DPROTOCORE_ENABLE_CONFIG_STORE=1"],
       "src": [
         "+<server/storage/config_store/config_store.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/host/host_nvs.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": ["unit/src/server/storage/config_store/test_config_store"],
@@ -925,7 +922,7 @@
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<crypto/kdf/hkdf/hkdf.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>"
       ],
@@ -968,10 +965,10 @@
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/hash/sha512/sha512.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>"
       ],
       "tests": [
@@ -999,18 +996,18 @@
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<crypto/kdf/hkdf/hkdf.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<test/core_setup/hal/host/host_sha_hal.c>",
-        "+<test/core_setup/hal/host/host_aes_hal.c>",
-        "+<test/core_setup/hal/host/host_hw_reg.c>"
+        "+<ports/host/host_sha_hal.c>",
+        "+<ports/host/host_aes_hal.c>",
+        "+<ports/host/host_hw_reg.c>"
       ],
       "tests": [
-        "unit/core_setup/hal/host/test_host_sha_hal",
-        "unit/core_setup/hal/host/test_host_aes_hal",
+        "unit/ports/host/test_host_sha_hal",
+        "unit/ports/host/test_host_aes_hal",
         "unit/src/crypto/mac/test_crypto_kat",
-        "unit/core_setup/hal/host/test_host_hw_reg"
+        "unit/ports/host/test_host_hw_reg"
       ]
     },
     "native_csrf": {
@@ -1021,7 +1018,7 @@
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<crypto/hash/sha256/sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<shared/hex/hex.c>"
       ],
       "tests": ["unit/src/server/security/csrf/test_csrf"],
@@ -1140,7 +1137,7 @@
         "+<crypto/hash/sha1/sha1.c>",
         "+<shared/hex/hex.c>",
         "+<test/core_setup/hal/host/host_platform.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": ["unit/src/server/signaling/test_device_id"],
@@ -1207,10 +1204,10 @@
         "+<src/network_drivers/transport/diffserv/diffserv.c>",
         "+<src/server/clock/clock.c>",
         "+<src/shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -1276,7 +1273,7 @@
       "flags": ["-DPROTOCORE_HAS_HW_SHA=1"],
       "src": [
         "+<crypto/hash/sha256/sha256.c>",
-        "+<test/core_setup/hal/host/host_sha_hal.c>"
+        "+<ports/host/host_sha_hal.c>"
       ],
       "tests": ["unit/src/crypto/hash/test_digest_vectors"]
     },
@@ -1307,7 +1304,7 @@
       "src": [
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/hash/sha512/sha512.c>",
-        "+<test/core_setup/hal/host/host_sha_hal.c>"
+        "+<ports/host/host_sha_hal.c>"
       ],
       "tests": [
         "unit/src/crypto/hash/test_sha384"
@@ -1349,7 +1346,7 @@
         "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/hash/sha512/sha512.c>",
-        "+<test/core_setup/hal/host/host_sha_hal.c>"
+        "+<ports/host/host_sha_hal.c>"
       ],
       "tests": [
         "unit/src/crypto/mac/test_hmac_sha384"
@@ -1415,7 +1412,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_DNC=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<services/machine_tool/dnc/dnc/dnc.c>",
@@ -1456,9 +1454,9 @@
         "+<shared/ip/ip.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -1485,9 +1483,9 @@
         "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -1562,7 +1560,7 @@
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/hash/sha384/sha384.c>",
@@ -1596,7 +1594,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
@@ -1620,7 +1618,7 @@
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/security/dtls/dtls_handshake/test_dtls_handshake"
@@ -1638,7 +1636,7 @@
         "+<crypto/hash/sha512/sha512.c>",
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
@@ -1656,7 +1654,8 @@
         "-DPROTOCORE_ENABLE_EDGE_CACHE=1",
         "-DPROTOCORE_ENABLE_RANGE=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
@@ -1670,7 +1669,7 @@
         "+<shared/http_date/http_date.c>",
         "+<shared/time_compat/time_compat.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/server/web/edge_cache/edge_fetch/test_edge_fetch"
@@ -1699,9 +1698,9 @@
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/io/http_clock/http_clock.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -1720,7 +1719,8 @@
         "-DPROTOCORE_ENABLE_RANGE=1",
         "-DPROTOCORE_ENABLE_HTTP_CLIENT=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
@@ -1732,7 +1732,7 @@
         "+<shared/time_compat/time_compat.c>",
         "+<shared/hex/hex.c>",
         "+<services/net/http_client/http_client.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/server/web/edge_cache/edge_cache/test_edge_cache"
@@ -1751,7 +1751,8 @@
         "-DPROTOCORE_ENABLE_HTTP_CLIENT=1",
         "-DPROTOCORE_ENABLE_EDGE_CACHE=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
@@ -1767,7 +1768,7 @@
         "+<shared/http_date/http_date.c>",
         "+<shared/time_compat/time_compat.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/server/web/edge_cache/edge_cache_sd/test_edge_cache_sd"
@@ -1781,7 +1782,8 @@
         "-DPROTOCORE_ENABLE_EDGE_CACHE=1",
         "-DPROTOCORE_ENABLE_EDGE_MESH=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
@@ -1795,7 +1797,7 @@
         "+<shared/http_date/http_date.c>",
         "+<shared/time_compat/time_compat.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/server/web/edge_cache/edge_mesh/test_edge_mesh"
@@ -1840,7 +1842,7 @@
         "+<services/system/esp/esp/esp.c>",
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>"
       ],
       "tests": ["unit/src/services/system/esp/test_esp"],
@@ -1853,7 +1855,7 @@
       ],
       "src": [
         "+<services/radio/espnow/espnow.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -1872,7 +1874,7 @@
       "src": [
         "+<server/core/worker/worker.c>",
         "+<services/opcua/opcua.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/opcua/models/euromap77/test_euromap77"
@@ -1907,7 +1909,7 @@
       "src": [
         "+<server/core/failsafe/failsafe.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -1935,7 +1937,7 @@
       ],
       "src": [
         "+<server/peripherals/fdc2214/fdc2214.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -1977,7 +1979,7 @@
       ],
       "src": [
         "+<services/net/flow_export/flow_export.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -2028,7 +2030,7 @@
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
         "+<test/core_setup/hal/host/physical/physical_mock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/network/forward/test_forward"
@@ -2047,7 +2049,7 @@
         "+<server/security/forwarded_trust/forwarded_trust.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/server/security/forwarded_trust/test_forwarded_trust"
@@ -2110,11 +2112,11 @@
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<services/file_transfer/ftp/ftp/ftp.c>",
         "+<shared/log/log.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -2133,7 +2135,7 @@
       "src": [
         "+<server/net/gateway/gateway.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -2209,7 +2211,7 @@
       "src": [
         "+<services/iot/graphql/graphql.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -2237,7 +2239,7 @@
         "+<server/core/guardrails/guardrails.c>",
         "+<shared/hex/hex.c>",
         "+<test/core_setup/hal/host/host_platform.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -2262,7 +2264,7 @@
         "+<network_drivers/presentation/http/http2/h2_frame/h2_frame.c>",
         "+<network_drivers/presentation/codec/hpack_prim/hpack_prim.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": ["unit/src/network_drivers/presentation/http/http2/h2_conn/test_h2_conn"]
     },
@@ -2293,7 +2295,7 @@
         "+<network_drivers/presentation/http/http_parser/http_parser.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http2/h2_server/test_h2_server"
@@ -2325,7 +2327,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/hash/sha384/sha384.c>",
@@ -2365,7 +2367,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/hash/sha384/sha384.c>",
@@ -2413,7 +2415,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<shared/http_date/http_date.c>",
         "+<shared/ip/ip.c>",
         "+<shared/log/log.c>",
@@ -2426,10 +2428,7 @@
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
-        "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
-        "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<network_drivers/transport/net_addr/net_addr.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/h3_server/test_h3_server"
@@ -2474,7 +2473,7 @@
         "+<network_drivers/transport/happy_eyeballs/happy_eyeballs.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/transport/happy_eyeballs/test_happy_eyeballs"
@@ -2517,7 +2516,7 @@
       ],
       "src": [
         "+<server/peripherals/hmmd/hmmd.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -2536,7 +2535,7 @@
       ],
       "src": [
         "+<server/peripherals/hmmd/hmmd.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -2564,7 +2563,7 @@
         "+<server/storage/hotswap/hotswap.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -2595,18 +2594,19 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_http_client": {
-      "desc": "Outbound HTTP client: URL parser + request builder + response parser. Pure\nstring logic (the lwIP/mbedTLS transport is ESP32-only) so it unit-tests host.",
+      "desc": "Outbound HTTP client: URL parser + request builder + response parser. Pure\nstring logic (the TCP/TLS transport is device-only) so it unit-tests host.",
       "flags": [
         "-DPROTOCORE_ENABLE_HTTP_CLIENT=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
         "+<services/net/http_client/http_client.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/net/http_client/test_http_client"
@@ -2622,13 +2622,14 @@
         "-DPROTOCORE_ENABLE_HTTP_CLIENT=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<services/net/http_client/http_client.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": []
     },
@@ -2670,7 +2671,7 @@
       ],
       "src": [
         "+<network_drivers/presentation/http/httpcache/httpcache.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/httpcache/test_httpcache"
@@ -2733,7 +2734,7 @@
         "+<server/net/iface_bridge/iface_bridge/iface_bridge.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/server/net/iface_bridge/iface_bridge/test_iface_bridge"
@@ -2753,7 +2754,7 @@
         "+<server/net/iface_bridge/iface_bridge/iface_bridge.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/tcp/protocol/protocol.c>",
         "+<network_drivers/session/session.c>",
         "+<network_drivers/transport/tcp/tcp.c>",
@@ -2772,7 +2773,7 @@
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<shared/utf8/utf8.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -2798,13 +2799,13 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/host/host_nvs.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/rng/rng.c>",
         "+<crypto/cipher/chacha20/chacha20.c>"
@@ -2828,13 +2829,13 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/host/host_nvs.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/rng/rng.c>",
         "+<crypto/cipher/chacha20/chacha20.c>"
@@ -2855,13 +2856,13 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/host/host_nvs.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/rng/rng.c>",
         "+<crypto/cipher/chacha20/chacha20.c>"
@@ -2876,7 +2877,7 @@
       ],
       "src": [
         "+<server/peripherals/ina219/ina219.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<server/core/worker/worker.c>"
       ],
@@ -2942,7 +2943,7 @@
         "+<services/system/esp/esp/esp.c>",
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>"
       ],
       "tests": ["unit/src/services/system/esp/test_ipsec_db"],
@@ -2956,7 +2957,7 @@
       ],
       "src": [
         "+<services/fieldbus/j1939/j1939.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -3015,7 +3016,7 @@
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<shared/hex/hex.c>"
       ],
       "tests": ["unit/src/services/security/jwt/test_jwt"],
@@ -3064,7 +3065,7 @@
         "+<server/regex/regex.c>",
         "+<server/io/middleware/middleware.c>",
         "+<server/io/webdav_handler/webdav_handler.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<network_drivers/presentation/http/route/http_route/http_route.c>",
         "+<server/signaling/signaling/signaling.c>",
@@ -3080,7 +3081,7 @@
         "+<crypto/cipher/chacha20/chacha20.c>",
         "+<test/core_setup/hal/host/protocore_dma_host.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -3097,7 +3098,7 @@
       ],
       "src": [
         "+<server/peripherals/ld2410/ld2410.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -3116,7 +3117,7 @@
       ],
       "src": [
         "+<server/peripherals/ld2410/ld2410.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -3133,7 +3134,7 @@
       ],
       "src": [
         "+<server/peripherals/ldc1614/ldc1614.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -3176,7 +3177,7 @@
         "+<shared/log/log.c>",
         "+<server/core/logbuf/logbuf.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -3194,7 +3195,7 @@
       "src": [
         "+<server/core/logbuf/logbuf.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -3239,7 +3240,7 @@
       ],
       "src": [
         "+<services/iot/lwm2m/lwm2m_tlv/lwm2m_tlv.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -3286,7 +3287,7 @@
         "+<network_drivers/application/mdns_service/mdns_service.c>",
         "+<network_drivers/physical/physical/physical.c>",
         "+<network_drivers/datalink/promisc/promisc.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/client/client.c>",
         "+<network_drivers/transport/udp/server/server.c>",
@@ -3294,7 +3295,7 @@
         "+<server/core/worker/worker.c>",
         "+<test/core_setup/hal/host/physical/physical_mock.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -3322,10 +3323,10 @@
         "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<test/core_setup/hal/host/physical/physical_mock.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -3377,14 +3378,12 @@
         "+<server/storage/mnt/mnt.c>",
         "+<server/storage/filesystem/filesystem.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
-        "+<server/core/worker/worker.c>",
-        "+<src/server/storage/mnt_block/mnt_block.c>"
+        "+<server/core/worker/worker.c>"
       ],
       "tests": [
-        "unit/src/server/storage/mnt/test_mnt",
-        "unit/src/server/storage/mnt/test_mnt_block"
+        "unit/src/server/storage/mnt/test_mnt"
       ]
     },
     "native_modbus": {
@@ -3402,7 +3401,7 @@
       "src": [
         "+<services/fieldbus/modbus/modbus/modbus.c>",
         "+<shared/crc/crc.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/tcp/protocol/protocol.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<server/clock/clock.c>",
@@ -3410,7 +3409,7 @@
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -3436,7 +3435,7 @@
         "+<services/fieldbus/modbus/modbus/modbus.c>",
         "+<services/fieldbus/modbus/modbus_master/modbus_master.c>",
         "+<shared/crc/crc.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/tcp/protocol/protocol.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<server/clock/clock.c>",
@@ -3444,7 +3443,7 @@
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -3462,7 +3461,7 @@
       "src": [
         "+<server/peripherals/mpr121/mpr121.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -3477,14 +3476,15 @@
       "flags": [
         "-DPROTOCORE_ENABLE_MQTT=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<services/iot/mqtt/mqtt/mqtt.c>",
         "+<server/clock/clock.c>",
         "+<server/core/worker/worker.c>",
         "+<shared/utf8/utf8.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/iot/mqtt/test_mqtt"
@@ -3500,14 +3500,15 @@
         "-DPROTOCORE_ENABLE_MQTT=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<services/iot/mqtt/mqtt/mqtt.c>",
         "+<server/clock/clock.c>",
         "+<server/core/worker/worker.c>",
         "+<shared/utf8/utf8.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": []
     },
@@ -3540,7 +3541,7 @@
         "+<server/core/worker/worker.c>",
         "+<shared/time_compat/time_compat.c>",
         "+<server/clock/clock.c>",
-        "+<../test/core_setup/hal/portable/portable_platform.c>"
+        "+<../ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/machine_tool/mtconnect/test_mtconnect"
@@ -3603,7 +3604,7 @@
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
         "+<test/core_setup/hal/host/physical/physical_mock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/physical/test_net_egress"
@@ -3628,7 +3629,7 @@
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
         "+<test/core_setup/hal/host/physical/physical_mock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/physical/test_net_egress"
@@ -3664,7 +3665,7 @@
       "src": [
         "+<services/timing_position/nmea2000/nmea2000.c>",
         "+<services/fieldbus/j1939/j1939.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -3711,9 +3712,9 @@
         "+<shared/hex/hex.c>",
         "+<shared/http_date/http_date.c>",
         "+<shared/time_compat/time_compat.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -3742,9 +3743,9 @@
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<shared/time_compat/time_compat.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -3809,7 +3810,8 @@
         "-DPROTOCORE_ENABLE_HTTP_CLIENT=1",
         "-DPROTOCORE_ENABLE_JSON=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
@@ -3817,7 +3819,7 @@
         "+<shared/hex/hex.c>",
         "+<services/net/http_client/http_client.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/security/oauth2/test_oauth2_exchange"
@@ -3854,11 +3856,11 @@
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<services/net/http_client/http_client.c>",
         "+<network_drivers/presentation/codec/json/json.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -3869,7 +3871,7 @@
       ]
     },
     "native_observability": {
-      "desc": "Transport observability (PROTOCORE_ENABLE_OBSERVABILITY). The suite covers the protocore_conn_on_event\nhook, by-reason counters, the live CONN_CLOSING gauge, and that the real lwIP\ncallbacks (recv FIN / error / timeout / local close / backpressure) drive the\nright counter. Pure L4 core - host-tested.",
+      "desc": "Transport observability (PROTOCORE_ENABLE_OBSERVABILITY). The suite covers the protocore_conn_on_event\nhook, by-reason counters, the live CONN_CLOSING gauge, and that the real stack\ncallbacks (recv FIN / error / timeout / local close / backpressure) drive the\nright counter. Pure L4 core - host-tested.",
       "flags": [
         "-DPROTOCORE_ENABLE_OBSERVABILITY=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
@@ -3885,9 +3887,9 @@
         "+<server/core/worker/worker.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -3915,12 +3917,12 @@
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/hash/sha512/sha512.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/host/host_nvs.c>",
         "+<shared/hex/hex.c>",
         "+<crypto/rng/rng.c>",
         "+<crypto/cipher/chacha20/chacha20.c>"
@@ -3970,7 +3972,7 @@
         "+<network_drivers/presentation/http/http_parser/http_parser.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "env/http/test_http_ota"
@@ -4031,10 +4033,10 @@
         "+<server/storage/mnt/mnt.c>",
         "+<server/signaling/signaling/signaling.c>",
         "+<server/io/middleware/middleware.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/regex/regex.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -4080,10 +4082,10 @@
         "+<server/storage/mnt/mnt.c>",
         "+<server/signaling/signaling/signaling.c>",
         "+<server/io/middleware/middleware.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/regex/regex.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -4117,7 +4119,7 @@
       ],
       "src": [
         "+<server/peripherals/pca9685/pca9685.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<server/core/worker/worker.c>"
       ],
@@ -4246,7 +4248,7 @@
         "+<services/iot/dds/dds.c>",
         "+<network_drivers/application/webdav/webdav.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/crc/crc.c>",
         "+<shared/hex/hex.c>",
@@ -4255,7 +4257,7 @@
         "+<network_drivers/transport/tcp/protocol/protocol.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -4285,7 +4287,7 @@
         "+<../test/core_setup/hal/host/physical/physical_mock.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/physical/test_phy"
@@ -4310,7 +4312,7 @@
         "+<../test/core_setup/hal/host/physical/physical_mock.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/physical/test_phy"
@@ -4332,7 +4334,7 @@
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
         "+<test/core_setup/hal/host/physical/physical_mock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/physical/test_iface"
@@ -4351,7 +4353,7 @@
         "+<server/peripherals/pmbus/pmbus.c>",
         "+<server/peripherals/smbus/smbus.c>",
         "+<shared/crc/crc.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -4382,7 +4384,7 @@
         "+<server/core/power_mgmt/power_mgmt.c>",
         "+<shared/hex/hex.c>",
         "+<test/core_setup/hal/host/host_platform.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -4460,7 +4462,7 @@
         "+<include/MMgr/src/memoriam_praetereo/memoriam_praetereo.c>",
         "+<server/core/preempt_queue/preempt_queue.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<test/core_setup/hal/host/protocore_dma_host.c>"
       ],
       "tests": [
@@ -4527,7 +4529,7 @@
         "+<shared/pcap/pcap.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/physical/physical/physical.c>",
         "+<test/core_setup/hal/host/physical/physical_mock.c>"
       ],
@@ -4545,7 +4547,7 @@
       ],
       "src": [
         "+<services/iot/protobuf/protobuf.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -4566,16 +4568,16 @@
         "+<shared/log/log.c>",
         "+<shared/pcap/pcap.c>",
         "+<shared/time_compat/time_compat.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/physical/physical/physical.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<test/core_setup/hal/host/physical/physical_mock.c>",
         "+<network_drivers/transport/udp/client/client.c>",
         "+<test/core_setup/hal/host/protocore_dma_host.c>",
         "+<server/io/http_clock/http_clock.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -4654,7 +4656,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/hash/sha384/sha384.c>",
@@ -4679,7 +4681,7 @@
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>"
       ],
@@ -4757,7 +4759,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<crypto/mac/ghash/ghash.c>",
@@ -4767,7 +4769,7 @@
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -4797,7 +4799,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/hash/sha384/sha384.c>",
@@ -4838,7 +4840,7 @@
         "+<crypto/hash/sha3/sha3.c>",
         "+<crypto/pqc/mlkem/mlkem.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/hash/sha384/sha384.c>",
@@ -4898,7 +4900,7 @@
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
         "+<test/core_setup/hal/host/physical/physical_mock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/physical/test_radio_power"
@@ -4965,7 +4967,7 @@
         "+<server/regex/regex.c>",
         "+<server/io/middleware/middleware.c>",
         "+<server/io/webdav_handler/webdav_handler.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<network_drivers/presentation/http/http.c>",
         "+<shared/hex/hex.c>",
@@ -4978,7 +4980,7 @@
         "+<crypto/cipher/chacha20/chacha20.c>",
         "+<test/core_setup/hal/host/protocore_dma_host.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -5006,7 +5008,7 @@
       "src": [
         "+<server/peripherals/rcwl0516/rcwl0516.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -5044,7 +5046,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_RELAY=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<server/net/relay/relay/relay.c>"
@@ -5078,13 +5081,13 @@
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/presentation/presentation.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/presentation/http/http_parser/http_parser.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -5115,10 +5118,7 @@
             "+<network_drivers/transport/udp/server/server.c>",
             "+<network_drivers/transport/udp/client/client.c>",
             "+<shared/ip/ip.c>",
-            "+<shared/hex/hex.c>",
-            "+<vendor/idemip/idemip_net.c>",
-            "+<test/core_setup/hal/host/host_link.c>",
-            "+<test/core_setup/hal/host/host_peer.c>"
+            "+<shared/hex/hex.c>"
           ],
           "tests": [
             "env/application/test_response_headers"
@@ -5160,7 +5160,7 @@
       "flags": ["-DPROTOCORE_ENABLE_ROAMING=1"],
       "src": [
         "+<network_drivers/datalink/roaming/roaming.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": ["unit/src/network_drivers/datalink/roaming/test_roaming"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
@@ -5174,7 +5174,7 @@
       "src": [
         "+<server/core/worker/worker.c>",
         "+<services/opcua/opcua.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/opcua/models/robotics/test_robotics"
@@ -5190,7 +5190,7 @@
       ],
       "src": [
         "+<server/peripherals/rtc/rtc.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -5250,7 +5250,7 @@
         "+<services/fieldbus/modbus/modbus/modbus.c>",
         "+<services/fieldbus/modbus/modbus_master/modbus_master.c>",
         "+<shared/crc/crc.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/tcp/protocol/protocol.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<server/clock/clock.c>",
@@ -5258,7 +5258,7 @@
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -5280,7 +5280,7 @@
         "+<server/storage/filesystem/filesystem.c>",
         "+<server/storage/mnt/mnt.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<server/core/worker/worker.c>"
       ],
@@ -5346,7 +5346,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
@@ -5361,9 +5361,9 @@
         "+<network_drivers/presentation/ssh/server/server.c>",
         "+<network_drivers/presentation/ssh/app/server/server.c>",
         "+<network_drivers/presentation/ssh/network/network.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<server/storage/mnt/mnt.c>",
         "+<server/storage/filesystem/filesystem.c>",
         "+<network_drivers/application/scp/scp/scp.c>",
@@ -5374,7 +5374,7 @@
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -5415,7 +5415,7 @@
       "src": [
         "+<server/peripherals/sen0192/sen0192.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -5508,7 +5508,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
@@ -5523,9 +5523,9 @@
         "+<network_drivers/presentation/ssh/server/server.c>",
         "+<network_drivers/presentation/ssh/app/server/server.c>",
         "+<network_drivers/presentation/ssh/network/network.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<network_drivers/application/sftp/ssh_sftp/ssh_sftp.c>",
         "+<network_drivers/application/sftp/sftp/sftp.c>",
         "+<server/storage/mnt/mnt.c>",
@@ -5538,15 +5538,14 @@
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>"
       ],
       "tests": [
-        "unit/src/network_drivers/application/sftp/test_ssh_sftp",
-        "unit/src/network_drivers/application/sftp/test_ssh_sftp_server"
+        "unit/src/network_drivers/application/sftp/test_ssh_sftp"
       ]
     },
     "native_sht3x": {
@@ -5558,7 +5557,7 @@
         "+<server/peripherals/sht3x/sht3x.c>",
         "+<server/clock/clock.c>",
         "+<shared/crc/crc.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -5578,11 +5577,11 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_signaling": {
-      "desc": "Application-layer signals (`server/signaling`): the state bucket. Deposits go in from the loop\n(response class tallies, and the uptime + conn/listener bitmasks a tick already has in hand), a\nread hands back a copy rather than a window, and kill forwards a slot to the transport unchanged.\nThe module holds no logic by design, so the tests assert exactly that. protocore_conn_close is stubbed:\nthe forward is what is under test, not lwIP.",
+      "desc": "Application-layer signals (`server/signaling`): the state bucket. Deposits go in from the loop\n(response class tallies, and the uptime + conn/listener bitmasks a tick already has in hand), a\nread hands back a copy rather than a window, and kill forwards a slot to the transport unchanged.\nThe module holds no logic by design, so the tests assert exactly that. protocore_conn_close is stubbed:\nthe forward is what is under test, not the stack.",
       "src": [
         "+<server/core/worker/worker.c>",
         "+<server/signaling/signaling/signaling.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/server/signaling/test_signaling"
@@ -5598,7 +5597,7 @@
       ],
       "src": [
         "+<services/fieldbus/simatic/simatic.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -5622,7 +5621,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_SMB=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<network_drivers/application/smb/smb2/smb2.c>",
@@ -5639,7 +5639,7 @@
         "+<crypto/mac/aes_cmac/aes_cmac.c>",
         "+<crypto/hash/sha512/sha512.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/rng/rng.c>",
         "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/mac/ghash/ghash.c>",
@@ -5663,7 +5663,7 @@
       "src": [
         "+<crypto/hash/md/md.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": ["unit/src/crypto/hash/test_smb_crypto"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
@@ -5673,13 +5673,14 @@
       "flags": [
         "-DPROTOCORE_ENABLE_SMB=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
         "+<network_drivers/application/smb/ntlm/ntlm.c>",
         "+<crypto/hash/md/md.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/smb/test_ntlm"
@@ -5693,7 +5694,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_SMB=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<network_drivers/application/smb/ntlmssp/ntlmssp.c>"
@@ -5710,7 +5712,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_SMB=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<network_drivers/application/smb/spnego/spnego.c>"
@@ -5727,7 +5730,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_SMB=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<network_drivers/application/smb/smb2/smb2.c>",
@@ -5742,7 +5746,7 @@
         "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/hash/md/md.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>"
       ],
@@ -5758,7 +5762,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_SMB=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<network_drivers/application/smb/smb2/smb2.c>",
@@ -5775,7 +5780,7 @@
         "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/hash/md/md.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<shared/hex/hex.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>"
@@ -5795,7 +5800,7 @@
       "src": [
         "+<server/peripherals/smbus/smbus.c>",
         "+<shared/crc/crc.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -5806,11 +5811,12 @@
       ]
     },
     "native_smtp": {
-      "desc": "SMTP client (RFC 5321) dialogue engine (services/net/smtp/smtp_run). The suite covers greeting/EHLO/AUTH\nLOGIN/MAIL/RCPT/DATA over a send/recv seam, with dot-stuffing + multi-line reply\nparsing. Driven by a scripted mock server on the host - no lwIP or TLS.",
+      "desc": "SMTP client (RFC 5321) dialogue engine (services/net/smtp/smtp_run). The suite covers greeting/EHLO/AUTH\nLOGIN/MAIL/RCPT/DATA over a send/recv seam, with dot-stuffing + multi-line reply\nparsing. Driven by a scripted mock server on the host - no network or TLS.",
       "flags": [
         "-DPROTOCORE_ENABLE_SMTP=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
@@ -5818,14 +5824,14 @@
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/net/smtp/test_smtp"
       ]
     },
     "native_snmp": {
-      "desc": "SNMP ASN.1 BER codec (the version-agnostic base for the SNMP agent). Pure\ncodec - no lwIP/UDP - so it unit-tests on the host.",
+      "desc": "SNMP ASN.1 BER codec (the version-agnostic base for the SNMP agent). Pure\ncodec - no UDP - so it unit-tests on the host.",
       "flags": [
         "-DPROTOCORE_ENABLE_SNMP=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
@@ -5841,9 +5847,9 @@
         "+<shared/ip/ip.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -5884,7 +5890,7 @@
         "+<server/clock/clock.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/net/snmp/test_snmp_trap"
@@ -5905,7 +5911,7 @@
         "+<server/core/worker/worker.c>",
         "+<services/net/snmp/snmp_notify/snmp_notify.c>",
         "+<services/net/snmp/snmp_ber/snmp_ber.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/net/snmp/test_snmp_trap"
@@ -5936,11 +5942,11 @@
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -5973,7 +5979,7 @@
       ],
       "src": [
         "+<services/southbound/southbound/southbound.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -5998,7 +6004,7 @@
       "src": [
         "+<services/iot/sparkplug/sparkplug.c>",
         "+<services/iot/protobuf/protobuf.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -6048,7 +6054,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
@@ -6063,9 +6069,9 @@
         "+<network_drivers/presentation/ssh/server/server.c>",
         "+<network_drivers/presentation/ssh/app/server/server.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<shared/ip/ip.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<network_drivers/transport/tcp/tcp.c>",
@@ -6079,7 +6085,7 @@
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6111,7 +6117,7 @@
       "src": [
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>"
       ],
       "tests": ["unit/src/crypto/aead/test_ssh_aesgcm"],
@@ -6124,9 +6130,9 @@
       "src": [
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/mac/ghash/ghash.c>",
-        "+<test/core_setup/hal/host/host_aes_hal.c>"
+        "+<ports/host/host_aes_hal.c>"
       ],
       "tests": ["unit/src/crypto/aead/test_ssh_aesgcm"]
     },
@@ -6138,7 +6144,7 @@
         "+<crypto/mac/poly1305/poly1305.c>",
         "+<crypto/aead/chachapoly/chachapoly.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": ["unit/src/crypto/cipher/test_ssh_chachapoly"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
@@ -6184,7 +6190,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
@@ -6201,9 +6207,9 @@
         "+<network_drivers/presentation/ssh/network/network.c>",
         "+<network_drivers/presentation/ssh/client/client.c>",
         "+<network_drivers/presentation/ssh/app/client/client.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
@@ -6217,7 +6223,7 @@
         "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6249,7 +6255,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<network_drivers/presentation/ssh/transport/comp/comp.c>",
@@ -6268,9 +6274,9 @@
         "+<network_drivers/presentation/ssh/app/server/server.c>",
         "+<network_drivers/presentation/codec/inflate/inflate.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<shared/ip/ip.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<network_drivers/transport/tcp/tcp.c>",
@@ -6284,7 +6290,7 @@
         "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6331,7 +6337,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
@@ -6346,16 +6352,16 @@
         "+<network_drivers/presentation/ssh/server/server.c>",
         "+<network_drivers/presentation/ssh/app/server/server.c>",
         "+<network_drivers/presentation/ssh/network/network.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6376,7 +6382,7 @@
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<crypto/hash/sha256/sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/rng/rng.c>",
         "+<crypto/cipher/chacha20/chacha20.c>"
       ],
@@ -6392,8 +6398,8 @@
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<crypto/hash/sha256/sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_crypto_hal.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/host/host_crypto_hal.c>",
         "+<crypto/rng/rng.c>",
         "+<crypto/cipher/chacha20/chacha20.c>"
       ],
@@ -6406,7 +6412,7 @@
         "+<crypto/hash/sha512/sha512.c>",
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": ["unit/src/crypto/asymmetric/test_ssh_ed25519"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
@@ -6419,8 +6425,8 @@
         "+<crypto/hash/sha512/sha512.c>",
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_crypto_hal.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/host/host_crypto_hal.c>",
         "+<crypto/asymmetric/fe25519/fe25519.c>"
       ],
       "tests": ["unit/src/crypto/asymmetric/test_ssh_ed25519"]
@@ -6437,8 +6443,8 @@
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/hash/sha512/sha512.c>",
         "+<crypto/ct_eq/ct_eq.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>"
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/portable/portable_bignum.c>"
       ],
       "tests": ["unit/src/crypto/asymmetric/test_rsa_kat"]
     },
@@ -6454,9 +6460,9 @@
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/hash/sha512/sha512.c>",
         "+<crypto/ct_eq/ct_eq.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
-        "+<test/core_setup/hal/host/host_crypto_hal.c>"
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/portable/portable_bignum.c>",
+        "+<ports/host/host_crypto_hal.c>"
       ],
       "tests": ["unit/src/crypto/asymmetric/test_rsa_kat"]
     },
@@ -6468,8 +6474,8 @@
         "-<*>",
         "+<crypto/asymmetric/bignum/bignum.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>"
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/portable/portable_bignum.c>"
       ],
       "tests": ["unit/src/crypto/asymmetric/test_bignum_group14"]
     },
@@ -6481,9 +6487,9 @@
         "-<*>",
         "+<crypto/asymmetric/bignum/bignum.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_bignum.c>",
-        "+<test/core_setup/hal/host/host_crypto_hal.c>"
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/host/host_bignum.c>",
+        "+<ports/host/host_crypto_hal.c>"
       ],
       "tests": ["unit/src/crypto/asymmetric/test_bignum_group14"]
     },
@@ -6522,19 +6528,19 @@
         "+<shared/hex/hex.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<shared/ip/ip.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<crypto/cipher/aes256ctr/aes256ctr.c>",
         "+<crypto/aead/chachapoly/chachapoly.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<crypto/mac/poly1305/poly1305.c>",
-        "+<test/core_setup/hal/host/host_crypto_hal.c>",
-        "+<test/core_setup/hal/host/host_bignum.c>",
+        "+<ports/host/host_crypto_hal.c>",
+        "+<ports/host/host_bignum.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6579,18 +6585,18 @@
         "+<shared/hex/hex.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<shared/ip/ip.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<crypto/cipher/aes256ctr/aes256ctr.c>",
         "+<crypto/aead/chachapoly/chachapoly.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<crypto/mac/poly1305/poly1305.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6642,7 +6648,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
@@ -6658,9 +6664,9 @@
         "+<network_drivers/presentation/ssh/server/server.c>",
         "+<network_drivers/presentation/ssh/app/server/server.c>",
         "+<network_drivers/presentation/ssh/network/network.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
@@ -6674,7 +6680,7 @@
         "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6703,7 +6709,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
@@ -6718,9 +6724,9 @@
         "+<network_drivers/presentation/ssh/server/server.c>",
         "+<network_drivers/presentation/ssh/app/server/server.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<shared/ip/ip.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<network_drivers/transport/tcp/tcp.c>",
@@ -6733,7 +6739,7 @@
         "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6754,7 +6760,7 @@
       "src": [
         "+<network_drivers/presentation/ssh/transport/inflate/inflate.c>",
         "+<network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": []
     },
@@ -6781,7 +6787,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
@@ -6796,9 +6802,9 @@
         "+<network_drivers/presentation/ssh/server/server.c>",
         "+<network_drivers/presentation/ssh/app/server/server.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<shared/ip/ip.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<network_drivers/transport/tcp/tcp.c>",
@@ -6811,7 +6817,7 @@
         "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6846,7 +6852,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
@@ -6861,9 +6867,9 @@
         "+<network_drivers/presentation/ssh/server/server.c>",
         "+<network_drivers/presentation/ssh/app/server/server.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<shared/ip/ip.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<network_drivers/transport/tcp/tcp.c>",
@@ -6877,7 +6883,7 @@
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6905,7 +6911,7 @@
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<crypto/hash/sha512/sha512.c>",
@@ -6923,9 +6929,9 @@
         "+<crypto/pqc/mlkem/mlkem.c>",
         "+<crypto/pqc/sntrup761/sntrup761.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/host/host_nvs.c>",
+        "+<ports/host/host_nvs.c>",
         "+<shared/ip/ip.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<network_drivers/transport/tcp/tcp.c>",
@@ -6938,7 +6944,7 @@
         "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -6962,7 +6968,7 @@
         "+<server/storage/mnt/mnt.c>",
         "+<shared/time_compat/time_compat.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<server/core/worker/worker.c>"
       ],
@@ -6997,7 +7003,7 @@
         "+<network_drivers/presentation/ssh/transport/zlib/zlib.c>",
         "+<network_drivers/presentation/codec/inflate/inflate.c>",
         "+<network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": []
     },
@@ -7050,7 +7056,7 @@
         "+<network_drivers/application/web_assets/web_assets.c>",
         "+<server/web/web_terminal/web_terminal.c>",
         "+<network_drivers/application/ntp_service/ntp_service.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<network_drivers/presentation/http/route/http_route/http_route.c>",
         "+<network_drivers/network/network.c>",
@@ -7071,7 +7077,7 @@
         "+<test/core_setup/hal/host/protocore_dma_host.c>",
         "+<server/io/http_clock/http_clock.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7103,12 +7109,12 @@
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<shared/utf8/utf8.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7131,9 +7137,9 @@
         "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -7160,7 +7166,7 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_syslog": {
-      "desc": "Syslog client (RFC 5424) line formatter. Pure formatter - no lwIP/UDP - so it\nunit-tests on the host (udp_transport provides host stubs for protocore_udp_sendto).",
+      "desc": "Syslog client (RFC 5424) line formatter. Pure formatter - no UDP - so it\nunit-tests on the host (udp_transport provides host stubs for protocore_udp_sendto).",
       "flags": [
         "-DPROTOCORE_ENABLE_SYSLOG=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
@@ -7174,9 +7180,9 @@
         "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -7201,9 +7207,9 @@
         "+<shared/ip/ip.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7241,9 +7247,9 @@
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7268,9 +7274,9 @@
         "+<server/core/worker/worker.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7299,9 +7305,9 @@
         "+<server/core/worker/worker.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7345,9 +7351,9 @@
         "+<server/core/worker/worker.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7372,9 +7378,9 @@
         "+<server/core/worker/worker.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7418,9 +7424,9 @@
         "+<network_drivers/presentation/telnet/telnet.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7503,7 +7509,7 @@
         "+<shared/http_date/http_date.c>",
         "+<shared/time_compat/time_compat.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/server/io/http_clock/test_http_clock"
@@ -7521,7 +7527,7 @@
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>"
@@ -7545,7 +7551,7 @@
         "+<crypto/hash/sha512/sha512.c>",
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
@@ -7563,7 +7569,8 @@
         "-DPROTOCORE_ENABLE_TLS_RPK=1",
         "-DMAX_TLS_CONNS=2",
         "-Itest/unit/src/crypto/x509/test_x509",
-        "-DPROTOCORE_ENABLE_X509=1"
+        "-DPROTOCORE_ENABLE_X509=1",
+        "-DPROTOCORE_ENABLE_TLS_CLIENT=1"
       ],
       "src": [
         "+<network_drivers/tls/handshake/handshake.c>",
@@ -7577,7 +7584,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
@@ -7588,7 +7595,7 @@
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
@@ -7610,7 +7617,8 @@
         "-DMAX_TLS_CONNS=2",
         "-Itest/unit/src/crypto/x509/test_x509",
         "-DPROTOCORE_ENABLE_X509=1",
-        "-DPROTOCORE_ENABLE_TLS_RESUMPTION=1"
+        "-DPROTOCORE_ENABLE_TLS_RESUMPTION=1",
+        "-DPROTOCORE_ENABLE_TLS_CLIENT=1"
       ],
       "src": [
         "+<network_drivers/tls/handshake/handshake.c>",
@@ -7624,7 +7632,7 @@
         "+<crypto/asymmetric/curve25519/curve25519.c>",
         "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
@@ -7635,7 +7643,7 @@
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
@@ -7670,7 +7678,7 @@
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/hash/sha384/sha384.c>",
@@ -7687,7 +7695,7 @@
     },
     
     "native_tls_seam": {
-      "desc": "The connection-indexed TLS surface (network_drivers/tls/tls.c). The suite covers the RFC 7250 raw-public-key credential, the start of a connection at a connection index, the RFC 8446 sec 5.1 record framing out of the receive ring of the connection (partial, short-of-header and over-long fragments all consume nothing), a malformed record failing the connection with an alert, a write before the application keys are installed reaching no wire, and a free that wipes every key generation. This surface was eleven ungated stubs returning -1 until 2026-08-18, so it had no coverage at all.",
+      "desc": "The connection-indexed TLS surface (network_drivers/tls/tls.c). The suite covers the RFC 7250 raw-public-key credential, the start of a connection at a connection index, the first pump that begins a connection and answers its ClientHello, the RFC 8446 sec 5.1 record framing out of the receive ring of the connection (partial, short-of-header and over-long fragments all consume nothing), a malformed record failing the connection with an alert, a write before the application keys are installed reaching no wire, the RFC 8446 sec 6.1 close_notify that the end of a connection sends, sealed under its write keys or plain before it has any, a free that gives the connection borrow back to the secure pool after the flight of the server, and a free that wipes every key generation.",
       "flags": [
         "-DPROTOCORE_ENABLE_TLS=1",
         "-DPROTOCORE_ENABLE_TLS_RPK=1",
@@ -7708,7 +7716,7 @@
         "+<src/shared/hex/hex.c>",
         "+<src/server/clock/clock.c>",
         "+<server/core/worker/worker.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/hash/sha512/sha512.c>",
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
@@ -7726,14 +7734,14 @@
         "+<crypto/asymmetric/ecdsa/ecdsa.c>",
         "+<crypto/asymmetric/rsa/rsa.c>",
         "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<test/core_setup/hal/portable/portable_bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7749,7 +7757,7 @@
       "src": [
         "+<services/security/totp/totp.c>",
         "+<crypto/hash/sha1/sha1.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": ["unit/src/services/security/totp/test_totp"],
@@ -7764,7 +7772,7 @@
       "src": [
         "+<server/signaling/trace_capture/trace_capture.c>",
         "+<server/clock/clock.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -7810,14 +7818,113 @@
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
         "+<shared/pcap/pcap.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
       "tests": [
         "unit/src/network_drivers/transport/udp/test_udp"
+      ]
+    },
+    
+    "native_idemip_net_dhcp4": {
+      "desc": "The DHCPv4 client of the idemIP adapter on the host, against the peer. It covers the RFC 5227 probe of a lease, RFC 2131 DHCPDECLINE on a conflict, and the restart after a DHCPNAK.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_dhcp4"
+      ]
+    },
+    
+    "native_idemip_net_static4": {
+      "desc": "The static IPv4 address of the idemIP adapter on the host, against the peer. It covers the RFC 5227 probe before the interface takes it, and the defense of sec 2.4.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_static4"
+      ]
+    },
+    
+    "native_idemip_net_ip4": {
+      "desc": "The IPv4 send path of the idemIP adapter on the host, against the peer. It covers the source address, the next hop and its broadcast test, and the rate of ARP REQUESTs.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_ip4"
+      ]
+    },
+    
+    "native_idemip_net_pmtu4": {
+      "desc": "Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway. It covers DF on TCP and the Datagram Too Big of RFC 1191. It also covers the check of RFC 5927 sec 7.2, and the timeout of sec 6.3.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_TCP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_pmtu4"
+      ]
+    },
+    "native_worker_arena": {
+      "desc": "The two arenas of the ghost worker (server/core/worker). Each arena is pinned two octets past a word boundary, and a temporary borrow from each starts on a word. The temporary tier starts at the top of a cellblock, and the owner word of each cell takes atomic stores.",
+      "flags": [
+        "-DPROTOCORE_SECURE_ARENA_SIZE=2050u",
+        "-DPROTOCORE_PLAINTEXT_ARENA_SIZE=2050u"
+      ],
+      "src": [
+        "+<src/server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>"
+      ],
+      "tests": [
+        "unit/src/server/core/test_worker_arena"
       ]
     },
     "native_udp_telemetry": {
@@ -7831,7 +7938,7 @@
         "+<services/iot/udp_telemetry/udp_telemetry.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/iot/udp_telemetry/test_udp_telemetry"
@@ -7853,9 +7960,9 @@
         "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>"
       ],
@@ -7872,7 +7979,7 @@
       "src": [
         "+<server/core/worker/worker.c>",
         "+<services/opcua/opcua.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/opcua/models/umati/test_umati"
@@ -7925,7 +8032,7 @@
         "+<server/io/middleware/middleware.c>",
         "+<server/io/webdav_handler/webdav_handler.c>",
         "+<network_drivers/application/upload_service/upload_service.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<network_drivers/presentation/http/route/http_route/http_route.c>",
         "+<server/storage/mnt/mnt.c>",
@@ -7941,7 +8048,7 @@
         "+<crypto/cipher/chacha20/chacha20.c>",
         "+<test/core_setup/hal/host/protocore_dma_host.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -7977,7 +8084,7 @@
       ],
       "src": [
         "+<server/peripherals/vl53l0x/vl53l0x.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -8122,7 +8229,7 @@
         "+<network_drivers/application/web_assets/web_assets.c>",
         "+<server/web/web_terminal/web_terminal.c>",
         "+<network_drivers/application/webdav/webdav.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<server/storage/filesystem/filesystem.c>",
         "+<server/storage/mnt/mnt.c>",
@@ -8139,7 +8246,7 @@
         "+<shared/utf8/utf8.c>",
         "+<test/core_setup/hal/host/protocore_dma_host.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -8175,7 +8282,7 @@
         "+<services/radio/wifi_sniffer/wifi_sniffer.c>",
         "+<server/clock/clock.c>",
         "+<shared/pcap/pcap.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/services/radio/wifi_sniffer/test_wifi_sniffer"
@@ -8197,7 +8304,7 @@
         "+<services/radio/wifi_sniffer/wifi_sniffer.c>",
         "+<server/clock/clock.c>",
         "+<shared/pcap/pcap.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/datalink/promisc/promisc.c>",
         "+<network_drivers/physical/physical/physical.c>",
         "+<test/core_setup/hal/host/physical/physical_mock.c>",
@@ -8236,9 +8343,9 @@
         "+<server/core/worker/worker.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -8266,9 +8373,9 @@
         "+<shared/ip/ip.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
@@ -8283,7 +8390,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_WS_CLIENT=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<services/net/ws_client/ws_client.c>",
@@ -8293,7 +8401,7 @@
         "+<shared/hex/hex.c>",
         "+<crypto/rng/rng.c>",
         "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": [
@@ -8310,7 +8418,8 @@
         "-DPROTOCORE_ENABLE_WS_CLIENT=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
-        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "+<services/net/ws_client/ws_client.c>",
@@ -8320,7 +8429,7 @@
         "+<shared/hex/hex.c>",
         "+<crypto/rng/rng.c>",
         "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
       "tests": []
@@ -8356,13 +8465,13 @@
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
         "+<network_drivers/presentation/codec/inflate/inflate.c>",
         "+<network_drivers/presentation/codec/deflate/deflate/deflate.c>",
-        "+<test/core_setup/hal/portable/portable_platform.c>",
+        "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c>",
         "+<shared/hex/hex.c>",
         "+<shared/utf8/utf8.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<vendor/idemip/idemip_net.c>",
+        "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",

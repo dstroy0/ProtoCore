@@ -12,10 +12,10 @@
 // sec 7.1.1 `data` entry, makes four parts trustworthy together. They are the parser, the argument scope, the resolver
 // path and the sec 7.2.1 serializer.
 
-#include "services/iot/graphql/graphql.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/iot/graphql/graphql.h"
 
 #include <unity.h>
 
@@ -49,7 +49,8 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_last_path), .src = (path), .bytes = (n + 1));
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.name"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.name"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         long long id = 0;
         if (!arg_int(args, "id", &id) || id != 4)
@@ -60,7 +61,8 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         out->s = "Mark Zuckerberg";
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.id"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.id"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         long long id = 0;
         (void)arg_int(args, "id", &id);
@@ -69,7 +71,8 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         return EMBED_TRUE;
     }
     // Example No. 10: `profilePic(size: 100)` under `user(id: 4)`. Thus both are in scope here.
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.profilePic"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.profilePic"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         long long size = 0, id = 0;
         (void)arg_int(args, "id", &id);
@@ -82,7 +85,8 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         return EMBED_TRUE;
     }
     // Example No. 12 and No. 13: the same two arguments in either syntactic order.
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("picture"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("picture"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         long long w = 0, h = 0;
         if (!arg_int(args, "width", &w) || !arg_int(args, "height", &h))
@@ -94,75 +98,87 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         return EMBED_TRUE;
     }
     // Example No. 7: a flat selection set of scalar leaves.
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("id"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("id"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 4;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("firstName"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("firstName"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "Mark";
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("lastName"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("lastName"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "Zuckerberg";
         return EMBED_TRUE;
     }
     // Example No. 8: nested sets down to scalars.
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.birthday.month"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.birthday.month"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 5;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.birthday.day"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.birthday.day"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 14;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.name"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.name"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "Mark";
         return EMBED_TRUE;
     }
     // The sec 3.5 scalar kinds, one leaf each.
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("anInt"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("anInt"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = -9007199254740993LL;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFloat"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFloat"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_FLOAT;
         out->f = 1.5;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aTrue"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aTrue"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_BOOL;
         out->b = EMBED_TRUE;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFalse"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFalse"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_BOOL;
         out->b = EMBED_FALSE;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aString"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aString"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "he said \"hi\"\tand\\left\n";
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aNull"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aNull"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_NULL;
         return EMBED_TRUE;
@@ -313,7 +329,8 @@ void test_argument_accessors_are_named_and_typed(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (uint8_t)(0), .bytes = (sizeof(g_probe)));
     GraphQLV.request.document = "{ probe(count: 7, label: \"kw\", flag: true) }";
-    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
+    GraphQLV.request.len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = probe_resolver;
     GraphQLV.response.out = g_out;
     GraphQLV.response.cap = sizeof(g_out);
@@ -335,7 +352,8 @@ void test_argument_accessors_are_named_and_typed(void)
 void test_no_resolver_completes_every_leaf_as_null(void)
 {
     GraphQLV.request.document = "{ user(id: 4) { name } id }";
-    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
+    GraphQLV.request.len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = NULL;
     GraphQLV.response.out = g_out;
     GraphQLV.response.cap = sizeof(g_out);
@@ -382,9 +400,18 @@ void test_request_error_carries_errors_and_no_data(void)
         const char *got = run(BAD[i]);
         TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, BAD[i]);
         TEST_ASSERT_NOT_EQUAL_MESSAGE(PROTOCORE_GQL_OK, GraphQLV.result, BAD[i]);
-        TEST_ASSERT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)), BAD[i]);
-        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"errors\""), .other_cap = MMGR_CARCER_MAX)), BAD[i]);
-        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"message\""), .other_cap = MMGR_CARCER_MAX)), BAD[i]);
+        TEST_ASSERT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                        .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)),
+            BAD[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                        .other = ("\"errors\""), .other_cap = MMGR_CARCER_MAX)),
+            BAD[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                        .other = ("\"message\""), .other_cap = MMGR_CARCER_MAX)),
+            BAD[i]);
     }
 }
 
@@ -407,7 +434,10 @@ void test_out_of_scope_grammar_is_a_request_error(void)
         const char *got = run(OUT[i]);
         TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, OUT[i]);
         TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, OUT[i]);
-        TEST_ASSERT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)), OUT[i]);
+        TEST_ASSERT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                        .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)),
+            OUT[i]);
     }
 }
 
@@ -486,7 +516,8 @@ void test_short_buffer_reports_overflow(void)
 {
     char small[8];
     GraphQLV.request.document = "{ user(id: 4) { name } }";
-    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
+    GraphQLV.request.len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = resolver;
     GraphQLV.response.out = small;
     GraphQLV.response.cap = sizeof(small);

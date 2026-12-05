@@ -271,35 +271,33 @@ void protocore_stomp_parse(const uint8_t *work)
             break;
         }
         // header = header-name ":" header-value, split at the first colon (sec 9).
-        size_t colon = cur;
-        size_t line_end = cur + ll;
-        while (colon < line_end && buf[colon] != ':')
-        {
-            colon++;
-        }
-        if (colon >= line_end)
+        const size_t line_end = cur + ll;
+        const char *const colon_at =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = buf + cur, .bytes = ll, .val = ':');
+        if (colon_at == NULL)
         {
             return; // header entry with no colon
         }
+        const size_t colon = (size_t)(colon_at - buf);
         if (f->header_count < PROTOCORE_STOMP_MAX_HEADERS)
         {
-            StompHeader *h = &f->headers[f->header_count++];
+            StompHeader *h = &f->headers[f->header_count];
+            f->header_count++;
             h->name = buf + cur;
             h->name_len = colon - cur;
             h->value = buf + colon + 1;
             h->value_len = line_end - (colon + 1);
             // The first content-length entry sizes the body (sec 4.3.1, sec 4.4). A value that is
             // not a count of digits, or one wider than size_t, fails the frame.
-            if (!have_content_length && h->name_len == PROTOCORE_STOMP_CONTENT_LENGTH_LEN &&
+            const embed_bool sizes_body =
+                !have_content_length && h->name_len == PROTOCORE_STOMP_CONTENT_LENGTH_LEN &&
                 EMBED_CALL(memor.cmp, MemoriaCfg, .src = h->name, .other = PROTOCORE_STOMP_CONTENT_LENGTH,
-                           .bytes = PROTOCORE_STOMP_CONTENT_LENGTH_LEN) == 0)
+                           .bytes = PROTOCORE_STOMP_CONTENT_LENGTH_LEN) == 0;
+            if (sizes_body && !parse_len(h->value, h->value_len, &content_length))
             {
-                if (!parse_len(h->value, h->value_len, &content_length))
-                {
-                    return;
-                }
-                have_content_length = EMBED_TRUE;
+                return;
             }
+            have_content_length = have_content_length || sizes_body;
         }
         cur = nl + 1;
     }
@@ -385,7 +383,8 @@ void protocore_stomp_unescape(const uint8_t *work)
         return;
     }
     size_t pos = 0;
-    for (size_t i = 0; i < src_len; i++)
+    size_t i = 0;
+    while (i < src_len)
     {
         char c = src[i];
         if (c == '\\')
@@ -418,6 +417,7 @@ void protocore_stomp_unescape(const uint8_t *work)
             return;
         }
         dst[pos++] = c;
+        i++;
     }
     StompV.n = pos;
     StompV.ok = EMBED_TRUE;

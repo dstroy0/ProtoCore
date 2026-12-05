@@ -123,17 +123,17 @@ extern TotpVars TotpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const hotp)(uint8_t *work);
-    void (*const totp)(uint8_t *work);
-    void (*const verify)(uint8_t *work);
+    void (*const hotp)(const uint8_t *work);
+    void (*const totp)(const uint8_t *work);
+    void (*const verify)(const uint8_t *work);
     void (*const base32_decode)(const uint8_t *work);
 } TotpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TotpV, or a region of the borrow at a fixed offset.
-void protocore_totp_hotp(uint8_t *work);
-void protocore_totp_totp(uint8_t *work);
-void protocore_totp_verify(uint8_t *work);
+void protocore_totp_hotp(const uint8_t *work);
+void protocore_totp_totp(const uint8_t *work);
+void protocore_totp_verify(const uint8_t *work);
 void protocore_totp_base32_decode(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit

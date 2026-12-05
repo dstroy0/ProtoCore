@@ -205,7 +205,8 @@ CODE_SIGNS = ("{", "}", " = ", "==", "->", "::", "for (", "while (", "&&", "||",
 # The two docstring marks, made from one quote each, so that the docs check does not read a mark in this code
 DOUBLE_MARK = '"' * 3
 SINGLE_MARK = "'" * 3
-OPENERS = re.compile(r"^\s*(?:#+|/(?:/+|\*+)|\*+(?!/)|\"{3}|'{3})\s?")
+OPEN_MARK = re.compile(r"^\s*(?:#+|//+|/\*+|\*+(?!/))\s?")
+OPEN_QUOTE = re.compile(r"^\s*(?:\"{3}|'{3})\s?")
 
 
 def word_set(path, column=0):
@@ -249,7 +250,7 @@ def regions(path, lines):
         end = len(raw)
         part = raw[start:end]
         # A line that holds code before its comment marker is not prose before the marker
-        opener = OPENERS.match(part)
+        opener = OPEN_MARK.match(part) or OPEN_QUOTE.match(part)
         if opener:
             start += opener.end()
         elif path.endswith(".py") and (DOUBLE_MARK in part or SINGLE_MARK in part):

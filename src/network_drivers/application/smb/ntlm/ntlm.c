@@ -44,7 +44,7 @@ void protocore_ntlm_nt_hash(const uint8_t *work, const char *password, uint8_t *
     }
     MdV.final_args.out = nt_hash;
     Md.final(w.buf);
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
 }
 
 embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, const char *user, const char *domain,
@@ -91,7 +91,7 @@ embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, c
     MdV.hmac_args.msg_len = n;
     MdV.hmac_args.out = owf;
     Md.hmac_md5(w.buf);
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     return EMBED_TRUE;
 }
 
@@ -141,7 +141,7 @@ static void protocore_hmac_md5_2(const uint8_t key[16], const uint8_t *m1, size_
     Md.update(w.buf);
     MdV.final_args.out = out;
     Md.final(w.buf);
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
 }
 
 size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const uint8_t *server_challenge,
@@ -193,7 +193,7 @@ size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const
             MdV.hmac_args.out = session_key;
             Md.hmac_md5(w.buf);
         }
-        protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     }
     return protocore_resp_len;
 }
@@ -313,7 +313,7 @@ void protocore_ntlm_mic(const uint8_t *work, const uint8_t *session_key, const u
     Md.update(w.buf);
     MdV.final_args.out = out;
     Md.final(w.buf);
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
 }
 
 #endif // PROTOCORE_ENABLE_SMB

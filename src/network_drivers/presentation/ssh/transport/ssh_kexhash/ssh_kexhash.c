@@ -5,11 +5,12 @@
  * @file ssh_kexhash.c
  * @brief The SSH key-exchange digest (see ssh_kexhash.h).
  *
- * One context and one set of entries; the negotiated method picks which hash namespace each entry
- * drives, and nothing else differs between the two.
+ * One context and one set of entries. The selected method picks the hash namespace that each entry
+ * drives. That choice is the only difference between the two.
  *
- * The context is this file's. The module's own borrow is split by offset into the region the bound
- * hash runs in and the one octet naming which hash that is.
+ * The context belongs to this file. Fixed offsets divide the borrow of the module into two parts.
+ * The first part is the region where the bound hash runs. The second part is an octet that names
+ * that hash.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -25,9 +26,9 @@ EMBED_BEGIN_DECLS
 // The one definition of SshKexHashCtx - private to this TU. It sits at KEXHASH_OFF_CTX in the
 // caller's borrow. Thus its size never leaves this file and no consumer can name it.
 //
-// Only what is not derivable: which hash the negotiated method bound this digest to. The regions live
-// at fixed offsets in the caller's borrow. Thus a macro computes them from the pointer and not the
-// context storing them.
+// It holds only what the code cannot derive: the hash that the selected method bound to this digest.
+// The regions are at fixed offsets in the borrow of the caller. Thus a macro computes them from the
+// pointer, and the context does not store them.
 typedef struct
 {
     embed_bool is512; ///< which hash the last init bound

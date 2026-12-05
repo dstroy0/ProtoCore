@@ -12,8 +12,8 @@
 // initial value and final XOR all at once. Get any of the three wrong and every frame this codec
 // emits is rejected by a real PLC.
 
-#include "services/fieldbus/df1/df1.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/df1/df1.h"
 
 #include <unity.h>
 

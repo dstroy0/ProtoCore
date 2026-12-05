@@ -78,7 +78,7 @@ typedef struct
 static FlowExportOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(flow_export_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FLOW_EXPORT_BORROW));
+PROTOCORE_POOL_STORAGE(flow_export_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FLOW_EXPORT_BORROW));
 LocusCarcerum(flow_export_span_site, MMGR_MINIMUM_SECURITY(flow_export_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

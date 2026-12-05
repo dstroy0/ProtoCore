@@ -3,16 +3,16 @@
 
 /**
  * @file tls.c
- * @brief The per-slot TLS connections, and the slot-indexed surface over them. See tls.h.
+ * @brief The TLS connection of each transport entry, and the indexed surface over them. See tls.h.
  *
- * handshake/ drives one ::TlsConn and record/ frames for it; neither knows what a connection slot
- * is. This file is the table that joins the two. Thus a caller that has a slot index reaches the
- * connection standing on it.
+ * handshake/ drives one ::TlsConn, and record/ frames for it. Neither knows the connection index.
+ * This file is the table that joins the two. Thus a caller with a connection index gets to the TLS
+ * connection on it.
  *
- * The joining is a BIO over the transport, the same shape the vendor arm uses: ciphertext is read
- * out of the slot's receive ring, and whatever the handshake owes goes back through the transport's
- * context-safe raw write. The pcb is captured when the connection begins, because a response sender
- * nulls TcpConn::pcb before it writes.
+ * The join is a BIO over the transport. The BIO reads ciphertext
+ * out of the receive ring of the connection. The bytes that the handshake owes go back through the
+ * context-safe raw write of the transport. The begin of the connection keeps the pcb, because a
+ * response sender sets TcpConn::pcb to null before it writes.
  */
 
 #include "locus_carcerum/locus_carcerum.h"
@@ -24,9 +24,9 @@
 
 #include "network_drivers/tls/tls.h"
 
-#include "crypto/rng/rng.h"                                  // Rng.fill: the per-handshake ephemeral and random
-#include "network_drivers/tls/record/record.h"               // PROTOCORE_TLS_PLAINTEXT_HDR_LEN: the frame this reads
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the ring and the raw write
+#include "crypto/rng/rng.h"                                  // Rng.fill: the ephemeral and the random of a handshake.
+#include "network_drivers/tls/record/record.h"               // PROTOCORE_TLS_PLAINTEXT_HDR_LEN: the frame this reads.
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the ring and the raw write.
 #include "server/core/worker/worker.h"                       // The persistent end that holds the state of this module.
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
 #include "crypto/aead/aesgcm/aesgcm.h" // AesGcm: the keys that seal and open the session tickets
@@ -36,22 +36,24 @@
 EMBED_BEGIN_DECLS
 
 /**
- * @brief The layer's compile-time storage: one connection per slot, and what a handshake needs.
+ * @brief The compile-time storage of the layer: one TLS connection for each transport entry, and
+ *        what a handshake needs.
  *
- * A TlsConn carries its traffic keys inline, and the credential this end signs with sits here too,
- * so these bytes are key material and take the end whose release wipes.
+ * A TlsConn carries its traffic keys inline, and the signing credential of this end sits here too.
+ * Thus these bytes are key material, and take the end whose release wipes.
  */
 struct TlsStorage
 {
     TlsConn conn[MAX_CONNS];
     TlsConnConfig cfg[MAX_CONNS];            ///< per connection: the shared credential plus its own randomness
     protocore_pcb *pcb[MAX_CONNS];           ///< captured at begin; a response sender nulls TcpConn::pcb
+    embed_bool begun[MAX_CONNS];             ///< the connection has its handshake state, from begin until free
     uint8_t eph[MAX_CONNS][32];              ///< X25519 ephemeral private key, fresh per handshake (RFC 8446 sec 4.2.8)
     uint8_t rnd[MAX_CONNS][32];              ///< Hello random, fresh per handshake (sec 4.1.2)
     uint8_t out[PROTOCORE_TLS_SEAM_OUT_CAP]; ///< what one pump owes the wire, built then sent
     uint8_t ed_seed[32];                     ///< the Ed25519 signing seed this end presents (RFC 7250)
     uint8_t ed_pub[32];                      ///< the raw public key that matches it
-    embed_bool ready;                        ///< a credential is installed
+    embed_bool ready;                        ///< true when this end has a credential
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     uint8_t ticket_key[2][PROTOCORE_AESGCM_BORROW];    ///< the AES-256-GCM contexts of the two ticket keys
     uint8_t ticket_key_seed[PROTOCORE_AESGCM_KEY_LEN]; ///< the fresh key that keys a context, then zero
@@ -88,7 +90,7 @@ typedef struct
 static TlsOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(tls_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TLS_BORROW));
+PROTOCORE_POOL_STORAGE(tls_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TLS_BORROW));
 LocusCarcerum(tls_span_site, MMGR_MAXIMUM_SECURITY(tls_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -114,13 +116,13 @@ const char *protocore_tls_alpn(uint8_t slot)
 }
 
 // ---------------------------------------------------------------------------
-// The BIO: ciphertext out of the slot's ring, and back through the raw write
+// The BIO: ciphertext out of the ring of the connection, and back through the raw write
 // ---------------------------------------------------------------------------
 
-// One whole TLS record out of the slot's receive ring into the connection's RX region. The header
-// carries the fragment length (RFC 8446 sec 5.1). Thus a record that has not fully arrived is left
-// where it is and read again on the next pump - the ring is not consumed until the whole record is
-// there. Reports the record's total length, or 0 when it is not yet complete.
+// One whole TLS record out of the receive ring into the RX region of the connection. The header
+// carries the fragment length (RFC 8446 sec 5.1). Thus a partial record stays where it is, and the
+// next pump reads it again. The ring keeps its bytes until the whole record is there. Report the
+// total length of the record, or 0 when it is not complete.
 static size_t frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
 {
     ConnPoolV.slot = slot;
@@ -157,8 +159,8 @@ static size_t frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
     return ConnPoolV.n;
 }
 
-// Whatever the handshake owes, through the transport's context-safe raw write. The pump runs on a
-// worker, not in the stack's thread. Thus this is the one write it may make.
+// The bytes that the handshake owes, through the context-safe raw write of the transport. The pump
+// runs on a worker, and the stack thread is a different task. Thus this is the only write that it can make.
 static embed_bool emit(uint8_t *work, uint8_t slot, size_t len)
 {
     if (len == 0)
@@ -178,12 +180,11 @@ static embed_bool emit(uint8_t *work, uint8_t slot, size_t len)
 }
 
 // ---------------------------------------------------------------------------
-// The slot-indexed surface
+// The indexed surface
 // ---------------------------------------------------------------------------
 //
 // The calls that the transport makes on a connection with tls set. protocore_tls_global_init puts them in.
 static const TcpSecureLayer s_tcp_secure_layer = {
-    .conn_begin = protocore_tls_conn_begin,
     .write = protocore_tls_write,
     .conn_end = protocore_tls_conn_end,
     .conn_free = protocore_tls_conn_free,
@@ -192,8 +193,8 @@ static const TcpSecureLayer s_tcp_secure_layer = {
 embed_bool protocore_tls_global_init(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len)
 {
     uint8_t *work = protocore_tls_span();
-    // RFC 7250 raw public keys: this engine presents an Ed25519 key, not an X.509 chain. Thus the
-    // credential is the 32-byte public key and the 32-byte signing seed that matches it.
+    // RFC 7250 raw public keys: this engine presents an Ed25519 key, and no X.509 chain. Thus the
+    // credential is the 32-byte public key, and the 32-byte signing seed that matches it.
     if (cert == NULL || key == NULL || cert_len != 32u || key_len != 32u)
     {
         return EMBED_FALSE;
@@ -298,13 +299,21 @@ embed_bool protocore_tls_conn_begin(uint8_t slot)
     TlsConnectionV.init_args.role = TLS_ROLE_SERVER;
     TlsConnectionV.init_args.cfg = cfg;
     TlsConnection.init(protocore_tls_span());
+    TLS_CTX(work)->begun[slot] = TlsConnectionV.ok;
     return TlsConnectionV.ok;
 }
 
 int protocore_tls_handshake(uint8_t slot)
 {
     uint8_t *work = protocore_tls_span();
-    if (slot >= MAX_CONNS)
+    if (work == NULL || slot >= MAX_CONNS)
+    {
+        return -1;
+    }
+    // The worker runs the handshake, and the begin of the connection runs here with it. The begin writes the operands
+    // of ConnPool, Rng and TlsConnection, and the worker writes them for its own calls. Thus the begin never runs in
+    // the accept, which the stack task runs.
+    if (!TLS_CTX(work)->begun[slot] && !protocore_tls_conn_begin(slot))
     {
         return -1;
     }
@@ -406,29 +415,66 @@ int protocore_tls_write(uint8_t slot, const void *data, size_t len)
     return (int)len;
 }
 
-void protocore_tls_conn_end(uint8_t slot)
+// RFC 8446 sec 6 Alert: the level warning(1) and the description close_notify(0).
+static const uint8_t TLS_CLOSE_NOTIFY[2] = {1u, 0u};
+
+// RFC 8446 sec 6.1: each party MUST send a close_notify alert before it closes its write side, unless it sent an
+// error alert before. The alert goes under the write keys that the connection holds (sec 5.2). A connection with no
+// write keys sends it in a TLSPlaintext record (sec 5.1). This engine sends no error alert. Thus a failed connection
+// sends nothing, and its peer sees the transport close.
+static void close_notify_send(uint8_t *work, uint8_t slot)
 {
-    if (slot >= MAX_CONNS)
+    TlsConn *const connection = &TLS_CTX(work)->conn[slot];
+    if (!TLS_CTX(work)->begun[slot] || connection->state == TLS_CONN_FAILED)
     {
         return;
     }
-    // RFC 8446 sec 6.1 makes close_notify a SHOULD, and this engine has no call that emits one:
-    // TlsConnNs::alert reports the alert that ended a connection, it does not send one. The
-    // connection is ended by freeing its keys, and the peer sees the transport close.
+    TlsRecordV.content_type = PROTOCORE_TLS_CT_ALERT;
+    TlsRecordV.out_args.out = TLS_CTX(work)->out;
+    TlsRecordV.out_args.out_cap = sizeof(TLS_CTX(work)->out);
+    if (connection->ap_keys_ready || connection->hs_keys_ready)
+    {
+        TlsRecordV.key.keys = connection->ap_keys_ready ? &connection->ap_tx : &connection->hs_tx;
+        TlsRecordV.sealed.pt = TLS_CLOSE_NOTIFY;
+        TlsRecordV.sealed.pt_len = sizeof(TLS_CLOSE_NOTIFY);
+        TlsRecord.protect(work);
+    }
+    else
+    {
+        TlsRecordV.plain.fragment = TLS_CLOSE_NOTIFY;
+        TlsRecordV.plain.frag_len = sizeof(TLS_CLOSE_NOTIFY);
+        TlsRecord.plaintext_build(work);
+    }
+    (void)emit(work, slot, TlsRecordV.n);
+}
+
+void protocore_tls_conn_end(uint8_t slot)
+{
+    uint8_t *const work = protocore_tls_span();
+    if (work == NULL || slot >= MAX_CONNS)
+    {
+        return;
+    }
+    close_notify_send(work, slot);
     protocore_tls_conn_free(slot);
 }
 
 void protocore_tls_conn_free(uint8_t slot)
 {
     uint8_t *work = protocore_tls_span();
-    if (slot >= MAX_CONNS)
+    if (work == NULL || slot >= MAX_CONNS)
     {
         return;
     }
     TlsConn *c = &TLS_CTX(work)->conn[slot];
 
-    // The four key generations this connection installed. The storage is this module's and is
-    // reused by the next connection on the slot. Thus it is wiped and not merely forgotten.
+    // The borrow goes back with the connection, and not with the index. MAX_TLS_CONNS borrows fit the secure pool, and
+    // each live connection on any index takes one of them.
+    TlsConnectionV.conn = c;
+    TlsConnection.release(protocore_tls_span());
+
+    // The four key generations of this connection. The storage belongs to this module, and the next
+    // connection on the entry uses it again. Thus the code wipes it, and does not only forget it.
     TlsRecordV.key.keys = &c->hs_tx;
     TlsRecord.keys_wipe(protocore_tls_span());
     TlsRecordV.key.keys = &c->hs_rx;
@@ -443,6 +489,7 @@ void protocore_tls_conn_free(uint8_t slot)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->eph[slot], .val = 0, .bytes = 32u);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->rnd[slot], .val = 0, .bytes = 32u);
     TLS_CTX(work)->pcb[slot] = NULL;
+    TLS_CTX(work)->begun[slot] = EMBED_FALSE;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->ticket_random[slot], .val = 0u,
                .bytes = sizeof(TLS_CTX(work)->ticket_random[slot]));
@@ -454,7 +501,7 @@ void protocore_tls_conn_free(uint8_t slot)
 
 size_t protocore_tls_arena_peak(void)
 {
-    return mmgr_owner_hw(protocore_secure_owner());
+    return mmgr_owner_high_water(protocore_secure_owner());
 }
 
 EMBED_END_DECLS

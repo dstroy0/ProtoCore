@@ -15,10 +15,10 @@
 // signed or clamped comparison there reports every lifeline overdue at once, which is a spurious
 // emergency stop on a machine that was running correctly.
 
-#include "server/core/failsafe/failsafe.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "server/core/failsafe/failsafe.h"
 
 #include <unity.h>
 
@@ -207,7 +207,8 @@ void test_the_report_is_an_rfc8259_object(void)
                              "{\"name\":\"loop\",\"overdue\":true,\"age_ms\":260,\"deadline_ms\":50}"
                              "]}",
                              report(1260u));
-    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_json), .cap = MMGR_CARCER_MAX), FailsafeV.n);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_json), .cap = MMGR_CARCER_MAX),
+                          FailsafeV.n);
 }
 
 // An empty registry still reports a well-formed object. Thus a panel parses it and not failing on
@@ -230,8 +231,10 @@ void test_the_report_stays_inside_its_buffer(void)
     FailsafeV.out_args.out = small;
     FailsafeV.out_args.cap = sizeof(small);
     Failsafe.json(protocore_failsafe_span());
-    TEST_ASSERT_LESS_THAN_size_t(sizeof(small), EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX));
-    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX), FailsafeV.n);
+    TEST_ASSERT_LESS_THAN_size_t(sizeof(small),
+                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX),
+                          FailsafeV.n);
 }
 
 void test_the_report_refuses_null_and_zero_capacity(void)

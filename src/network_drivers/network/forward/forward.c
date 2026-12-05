@@ -5,11 +5,11 @@
  * @file forward.c
  * @brief Layer 3 (Network) - the interface forwarding plane, implementation.
  *
- * RFC 1812 sec 5.2 "FORWARDING WALK-THROUGH", run over opaque bytes. A frame is matched against
- * the access list (sec 5.3.9), then against the policy routes, then against the controls on
- * forwarding (sec 5.3.11) for every registered interface other than the one it arrived on. A
+ * RFC 1812 sec 5.2 "FORWARDING WALK-THROUGH", run over opaque bytes. The plane matches a frame
+ * against the access list (sec 5.3.9), then the policy routes. It then matches the controls on
+ * forwarding (sec 5.3.11) for every registered interface other than the interface of arrival. A
  * DENY control wins, a matching ALLOW forwards, and no match blocks. Each forward passes a fixed
- * one-second rate window (sec 5.3.6) before layer 1's send takes the bytes. Static tables, no heap.
+ * one-second rate window (sec 5.3.6) before the send of layer 1 takes the bytes. Static tables, no heap.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -40,7 +40,7 @@ typedef struct
 typedef struct
 {
     uint8_t pattern[PROTOCORE_FWD_ACL_PATLEN];
-    uint8_t mask[PROTOCORE_FWD_ACL_PATLEN];
+    uint8_t pattern_mask[PROTOCORE_FWD_ACL_PATLEN];
     uint16_t offset;
     uint8_t src;    // source interface, or PROTOCORE_FWD_IF_ANY
     uint8_t patlen; // 0 = match any content
@@ -53,12 +53,12 @@ typedef struct
 {
     uint32_t window_start; // ms at the start of the current rate window
     uint8_t pattern[PROTOCORE_FWD_ACL_PATLEN];
-    uint8_t mask[PROTOCORE_FWD_ACL_PATLEN];
+    uint8_t pattern_mask[PROTOCORE_FWD_ACL_PATLEN];
     uint16_t offset;
-    uint16_t rate_cap; // frames per second to the next hop (0 = uncapped)
-    uint16_t count;    // frames routed in the current window
-    uint8_t src;       // source interface, or PROTOCORE_FWD_IF_ANY
-    uint8_t patlen;    // 0 = match any content
+    uint16_t rate_cap; // Frames per second to the next hop (0 = no cap).
+    uint16_t count;    // Frames routed in the current window.
+    uint8_t src;       // Source interface, or PROTOCORE_FWD_IF_ANY.
+    uint8_t patlen;    // 0 = match any content.
     uint8_t egress;    // the interface a matched frame leaves on
     embed_bool used;
 } route;
@@ -96,9 +96,9 @@ static_assert(FORWARD_OFF_CTX + sizeof(struct ForwardStorage) <= PROTOCORE_FORWA
         const uint8_t *: (const struct ForwardStorage *)(const void *)((w) + FORWARD_OFF_CTX),                         \
         default: (struct ForwardStorage *)(void *)((w) + FORWARD_OFF_CTX))
 
-// The one time source (server/clock/clock.h). Clock.ms is where the LAST reading landed, not a
-// live read. Thus a rate window that only looked at it measured against whichever instant something
-// else happened to stamp. Take the reading, then report it.
+// The one time source (server/clock/clock.h). Clock.ms holds the LAST reading, and is not a live
+// read. A rate window that reads only Clock.ms measures against the last stamp of another module.
+// Thus take the reading, then report it.
 static uint32_t fwd_now(void)
 {
     Clock.millis(Clock.internal);
@@ -115,7 +115,7 @@ static embed_bool fwd_iface_present(uint8_t id)
     return PhysicalV.ok;
 }
 
-// The interface id held in layer 1 registry row @p i, or PROTOCORE_IF_NONE.
+// The interface id in row @p i of the layer 1 registry, or PROTOCORE_IF_NONE.
 static int16_t fwd_iface_at(uint8_t i)
 {
     PhysicalV.iface.i = i;
@@ -123,7 +123,7 @@ static int16_t fwd_iface_at(uint8_t i)
     return PhysicalV.i16;
 }
 
-// Hand the held frame to layer 1 for interface @p id.
+// Give the current frame to layer 1 for interface @p id.
 static embed_bool fwd_iface_send(const uint8_t *work, uint8_t id)
 {
     (void)work;
@@ -172,8 +172,8 @@ static resolve_result fwd_resolve(uint8_t *work, uint8_t dst, int *allow_idx)
     return RESOLVE_RESULT_R_NOROUTE;
 }
 
-// Fixed one-second window rate cap: true once the cap is reached, which drops the frame.
-// RFC 1812 sec 5.3.6. Shared by the controls and the policy routes, which keep the same two fields.
+// Fixed one-second window rate cap: true when the count gets to the cap, which drops the frame.
+// RFC 1812 sec 5.3.6. The controls and the policy routes share it, and keep the same two fields.
 static embed_bool rate_gate(uint32_t *window_start, uint16_t *count, uint16_t rate_cap)
 {
     if (rate_cap == 0)
@@ -199,10 +199,10 @@ static embed_bool rate_exceeded(rule *r)
     return rate_gate(&r->window_start, &r->count, r->rate_cap);
 }
 
-// Does a stored byte pattern match this frame? @p patlen bytes at @p offset, compared under
-// @p mask against an already-masked @p pattern. patlen 0 matches any content; a frame shorter
-// than offset + patlen does not match.
-static embed_bool pat_match(uint16_t offset, const uint8_t *pattern, const uint8_t *mask, uint8_t patlen,
+// Does a stored byte pattern match this frame? The match compares @p patlen bytes at @p offset,
+// under @p pattern_mask, with an already-masked @p pattern. A patlen of 0 matches any content. A frame
+// shorter than offset + patlen does not match.
+static embed_bool pat_match(uint16_t offset, const uint8_t *pattern, const uint8_t *pattern_mask, uint8_t patlen,
                             const uint8_t *data, uint16_t len)
 {
     if (patlen == 0)
@@ -215,7 +215,7 @@ static embed_bool pat_match(uint16_t offset, const uint8_t *pattern, const uint8
     }
     for (uint8_t i = 0; i < patlen; i++)
     {
-        if ((data[offset + i] & mask[i]) != pattern[i])
+        if ((data[offset + i] & pattern_mask[i]) != pattern[i])
         {
             return EMBED_FALSE;
         }
@@ -230,7 +230,7 @@ static embed_bool acl_match(const acl_entry *a, uint8_t src, const uint8_t *data
     {
         return EMBED_FALSE;
     }
-    return pat_match(a->offset, a->pattern, a->mask, a->patlen, data, len);
+    return pat_match(a->offset, a->pattern, a->pattern_mask, a->patlen, data, len);
 }
 
 // The access list: the first matching entry's action decides, otherwise the fallback.
@@ -248,17 +248,17 @@ static embed_bool fwd_acl_permits(uint8_t *work)
     return FORWARD_CTX(work)->acl_default == PROTOCORE_FWD_ALLOW;
 }
 
-// Copy @p patlen already-masked bytes of @p pattern and @p mask into @p dst_pattern / @p dst_mask,
-// zeroing the rest of both.
-static void pat_store(uint8_t *dst_pattern, uint8_t *dst_mask, const uint8_t *pattern, const uint8_t *mask,
+// Copy @p patlen already-masked bytes of @p pattern and @p pattern_mask into @p dst_pattern / @p dst_mask.
+// Set the rest of both to zero.
+static void pat_store(uint8_t *dst_pattern, uint8_t *dst_mask, const uint8_t *pattern, const uint8_t *pattern_mask,
                       uint8_t patlen)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = dst_pattern, .val = 0, .bytes = PROTOCORE_FWD_ACL_PATLEN);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = dst_mask, .val = 0, .bytes = PROTOCORE_FWD_ACL_PATLEN);
     for (uint8_t k = 0; k < patlen; k++)
     {
-        dst_pattern[k] = (uint8_t)(pattern[k] & mask[k]);
-        dst_mask[k] = mask[k];
+        dst_pattern[k] = (uint8_t)(pattern[k] & pattern_mask[k]);
+        dst_mask[k] = pattern_mask[k];
     }
 }
 
@@ -269,7 +269,7 @@ static embed_bool pat_args_valid(const FwdMatchArgs *m)
     {
         return EMBED_FALSE;
     }
-    return m->patlen == 0 || (m->pattern != NULL && m->mask != NULL);
+    return m->patlen == 0 || (m->pattern != NULL && m->pattern_mask != NULL);
 }
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -283,7 +283,7 @@ typedef struct
 static ForwardOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(forward_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FORWARD_BORROW));
+PROTOCORE_POOL_STORAGE(forward_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FORWARD_BORROW));
 LocusCarcerum(forward_span_site, MMGR_MINIMUM_SECURITY(forward_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -293,8 +293,8 @@ uint8_t *protocore_forward_span(void)
     {
         s_own.span =
             (uint8_t *)protocore_plain_persist_from(&forward_span_site.forward_span_cells, PROTOCORE_FORWARD_BORROW);
-        // An empty access list passes every frame, and the borrow arrives zeroed, which reads
-        // as PROTOCORE_FWD_DENY. The carve happens once. Thus the default is applied here.
+        // An empty access list passes every frame. The borrow arrives as zeros, which reads as
+        // PROTOCORE_FWD_DENY. The carve happens one time. Thus the default goes on here.
         FORWARD_CTX(s_own.span)->acl_default = PROTOCORE_FWD_ALLOW;
     }
     return s_own.span;
@@ -302,7 +302,7 @@ uint8_t *protocore_forward_span(void)
 
 void protocore_forward_reset(uint8_t *work)
 {
-    // The interfaces are layer 1's; emptying this plane leaves them registered.
+    // The interfaces belong to layer 1. A reset of this plane leaves them registered.
     EMBED_CALL(memor.set, MemoriaCfg, .dst = FORWARD_CTX(work)->rules, .val = 0,
                .bytes = sizeof(FORWARD_CTX(work)->rules));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = FORWARD_CTX(work)->acl, .val = 0, .bytes = sizeof(FORWARD_CTX(work)->acl));
@@ -336,7 +336,8 @@ void protocore_forward_acl_add(uint8_t *work)
         {
             continue;
         }
-        pat_store(a->pattern, a->mask, ForwardV.match.pattern, ForwardV.match.mask, ForwardV.match.patlen);
+        pat_store(a->pattern, a->pattern_mask, ForwardV.match.pattern, ForwardV.match.pattern_mask,
+                  ForwardV.match.patlen);
         a->offset = ForwardV.match.offset;
         a->src = ForwardV.src_if;
         a->patlen = ForwardV.match.patlen;
@@ -362,7 +363,8 @@ void protocore_forward_route_add(uint8_t *work)
         {
             continue;
         }
-        pat_store(rt->pattern, rt->mask, ForwardV.match.pattern, ForwardV.match.mask, ForwardV.match.patlen);
+        pat_store(rt->pattern, rt->pattern_mask, ForwardV.match.pattern, ForwardV.match.pattern_mask,
+                  ForwardV.match.patlen);
         rt->window_start = 0;
         rt->offset = ForwardV.match.offset;
         rt->rate_cap = ForwardV.route.rate_cap_per_sec;
@@ -400,8 +402,8 @@ void protocore_forward_add_rule(uint8_t *work)
     // table full
 }
 
-// The first matching policy route decides the frame: it leaves on that one next hop, or it is
-// dropped. Returns true when a route matched, and writes the next hops reached to ns->n.
+// The first policy route that matches decides the frame. The frame leaves on that one next hop, or
+// the plane drops it. Return true when a route matched, and write the count of next hops to ns->n.
 // RFC 1812 sec 5.2.4.3.
 static embed_bool fwd_policy_route(uint8_t *work)
 {
@@ -412,7 +414,7 @@ static embed_bool fwd_policy_route(uint8_t *work)
         {
             continue;
         }
-        if (!pat_match(rt->offset, rt->pattern, rt->mask, rt->patlen, ForwardV.frame.data, ForwardV.frame.len))
+        if (!pat_match(rt->offset, rt->pattern, rt->pattern_mask, rt->patlen, ForwardV.frame.data, ForwardV.frame.len))
         {
             continue;
         }
@@ -462,8 +464,8 @@ void protocore_forward_ingress(uint8_t *work)
         return;
     }
 #endif
-    // A policy route is taken ahead of the (src, dst) fan-out: the first matching route sends the
-    // frame to its one next hop and ends the walk-through.
+    // A policy route comes before the (src, dst) fan-out. The first route that matches sends the frame
+    // to its one next hop, and ends the walk-through.
     if (fwd_policy_route(work))
     {
         return;
@@ -518,8 +520,6 @@ void protocore_forward_set_inspector(uint8_t *work)
 }
 #endif
 
-// Designated. Thus a member's position in the struct does not decide what it binds to - the table is
-// split by a feature flag, where a positional list shifts every member below the arm at once.
 /** @brief The operands and the outcome. */
 ForwardVars ForwardV;
 

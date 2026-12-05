@@ -42,7 +42,7 @@ frame to each connected browser over SSE:
 ```cpp
 protocore_dashboard_set("heap", (float)ESP.getFreeHeap());
 protocore_dashboard_set("uptime", (float)(now / 1000));
-protocore_dashboard_set("rssi", (float)Physical.wifi->rssi());
+protocore_dashboard_set("rssi", (float)protocore_physical_rssi());
 protocore_dashboard_publish();
 ```
 
@@ -91,6 +91,8 @@ The complete sketch ([`Dashboard.ino`](Dashboard.ino)), the same as the file:
 #define PROTOCORE_ENABLE_WEBSOCKET 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/web/dashboard/dashboard.h"
 #include <math.h>
@@ -117,11 +119,11 @@ static const protocore_widget WIDGETS[] = {
 static void on_control(const char *key, float value)
 {
     Serial.printf("control %s = %.1f\n", key, (double)value);
-    if (strcmp(key, "led") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX, .other = ("led"), .ci = EMBED_FALSE)) == 0)
     {
         digitalWrite(LED_PIN, value >= 0.5f ? HIGH : LOW);
     }
-    else if (strcmp(key, "bright") == 0)
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX, .other = ("bright"), .ci = EMBED_FALSE)) == 0)
     {
         analogWrite(LED_PIN, (int)value);
     }
@@ -141,9 +143,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     DashboardV.on_control_args.cb = on_control;
     Dashboard.on_control(protocore_dashboard_span());

@@ -18,9 +18,9 @@
 // Vol 3 Part G sec 3.3.1.1 Characteristic Properties field, and 0x2A37 / 0x2A6E are Bluetooth SIG
 // assigned numbers (Heart Rate Measurement, Temperature).
 
-#include "services/radio/ble_gatt/ble_gatt.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/radio/ble_gatt/ble_gatt.h"
 
 #include <unity.h>
 

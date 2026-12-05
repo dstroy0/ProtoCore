@@ -104,7 +104,7 @@ typedef struct
 static DashboardOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(dashboard_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DASHBOARD_BORROW));
+PROTOCORE_POOL_STORAGE(dashboard_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DASHBOARD_BORROW));
 LocusCarcerum(dashboard_span_site, MMGR_MINIMUM_SECURITY(dashboard_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

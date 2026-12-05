@@ -10,9 +10,9 @@
 // line protocol reference prints verbatim. The transport is UDP (RFC 768); a host build declares
 // no network stack. Thus the send half is only asserted to refuse.
 
-#include "services/iot/udp_telemetry/udp_telemetry.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/iot/udp_telemetry/udp_telemetry.h"
 
 #include <unity.h>
 
@@ -87,7 +87,8 @@ void test_published_point(void)
     TEST_ASSERT_TRUE(UdpTelemetryV.ok);
     TEST_ASSERT_FALSE(UdpTelemetryV.overflow);
     TEST_ASSERT_EQUAL_STRING(WANT, g_line);
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (WANT), .cap = MMGR_CARCER_MAX), UdpTelemetryV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (WANT), .cap = MMGR_CARCER_MAX),
+                           UdpTelemetryV.n);
 }
 
 // The v2 reference's "Special characters" example, rebuilt: a tag key and a tag value each carrying

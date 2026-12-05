@@ -13,10 +13,11 @@ EMBED_BEGIN_DECLS
  * @brief SCP (RCP) protocol wire codec - the pure, host-testable half of the SCP-over-SSH server
 (PROTOCORE_ENABLE_SSH_SCP).
  *
- * SCP transfers a file over an SSH `exec "scp …"` channel using the old rcp line protocol: the source side
- * sends a control line `C<mode> <size> <name>\n`, the peer acks with a 0 byte, then the file bytes flow,
- * ended by a 0 byte and another ack. This file parses/builds the command line and the control line and knows
- * the ack bytes - no filesystem, no SSH, no Arduino, zero heap. The fs::FS sink/source state machine + the
+ * SCP transfers a file over an SSH `exec "scp …"` channel with the rcp line protocol. The source sends a
+ * control line `C<mode> <size> <name>\n`, and the peer acks with a 0 byte. Then the file bytes go, and a 0
+ * byte and another ack end them. This file parses and builds the command line and the control line, and
+ * knows the ack bytes. It has no filesystem, no SSH, no Arduino and zero heap. The fs::FS sink/source state machine +
+the
  * channel glue live in network_drivers/application/scp/ssh_scp.
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
@@ -26,9 +27,9 @@ EMBED_BEGIN_DECLS
  * @date    2026
  */
 
-// PROTOCORE_SCP_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
+// PROTOCORE_SCP_BORROW - the bytes this module runs out of - has its value in protocore_config.h, which
+// adds it to its arena. Its size and its offset are each a static_assert. Thus a feature combination
+// that does not fit fails to compile, and does not overrun at run time.
 
 // rcp acknowledgement bytes (sent between records).
 #define PROTOCORE_SCP_ACK_OK 0    ///< proceed
@@ -61,7 +62,7 @@ PROTOCORE_NS_LAYOUT(ScpNs, parse_cmd, parse_cline, build_cline);
  */
 ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, size_t cmd_len, char *path_out, size_t path_cap);
 /**
- * @brief Parse a control line `C<mode> <size> <name>` (a trailing '\n' .
+ * @brief Parse a control line `C<mode> <size> <name>`. The name ends at a '\n', a NUL or the end of the line.
  * @param work PROTOCORE_SCP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param line Line
  * @param len Len

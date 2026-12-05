@@ -5,11 +5,11 @@
  * @file FormParams.ino
  * @brief Reading `application/x-www-form-urlencoded` POST fields.
  *
- * http_get_form() parses a named field out of the request body on demand into a
- * caller-supplied buffer. It is gated on the
- * `Content-Type: application/x-www-form-urlencoded` header and returns the raw
- * (un-decoded) value, matching http_get_query(). Query-string params
- * (http_get_query) and request headers (http_get_header) are also shown.
+ * HttpParser.get_form parses a named field out of the request body on demand into a
+ * caller-supplied buffer. It reads only a request with the
+ * `Content-Type: application/x-www-form-urlencoded` header, and returns the raw
+ * (un-decoded) value, as HttpParser.get_query does. The sketch also reads a query-string
+ * parameter (HttpParser.get_query) and a request header (HttpParser.get_header).
  *
  * Flash, open Serial @ 115200 for the IP, then:
  *   curl -X POST http://<ip>/form -d "name=ada&email=ada@example.com"
@@ -68,9 +68,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/form", HTTP_POST, handle_form);
 

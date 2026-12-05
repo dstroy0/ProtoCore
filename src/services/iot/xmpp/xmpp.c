@@ -132,7 +132,7 @@ static void put(const uint8_t *work, const char *s)
 }
 
 // Append len octets of s, each character carrying an entity written as that entity instead.
-static void put_escaped(uint8_t *work, const char *s, size_t len)
+static void put_escaped(const uint8_t *work, const char *s, size_t len)
 {
     if (!XmppV.ok || s == NULL)
     {
@@ -242,7 +242,7 @@ void protocore_xmpp_iq(uint8_t *work)
 }
 
 // Read the Name of the first start-tag in stanza.xml, the element's type (XML 1.0 sec 3.1).
-void protocore_xmpp_stanza_name(uint8_t *work)
+void protocore_xmpp_stanza_name(const uint8_t *work)
 {
     start(work);
     const char *xml = XmppV.stanza.xml;
@@ -292,7 +292,7 @@ void protocore_xmpp_stanza_name(uint8_t *work)
 
 // Read the attribute value stanza.attr names out of the start-tag of stanza.xml, as the raw octets
 // between the delimiters (XML 1.0 sec 3.1).
-void protocore_xmpp_attr(uint8_t *work)
+void protocore_xmpp_attr(const uint8_t *work)
 {
     start(work);
     const char *xml = XmppV.stanza.xml;

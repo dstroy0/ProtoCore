@@ -97,7 +97,7 @@ size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t
         AesGcmV.seal_args.tag_out = pt + pt_len;
         AesGcm.seal(gcm);
         AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->persistent_buf_release(gcm, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     return total;
 }
@@ -144,7 +144,7 @@ embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key
         AesGcm.open(gcm);
         ok = AesGcmV.ok;
         AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->persistent_buf_release(gcm, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     if (!ok)
     {
@@ -223,12 +223,12 @@ embed_bool protocore_esp_replay_check(const uint8_t *work, EspReplay *r, uint32_
     {
         return EMBED_FALSE;
     }
-    uint64_t mask = (uint64_t)1 << offset;
-    if (r->bitmap & mask) // already accepted -> replay
+    uint64_t bit_mask = (uint64_t)1 << offset;
+    if (r->bitmap & bit_mask) // already accepted -> replay
     {
         return EMBED_FALSE;
     }
-    r->bitmap |= mask;
+    r->bitmap |= bit_mask;
     return EMBED_TRUE;
 }
 

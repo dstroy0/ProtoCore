@@ -6,24 +6,24 @@
  * @brief Slim SMB2-client test-rig firmware (env:rig_s3_smb) - the target for the SMB2 interop peer +
  *        the malicious-SMB2-server attack in penetration_testing/pc_pentest.py.
  *
- * The device is the SMB2 *client*: the /smb/probe endpoint connects OUT to the server named in the query
- * (?host=&port=&user=&pass=&share=&path=) over the shared outbound transport (protocore_client_*), runs the
- * smb_client.h dialogue (NEGOTIATE -> NTLMv2 SESSION_SETUP -> TREE_CONNECT -> CREATE -> READ -> CLOSE) and
- * reports each step. Against a real samba it is the interop oracle. Against pc_pentest.py's fake server
- * it exercises the response parsers (the malicious-server harness, like the FTP / SMTP / NATS probes).
+ * The device is the SMB2 *client*. The /smb/probe endpoint dials the server that the query names
+ * (?host=&port=&user=&pass=&share=&path=) through Dial and TcpClient. Then it runs the SmbClient dialogue
+ * (NEGOTIATE -> NTLMv2 SESSION_SETUP -> TREE_CONNECT -> CREATE -> READ -> CLOSE) and reports each step. Against a
+ * real samba it is the interop oracle. Against the fake server of pc_pentest.py it drives the response parsers.
  *
- * Deliberately minimal (HTTP/80 + the one probe) so it stays DRAM-light on the stock arduino-esp32 core -
- * the full 20-protocol rig is DRAM-full. Built ONLY by env:rig_s3_smb (build_src_filter). WiFi creds come
- * from RIG_WIFI_SSID / RIG_WIFI_PASS via the WIFI_SSID / WIFI_PASS macros (never committed).
+ * The rig serves HTTP/80 and the one probe only. Thus it stays DRAM-light on the stock arduino-esp32 core. Only
+ * env:rig_s3_smb builds it (build_src_filter). The WiFi settings come from RIG_WIFI_SSID / RIG_WIFI_PASS through the
+ * WIFI_SSID / WIFI_PASS macros.
  */
+#include "network_drivers/application/dns/dial/dial.h"             // Dial: name or dotted quad to a connection
 #include "network_drivers/application/smb/smb2/smb2.h"             // Smb2Access / Smb2Disposition masks
-#include "network_drivers/application/smb/smb_client/smb_client.h" // smb_open / smb_read / smb_close dialogue engine
+#include "network_drivers/application/smb/smb_client/smb_client.h" // SmbClient: smb_open, smb_read and smb_close
 #include "network_drivers/physical/physical/physical.h"
-#include "network_drivers/transport/client.h" // protocore_client_* (device-as-SMB2-client probe transport)
-#include "protocore.h"
+#include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpParser.get_query
+#include "network_drivers/transport/tcp/tcp.h"                         // TcpClient: send, read, close
 #include "numeros_scribo/numeros_scribo.h"
+#include "protocore.h"
 #include <Arduino.h>
-#include <WiFi.h>
 
 #ifndef WIFI_SSID
 #define WIFI_SSID "YOUR_SSID"
@@ -35,83 +35,99 @@
 static const char *SSID = WIFI_SSID;
 static const char *PASSWORD = WIFI_PASS;
 
-PC server;
-
-// Transport seam: the SMB2 engine moves raw bytes only through these two, wired to the outbound client
-// socket (ctx carries the connection id). recv loops until data or a bounded timeout. Thus a stalled or
-// malicious server cannot wedge the probe.
+// The SMB2 engine moves raw bytes only through these two. The context carries the connection id. The receive
+// stops at a bounded time. Thus a stalled or malicious server cannot hold the probe.
 static int smb_probe_send(void *ctx, const uint8_t *data, size_t len)
 {
-    int cid = (int)(intptr_t)ctx;
-    return protocore_client_send(cid, data, len) ? (int)len : -1;
+    TcpClientV.cid = (int)(intptr_t)ctx; // narrow: the context holds a connection id, and an id fits an int
+    TcpClientV.io.data = data;
+    TcpClientV.io.len = len;
+    TcpClient.send(protocore_tcp_client_span());
+    return TcpClientV.ok ? (int)len : -1; // narrow: the SMB2 engine sends one frame at a time, far below INT_MAX
 }
+
 static int smb_probe_recv(void *ctx, uint8_t *buf, size_t cap)
 {
-    int cid = (int)(intptr_t)ctx;
-    uint32_t t0 = millis();
-    while (millis() - t0 < 4000)
+    const int cid = (int)(intptr_t)ctx; // narrow: the context holds a connection id, and an id fits an int
+    const uint32_t start_ms = millis();
+    while (millis() - start_ms < 4000u)
     {
-        size_t got = protocore_client_read(cid, buf, cap);
-        if (got > 0)
+        TcpClientV.cid = cid;
+        TcpClientV.io.buf = buf;
+        TcpClientV.io.cap = cap;
+        TcpClient.read(protocore_tcp_client_span());
+        const size_t got = TcpClientV.n;
+        if (got > 0u)
         {
-            return (int)got;
+            return (int)got; // narrow: one read gives at most cap bytes, and cap is a frame buffer
         }
         delay(5);
     }
-    return -1; // timeout -> SMB_ERR_IO
+    return -1; // the time ran out, and the engine reports SMB_ERR_IO
 }
 
-static uint16_t parse_u16(const char *s)
+// Read the decimal value of a query parameter, or 0 when the parameter is not there.
+static uint16_t query_u16(const char *text)
 {
-    uint16_t v = 0;
-    for (; s && *s >= '0' && *s <= '9'; s++)
+    if (text == nullptr)
     {
-        v = (uint16_t)(v * 10 + (*s - '0'));
+        return 0u;
     }
-    return v;
+    return (uint16_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text); // narrow: a port or a cipher id
+}
+
+static const char *query_or(HttpReq *req, const char *key, const char *fallback)
+{
+    const char *const value = HttpParser.get_query(protocore_http_parser_span(), req, key);
+    return value != nullptr ? value : fallback;
 }
 
 // SMB2 device-as-client probe: NEGOTIATE -> NTLMv2 SESSION_SETUP -> TREE_CONNECT -> CREATE -> READ -> CLOSE
-// against ?host=&port=&user=&pass=&share=&path= . Reports each step; on a real samba it is the interop
-// oracle, on the pentest fake server it drives the response parsers.
-static void h_smb_probe(uint8_t id, HttpReq *r)
+// against ?host=&port=&user=&pass=&share=&path= . It reports each step. On a real samba it is the interop
+// oracle. On the fake server of the pentest it drives the response parsers.
+static void handle_smb_probe(uint8_t slot_id, HttpReq *req)
 {
-    const char *host = http_get_query(r, "host");
-    const char *ports = http_get_query(r, "port");
-    if (!host || !ports)
+    const char *const host = query_or(req, "host", nullptr);
+    const char *const port_text = query_or(req, "port", nullptr);
+    if (host == nullptr || port_text == nullptr)
     {
-        server.send(id, 400, "application/json", "{\"err\":\"host+port required\"}");
+        send_text(slot_id, 400, "application/json", "{\"err\":\"host+port required\"}");
         return;
     }
-    uint16_t port = parse_u16(ports);
-    const char *user = http_get_query(r, "user");
-    const char *pass = http_get_query(r, "pass");
-    const char *sharen = http_get_query(r, "share");
-    const char *path = http_get_query(r, "path");
-    if (!user)
-    {
-        user = "pc";
-    }
-    if (!pass)
-    {
-        pass = "pc";
-    }
-    if (!sharen)
-    {
-        sharen = "share";
-    }
-    if (!path)
-    {
-        path = "test.txt";
-    }
+    const uint16_t port = query_u16(port_text);
+    const char *const user = query_or(req, "user", "pc");
+    const char *const pass = query_or(req, "pass", "pc");
+    const char *const share_name = query_or(req, "share", "share");
+    const char *const path = query_or(req, "path", "test.txt");
 
     char unc[128];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\\\\") - 1u), "\\\\"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\\") - 1u), "\\"}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(host)), MMGR_VSTR((const char *)(sharen))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(unc), .cap = (size_t)(sizeof(unc)), .spec = spec, .vals = values, .nvals = 2u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\\\\") - 1u), "\\\\"},
+                                          MMGR_STR,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\\") - 1u), "\\"},
+                                          MMGR_STR,
+                                          MMGR_END};
+        const mmgr_fval values[] = {MMGR_VSTR((const char *)(host)), MMGR_VSTR((const char *)(share_name))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(unc), .cap = (size_t)(sizeof(unc)),
+                               .spec = spec, .vals = values, .nvals = 2u);
+    }());
 
-    int cid = protocore_client_open(host, port, 4000);
+    DialV.dial.host = host;
+    DialV.dial.port = port;
+    DialV.dial.timeout_ms = 4000u;
+    for (;;)
+    {
+        Dial.open(protocore_tcp_client_span());
+        if (DialV.state != PROTOCORE_DNS_BUSY)
+        {
+            break;
+        }
+        delay(5); // a name resolves over a few calls, and a dotted quad needs one
+    }
+    const int cid = DialV.i32;
     if (cid < 0)
     {
-        server.send(id, 200, "application/json", "{\"connected\":0}");
+        send_text(slot_id, 200, "application/json", "{\"connected\":0}");
         return;
     }
 
@@ -124,83 +140,129 @@ static void h_smb_probe(uint8_t id, HttpReq *r)
     cfg.path = path;
     cfg.desired_access = SMB2_FILE_GENERIC_READ;
     cfg.disposition = SMB2_FILE_OPEN;
-    // ?encrypt=1 forces SMB 3.x transport encryption on (needed for a share that requires it); ?cipher=<1..4>
-    // pins a specific Smb2Cipher (1=AES128-CCM, 2=AES128-GCM, 3=AES256-CCM, 4=AES256-GCM) so each can be
-    // exercised against a real server.
-    const char *enc = http_get_query(r, "encrypt");
-    const char *cip = http_get_query(r, "cipher");
-    cfg.encrypt = (enc && enc[0] == '1');
-    cfg.cipher_pref = cip ? parse_u16(cip) : 0;
+    // ?encrypt=1 turns on SMB 3.x transport encryption, which a share can require. ?cipher=<1..4> sets one
+    // Smb2Cipher (1=AES128-CCM, 2=AES128-GCM, 3=AES256-CCM, 4=AES256-GCM). Thus each cipher runs against a real server.
+    const char *const encrypt_text = query_or(req, "encrypt", nullptr);
+    cfg.encrypt = (encrypt_text != nullptr && encrypt_text[0] == '1');
+    cfg.cipher_pref = query_u16(query_or(req, "cipher", nullptr));
 
-    void *ctx = (void *)(intptr_t)cid;
-    SmbHandle h = {};
-    SmbResult ro = smb_open(&cfg, &h, smb_probe_send, smb_probe_recv, ctx);
+    void *const ctx = (void *)(intptr_t)cid;
+    SmbHandle handle = {};
+    const SmbResult open_result =
+        SmbClient.smb_open(protocore_smb_client_span(), &cfg, &handle, smb_probe_send, smb_probe_recv, ctx);
 
-    int rlen = 0;
-    SmbResult rr = SmbResult::SMB_OK;
-    SmbResult rc = SmbResult::SMB_OK;
-    unsigned long long fsize = 0;
-    uint32_t fnv = 2166136261u; // FNV-1a of the read bytes: the peer recomputes it to byte-verify the content
-    if (ro == SmbResult::SMB_OK)
+    int read_len = 0;
+    SmbResult read_result = SmbResult::SMB_OK;
+    SmbResult close_result = SmbResult::SMB_OK;
+    unsigned long long file_size = 0;
+    uint32_t fnv = 2166136261u; // FNV-1a of the read bytes: the peer computes it again to check the content
+    if (open_result == SmbResult::SMB_OK)
     {
-        static uint8_t fb[256];
+        static uint8_t file_bytes[256];
         size_t got = 0;
-        rr = smb_read(&h, 0, fb, sizeof(fb), &got, smb_probe_send, smb_probe_recv, ctx);
-        rlen = (int)got;
-        fsize = (unsigned long long)h.file_size;
-        for (size_t i = 0; i < got; i++)
+        read_result = SmbClient.smb_read(protocore_smb_client_span(), &handle, 0, file_bytes, sizeof(file_bytes), &got,
+                                         smb_probe_send, smb_probe_recv, ctx);
+        read_len = (int)got; // narrow: got is at most sizeof(file_bytes)
+        file_size = (unsigned long long)handle.file_size;
+        for (size_t index = 0; index < got; index++)
         {
-            fnv = (fnv ^ fb[i]) * 16777619u;
+            fnv = (fnv ^ file_bytes[index]) * 16777619u;
         }
-        rc = smb_close(&h, smb_probe_send, smb_probe_recv, ctx);
+        close_result = SmbClient.smb_close(protocore_smb_client_span(), &handle, smb_probe_send, smb_probe_recv, ctx);
     }
-    protocore_client_close(cid);
+    TcpClientV.cid = cid;
+    TcpClient.close(protocore_tcp_client_span());
 
-    // (int) on the SmbResult members is the report/wire boundary (JSON status out), not an enum silencing.
-    char b[288];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"enc\":") - 1u), "{\"connected\":1,\"enc\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"cipher\":") - 1u), ",\"cipher\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"open\":") - 1u), ",\"open\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"read\":") - 1u), ",\"read\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"read_rc\":") - 1u), ",\"read_rc\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"size\":") - 1u), ",\"size\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"fnv\":") - 1u), ",\"fnv\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"close\":") - 1u), ",\"close\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)h.encrypt_active)), MMGR_VU64((uint64_t)((unsigned)h.enc_cipher)), MMGR_VI64((int64_t)((int)ro)), MMGR_VI64((int64_t)(rlen)), MMGR_VI64((int64_t)((int)rr)), MMGR_VU64((uint64_t)(fsize)), MMGR_VU64((uint64_t)((unsigned)fnv)), MMGR_VI64((int64_t)((int)rc)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 9u); }());
-    server.send(id, 200, "application/json", b);
+    // (int) on the SmbResult members is the report boundary (JSON status out), and it silences no enum.
+    char body[288];
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"enc\":") - 1u), "{\"connected\":1,\"enc\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"cipher\":") - 1u), ",\"cipher\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"open\":") - 1u), ",\"open\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"read\":") - 1u), ",\"read\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"read_rc\":") - 1u), ",\"read_rc\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"size\":") - 1u), ",\"size\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"fnv\":") - 1u), ",\"fnv\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"close\":") - 1u), ",\"close\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)handle.encrypt_active)),
+                                    MMGR_VU64((uint64_t)((unsigned)handle.enc_cipher)),
+                                    MMGR_VI64((int64_t)((int)open_result)),
+                                    MMGR_VI64((int64_t)(read_len)),
+                                    MMGR_VI64((int64_t)((int)read_result)),
+                                    MMGR_VU64((uint64_t)(file_size)),
+                                    MMGR_VU64((uint64_t)((unsigned)fnv)),
+                                    MMGR_VI64((int64_t)((int)close_result)),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)),
+                               .spec = spec, .vals = values, .nvals = 9u);
+    }());
+    send_text(slot_id, 200, "application/json", body);
 }
 
-static void h_root(uint8_t id, HttpReq *)
+static void handle_root(uint8_t slot_id, HttpReq *req)
 {
-    server.send(id, 200, "text/plain", "pc-s3-smb-rig");
+    (void)req;
+    send_text(slot_id, 200, "text/plain", "pc-s3-smb-rig");
 }
 
-// Free-heap JSON: the pentest tool's liveness + determinism oracle samples this over HTTP/80.
-static void h_health(uint8_t id, HttpReq *)
+// Free-heap JSON: the liveness and determinism oracle of the pentest tool reads this over HTTP/80.
+static void handle_health(uint8_t slot_id, HttpReq *req)
 {
-    char b[64];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"heap\":") - 1u), "{\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
-    server.send(id, 200, "application/json", b);
+    (void)req;
+    char body[64];
+    ([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"heap\":") - 1u), "{\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)),
+                               .spec = spec, .vals = values, .nvals = 1u);
+    }());
+    send_text(slot_id, 200, "application/json", body);
 }
 
 void setup()
 {
     Serial.begin(115200);
     delay(300);
-    Physical.wifi->init(SSID, PASSWORD);
-    uint32_t t0 = millis();
-    while (!Physical.wifi->ready() && millis() - t0 < 30000)
+    PhysicalV.wifi.ssid = SSID;
+    PhysicalV.wifi.password = PASSWORD;
+    Physical.wifi_init(protocore_physical_span());
+    const uint32_t start_ms = millis();
+    while (!protocore_physical_wifi_up() && millis() - start_ms < 30000u)
     {
         delay(200);
     }
-    WiFi.setSleep(false);
-    Serial.print("RIG_IP=");
-    Serial.println(WiFi.localIP());
+    (void)protocore_phy_ps_set(PROTOCORE_PHY_PS_NONE);
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("RIG_IP=%u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    server.set_cors("*");
-    server.on("/", HttpMethod::HTTP_GET, h_root);
-    server.on("/health", HttpMethod::HTTP_GET, h_health);
-    server.on("/smb/probe", HttpMethod::HTTP_GET, h_smb_probe);
-    server.on("/diag", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.diag(id); });
+    set_cors("*");
+    on_http("/", HTTP_GET, handle_root);
+    on_http("/health", HTTP_GET, handle_health);
+    on_http("/smb/probe", HTTP_GET, handle_smb_probe);
+    on_http("/diag", HTTP_GET, [](uint8_t slot_id, HttpReq *) { diag(slot_id); });
 
-    int32_t rc = server.begin(80);
+    const int32_t result = begin_http(80, NULL);
     Serial.print("BEGIN=");
-    Serial.println(rc);
+    Serial.println(result);
 }
 
 void loop()
 {
-    server.handle();
+    handle();
 }

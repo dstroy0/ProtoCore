@@ -3,7 +3,11 @@
 
 protocore_add_module(shared/ip
   SOURCES ip.c
+  DEPS
+    shared/ip/ip_form
   PRIVATE_DEPS
     mmgr
     shared/hex
 )
+
+add_subdirectory(ip_form)

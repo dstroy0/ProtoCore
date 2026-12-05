@@ -27,7 +27,7 @@
 #include <stdint.h>
 
 // The call opcua_rx() (not exercised) references these transport symbols. Satisfy the linker with stubs. Thus the pure
-// codec benches with no transport + lwIP.
+// codec benches with no transport.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 
 bool pc_conn_send(uint8_t slot, const void *data, uint16_t len)

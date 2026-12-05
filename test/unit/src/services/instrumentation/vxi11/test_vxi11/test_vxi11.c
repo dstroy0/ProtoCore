@@ -14,10 +14,10 @@
 // The other calls are checked the same way against the RPCL's own parameter order, and the reply
 // parsers against RFC 5531's accepted_reply (verf then accept_stat then the results).
 
-#include "services/instrumentation/vxi11/vxi11.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/instrumentation/vxi11/vxi11.h"
 
 #include <unity.h>
 
@@ -432,7 +432,9 @@ void test_error_codes_have_distinct_descriptions(void)
         TEST_ASSERT_TRUE(a[0] != '\0');
         for (size_t j = i + 1; j < sizeof(CODES) / sizeof(CODES[0]); j++)
         {
-            TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (protocore_vxi11_error_str(CODES[j])), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
+            TEST_ASSERT_TRUE(
+                (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (protocore_vxi11_error_str(CODES[j])),
+                             .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
         }
     }
     // a code with no entry still returns a usable string, never null

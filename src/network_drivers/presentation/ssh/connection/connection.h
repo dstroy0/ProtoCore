@@ -170,16 +170,12 @@ typedef void (*SshSftpOpenCb)(uint8_t slot, uint32_t channel);
 typedef void (*SshSftpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
 /** @brief The SSH connection at @p slot closes. The SFTP session closes each file that it holds open. */
 typedef void (*SshSftpCloseCb)(uint8_t slot);
-/** @brief Each poll of the SSH connection at @p slot. The SFTP session answers the requests that wait for room. */
-typedef void (*SshSftpPollCb)(uint8_t slot);
 
 #if PROTOCORE_ENABLE_SSH_SFTP
 /** @brief The registered sftp-open callback, or null; fired when sec 6.5 names the subsystem. */
 SshSftpOpenCb protocore_ssh_channel_sftp_open_cb(void);
 /** @brief The registered sftp-close callback, or null. The close of an SSH connection calls it. */
 SshSftpCloseCb protocore_ssh_channel_sftp_close_cb(void);
-/** @brief The registered sftp-poll callback, or null. Each poll of an SSH connection calls it. */
-SshSftpPollCb protocore_ssh_channel_sftp_poll_cb(void);
 #endif
 
 /** @brief The codec accepted an `exec "scp …"` request on @p channel. @p cmd is @p cmd_len bytes, with no NUL at its
@@ -347,6 +343,8 @@ typedef struct
     uint8_t out_slot;      ///< the connection of that binding
     uint16_t bind_port;    ///< the port it bound
     const char *bind_addr; ///< the address it bound
+    uint8_t conn_slot;     ///< the accepted socket of a remote-forward bridge
+    uint32_t channel;      ///< the forwarded-tcpip channel of that bridge
 } SshFwdArgs;
 
 /**
@@ -400,7 +398,6 @@ typedef struct
     SshSftpOpenCb sftp_open_cb;
     SshSftpDataCb sftp_data_cb;
     SshSftpCloseCb sftp_close_cb;
-    SshSftpPollCb sftp_poll_cb;
     SshScpOpenCb scp_open_cb;
     SshScpDataCb scp_data_cb;
     SshScpCloseCb scp_close_cb;
@@ -454,8 +451,12 @@ typedef struct
     void (*const forward_pump)(const uint8_t *work);
     void (*const forward_binding)(const uint8_t *work);
     void (*const forward_reset)(const uint8_t *work);
+    void (*const rfwd_bridge_open)(const uint8_t *work);
+    void (*const rfwd_bridge_data)(const uint8_t *work);
+    void (*const rfwd_bridge_close)(const uint8_t *work);
+    void (*const rfwd_bridge_poll)(const uint8_t *work);
     void (*const global_request_handle)(const uint8_t *work);
-    void (*const dispatch)(uint8_t *work);
+    void (*const dispatch)(const uint8_t *work);
     void (*const set_data_cb)(const uint8_t *work);
     void (*const set_pty_req_cb)(const uint8_t *work);
     void (*const set_window_change_cb)(const uint8_t *work);
@@ -468,7 +469,6 @@ typedef struct
     void (*const set_sftp_open_cb)(const uint8_t *work);
     void (*const set_sftp_data_cb)(const uint8_t *work);
     void (*const set_sftp_close_cb)(const uint8_t *work);
-    void (*const set_sftp_poll_cb)(const uint8_t *work);
     void (*const set_scp_open_cb)(const uint8_t *work);
     void (*const set_scp_data_cb)(const uint8_t *work);
     void (*const set_scp_close_cb)(const uint8_t *work);
@@ -720,6 +720,21 @@ void protocore_ssh_connection_forward_binding(const uint8_t *work);
 /** @brief Tear down all forwards on @p ssh_slot (its SSH connection is closing). */
 void protocore_ssh_connection_forward_reset(const uint8_t *work);
 /**
+ * @brief RFC 4254 sec 7.2: bridge the accepted socket `fwd.conn_slot` to the forwarded-tcpip channel `fwd.channel` of
+ *        the SSH connection `fwd.slot`. No octet moves until the client confirms the channel.
+ * @post ok: false where the bridge table is full.
+ */
+void protocore_ssh_connection_rfwd_bridge_open(const uint8_t *work);
+/** @brief Octets arrived on the accepted socket fwd.conn_slot. A confirmed bridge moves them to the client. */
+void protocore_ssh_connection_rfwd_bridge_data(const uint8_t *work);
+/** @brief The accepted socket fwd.conn_slot closed. Its channel gets EOF and CLOSE (RFC 4254 sec 5.3). */
+void protocore_ssh_connection_rfwd_bridge_close(const uint8_t *work);
+/**
+ * @brief Each poll of the accepted socket fwd.conn_slot. A confirmed bridge whose channel the client closed closes the
+ *        socket. Otherwise it moves the octets that the peer window kept back.
+ */
+void protocore_ssh_connection_rfwd_bridge_poll(const uint8_t *work);
+/**
  * @brief Handle SSH_MSG_GLOBAL_REQUEST (RFC 4254 §4).
  *
  * Parses the request name and the want_reply flag. "tcpip-forward" / "cancel-tcpip-forward" go to the remote-forward
@@ -735,7 +750,7 @@ void protocore_ssh_connection_forward_reset(const uint8_t *work);
  */
 void protocore_ssh_connection_global_request_handle(const uint8_t *work);
 /** @brief Dispatch messages 80 to 127 (RFC 4254). */
-void protocore_ssh_connection_dispatch(uint8_t *work);
+void protocore_ssh_connection_dispatch(const uint8_t *work);
 /** @brief Install the inbound-data callback (session channels). */
 void protocore_ssh_connection_set_data_cb(const uint8_t *work);
 /** @brief Install the sec 6.2 handler. Without one, the codec refuses a "pty-req", because no terminal exists. */
@@ -756,7 +771,6 @@ void protocore_ssh_connection_set_rforward_cancel_cb(const uint8_t *work);
 void protocore_ssh_connection_set_sftp_open_cb(const uint8_t *work);
 void protocore_ssh_connection_set_sftp_data_cb(const uint8_t *work);
 void protocore_ssh_connection_set_sftp_close_cb(const uint8_t *work);
-void protocore_ssh_connection_set_sftp_poll_cb(const uint8_t *work);
 void protocore_ssh_connection_set_scp_open_cb(const uint8_t *work);
 void protocore_ssh_connection_set_scp_data_cb(const uint8_t *work);
 void protocore_ssh_connection_set_scp_close_cb(const uint8_t *work);
@@ -808,6 +822,10 @@ static const SshConnectionNs SshConnection __attribute__((unused)) = {
     .forward_pump = protocore_ssh_connection_forward_pump,
     .forward_binding = protocore_ssh_connection_forward_binding,
     .forward_reset = protocore_ssh_connection_forward_reset,
+    .rfwd_bridge_open = protocore_ssh_connection_rfwd_bridge_open,
+    .rfwd_bridge_data = protocore_ssh_connection_rfwd_bridge_data,
+    .rfwd_bridge_close = protocore_ssh_connection_rfwd_bridge_close,
+    .rfwd_bridge_poll = protocore_ssh_connection_rfwd_bridge_poll,
     .global_request_handle = protocore_ssh_connection_global_request_handle,
     .dispatch = protocore_ssh_connection_dispatch,
     .set_data_cb = protocore_ssh_connection_set_data_cb,
@@ -822,7 +840,6 @@ static const SshConnectionNs SshConnection __attribute__((unused)) = {
     .set_sftp_open_cb = protocore_ssh_connection_set_sftp_open_cb,
     .set_sftp_data_cb = protocore_ssh_connection_set_sftp_data_cb,
     .set_sftp_close_cb = protocore_ssh_connection_set_sftp_close_cb,
-    .set_sftp_poll_cb = protocore_ssh_connection_set_sftp_poll_cb,
     .set_scp_open_cb = protocore_ssh_connection_set_scp_open_cb,
     .set_scp_data_cb = protocore_ssh_connection_set_scp_data_cb,
     .set_scp_close_cb = protocore_ssh_connection_set_scp_close_cb,

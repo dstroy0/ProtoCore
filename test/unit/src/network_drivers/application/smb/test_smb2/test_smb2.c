@@ -14,8 +14,8 @@
 // (dialect revisions), sec 2.2.3 / 2.2.3.1 (NEGOTIATE and its contexts), sec 2.2.41
 // (TRANSFORM_HEADER) and sec 3.1.4.3 (the AEAD nonce lengths).
 
-#include "network_drivers/application/smb/smb2/smb2.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/application/smb/smb2/smb2.h"
 
 #include <unity.h>
 
@@ -380,7 +380,8 @@ void test_signing_round_trip_and_tamper_detection(void)
 
     Smb2.sign(smb2_work, g_work, KEY, msg, sizeof(msg));
     TEST_ASSERT_TRUE((le32(msg + 16) & SMB2_FLAGS_SIGNED) != 0);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (msg + 48), .other = (plain + 48), .bytes = (16))) != 0); // a signature was written
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (msg + 48), .other = (plain + 48),
+                                      .bytes = (16))) != 0); // a signature was written
     embed_bool smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, sizeof(msg));
     TEST_ASSERT_TRUE(smb2_ok);
 
@@ -525,7 +526,8 @@ void test_transform_round_trip_for_every_cipher(void)
         TEST_ASSERT_EQUAL_UINT16(0x0001, le16(blob + 42)); // Flags: Encrypted
         TEST_ASSERT_EQUAL_HEX64(0x0102030405060708ull, le64(blob + 44));
         // The plaintext is not in the blob.
-        TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (blob + PROTOCORE_SMB2_TRANSFORM_HDR_LEN), .other = (msg), .bytes = (sizeof(msg)))) != 0);
+        TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (blob + PROTOCORE_SMB2_TRANSFORM_HDR_LEN),
+                                          .other = (msg), .bytes = (sizeof(msg)))) != 0);
 
         smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, sizeof(back));
         size_t m = smb2_n;
@@ -616,7 +618,8 @@ void test_key_derivation_separates_its_outputs(void)
     TEST_ASSERT_TRUE(smb2_ok);
     smb2_ok = Smb2.derive_signing_key(smb2_work, SESSION_KEY, SMB2_DIALECT_0300, NULL, sign_300);
     TEST_ASSERT_TRUE(smb2_ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sign_311), .other = (sign_300), .bytes = (16))) != 0); // different labels, different keys
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sign_311), .other = (sign_300), .bytes = (16))) !=
+                     0); // different labels, different keys
 
     // 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.
     uint8_t tmp[16];

@@ -288,7 +288,7 @@ def submodule_dirs():
     if not os.path.exists(gm):
         return set()
     text = open(gm, encoding="utf-8").read()
-    return {os.path.normpath(os.path.join(ROOT, p)) for p in re.findall(r"^\s*path\s*=\s*(.+)$", text, re.M)}
+    return {os.path.normpath(os.path.join(ROOT, p)) for p in re.findall(r"^[ \t]*path[ \t]*=[ \t]*(\S.*)$", text, re.M)}
 
 
 def source_files():

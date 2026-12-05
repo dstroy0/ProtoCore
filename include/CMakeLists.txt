@@ -57,10 +57,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/MMgr/src")
     "${_pc_mmgr_src}/fractio/fractio.c"
     "${_pc_mmgr_src}/verba_scribo/verba_scribo.c"
     "${_pc_mmgr_src}/verba_scribo/verba_linea.c"
+    "${_pc_mmgr_src}/verba_scribo/verba_forma.c"
     "${_pc_mmgr_src}/numeros_scribo/numeros_scribo.c")
   # This directory holds mmgr_settings.h, which mmgr.h and config/mmgr_config.h read from the include path.
+  # That header reads the pool placement of the board profile, under the repository root.
   target_include_directories(pc_mmgr PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/.."
     "${CMAKE_CURRENT_SOURCE_DIR}/MMgr/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/MMgr/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/embedded_types/include")
