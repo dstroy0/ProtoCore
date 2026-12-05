@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`59bfb0d`](https://github.com/dstroy0/ProtoCore/commit/59bfb0d1770b5cc734690b972103d8a166cbad94))
 - update CHANGELOG.md [skip ci] ([`2559a31`](https://github.com/dstroy0/ProtoCore/commit/2559a3196832eb7a9b37db29e1015f9e1be317e2))
 - update CHANGELOG.md [skip ci] ([`c1f74db`](https://github.com/dstroy0/ProtoCore/commit/c1f74dba176007d1ddd5250da6b518d1150ee17e))
 - update CHANGELOG.md [skip ci] ([`f755498`](https://github.com/dstroy0/ProtoCore/commit/f755498375ef85655d62345d93f7232c7921541e))
@@ -485,6 +486,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The footprint table in docs/README.md matches the current footprints.json. ([`4a45554`](https://github.com/dstroy0/ProtoCore/commit/4a455547757c8e2ffd584aa0bbd4053fde30c9e0))
+- The GraphQL StringValue decoder follows sec 2.9.4, wamp and the PROPPATCH walk scan through MMgr, and the overrides table lists every tunable with its brief. ([`4e01878`](https://github.com/dstroy0/ProtoCore/commit/4e01878230eb9504c1dbe96de216fe7baca31e29))
+- The pools go in PSRAM on an ESP32 that has it, the SonarCloud issues are fixed, and CI passes with the RFC text as published. ([`ca0aed0`](https://github.com/dstroy0/ProtoCore/commit/ca0aed051dcd9d30866267a31f247fd34d3403d6))
 - The idemIP adapter sends the SYN,ACK of a SYN cookie from the addresses of the frame. Thus each rig serves through a SYN flood. ([`91a5d1a`](https://github.com/dstroy0/ProtoCore/commit/91a5d1aec85deb8a38a6ee2088d1b923c4c7a2aa))
 - Each SSH rig sets the size of its memory regions, its UDP tables and its SFTP handle table to the measured peak. A pin of `PROTOCORE_SECURE_ARENA_SIZE` sets only the sum. ([`31375ee`](https://github.com/dstroy0/ProtoCore/commit/31375eed5c5a44879572066ad3117579bbc0a709))
 - SCP serves a download, and SFTP waits for room on the wire. Each rig serves LittleFS through a RAM block buffer on a partition table of full size. A pool entry stays after its last event in the queue. ([`8251278`](https://github.com/dstroy0/ProtoCore/commit/8251278dbdbe25e07d3eb0d769d4e43068096247))
@@ -933,6 +937,9 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`36e996c`](https://github.com/dstroy0/ProtoCore/commit/36e996c6a5b0bfe7327a7a8275a9805395c25b04))
+- update the ESP32 build footprint table [skip ci] ([`8601fb7`](https://github.com/dstroy0/ProtoCore/commit/8601fb7db68ce0b0f7452e03daf9119e9240b18c))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`c1589de`](https://github.com/dstroy0/ProtoCore/commit/c1589deffab896f59a296e97d331dac31d9b5413))
 - update the ESP32 build footprint table [skip ci] ([`4deed87`](https://github.com/dstroy0/ProtoCore/commit/4deed87da4340835278faabe03df8724da63cee6))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`cac1751`](https://github.com/dstroy0/ProtoCore/commit/cac1751c14486f4e5a3bc9600e8cea989dab0820))
 - update the ESP32 build footprint table [skip ci] ([`be0efd0`](https://github.com/dstroy0/ProtoCore/commit/be0efd0e074f2f89e9a523e6be452d7e0d0974c1))
