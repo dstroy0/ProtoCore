@@ -40,6 +40,7 @@ For the industrial example, use `Industrial` in place of `minimal`. Then:
 ```sh
 curl http://10.77.0.2/
 snmpget -v2c -c public 10.77.0.2 1.3.6.1.2.1.1.1.0
+snmpget -v2c -c public 10.77.0.2 1.3.6.1.4.1.49374.10.0
 ```
 
 A Modbus TCP client reads the input register 0 (the uptime in seconds) and writes the holding register 0 (the

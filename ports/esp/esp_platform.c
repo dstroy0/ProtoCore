@@ -82,30 +82,39 @@ int protocore_platform_mac_read(uint8_t mac[6])
 #include "esp_heap_caps.h"
 #include "esp_system.h"
 
-uint32_t protocore_platform_heap_free(void)
+// Each count of the vendor is 32 bits or a size_t, and the word of an ESP32 is 32 bits. Thus each cast below keeps the
+// whole count.
+static_assert(EMBED_WORD_BITS >= 32, "an ESP32 count of bytes needs a word of 32 bits");
+
+embed_word protocore_platform_heap_free(void)
 {
-    return (uint32_t)esp_get_free_heap_size();
+    // Explicit cast takes the count of the vendor into the word, which holds it whole
+    return (embed_word)esp_get_free_heap_size();
 }
 
-uint32_t protocore_platform_heap_min_free(void)
+embed_word protocore_platform_heap_min_free(void)
 {
-    return (uint32_t)esp_get_minimum_free_heap_size();
+    // Explicit cast takes the count of the vendor into the word, which holds it whole
+    return (embed_word)esp_get_minimum_free_heap_size();
 }
 
-uint32_t protocore_platform_heap_size(void)
+embed_word protocore_platform_heap_size(void)
 {
-    return (uint32_t)heap_caps_get_total_size(MALLOC_CAP_DEFAULT);
+    // Explicit cast takes the count of the vendor into the word, which holds it whole
+    return (embed_word)heap_caps_get_total_size(MALLOC_CAP_DEFAULT);
 }
 
-uint32_t protocore_platform_heap_max_alloc(void)
+embed_word protocore_platform_heap_max_alloc(void)
 {
-    return (uint32_t)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
+    // Explicit cast takes the count of the vendor into the word, which holds it whole
+    return (embed_word)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
 }
 
 // The high-water mark counts stack words never touched; the seam reports bytes.
-uint32_t protocore_platform_stack_free(void)
+embed_word protocore_platform_stack_free(void)
 {
-    return (uint32_t)uxTaskGetStackHighWaterMark(NULL) * (uint32_t)sizeof(StackType_t);
+    // Explicit casts take the count of words and the size of one word into the word, which holds each whole
+    return (embed_word)uxTaskGetStackHighWaterMark(NULL) * (embed_word)sizeof(StackType_t);
 }
 #endif // PROTOCORE_HAS_VENDOR_HEAP_INFO
 

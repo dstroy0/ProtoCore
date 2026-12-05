@@ -22,29 +22,29 @@ EMBED_BEGIN_DECLS
 void protocore_netadapt_window(const uint8_t *work)
 {
     (void)work;
-    uint32_t free_heap = NetadaptV.window_args.free_heap;
-    uint32_t reserve = NetadaptV.window_args.reserve;
-    uint32_t min_win = NetadaptV.window_args.min_win;
-    uint32_t max_win = NetadaptV.window_args.max_win;
+    const embed_word free_heap = NetadaptV.window_args.free_heap;
+    const embed_word reserve = NetadaptV.window_args.reserve;
+    const uint32_t min_win = NetadaptV.window_args.min_win;
+    const uint32_t max_win = NetadaptV.window_args.max_win;
 
-    uint32_t ceil_win = max_win < min_win ? min_win : max_win;
+    const uint32_t ceil_win = max_win < min_win ? min_win : max_win;
     if (free_heap <= reserve)
     {
         NetadaptV.u32 = min_win;
         return; // no spare heap: stay at the floor
     }
 
-    // A quarter of the heap above the reserve - leaves headroom for TX buffers, TLS, app state.
-    uint32_t win = (free_heap - reserve) / 4;
-    if (win < min_win)
+    // A quarter of the heap above the reserve - leaves headroom for TX buffers, TLS, app state. The quarter is a count
+    // of memory, and so it is a word. The window is 32 bits, and so it takes the quarter after the ceiling bounds it.
+    const embed_word quarter = (free_heap - reserve) / 4u;
+    if (quarter > ceil_win)
     {
-        win = min_win;
+        NetadaptV.u32 = ceil_win;
+        return;
     }
-    if (win > ceil_win)
-    {
-        win = ceil_win;
-    }
-    NetadaptV.u32 = win;
+    // Explicit cast narrows the quarter, which the test above holds at or under a 32-bit ceiling
+    const uint32_t win = (uint32_t)quarter;
+    NetadaptV.u32 = win < min_win ? min_win : win;
 }
 
 void protocore_netadapt_dhcp_fallback(const uint8_t *work)

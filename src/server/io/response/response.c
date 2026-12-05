@@ -28,14 +28,17 @@
 #include "network_drivers/application/web_assets/web_assets.h" // PROTOCORE_STATS_JSON / PROTOCORE_METRICS_PROM (generated)
 #include "server/clock/clock.h" // protocore_millis: the library clock, not the platform's
 
+/** @brief The text of a word in base ten, with its terminator: 20 digits at 64 bits, 10 at 32, and 5 at 16. */
+#define RESPONSE_WORD_TEXT_BYTES (EMBED_WORD_BITS == 64 ? 21u : (EMBED_WORD_BITS == 32 ? 11u : 6u))
+
 // Render @p v as decimal into the fixed field @p dst. Both exposition snapshots below fill a dozen of these.
 // verba_finis.finish() does NOT terminate when the value does not fit, as snprintf does. It reports 0, and does not
 // change the buffer. Thus the code must make an over-long value into an empty field. If not, the exposition serves the
 // digits of the PREVIOUS snapshot.
-static void num_field(char *dst, size_t cap, uint32_t v)
+static void num_field(char *dst, size_t cap, embed_u64 v)
 {
     size_t b = 0;
-    b = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = dst, .cap = cap, .at = b, .val = v);
+    b = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = dst, .cap = cap, .at = b, .val = v);
     if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = dst, .cap = cap, .at = b) == 0)
     {
         dst[0] = '\0';
@@ -692,7 +695,7 @@ typedef struct
     char n4xx[12];
     char n5xx[12];
     char active[8];
-    char heap[12];
+    char heap[RESPONSE_WORD_TEXT_BYTES];
 } StatsCtx;
 static StatsCtx s_stats;
 
@@ -746,9 +749,9 @@ void stats(uint8_t slot_id)
 
     unsigned long up = Clock.ms;
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
-    uint32_t heap = protocore_platform_heap_free();
+    embed_word heap = protocore_platform_heap_free();
 #else
-    uint32_t heap = 0;
+    embed_word heap = 0;
 #endif
 
     // One read of the bucket, and not four reads of four owners. A report that collects field by field can span two
@@ -784,10 +787,10 @@ typedef struct
     char n5xx[12];
     char active[8];
     char max[8];
-    char heap[12];
-    char minheap[12];
-    char heapsize[12];
-    char maxalloc[12];
+    char heap[RESPONSE_WORD_TEXT_BYTES];
+    char minheap[RESPONSE_WORD_TEXT_BYTES];
+    char heapsize[RESPONSE_WORD_TEXT_BYTES];
+    char maxalloc[RESPONSE_WORD_TEXT_BYTES];
 } MetricsCtx;
 static MetricsCtx s_metrics;
 
@@ -861,15 +864,15 @@ void metrics(uint8_t slot_id)
 
     unsigned long up = Clock.ms;
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
-    uint32_t heap = protocore_platform_heap_free();
-    uint32_t min_heap = protocore_platform_heap_min_free();
-    uint32_t heap_size = protocore_platform_heap_size();
-    uint32_t max_alloc = protocore_platform_heap_max_alloc();
+    embed_word heap = protocore_platform_heap_free();
+    embed_word min_heap = protocore_platform_heap_min_free();
+    embed_word heap_size = protocore_platform_heap_size();
+    embed_word max_alloc = protocore_platform_heap_max_alloc();
 #else
-    uint32_t heap = 0;
-    uint32_t min_heap = 0;
-    uint32_t heap_size = 0;
-    uint32_t max_alloc = 0;
+    embed_word heap = 0;
+    embed_word min_heap = 0;
+    embed_word heap_size = 0;
+    embed_word max_alloc = 0;
 #endif
 
     protocore_signal_snapshot sig;

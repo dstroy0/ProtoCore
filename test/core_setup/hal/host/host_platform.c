@@ -32,11 +32,11 @@ typedef struct
     int mac_ok;
 #endif
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
-    uint32_t heap_free;
-    uint32_t heap_min_free;
-    uint32_t heap_size;
-    uint32_t heap_max_alloc;
-    uint32_t stack_free;
+    embed_word heap_free;
+    embed_word heap_min_free;
+    embed_word heap_size;
+    embed_word heap_max_alloc;
+    embed_word stack_free;
 #endif
 #if PROTOCORE_HAS_VENDOR_PM
     int brownout;
@@ -103,7 +103,7 @@ void protocore_host_set_mac(const uint8_t mac[6])
 #endif
 
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
-void protocore_host_set_heap(uint32_t free_now, uint32_t min_free, uint32_t total, uint32_t max_alloc)
+void protocore_host_set_heap(embed_word free_now, embed_word min_free, embed_word total, embed_word max_alloc)
 {
     s_hp.heap_free = free_now;
     s_hp.heap_min_free = min_free;
@@ -111,7 +111,7 @@ void protocore_host_set_heap(uint32_t free_now, uint32_t min_free, uint32_t tota
     s_hp.heap_max_alloc = max_alloc;
 }
 
-void protocore_host_set_stack(uint32_t free_bytes)
+void protocore_host_set_stack(embed_word free_bytes)
 {
     s_hp.stack_free = free_bytes;
 }
@@ -243,27 +243,27 @@ int protocore_platform_mac_read(uint8_t mac[6])
 #endif
 
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
-uint32_t protocore_platform_heap_free(void)
+embed_word protocore_platform_heap_free(void)
 {
     return s_hp.heap_free;
 }
 
-uint32_t protocore_platform_heap_min_free(void)
+embed_word protocore_platform_heap_min_free(void)
 {
     return s_hp.heap_min_free;
 }
 
-uint32_t protocore_platform_heap_size(void)
+embed_word protocore_platform_heap_size(void)
 {
     return s_hp.heap_size;
 }
 
-uint32_t protocore_platform_heap_max_alloc(void)
+embed_word protocore_platform_heap_max_alloc(void)
 {
     return s_hp.heap_max_alloc;
 }
 
-uint32_t protocore_platform_stack_free(void)
+embed_word protocore_platform_stack_free(void)
 {
     return s_hp.stack_free;
 }

@@ -23,8 +23,10 @@
 //
 // Every one is implemented once per arm - ports/<port> on silicon,
 // ports/portable on the host - so a test drives the real module against the mock rather
-// than compiling the module out. Plain int and uint32_t only: this header carries <stdint.h> and
-// nothing else, and it is reached before the library's own types exist.
+// than compiling the module out. A count of bytes is an embed_word: the word of the platform holds each count of
+// its memory. The other seams take int and the exact widths of <stdint.h>.
+
+#include "embed_types.h" // embed_word: the width of a count of bytes
 
 EMBED_BEGIN_DECLS
 
@@ -33,11 +35,11 @@ EMBED_BEGIN_DECLS
 int protocore_platform_mac_read(uint8_t mac[6]);
 #endif
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
-uint32_t protocore_platform_heap_free(void);      ///< bytes free in the allocator right now
-uint32_t protocore_platform_heap_min_free(void);  ///< its low-water mark since boot
-uint32_t protocore_platform_heap_size(void);      ///< its total size
-uint32_t protocore_platform_heap_max_alloc(void); ///< the largest single block it would hand out now
-uint32_t protocore_platform_stack_free(void);     ///< bytes never touched on the calling task's stack
+embed_word protocore_platform_heap_free(void);      ///< bytes free in the allocator right now
+embed_word protocore_platform_heap_min_free(void);  ///< its low-water mark since boot
+embed_word protocore_platform_heap_size(void);      ///< its total size
+embed_word protocore_platform_heap_max_alloc(void); ///< the largest single block it would hand out now
+embed_word protocore_platform_stack_free(void);     ///< bytes never touched on the calling task's stack
 #endif
 #if PROTOCORE_HAS_VENDOR_PM
 /** @brief The reset that started this boot was a brownout. Reads the cause; the caller latches it. */

@@ -14,6 +14,7 @@ protocore_add_module(ports/host
     host_aes_hal.c
     host_bignum.c
     host_crypto_hal.c
+    host_heap_info.c
     host_hw_reg.c
     host_nvs.c
     host_sha_hal.c
