@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`177cfe8`](https://github.com/dstroy0/ProtoCore/commit/177cfe84619b1347bf1481f06012e9ec9d27e64d))
 - update CHANGELOG.md [skip ci] ([`a57216b`](https://github.com/dstroy0/ProtoCore/commit/a57216b9196e993e0775c7568fe8d0c9763196f8))
 - update CHANGELOG.md [skip ci] ([`c36b25e`](https://github.com/dstroy0/ProtoCore/commit/c36b25e8d1aa3034be61225b95a2c17798279edd))
 - update CHANGELOG.md [skip ci] ([`6c7d5f7`](https://github.com/dstroy0/ProtoCore/commit/6c7d5f774cf35e36f538f573c9f622eb2338a7ea))
@@ -489,6 +490,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Each failed ESP32 example builds and links on the host, and WebDAV turns on the RNG of the classic profile. ([`07e7fd0`](https://github.com/dstroy0/ProtoCore/commit/07e7fd0fd3f01ba325f0d88bb32b6893a7fac5f3))
 - The footprint table in `docs/README.md` matches the current `footprints.json`. ([`dbd8878`](https://github.com/dstroy0/ProtoCore/commit/dbd8878115c28913a8a25dc769834da4ba069638))
 - The classic ESP32 builds only the basic HTTP examples, and the SMTP, webhook, ESP-NOW, OAuth2, WebSocket client and ESP-IDF builds compile. ([`16af1d7`](https://github.com/dstroy0/ProtoCore/commit/16af1d71ae1a0256e9bad772e59150889e25717c))
 - An ESP-IDF build leaves out `esp_format.c`, and the theme blobs, the change log, the test report and the `cspell` words pass their gates. ([`9edf066`](https://github.com/dstroy0/ProtoCore/commit/9edf066c9b38c8cc3d93be491fcb39979de4069b))
@@ -944,6 +946,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`0158792`](https://github.com/dstroy0/ProtoCore/commit/0158792983236de5232c8ac405d996cd3e7a8d50))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`66dda73`](https://github.com/dstroy0/ProtoCore/commit/66dda73edfcdc06f801e97c02fa53f8a549c8938))
 - update the ESP32 build footprint table [skip ci] ([`1dbbe74`](https://github.com/dstroy0/ProtoCore/commit/1dbbe7495115c607a96363e64f9ae5d9e77badf1))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`041f932`](https://github.com/dstroy0/ProtoCore/commit/041f9328de23bc884057c0ba1df660da630a2e12))
 - update the ESP32 build footprint table [skip ci] ([`9478c2b`](https://github.com/dstroy0/ProtoCore/commit/9478c2b55658b86f40505cd9e87b83a752c25abe))
