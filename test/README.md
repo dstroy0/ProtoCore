@@ -723,7 +723,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5654 test cases**, in **354** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5660 test cases**, in **354** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -50029,7 +50029,7 @@ A full directory of all **5654 test cases**, in **354** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_snmp_agent (41 tests)</b></summary>
+<summary><b>test_snmp_agent (47 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_get_string_v2c</b></summary>
@@ -50349,6 +50349,66 @@ A full directory of all **5654 test cases**, in **354** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_counter64_v2c_get_gives_all_64_bits</b></summary>
+
+    * **Assertions**:
+      * `Assert true (snmp_add_dynamic(OID_C64, 9, (uint8_t)SNMP_TAG_SNMP_COUNTER64, c64_getter))`
+      * `Assert equal int ((int)SNMP_ERR_NO_ERROR, rv.err_status)`
+      * `TEST_ASSERT_EQUAL_HEX8((uint8_t)SNMP_TAG_SNMP_COUNTER64, rv.val_tag);`
+      * `TEST_ASSERT_EQUAL_HEX64(C64_VALUE, rv.uval);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_counter64_v1_get_is_nosuchname</b></summary>
+
+    * **Assertions**:
+      * `Assert true (snmp_add_dynamic(OID_C64, 9, (uint8_t)SNMP_TAG_SNMP_COUNTER64, c64_getter))`
+      * `Assert equal int ((int)SNMP_ERR_NO_SUCH_NAME, rv.err_status)`
+      * `Assert equal int (1, rv.err_index)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_counter64_v1_getnext_skips_it</b></summary>
+
+    * **Assertions**:
+      * `Assert true (snmp_add_dynamic(OID_C64, 9, (uint8_t)SNMP_TAG_SNMP_COUNTER64, c64_getter))`
+      * `Assert true (snmp_add_integer(OID_AFTER_C64, 9, 55, NULL))`
+      * `Assert equal int ((int)SNMP_ERR_NO_ERROR, v1.err_status)`
+      * `TEST_ASSERT_EQUAL_HEX8((uint8_t)SNMP_TAG_BER_INTEGER, v1.val_tag);`
+      * `TEST_ASSERT_EQUAL_UINT32(5u, v1.oid[7]);`
+      * `Assert equal int (55, v1.ival)`
+      * `TEST_ASSERT_EQUAL_HEX8((uint8_t)SNMP_TAG_SNMP_COUNTER64, v2c.val_tag);`
+      * `TEST_ASSERT_EQUAL_UINT32(4u, v2c.oid[7]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_counter64_v1_getnext_at_end_is_nosuchname</b></summary>
+
+    * **Assertions**:
+      * `Assert true (snmp_add_dynamic(OID_C64, 9, (uint8_t)SNMP_TAG_SNMP_COUNTER64, c64_getter))`
+      * `Assert equal int ((int)SNMP_ERR_NO_SUCH_NAME, rv.err_status)`
+      * `Assert equal int (1, rv.err_index)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_counter64_value_in_v1_request_is_dropped</b></summary>
+
+    * **Assertions**:
+      * `Assert true (len > 0)`
+      * `TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_FALSE, out, sizeof(out)));`
+      * `Assert true (snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)) > 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_counter64_value_holds_64_bits_at_most</b></summary>
+
+    * **Assertions**:
+      * `Assert true (snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)) > 0)`
+      * `TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)));`
+      * `TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)));`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_set_v1_error_variants</b></summary>
 
     * **Assertions**:
@@ -50485,6 +50545,12 @@ A full directory of all **5654 test cases**, in **354** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(sizeof(T0), g_enc.len);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(T0, buf, sizeof(T0));`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(T127, buf, sizeof(T127));`
+      * `Assert true (g_enc.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(C64_MAX), g_enc.len);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(C64_MAX, buf, sizeof(C64_MAX));`
+      * `Assert true (g_enc.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(C64_2_32), g_enc.len);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(C64_2_32, buf, sizeof(C64_2_32));`
   </details>
 
   <details style="margin-left: 20px;">

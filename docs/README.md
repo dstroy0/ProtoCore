@@ -1826,6 +1826,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `THREAD+GATEWAY` | `Drivers/ThreadGateway` | 320,036 | 25,492 |
 | `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE` | `Foundation/InterfaceForward` | 321,064 | 29,812 |
 | `LD2410` | `Drivers/Ld2410` | 322,120 | 24,684 |
+| `AES256CTR+SHA256+HMAC_SHA256` | `L5-Session/SSHCryptoSelfTest` | 322,356 | 29,924 |
 | `PREEMPT_QUEUE` | `Foundation/PreemptQueue` | 323,004 | 27,532 |
 | `PCA9685` | `Drivers/Pca9685` | 324,704 | 27,340 |
 | `NRF24+GATEWAY` | `Drivers/Nrf24Gateway` | 326,152 | 24,540 |
@@ -1861,7 +1862,6 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_RESOLVER+UDP+TCP_CLIENT+ADS` | `L7-Application/AdsClient` | 859,340 | 78,596 |
 | `SMTP+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/SmtpAlert` | 859,728 | 81,740 |
 | `COAP+COAP_OBSERVE+UDP` | `L7-Application/CoapObserve` | 860,024 | 58,196 |
-| `DEFLATE_RFC1951+WEBSOCKET+WS_DEFLATE` | `L6-Presentation/WebSocketCompression` | 860,118 | 279,712 |
 | `RTC+TIME_SOURCE+NTP+UDP` | `Drivers/Rtc` | 860,384 | 58,508 |
 | `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/HttpClient` | 861,972 | 81,708 |
 | `MQTT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MqttClient` | 869,720 | 81,252 |
@@ -1928,6 +1928,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `AUTH+AUTH_LOCKOUT` | `L6-Presentation/AuthLockout` | 892,812 | 71,868 |
 | `MDNS+UDP` | `L7-Application/mDNS` | 893,600 | 77,916 |
 | `WEB_ASSETS+WEB_TERMINAL+WEBSOCKET` | `L6-Presentation/WebTerminal` | 893,780 | 77,732 |
+| `DEFLATE_RFC1951+WEBSOCKET+WS_DEFLATE` | `L6-Presentation/WebSocketCompression` | 893,944 | 83,420 |
 | `COAP+UDP` | `L7-Application/CoAP` | 894,848 | 78,884 |
 | `OPCUA` | `L7-Application/OpcUa` | 896,544 | 77,572 |
 | `SNMP+UDP` | `L7-Application/SNMP` | 896,904 | 88,676 |
@@ -1945,7 +1946,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_RESOLVER+UDP+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 918,048 | 107,292 |
 | `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 919,118 | 73,280 |
 | `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS` | `L7-Application/Dashboard` | 920,975 | 78,504 |
-| `EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+EDGE_MESH+EDGE_CACHE_SLOTS+EDGE_FETCH_SLOTS+MESH_MAX_PEERS+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MeshCache` | 921,928 | 124,436 |
+| `EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+EDGE_MESH+EDGE_CACHE_SLOTS+EDGE_FETCH_SLOTS+MESH_MAX_PEERS+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MeshCache` | 921,948 | 95,732 |
 | `MNT` | `L7-Application/Mnt` | 930,600 | 71,356 |
 | `DNC+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EthernetDnc` | 931,472 | 85,848 |
 | `DNS_RESOLVER+TCP_CLIENT+LSV2` | `L7-Application/HeidenhainLsv2` | 931,556 | 86,488 |
@@ -1968,20 +1969,22 @@ workflow makes this table again from `docs/footprints.json`.
 | `MQTT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/MqttClient` | 956,008 | 112,704 |
 | `RTC+TIME_SOURCE+NTP` | `Drivers/Rtc` | 957,884 | 86,960 |
 | `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 963,340 | 119,240 |
-| `SSH` | `L5-Session/SSHHostKey` | 964,672 | 107,828 |
+| `SSH` | `L5-Session/SSHHostKey` | 964,704 | 93,844 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 965,950 | 68,704 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
 | `SMB+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/SmbFileClient` | 978,072 | 95,704 |
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 982,662 | 72,840 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 983,106 | 81,152 |
+| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 987,312 | 122,668 |
 | `NTP+TIME_SOURCE` | `L7-Application/TimeSourceFallback` | 988,336 | 114,400 |
+| `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EdgeCache` | 993,142 | 112,800 |
 | `DNS_RESOLVER+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 994,176 | 104,616 |
 | `MDNS` | `L7-Application/mDNS` | 996,584 | 75,072 |
 | `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 998,888 | 75,576 |
 | `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
+| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,030,052 | 111,732 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,042,790 | 122,908 |
-| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,101,056 | 119,872 |
 
 <!-- prettier-ignore-end -->
 
