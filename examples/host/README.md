@@ -96,3 +96,6 @@ the reply with what the example gives:
 ```sh
 python3 examples/host/check_host_example.py minimal build/host/minimal/minimal
 ```
+
+The same job builds the Windows TAP driver on a Windows runner and puts the signed package in an artifact of the
+run. The check runs on Windows too, from a shell of an administrator, after the install of the driver.

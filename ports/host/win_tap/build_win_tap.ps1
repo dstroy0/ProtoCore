@@ -7,14 +7,24 @@
 #
 #     pwsh ports/host/win_tap/build_win_tap.ps1
 #
-# The script needs the MSVC x64 tools, the Windows Driver Kit 10.0.26100.0 and openssl. Set the three variables
-# below to build with other versions.
+# The script needs the MSVC x64 tools, the Windows Driver Kit 10.0.26100.0 and openssl. The tool vswhere finds the
+# default MSVC toolset of the newest Visual Studio that has the x64 tools. Set the three variables below to build with
+# other versions.
 param(
-    [string]$Msvc = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207',
+    [string]$Msvc = '',
     [string]$Kit = 'C:\Program Files (x86)\Windows Kits\10',
     [string]$KitVersion = '10.0.26100.0'
 )
 $ErrorActionPreference = 'Stop'
+
+if ($Msvc -eq '') {
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    $studio = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+        -property installationPath
+    if (-not $studio) { throw 'vswhere found no Visual Studio with the MSVC x64 tools: set -Msvc' }
+    $toolset = (Get-Content "$studio\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt").Trim()
+    $Msvc = "$studio\VC\Tools\MSVC\$toolset"
+}
 
 $repo = (Resolve-Path "$PSScriptRoot\..\..\..").Path
 $out = Join-Path $repo 'build\win_tap'
