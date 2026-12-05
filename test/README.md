@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **403 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **404 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -408,6 +408,7 @@ The native test matrix has **403 environments**, one for each feature. [`harness
 | `native_sntrup761_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/pqc/test_pqc_sntrup761` | `Streamlined NTRU Prime` sntrup761 (crypto/pqc/sntrup761.h). |
 | `native_sockpool` | `PROTOCORE_ENABLE_SOCKPOOL=1` | `unit/src/server/net/sockpool/test_sockpool` | Dynamic socket reuse (server/net/sockpool). |
 | `native_southbound` | `PROTOCORE_ENABLE_SOUTHBOUND=1` | `unit/src/services/southbound/southbound/test_southbound` | Southbound protocol-driver framework (services/southbound). |
+| `native_sp800_vectors` | `PROTOCORE_ENABLE_AESCCM=1` | `unit/src/crypto/test_sp800_vectors` | AES-256-CTR, AES-CMAC, AES-CCM and the counter-mode KDF against the NIST SP 800-38A, 38B, 38C and 108 vectors. |
 | `native_spa_router` | `PROTOCORE_ENABLE_SPA_ROUTER=1` | `unit/src/server/web/spa_router/test_spa_router` | Single-page-app route decision (server/web/spa_router): the serve-file / serve-shell / passthrough decision from a request path (extension test + API prefix). |
 | `native_sparkplug` | `PROTOCORE_ENABLE_SPARKPLUG=1`, `PROTOCORE_ENABLE_PROTOBUF=1` | `unit/src/services/iot/sparkplug/test_sparkplug` | Sparkplug B codec (services/iot/sparkplug): the topic builder + the Metric / Payload protobuf serializers (over the protobuf codec). |
 | `native_spnego` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_spnego` | SPNEGO DER wrapping of the NTLMSSP tokens (network_drivers/application/smb/spnego). |
@@ -723,7 +724,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5660 test cases**, in **354** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5678 test cases**, in **355** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -51535,6 +51536,148 @@ A full directory of all **5660 test cases**, in **354** test suite directories. 
       * `Assert equal int (SB_ERR_NOT_FOUND, sb_write_block("nope", 0, in, 2))`
       * `Assert equal int (SB_ERR_ARG, sb_read_block("fake", 0, NULL, 2))`
       * `Assert equal int (SB_ERR_ARG, sb_write_block("fake", 0, in, 0))`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_sp800_vectors (18 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38a_f55_ctr_aes256_encrypt</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ctr_run(counter, SP800_38A_PT, out, sizeof(out)))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CTR_CT, out, sizeof(out));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CTR_END, counter, sizeof(counter));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38a_f56_ctr_aes256_decrypt_in_place</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ctr_run(counter, buf, buf, sizeof(buf)))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SP800_38A_PT, buf, sizeof(buf));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38a_ctr_two_calls_continue_the_stream</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ctr_run(counter, SP800_38A_PT, out, 32u))`
+      * `Assert true (ctr_run(counter, SP800_38A_PT + 32, out + 32, 32u))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CTR_CT, out, sizeof(out));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CTR_END, counter, sizeof(counter));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38a_ctr_length_peek_keeps_the_counter</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Aes256CtrV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX32(0x6bc1bee2u, Aes256CtrV.length);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CTR_IV, counter, sizeof(counter));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc4493_example1_empty_message</b></summary>
+
+    * **Assertions**:
+      * `Assert true (AesCmac.mac(g_cmac_work, CMAC_KEY, NULL, 0u, mac))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CMAC_EMPTY, mac, sizeof(mac));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc4493_example2_one_block</b></summary>
+
+    * **Assertions**:
+      * `Assert true (AesCmac.mac(g_cmac_work, CMAC_KEY, SP800_38A_PT, 16u, mac))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CMAC_16, mac, sizeof(mac));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc4493_example3_partial_last_block</b></summary>
+
+    * **Assertions**:
+      * `Assert true (AesCmac.mac(g_cmac_work, CMAC_KEY, SP800_38A_PT, 40u, mac))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CMAC_40, mac, sizeof(mac));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc4493_example4_four_blocks</b></summary>
+
+    * **Assertions**:
+      * `Assert true (AesCmac.mac(g_cmac_work, CMAC_KEY, SP800_38A_PT, 64u, mac))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CMAC_64, mac, sizeof(mac));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38c_cavp_aes128_tag_only</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38c_cavp_aes128_13_byte_nonce</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38c_cavp_aes128_associated_data</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38c_cavp_aes256</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38c_cavp_refuses_the_invalid_tag</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_FALSE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38c_open_refuses_each_tampered_field</b></summary>
+
+    * **Assertions**:
+      * `Assert false (AesCcm.open(g_ccm_work, CCM3_KEY, 16u, CCM3_NONCE, 13u, aad, 1u, ct, 24u, tag, out))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, out, sizeof(out));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_38c_refuses_a_nonce_outside_7_to_13</b></summary>
+
+    * **Assertions**:
+      * `Assert false (AesCcm.seal(g_ccm_work, CCM2_KEY, 16u, CCM2_NONCE, 6u, NULL, 0u, CCM2_PT, 24u, ct, tag))`
+      * `Assert false (AesCcm.seal(g_ccm_work, CCM2_KEY, 16u, long_nonce, 14u, NULL, 0u, CCM2_PT, 24u, ct, tag))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_108_cavp_one_block</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Kdf.ctr_hmac_sha256(g_kdf_work, KDF0_KI, 32u, KDF0_FIXED, 60u, ko, sizeof(ko)))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(KDF0_KO, ko, sizeof(ko));`
+      * `Assert true (Kdf.ctr_hmac_sha256(g_kdf_work, KDF1_KI, 32u, KDF1_FIXED, 60u, ko, sizeof(ko)))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(KDF1_KO, ko, sizeof(ko));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_108_cavp_two_blocks</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Kdf.ctr_hmac_sha256(g_kdf_work, KDF30_KI, 32u, KDF30_FIXED, 60u, ko, sizeof(ko)))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(KDF30_KO, ko, sizeof(ko));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sp800_108_shorter_output_is_a_prefix</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Kdf.ctr_hmac_sha256(g_kdf_work, KDF30_KI, 32u, KDF30_FIXED, 60u, ko, sizeof(ko)))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(KDF30_KO, ko, sizeof(ko));`
   </details>
 
 </details>
