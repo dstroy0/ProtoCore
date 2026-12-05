@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`87c47ed`](https://github.com/dstroy0/ProtoCore/commit/87c47edc4b18a2ca3790883b6f331c4740ca4d4d))
 - update test report + coverage [skip ci] ([`9230c0c`](https://github.com/dstroy0/ProtoCore/commit/9230c0c74c746947fd48f92491617f3c18b1d15a))
 - update CHANGELOG.md [skip ci] ([`b03d502`](https://github.com/dstroy0/ProtoCore/commit/b03d50220c5bb5dc537a3ff9dc41b44c649b17f0))
 - update CHANGELOG.md [skip ci] ([`567a751`](https://github.com/dstroy0/ProtoCore/commit/567a7519f178c2046188ec8d27bbb9b839934957))
@@ -497,6 +498,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Each count of memory is an embed_word, and only the Counter64 of SNMP has 64 bits on each platform. ([`8d5bb9c`](https://github.com/dstroy0/ProtoCore/commit/8d5bb9c2c04c56867208ba828a3c726f83eaccde))
 - The heap seams give an embed_word, the host gives the free memory of its OS, and the SNMP agent sends a Counter64. ([`f73058a`](https://github.com/dstroy0/ProtoCore/commit/f73058a92d8039ea2f5081c4a6a0ca01007abce2))
 - Each ESP-IDF example has a twin in C that runs on a Linux TAP device, and a CI job tests each twin. ([`7dd3f28`](https://github.com/dstroy0/ProtoCore/commit/7dd3f28fec7c831644f1eda18fdb4132c05d6fad))
 - The memory of each SSH connection and of the EdgeCache proxy sits at the top of the second DRAM segment of the classic die. The self-test turns on the hashes that it calls. The documentation builds with no warning from Doxygen. ([`ac20a7e`](https://github.com/dstroy0/ProtoCore/commit/ac20a7ef96e751eaef02dcda2f2a922b445be693))
@@ -959,6 +961,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`d27b109`](https://github.com/dstroy0/ProtoCore/commit/d27b1090399eed62a726c5e42c0878ee63444fc4))
 - update the ESP32 build footprint table [skip ci] ([`38c5264`](https://github.com/dstroy0/ProtoCore/commit/38c5264020a27939fdda517065784344e45be38e))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`460502e`](https://github.com/dstroy0/ProtoCore/commit/460502e615313ffbafe4df2ea8bf964a040dd172))
 - update the ESP32 build footprint table [skip ci] ([`1b0f1a3`](https://github.com/dstroy0/ProtoCore/commit/1b0f1a317b01be214fde9585a04d9fa615f0e92f))
