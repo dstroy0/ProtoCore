@@ -78,7 +78,7 @@ static embed_bool put_varint_param(const uint8_t *work, uint8_t *out, size_t cap
     return put_param(work, out, cap, p, id, v, vlen);
 }
 
-size_t protocore_quic_tp_encode(uint8_t *work, const QuicTransportParams *tp, uint8_t *out, size_t cap)
+size_t protocore_quic_tp_encode(const uint8_t *work, const QuicTransportParams *tp, uint8_t *out, size_t cap)
 {
     size_t p = 0;
     embed_bool ok = EMBED_TRUE;
@@ -230,7 +230,7 @@ static embed_bool quic_tp_apply(const uint8_t *work, uint64_t id, const uint8_t 
     return EMBED_TRUE; // unknown / GREASE: skip
 }
 
-embed_bool protocore_quic_tp_parse(uint8_t *work, const uint8_t *buf, size_t len, QuicTransportParams *tp)
+embed_bool protocore_quic_tp_parse(const uint8_t *work, const uint8_t *buf, size_t len, QuicTransportParams *tp)
 {
     embed_bool ok = EMBED_FALSE;
     QuicTp.defaults(work, tp);

@@ -486,8 +486,8 @@ static void h3_conn_open(const uint8_t *work, H3ConnCtx *h3, uint8_t *qc, H3Requ
     QuicConn.callbacks(qc);
 }
 
-static embed_bool h3_conn_reply(uint8_t *work, H3ConnCtx *h3, uint64_t stream_id, int status, const char *content_type,
-                                const uint8_t *body, size_t body_len)
+static embed_bool h3_conn_reply(const uint8_t *work, H3ConnCtx *h3, uint64_t stream_id, int status,
+                                const char *content_type, const uint8_t *body, size_t body_len)
 {
     H3Stream *st = protocore_h3_stream_get(h3, stream_id, EMBED_FALSE);
     if (st)

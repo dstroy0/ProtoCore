@@ -154,7 +154,7 @@ static void put_escaped(const uint8_t *work, const char *s, size_t len)
 
 // Append one attribute specification, `S Name Eq AttValue` (XML 1.0 sec 3.1 production [41]), with
 // the value escaped and double quotes as its delimiter. A NULL value leaves the attribute out.
-static void put_attr(uint8_t *work, const char *name, const char *value)
+static void put_attr(const uint8_t *work, const char *name, const char *value)
 {
     if (value == NULL)
     {
@@ -169,7 +169,7 @@ static void put_attr(uint8_t *work, const char *name, const char *value)
 }
 
 // Write text.in into out with the XML 1.0 sec 4.6 entities substituted.
-void protocore_xmpp_escape(uint8_t *work)
+void protocore_xmpp_escape(const uint8_t *work)
 {
     start(work);
     if (XmppV.text.in == NULL)

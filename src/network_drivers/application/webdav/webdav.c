@@ -410,12 +410,9 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
     while (i < body_len && emitted < PROTOCORE_WEBDAV_MAX_PROPS)
     {
         const char *open = EMBED_CALL(memor.chr, MemoriaCfg, .src = body + i, .bytes = body_len - i, .val = '<');
-        if (open == NULL)
-        {
-            break;
-        }
-        size_t start = (size_t)(open - body) + 1u;
-        embed_bool closing = (start < body_len && body[start] == '/');
+        // With no '<' left, start goes to the end of the body. Thus the test for '>' below ends the walk.
+        size_t start = open != NULL ? (size_t)(open - body) + 1u : body_len;
+        const embed_bool closing = (start < body_len && body[start] == '/');
         if (closing)
         {
             start++;
@@ -425,7 +422,7 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
                                           : NULL;
         if (gt == NULL)
         {
-            break; // unterminated tag
+            break; // no tag left, or a tag with no '>'
         }
         const size_t end = (size_t)(gt - body);
         if (!closing && (body[start] == '?' || body[start] == '!'))

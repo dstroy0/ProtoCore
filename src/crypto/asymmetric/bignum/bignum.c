@@ -118,11 +118,11 @@ uint32_t bn_csub_ct(uint32_t *a, const uint32_t *m, uint32_t top, int n)
     }
     // The subtract runs where top is nonzero or where a - m leaves no borrow.
     const uint32_t top_set = (top | (0u - top)) >> 31;
-    const uint32_t mask = 0u - (top_set | ((uint32_t)borrow ^ 1u));
+    const uint32_t subtract_mask = 0u - (top_set | ((uint32_t)borrow ^ 1u));
     borrow = 0u;
     for (int i = 0; i < n; i++)
     {
-        const uint64_t difference = (uint64_t)a[i] - (m[i] & mask) - borrow;
+        const uint64_t difference = (uint64_t)a[i] - (m[i] & subtract_mask) - borrow;
         a[i] = (uint32_t)difference;
         borrow = (difference >> 32) & 1u;
     }
@@ -131,10 +131,10 @@ uint32_t bn_csub_ct(uint32_t *a, const uint32_t *m, uint32_t top, int n)
 
 void bn_select_ct(uint32_t *dst, const uint32_t *src, uint32_t bit, int n)
 {
-    const uint32_t mask = 0u - (bit & 1u);
+    const uint32_t select_mask = 0u - (bit & 1u);
     for (int i = 0; i < n; i++)
     {
-        dst[i] ^= (dst[i] ^ src[i]) & mask;
+        dst[i] ^= (dst[i] ^ src[i]) & select_mask;
     }
 }
 

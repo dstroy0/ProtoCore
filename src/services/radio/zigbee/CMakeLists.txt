@@ -5,5 +5,6 @@ protocore_add_module(services/radio/zigbee
   GATE PROTOCORE_ENABLE_ZIGBEE
   SOURCES zigbee.c
   PRIVATE_DEPS
+    mmgr
     shared/crc
 )

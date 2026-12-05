@@ -87,7 +87,7 @@ static void expand_label(const uint8_t *work, uint8_t *scratch, const uint8_t *s
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_dtls_record_keys_derive(uint8_t *work, DtlsRecordKeys *out, DtlsCipher cipher, uint16_t epoch,
+void protocore_dtls_record_keys_derive(const uint8_t *work, DtlsRecordKeys *out, DtlsCipher cipher, uint16_t epoch,
                                        const uint8_t *secret)
 {
     out->cipher = cipher;

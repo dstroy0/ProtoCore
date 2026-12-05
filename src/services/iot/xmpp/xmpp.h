@@ -155,7 +155,7 @@ extern XmppVars XmppV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const escape)(uint8_t *work);
+    void (*const escape)(const uint8_t *work);
     void (*const stream_open)(uint8_t *work);
     void (*const message)(uint8_t *work);
     void (*const presence)(uint8_t *work);
@@ -166,7 +166,7 @@ typedef struct
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in XmppV, or a region of the borrow at a fixed offset.
-void protocore_xmpp_escape(uint8_t *work);
+void protocore_xmpp_escape(const uint8_t *work);
 void protocore_xmpp_stream_open(uint8_t *work);
 void protocore_xmpp_message(uint8_t *work);
 void protocore_xmpp_presence(uint8_t *work);

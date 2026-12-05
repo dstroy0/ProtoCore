@@ -329,7 +329,7 @@ static embed_bool utf8_put(char *out, int *n, int cap, long cp)
 }
 
 // Refuse a String with @p err, and give EMBED_FALSE.
-static embed_bool string_refuse(uint8_t *work, int err)
+static embed_bool string_refuse(uint8_t *work, protocore_gql_result err)
 {
     GRAPHQL_CTX(work)->doc.err = err;
     return EMBED_FALSE;

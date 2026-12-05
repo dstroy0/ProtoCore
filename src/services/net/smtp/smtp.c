@@ -785,7 +785,7 @@ void protocore_smtp_send(uint8_t *work)
 
 #else // the build has no outbound transport: run() over a caller's seam still works, send() cannot dial.
 
-void protocore_smtp_send(uint8_t *work)
+void protocore_smtp_send(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     finish(work, SMTP_ERR_CONNECT);
 }

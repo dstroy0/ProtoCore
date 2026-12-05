@@ -279,15 +279,11 @@ static inline void header_val_store(HttpReq *p, char c)
 // Reads a Content-Length value. RFC 7230 sec 3.3.2: Content-Length = 1*DIGIT. False for an empty value or a non-digit.
 static inline embed_bool content_length_read(const char *text, size_t *value)
 {
-    size_t cl = 0;
-    embed_bool valid = (text[0] != '\0');
-    for (const char *q = text; *q && valid; q++)
-    {
-        valid = *q >= '0' && *q <= '9';
-        cl = cl * 10 + (size_t)(*q - '0');
-    }
-    *value = cl;
-    return valid;
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MAX_VAL_LEN);
+    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = len, .other = "0123456789");
+    // Explicit cast puts the word, which holds a count of bytes, into the size_t of the request
+    *value = (size_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = NULL);
+    return len > 0u && digits == len;
 }
 
 // Ends one header line at its CR. It terminates the scratch value, counts Host, checks Content-Length and refuses

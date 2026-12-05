@@ -180,7 +180,7 @@ static void expand_label(const uint8_t *work, TlsCipher cipher, uint8_t *scratch
     Tls13Ks.expand_label(work);
 }
 
-void protocore_tls_record_keys_derive(uint8_t *work)
+void protocore_tls_record_keys_derive(const uint8_t *work)
 {
     TlsRecordKeys *out = TlsRecordV.key.keys;
     out->cipher = TlsRecordV.key.cipher;

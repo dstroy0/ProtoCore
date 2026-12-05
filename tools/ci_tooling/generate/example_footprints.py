@@ -58,11 +58,6 @@ RAM_CAP = 327680
 DIE_CLASSIC = {"die": "esp32", "board": "esp32dev", "fqbn": "esp32:esp32:esp32"}
 
 
-def die_for_flags(flags):
-    """The die of an example: the classic die for each one."""
-    return DIE_CLASSIC
-
-
 def find_flags(readme):
     if not os.path.exists(readme):
         return ""
@@ -95,7 +90,7 @@ def all_items():
                 "ino": ino.replace(os.sep, "/"),
                 "flags": flags,
                 "feature": feature_key(flags, os.path.basename(d)),
-                **die_for_flags(flags),
+                **DIE_CLASSIC,
             }
         )
     return items

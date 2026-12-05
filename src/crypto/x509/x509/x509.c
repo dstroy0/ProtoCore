@@ -298,7 +298,7 @@ static embed_bool extensions_read(const uint8_t *work, const uint8_t *der, size_
     return EMBED_TRUE;
 }
 
-void protocore_x509_parse(uint8_t *work)
+void protocore_x509_parse(const uint8_t *work)
 {
     (void)work;
     X509V.ok = EMBED_FALSE;

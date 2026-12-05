@@ -113,7 +113,7 @@ static size_t put_form_value(const uint8_t *work, char *out, size_t cap, size_t 
 }
 
 // Append "&<name>=<encoded value>": one more parameter of the form body.
-static size_t put_param(uint8_t *work, char *out, size_t cap, size_t at, const char *name, const char *value)
+static size_t put_param(const uint8_t *work, char *out, size_t cap, size_t at, const char *name, const char *value)
 {
     at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = cap, .at = at, .ch = '&');
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = name);

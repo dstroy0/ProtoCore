@@ -153,8 +153,8 @@ typedef struct
     void (*const verify_mac)(const uint8_t *work);
     void (*const verify_bearer)(const uint8_t *work);
     void (*const time_claims_valid)(const uint8_t *work);
-    void (*const verify_mac_at)(uint8_t *work);
-    void (*const verify_bearer_at)(uint8_t *work);
+    void (*const verify_mac_at)(const uint8_t *work);
+    void (*const verify_bearer_at)(const uint8_t *work);
     void (*const claim_int)(const uint8_t *work);
     void (*const claim_str)(const uint8_t *work);
     void (*const scope_allows)(const uint8_t *work);
@@ -165,8 +165,8 @@ typedef struct
 void protocore_jwt_verify_mac(const uint8_t *work);
 void protocore_jwt_verify_bearer(const uint8_t *work);
 void protocore_jwt_time_claims_valid(const uint8_t *work);
-void protocore_jwt_verify_mac_at(uint8_t *work);
-void protocore_jwt_verify_bearer_at(uint8_t *work);
+void protocore_jwt_verify_mac_at(const uint8_t *work);
+void protocore_jwt_verify_bearer_at(const uint8_t *work);
 void protocore_jwt_claim_int(const uint8_t *work);
 void protocore_jwt_claim_str(const uint8_t *work);
 void protocore_jwt_scope_allows(const uint8_t *work);

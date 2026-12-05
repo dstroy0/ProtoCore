@@ -168,7 +168,7 @@ static size_t hs_body_len(const uint8_t *msg)
 }
 
 // Derive one direction's record keys from a traffic secret.
-static void keys_derive(uint8_t *work, TlsRecordKeys *keys, const uint8_t *secret)
+static void keys_derive(const uint8_t *work, TlsRecordKeys *keys, const uint8_t *secret)
 {
     TlsRecordV.key.keys = keys;
     TlsRecordV.key.cipher = TlsConnectionV.conn->cfg->cipher;
@@ -215,7 +215,7 @@ static void finished_mac(const uint8_t *work, const uint8_t *base_secret, size_t
 }
 
 // Fold the message in TX into the transcript, and seal it under the handshake write keys. Bytes written to out, or 0.
-static size_t emit_encrypted(uint8_t *work, size_t msg_len, uint8_t *out, size_t out_cap)
+static size_t emit_encrypted(const uint8_t *work, size_t msg_len, uint8_t *out, size_t out_cap)
 {
     if (msg_len == 0)
     {
@@ -241,7 +241,7 @@ static void early_bind(const uint8_t *work)
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
 // One Derive-Secret of Hash.length bytes under the schedule of this connection (RFC 8446 sec 7.1). A
 // NULL p_context_length takes a context of Hash.length bytes.
-static void secret_derive(uint8_t *work, const uint8_t *secret, const char *label, const uint8_t *context,
+static void secret_derive(const uint8_t *work, const uint8_t *secret, const char *label, const uint8_t *context,
                           const size_t *p_context_length, uint8_t *out)
 {
     TlsConn *const conn = TlsConnectionV.conn;
@@ -260,7 +260,7 @@ static void secret_derive(uint8_t *work, const uint8_t *secret, const char *labe
 
 // The early secret from a PSK, then binder_key = Derive-Secret(early, "res binder", "") (RFC 8446 sec
 // 4.2.11.2, 7.1).
-static void binder_key_derive(uint8_t *work, const uint8_t *psk)
+static void binder_key_derive(const uint8_t *work, const uint8_t *psk)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     Tls13KsV.psk = psk;
@@ -271,7 +271,7 @@ static void binder_key_derive(uint8_t *work, const uint8_t *psk)
 
 // resumption_master_secret = Derive-Secret(master, "res master", CH..client Finished) (RFC 8446 sec
 // 7.1). The transcript ends at the client Finished when this step runs.
-static void resumption_master_derive(uint8_t *work)
+static void resumption_master_derive(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     transcript_peek(TLS_TERM_HASH);
@@ -282,7 +282,7 @@ static void resumption_master_derive(uint8_t *work)
 
 // The PSK of a ticket = HKDF-Expand-Label(resumption_master_secret, "resumption", ticket_nonce,
 // Hash.length) (RFC 8446 sec 4.6.1).
-static void ticket_psk_derive(uint8_t *work, const uint8_t *nonce, size_t nonce_length, uint8_t *out)
+static void ticket_psk_derive(const uint8_t *work, const uint8_t *nonce, size_t nonce_length, uint8_t *out)
 {
     secret_derive(work, TlsConnectionV.conn->terms + TLS_TERM_RESUMPTION_MASTER, "resumption", nonce, &nonce_length,
                   out);
@@ -311,7 +311,7 @@ static void uint32_big_endian_write(uint8_t *at, uint32_t value)
 
 // The whole server answer to a ClientHello: ServerHello in the clear, then the encrypted flight. Bytes written to out,
 // or a negative failure that carries an alert, in ns->i32.
-static void server_flight(uint8_t *work)
+static void server_flight(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     uint8_t *const out = TlsConnectionV.out_args.out;
@@ -628,7 +628,7 @@ static embed_bool ticket_open(const uint8_t *ticket, size_t ticket_length)
 // 4.2.11). The server takes psk_dhe_ke only. Thus the hello must list that mode. A ticket that does not
 // open leaves a full handshake. A binder that does not verify ends the handshake with decrypt_error
 // (sec 6.2). The result is FALSE when the connection failed.
-static embed_bool server_psk_accept(uint8_t *work, const uint8_t *msg, size_t len)
+static embed_bool server_psk_accept(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     const Tls13ClientHello *const hello = conn->hello;
@@ -660,7 +660,7 @@ static embed_bool server_psk_accept(uint8_t *work, const uint8_t *msg, size_t le
 #endif
 
 // A ClientHello arrived whole. Check it against the profile and answer it.
-static void server_on_client_hello(uint8_t *work, const uint8_t *msg, size_t len)
+static void server_on_client_hello(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     Tls13MsgV.parse_client_hello_args.msg = msg;
@@ -719,7 +719,7 @@ static void server_on_client_hello(uint8_t *work, const uint8_t *msg, size_t len
 // write keys (RFC 8446 sec 4.6.1). It does not join the transcript. The client Finished opened out of
 // RX into TX, and the transcript holds it now. Thus RX takes the sealed ticket and TX takes the
 // message. The result is the bytes written to out, or 0 when the ticket did not build.
-static size_t server_ticket_issue(uint8_t *work)
+static size_t server_ticket_issue(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     const TlsConnConfig *const cfg = conn->cfg;
@@ -769,7 +769,7 @@ static size_t server_ticket_issue(uint8_t *work)
 #endif
 
 // The client Finished closes the handshake: its MAC covers the transcript through server Finished.
-static void server_on_finished(uint8_t *work, const uint8_t *msg, size_t len)
+static void server_on_finished(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     // Sec 4.4.4: verify_data is Hash.length octets. Thus the suite sets its width, and it is not a constant.
@@ -848,7 +848,7 @@ void protocore_tls_connection_release(const uint8_t *work)
     mmgr_buf_zero(&conn->ks, sizeof(conn->ks));
 }
 
-void protocore_tls_connection_init(uint8_t *work)
+void protocore_tls_connection_init(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
 #if !PROTOCORE_ENABLE_TLS_CLIENT
@@ -909,7 +909,7 @@ void protocore_tls_connection_init(uint8_t *work)
 // sec 4.2.11: a server that selects a PSK selects one that this end offered. A server that selects
 // none gives a full handshake, and the early secret goes back to the one with no PSK (sec 7.1). The
 // result is FALSE when the connection failed.
-static embed_bool client_psk_settle(uint8_t *work, const Tls13ServerHello *server_hello)
+static embed_bool client_psk_settle(const uint8_t *work, const Tls13ServerHello *server_hello)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     if (server_hello->has_psk)
@@ -930,7 +930,7 @@ static embed_bool client_psk_settle(uint8_t *work, const Tls13ServerHello *serve
 }
 #endif
 
-static void client_on_server_hello(uint8_t *work, const uint8_t *msg, size_t len)
+static void client_on_server_hello(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     Tls13ServerHello server_hello;
@@ -1012,7 +1012,7 @@ static embed_bool peer_key_keep(protocore_x509_key_alg alg, const uint8_t *key, 
 // The Certificate of the peer, by the credential that the configuration of this connection accepts. That is an X.509
 // chain to cfg->ca_der (RFC 5280 sec 6.1) plus the RFC 6125 name match, or the RFC 7250 raw public key. In both cases
 // this end keeps the key that it carries, because the CertificateVerify check uses it.
-static void client_on_certificate(uint8_t *work, const uint8_t *msg, size_t len)
+static void client_on_certificate(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     const TlsConn *c = TlsConnectionV.conn;
     const uint8_t *entry = NULL;
@@ -1206,7 +1206,7 @@ static void client_on_cert_verify(const uint8_t *work, const uint8_t *msg, size_
 
 // The server Finished closes its flight. Its check fixes the transcript for the application keys. This end then answers
 // with its own Finished under the handshake write keys.
-static void client_on_server_finished(uint8_t *work, const uint8_t *msg, size_t len)
+static void client_on_server_finished(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     const uint8_t *verify_data = NULL;
@@ -1269,7 +1269,7 @@ static void client_on_server_finished(uint8_t *work, const uint8_t *msg, size_t 
 // CertificateVerify, Finished (sec 4); anything else here is out of order. A handshake from a PSK has
 // no Certificate and no CertificateVerify (sec 2.2). Any other handshake has both, and its Finished
 // comes only after a CertificateVerify that verified (sec 4.4.3).
-static void client_on_flight(uint8_t *work, const uint8_t *msg, size_t len)
+static void client_on_flight(const uint8_t *work, const uint8_t *msg, size_t len)
 {
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     const embed_bool certificate_expected = !TlsConnectionV.conn->psk_resumed;
@@ -1316,7 +1316,7 @@ static void client_on_flight(uint8_t *work, const uint8_t *msg, size_t len)
 // Offer TlsConnConfig::resume_ticket when its suite is the suite of this connection and its lifetime
 // has not ended (RFC 8446 sec 4.2.11, 4.6.1). The obfuscated_ticket_age is the age in milliseconds plus
 // the ticket_age_add, modulo 2^32 (sec 4.2.11.1).
-static void client_ticket_offer(uint8_t *work)
+static void client_ticket_offer(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     const TlsTicket *const ticket = conn->cfg->resume_ticket;
@@ -1345,7 +1345,7 @@ static void client_ticket_offer(uint8_t *work)
 // binder of a 1-byte length and Hash.length zero bytes. The binder is a Finished MAC over the
 // transcript up to that list, under the binder key (RFC 8446 sec 4.2.11.2). The step writes the binder
 // over the zero bytes, then folds the rest of the hello in.
-static void client_hello_transcript_add(uint8_t *work, size_t hello_length)
+static void client_hello_transcript_add(const uint8_t *work, size_t hello_length)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     if (!conn->psk_offered)
@@ -1537,7 +1537,7 @@ void protocore_tls_connection_alert(const uint8_t *work)
     TlsConnectionV.u8 = TlsConnectionV.conn->alert;
 }
 
-void protocore_tls_connection_seal_app(uint8_t *work)
+void protocore_tls_connection_seal_app(const uint8_t *work)
 {
     TlsConnectionV.n = 0;
     if (!TlsConnectionV.conn->ap_keys_ready)
@@ -1554,7 +1554,7 @@ void protocore_tls_connection_seal_app(uint8_t *work)
 // sec 4.6.1). A ticket past PROTOCORE_TLS_TICKET_MAX or with a lifetime of 0 stays out of the store.
 // The store keeps a lifetime past TLS_TICKET_LIFETIME_LIMIT as that limit. The result is FALSE when
 // the message does not parse.
-static embed_bool client_ticket_keep(uint8_t *work, const uint8_t *message, size_t message_length)
+static embed_bool client_ticket_keep(const uint8_t *work, const uint8_t *message, size_t message_length)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     Tls13NewSessionTicket new_ticket;
@@ -1589,7 +1589,7 @@ static embed_bool client_ticket_keep(uint8_t *work, const uint8_t *message, size
 // record can carry more than one. The client reads each one. This end supports no other handshake
 // message after the handshake. The result is FALSE when a message is not a NewSessionTicket, or when
 // it does not parse.
-static embed_bool client_tickets_read(uint8_t *work, // NOSONAR(c:S995): the resumption arm writes through it
+static embed_bool client_tickets_read(const uint8_t *work, // NOSONAR(c:S995): the resumption arm writes through it
                                       const uint8_t *plain, size_t plain_length)
 {
     size_t message_at = 0u;

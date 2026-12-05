@@ -694,7 +694,8 @@ static embed_bool protocore_csrf_gate(uint8_t slot_id, HttpReq *req, HttpMethod 
 #endif // PROTOCORE_ENABLE_CSRF
 
 #if PROTOCORE_ENABLE_WEBSOCKET
-static void handle_ws_route(uint8_t *work, uint8_t slot_id, const HttpReq *req, HttpMethod method, const HttpRoute *r)
+static void handle_ws_route(const uint8_t *work, uint8_t slot_id, const HttpReq *req, HttpMethod method,
+                            const HttpRoute *r)
 {
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Upgrade");
     const char *upgrade_hdr = http_parser_text;

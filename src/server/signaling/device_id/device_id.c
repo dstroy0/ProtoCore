@@ -29,7 +29,7 @@ static char hex_digit(const uint8_t *work, uint8_t nibble)
     return HexV.ch;
 }
 
-void protocore_device_id_from_mac(uint8_t *work)
+void protocore_device_id_from_mac(const uint8_t *work)
 {
     (void)work;
     const uint8_t *mac = DeviceIdV.args.mac;

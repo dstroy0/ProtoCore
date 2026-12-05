@@ -333,7 +333,7 @@ void protocore_jwt_time_claims_valid(const uint8_t *work)
 }
 
 // The MAC first, then the time claims: a token that fails either is not accepted.
-void protocore_jwt_verify_mac_at(uint8_t *work)
+void protocore_jwt_verify_mac_at(const uint8_t *work)
 {
     protocore_jwt_verify_mac(work);
     if (!JwtV.ok)
@@ -343,7 +343,7 @@ void protocore_jwt_verify_mac_at(uint8_t *work)
     protocore_jwt_time_claims_valid(work);
 }
 
-void protocore_jwt_verify_bearer_at(uint8_t *work)
+void protocore_jwt_verify_bearer_at(const uint8_t *work)
 {
     protocore_jwt_verify_bearer(work);
     if (!JwtV.ok)
