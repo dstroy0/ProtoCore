@@ -1,7 +1,7 @@
 # Host examples (C, CMake, TAP)
 
 Each example here is a program of the host in plain C. It runs the library and its own TCP/IP stack on a TAP
-device of Linux. Each one is the twin of an example in [`examples/esp-idf/`](../esp-idf/README.md): the same
+device of Linux or of Windows. Each one is the twin of an example in [`examples/esp-idf/`](../esp-idf/README.md): the same
 services, with the TAP device in place of Wi-Fi.
 
 | Example                      | Twin of                                                               | Services                                           |
@@ -15,7 +15,7 @@ after the start.
 
 ## What you need
 
-- Linux, with the `tun` module (`/dev/net/tun`).
+- Linux, with the `tun` module (`/dev/net/tun`). For Windows, see [Windows](#windows).
 - CMake 3.16 or later, a build tool that CMake can drive, and a C11 compiler.
 - The libraries under `include/`: `git submodule update --init`.
 
@@ -45,6 +45,37 @@ snmpget -v2c -c public 10.77.0.2 1.3.6.1.4.1.49374.10.0
 
 A Modbus TCP client reads the input register 0 (the uptime in seconds) and writes the holding register 0 (the
 setpoint). The dashboard shows the setpoint.
+
+## Windows
+
+On Windows the TAP device is the driver in [`ports/host/win_tap`](../../ports/host/win_tap/). It gives Windows
+one virtual Ethernet adapter, the "ProtoCore TAP Adapter". The driver has a test signature. Thus Windows uses it
+only in test mode.
+
+You need:
+
+- Windows 10 or 11 on x64, in test mode: `bcdedit /set testsigning on` as an administrator, then restart.
+- The MSVC x64 build tools, the Windows Driver Kit 10.0.26100.0, and `openssl`.
+- CMake, a build tool that CMake can drive, and a C11 compiler for the examples.
+
+Build the driver, then install it from a shell of an administrator. The install adds the test certificate to the
+Root store and the TrustedPublisher store. Then it adds the adapter and gives it the host address 10.77.0.1/24:
+
+```powershell
+pwsh ports/host/win_tap/build_win_tap.ps1
+pwsh ports/host/win_tap/install_win_tap.ps1
+```
+
+Build the example as on Linux. Run it from a shell of an administrator, because only an administrator can open the
+control device of the driver:
+
+```powershell
+cmake -S examples/host/minimal -B build/host/minimal -G Ninja
+cmake --build build/host/minimal
+build\host\minimal\minimal.exe pctap0
+```
+
+`pwsh ports/host/win_tap/uninstall_win_tap.ps1` removes the adapter, the driver and the test certificate.
 
 ## How the build works
 
