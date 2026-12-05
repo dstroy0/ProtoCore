@@ -7,15 +7,27 @@
 #
 #     pwsh ports/host/win_tap/build_win_tap.ps1
 #
-# The script needs the MSVC x64 tools, the Windows Driver Kit 10.0.26100.0 and openssl. The tool vswhere finds the
-# default MSVC toolset of the newest Visual Studio that has the x64 tools. Set the three variables below to build with
+# The script needs the MSVC x64 tools, the Windows Driver Kit for Windows 10 or later, and openssl. The tool vswhere
+# finds the default MSVC toolset of the newest Visual Studio that has the x64 tools. The newest version of the kit
+# that has the kernel headers (km\ndis.h) is the version of the build. Set the three variables below to build with
 # other versions.
 param(
     [string]$Msvc = '',
     [string]$Kit = 'C:\Program Files (x86)\Windows Kits\10',
-    [string]$KitVersion = '10.0.26100.0'
+    [string]$KitVersion = ''
 )
 $ErrorActionPreference = 'Stop'
+
+if ($KitVersion -eq '') {
+    $versions = @(Get-ChildItem "$Kit\Include" -Directory -ErrorAction SilentlyContinue)
+    $kernel = $versions | Where-Object { Test-Path "$($_.FullName)\km\ndis.h" } |
+        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+    if (-not $kernel) {
+        throw "no version under $Kit\Include has km\ndis.h (found: $($versions.Name -join ', ')): set -KitVersion"
+    }
+    $KitVersion = $kernel.Name
+}
+Write-Output "kit $KitVersion"
 
 if ($Msvc -eq '') {
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
