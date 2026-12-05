@@ -1268,6 +1268,22 @@
       "tests": ["unit/src/crypto/cipher/test_aes_block"]
     },
 
+    "native_sp800_vectors": {
+      "desc": "AES-256-CTR, AES-CMAC, AES-CCM and the counter-mode KDF against the NIST SP 800-38A, 38B, 38C and 108 vectors.",
+      "flags": ["-DPROTOCORE_ENABLE_AESCCM=1"],
+      "src": [
+        "+<crypto/cipher/aes_block/aes_block.c>",
+        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
+        "+<crypto/mac/aes_cmac/aes_cmac.c>",
+        "+<crypto/aead/aesccm/aesccm.c>",
+        "+<crypto/ct_eq/ct_eq.c>",
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/kdf/kdf/kdf.c>"
+      ],
+      "tests": ["unit/src/crypto/test_sp800_vectors"]
+    },
+
     "native_sha256_kat_hw": {
       "desc": "The RFC 6234 SHA-256 vectors a second time with the accelerator arm selected, answered by the host SHA HAL so both arms run natively.",
       "flags": ["-DPROTOCORE_HAS_HW_SHA=1"],

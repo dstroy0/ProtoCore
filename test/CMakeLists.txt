@@ -11303,6 +11303,35 @@ protocore_env(native_southbound
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# AES-256-CTR, AES-CMAC, AES-CCM and the counter-mode KDF against the NIST SP 800-38A, 38B, 38C and 108 vectors.
+protocore_env(native_sp800_vectors
+  SUITE unit/src/crypto/test_sp800_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/cipher/aes_block/aes_block.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/aes_cmac/aes_cmac.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesccm/aesccm.c"
+    "${PROTOCORE_ROOT}/src/crypto/ct_eq/ct_eq.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/kdf/kdf/kdf.c"
+  DEFINES
+    "PROTOCORE_ENABLE_AESCCM=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # Single-page-app route decision (server/web/spa_router): the serve-file / serve-shell / passthrough decision from a request path (extension test + API prefix).
 protocore_env(native_spa_router
   SUITE unit/src/server/web/spa_router/test_spa_router
