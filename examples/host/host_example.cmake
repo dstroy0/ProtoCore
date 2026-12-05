@@ -1,0 +1,63 @@
+# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The build of one host example: the library and one main.c, as a program of the host, on a TAP device.
+#
+# The project of an example sets its features as options before it includes this file, and then calls
+# protocore_host_example(<name> <main.c>). The options decide which modules exist. Thus the program links only
+# the modules that pass their gate.
+#
+# The base is that of test/CMakeLists.txt: the widths of the board profile, the clock of the caller, and
+# MMgr with no engine. The platform of the host comes from test/core_setup/hal/host, as it does for
+# test/core_setup/hal/host/tap_echo.c.
+
+cmake_minimum_required(VERSION 3.16)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+get_filename_component(PROTOCORE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
+
+add_compile_definitions(EMBED_WORD_BITS=32 EMBED_INDEX_BITS=32)
+add_compile_definitions(EMBED_CLOCK_SOURCE=EMBED_CLOCK_CALLER EMBED_CLOCK_HZ=1000000000
+                        PRAET_RECOVERY=0 PRAET_CHANNELS=8 PRAET_SETTLE_MICROS=0 PRAET_KEEPALIVE_MICROS=1000)
+add_compile_definitions(_POSIX_C_SOURCE=200809L PROTOCORE_HAS_NET_STACK=1)
+# The program runs the stack and the server in its one thread, and so no worker task runs them. The task calls of
+# test/core_setup/hal/host record a task and do not run it.
+add_compile_definitions(PROTOCORE_HAS_SCHEDULER=0)
+add_compile_options(-O1 -ffunction-sections -fdata-sections)
+
+# The stack, the server and its route table. An example adds its own features to these.
+set(PROTOCORE_ENABLE_TCP ON CACHE BOOL "" FORCE)
+set(PROTOCORE_ENABLE_HTTP_ROUTE ON CACHE BOOL "" FORCE)
+
+list(APPEND CMAKE_MODULE_PATH "${PROTOCORE_ROOT}/cmake")
+include(ProtoCoreModule)
+add_subdirectory("${PROTOCORE_ROOT}/src" "${CMAKE_CURRENT_BINARY_DIR}/pc_src")
+add_subdirectory("${PROTOCORE_ROOT}/ports" "${CMAKE_CURRENT_BINARY_DIR}/pc_ports")
+add_subdirectory("${PROTOCORE_ROOT}/include" "${CMAKE_CURRENT_BINARY_DIR}/pc_include")
+target_include_directories(pc_config INTERFACE "${PROTOCORE_ROOT}/test/core_setup/hal/host")
+# The device answers of a host (host_platform.c), and its physical backend. That backend is a link that can be up,
+# and it answers from its own state (physical.h).
+add_subdirectory("${PROTOCORE_ROOT}/test/core_setup/hal/host" "${CMAKE_CURRENT_BINARY_DIR}/pc_hal_host")
+
+# One program: main.c, each module that passed its gate, MMgr with its host hooks, and idemIP.
+#
+# A module can name, as a dependency, a module whose gate is off. That module has no target, and the
+# linker would then read its name as a library. A module with its gate off holds nothing. Thus an empty
+# target under its name stands for it.
+function(protocore_host_example name main_source)
+  get_property(_modules GLOBAL PROPERTY PROTOCORE_MODULE_TARGETS)
+  foreach(_module IN LISTS _modules)
+    get_target_property(_deps ${_module} INTERFACE_LINK_LIBRARIES)
+    foreach(_dep IN LISTS _deps)
+      if(_dep MATCHES "^pc_" AND NOT TARGET ${_dep})
+        add_library(${_dep} INTERFACE)
+      endif()
+    endforeach()
+  endforeach()
+  add_executable(${name} "${main_source}")
+  target_link_libraries(${name} PRIVATE ${_modules} pc_mmgr pc_mmgr_host_hooks pc_idemip m)
+  if(NOT WIN32)
+    target_link_options(${name} PRIVATE -Wl,--gc-sections)
+  endif()
+endfunction()

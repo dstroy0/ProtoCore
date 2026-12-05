@@ -1,0 +1,65 @@
+name: Host Examples
+
+# Builds each example under examples/host/ as a program of the host, with CMake and the compiler of the runner. Then
+# it starts the program on a TAP device and runs examples/host/check_host_example.py against it. The check sends a
+# request to each service of the example and compares the reply with what the example gives.
+#
+# The runner makes pctap0 with 10.77.0.1/24 on its side and gives the device to its own user. Thus the program
+# attaches it without root. The example takes 10.77.0.2.
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "src/**"
+      - "include/**"
+      - "ports/**"
+      - "cmake/**"
+      - "test/core_setup/hal/host/**"
+      - "examples/host/**"
+      - ".github/workflows/host-examples.yml"
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "src/**"
+      - "include/**"
+      - "ports/**"
+      - "cmake/**"
+      - "test/core_setup/hal/host/**"
+      - "examples/host/**"
+      - ".github/workflows/host-examples.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: host-examples-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.example }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [minimal, Industrial]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true # include/MMgr, include/idemIP and include/embedded_types: the library builds against them
+
+      - name: Install Ninja
+        run: sudo apt-get update -qq && sudo apt-get install -y ninja-build
+
+      - name: Build
+        run: |
+          cmake -S examples/host/${{ matrix.example }} -B build/host/${{ matrix.example }} -G Ninja
+          cmake --build build/host/${{ matrix.example }} -j "$(nproc)"
+
+      - name: Make the TAP device
+        run: |
+          sudo ip tuntap add dev pctap0 mode tap user "$(id -un)"
+          sudo ip addr add 10.77.0.1/24 dev pctap0
+          sudo ip link set pctap0 up
+
+      - name: Check
+        run: python3 examples/host/check_host_example.py ${{ matrix.example }} build/host/${{ matrix.example }}/${{ matrix.example }}

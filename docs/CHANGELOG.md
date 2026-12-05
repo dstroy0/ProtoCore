@@ -494,8 +494,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
-- The SSH connection cellblocks and the EdgeCache proxy span sit at the top of the classic die's second DRAM segment, the self-test turns on the hashes it calls, and the docs build without verbatim or reference warnings. ([`ac20a7e`](https://github.com/dstroy0/ProtoCore/commit/ac20a7ef96e751eaef02dcda2f2a922b445be693))
-- The idemIP pools sit at fixed addresses in the second DRAM segment of each Xtensa die, and every example builds for the classic die again. ([`162de6e`](https://github.com/dstroy0/ProtoCore/commit/162de6e2f9ba17776f436c8d6972dc92a82cecff))
+- The memory of each SSH connection and of the EdgeCache proxy sits at the top of the second DRAM segment of the classic die. The self-test turns on the hashes that it calls. The documentation builds with no warning from Doxygen. ([`ac20a7e`](https://github.com/dstroy0/ProtoCore/commit/ac20a7ef96e751eaef02dcda2f2a922b445be693))
+- Each idemIP pool sits at a fixed address in the second DRAM segment of each Xtensa die. Every example builds for the classic die again. ([`162de6e`](https://github.com/dstroy0/ProtoCore/commit/162de6e2f9ba17776f436c8d6972dc92a82cecff))
 - The Arduino build links the vendor archives as the Arduino IDE ships them. ([`170fda5`](https://github.com/dstroy0/ProtoCore/commit/170fda5669fa4ad7091c03e485662f41ee6a39d0))
 - The footprint table in `docs/README.md` matches the current `footprints.json`. ([`c25e973`](https://github.com/dstroy0/ProtoCore/commit/c25e973d13305ebcf2c2cd95918de0a5b1600c1c))
 - Each failed ESP32 example builds and links on the host, and WebDAV turns on the RNG of the classic profile. ([`07e7fd0`](https://github.com/dstroy0/ProtoCore/commit/07e7fd0fd3f01ba325f0d88bb32b6893a7fac5f3))
