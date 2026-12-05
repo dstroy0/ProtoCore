@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`5c8441d`](https://github.com/dstroy0/ProtoCore/commit/5c8441d2e384333df8f03130b90289924e9a9128))
 - update CHANGELOG.md [skip ci] ([`b6f6682`](https://github.com/dstroy0/ProtoCore/commit/b6f6682819935cf80e081bac26dfb5cabcdfb814))
 - update CHANGELOG.md [skip ci] ([`58c3b58`](https://github.com/dstroy0/ProtoCore/commit/58c3b58fc1085121f28406f24193abde28f0de6a))
 - update CHANGELOG.md [skip ci] ([`69c157b`](https://github.com/dstroy0/ProtoCore/commit/69c157b7646da310594a12863e7cf9f4622655f2))
@@ -508,6 +509,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A new suite checks SHA-1 and SHA-512 against the FIPS 180 and RFC 6234 vectors, on the software arm and on the accelerator arm. ([`c2762e7`](https://github.com/dstroy0/ProtoCore/commit/c2762e7443e26b7d8b5bc7dac3cce525fef7fe77))
 - A host twin of the SSH example echoes each channel, and the ssh peer asks for no terminal and ends its client after the echo. ([`058a609`](https://github.com/dstroy0/ProtoCore/commit/058a60986a39ea373df6d347a3db60f6d766194f))
 - A new suite checks AES-256-CTR, AES-CMAC, AES-CCM and the KDF of SP 800-108 against the NIST and RFC 4493 vectors. ([`5d4d22e`](https://github.com/dstroy0/ProtoCore/commit/5d4d22e795307af6b1ad630197669c80d1d4bde8))
 - The SSH server holds a packet until the send window takes all of it, and a host twin of SSHSftp runs the OpenSSH clients. ([`9883f04`](https://github.com/dstroy0/ProtoCore/commit/9883f047ed54e8e02ae39f1daf8e83b0333830c3))
