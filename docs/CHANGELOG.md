@@ -488,9 +488,9 @@ This file records each important change to ProtoCore.
 ### Changes
 
 - ProtoCore takes the idemIP that quotes RFC 4987 Appendix A word for word. ([`713e23a`](https://github.com/dstroy0/ProtoCore/commit/713e23ab7e57e35467ad9f548494894caf656d2e))
-- The footprint table in docs/README.md matches the current footprints.json. ([`4a45554`](https://github.com/dstroy0/ProtoCore/commit/4a455547757c8e2ffd584aa0bbd4053fde30c9e0))
-- The GraphQL StringValue decoder follows sec 2.9.4, wamp and the PROPPATCH walk scan through MMgr, and the overrides table lists every tunable with its brief. ([`4e01878`](https://github.com/dstroy0/ProtoCore/commit/4e01878230eb9504c1dbe96de216fe7baca31e29))
-- The pools go in PSRAM on an ESP32 that has it, the SonarCloud issues are fixed, and CI passes with the RFC text as published. ([`ca0aed0`](https://github.com/dstroy0/ProtoCore/commit/ca0aed051dcd9d30866267a31f247fd34d3403d6))
+- The footprint table in `docs/README.md` matches the current `footprints.json`. ([`4a45554`](https://github.com/dstroy0/ProtoCore/commit/4a455547757c8e2ffd584aa0bbd4053fde30c9e0))
+- The GraphQL StringValue decoder follows sec 2.9.4. The WAMP reader and the PROPPATCH walk scan through MMgr. The README gives each tunable with its brief. ([`4e01878`](https://github.com/dstroy0/ProtoCore/commit/4e01878230eb9504c1dbe96de216fe7baca31e29))
+- Each pool goes in PSRAM on an ESP32 that has it. This fixes the SonarCloud issues, and CI passes with the RFC text as published. ([`ca0aed0`](https://github.com/dstroy0/ProtoCore/commit/ca0aed051dcd9d30866267a31f247fd34d3403d6))
 - The idemIP adapter sends the SYN,ACK of a SYN cookie from the addresses of the frame. Thus each rig serves through a SYN flood. ([`91a5d1a`](https://github.com/dstroy0/ProtoCore/commit/91a5d1aec85deb8a38a6ee2088d1b923c4c7a2aa))
 - Each SSH rig sets the size of its memory regions, its UDP tables and its SFTP handle table to the measured peak. A pin of `PROTOCORE_SECURE_ARENA_SIZE` sets only the sum. ([`31375ee`](https://github.com/dstroy0/ProtoCore/commit/31375eed5c5a44879572066ad3117579bbc0a709))
 - SCP serves a download, and SFTP waits for room on the wire. Each rig serves LittleFS through a RAM block buffer on a partition table of full size. A pool entry stays after its last event in the queue. ([`8251278`](https://github.com/dstroy0/ProtoCore/commit/8251278dbdbe25e07d3eb0d769d4e43068096247))

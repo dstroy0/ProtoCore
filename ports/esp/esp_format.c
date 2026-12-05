@@ -24,11 +24,15 @@
  *
  * Each definition takes ESP_FORMAT_BLOB_WORDS words. That is more than any format of a prebuilt object names. A word
  * past the ones the call passed is a word of the frame of the caller, which the format never reads.
+ *
+ * Only an Arduino build binds the vendor archives. library.json runs pio_bind_blob_format_calls.py for each PlatformIO
+ * build of the library. That script binds only the archives of the Arduino package. An ESP-IDF build keeps the C
+ * library and the lib_printf of ESP-IDF. Thus this file is empty there.
  */
 
 #include "config/platform/platform.h"
 
-#if PROTOCORE_VENDOR_ESP
+#if PROTOCORE_VENDOR_ESP && defined(ARDUINO)
 
 #include "cellularum_laboro/cellularum_laboro.h" // The length of the text of puts (cellul.len).
 #include "esp_log_level.h"                       // The level of the ESP_LOGI of the vendor lib_printf (ESP_LOG_INFO).
@@ -275,4 +279,4 @@ ESP_FORMAT_BLOB_LOG_BINDING(phy_printf)
 ESP_FORMAT_BLOB_LOG_BINDING(rtc_printf)
 ESP_FORMAT_BLOB_LOG_BINDING(coexist_printf)
 
-#endif // PROTOCORE_VENDOR_ESP
+#endif // PROTOCORE_VENDOR_ESP && defined(ARDUINO)

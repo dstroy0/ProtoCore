@@ -187,7 +187,6 @@ src/crypto/x509/x509_types/x509_types.h	10
 src/crypto/x509/x509_verify/x509_verify.c	18
 src/crypto/x509/x509_verify/x509_verify.h	22
 src/derived_sizing.h	16
-src/network_drivers/application/binary_asset_blobs/binary_asset_blobs.h	1
 src/network_drivers/application/dns/dns_resolver/dns_resolver.c	1
 src/network_drivers/application/file_serving/file_serving.h	22
 src/network_drivers/application/http_range/http_range.c	4
