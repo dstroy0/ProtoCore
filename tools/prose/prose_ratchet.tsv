@@ -1219,7 +1219,6 @@ test/servers/peers/opcua_peer.py	1
 test/servers/peers/simatic_peer.py	4
 test/servers/peers/sparkplug_peer.py	1
 test/servers/peers/sse_peer.py	1
-test/servers/peers/ssh_peer.py	10
 test/servers/peers/syslog_peer.py	1
 test/servers/peers/wamp_peer.py	1
 test/servers/peers/webdav_peer.py	2

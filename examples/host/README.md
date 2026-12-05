@@ -4,11 +4,12 @@ Each example here is a program of the host in plain C. It runs the library and i
 device of Linux or of Windows. Each one is the twin of an example in [`examples/esp-idf/`](../esp-idf/README.md): the same
 services, with the TAP device in place of Wi-Fi.
 
-| Example                      | Twin of                                                               | Services                                           |
-| ---------------------------- | --------------------------------------------------------------------- | -------------------------------------------------- |
-| [`minimal/`](minimal/)       | [`esp-idf/minimal`](../esp-idf/minimal/)                              | HTTP on TCP port 80, one route                     |
-| [`Industrial/`](Industrial/) | [`esp-idf/Industrial_ESPIDF`](../esp-idf/Industrial_ESPIDF/README.md) | HTTP dashboard, Modbus TCP on 502, SNMP on UDP 161 |
-| [`SSHSftp/`](SSHSftp/)       | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)               | SFTP and SCP over SSH on TCP port 22, RAM store    |
+| Example                      | Twin of                                                               | Services                                            |
+| ---------------------------- | --------------------------------------------------------------------- | --------------------------------------------------- |
+| [`minimal/`](minimal/)       | [`esp-idf/minimal`](../esp-idf/minimal/)                              | HTTP on TCP port 80, one route                      |
+| [`Industrial/`](Industrial/) | [`esp-idf/Industrial_ESPIDF`](../esp-idf/Industrial_ESPIDF/README.md) | HTTP dashboard, Modbus TCP on 502, SNMP on UDP 161  |
+| [`SSH/`](SSH/)               | [`L5-Session/SSH`](../L5-Session/SSH/README.md)                       | SSH on TCP port 22, an echo of each session channel |
+| [`SSHSftp/`](SSHSftp/)       | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)               | SFTP and SCP over SSH on TCP port 22, RAM store     |
 
 The program takes the address 10.77.0.2/24 on the TAP device. The host side of the device has 10.77.0.1/24.
 The stack claims its address with the probes of RFC 5227 first, and so the first reply comes some seconds
@@ -47,8 +48,15 @@ snmpget -v2c -c public 10.77.0.2 1.3.6.1.4.1.49374.10.0
 A Modbus TCP client reads the input register 0 (the uptime in seconds) and writes the holding register 0 (the
 setpoint). The dashboard shows the setpoint.
 
-For the SSH example, use `SSHSftp` in place of `minimal`. The program draws a new ssh-ed25519 host key at each start,
-and the password is `s3cret` for the user `admin`. Then:
+The two SSH examples draw a new ssh-ed25519 host key at each start, and the password is `s3cret` for the user
+`admin`. For the echo, use `SSH` in place of `minimal`. The server refuses a terminal, and sends each byte of the
+shell channel back:
+
+```sh
+ssh -T -o StrictHostKeyChecking=no admin@10.77.0.2
+```
+
+For the file services, use `SSHSftp` in place of `minimal`. Then:
 
 ```sh
 sftp -P 22 -o StrictHostKeyChecking=no admin@10.77.0.2
@@ -102,9 +110,11 @@ it runs one pass of the stack (`protocore_net_pass`), and then the server (`hand
 
 The **Host Examples** CI job builds each example, makes the TAP device, and runs
 [`check_host_example.py`](check_host_example.py). The check sends one request to each service and compares
-the reply with what the example gives. For `SSHSftp` it runs the sftp interop peer
-([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the OpenSSH
-clients and compares each byte:
+the reply with what the example gives. For `SSH` it runs the ssh interop peer with `--matrix`
+([`test/servers/peers/ssh_peer.py`](../../test/servers/peers/ssh_peer.py)). The OpenSSH client then opens one session
+for each key exchange, cipher and MAC that the server offers, and reads the echo back. For `SSHSftp` it runs the sftp
+interop peer ([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the
+OpenSSH clients and compares each byte:
 
 ```sh
 python3 examples/host/check_host_example.py minimal build/host/minimal/minimal
