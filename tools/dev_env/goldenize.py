@@ -1100,7 +1100,7 @@ def wraps_body(s, at):
         # The gate's own #endif. Only the linkage close and the include guard's #endif may follow
         # it - a declaration after it is one this condition does not cover. So it is not the gate.
         rest = re.sub(r"/\*.*?\*/|//[^\n]*", " ", s[at + m.end() :], flags=re.S)
-        rest = re.sub(r"^[ \t]*PROTOCORE_(?:BEGIN|END)_DECLS[ \t]*$", "", rest, flags=re.M)
+        rest = re.sub(r"^[ \t]*EMBED_(?:BEGIN|END)_DECLS[ \t]*$", "", rest, flags=re.M)
         return re.sub(r"^[ \t]*#[ \t]*endif\b[^\n]*$", "", rest, count=1, flags=re.M).strip() == ""
     return False
 

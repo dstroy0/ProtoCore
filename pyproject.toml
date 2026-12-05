@@ -12,3 +12,13 @@ line-length = 120
 force-exclude = '''
 ^/tools/prose/ste_check\.py$
 '''
+
+# coverage.py, for the tests of the Python tools. tools/ci_tooling/sonar/python_coverage.py runs each test under it, and
+# the SonarCloud scan reads the report. relative_files gives paths from the root of the checkout, which the scan
+# resolves. The tests are not source, and thus they are not in the report.
+[tool.coverage.run]
+source = ["tools"]
+omit = ["tools/**/test_*.py", "tools/**/*_test.py"]
+parallel = true
+relative_files = true
+data_file = "build/pycov/coverage"
