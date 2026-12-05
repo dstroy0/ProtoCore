@@ -61,7 +61,7 @@ typedef struct
 
 // Put the configured UDP DSCP on the control block, on each send. Thus a change through
 // DiffServ.set_udp() gets to the next datagram.
-static void apply_dscp(protocore_udp_pcb *pcb)
+static void apply_dscp(const protocore_udp_pcb *pcb)
 {
 #if PROTOCORE_ENABLE_DIFFSERV
     uint8_t dscp = protocore_diffserv_udp_dscp();

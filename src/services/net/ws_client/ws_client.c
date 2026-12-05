@@ -857,42 +857,42 @@ void protocore_ws_client_close(uint8_t *work)
 
 #else // no network stack: the codec stands alone and the connection calls answer no
 
-void protocore_ws_client_on_message(uint8_t *work)
+void protocore_ws_client_on_message(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
 }
 
-void protocore_ws_client_connect(uint8_t *work)
-{
-    (void)work;
-    WsClientV.ok = EMBED_FALSE;
-}
-
-void protocore_ws_client_send_text(uint8_t *work)
+void protocore_ws_client_connect(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_send_binary(uint8_t *work)
+void protocore_ws_client_send_text(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_loop(uint8_t *work)
+void protocore_ws_client_send_binary(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_connected(uint8_t *work)
+void protocore_ws_client_loop(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_close(uint8_t *work)
+void protocore_ws_client_connected(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
+{
+    (void)work;
+    WsClientV.ok = EMBED_FALSE;
+}
+
+void protocore_ws_client_close(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
 }

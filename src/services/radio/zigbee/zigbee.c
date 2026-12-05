@@ -14,6 +14,7 @@
 
 #if PROTOCORE_ENABLE_ZIGBEE
 
+#include "memoria_operor/memoria_operor.h" // memor.cpy: the payload out of the frame
 #include "services/radio/zigbee/zigbee.h"
 #include "shared/crc/crc.h" // PROTOCORE_CRC16_IBM_3740
 
@@ -176,10 +177,7 @@ int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, u
     {
         *control = un[0];
     }
-    for (uint16_t i = 0; i < plen; i++)
-    {
-        payload[i] = un[1 + i];
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = payload, .src = un + 1, .bytes = plen);
     if (pay_len)
     {
         *pay_len = plen;

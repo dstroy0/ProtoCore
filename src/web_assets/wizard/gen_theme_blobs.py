@@ -126,7 +126,7 @@ def render_header(themes):
         "/** @brief Dispatch table. A caller reads it by offset. PROTOCORE_NS_LAYOUT below asserts its layout. */",
         "typedef struct",
         "{",
-        "    const char *(*css)(uint8_t *, const char *);",
+        "    const char *(*css)(const uint8_t *, const char *);",
         "} BinaryAssetBlobsNs;",
         "PROTOCORE_NS_LAYOUT(BinaryAssetBlobsNs, css);",
         "",
@@ -136,7 +136,7 @@ def render_header(themes):
         " * @param name The theme name, NUL-terminated.",
         " * @return The NUL-terminated minified CSS, or NULL where the build holds no theme by that name.",
         " */",
-        "const char *protocore_binary_asset_blobs_css(uint8_t *work, const char *name);",
+        "const char *protocore_binary_asset_blobs_css(const uint8_t *work, const char *name);",
         "",
         "/** @brief Module namespace. */",
         "PROTOCORE_NS BinaryAssetBlobsNs BinaryAssetBlobs PROTOCORE_UNUSED = {.css = protocore_binary_asset_blobs_css};",
@@ -192,7 +192,7 @@ def render_source(themes):
     )
     lines += [
         "",
-        "const char *protocore_binary_asset_blobs_css(uint8_t *work, const char *name)",
+        "const char *protocore_binary_asset_blobs_css(const uint8_t *work, const char *name)",
         "{",
         "    (void)work;",
         "",

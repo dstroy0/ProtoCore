@@ -362,7 +362,7 @@ void protocore_espnow_broadcast(const uint8_t *work)
 
 #else // host build - no radio
 
-void protocore_espnow_begin(uint8_t *work)
+void protocore_espnow_begin(uint8_t *work) // NOSONAR(c:S995): the radio arm writes through it
 {
     (void)work;
     uint8_t channel = EspnowV.begin_args.channel;

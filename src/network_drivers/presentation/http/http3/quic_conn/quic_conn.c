@@ -650,7 +650,7 @@ static embed_bool quic_conn_take(QuicConnCtx *qc, const uint8_t *datagram, size_
 // --- Send path -------------------------------------------------------------------------------
 
 // Append the owed ACK frame for space @p s (RFC 9000 sec 13.2); returns bytes written.
-static size_t build_ack_frame(uint8_t *work, QuicPnSpace *s, uint8_t *buf, size_t cap)
+static size_t build_ack_frame(const uint8_t *work, QuicPnSpace *s, uint8_t *buf, size_t cap)
 {
     if (!s->ack_eliciting_rx || !s->have_rx)
     {
@@ -668,7 +668,7 @@ static size_t build_ack_frame(uint8_t *work, QuicPnSpace *s, uint8_t *buf, size_
 
 // Append the CRYPTO flight for INITIAL/HANDSHAKE (ServerHello / EE..Finished). Returns the bytes written. Sets *ae when
 // it writes a CRYPTO frame that elicits an ACK.
-static size_t build_crypto_frame(uint8_t *work, const QuicConnCtx *qc, int level, QuicPnSpace *s, uint8_t *buf,
+static size_t build_crypto_frame(const uint8_t *work, const QuicConnCtx *qc, int level, QuicPnSpace *s, uint8_t *buf,
                                  size_t cap, embed_bool *ae)
 {
     if (level != QUIC_ENC_INITIAL && level != QUIC_ENC_HANDSHAKE)
@@ -704,7 +704,8 @@ static size_t build_crypto_frame(uint8_t *work, const QuicConnCtx *qc, int level
 }
 
 // Append 1-RTT extras (HANDSHAKE_DONE + stream data) at APP level; returns bytes written, sets *ae.
-static size_t build_app_frames(uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, size_t cap, embed_bool *ae)
+static size_t build_app_frames(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, size_t cap,
+                               embed_bool *ae)
 {
     if (level != QUIC_ENC_APP)
     {

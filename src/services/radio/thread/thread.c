@@ -14,6 +14,7 @@
 
 #if PROTOCORE_ENABLE_THREAD
 
+#include "memoria_operor/memoria_operor.h" // memor.cpy: the payload out of the frame
 #include "services/radio/thread/thread.h"
 #include "shared/crc/crc.h" // PROTOCORE_CRC16_X25
 
@@ -927,10 +928,7 @@ int protocore_thread_spinel_frame_decode(const uint8_t *work, const uint8_t *raw
     {
         return -1;
     }
-    for (uint16_t i = 0; i < plen; i++)
-    {
-        payload[i] = un[i];
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = payload, .src = un, .bytes = plen);
     if (pay_len)
     {
         *pay_len = plen;

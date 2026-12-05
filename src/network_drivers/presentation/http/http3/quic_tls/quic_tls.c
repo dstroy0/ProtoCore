@@ -415,7 +415,7 @@ static embed_bool process_client_hello(uint8_t *work, QuicTls *qt, const uint8_t
     return EMBED_TRUE;
 }
 
-static embed_bool process_client_finished(uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len)
+static embed_bool process_client_finished(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len)
 {
     if (msg[0] != TLS_HS_FINISHED || msg_len != 4 + 32)
     { // Finished here. Thus the type arm cannot be taken

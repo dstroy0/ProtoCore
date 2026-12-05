@@ -240,7 +240,7 @@ typedef struct
 
 // Stamp a control block with the configured UDP DSCP, on each send. Thus a DiffServ.set_udp() change applies to the
 // next datagram.
-static void apply_dscp(protocore_udp_pcb *pcb)
+static void apply_dscp(const protocore_udp_pcb *pcb)
 {
 #if PROTOCORE_ENABLE_DIFFSERV
     uint8_t dscp = protocore_diffserv_udp_dscp();
@@ -376,7 +376,7 @@ static protocore_net_err udp_do(protocore_net_call *c)
         // the datagrams of the other responder. The stack gives each datagram to the first match. An IPv4 group
         // joins through IGMP, and an IPv6 one through MLD (RFC 2710).
         protocore_net_opt_set(pcb, PROTOCORE_NET_OPT_REUSEADDR);
-        const embed_bool v6 = (embed_bool)protocore_net_ip_is_v6(&grp);
+        const embed_bool v6 = protocore_net_ip_is_v6(&grp);
         static const protocore_net_ip any6 = {PROTOCORE_IP_V6, {0}};
         const protocore_net_ip *const local = v6 ? &any6 : PROTOCORE_NET_ADDR_ANY4;
         if (protocore_net_udp_bind(pcb, local, k->port) == PROTOCORE_NET_OK &&

@@ -117,7 +117,7 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*keys_derive)(uint8_t *, DtlsRecordKeys *, DtlsCipher, uint16_t, const uint8_t *);
+    void (*keys_derive)(const uint8_t *, DtlsRecordKeys *, DtlsCipher, uint16_t, const uint8_t *);
     size_t (*plaintext_build)(const uint8_t *, uint8_t, uint16_t, uint64_t, const uint8_t *, size_t, uint8_t *, size_t);
     size_t (*plaintext_parse)(const uint8_t *, const uint8_t *, size_t, DtlsPlaintext *);
     size_t (*protect)(const uint8_t *, DtlsRecordKeys *, uint64_t, uint8_t, const uint8_t *, size_t, uint8_t *, size_t,
@@ -139,7 +139,7 @@ PROTOCORE_NS_LAYOUT(DtlsRecordNs, keys_derive, plaintext_build, plaintext_parse,
  * @param epoch Epoch
  * @param secret 32 bytes
  */
-void protocore_dtls_record_keys_derive(uint8_t *work, DtlsRecordKeys *out, DtlsCipher cipher, uint16_t epoch,
+void protocore_dtls_record_keys_derive(const uint8_t *work, DtlsRecordKeys *out, DtlsCipher cipher, uint16_t epoch,
                                        const uint8_t *secret);
 /**
  * @brief A DTLSPlaintext record; bytes written (13 + frag_len), or 0 on .

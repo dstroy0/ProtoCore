@@ -223,7 +223,7 @@ extern TlsRecordVars TlsRecordV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const keys_derive)(uint8_t *work);
+    void (*const keys_derive)(const uint8_t *work);
     void (*const plaintext_build)(const uint8_t *work);
     void (*const plaintext_parse)(const uint8_t *work);
     void (*const protect)(const uint8_t *work);
@@ -233,7 +233,7 @@ typedef struct
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TlsRecordV, or a region of the borrow at a fixed offset.
-void protocore_tls_record_keys_derive(uint8_t *work);
+void protocore_tls_record_keys_derive(const uint8_t *work);
 void protocore_tls_record_plaintext_build(const uint8_t *work);
 void protocore_tls_record_plaintext_parse(const uint8_t *work);
 void protocore_tls_record_protect(const uint8_t *work);
