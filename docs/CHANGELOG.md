@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`a6e66df`](https://github.com/dstroy0/ProtoCore/commit/a6e66df118e4d045cf53106e43bf198cddbe121c))
 - update CHANGELOG.md [skip ci] ([`161cf7a`](https://github.com/dstroy0/ProtoCore/commit/161cf7a2d0aed9830197b6eeb11b9c37e221f246))
 - update CHANGELOG.md [skip ci] ([`6011813`](https://github.com/dstroy0/ProtoCore/commit/6011813630ceb296f9b234cc47536efdc944f96c))
 - update CHANGELOG.md [skip ci] ([`a752743`](https://github.com/dstroy0/ProtoCore/commit/a752743962a44556c16ac06d3d35614845832f74))
@@ -504,6 +505,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SonarCloud job runs the tests of the Python tools under coverage.py, and each of these tests passes. ([`5c80f65`](https://github.com/dstroy0/ProtoCore/commit/5c80f65119c378d07dff686f9370ad95413e0561))
 - The code fixes each open SonarCloud issue, and each false report has a note that gives its reason. ([`76f4e72`](https://github.com/dstroy0/ProtoCore/commit/76f4e72bb4d9ac06527ff65c1d99d32050a299e6))
 - The changelog rules remove the comma before so that, and do not change so that to thus. ([`a120765`](https://github.com/dstroy0/ProtoCore/commit/a12076548850b51c00cdb9c5d8e97bcbe7aa5636))
 - Each attempt of the documentation run gives the Pages artifact its own name so that a second attempt can publish the pages. ([`f3eef51`](https://github.com/dstroy0/ProtoCore/commit/f3eef5198bbf6ce0a693b8ef44df7160e25c2ba7))
@@ -974,6 +976,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`a0c243c`](https://github.com/dstroy0/ProtoCore/commit/a0c243c90010ce7998f22191bffcee617529b8c3))
 - update the ESP32 build footprint table [skip ci] ([`3a38974`](https://github.com/dstroy0/ProtoCore/commit/3a38974e2acf5ed379a7df7e16b316de59478219))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b0bf7c5`](https://github.com/dstroy0/ProtoCore/commit/b0bf7c535ec4f9004c5d9f6494b18e045cf1c67d))
 - update the ESP32 build footprint table [skip ci] ([`7da53f3`](https://github.com/dstroy0/ProtoCore/commit/7da53f38da9408513f1e9999ebdab31b9f122471))
