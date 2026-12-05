@@ -58,7 +58,7 @@ snmpset  -v2c -c private <ip> 1.3.6.1.4.1.49374.20.0 i 1 # LED on
 
 The complete sketch ([`SNMP.ino`](SNMP.ino)), the same as the file:
 
-````cpp
+```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -98,9 +98,7 @@ The complete sketch ([`SNMP.ino`](SNMP.ino)), the same as the file:
 //     build_flags = -DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_SNMP_V3=1
 // then query with authPriv (HMAC-SHA-256 auth + AES-128 privacy), e.g.:
 //
-// ```
 //   snmpget -v3 -u pc -l authPriv -a SHA-256 -A authpass12 -x AES -X privpass12 <ip> sysDescr.0
-// ```
 #if PROTOCORE_ENABLE_SNMP_V3
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
 #endif
@@ -200,4 +198,4 @@ void loop()
 {
     handle(); // UDP callbacks serve SNMP; this drives the TCP server.
 }
-````
+```

@@ -37,9 +37,7 @@
 //     build_flags = -DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_SNMP_V3=1
 // then query with authPriv (HMAC-SHA-256 auth + AES-128 privacy), e.g.:
 //
-// ```
 //   snmpget -v3 -u pc -l authPriv -a SHA-256 -A authpass12 -x AES -X privpass12 <ip> sysDescr.0
-// ```
 #if PROTOCORE_ENABLE_SNMP_V3
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
 #endif

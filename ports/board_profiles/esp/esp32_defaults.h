@@ -31,10 +31,12 @@
 #endif
 
 // --- Scratch ---
-// The default scratch holds the deepest nest of the SSH receive path. The classic die refuses SSH
-// (feature_en_error.h). Thus the nest is shallower, and 4096 octets hold it.
+// The default scratch holds the deepest nest of the SSH receive path, and the compressor of one WebSocket message. A
+// build without SSH and without that compressor nests less deep, and 4096 octets hold it.
+#if !(PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT || PROTOCORE_ENABLE_WS_DEFLATE)
 #ifndef PROTOCORE_PLAINTEXT_SCRATCH
 #define PROTOCORE_PLAINTEXT_SCRATCH 4096
+#endif
 #endif
 
 // --- Features ---
