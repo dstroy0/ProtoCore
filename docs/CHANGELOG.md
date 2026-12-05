@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`9967e09`](https://github.com/dstroy0/ProtoCore/commit/9967e098608c5bd7afd85254f9686afd3696e630))
 - update test report + coverage [skip ci] ([`03d1890`](https://github.com/dstroy0/ProtoCore/commit/03d1890ea76f8033ac81ddf44efe3143210834c0))
 - update CHANGELOG.md [skip ci] ([`dd3d5aa`](https://github.com/dstroy0/ProtoCore/commit/dd3d5aa1fd631b49a4c03420b520d89f3e8c0944))
 - update CHANGELOG.md [skip ci] ([`1ac8804`](https://github.com/dstroy0/ProtoCore/commit/1ac880419095a1777707b01bdf788f001364220f))
@@ -493,6 +494,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SSH connection cellblocks and the EdgeCache proxy span sit at the top of the classic die's second DRAM segment, the self-test turns on the hashes it calls, and the docs build without verbatim or reference warnings. ([`ac20a7e`](https://github.com/dstroy0/ProtoCore/commit/ac20a7ef96e751eaef02dcda2f2a922b445be693))
 - The idemIP pools sit at fixed addresses in the second DRAM segment of each Xtensa die, and every example builds for the classic die again. ([`162de6e`](https://github.com/dstroy0/ProtoCore/commit/162de6e2f9ba17776f436c8d6972dc92a82cecff))
 - The Arduino build links the vendor archives as the Arduino IDE ships them. ([`170fda5`](https://github.com/dstroy0/ProtoCore/commit/170fda5669fa4ad7091c03e485662f41ee6a39d0))
 - The footprint table in `docs/README.md` matches the current `footprints.json`. ([`c25e973`](https://github.com/dstroy0/ProtoCore/commit/c25e973d13305ebcf2c2cd95918de0a5b1600c1c))
@@ -952,6 +954,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`1b0f1a3`](https://github.com/dstroy0/ProtoCore/commit/1b0f1a317b01be214fde9585a04d9fa615f0e92f))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`4e57978`](https://github.com/dstroy0/ProtoCore/commit/4e579782302efc9d5de8f6b4f30f9f9a77a7cbdf))
 - update the ESP32 build footprint table [skip ci] ([`ed9dcd0`](https://github.com/dstroy0/ProtoCore/commit/ed9dcd0eecb8bd547b228d486d6d3cd4550f8bad))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`c87ec83`](https://github.com/dstroy0/ProtoCore/commit/c87ec83cf50dc925a496319414d8dfd06a2770f6))
