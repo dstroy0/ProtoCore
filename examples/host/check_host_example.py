@@ -13,6 +13,7 @@ Each check of an example sends one request and compares the reply with what the 
 0 when each check passes, and 1 when one fails. The output of the example follows the result.
 """
 
+import re
 import socket
 import struct
 import subprocess
@@ -64,8 +65,29 @@ def ber(tag, content):
     return bytes([tag, 0x80 | len(size)]) + size + content
 
 
-def snmp_get_text(community, oid):
-    """The OCTET STRING of one SNMPv2c GetRequest-PDU for oid on UDP port 161."""
+def ber_items(data):
+    """The (tag, content) pairs of the TLVs in data, in order."""
+    items = []
+    at = 0
+    while at < len(data):
+        tag, size = data[at], data[at + 1]
+        at += 2
+        if size & 0x80:
+            octets = size & 0x7F
+            size = int.from_bytes(data[at : at + octets], "big")
+            at += octets
+        items.append((tag, data[at : at + size]))
+        at += size
+    return items
+
+
+SNMP_V1 = 0
+SNMP_V2C = 1
+
+
+def snmp_get(version, community, oid):
+    """The error-status of the reply to one GetRequest-PDU for oid on UDP port 161, with the tag and the content of
+    the value of its first binding."""
     encoded = bytes([40 * oid[0] + oid[1]])
     for sub in oid[2:]:
         part = [sub & 0x7F]
@@ -76,19 +98,21 @@ def snmp_get_text(community, oid):
         encoded += bytes(part)
     binding = ber(0x30, ber(0x06, encoded) + b"\x05\x00")
     pdu = ber(0xA0, ber(0x02, b"\x01") + ber(0x02, b"\x00") + ber(0x02, b"\x00") + ber(0x30, binding))
-    message = ber(0x30, ber(0x02, b"\x01") + ber(0x04, community.encode()) + pdu)
+    message = ber(0x30, ber(0x02, bytes([version])) + ber(0x04, community.encode()) + pdu)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as endpoint:
         endpoint.settimeout(5)
         endpoint.sendto(message, (ADDRESS, 161))
         reply, _ = endpoint.recvfrom(1500)
-    # The value is the last TLV of the reply: an OCTET STRING whose length fits one octet.
-    at = reply.rfind(b"\x04")
-    while at >= 0:
-        size = reply[at + 1]
-        if at + 2 + size == len(reply):
-            return reply[at + 2 :].decode("utf-8", "replace")
-        at = reply.rfind(b"\x04", 0, at)
-    raise ValueError(f"no OCTET STRING at the end of {reply.hex()}")
+    _, response = ber_items(ber_items(reply)[0][1])[2]
+    _, status, _, bindings = ber_items(response)
+    _, value = ber_items(ber_items(bindings[1])[0][1])
+    return int.from_bytes(status[1], "big"), value[0], value[1]
+
+
+def dashboard_free_heap(body):
+    """The free heap that the dashboard shows, or -1 when the page has none."""
+    match = re.search(r"free heap: (\d+) bytes", body)
+    return int(match.group(1)) if match else -1
 
 
 def check_minimal():
@@ -104,6 +128,8 @@ def check_industrial():
     status, body = http_get("/")
     results.append(("GET / gives 200", status == 200))
     results.append(("GET / gives the dashboard", "Industrial edge gateway" in body))
+    shown = dashboard_free_heap(body)
+    results.append((f"GET / shows the free memory of the host: {shown} bytes", shown > 0))
     uptime = modbus(0x04, struct.pack(">HH", 0, 1))
     results.append(("Modbus FC 4 reads one input register", uptime[:2] == b"\x04\x02"))
     write = modbus(0x06, struct.pack(">HH", 0, 1234))
@@ -112,8 +138,22 @@ def check_industrial():
     results.append(("Modbus FC 3 reads the setpoint back", read == b"\x03\x02" + struct.pack(">H", 1234)))
     status, body = http_get("/")
     results.append(("GET / shows the setpoint", "(holding reg 0): 1234<" in body))
-    description = snmp_get_text("public", [1, 3, 6, 1, 2, 1, 1, 1, 0])
-    results.append(("SNMP GET sysDescr.0 gives the description", description == "ProtoCore industrial gateway"))
+    _, tag, description = snmp_get(SNMP_V2C, "public", [1, 3, 6, 1, 2, 1, 1, 1, 0])
+    results.append(
+        ("SNMP GET sysDescr.0 gives the description", (tag, description) == (0x04, b"ProtoCore industrial gateway"))
+    )
+    _, tag, gauge = snmp_get(SNMP_V2C, "public", [1, 3, 6, 1, 4, 1, 49374, 10, 0])
+    gauge = int.from_bytes(gauge, "big")
+    results.append(
+        (
+            f"SNMP v2c GET of the free heap gauge gives a Counter64 of the free memory: {gauge} bytes",
+            tag == 0x46 and gauge > 0,
+        )
+    )
+    error, _, _ = snmp_get(SNMP_V1, "public", [1, 3, 6, 1, 4, 1, 49374, 10, 0])
+    results.append(("SNMP v1 GET of the free heap gauge gives noSuchName (RFC 3584 sec 4.2.2.1)", error == 2))
+    error, tag, description = snmp_get(SNMP_V1, "public", [1, 3, 6, 1, 2, 1, 1, 1, 0])
+    results.append(("SNMP v1 GET sysDescr.0 gives the description", (error, tag) == (0, 0x04)))
     return results
 
 

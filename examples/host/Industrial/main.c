@@ -10,7 +10,7 @@
  *
  *   - Web dashboard    HTTP/80    a status page: uptime, free heap, and the live Modbus register
  *   - Modbus TCP slave TCP/502    a small model of coils and registers that a SCADA or PLC client reads and writes
- *   - SNMP agent       UDP/161    the system group of MIB-II and a private gauge of free heap (v1/v2c)
+ *   - SNMP agent       UDP/161    the system group of MIB-II (v1/v2c) and a private 64-bit gauge of free heap (v2c)
  *
  * The program attaches the TAP device that its first argument names (pctap0 when there is none) and gives interface 0
  * the address 10.77.0.2/24. Each loop moves the clock of the stack to the monotonic clock of the host. Then it runs one
@@ -99,7 +99,7 @@ static uint32_t industrial_now_ms(void)
     struct timespec now = {0};
     (void)clock_gettime(CLOCK_MONOTONIC, &now);
     // Explicit casts keep the low 32 bits of the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)((uint64_t)now.tv_sec * 1000u + (uint64_t)now.tv_nsec / 1000000u);
+    return (uint32_t)((embed_u64)now.tv_sec * 1000u + (embed_u64)now.tv_nsec / 1000000u);
 #endif
 }
 
@@ -114,10 +114,12 @@ static void industrial_gap(void)
 #endif
 }
 
-// The dynamic read of SNMP: the free heap as a Gauge32.
+// The dynamic read of SNMP: the free heap as a CounterBasedGauge64 (RFC 2856 sec 4), which a Counter64 carries. The
+// free memory of a host can be more than a Gauge32 holds. A v1 request does not see this object (RFC 3584 sec
+// 4.2.2.1).
 static embed_bool get_free_heap(SnmpValue *out)
 {
-    out->type = (uint8_t)SNMP_TAG_SNMP_GAUGE32;
+    out->type = (uint8_t)SNMP_TAG_SNMP_COUNTER64;
     out->uval = protocore_platform_heap_free();
     return EMBED_TRUE;
 }
@@ -126,7 +128,7 @@ static embed_bool get_free_heap(SnmpValue *out)
 static void on_modbus_write(uint8_t fc, uint16_t start, uint16_t count)
 {
     char line[96];
-    const mmgr_fval values[] = {MMGR_VHEX((uint64_t)fc), MMGR_VU64((uint64_t)start), MMGR_VU64((uint64_t)count)};
+    const mmgr_fval values[] = {MMGR_VHEX((embed_u64)fc), MMGR_VU64((embed_u64)start), MMGR_VU64((embed_u64)count)};
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = line, .cap = sizeof(line), .spec = MODBUS_WRITE_LINE,
                      .vals = values, .nvals = 3u);
     industrial_say(line);
@@ -139,9 +141,8 @@ static void handle_root(uint8_t slot, HttpReq *request)
     ModbusV.get_holding_reg_args.addr = MB_SETPOINT_HOLD_REG;
     Modbus.get_holding_reg(protocore_modbus_span());
     char body[512];
-    const mmgr_fval values[] = {MMGR_VU64((uint64_t)(millis() / 1000u)),
-                                MMGR_VU64((uint64_t)protocore_platform_heap_free()),
-                                MMGR_VU64((uint64_t)MB_SETPOINT_HOLD_REG), MMGR_VU64((uint64_t)ModbusV.value)};
+    const mmgr_fval values[] = {MMGR_VU64((embed_u64)(millis() / 1000u)), MMGR_VU64(protocore_platform_heap_free()),
+                                MMGR_VU64((embed_u64)MB_SETPOINT_HOLD_REG), MMGR_VU64((embed_u64)ModbusV.value)};
     const size_t n = EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = DASHBOARD_PAGE,
                                 .vals = values, .nvals = 4u);
     if (n >= sizeof(body))
@@ -186,7 +187,7 @@ int main(int argc, char **argv)
     SnmpAgent.set_system(protocore_snmp_agent_span());
     SnmpAgentV.object.oid = OID_FREE_HEAP;
     SnmpAgentV.object.oid_len = sizeof(OID_FREE_HEAP) / sizeof(OID_FREE_HEAP[0]);
-    SnmpAgentV.object.type = (uint8_t)SNMP_TAG_SNMP_GAUGE32;
+    SnmpAgentV.object.type = (uint8_t)SNMP_TAG_SNMP_COUNTER64;
     SnmpAgentV.object.getter = get_free_heap;
     SnmpAgent.add_dynamic(protocore_snmp_agent_span());
     SnmpAgentV.port = 161;

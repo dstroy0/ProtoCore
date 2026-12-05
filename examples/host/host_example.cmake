@@ -7,9 +7,12 @@
 # protocore_host_example(<name> <main.c>). The options decide which modules exist. Thus the program links only
 # the modules that pass their gate.
 #
-# The base is that of test/CMakeLists.txt: the widths of the board profile, the clock of the caller, and
-# MMgr with no engine. The platform of the host comes from test/core_setup/hal/host, as it does for
-# test/core_setup/hal/host/tap_echo.c.
+# The base is that of test/CMakeLists.txt: the clock of the caller, and MMgr with no engine. The platform of the
+# host comes from test/core_setup/hal/host, as it does for test/core_setup/hal/host/tap_echo.c.
+#
+# The program runs on the host, and so its word is the word of the host. The header embed_types.h takes it from the
+# width of a pointer. The test environments set the word of the board profile in its place, because they model the
+# device.
 
 cmake_minimum_required(VERSION 3.16)
 
@@ -17,7 +20,6 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 get_filename_component(PROTOCORE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 
-add_compile_definitions(EMBED_WORD_BITS=32 EMBED_INDEX_BITS=32)
 add_compile_definitions(EMBED_CLOCK_SOURCE=EMBED_CLOCK_CALLER EMBED_CLOCK_HZ=1000000000
                         PRAET_RECOVERY=0 PRAET_CHANNELS=8 PRAET_SETTLE_MICROS=0 PRAET_KEEPALIVE_MICROS=1000)
 add_compile_definitions(_POSIX_C_SOURCE=200809L PROTOCORE_HAS_NET_STACK=1)
@@ -36,9 +38,10 @@ add_subdirectory("${PROTOCORE_ROOT}/src" "${CMAKE_CURRENT_BINARY_DIR}/pc_src")
 add_subdirectory("${PROTOCORE_ROOT}/ports" "${CMAKE_CURRENT_BINARY_DIR}/pc_ports")
 add_subdirectory("${PROTOCORE_ROOT}/include" "${CMAKE_CURRENT_BINARY_DIR}/pc_include")
 target_include_directories(pc_config INTERFACE "${PROTOCORE_ROOT}/test/core_setup/hal/host")
-# The device answers of a host (host_platform.c), and its physical backend. That backend is a link that can be up,
-# and it answers from its own state (physical.h).
-add_subdirectory("${PROTOCORE_ROOT}/test/core_setup/hal/host" "${CMAKE_CURRENT_BINARY_DIR}/pc_hal_host")
+# The physical backend of a host: a link that can be up, and that answers from its own state (physical.h). The
+# facts of the platform, such as the free memory, come from the OS through ports/host. The test doubles of
+# host_platform.c stay out.
+add_subdirectory("${PROTOCORE_ROOT}/test/core_setup/hal/host/physical" "${CMAKE_CURRENT_BINARY_DIR}/pc_physical")
 
 # One program: main.c, each module that passed its gate, MMgr with its host hooks, and idemIP.
 #

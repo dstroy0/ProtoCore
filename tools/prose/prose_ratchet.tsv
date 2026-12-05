@@ -114,7 +114,7 @@ ports/portable/CMakeLists.txt	4
 ports/portable/portable_bignum.c	17
 ports/portable/portable_platform.c	3
 src/CMakeLists.txt	9
-src/config/hardware_capabilities/hw_caps_prototypes.h	19
+src/config/hardware_capabilities/hw_caps_prototypes.h	17
 src/config/platform/platform_prototypes.h	2
 src/config/platform/types.h	5
 src/crypto/aead/aes128gcm/aes128gcm.c	21

@@ -50,7 +50,7 @@ static uint32_t minimal_now_ms(void)
     struct timespec now = {0};
     (void)clock_gettime(CLOCK_MONOTONIC, &now);
     // Explicit casts keep the low 32 bits of the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)((uint64_t)now.tv_sec * 1000u + (uint64_t)now.tv_nsec / 1000000u);
+    return (uint32_t)((embed_u64)now.tv_sec * 1000u + (embed_u64)now.tv_nsec / 1000000u);
 #endif
 }
 

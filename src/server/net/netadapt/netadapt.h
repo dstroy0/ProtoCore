@@ -34,10 +34,10 @@ EMBED_BEGIN_DECLS
 /** @brief What window takes: free_heap, reserve, min_win, max_win. */
 typedef struct
 {
-    uint32_t free_heap; ///< current free heap (bytes)
-    uint32_t reserve;   ///< heap to leave untouched for everything else (bytes)
-    uint32_t min_win;   ///< floor for the returned window (always usable)
-    uint32_t max_win;   ///< ceiling for the returned window
+    embed_word free_heap; ///< current free heap (bytes)
+    embed_word reserve;   ///< heap to leave untouched for everything else (bytes)
+    uint32_t min_win;     ///< floor for the returned window (always usable)
+    uint32_t max_win;     ///< ceiling for the returned window
 } NetadaptWindowArgs;
 
 /** @brief What dhcp_fallback takes: elapsed_ms, attempts, timeout_ms, ... */
