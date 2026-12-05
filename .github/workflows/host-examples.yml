@@ -6,6 +6,9 @@ name: Host Examples
 #
 # The runner makes pctap0 with 10.77.0.1/24 on its side and gives the device to its own user. Thus the program
 # attaches it without root. The example takes 10.77.0.2.
+#
+# The driver job builds the Windows TAP driver of ports/host/win_tap with the driver kit of the runner. It signs the
+# driver with a test certificate that the job makes, and puts the package in an artifact of the run.
 
 on:
   push:
@@ -63,3 +66,21 @@ jobs:
 
       - name: Check
         run: python3 examples/host/check_host_example.py ${{ matrix.example }} build/host/${{ matrix.example }}/${{ matrix.example }}
+
+  driver:
+    name: Windows TAP driver
+    runs-on: windows-2025 # the Windows Driver Kit 10.0.26100 and Visual Studio 2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true # include/MMgr and include/embedded_types: the driver builds against them
+
+      - name: Build and sign
+        shell: pwsh
+        run: ports/host/win_tap/build_win_tap.ps1
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: pctap-package
+          path: build/win_tap/package/
