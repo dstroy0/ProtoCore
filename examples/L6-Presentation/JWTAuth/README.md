@@ -59,7 +59,7 @@ curl http://<ip>/protected                                 # 401
 
 The complete sketch ([`JWTAuth.ino`](JWTAuth.ino)), the same as the file:
 
-````cpp
+```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -139,12 +139,10 @@ static void protected_handler(uint8_t id, HttpReq *req)
     }
     // For OAuth2 space-separated scopes, gate on the "scope" claim instead:
     //
-    // ```
     //   char scope[64];
     //   JwtV.claim.name = "scope"; JwtV.claim.out = scope; JwtV.claim.out_cap = sizeof(scope);
     //   Jwt.claim_str(jwt_work);
     //   JwtV.scope.claim = scope; JwtV.scope.required = "telemetry:write"; Jwt.scope_allows(jwt_work);
-    // ```
 
     send_text(id, 200, "text/plain", "welcome admin - your token is valid");
 }
@@ -183,4 +181,4 @@ void loop()
 {
     handle();
 }
-````
+```

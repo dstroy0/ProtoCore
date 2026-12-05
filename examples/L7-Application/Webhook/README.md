@@ -42,7 +42,7 @@ nc -l 8080   # set WEBHOOK_URL to http://<this-host>:8080/hook
 
 The complete sketch ([`Webhook.ino`](Webhook.ino)), the same as the file:
 
-````cpp
+```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -115,10 +115,8 @@ void loop()
 
         // IFTTT Maker form (needs your real key):
         //
-        // ```
         //   WebhookV.ifttt.event = "device_boot"; WebhookV.ifttt.key = "YOUR_IFTTT_KEY";
         //   WebhookV.ifttt.value1 = "esp32"; Webhook.ifttt_trigger(webhook_work);
-        // ```
     }
 }
-````
+```

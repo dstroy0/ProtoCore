@@ -20,7 +20,9 @@ PROJECT_LOGO           =
 # nests under that index. IMPLICIT_DIR_DOCS is NO, because a README that documents its directory is not a page,
 # and then the @subpage name has no target. The .ino, .cpp and .h sources of the examples stay out, because
 # each README holds its source, and the file list stays the API reference.
-INPUT                  = src docs examples README.md
+# docs/README.md links to test/README.md, test/TEST_REPORT.md and tools/ci_tooling/README.md. INPUT names each of
+# them, and each link then has a page as its target.
+INPUT                 = src docs examples README.md test/README.md test/TEST_REPORT.md tools/ci_tooling/README.md
 FILE_PATTERNS          = *.h *.cpp *.ino *.md
 RECURSIVE              = YES
 EXCLUDE                =

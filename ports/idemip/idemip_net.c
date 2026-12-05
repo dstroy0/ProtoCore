@@ -19,11 +19,12 @@
 
 #include "src/idemip.h" // each unit of idemIP, its borrow and its operand block
 
-#include "embed_atomic.h"                  // The done word of a marshaled call, and the grantor of the call ring.
-#include "embed_ticket_ring.h"             // The call ring and its turnstiles.
-#include "memoria_operor/memoria_operor.h" // The copies into the send storage and the frame buffers (memor).
-#include "server/core/worker/worker.h"     // mmgr_buf_zero, and the owners of the units
-#include "shared/ip/ip.h"                  // Ip: the text of an address
+#include "embed_atomic.h"                      // The done word of a marshaled call, and the grantor of the call ring.
+#include "embed_ticket_ring.h"                 // The call ring and its turnstiles.
+#include "memoria_operor/memoria_operor.h"     // The copies into the send storage and the frame buffers (memor).
+#include "ports/board_profiles/dram2_layout.h" // PROTOCORE_DRAM2_TOP: the end of the run of pools of the stack
+#include "server/core/worker/worker.h"         // mmgr_buf_zero, and the owners of the units
+#include "shared/ip/ip.h"                      // Ip: the text of an address
 
 EMBED_BEGIN_DECLS
 
@@ -263,8 +264,10 @@ struct IdemipNetStorage
 // Where the die has a second segment of DRAM (pool_placement.h), pools of the stack go there.
 // ESP32-S3: the receive frames take the first segment, and the send cells take the second. These are the two
 // largest pools there.
-// Classic ESP32: the five pools take the segment in a row. The two frame pools come first, and each frame pool is a
-// whole number of cache lines. Thus each pool after them starts on a cache line too.
+//
+// Classic ESP32: the five pools take the segment in a row from its base. The two frame pools come first, and each
+// frame pool is a whole number of cache lines. Thus each pool after them starts on a cache line too. The run ends at
+// or below the pools of other modules at the top of the segment (dram2_layout.h).
 #if PROTOCORE_HAS_DRAM2 && PROTOCORE_HAS_DRAM3
 PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
 PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
@@ -276,11 +279,11 @@ ParsMemoriaeInternae(net_tx_frames, NET_TX_FRAMES_BYTES);
 #define NET_SEND_CELLS_AT (NET_TX_FRAMES_AT + NET_TX_FRAMES_BYTES)
 #define NET_UNIT_CELLS_AT (NET_SEND_CELLS_AT + NET_SEND_CELLS_BYTES)
 #define NET_CTX_CELLS_AT (NET_UNIT_CELLS_AT + NET_UNIT_BYTES)
-PROTOCORE_POOL_PLACED(net_unit_cells, NET_UNIT_BYTES, NET_UNIT_CELLS_AT, PROTOCORE_DRAM2_END);
-PROTOCORE_POOL_PLACED(net_ctx_cells, NET_CTX_CELLS_BYTES, NET_CTX_CELLS_AT, PROTOCORE_DRAM2_END);
-PROTOCORE_POOL_PLACED(net_send_cells, NET_SEND_CELLS_BYTES, NET_SEND_CELLS_AT, PROTOCORE_DRAM2_END);
-PROTOCORE_POOL_PLACED(net_rx_frames, NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_BASE, PROTOCORE_DRAM2_END);
-PROTOCORE_POOL_PLACED(net_tx_frames, NET_TX_FRAMES_BYTES, NET_TX_FRAMES_AT, PROTOCORE_DRAM2_END);
+PROTOCORE_POOL_PLACED(net_unit_cells, NET_UNIT_BYTES, NET_UNIT_CELLS_AT, PROTOCORE_DRAM2_TOP);
+PROTOCORE_POOL_PLACED(net_ctx_cells, NET_CTX_CELLS_BYTES, NET_CTX_CELLS_AT, PROTOCORE_DRAM2_TOP);
+PROTOCORE_POOL_PLACED(net_send_cells, NET_SEND_CELLS_BYTES, NET_SEND_CELLS_AT, PROTOCORE_DRAM2_TOP);
+PROTOCORE_POOL_PLACED(net_rx_frames, NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_BASE, PROTOCORE_DRAM2_TOP);
+PROTOCORE_POOL_PLACED(net_tx_frames, NET_TX_FRAMES_BYTES, NET_TX_FRAMES_AT, PROTOCORE_DRAM2_TOP);
 #else
 PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
 PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);

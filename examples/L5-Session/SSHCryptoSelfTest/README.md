@@ -45,7 +45,7 @@ The build turns on the AES-256-CTR cipher. Without SSH, the board profile of a c
 
 ```sh
 pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_AES256CTR=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_AES256CTR=1 -DPROTOCORE_ENABLE_SHA256=1 -DPROTOCORE_ENABLE_HMAC_SHA256=1" \
   --lib="." examples/L5-Session/SSHCryptoSelfTest/SSHCryptoSelfTest.ino
 ```
 

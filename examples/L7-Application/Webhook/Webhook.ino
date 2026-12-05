@@ -70,9 +70,7 @@ void loop()
 
         // IFTTT Maker form (needs your real key):
         //
-        // ```
         //   WebhookV.ifttt.event = "device_boot"; WebhookV.ifttt.key = "YOUR_IFTTT_KEY";
         //   WebhookV.ifttt.value1 = "esp32"; Webhook.ifttt_trigger(webhook_work);
-        // ```
     }
 }

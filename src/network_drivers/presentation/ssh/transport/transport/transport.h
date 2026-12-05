@@ -553,7 +553,7 @@ typedef void (*ssh_msg_handler_t)(uint8_t conn_index, uint8_t msg_type, const ui
  *   - If encrypted: decrypts with AES-256-CTR, verifies HMAC-SHA2-256.
  *     Closes connection (returns -1) on MAC failure, and does not touch the payload.
  *   - Increments seq_no_recv; closes connection if threshold reached.
- * - Calls `handler(conn_index, msg_type, payload, payload_len)` for the payload.
+ *   - Calls `handler(conn_index, msg_type, payload, payload_len)` for the payload.
  *
  * @param i        SSH connection index.
  * @param data     Received bytes (from TCP).
