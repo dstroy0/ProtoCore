@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`58c3b58`](https://github.com/dstroy0/ProtoCore/commit/58c3b58fc1085121f28406f24193abde28f0de6a))
 - update CHANGELOG.md [skip ci] ([`69c157b`](https://github.com/dstroy0/ProtoCore/commit/69c157b7646da310594a12863e7cf9f4622655f2))
 - update CHANGELOG.md [skip ci] ([`a6e66df`](https://github.com/dstroy0/ProtoCore/commit/a6e66df118e4d045cf53106e43bf198cddbe121c))
 - update CHANGELOG.md [skip ci] ([`161cf7a`](https://github.com/dstroy0/ProtoCore/commit/161cf7a2d0aed9830197b6eeb11b9c37e221f246))
@@ -506,6 +507,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A new suite checks AES-256-CTR, AES-CMAC, AES-CCM and the KDF of SP 800-108 against the NIST and RFC 4493 vectors. ([`5d4d22e`](https://github.com/dstroy0/ProtoCore/commit/5d4d22e795307af6b1ad630197669c80d1d4bde8))
 - The SSH server holds a packet until the send window takes all of it, and a host twin of SSHSftp runs the OpenSSH clients. ([`9883f04`](https://github.com/dstroy0/ProtoCore/commit/9883f047ed54e8e02ae39f1daf8e83b0333830c3))
 - The SonarCloud job runs the tests of the Python tools under coverage.py, and each of these tests passes. ([`5c80f65`](https://github.com/dstroy0/ProtoCore/commit/5c80f65119c378d07dff686f9370ad95413e0561))
 - The code fixes each open SonarCloud issue, and each false report has a note that gives its reason. ([`76f4e72`](https://github.com/dstroy0/ProtoCore/commit/76f4e72bb4d9ac06527ff65c1d99d32050a299e6))
@@ -978,6 +980,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`33789af`](https://github.com/dstroy0/ProtoCore/commit/33789afe7b84b249ad9ca37d54955f10802ff27c))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`6e50684`](https://github.com/dstroy0/ProtoCore/commit/6e50684454b1a70b97a8a6cb7296e8bd5a765568))
 - update the ESP32 build footprint table [skip ci] ([`8b8deb9`](https://github.com/dstroy0/ProtoCore/commit/8b8deb9f119eb92444285a7c21e9a1fed3035a0a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`48ced19`](https://github.com/dstroy0/ProtoCore/commit/48ced1919858c1fab69dc66837a122430951d7db))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`a0c243c`](https://github.com/dstroy0/ProtoCore/commit/a0c243c90010ce7998f22191bffcee617529b8c3))
