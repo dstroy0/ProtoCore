@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`6011813`](https://github.com/dstroy0/ProtoCore/commit/6011813630ceb296f9b234cc47536efdc944f96c))
 - update CHANGELOG.md [skip ci] ([`a752743`](https://github.com/dstroy0/ProtoCore/commit/a752743962a44556c16ac06d3d35614845832f74))
 - update CHANGELOG.md [skip ci] ([`a60cd25`](https://github.com/dstroy0/ProtoCore/commit/a60cd250e78fcd742fd497ff72788c168462551e))
 - update CHANGELOG.md [skip ci] ([`cfa97f9`](https://github.com/dstroy0/ProtoCore/commit/cfa97f9c01dfa4e24ad49fdbf701d7986d47dde0))
@@ -502,6 +503,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Each attempt of the documentation run gives the Pages artifact its own name; thus that a second attempt can publish the pages. ([`f3eef51`](https://github.com/dstroy0/ProtoCore/commit/f3eef5198bbf6ce0a693b8ef44df7160e25c2ba7))
 - The driver job runs on the Windows 2022 image, which has the whole driver kit, and the build finds the version of the kit. ([`12f5aa5`](https://github.com/dstroy0/ProtoCore/commit/12f5aa5e5fd5213e3b4ce1c61b00624b618d6225))
 - A Windows runner builds and signs the TAP driver in CI, and the build script finds the MSVC tools of the machine. ([`813bebc`](https://github.com/dstroy0/ProtoCore/commit/813bebc8bb5a62c669d7ba922974edd65a7492c4))
 - The check of the host examples also runs on Windows, where only a ping line with a TTL is a reply. ([`0e710ec`](https://github.com/dstroy0/ProtoCore/commit/0e710ec8f5ea5ef86bf2fc4eb3eea7970ed7f1aa))
