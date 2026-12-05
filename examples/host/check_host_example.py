@@ -7,6 +7,8 @@
 
     python3 examples/host/check_host_example.py Industrial build/host/Industrial/Industrial
 
+    python3 examples/host/check_host_example.py SSH build/host/SSH/SSH
+
     python3 examples/host/check_host_example.py SSHSftp build/host/SSHSftp/SSHSftp
 
 The TAP device pctap0 must exist and carry 10.77.0.1/24 on the host side. On Linux it must be up. On Windows the
@@ -167,20 +169,30 @@ def check_industrial():
     return results
 
 
-def check_sshsftp():
-    """The sftp interop peer: the OpenSSH sftp and scp clients move files to the example and back."""
+def interop_results(peer, *extra):
+    """Runs one interop peer against the example, and gives one result for each check line and one for its exit."""
     interop = Path(__file__).resolve().parents[2] / "test" / "servers" / "interop.py"
     run = subprocess.run(
-        [sys.executable, str(interop), "sftp", "--host", ADDRESS], capture_output=True, text=True, timeout=600
+        [sys.executable, str(interop), peer, "--host", ADDRESS, *extra], capture_output=True, text=True, timeout=600
     )
     # Each check of the peer is one line, "  [PASS] <label>" or "  [FAIL] <label>". The peer writes no color codes into
     # a pipe.
     results = [(match.group(2), match.group(1) == "PASS") for match in re.finditer(r"\[(PASS|FAIL)\] (.*)", run.stdout)]
-    results.append(("the sftp interop peer exits with 0", run.returncode == 0))
+    results.append((f"the {peer} interop peer exits with 0", run.returncode == 0))
     return results
 
 
-CHECKS = {"minimal": check_minimal, "Industrial": check_industrial, "SSHSftp": check_sshsftp}
+def check_ssh():
+    """The ssh interop peer: the OpenSSH client opens a session, and then a session for each algorithm on offer."""
+    return interop_results("ssh", "--matrix")
+
+
+def check_sshsftp():
+    """The sftp interop peer: the OpenSSH sftp and scp clients move files to the example and back."""
+    return interop_results("sftp")
+
+
+CHECKS = {"minimal": check_minimal, "Industrial": check_industrial, "SSH": check_ssh, "SSHSftp": check_sshsftp}
 
 
 def main():

@@ -46,13 +46,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [minimal, Industrial, SSHSftp]
+        example: [minimal, Industrial, SSH, SSHSftp]
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true # include/MMgr, include/idemIP and include/embedded_types: the library builds against them
 
-      # sshpass gives the password to the OpenSSH clients of the sftp interop peer (test/servers/peers/sftp_peer.py).
+      # sshpass gives the password to the OpenSSH clients of the ssh and sftp interop peers (test/servers/peers).
       - name: Install Ninja and sshpass
         run: sudo apt-get update -qq && sudo apt-get install -y ninja-build sshpass
 

@@ -1,28 +1,32 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""SSH interop: complete a full SSH-2 session against the device's server with the reference
-implementation, OpenSSH, and prove the modern suite negotiates and data flows encrypted.
+"""SSH interop: open a full SSH-2 session on the server of the device with OpenSSH, the reference implementation.
 
-Role: the *device is the server* (ProtoConn::PROTO_SSH on :22). This peer drives the genuine OpenSSH
-client (the authoritative SSH-2 stack) forced onto the device's preferred modern suite -
-curve25519-sha256 KEX, ssh-ed25519 host key, chacha20-poly1305@openssh.com record layer - then RFC
-4252 password auth and an RFC 4254 shell channel. It proves the device's binary-packet emit path
-works end to end, beyond the crypto primitives. The host unit tests wire the emit callback themselves;
-only a real client catches a server that completes KEX and then sends no reply.
+Role: the device is the server (ProtoConn::PROTO_SSH on :22). The peer drives the OpenSSH client. The client must use
+the modern suite of the device: the curve25519-sha256 KEX, the ssh-ed25519 host key, and the
+chacha20-poly1305@openssh.com cipher. Then it does the password method of RFC 4252, and opens an RFC 4254 shell channel.
+Thus the check covers the emit path of the binary packets from end to end, and not only the crypto primitives.
 
-With ``--matrix`` it goes further: it reads the algorithms the server actually advertises (from the
-OpenSSH ``-vv`` trace) and then forces the client onto **each** one in turn - every KEX, host-key,
-cipher and MAC the device offers - so a whole-suite regression (e.g. the v7.23 host-key name-list that
-truncated ``rsa-sha2-256`` when all three host keys were loaded) is caught, not just the default tuple.
-Testing only what the server advertises means the matrix adapts to how the device is provisioned
-(ed25519-only, or all three host keys) instead of false-failing on an algorithm it never offered.
+The host unit tests give their own emit callback. Only a real client finds a server that completes KEX and then sends no
+reply.
 
-The peer uses OpenSSH and not a pip client, because OpenSSH is *the* reference implementation. It works with each cipher
+With --matrix, the peer reads the algorithms that the server offers from the -vv trace of OpenSSH. Then it
+makes the client use each one in turn: each KEX, host key, cipher and MAC that the device offers. Thus a fault in one
+algorithm of a list shows, and not only a fault of the default tuple. An example is a host-key name-list that drops
+rsa-sha2-256 when the device holds all three host keys.
+
+The matrix tests only what the server offers. Thus it
+follows the keys of the device: ed25519 only, or all three host keys. It does not fail on an algorithm that the device
+does not offer.
+
+The peer uses OpenSSH and not a pip client, because OpenSSH is the reference implementation. It works with each cipher
 and MAC that the device offers. mlkem768x25519-sha256 (the PQC hybrid) needs OpenSSH >= 9.9. An older client does not
-list it as an offered KEX, and the matrix skips it. The peer needs ``ssh`` on PATH. It gives the password through
-``sshpass`` where that is on PATH, and else through ``SSH_ASKPASS`` (OpenSSH >= 8.4). The rig host key is a throwaway demo key. Thus the peer does not
-check it against known_hosts, and the check is the SSH-2 protocol
-+ auth + channel, not host trust.
+list it as an offered KEX, and the matrix skips it. The peer needs ssh on PATH. It gives the password through
+sshpass where that is on PATH, and else through SSH_ASKPASS (OpenSSH >= 8.4).
+
+The host key of the rig is a demo key that has no value, and a host example draws a new key at each start. Thus the
+peer does not check the key against known_hosts. The check is the SSH-2 protocol, the authentication and the channel.
+It is not the trust of the host.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 from ._common import Probe
@@ -69,6 +74,8 @@ HELP = "complete a full SSH-2 session via OpenSSH (device-as-server); --matrix f
 # directory of the repository, which git ignores.
 _ASKPASS = Path(__file__).resolve().parents[3] / "build" / "interop" / "ssh_askpass.sh"
 _ASKPASS_ENV = "PC_INTEROP_SSH_PASSWORD"
+# The client trace of the last session. It sits in the build directory of the repository, which git ignores.
+_TRACE = Path(__file__).resolve().parents[3] / "build" / "interop" / "ssh_trace.txt"
 
 
 def _password_route(args):
@@ -85,9 +92,14 @@ def _password_route(args):
 
 
 def _session(ssh, route, args, *, kex=None, hostkey=None, cipher=None, mac=None, verbose="-v"):
-    """Run one OpenSSH session forcing the given algorithms; return (trace, stdout, timed_out)."""
+    """Run one OpenSSH session forcing the given algorithms; return (trace, stdout, timed_out).
+
+    The client asks for a shell with no terminal (-T). RFC 4254 sec 6.2 lets a server refuse a pty-req, and OpenSSH
+    ends a forced terminal session (-tt) on that refusal. The echo of the device keeps its shell open until the client
+    ends it. Thus the peer writes the marker, reads until the marker comes back, and then ends the client itself.
+    """
     prefix, env = route
-    cmd = prefix + [ssh, verbose, "-tt", "-p", str(args.port),
+    cmd = prefix + [ssh, verbose, "-T", "-p", str(args.port),
            "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
            "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password",
            "-o", f"ConnectTimeout={int(args.timeout)}"]  # fmt: skip
@@ -100,18 +112,39 @@ def _session(ssh, route, args, *, kex=None, hostkey=None, cipher=None, mac=None,
     if mac:
         cmd += ["-o", f"MACs={mac}"]
     cmd.append(f"{args.user}@{args.host}")
-    try:
-        proc = subprocess.run(
-            cmd,
-            input=(_MARKER + "\n").encode(),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=args.timeout,
-            env=env,
-        )
-    except subprocess.TimeoutExpired:
-        return "", "", True
-    return proc.stderr.decode("latin1"), proc.stdout.decode("latin1"), False
+    # The trace goes to a file. A pipe that nobody reads can fill, and then the client stops.
+    _TRACE.parent.mkdir(parents=True, exist_ok=True)
+    marker = _MARKER.encode()
+    received = bytearray()
+    done = threading.Event()
+    with open(_TRACE, "wb") as trace_file:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=trace_file, env=env)
+
+        def pump():
+            # The event fires when the marker comes back, or when the client closes its output.
+            for chunk in iter(lambda: proc.stdout.read1(256), b""):
+                received.extend(chunk)
+                if marker in received:
+                    break
+            done.set()
+
+        reader = threading.Thread(target=pump, daemon=True)
+        reader.start()
+        try:
+            proc.stdin.write(marker + b"\n")
+            proc.stdin.flush()
+        except OSError:
+            pass  # the client already ended; the trace tells why
+        finished = done.wait(args.timeout)
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        reader.join(timeout=5)
+    trace = _TRACE.read_bytes().decode("latin1")
+    return trace, received.decode("latin1"), not finished
 
 
 def run(args) -> bool:
