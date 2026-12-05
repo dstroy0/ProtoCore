@@ -28,14 +28,16 @@
 #include "network_drivers/application/web_assets/web_assets.h" // PROTOCORE_STATS_JSON / PROTOCORE_METRICS_PROM (generated)
 #include "server/clock/clock.h" // protocore_millis: the library clock, not the platform's
 
-/** @brief The text of a word in base ten, with its terminator: 20 digits at 64 bits, 10 at 32, and 5 at 16. */
-#define RESPONSE_WORD_TEXT_BYTES (EMBED_WORD_BITS == 64 ? 21u : (EMBED_WORD_BITS == 32 ? 11u : 6u))
+static_assert(EMBED_WORD_BITS >= 32, "the stats and metrics pages write counters of 32 bits as words");
+
+/** @brief The text of a word in base ten, with its terminator: 20 digits at 64 bits, and 10 at 32. */
+#define RESPONSE_WORD_TEXT_BYTES (EMBED_WORD_BITS == 64 ? 21u : 11u)
 
 // Render @p v as decimal into the fixed field @p dst. Both exposition snapshots below fill a dozen of these.
 // verba_finis.finish() does NOT terminate when the value does not fit, as snprintf does. It reports 0, and does not
 // change the buffer. Thus the code must make an over-long value into an empty field. If not, the exposition serves the
 // digits of the PREVIOUS snapshot.
-static void num_field(char *dst, size_t cap, embed_u64 v)
+static void num_field(char *dst, size_t cap, embed_word v)
 {
     size_t b = 0;
     b = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = dst, .cap = cap, .at = b, .val = v);

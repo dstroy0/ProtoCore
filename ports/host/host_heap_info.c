@@ -30,22 +30,30 @@
 /** @brief The largest value of the word. */
 #define HOST_HEAP_INFO_WORD_MAX ((embed_word) ~(embed_word)0u)
 
-// Gives @p bytes, or the largest value of the word when the word cannot hold @p bytes.
-static embed_word host_heap_info_word(embed_u64 bytes)
-{
-    // Explicit cast keeps the count, which the test above holds within the word
-    return bytes > (embed_u64)HOST_HEAP_INFO_WORD_MAX ? HOST_HEAP_INFO_WORD_MAX : (embed_word)bytes;
-}
-
 embed_word protocore_platform_heap_free(void)
 {
 #if defined(_WIN32)
     MEMORYSTATUSEX status = {.dwLength = sizeof status};
-    return GlobalMemoryStatusEx(&status) ? host_heap_info_word(status.ullAvailPhys) : 0u;
+    if (!GlobalMemoryStatusEx(&status))
+    {
+        return 0u;
+    }
+    // Explicit cast keeps the count, which the test before it holds within the word
+    return status.ullAvailPhys > (DWORDLONG)HOST_HEAP_INFO_WORD_MAX ? HOST_HEAP_INFO_WORD_MAX
+                                                                    : (embed_word)status.ullAvailPhys;
 #else
     struct sysinfo status = {0};
-    // Explicit casts widen both counts to 64 bits before the product, which then cannot wrap
-    return sysinfo(&status) == 0 ? host_heap_info_word((embed_u64)status.freeram * (embed_u64)status.mem_unit) : 0u;
+    if (sysinfo(&status) != 0)
+    {
+        return 0u;
+    }
+    // The kernel counts the free RAM in units of mem_unit bytes. A unit of 0 counts as 1, so that the division below
+    // has a divisor. Explicit cast widens the unit, which is an unsigned int, to the word
+    const embed_word unit = status.mem_unit != 0u ? (embed_word)status.mem_unit : 1u;
+    // Explicit cast keeps the count: on Linux, unsigned long and the word both have the width of a pointer
+    const embed_word units = (embed_word)status.freeram;
+    // The test divides, and so the product below it cannot wrap
+    return units > HOST_HEAP_INFO_WORD_MAX / unit ? HOST_HEAP_INFO_WORD_MAX : units * unit;
 #endif
 }
 
