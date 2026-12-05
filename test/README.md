@@ -723,7 +723,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5651 test cases**, in **354** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5654 test cases**, in **354** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -19363,7 +19363,7 @@ A full directory of all **5651 test cases**, in **354** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_graphql (18 tests)</b></summary>
+<summary><b>test_graphql (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_spec_example_3_produces_example_4</b> &mdash; <i>sec 6.4.2 hands the resolver the field, reached here as the dotted path from the root.</i></summary>
@@ -19456,6 +19456,58 @@ A full directory of all **5651 test cases**, in **354** test suite directories. 
 
     * **Assertions**:
       * `Assert equal string ("{\"data\":{\"aString\":\"he said \\\"hi\\\"\\tand\\\\left\\n\"}}", run("{ aString }"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_string_escapes_decode_by_the_sec_2_9_4_table</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("\"\\/\b\f\n\r\t", label_of("{ probe(label: \"\\\"\\\\\\/\\b\\f\\n\\r\\t\") }"))`
+      * `Assert equal string ("A", label_of("{ probe(label: \"\\u0041\") }"))`
+      * `Assert equal string ("\xC3\xA9", label_of("{ probe(label: \"\\u00e9\") }"))`
+      * `Assert equal string ("\xE2\x82\xAC", label_of("{ probe(label: \"\\u20AC\") }"))`
+      * `Assert equal string ("\xF0\x9F\x98\x80", label_of("{ probe(label: \"\\uD83D\\uDE00\") }"))`
+      * `Assert equal string ("a\tb\xC3\xA9", label_of("{ probe(label: \"a\tb\xC3\xA9\") }"))`
+      * `Assert equal string ("", label_of("{ probe(label: \"\") }"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_string_values_that_do_not_parse_are_request_errors</b> &mdash; <i>Sec 7.1.2 "Request errors": they come before execution begins.</i></summary>
+
+    * **Objective**: Sec 7.1.2 "Request errors": they come before execution begins.
+    * **Assertions**:
+      * `Assert null message (label_of(BAD[i]), BAD[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, BAD[i])`
+      * `Assert false message (GraphQLV.ok, BAD[i])`
+      * `Assert not equal message (PROTOCORE_GQL_OK, GraphQLV.result, BAD[i])`
+      * `TEST_ASSERT_NULL_MESSAGE(`
+      * `TEST_ASSERT_NOT_NULL_MESSAGE(`
+      * `TEST_ASSERT_NOT_NULL_MESSAGE(`
+      * `Assert false message (GraphQLV.ok, OUT[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, OUT[i])`
+      * `TEST_ASSERT_NULL_MESSAGE(`
+      * `TEST_ASSERT_EQUAL_STRING("{\"data\":{\"id\":4,\"firstName\":\"Mark\",\"lastName\":\"Zuckerberg\"}}",`
+      * `Assert equal string ("{\"data\":{\"picture\":2000100}}", run("{ picture(width: 200 height: 100) } # tail"))`
+      * `Assert equal string ("{\"data\":{\"id\":4,\"unknownField\":null}}", run("{ id unknownField }"))`
+      * `Assert true (GraphQLV.ok)`
+      * `Assert true message (GraphQLV.ok, deep)`
+      * `Assert false message (GraphQLV.ok, deep)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result)`
+      * `Assert equal uint (0u, GraphQLV.n)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert false (GraphQLV.ok)`
+      * `TEST_ASSERT_EQUAL_INT64(0, GraphQLV.i64);`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert null (GraphQLV.text)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert false (GraphQLV.b)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -33573,9 +33625,9 @@ A full directory of all **5651 test cases**, in **354** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_framing_is_enforced</b> &mdash; <i>'!' is the AIS-encapsulation delimiter and is accepted; the checksum rule is unchanged.</i></summary>
+    <summary><b>test_framing_is_enforced</b> &mdash; <i>A NUL adds nothing to the XOR.</i></summary>
 
-    * **Objective**: '!' is the AIS-encapsulation delimiter and is accepted; the checksum rule is unchanged.
+    * **Objective**: A NUL adds nothing to the XOR.
     * **Assertions**:
       * `Assert false (parse("GNGGA,001043.00*47", &m))`
       * `Assert false (parse("$INDPT,2.3,0.0", &m))`
@@ -33585,6 +33637,7 @@ A full directory of all **5651 test cases**, in **354** test suite directories. 
       * `Assert false (parse("", &m))`
       * `TEST_ASSERT_FALSE(protocore_nmea0183_parse(`
       * `Assert false (protocore_nmea0183_parse(NULL, 8, &m))`
+      * `Assert false (protocore_nmea0183_parse(WITH_NUL, sizeof(WITH_NUL) - 1u, &m))`
       * `TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);`
       * `Assert true (protocore_nmea0183_parse(ais, n, &m))`
       * `Assert equal string ("DPT", m.type)`
@@ -61675,7 +61728,7 @@ A full directory of all **5651 test cases**, in **354** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_wamp (23 tests)</b></summary>
+<summary><b>test_wamp (24 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_published_subscribe</b></summary>
@@ -61813,6 +61866,16 @@ A full directory of all **5651 test cases**, in **354** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT64(713845233ull, WampV.u64);`
       * `Assert true (WampV.ok)`
       * `TEST_ASSERT_EQUAL_UINT64(5512315355ull, WampV.u64);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_read_id_stops_at_2_pow_53</b></summary>
+
+    * **Assertions**:
+      * `Assert true (WampV.ok)`
+      * `TEST_ASSERT_EQUAL_UINT64(9007199254740992ull, WampV.u64);`
+      * `Assert false (WampV.ok)`
+      * `Assert false (WampV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -63899,9 +63962,9 @@ A full directory of all **5651 test cases**, in **354** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_ws_send_frame_fragmentation_mid_send_failure</b> &mdash; <i>The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets: the second fragment does not fit.</i></summary>
+    <summary><b>test_ws_send_frame_fragmentation_mid_send_failure</b> &mdash; <i>The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets.</i></summary>
 
-    * **Objective**: The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets: the second fragment does not fit.
+    * **Objective**: The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets.
     * **Assertions**:
       * `Assert true (host_peer_room(conn_pool[0].pcb, 6u))`
       * `Assert false (WsV.ok)`

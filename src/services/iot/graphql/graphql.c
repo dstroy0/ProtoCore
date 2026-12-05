@@ -21,7 +21,8 @@
 #include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "services/iot/graphql/graphql.h"
 
-#include "cellularum_laboro/cellularum_laboro.h" // The calls cellul.eq and cellul.len: the bounded compares and measures.
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h" // The calls ascii.in and ascii.lower: the HexDigit test and value.
+#include "cellularum_laboro/cellularum_laboro.h" // The calls cellul.eq, cellul.len and cellul.span_not: compares and runs.
 #include "memoria_operor/memoria_operor.h" // The call memor.cpy: the spans that a name and a decoded String move with.
 #include "verba_scribo/verba_scribo.h"     // The verba_* calls: the text and number writers that the builders chain.
 
@@ -241,13 +242,31 @@ static const char *intern(uint8_t *work, const char *s, int len)
     return dst;
 }
 
-// Decodes the octet after a backslash in a StringValue (sec 2.9.4). An escape other than b, f, n, r or t stands for the
-// octet itself. Thus the quotation mark, the backslash and the solidus decode to themselves.
-static inline char escape_decode(char esc)
+// The octets that end a run of plain StringCharacters (sec 2.9.4): the quotation mark, the backslash, and each C0
+// control but the tab. A line feed and a carriage return are LineTerminators (sec 2.1.3). The other controls are not
+// SourceCharacters (sec 2.1). The NUL ends the set, and cellul.span_not also stops at a NUL of the source.
+static const char kStringStop[] =
+    "\"\\\x01\x02\x03\x04\x05\x06\x07\x08\x0A\x0B\x0C\x0D\x0E\x0F\x10\x11\x12\x13\x14\x15\x16"
+    "\x17\x18\x19\x1A\x1B\x1C\x1D\x1E\x1F";
+
+// The first and the last value of the first 16-bit unit of a UTF-16 pair, and of the second unit (RFC 2781 sec 2.2).
+static const long kLeadFirst = 0xD800L;
+static const long kLeadLast = 0xDBFFL;
+static const long kTrailFirst = 0xDC00L;
+static const long kTrailLast = 0xDFFFL;
+
+// The code point of an EscapedCharacter (sec 2.9.4, the table of the Semantics), or -1 for an octet that the
+// EscapedCharacter set does not hold. Such an octet does not parse.
+static int escape_decode(char esc)
 {
-    char ch = esc;
+    int ch = -1;
     switch (esc)
     {
+    case '"':
+    case '\\':
+    case '/':
+        ch = esc;
+        break;
     case 'b':
         ch = '\b';
         break;
@@ -257,16 +276,110 @@ static inline char escape_decode(char esc)
     case 'n':
         ch = '\n';
         break;
-    case 't':
-        ch = '\t';
-        break;
     case 'r':
         ch = '\r';
+        break;
+    case 't':
+        ch = '\t';
         break;
     default:
         break;
     }
     return ch;
+}
+
+// The 16-bit value of the four HexDigits of an EscapedUnicode at @p src (sec 2.9.4), or -1 where one of the four is
+// not a HexDigit. The caller makes sure that @p src holds four octets.
+static long escaped_unicode(const char *src)
+{
+    long value = 0L;
+    for (size_t i = 0u; i < 4u; i++)
+    {
+        const uint8_t digit = (uint8_t)src[i];
+        if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = digit))
+        {
+            return -1L;
+        }
+        const uint8_t lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = digit);
+        const long nibble = lower <= (uint8_t)'9' ? (long)lower - (long)'0' : (long)lower - (long)'a' + 10L;
+        value = (value << 4) | nibble;
+    }
+    return value;
+}
+
+// Append the code point @p cp to @p out at @p n as UTF-8 (RFC 3629 sec 3). EMBED_FALSE when the octets and a
+// terminator do not fit in @p cap.
+static embed_bool utf8_put(char *out, int *n, int cap, long cp)
+{
+    // The count of octets comes first. The lead octet takes the high bits, and each continuation octet takes six.
+    const int count = cp < 0x80L ? 1 : (cp < 0x800L ? 2 : (cp < 0x10000L ? 3 : 4));
+    if (*n + count > cap - 1)
+    {
+        return EMBED_FALSE;
+    }
+    static const long kLeadMark[] = {0x00L, 0x00L, 0xC0L, 0xE0L, 0xF0L};
+    char *const at = out + *n;
+    at[0] = (char)(uint8_t)(kLeadMark[count] | (cp >> (6 * (count - 1))));
+    for (int k = 1; k < count; k++)
+    {
+        at[k] = (char)(uint8_t)(0x80L | ((cp >> (6 * (count - 1 - k))) & 0x3FL));
+    }
+    *n += count;
+    return EMBED_TRUE;
+}
+
+// Refuse a String with @p err, and give EMBED_FALSE.
+static embed_bool string_refuse(uint8_t *work, int err)
+{
+    GRAPHQL_CTX(work)->doc.err = err;
+    return EMBED_FALSE;
+}
+
+// Decode the escape after a backslash (sec 2.9.4) into @p out at @p n, with lx->p on the octet after the backslash.
+//
+// `\u` takes four HexDigits, and the code point is their value. A `\u` of the first unit of a UTF-16 pair, with a `\u`
+// of the second unit after it, is one code point (RFC 2781 sec 2.2). UTF-8 has no form for a lone surrogate (RFC 3629
+// sec 3). Thus the request does not parse. The pool holds text that a NUL ends. Thus a `\u0000` does not parse either,
+// because it ends the String early.
+static embed_bool parse_escape(uint8_t *work, GqlLexer *lx, char *out, int *n, int cap)
+{
+    if (lx->p >= lx->e)
+    {
+        return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
+    }
+    if (*lx->p != 'u')
+    {
+        const int ch = escape_decode(*lx->p);
+        lx->p++;
+        if (ch < 0)
+        {
+            return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
+        }
+        return utf8_put(out, n, cap, (long)ch) ? EMBED_TRUE : string_refuse(work, PROTOCORE_GQL_ERR_LIMIT);
+    }
+    lx->p++;
+    long cp = lx->e - lx->p >= 4 ? escaped_unicode(lx->p) : -1L;
+    if (cp < 0L)
+    {
+        return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
+    }
+    lx->p += 4;
+    if (cp >= kLeadFirst && cp <= kLeadLast)
+    {
+        const embed_bool paired = lx->e - lx->p >= 6 && lx->p[0] == '\\' && lx->p[1] == 'u';
+        const long trail = paired ? escaped_unicode(lx->p + 2) : -1L;
+        if (trail < kTrailFirst || trail > kTrailLast)
+        {
+            return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
+        }
+        cp = 0x10000L + ((cp - kLeadFirst) << 10) + (trail - kTrailFirst);
+        lx->p += 6;
+    }
+    if ((cp >= kTrailFirst && cp <= kTrailLast) || cp == 0L)
+    {
+        return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
+    }
+    return utf8_put(out, n, cap, cp) ? EMBED_TRUE : string_refuse(work, PROTOCORE_GQL_ERR_LIMIT);
 }
 
 // Read one Value (spec sec 2.9): StringValue, IntValue, FloatValue, BooleanValue or NullValue.
@@ -275,31 +388,42 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
     char c = peek(lx);
     if (c == '"')
     {
-        // StringValue (sec 2.9.4): StringCharacter list between quotation marks, with the
-        // EscapedCharacter set `" \ / b f n r t`. Block strings and \u EscapedUnicode are out of
-        // scope. Thus `\u` and any other escape decode to the octet after the backslash.
+        // StringValue (sec 2.9.4): a list of StringCharacters between quotation marks. A run of plain characters
+        // moves whole. Each escape decodes on its own. A LineTerminator, a control that is not a SourceCharacter and
+        // the end of the document refuse the request. The block string is out of scope, and its three quotation
+        // marks refuse the request too.
         lx->p++; // opening quote
+        if (lx->e - lx->p >= 2 && lx->p[0] == '"' && lx->p[1] == '"')
+        {
+            return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
+        }
         char tmp[PROTOCORE_GQL_STRBUF];
         int n = 0;
-        while (lx->p < lx->e && *lx->p != '"')
+        for (;;)
         {
-            char ch = *lx->p++;
-            if (ch == '\\' && lx->p < lx->e)
+            const size_t plain =
+                EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = lx->p, .cap = (size_t)(lx->e - lx->p),
+                           .other = kStringStop, .other_cap = sizeof(kStringStop));
+            if ((size_t)n + plain > sizeof(tmp) - 1u)
             {
-                ch = escape_decode(*lx->p);
-                lx->p++;
+                return string_refuse(work, PROTOCORE_GQL_ERR_LIMIT);
             }
-            if (n >= (int)sizeof(tmp) - 1)
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tmp + n, .src = lx->p, .bytes = plain);
+            n += (int)plain; // plain is below sizeof(tmp), which an int holds
+            lx->p += plain;
+            if (lx->p >= lx->e || *lx->p != '\\')
             {
-                GRAPHQL_CTX(work)->doc.err = PROTOCORE_GQL_ERR_LIMIT;
+                break;
+            }
+            lx->p++; // the backslash
+            if (!parse_escape(work, lx, tmp, &n, (int)sizeof(tmp)))
+            {
                 return EMBED_FALSE;
             }
-            tmp[n++] = ch;
         }
-        if (lx->p >= lx->e)
+        if (lx->p >= lx->e || *lx->p != '"')
         {
-            GRAPHQL_CTX(work)->doc.err = PROTOCORE_GQL_ERR_PARSE;
-            return EMBED_FALSE;
+            return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
         }
         lx->p++; // closing quote
         const char *s = intern(work, tmp, n);

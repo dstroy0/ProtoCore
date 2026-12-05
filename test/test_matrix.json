@@ -8124,7 +8124,9 @@
       "src": [
         "+<services/iot/wamp/wamp.c>",
         "+<network_drivers/presentation/codec/json/json.c>",
-        "+<shared/hex/hex.c>"
+        "+<shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<server/core/worker/worker.c>"
       ],
       "tests": [
         "unit/src/services/iot/wamp/test_wamp"

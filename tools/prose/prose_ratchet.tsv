@@ -290,7 +290,7 @@ src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c	21
 src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.h	8
 src/network_drivers/transport/tcp/server/server.h	1
 src/network_drivers/transport/udp/server/server.h	1
-src/protocore_config.h	20
+src/protocore_config.h	13
 src/server/clock/clock.c	1
 src/server/clock/clock.h	22
 src/server/clock/time_source/time_source.c	2

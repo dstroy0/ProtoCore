@@ -14485,6 +14485,8 @@ protocore_env(native_wamp
     "${PROTOCORE_ROOT}/src/services/iot/wamp/wamp.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/json/json.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_WAMP=1"
     "PROTOCORE_ENABLE_JSON=1"

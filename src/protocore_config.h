@@ -140,14 +140,13 @@
 #define PROTOCORE_ENABLE_TCP 0
 #endif
 
-// Dialing out: the TCP client that http_client, mqtt, ws_client, relay, smtp, smb, dnc, the FTP
-// session and the reverse-SSH client all connect through. Stated and not derived. It was
-// PROTOCORE_NEED_CLIENT, an OR over those nine features maintained by hand in buffer_sizing.h, and
-// gen_modules.py reads a module's gate off its own source and matches PROTOCORE_ENABLE_\w+ only -
-// so client.c had no gate as far as CMake was concerned and was compiled into EVERY target. Its
-// symbols were reachable from any translation unit whether or not the build asked for a client.
-// With the flag stated, CMake compiles it where it is on and a TU that reaches into it without
-// asking fails to link instead of quietly resolving.
+// The TCP client, the dial side. `http_client`, `mqtt`, `ws_client`, `relay`, `smtp`, `smb`, `dnc`, the FTP session
+// and the reverse-SSH client connect through it.
+//
+// The flag is stated, and not derived from those features. gen_modules.py reads the gate of a module off its own
+// source, and it matches only PROTOCORE_ENABLE_\w+. A derived OR is not such a gate, and CMake then compiles client.c
+// into every target. With the flag, CMake compiles client.c only where the flag is on. A translation unit that reaches
+// into the client without the flag fails to link.
 #ifndef PROTOCORE_ENABLE_TCP_CLIENT
 #define PROTOCORE_ENABLE_TCP_CLIENT 0
 #endif
@@ -1005,7 +1004,6 @@
 #define PROTOCORE_ENABLE_SSH_ZLIB 0
 #endif
 
-// Ungated before the wrap. Thus they stand where they stood.
 #ifndef PROTOCORE_ENABLE_SHA1
 #define PROTOCORE_ENABLE_SHA1 1
 #endif

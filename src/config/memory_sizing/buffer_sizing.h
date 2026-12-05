@@ -2140,6 +2140,7 @@
 #define PROTOCORE_DNS_CLIENT_PORT 1153
 #endif
 
+/** @brief Milliseconds the resolver waits for an answer. After that time the query ends with no address. */
 #ifndef PROTOCORE_DNS_TIMEOUT_MS
 #define PROTOCORE_DNS_TIMEOUT_MS 5000
 #endif
@@ -2676,6 +2677,7 @@
 #ifndef PROTOCORE_H3_QPACK_SCRATCH
 #define PROTOCORE_H3_QPACK_SCRATCH 512
 #endif
+/** @brief Bytes of the QPACK field section of a response: the prefix, :status, content-type and content-length. */
 #ifndef PROTOCORE_H3_QPACK_BLOCK
 #define PROTOCORE_H3_QPACK_BLOCK 256
 #endif

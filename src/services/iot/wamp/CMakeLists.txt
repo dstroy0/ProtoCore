@@ -6,4 +6,5 @@ protocore_add_module(services/iot/wamp
   SOURCES wamp.c
   PRIVATE_DEPS
     network_drivers/presentation/codec/json
+    server/core/worker
 )
