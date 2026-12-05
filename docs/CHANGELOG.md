@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`a60cd25`](https://github.com/dstroy0/ProtoCore/commit/a60cd250e78fcd742fd497ff72788c168462551e))
 - update CHANGELOG.md [skip ci] ([`cfa97f9`](https://github.com/dstroy0/ProtoCore/commit/cfa97f9c01dfa4e24ad49fdbf701d7986d47dde0))
 - update CHANGELOG.md [skip ci] ([`e75efc3`](https://github.com/dstroy0/ProtoCore/commit/e75efc32f305475f3dc7f98cb94cddf0e9876128))
 - update CHANGELOG.md [skip ci] ([`87c47ed`](https://github.com/dstroy0/ProtoCore/commit/87c47edc4b18a2ca3790883b6f331c4740ca4d4d))
@@ -500,6 +501,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A Windows runner builds and signs the TAP driver in CI, and the build script finds the MSVC tools of the machine. ([`813bebc`](https://github.com/dstroy0/ProtoCore/commit/813bebc8bb5a62c669d7ba922974edd65a7492c4))
 - The check of the host examples also runs on Windows, where only a ping line with a TTL is a reply. ([`0e710ec`](https://github.com/dstroy0/ProtoCore/commit/0e710ec8f5ea5ef86bf2fc4eb3eea7970ed7f1aa))
 - A Windows TAP driver, with its build and install scripts, gives the host examples a TAP device on Windows. ([`6a72ad6`](https://github.com/dstroy0/ProtoCore/commit/6a72ad67f5e9d33d32077980fc9e8d9bb6880a04))
 - Each count of memory is an embed_word, and only the Counter64 of SNMP has 64 bits on each platform. ([`8d5bb9c`](https://github.com/dstroy0/ProtoCore/commit/8d5bb9c2c04c56867208ba828a3c726f83eaccde))
@@ -965,6 +967,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`7da53f3`](https://github.com/dstroy0/ProtoCore/commit/7da53f38da9408513f1e9999ebdab31b9f122471))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`168a1c8`](https://github.com/dstroy0/ProtoCore/commit/168a1c89685f0d7719f2e45d88aefa3d15f1198c))
 - update the ESP32 build footprint table [skip ci] ([`97a55da`](https://github.com/dstroy0/ProtoCore/commit/97a55da1a41fae69d5666d5edae417afb5d399d0))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`adf99d2`](https://github.com/dstroy0/ProtoCore/commit/adf99d21593bb3372be956b2f80eea3376d85ee0))
 - update the ESP32 build footprint table [skip ci] ([`5316ca0`](https://github.com/dstroy0/ProtoCore/commit/5316ca08206959b1e2d97dae704302b8f5c610f2))
