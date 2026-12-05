@@ -19,14 +19,13 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "numeros_scribo/numeros_scribo.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/wal/wal_store/wal_store.h"
-
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -83,7 +82,9 @@ static protocore_dbm g_db;
 
 static bool put_s(const char *k, const char *v)
 {
-    return protocore_dbm_put(&g_db, k, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX), (const uint8_t *)v, (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX));
+    return protocore_dbm_put(
+        &g_db, k, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX),
+        (const uint8_t *)v, (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX));
 }
 
 // Steps a shared counter through "s00000".."s00255" (PROTOCORE_DBM_SLOTS distinct keys, the same fill pattern
@@ -93,9 +94,14 @@ static int g_del_idx = 0;
 static bool del_next(void)
 {
     char k[16];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"}, {MMGR_FK_DEC, 5u, 0u, NULL}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(g_del_idx))}, .nvals = 1u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
+                                                  {MMGR_FK_DEC, 5u, 0u, NULL},
+                                                  MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(g_del_idx))}, .nvals = 1u));
     g_del_idx++;
-    return protocore_dbm_del(&g_db, k, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX));
+    return protocore_dbm_del(&g_db, k,
+                             (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX));
 }
 
 void dbench_run(void)
@@ -134,7 +140,11 @@ void dbench_run(void)
         for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
         {
             char k[16];
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"}, {MMGR_FK_DEC, 5u, 0u, NULL}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
+                                                          {MMGR_FK_DEC, 5u, 0u, NULL},
+                                                          MMGR_END},
+                             .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
             put_s(k, "x");
         }
         // Delete path: tombstones one WAL record per call and drops the key from the index. 255 loop

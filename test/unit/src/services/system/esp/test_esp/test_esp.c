@@ -13,8 +13,8 @@
 // check of the ciphertext itself is the property that an AEAD must have. Any single flipped bit anywhere in the packet
 // must fail the ICV.
 
-#include "services/system/esp/esp/esp.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/system/esp/esp/esp.h"
 
 #include <unity.h>
 
@@ -226,7 +226,8 @@ void test_the_iv_selects_the_nonce(void)
     size_t nb = esp_n;
     TEST_ASSERT_EQUAL_UINT32((uint32_t)na, (uint32_t)nb);
     const size_t ct = PROTOCORE_ESP_HDR_LEN + PROTOCORE_ESP_IV_LEN;
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a + ct), .other = (b + ct), .bytes = (na - ct))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a + ct), .other = (b + ct), .bytes = (na - ct))) !=
+                     0);
 
     // The same IV under the same key and sequence number is deterministic.
     uint8_t again[128];

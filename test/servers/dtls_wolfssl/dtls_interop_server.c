@@ -10,14 +10,14 @@
 // It completes the DTLS 1.3 handshake against the peer, then decrypts inbound application records
 // (epoch 3) and echoes them back, printing "INTEROP OK" once a full round trip happened.
 
-#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
-#include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "network_drivers/presentation/security/dtls/dtls_record/dtls_record.h"
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include <arpa/inet.h>
-#include <cstdint>
 #include <cerrno> // errno: the code of the OS call that failed
+#include <cstdint>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -29,10 +29,18 @@ static size_t read_file(const char *path, uint8_t *buf, size_t cap)
     const intptr_t f = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
     if (f == -1)
     {
-        ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot open ") - 1u), "cannot open "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(path))}; return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u); }());
+        ([&]() -> size_t {
+            static const mmgr_field spec[] = {
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot open ") - 1u), "cannot open "},
+                MMGR_STR,
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                MMGR_END};
+            const mmgr_fval values[] = {MMGR_VSTR((const char *)(path))};
+            return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u);
+        }());
         protocore_platform_exit(2);
     }
-    // A file is read to its end or to the end of the buffer, whichever comes first.
+    // The read goes to the end of a file or to the end of the buffer, whichever comes first.
     size_t n = 0u;
     while (n < cap)
     {
@@ -61,7 +69,16 @@ int main(int argc, char **argv)
 {
     if (argc < 4)
     {
-        ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("usage: ") - 1u), "usage: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" <port> <cert.der> <seed32.bin>\n") - 1u), " <port> <cert.der> <seed32.bin>\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(argv[0]))}; return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u); }());
+        ([&]() -> size_t {
+            static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("usage: ") - 1u), "usage: "},
+                                              MMGR_STR,
+                                              {MMGR_FK_LIT, 0u,
+                                               (uint16_t)(sizeof(" <port> <cert.der> <seed32.bin>\n") - 1u),
+                                               " <port> <cert.der> <seed32.bin>\n"},
+                                              MMGR_END};
+            const mmgr_fval values[] = {MMGR_VSTR((const char *)(argv[0]))};
+            return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u);
+        }());
         return 2;
     }
     uint16_t port = (uint16_t)((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (argv[1])));
@@ -98,7 +115,17 @@ int main(int argc, char **argv)
         protocore_console_fail("bind", errno);
         return 2;
     }
-    ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("listening udp/") - 1u), "listening udp/"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" cert_len=") - 1u), " cert_len="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(port)), MMGR_VU64((uint64_t)(cert_len))}; return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 2u); }());
+    ([&]() -> size_t {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("listening udp/") - 1u), "listening udp/"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" cert_len=") - 1u), " cert_len="},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(port)), MMGR_VU64((uint64_t)(cert_len))};
+        return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 2u);
+    }());
 
     uint8_t dgram[8192], out[8192];
     int pre_flights =
@@ -141,7 +168,15 @@ int main(int argc, char **argv)
             {
                 DtlsServerV.alert_args.c = &conn;
                 DtlsServer.alert(dtls_server_work);
-                ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HANDSHAKE FAIL alert=") - 1u), "HANDSHAKE FAIL alert="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(DtlsServerV.value))}; return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u); }());
+                ([&]() -> size_t {
+                    static const mmgr_field spec[] = {
+                        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HANDSHAKE FAIL alert=") - 1u), "HANDSHAKE FAIL alert="},
+                        MMGR_U64,
+                        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                        MMGR_END};
+                    const mmgr_fval values[] = {MMGR_VU64((uint64_t)(DtlsServerV.value))};
+                    return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u);
+                }());
                 return 1;
             }
             if (r > 0)
@@ -157,10 +192,25 @@ int main(int argc, char **argv)
                 DtlsServerV.local_cid_args.out = cid;
                 DtlsServer.local_cid(dtls_server_work);
                 size_t cidlen = DtlsServerV.n;
-                ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HANDSHAKE OK") - 1u), "HANDSHAKE OK"}, MMGR_STR, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(pre_flights >= 2 ? " (via HelloRetryRequest)" : "")), MMGR_VSTR((const char *)(cidlen ? " (with connection ID, " : "\n"))}; return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 2u); }());
+                ([&]() -> size_t {
+                    static const mmgr_field spec[] = {
+                        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HANDSHAKE OK") - 1u), "HANDSHAKE OK"},
+                        MMGR_STR,
+                        MMGR_STR,
+                        MMGR_END};
+                    const mmgr_fval values[] = {
+                        MMGR_VSTR((const char *)(pre_flights >= 2 ? " (via HelloRetryRequest)" : "")),
+                        MMGR_VSTR((const char *)(cidlen ? " (with connection ID, " : "\n"))};
+                    return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 2u);
+                }());
                 if (cidlen)
                 {
-                    ([&]() -> size_t { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes)\n") - 1u), " bytes)\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(cidlen))}; return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u); }());
+                    ([&]() -> size_t {
+                        static const mmgr_field spec[] = {
+                            MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes)\n") - 1u), " bytes)\n"}, MMGR_END};
+                        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(cidlen))};
+                        return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u);
+                    }());
                 }
             }
             else if (r > 0)
@@ -210,7 +260,15 @@ int main(int argc, char **argv)
                 {
                     sendto(fd, rec, rn, 0, (sockaddr *)&peer, plen);
                 }
-                ([&]() -> size_t { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("APPDATA echoed ") - 1u), "APPDATA echoed "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes; INTEROP OK\n") - 1u), " bytes; INTEROP OK\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(plen_in))}; return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u); }());
+                ([&]() -> size_t {
+                    static const mmgr_field spec[] = {
+                        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("APPDATA echoed ") - 1u), "APPDATA echoed "},
+                        MMGR_U64,
+                        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes; INTEROP OK\n") - 1u), " bytes; INTEROP OK\n"},
+                        MMGR_END};
+                    const mmgr_fval values[] = {MMGR_VU64((uint64_t)(plen_in))};
+                    return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u);
+                }());
             }
         }
     }

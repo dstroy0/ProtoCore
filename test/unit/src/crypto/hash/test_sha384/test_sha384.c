@@ -176,7 +176,8 @@ void test_not_a_truncated_sha512(void)
 
     Sha512.hash(g_512_work, (const uint8_t *)TEST1, sizeof(TEST1) - 1, d512);
 
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d384), .other = (d512), .bytes = (PROTOCORE_SHA384_DIGEST_LEN))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d384), .other = (d512),
+                                      .bytes = (PROTOCORE_SHA384_DIGEST_LEN))) != 0);
 }
 
 // Where a message is split across updates cannot change the digest.
@@ -214,7 +215,8 @@ void test_final_leaves_the_context_running(void)
     Sha384.hash(g_work, (const uint8_t *)"abcdef", 6u, direct);
 
     TEST_ASSERT_EQUAL_MEMORY(direct, second, sizeof(direct));
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (first), .other = (second), .bytes = (sizeof(first)))) != 0);
+    TEST_ASSERT_TRUE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (first), .other = (second), .bytes = (sizeof(first)))) != 0);
 }
 
 // The one-shot and the streaming entries are the same digest.
@@ -256,5 +258,6 @@ void test_block_length_constants(void)
     uint8_t full[PROTOCORE_SHA384_DIGEST_LEN], short_[PROTOCORE_SHA384_DIGEST_LEN];
     Sha384.hash(g_work, (const uint8_t *)TEST10_384, 128u, full);
     Sha384.hash(g_work, (const uint8_t *)TEST10_384, 127u, short_);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (full), .other = (short_), .bytes = (sizeof(full)))) != 0);
+    TEST_ASSERT_TRUE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (full), .other = (short_), .bytes = (sizeof(full)))) != 0);
 }

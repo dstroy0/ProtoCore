@@ -101,33 +101,38 @@ size_t protocore_wal_record_encode(uint8_t *out, size_t cap, uint64_t seq, const
     return need;
 }
 
+// Checks the record at off: its magic, its length inside the image, and its CRC. It gives the sequence number and
+// the payload length. False at the durable end of the log: the end, a truncated tail, or a torn or corrupt record.
+static embed_bool record_intact(const uint8_t *img, size_t len, size_t off, uint64_t *seq, uint32_t *plen)
+{
+    const uint8_t *r = img + off;
+    if ((uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r, .width = MMGR_ENDIAN_32) != WAL_MAGIC)
+    {
+        return EMBED_FALSE;
+    }
+    *seq = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 4, .width = MMGR_ENDIAN_64);
+    *plen = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 12, .width = MMGR_ENDIAN_32);
+    const uint32_t crc_stored =
+        (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 16, .width = MMGR_ENDIAN_32);
+    if (off + (size_t)WAL_RECORD_HEADER + *plen > len)
+    {
+        return EMBED_FALSE; // a truncated tail, from a power loss in the middle of a record
+    }
+    uint32_t crc = crc32_step(0xFFFFFFFFu, r, 16);
+    crc = crc32_step(crc, r + WAL_RECORD_HEADER, *plen) ^ 0xFFFFFFFFu;
+    return crc == crc_stored;
+}
+
 size_t protocore_wal_replay(const uint8_t *img, size_t len, WalRecordCb cb, void *ctx)
 {
     size_t off = 0;
-    while (off + WAL_RECORD_HEADER <= len)
+    uint64_t seq = 0;
+    uint32_t plen = 0;
+    while (off + WAL_RECORD_HEADER <= len && record_intact(img, len, off, &seq, &plen))
     {
-        const uint8_t *r = img + off;
-        if ((uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r, .width = MMGR_ENDIAN_32) != WAL_MAGIC)
-        {
-            break; // not a record start (end of log or garbage)
-        }
-        uint64_t seq = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 4, .width = MMGR_ENDIAN_64);
-        uint32_t plen = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 12, .width = MMGR_ENDIAN_32);
-        uint32_t crc_stored =
-            (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 16, .width = MMGR_ENDIAN_32);
-        if (off + (size_t)WAL_RECORD_HEADER + plen > len)
-        {
-            break; // truncated tail (power loss mid-record)
-        }
-        uint32_t crc = crc32_step(0xFFFFFFFFu, r, 16);
-        crc = crc32_step(crc, r + WAL_RECORD_HEADER, plen) ^ 0xFFFFFFFFu;
-        if (crc != crc_stored)
-        {
-            break; // torn / corrupt record - stop here, this is the durable end
-        }
         if (cb)
         {
-            cb(seq, r + WAL_RECORD_HEADER, plen, ctx);
+            cb(seq, img + off + WAL_RECORD_HEADER, plen, ctx);
         }
         off += (size_t)WAL_RECORD_HEADER + plen;
     }

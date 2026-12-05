@@ -182,7 +182,7 @@ typedef struct
 static SnmpNotifyOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(snmp_notify_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_NOTIFY_BORROW));
+PROTOCORE_POOL_STORAGE(snmp_notify_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_NOTIFY_BORROW));
 LocusCarcerum(snmp_notify_span_site, MMGR_MAXIMUM_SECURITY(snmp_notify_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -282,8 +282,9 @@ static void send_built(uint8_t *work)
 
 // SNMPv2-Trap-PDU (RFC 3416 sec 4.2.6): unacknowledged. Thus the request-id comes from the module's
 // counter and sysUpTime.0 from the clock.
-void protocore_snmp_notify_trap_v2c(uint8_t *work)
+void protocore_snmp_notify_trap_v2c(uint8_t *work) // NOSONAR(c:S995): the SnmpNotifyNs table fixes it
 {
+    (void)work;
     SnmpNotifyV.pdu.pdu_tag = (uint8_t)SNMP_TAG_SNMP_PDU_TRAPV2;
 #if PROTOCORE_HAS_NET_STACK
     SnmpNotifyV.pdu.request_id = SNMP_NOTIFY_CTX(work)->trap_reqid++;
@@ -297,8 +298,9 @@ void protocore_snmp_notify_trap_v2c(uint8_t *work)
 
 // InformRequest-PDU (RFC 3416 sec 4.2.7): confirmed. Thus the caller owns the request-id its
 // Response-PDU echoes and retransmits until that Response arrives.
-void protocore_snmp_notify_inform_v2c(uint8_t *work)
+void protocore_snmp_notify_inform_v2c(uint8_t *work) // NOSONAR(c:S995): the SnmpNotifyNs table fixes it
 {
+    (void)work;
     SnmpNotifyV.pdu.pdu_tag = (uint8_t)SNMP_TAG_SNMP_PDU_INFORM;
 #if PROTOCORE_HAS_NET_STACK
     SnmpNotifyV.pdu.uptime_ticks = (uint32_t)(Clock.ms / 10);

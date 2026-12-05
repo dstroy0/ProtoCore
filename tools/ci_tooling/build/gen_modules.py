@@ -39,18 +39,37 @@ SRC = os.path.join(ROOT, "src")
 OUT = os.path.join(SRC, CMAKELISTS_TXT)
 
 INC = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
-# The WHOLE condition, not a bare flag. Six modules open with a compound one -
-# `#if PROTOCORE_ENABLE_OTA && PROTOCORE_HAS_VENDOR_OTA` - and matching only a lone token
-# skipped them, so each got no GATE and was built in every configuration.
-GATE = re.compile(
-    r"^\s*#\s*if\s+(PROTOCORE_(?:ENABLE|HAS)_\w+(?>\s*(?:&&|\|\|)\s*\(?\s*PROTOCORE_(?:ENABLE|HAS)_\w+\)?)*)\s*$"
-)
+# The WHOLE condition, not a bare flag. A module can open with a compound one -
+# `#if PROTOCORE_ENABLE_OTA && PROTOCORE_HAS_VENDOR_OTA`. A reader of a lone token gives such a module no GATE,
+# and the build then makes it in every configuration.
+GATE_HEAD = re.compile(r"\s*#\s*if\s+(\S.*)")
+GATE_TERM = re.compile(r"PROTOCORE_(?:ENABLE|HAS)_\w+")
+GATE_TERM_JOINED = re.compile(r"\(?\s*PROTOCORE_(?:ENABLE|HAS)_\w+\)?")
 # The same condition inside one pair of parentheses - `#if (PROTOCORE_ENABLE_A || PROTOCORE_ENABLE_B)`
-# is how tls13_msg.c opens. Missing it read the file as ungated, and its first inner arm got declared
-# as its gate instead.
+# is how tls13_msg.c opens. A reader that misses it reads the file as ungated, and declares its first inner arm as
+# its gate.
 GATE_PAREN = re.compile(
     r"^\s*#\s*if\s+\(\s*(PROTOCORE_(?:ENABLE|HAS)_\w+(?:\s*(?:&&|\|\|)\s*PROTOCORE_(?:ENABLE|HAS)_\w+)*)\s*\)\s*$"
 )
+
+
+def gate_condition(line):
+    """The flag condition of an `#if` line, or None when the line is not a gate.
+
+    A gate is one flag, or flags that `&&` or `||` join, where each flag after the first may carry one parenthesis
+    on each side. A whole condition inside one pair of parentheses is a gate too.
+    """
+    paren = GATE_PAREN.match(line)
+    if paren:
+        return paren.group(1)
+    head = GATE_HEAD.match(line)
+    if not head:
+        return None
+    cond = head.group(1).rstrip()
+    terms = [t.strip() for t in re.split(r"&&|\|\|", cond)]
+    if not GATE_TERM.fullmatch(terms[0]) or not all(GATE_TERM_JOINED.fullmatch(t) for t in terms[1:]):
+        return None
+    return cond
 
 
 def cmake_gate(cond):
@@ -193,13 +212,13 @@ def file_gate(text):
         if re.match(r"#\s*if", t):
             depth += 1
             if depth == 1:
-                opened.append((i, GATE_PAREN.match(line) or GATE.match(line)))
+                opened.append((i, gate_condition(line)))
         elif re.match(r"#\s*endif", t):
             if depth == 1 and opened:
-                start, m = opened.pop()
+                start, cond = opened.pop()
                 tail = re.sub(r"/\*.*?\*/", "", re.sub(r"//[^\n]*", "", "\n".join(lines[i + 1 :])), flags=re.S)
-                if m and start < first_code and not tail.strip():
-                    return cmake_gate(m.group(1))
+                if cond and start < first_code and not tail.strip():
+                    return cmake_gate(cond)
             depth = max(0, depth - 1)
     return None
 
@@ -298,12 +317,9 @@ ROOT_BODY = """# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) 
 
 # Everything compiles against the entry point and the primitive types it assembles.
 add_library(pc_config INTERFACE)
-# The same set every env compiles with (tools/ci_tooling/build/gen_cmake.py BASE_INCLUDES): the host
-# arm answers the platform seams in software, so a host build of the library reaches it the same way
-# a suite does.
+# The production include path. The test build adds the directories of the suites to it, and no
+# production build reaches test/.
 target_include_directories(pc_config INTERFACE
-  "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-  "${PROTOCORE_ROOT}/test/support"
   "${PROTOCORE_ROOT}/src"
   "${PROTOCORE_ROOT}/include"
   "${PROTOCORE_ROOT}/include/idemIP"
@@ -455,13 +471,33 @@ def main():
     return audit(mods, unowned, strict=a.check)
 
 
-DECL = re.compile(r"protocore_add_module\(\s*(?P<path>\S+)(?P<body>.*?)\n\s*\)", re.S)
+DECL_OPEN = "protocore_add_module("
+DECL_PATH = re.compile(r"\s*(\S+)")
+DECL_CLOSE = re.compile(r"\s*\)")
 # Every keyword protocore_add_module() takes. This list is what tells the GATE reader below where
-# the gate ENDS - a compound gate is several tokens, so it runs to the next keyword. OPT went in
-# without being added here, and the 33 modules that state one read back as gated on
-# `PROTOCORE_ENABLE_SHA256 OPT 2` instead of on the flag. The audit compared with startswith() and
-# so passed anyway, which is why it went unseen.
+# the gate ENDS - a compound gate is several tokens, so it runs to the next keyword. A keyword that is not here
+# reads as part of the gate before it, as in `PROTOCORE_ENABLE_SHA256 OPT 2`.
 DECL_KEYWORDS = ("SOURCES", "DEPS", "PRIVATE_DEPS", "GATE", "HEADER_ONLY", "OPT")
+
+
+def decl_calls(text):
+    """Each protocore_add_module() call in text, as (path, body).
+
+    The path is the first token after the open parenthesis. The body runs from the path to the end of the last line
+    before the first line after it that opens on the close parenthesis.
+    """
+    calls = []
+    at = text.find(DECL_OPEN)
+    while at >= 0:
+        path = DECL_PATH.match(text, at + len(DECL_OPEN))
+        nl = text.find("\n", path.end()) if path else -1
+        while nl >= 0 and not DECL_CLOSE.match(text, nl + 1):
+            nl = text.find("\n", nl + 1)
+        if nl < 0:
+            return calls
+        calls.append((path.group(1), text[path.end() : nl]))
+        at = text.find(DECL_OPEN, DECL_CLOSE.match(text, nl + 1).end())
+    return calls
 
 
 # Directories that hold no declarations and are expensive or wrong to walk: the build output, the
@@ -478,7 +514,7 @@ EXTERNAL_DEPS = {"mmgr", "idemip"}
 def declared():
     """What every module's own CMakeLists.txt says: path -> {gate, deps, dir, sources, header_only}.
 
-    THE WHOLE TREE, not just src/. vendor/, include/ and test/core_setup declare modules too, and a
+    THE WHOLE TREE, not just src/. ports/, include/ and test/core_setup declare modules too, and a
     reader that only walked src/ left those declarations audited by nothing - which is the same
     shape as the build that read no declarations at all.
 
@@ -492,8 +528,7 @@ def declared():
         if CMAKELISTS_TXT not in files:
             continue
         text = read(os.path.join(dirpath, CMAKELISTS_TXT))
-        for m in DECL.finditer(text):
-            body = m.group("body")
+        for path, body in decl_calls(text):
             # Several tokens: a compound gate is `GATE A AND B`, and stops at the next keyword.
             g = re.search(r"GATE\s+((?:(?!\b(?:%s)\b)\S+\s*)+)" % "|".join(DECL_KEYWORDS), body)
             deps = []
@@ -515,7 +550,7 @@ def declared():
             # One space between tokens: the capture runs to the next keyword and so carries the
             # newline and indent that separate them, and a gate is compared as a string.
             gate = " ".join(g.group(1).split()) if g else ""
-            out[m.group("path")] = {
+            out[path] = {
                 "gate": gate,
                 "deps": sorted(set(deps)),
                 "dir": rel(dirpath),
@@ -547,7 +582,7 @@ def audit(mods, unowned, strict):
         by_path["/".join(parts)] = (name, m)
 
     # discover() reads src/ only, so only src/ declarations can be compared against a module found
-    # on disk. A declaration from vendor/, include/ or test/ is not "declared but no module" - it is
+    # on disk. A declaration from ports/, include/ or test/ is not "declared but no module" - it is
     # one this comparison has no opinion about, and the checks below are what cover it.
     src_decl = {p: d for p, d in decl.items() if d["dir"].startswith("src/") or d["dir"] == "src"}
     missing_decl = sorted(set(by_path) - set(src_decl))

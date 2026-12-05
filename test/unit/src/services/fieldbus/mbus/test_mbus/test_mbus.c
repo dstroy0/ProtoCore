@@ -10,8 +10,8 @@
 // 218.37 kWh - is asserted back out. A frame walker, a BCD decoder, a DIFE/VIFE skip and the VIF
 // unit table all have to be right simultaneously for it to pass.
 
-#include "services/fieldbus/mbus/mbus.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/mbus/mbus.h"
 
 #include <unity.h>
 

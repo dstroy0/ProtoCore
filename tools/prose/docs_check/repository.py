@@ -38,7 +38,7 @@ DEFAULT_ROOTS = tuple(
         "src",
         "test",
         "tools",
-        "vendor",
+        "ports",
         "examples",
         "cmake",
         os.path.join("include", "protocore.h"),

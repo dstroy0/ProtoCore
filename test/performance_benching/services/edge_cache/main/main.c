@@ -18,8 +18,8 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
@@ -60,7 +60,8 @@ static const char *vary_lookup(void *ctx, const char *name)
     };
     for (size_t i = 0; i < sizeof(req_hdrs) / sizeof(req_hdrs[0]); i++)
     {
-        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (req_hdrs[i].name), .other = (name), .cap = MMGR_CARCER_MAX, .ci = EMBED_TRUE)) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (req_hdrs[i].name), .other = (name), .cap = MMGR_CARCER_MAX,
+                         .ci = EMBED_TRUE)) == 0)
         {
             return req_hdrs[i].value;
         }
@@ -104,8 +105,12 @@ void dbench_run(void)
         volatile void *sinkp = NULL;
 
         DBENCH_OP("edge_header_value (ETag)", 100000,
-                  sinkb = edge_header_value(RESP_HEAD, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RESP_HEAD), .cap = MMGR_CARCER_MAX), "ETag", hdr_out, sizeof(hdr_out)));
-        DBENCH_OP("edge_parse_http_date (IMF)", 100000, sink64 += edge_parse_http_date(IMF_DATE, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (IMF_DATE), .cap = MMGR_CARCER_MAX)));
+                  sinkb = edge_header_value(
+                      RESP_HEAD, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RESP_HEAD), .cap = MMGR_CARCER_MAX),
+                      "ETag", hdr_out, sizeof(hdr_out)));
+        DBENCH_OP("edge_parse_http_date (IMF)", 100000,
+                  sink64 += edge_parse_http_date(
+                      IMF_DATE, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (IMF_DATE), .cap = MMGR_CARCER_MAX)));
         DBENCH_OP("edge_key_canon", 100000,
                   sinksz = edge_key_canon("GET", "Example.COM", "/a/b", "x=1", true, key_out, sizeof(key_out)));
         EdgeCacheV.key_digest_args.digest_work = tw;

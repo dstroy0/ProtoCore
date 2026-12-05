@@ -88,6 +88,8 @@ The complete sketch ([`Telnet.ino`](Telnet.ino)), the same as the file:
 #define PROTOCORE_ENABLE_TELNET 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/telnet/telnet.h"
@@ -107,12 +109,12 @@ static const mmgr_field REPLY_ECHO[] = {{MMGR_FK_LIT, 0, 6, "echo: "}, MMGR_STR,
 void on_command(const char *line, uint8_t conn_id)
 {
     (void)conn_id;
-    if (strcmp(line, "help") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("help"), .ci = EMBED_FALSE)) == 0)
     {
         TelnetV.out.text = "commands: help, heap, uptime, <echo>";
         Telnet.println(protocore_telnet_span());
     }
-    else if (strcmp(line, "heap") == 0)
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)) == 0)
     {
         const mmgr_fval heap[] = {MMGR_VU32((uint32_t)ESP.getFreeHeap())};
         TelnetV.out.spec = REPLY_HEAP;
@@ -120,7 +122,7 @@ void on_command(const char *line, uint8_t conn_id)
         TelnetV.out.nv = 1;
         Telnet.frame(protocore_telnet_span());
     }
-    else if (strcmp(line, "uptime") == 0)
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)) == 0)
     {
         const mmgr_fval uptime[] = {MMGR_VU32((uint32_t)millis())};
         TelnetV.out.spec = REPLY_UPTIME;
@@ -150,9 +152,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     listen(23, PROTO_TELNET); // open the Telnet port
     TelnetV.cb = on_command;

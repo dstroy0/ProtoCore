@@ -14,12 +14,15 @@ local IP of each connection to the `softAP` IP. Thus you must register it one ti
 AP:
 
 ```cpp
-Physical.wifi->init_ap(AP_SSID, AP_PASS);
+PhysicalV.wifi.ssid = AP_SSID;
+PhysicalV.wifi.password = AP_PASS;
+Physical.wifi_ap_init(protocore_physical_span());
 PhysicalV.wifi.ssid = SSID;
 PhysicalV.wifi.password = PASSWORD;
 Physical.wifi_init(protocore_physical_span());
 ...
-set_ap_ip(protocore_physical_ap_ipv4()); // required for STA/AP classification
+Physical.wifi_ap_ip(protocore_physical_span());
+set_ap_ip(PhysicalV.u32); // required for STA/AP classification
 ```
 
 **Routes for one interface.** Register the route with `on_http_iface()`, and give `PROTOCORE_IF_WIFI_AP`
@@ -62,7 +65,7 @@ The complete sketch ([`InterfaceFilter.ino`](InterfaceFilter.ino)), the same as 
  * different interfaces: a setup/config page visible only on the softAP, and an
  * app API visible only on the station link. The interface is determined by
  * comparing each connection's local IP to the softAP IP. Thus call
- * set_ap_ip(protocore_physical_ap_ipv4()) once after starting the AP.
+ * Physical.wifi_ap_ip, then set_ap_ip(PhysicalV.u32), once after starting the AP.
  *
  * Test from a station client (your LAN):    curl http://<sta-ip>/api/data   -> 200
  *                                            curl http://<sta-ip>/setup      -> 404
@@ -114,15 +117,13 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t sta_ip = protocore_physical_egress_ipv4();
-    uint32_t ap_ip = protocore_physical_ap_ipv4();
-    Serial.printf("\nSTA IP: %u.%u.%u.%u\n", (unsigned)(sta_ip & 0xFF), (unsigned)((sta_ip >> 8) & 0xFF),
-                  (unsigned)((sta_ip >> 16) & 0xFF), (unsigned)((sta_ip >> 24) & 0xFF));
-    Serial.printf("AP  IP: %u.%u.%u.%u\n", (unsigned)(ap_ip & 0xFF), (unsigned)((ap_ip >> 8) & 0xFF),
-                  (unsigned)((ap_ip >> 16) & 0xFF), (unsigned)((ap_ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the station IPv4: octet n is PhysicalV.ip[n]
+    Serial.printf("\nSTA IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
+    Physical.wifi_ap_ip(protocore_physical_span()); // the softAP IPv4: octet n is PhysicalV.ip[n]
+    Serial.printf("AP  IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Required for STA/AP classification.
-    set_ap_ip(ap_ip);
+    set_ap_ip(PhysicalV.u32);
 
     on_http_iface("/setup", HTTP_GET, handle_setup, PROTOCORE_IF_WIFI_AP);   // softAP only
     on_http_iface("/api/data", HTTP_GET, handle_api, PROTOCORE_IF_WIFI_STA); // station only

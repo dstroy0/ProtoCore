@@ -265,11 +265,13 @@ void test_verify_refuses_non_canonical_s(void)
     unhex("af82", msg);
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (sig), .bytes = (64));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad + 32), .src = (L_LE), .bytes = (32)); // S = L, the first value out of range
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad + 32), .src = (L_LE),
+               .bytes = (32)); // S = L, the first value out of range
     TEST_ASSERT_FALSE(ed_verify(g_work, pub, msg, 2, bad));
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (sig), .bytes = (64));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bad + 32), .val = (uint8_t)(0xFF), .bytes = (32)); // S = 2^256-1, far above L
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bad + 32), .val = (uint8_t)(0xFF),
+               .bytes = (32)); // S = 2^256-1, far above L
     TEST_ASSERT_FALSE(ed_verify(g_work, pub, msg, 2, bad));
 }
 
@@ -415,7 +417,8 @@ void test_gf_cswap(void)
     protocore_gf_pack(pb, b);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(b0, pa, 32);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(a0, pb, 32);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a0), .other = (b0), .bytes = (32))) != 0); // the two really did move
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a0), .other = (b0), .bytes = (32))) !=
+                     0); // the two really did move
 }
 
 // p-1 is the largest canonical element; p itself and 2^255-1 both reduce back into range. Thus pack

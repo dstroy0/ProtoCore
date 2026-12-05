@@ -7,7 +7,7 @@
  *
  * The ESP datapath (esp.h) is the crypto transform. This file is the two databases that decide, for a
  * given packet, WHETHER and WITH WHICH SA to apply it. Both are pure, host-testable data structures with
- * no heap and no lwIP dependency - the remaining device-side piece is only the IP input/output hook that
+ * no heap - the remaining device-side piece is only the IP input/output hook that
  * feeds packets through these lookups.
  *
  *   - SPD (RFC 4301 §4.4.1): an ordered list of policies matched against a packet's selectors (source /

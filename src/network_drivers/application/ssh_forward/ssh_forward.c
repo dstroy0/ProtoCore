@@ -19,18 +19,20 @@
 #include "network_drivers/presentation/ssh/network/network.h"       // The bridge of the channel.
 #include "network_drivers/transport/tcp/client/client.h"            // The close of a connection that no channel takes.
 #include "server/clock/clock.h"                                     // The clock and the delay between the steps.
+#include "server/core/worker/worker.h" // temporary_buf_alloc, buf_release: the text of the host
 #endif
 
 EMBED_BEGIN_DECLS
 
 #if PROTOCORE_SSH_PORT_FORWARD
 
-// The direct-tcpip open: check the policy, resolve the host, send the connect, and bind the connection to the channel.
-// The return is 0 to confirm the channel, and below zero to refuse it (denied, no name, or no free entry).
-static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host, size_t host_len, uint16_t port)
+// The direct-tcpip open over the borrowed text hbuf of PROTOCORE_SSH_FWD_HOST_MAX bytes. It checks the policy, resolves
+// the host, sends the connect, and binds the connection to the channel. The return is 0 to confirm the channel, and
+// below zero to refuse it (denied, no name, or no free entry).
+static int forward_open_with_host(char *hbuf, uint8_t ssh_slot, uint32_t channel, const char *host, size_t host_len,
+                                  uint16_t port)
 {
-    char hbuf[PROTOCORE_SSH_FWD_HOST_MAX];
-    if (host_len == 0 || host_len >= sizeof(hbuf))
+    if (host_len == 0 || host_len >= PROTOCORE_SSH_FWD_HOST_MAX)
     {
         return -1;
     }
@@ -56,7 +58,7 @@ static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host,
             break;
         }
         Clock.millis(Clock.internal);
-        if ((uint32_t)(Clock.ms - start) >= PROTOCORE_SSH_FWD_CONNECT_MS)
+        if (Clock.ms - start >= PROTOCORE_SSH_FWD_CONNECT_MS)
         {
             return -1; // the name did not resolve in time
         }
@@ -78,6 +80,21 @@ static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host,
         return -1;
     }
     return 0;
+}
+
+// The direct-tcpip open. It borrows the text of the host for the steps of the open, and gives it back after them. A
+// refused borrow refuses the channel.
+static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host, size_t host_len, uint16_t port)
+{
+    char *const hbuf =
+        (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_SSH_FWD_HOST_MAX, protocore_plain_owner());
+    if (hbuf == NULL)
+    {
+        return -1;
+    }
+    const int result = forward_open_with_host(hbuf, ssh_slot, channel, host, host_len, port);
+    protocore_plain_guard()->buf_release(hbuf, protocore_plain_owner());
+    return result;
 }
 
 void protocore_ssh_forward_begin(const uint8_t *work)

@@ -67,6 +67,7 @@ The complete sketch ([`ServerSentEvents.ino`](ServerSentEvents.ino)), the same a
 #define PROTOCORE_ENABLE_SSE 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -94,9 +95,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
     on_sse("/events", protocore_sse_connect);
@@ -113,7 +113,7 @@ void loop()
     {
         last = millis();
         char buf[24];
-        snprintf(buf, sizeof(buf), "%lu", n++);
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
         protocore_sse_broadcast("/events", buf, "tick", NULL);
     }
 }

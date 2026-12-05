@@ -1589,7 +1589,7 @@ static embed_bool ike_sk_aead_seal(const uint8_t *key, const uint8_t *salt, cons
         AesGcmV.seal_args.tag_out = out + pt_len;
         AesGcm.seal(gcm);
         AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->persistent_buf_release(gcm, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     return EMBED_TRUE;
 }
@@ -1619,7 +1619,7 @@ static embed_bool ike_sk_aead_open(const uint8_t *key, const uint8_t *salt, cons
         AesGcm.open(gcm);
         ok = AesGcmV.ok;
         AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->persistent_buf_release(gcm, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     return ok;
 }
@@ -1668,7 +1668,7 @@ static embed_bool ike_x25519(embed_bool base, const uint8_t *scalar, const uint8
         Curve25519.x25519(w.buf);
     }
     const embed_bool ok = Curve25519V.ok;
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     return ok;
 }
 

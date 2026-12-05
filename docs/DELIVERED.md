@@ -57,7 +57,7 @@ The sections below come from ROADMAP.md. Each item has the done mark that it got
       host test `test_plaintext` covers it.
 - [x] **The transport owns the connection teardown** (M) - `Tcp.conn->close(slot)` (graceful) and
       `Tcp.conn->abort_slot(slot)` (RST) each detach the pcb, release the TLS context and reset the pool
-      entry before the FIN or the RST. Thus a late lwIP callback finds a free entry. Each teardown in L7 gives
+      entry before the FIN or the RST. Thus a late callback of the stack finds a free entry. Each teardown in L7 gives
       only the index of the entry. A hardware soak of HTTP close and WebSocket churn showed that each entry
       comes back.
 
@@ -67,8 +67,8 @@ The sections below come from ROADMAP.md. Each item has the done mark that it got
       hardware verification on an ESP32-S3 with a WIZnet W5500 over HSPI: DHCP and HTTP over the wired link,
       and a 200 MB stream with exact bytes and a flat heap. `PROTOCORE_ETH_W5500_SPI_MHZ` (default 20) sets
       the SPI clock.
-- [x] **Ethernet PHY start** (M, `PROTOCORE_ENABLE_ETHERNET`) - `Physical.eth->init()` /
-      `Physical.eth->ready()` in `network_drivers/physical` start an RMII PHY (LAN8720 / IP101 / ...) from the
+- [x] **Ethernet PHY start** (M, `PROTOCORE_ENABLE_ETHERNET`) - `Physical.eth_init` /
+      `Physical.eth_ready` in `network_drivers/physical` start an RMII PHY (LAN8720 / IP101 / ...) from the
       standard `ETH_PHY_*` build flags. The egress report and the interface classifier of each route accept
       a wired route (`PROTOCORE_IF_ETH`). It has a hardware verification on a Waveshare ESP32-P4-POE-ETH.
       The Ethernet example uses it.

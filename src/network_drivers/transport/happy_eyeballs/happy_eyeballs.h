@@ -6,14 +6,14 @@
  * @brief Dual-stack destination selection + Happy Eyeballs fallback (PROTOCORE_ENABLE_HAPPY_EYEBALLS).
  *
  * On a dual-stack device (PROTOCORE_ENABLE_IPV6), an outbound connection often has both IPv6 and IPv4
- * candidate addresses for the same host. RFC 8305 (Happy Eyeballs v2) says: sort them by RFC 6724
- * preference, interleave the families so you do not try every IPv6 before any IPv4, then start
- * connection attempts staggered by a short "Connection Attempt Delay" and take whichever connects first.
- * That gives fast IPv6 when it works and a quick fallback to IPv4 when it does not.
+ * candidate addresses for the same host. RFC 8305 (Happy Eyeballs v2) gives the steps. Sort them by
+ * RFC 6724 preference. Interleave the families, and do not try every IPv6 before any IPv4. Then start
+ * connection attempts a short "Connection Attempt Delay" apart, and take the first that connects.
+ * That gives fast IPv6 when it works, and a quick fallback to IPv4 when it does not.
  *
- * This is the pure decision layer on top of the shipped `protocore_ip`: a preference score, the ordering +
- * family interleave over a candidate list, and the attempt-delay gate. The app owns the sockets and the
- * DNS; this owns *which address to try next, and when*. No heap, no stdlib, host-testable.
+ * This is the pure decision layer on top of `protocore_ip`: a preference score, the order + family
+ * interleave over a candidate list, and the attempt-delay gate. The app owns the sockets and the
+ * DNS. This module owns *which address to try next, and when*. No heap, no stdlib, host-testable.
  */
 
 #ifndef PROTOCORE_HAPPY_EYEBALLS_H
@@ -62,8 +62,8 @@ typedef struct
 /**
  * @brief Dual-stack destination selection + Happy Eyeballs fallback (PROTOCORE_ENABLE_HAPPY_EYEBALLS).
  *
- * A caller sets the members a call takes, invokes it through ::HappyEyeballs with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and calls it through ::HappyEyeballs with the bytes
+ * that it runs out of. The caller then reads the outcome off the same handle.
  *
  * @code{.c}
  *   HappyEyeballs.pref_args.ip = ...;
@@ -88,8 +88,9 @@ typedef struct
  * @var HappyEyeballsNs::attempt_due
  *                                    connection Attempt Delay gate (RFC 8305 sec 5): may the next ...
  *
- * @c work is PROTOCORE_HAPPY_EYEBALLS_BORROW bytes the CALLER took, at an address it knows. It is not held past the
- * call. Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
+ * @c work is PROTOCORE_HAPPY_EYEBALLS_BORROW bytes that the CALLER took, at an address it knows. No call keeps it
+ * after it returns. Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never
+ * names it.
  */
 typedef struct
 {

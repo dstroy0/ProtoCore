@@ -3,16 +3,16 @@
 
 /**
  * @file client.h
- * @brief Layer 4 UDP, the sending side: datagrams to an arbitrary destination.
+ * @brief Layer 4 UDP, the send side: datagrams to an arbitrary destination.
  *
- * One shared outbound control block, created on first send.
+ * One shared outbound control block, which the first send creates.
  *
- * sendto() carries the caller's buffer to the stack's thread inside one marshaled call and reports
- * what the stack did with it. Nothing is queued and nothing is copied on the way out.
+ * sendto() takes the buffer of the caller to the stack thread inside one marshaled call, and reports
+ * what the stack did with it. The send has no queue and no copy.
  *
- * Nothing is bound here. Thus the source port is ephemeral and nothing is received. A service whose
- * peer replies to the source endpoint binds a port on the listener side and sends with
- * ::UdpListener sendto instead.
+ * This side binds nothing. Thus the source port is ephemeral, and this side receives nothing. A
+ * service whose peer replies to the source endpoint binds a port on the listener side. It then sends
+ * with the sendto of ::UdpListener.
  *
  * Reached through ::UdpClient.
  *
@@ -30,11 +30,11 @@
 EMBED_BEGIN_DECLS
 
 /**
- * @brief The sending side of UDP.
+ * @brief The send side of UDP.
  *
- * RFC 768 "User Interface": an operation that allows a datagram to be sent, specifying the data and
- * the destination port and address. A caller sets the members the call takes, invokes it through
- * ::UdpClient, and reads the outcome off the same handle.
+ * RFC 768 "User Interface": an operation that sends a datagram, with the data and the destination
+ * port and address. A caller sets the members that the call takes, and calls it through ::UdpClient.
+ * The caller then reads the outcome off the same handle.
  *
  * @var UdpClientVars::dst
  *                               where the datagram goes
@@ -50,9 +50,9 @@ EMBED_BEGIN_DECLS
  *                             send a datagram to an address and port
  *
  * sendto() sends the caller's bytes from where they already are, and reports whether the stack took
- * them. There is nothing between the caller and the wire: a refusal means the datagram did not
- * leave, the caller's buffer is untouched, and the caller sends it again. Nothing is queued. Thus
- * there is no drain to poll and no room to read.
+ * them. There is nothing between the caller and the wire. A refusal means that the datagram did not
+ * leave, and the buffer of the caller has no change. The caller sends it again. The send has no
+ * queue. Thus there is no drain to poll and no room to read.
  */
 typedef struct
 {

@@ -87,7 +87,7 @@ The complete sketch ([`Configuration.ino`](Configuration.ino)), the same as the 
  * All #defines must appear BEFORE the library include (or be supplied as
  * -D build flags in platformio.ini).  Any that are omitted get their documented
  * defaults.  Illegal combinations (e.g. pool sizes that exceed MAX_CONNS)
- * produce a #error in the compiler output and not a silent misbehavior.
+ * produce a #error in the compiler output, and not a silent misbehavior.
  *
  * ============================================================
  * FEATURE FLAGS  (set to 0 to strip from the build entirely)
@@ -120,7 +120,7 @@ The complete sketch ([`Configuration.ino`](Configuration.ino)), the same as the 
  * CAPACITY CONSTANTS  (affect static array sizes → RAM / flash)
  * ============================================================
  *   MAX_CONNS         default 4    simultaneous TCP connections (1–255)
- *   RX_BUF_SIZE       default 1024 ring-buffer bytes per slot (>= BODY_BUF_SIZE)
+ *   RX_BUF_SIZE       default 1024 ring-buffer bytes per entry (>= BODY_BUF_SIZE)
  *   CONN_TIMEOUT_MS   default 5000 idle timeout (compile-time default)
  *   MAX_HEADERS       default 8    headers stored per request
  *   MAX_PATH_LEN      default 64   URL path bytes incl. leading '/' (>= 2)
@@ -186,6 +186,9 @@ The complete sketch ([`Configuration.ino`](Configuration.ino)), the same as the 
 #define CONN_TIMEOUT_MS 3000
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -198,26 +201,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 void handle_config(uint8_t slot_id, HttpReq *req)
 {
     char body[384];
-    snprintf(body, sizeof(body),
-             "{"
-             "\"MAX_CONNS\":%u,"
-             "\"RX_BUF_SIZE\":%u,"
-             "\"CONN_TIMEOUT_MS\":%u,"
-             "\"MAX_HEADERS\":%u,"
-             "\"MAX_PATH_LEN\":%u,"
-             "\"MAX_KEY_LEN\":%u,"
-             "\"MAX_VAL_LEN\":%u,"
-             "\"MAX_QUERY_LEN\":%u,"
-             "\"MAX_QUERY_PARAMS\":%u,"
-             "\"QUERY_KEY_LEN\":%u,"
-             "\"QUERY_VAL_LEN\":%u,"
-             "\"BODY_BUF_SIZE\":%u,"
-             "\"MAX_ROUTES\":%u"
-             "}",
-             (unsigned)MAX_CONNS, (unsigned)RX_BUF_SIZE, (unsigned)CONN_TIMEOUT_MS, (unsigned)MAX_HEADERS,
-             (unsigned)MAX_PATH_LEN, (unsigned)MAX_KEY_LEN, (unsigned)MAX_VAL_LEN, (unsigned)MAX_QUERY_LEN,
-             (unsigned)MAX_QUERY_PARAMS, (unsigned)QUERY_KEY_LEN, (unsigned)QUERY_VAL_LEN, (unsigned)BODY_BUF_SIZE,
-             (unsigned)MAX_ROUTES);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"MAX_CONNS\":") - 1u), "{\"MAX_CONNS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"RX_BUF_SIZE\":") - 1u), ",\"RX_BUF_SIZE\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"CONN_TIMEOUT_MS\":") - 1u), ",\"CONN_TIMEOUT_MS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_HEADERS\":") - 1u), ",\"MAX_HEADERS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_PATH_LEN\":") - 1u), ",\"MAX_PATH_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_KEY_LEN\":") - 1u), ",\"MAX_KEY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_VAL_LEN\":") - 1u), ",\"MAX_VAL_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_QUERY_LEN\":") - 1u), ",\"MAX_QUERY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_QUERY_PARAMS\":") - 1u), ",\"MAX_QUERY_PARAMS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"QUERY_KEY_LEN\":") - 1u), ",\"QUERY_KEY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"QUERY_VAL_LEN\":") - 1u), ",\"QUERY_VAL_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"BODY_BUF_SIZE\":") - 1u), ",\"BODY_BUF_SIZE\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_ROUTES\":") - 1u), ",\"MAX_ROUTES\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)MAX_CONNS)), MMGR_VU64((uint64_t)((unsigned)RX_BUF_SIZE)), MMGR_VU64((uint64_t)((unsigned)CONN_TIMEOUT_MS)), MMGR_VU64((uint64_t)((unsigned)MAX_HEADERS)), MMGR_VU64((uint64_t)((unsigned)MAX_PATH_LEN)), MMGR_VU64((uint64_t)((unsigned)MAX_KEY_LEN)), MMGR_VU64((uint64_t)((unsigned)MAX_VAL_LEN)), MMGR_VU64((uint64_t)((unsigned)MAX_QUERY_LEN)), MMGR_VU64((uint64_t)((unsigned)MAX_QUERY_PARAMS)), MMGR_VU64((uint64_t)((unsigned)QUERY_KEY_LEN)), MMGR_VU64((uint64_t)((unsigned)QUERY_VAL_LEN)), MMGR_VU64((uint64_t)((unsigned)BODY_BUF_SIZE)), MMGR_VU64((uint64_t)((unsigned)MAX_ROUTES))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 13u); }());
 
     send_text(slot_id, 200, "application/json", body);
 }
@@ -235,17 +219,23 @@ void handle_echo(uint8_t slot_id, HttpReq *req)
 // parameter is parsed but silently dropped: this shows exactly what was kept.
 void handle_search(uint8_t slot_id, HttpReq *req)
 {
-    char body[256] = "params: ";
+    char body[256];
+    size_t at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = sizeof(body), .text = "params: ");
     for (uint8_t i = 0; i < req->query_count; i++)
     {
         if (i > 0)
         {
-            strncat(body, ", ", sizeof(body) - strlen(body) - 1);
+            at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = at,
+                            .text = ", ");
         }
-        strncat(body, req->query_params[i].key, sizeof(body) - strlen(body) - 1);
-        strncat(body, "=", sizeof(body) - strlen(body) - 1);
-        strncat(body, req->query_params[i].val, sizeof(body) - strlen(body) - 1);
+        at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = at,
+                        .text = req->query_params[i].key);
+        at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = at,
+                        .text = "=");
+        at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = at,
+                        .text = req->query_params[i].val);
     }
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = body, .cap = sizeof(body), .at = at);
     send_text(slot_id, 200, "text/plain", body);
 }
 
@@ -271,9 +261,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/config", HTTP_GET, handle_config);
     on_http("/echo", HTTP_POST, handle_echo);

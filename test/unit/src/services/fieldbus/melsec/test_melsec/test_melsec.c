@@ -10,8 +10,8 @@
 // number, the request data length, the command, the 3-octet head device - is fixed by that one
 // example. Thus a byte order or an offset that drifts cannot pass.
 
-#include "services/fieldbus/melsec/melsec.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/melsec/melsec.h"
 
 #include <unity.h>
 

@@ -131,7 +131,8 @@ int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, u
     // Remove the byte-stuffing from raw[0, flag) into a fixed scratch: control + payload + CRC(2).
     uint8_t un[PROTOCORE_ZIGBEE_MAX_DATA + 3];
     uint16_t n = 0;
-    for (uint16_t i = 0; i < flag; i++)
+    uint16_t i = 0;
+    while (i < flag)
     {
         uint8_t b = raw[i];
         if (b == ASH_ESCAPE)
@@ -149,6 +150,7 @@ int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, u
             return n_result;
         }
         un[n++] = b;
+        i++;
     }
     if (n < 3)
     {

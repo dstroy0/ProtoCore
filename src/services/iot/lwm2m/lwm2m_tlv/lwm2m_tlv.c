@@ -104,7 +104,7 @@ typedef struct
 static Lwm2mTlvOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(lwm2m_tlv_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LWM2M_TLV_BORROW));
+PROTOCORE_POOL_STORAGE(lwm2m_tlv_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LWM2M_TLV_BORROW));
 LocusCarcerum(lwm2m_tlv_span_site, MMGR_MINIMUM_SECURITY(lwm2m_tlv_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

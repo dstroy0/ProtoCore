@@ -13,8 +13,8 @@
 // rule while 1900 and 2100 are not, and a register pair that is one day out is a clock that drifts
 // a day for four years and then silently corrects itself.
 
-#include "server/peripherals/rtc/rtc.h"
 #include "memoria_operor/memoria_operor.h"
+#include "server/peripherals/rtc/rtc.h"
 
 #include <unity.h>
 

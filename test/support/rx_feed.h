@@ -77,7 +77,7 @@ static inline uint8_t rx_take(TcpConn *c)
 }
 
 // Append @p len bytes to slot @p slot's rx ring.
-static void push_bytes(uint8_t slot, const uint8_t *b, size_t len)
+static inline void push_bytes(uint8_t slot, const uint8_t *b, size_t len)
 {
     TcpConn *c = &conn_pool[slot];
     for (size_t i = 0; i < len; i++)
@@ -87,7 +87,7 @@ static void push_bytes(uint8_t slot, const uint8_t *b, size_t len)
 }
 
 // Append the NUL-terminated @p s to slot @p slot's rx ring.
-static void push_str(uint8_t slot, const char *s)
+static inline void push_str(uint8_t slot, const char *s)
 {
     size_t n = 0;
     while (s[n])

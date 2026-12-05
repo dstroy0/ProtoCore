@@ -13,10 +13,10 @@
 // there reads back a line that was already overwritten. Thus a /logs panel shows the failure that
 // preceded the one being investigated.
 
-#include "server/core/logbuf/logbuf.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "server/core/logbuf/logbuf.h"
 
 #include <unity.h>
 
@@ -190,7 +190,8 @@ void test_dump_joins_the_held_lines_with_a_newline(void)
     put(PROTOCORE_LOG_ERROR, "c");
     TEST_ASSERT_EQUAL_STRING("E a\nE b\nE c", dump());
     TEST_ASSERT_EQUAL_INT(11, LogbufV.n);
-    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), LogbufV.n);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX),
+                          LogbufV.n);
 }
 
 // The whole dump plus its terminator is what fits. One octet less writes nothing, because a partial

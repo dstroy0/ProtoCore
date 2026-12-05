@@ -270,7 +270,7 @@ void protocore_jwt_verify_mac(const uint8_t *work)
         return;
     }
     HmacSha256.mac(ws.buf, JwtV.key.secret, JwtV.key.secret_len, (const uint8_t *)jws, parts.signing_len, mac);
-    protocore_secure_guard()->persistent_buf_release(ws.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
 
     char computed[JWT_SIG_B64_CAP];
     // A 32-byte MAC is always 43 base64url characters. Thus this length test never fires.
@@ -286,7 +286,7 @@ void protocore_jwt_verify_mac(const uint8_t *work)
 }
 
 // The same validation on the b64token inside the Authorization field value (RFC 6750 sec 2.1).
-void protocore_jwt_verify_bearer(uint8_t *work)
+void protocore_jwt_verify_bearer(const uint8_t *work)
 {
     const char *tok = bearer_token(JwtV.token.credentials);
     if (!tok)
@@ -305,7 +305,7 @@ void protocore_jwt_verify_bearer(uint8_t *work)
 // keeps a far-future NumericDate inside `long`, and each claim is tested for a positive NumericDate
 // first, which keeps the subtraction's other operand inside it too: a date at or before the epoch
 // is expired for `exp` and no constraint for `nbf`.
-void protocore_jwt_time_claims_valid(uint8_t *work)
+void protocore_jwt_time_claims_valid(const uint8_t *work)
 {
     (void)work;
     const char *jws = JwtV.token.jws;
@@ -353,7 +353,7 @@ void protocore_jwt_verify_bearer_at(uint8_t *work)
     protocore_jwt_time_claims_valid(work);
 }
 
-void protocore_jwt_claim_int(uint8_t *work)
+void protocore_jwt_claim_int(const uint8_t *work)
 {
     (void)work;
     long v = 0;

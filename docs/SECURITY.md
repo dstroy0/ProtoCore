@@ -35,7 +35,7 @@ a real weakness that you must know about.
 | Area                        | Caveat                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Transport encryption (HTTP) | Optional **HTTPS** ([`PROTOCORE_ENABLE_TLS`](@ref PROTOCORE_ENABLE_TLS)), through the TLS 1.3 engine of this library, with no heap (§6). The cipher suite is `TLS_AES_128_GCM_SHA256` or `TLS_AES_256_GCM_SHA384`, with X25519. Default off (plain HTTP). The server authenticates itself with an RFC 7250 raw public key (Ed25519), and does not ask for a client certificate. `wss://` and SSE over TLS use the same record layer. Session resumption is not available: [`PROTOCORE_ENABLE_TLS_RESUMPTION`](@ref PROTOCORE_ENABLE_TLS_RESUMPTION) has no code in `src/`. Caveat: one TLS connection at a time (`MAX_TLS_CONNS`=1). On a LAN that you trust, plain HTTP is fine, and the SSH layer is also an encrypted channel. |
-| SSH timing side-channels    | The software bignum/AES/RSA paths are **not constant time**. On a vendor profile with `PROTOCORE_HAS_HW_BIGNUM`, the DH-2048 modexp goes to the Espressif RSA accelerator through mbedTLS (`test/core_setup/hal/esp/esp_bignum.c`). Treat each software path as a path with timing leaks.                                                                                                                                                        |
+| SSH timing side-channels    | The DH-2048 modexp and the RSA sign are constant time in the secret exponent. On a vendor profile with `PROTOCORE_HAS_HW_BIGNUM`, the DH-2048 modexp runs on the MODEXP of the Espressif RSA accelerator with its constant-time option on (`ports/esp/esp_bignum.c`). Elsewhere it is a masked square-and-multiply in software. The software AES path is **not constant time**.                                                                                                                                                        |
 | `Date` response header      | The server sends `Date` only when a real time source exists ([`PROTOCORE_ENABLE_HTTP_CLOCK`](@ref PROTOCORE_ENABLE_HTTP_CLOCK)). With no clock, it sends no `Date`, which RFC 9110 sec 5.6.7 allows for a server with no clock.                                                                                                                                                                                                                |
 | Single SSH channel          | [`PROTOCORE_SSH_MAX_CHANNELS`](@ref PROTOCORE_SSH_MAX_CHANNELS) channels for each connection (default 1). You turn on the port forward (`ssh -L` / `ssh -R`) with [`PROTOCORE_SSH_PORT_FORWARD`](@ref PROTOCORE_SSH_PORT_FORWARD) (default off). There is no X11 forward. The attack surface is smaller, but it is a functional limit.                                                                                                                                                        |
 | Diagnostic endpoint         | [`PROTOCORE_ENABLE_DIAG`](@ref PROTOCORE_ENABLE_DIAG) shows the build configuration. It is off by default, and it must stay off in production.                                                                                                                                                                                                                                                                                                |
@@ -135,9 +135,9 @@ The other sections document each property in depth.
 
 **Out of scope (this library does not protect against these):**
 
-- A timing leak in the software crypto paths. Those paths are not constant time.
+- A timing leak in the software AES path, which is not constant time.
 - Physical attacks (fault injection, power analysis, electromagnetic side channels).
-- Vulnerabilities in the ESP-IDF / mbedTLS / lwIP / FreeRTOS libraries below it. This library depends on
+- Vulnerabilities in the ESP-IDF / mbedTLS / FreeRTOS libraries below it. This library depends on
   their correctness.
 - The check of the host key on the client side. The SSH client must verify the host key. This library gives
   its host key, and signs the KEX hash.
@@ -278,7 +278,7 @@ treats a request as a WebSocket request, but it is not one.
 ### No Origin Validation by Default {#ws-origin}
 
 By default, the library does not check the `Origin` header. For a deployment that the internet can
-reach, check `http_get_header(req, "Origin")` in the WebSocket route handler. Reject each origin that is
+reach, check `HttpParser.get_header(protocore_http_parser_span(), req, "Origin")` in the WebSocket route handler. Reject each origin that is
 not in an allowlist.
 
 ---
@@ -588,7 +588,7 @@ the big-endian value of K. The `0x00` byte is necessary when the MSB of K is 1, 
 string of one hash length.
 
 The cipher key, the IV and both MAC keys go through one accumulator. `ssh_kdf_derive()` sets it to zero
-with `mmgr_zero_buf()` before it returns.
+with `mmgr_buf_zero()` before it returns.
 
 </details>
 
@@ -708,7 +708,7 @@ closes the TCP connection and tells the client.
  * @note The extent is the caller's to state. A release that zeroes takes it from the cell's own word.
  * @warning prisoner must be writable for size bytes.
  */
-void mmgr_zero_buf(void *prisoner, size_t size);
+void mmgr_buf_zero(void *prisoner, size_t size);
 ```
 
 **Why not `memset`?**
@@ -724,7 +724,7 @@ A `memset` that the compiler removes leaves key bytes in memory, with no sign. T
 each store get to SRAM, because the `as-if` rule does not apply to `volatile` access, and the compiler
 cannot remove them.
 
-**Where the SSH transport uses `mmgr_zero_buf`** (`network_drivers/presentation/ssh/transport/transport/transport.c`)
+**Where the SSH transport uses `mmgr_buf_zero`** (`network_drivers/presentation/ssh/transport/transport/transport.c`)
 
 | What is wiped                                       | When                                           |
 | --------------------------------------------------- | ---------------------------------------------- |
@@ -756,7 +756,7 @@ fixes come from `Rng.fill`. Each worker has its own generator, and thus the draw
   leak does not give an earlier draw.
 - **The reseed:** after `PROTOCORE_RAND_RESEED_BYTES`, the generator gets a new seed from the platform
   (`protocore_platform_rand_fill`).
-- **On the ESP32:** `vendor/esp/esp_answers.h` maps `protocore_platform_rand_fill` to `esp_fill_random()`.
+- **On the ESP32:** `ports/esp/esp_answers.h` maps `protocore_platform_rand_fill` to `esp_fill_random()`.
   ESP-IDF reads that from the hardware RNG peripheral, and it is suitable for crypto when the RF subsystem
   (WiFi or Bluetooth) is on. That is always true when the web server runs.
 
@@ -920,7 +920,7 @@ Use this checklist before you deploy to a production environment.
 ### Build Hardening {#build-hardening}
 
 - [ ] Build with `-Os` (the default in ESP-IDF). Do not turn off optimization. It is not necessary for
-      security, and `mmgr_zero_buf` already uses `volatile` stores.
+      security, and `mmgr_buf_zero` already uses `volatile` stores.
 - [ ] Make sure that the firmware build does not have `test/core_setup/hal/host` on its include path. Only
       the host build uses the test PRNG.
 - [ ] Run `python test/harness.py run native_ssh` to make sure that all SSH crypto test vectors pass before

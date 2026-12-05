@@ -19,9 +19,9 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/physical/radio_power/radio_power.h"
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -146,7 +146,8 @@ void test_c_ssid_reads_back(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0x7F), .bytes = (sizeof(out)));
 
     size_t n = read_ssid(out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("protocore-net"), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("protocore-net"), .cap = MMGR_CARCER_MAX),
+                             n);
     TEST_ASSERT_EQUAL_STRING("protocore-net", out);
     TEST_ASSERT_EQUAL_CHAR('\0', out[n]);
 }

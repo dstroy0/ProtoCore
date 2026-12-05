@@ -69,7 +69,7 @@ typedef struct
 static UploadServiceOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(upload_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UPLOAD_SERVICE_BORROW));
+PROTOCORE_POOL_STORAGE(upload_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UPLOAD_SERVICE_BORROW));
 LocusCarcerum(upload_service_span_site, MMGR_MINIMUM_SECURITY(upload_service_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

@@ -31,16 +31,68 @@ DOXYGEN_TAG = re.compile(
     r"throws|throw|exception|invariant|todo|deprecated|since|file|defgroup|ingroup|addtogroup|struct|enum|def|"
     r"typedef|fn|var|class|union|namespace|example|code|endcode|bug|par|li|ref|copydoc|internal|private|public)\b"
 )
+# The tags that open and close an example of code, or a verbatim table, in a Doxygen comment.
+CODE_OPEN = re.compile(r"^[@\\](?:code|verbatim)\b")
+CODE_CLOSE = re.compile(r"^[@\\]end(?:code|verbatim)\b")
 # A Doxygen name command and its name. The name is code, as a backtick span is. This view puts the name in a
 # backtick span. Thus the checker reads it as code, and not as a word of the sentence.
-NAME_COMMAND = re.compile(
-    r"([@\\](?:p|c|a|e|ref|param(?:\[[a-z,]+\])?|tparam|var|retval|file)[ \t]+)([A-Za-z_]\w*(?:(?:::|->|[./])\w+)*)"
-)
+NAME_COMMAND = re.compile(r"[@\\](?:[pcae]|ref|param(?:\[[a-z,]+\])?|tparam|var|retval|file)[ \t]+")
+COMMAND_NAME = re.compile(r"[A-Za-z_]\w*(?:(?:::|->|[./])\w+)*")
+# A backtick span, or a double quotation mark. A walk over these tokens steps over each span whole. Thus a mark inside
+# a span is not a quotation mark.
+SPAN_OR_MARK = re.compile(r'`[^`]*`|"')
+
+
+def open_mark(text, at):
+    """The index of the first double quotation mark at or after @p at that no backtick span holds, or -1."""
+    for token in SPAN_OR_MARK.finditer(text, at):
+        if token.group(0) == '"':
+            return token.start()
+    return -1
 
 
 def named(text):
     """text with the name after each Doxygen name command put in a backtick span."""
-    return NAME_COMMAND.sub(lambda hit: hit.group(1) + "`" + hit.group(2) + "`", text)
+    out, at = [], 0
+    for command in NAME_COMMAND.finditer(text):
+        name = COMMAND_NAME.match(text, command.end()) if command.start() >= at else None
+        if name:
+            out.append(text[at : command.end()] + "`" + name.group(0) + "`")
+            at = name.end()
+    out.append(text[at:])
+    return "".join(out)
+
+
+def quoted(text, inside):
+    """text with the code token of the checker in place of each part inside double quotation marks, and whether a
+    quotation stays open.
+
+    A quotation is the text of its source, as an RFC states it, and this view does not grade it. The checker reads the
+    token as code, and does not count it as a word. The view adds no backtick. Thus a backtick of the comment pairs as
+    it did before. A quotation can continue on the next comment line. Thus @p inside tells whether the line starts
+    inside one. A full stop, a question mark or an exclamation mark at the end of a quotation stays outside the token.
+    Thus the sentence of the comment still ends there. A quotation mark inside a backtick span is code, and opens no
+    quotation."""
+    out, at = [], 0
+    while at < len(text):
+        mark = text.find('"', at) if inside else open_mark(text, at)
+        if not inside:
+            if mark < 0:
+                out.append(text[at:])
+                break
+            out.append(text[at : mark + 1])
+            at, inside = mark + 1, True
+            continue
+        end = len(text) if mark < 0 else mark
+        part = text[at:end]
+        tail = part[len(part.rstrip(".?!")) :] if mark >= 0 else ""
+        body = part[: len(part) - len(tail)]
+        out.append((checker().CODE_SPAN if body.strip() else body) + tail)
+        if mark < 0:
+            break
+        out.append('"')
+        at, inside = mark + 1, False
+    return "".join(out), inside
 
 
 def checker():
@@ -60,15 +112,29 @@ def comment_text(said):
     A Doxygen tag, such as @param, @return or @note, opens an entry of its own. The checker starts a
     sentence only before a capital letter, a digit, a back quote or a bracket. This view gives each
     tag line the mark of a list item, and the checker then reads the tag and its lines as one item. A
-    comment on a member after its code, /**< or ///<, is an item of its own too, without the code."""
+    comment on a member after its code, /**< or ///<, is an item of its own too, without the code.
+
+    The lines from @code to @endcode are an example of code, and the lines from @verbatim to @endverbatim are a
+    table. Neither is prose. This view keeps them empty."""
     text = []
+    example = False
+    inside = False
     for line in said:
         member = MEMBER_MARK.search(line)
         if member:
             # a member's own comment, after the code it documents, is an item of its own
-            text.append("- " + named(line[member.end() :].replace("*/", "").strip()))
+            text.append("- " + quoted(named(line[member.end() :].replace("*/", "").strip()), False)[0])
+            inside = False
             continue
-        stripped = named(MARKER.sub("", line).strip())
+        stripped = MARKER.sub("", line).strip()
+        # A quotation ends with its comment. A line with no comment text closes an open one.
+        stripped, inside = quoted(named(stripped), inside) if stripped else ("", False)
+        if CODE_OPEN.match(stripped):
+            example = True
+        if example:
+            example = not CODE_CLOSE.match(stripped)
+            text.append("")
+            continue
         text.append("- " + stripped if DOXYGEN_TAG.match(stripped) else stripped)
     return text
 

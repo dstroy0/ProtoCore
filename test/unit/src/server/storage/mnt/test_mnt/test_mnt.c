@@ -1,12 +1,12 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "server/storage/filesystem/filesystem.h"
 #include "server/storage/mnt_ram/mnt_ram.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -29,8 +29,8 @@ void tearDown()
 }
 
 // A root names a directory of the store, and the bind makes it, with each directory above it. Thus a stat of the root
-// finds a directory, and a listing of it opens, before any file is in it, as the "ls /" of an SFTP client asks. The
-// roots of the suite stay bound from case to case, and so this case binds a name that a later case binds too.
+// finds a directory, and a listing of it opens, before any file is in it. The "ls /" of an SFTP client asks for that.
+// The roots of the suite stay bound from case to case, and so this case binds a name that a later case binds too.
 void test_a_bound_root_is_a_directory_of_the_store()
 {
     Fs.mount = "/local";
@@ -76,7 +76,8 @@ void test_write_then_read_file()
     Fs.path.dir = "/a.txt";
     Fs.path.name = "";
     Fs.size(protocore_filesystem_span());
-    TEST_ASSERT_EQUAL_INT32((long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX), Fs.len);
+    TEST_ASSERT_EQUAL_INT32((long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX),
+                            Fs.len);
 
     char buf[32];
     Fs.path.root = s_root;
@@ -412,7 +413,10 @@ void test_file_pool_exhaustion()
     char name[16];
     for (int i = 0; i < PROTOCORE_MNT_RAM_FILES; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(name), .cap = (size_t)(sizeof(name)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/f") - 1u), "/f"}, MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(name), .cap = (size_t)(sizeof(name)),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/f") - 1u), "/f"}, MMGR_I64, MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         Fs.path.root = s_root;
         Fs.path.dir = name;
         Fs.path.name = "";

@@ -129,7 +129,7 @@ typedef struct
 static WsClientOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ws_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WS_CLIENT_BORROW));
+PROTOCORE_POOL_STORAGE(ws_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WS_CLIENT_BORROW));
 LocusCarcerum(ws_client_span_site, MMGR_MAXIMUM_SECURITY(ws_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -189,7 +189,7 @@ void protocore_ws_client_accept_for_key(const uint8_t *work)
         return;
     }
     Sha1.hash(w.buf, (const uint8_t *)concat, klen + glen, digest);
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     Base64V.encode_args.src = digest;
     Base64V.encode_args.src_len = PROTOCORE_SHA1_DIGEST_LEN;
     Base64V.encode_args.dst = accept;

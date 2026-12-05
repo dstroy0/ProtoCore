@@ -184,13 +184,15 @@ void test_tampered_ciphertext_implicitly_rejects(void)
     ct[0] ^= 0xFF; // the Rounded-encoded polynomial
     sn_dec(g_work, sk, ct, r1);
     sn_dec(g_work, sk, ct, r2);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (good), .other = (r1), .bytes = (sizeof(good)))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (good), .other = (r1), .bytes = (sizeof(good)))) !=
+                     0);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(r1, r2, sizeof(r1)); // deterministic, not random
     ct[0] ^= 0xFF;
 
     ct[PROTOCORE_SNTRUP761_CT_BYTES - 1] ^= 0x01; // the trailing Confirm hash
     sn_dec(g_work, sk, ct, r2);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (good), .other = (r2), .bytes = (sizeof(good)))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (good), .other = (r2), .bytes = (sizeof(good)))) !=
+                     0);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (r1), .other = (r2), .bytes = (sizeof(r1)))) != 0);
     ct[PROTOCORE_SNTRUP761_CT_BYTES - 1] ^= 0x01;
 

@@ -61,8 +61,8 @@ ESP32-S3-DevKitC for SCLK / MOSI / MISO. Confirm them against the actual wires b
 ## Reproducible build + flash
 
 Necessary: PlatformIO, and one of the two ESP32-S3 rig boards on the host (native USB, VID:PID
-`303A:1001`). The board target is `esp32-s3-devkitc-1`. The platform is pioarduino `55.03.311`
-(arduino-esp32 3.3.11 on ESP-IDF 5.5.5), pinned by its tag. The WiFi credentials come from the environment, and **never go into a commit**:
+`303A:1001`). The board target is `esp32-s3-devkitc-1`. The platform is `pioarduino 55.03.311`
+(arduino-esp32 3.3.11 on ESP-IDF 5.5.5), fixed at its tag. The WiFi credentials come from the environment, and **never go into a commit**:
 
 ```sh
 cd penetration_testing/rig_firmware

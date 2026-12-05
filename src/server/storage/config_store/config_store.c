@@ -19,7 +19,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 
-#include "test/core_setup/hal/nvs.h"
+#include "ports/nvs.h"
 
 EMBED_BEGIN_DECLS
 
@@ -63,7 +63,7 @@ typedef struct
 static ConfigStoreOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(config_store_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_CONFIG_STORE_BORROW));
+PROTOCORE_POOL_STORAGE(config_store_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_CONFIG_STORE_BORROW));
 LocusCarcerum(config_store_span_site, MMGR_MAXIMUM_SECURITY(config_store_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

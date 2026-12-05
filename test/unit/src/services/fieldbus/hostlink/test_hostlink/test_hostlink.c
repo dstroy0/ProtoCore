@@ -10,10 +10,10 @@
 // comment below from that definition. Thus a codec that started the XOR after the '@' or stopped
 // before the last text character cannot reproduce the string.
 
-#include "services/fieldbus/hostlink/hostlink.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/hostlink/hostlink.h"
 
 #include <unity.h>
 
@@ -197,8 +197,10 @@ void test_build_parse_round_trip(void)
         TEST_ASSERT_TRUE(HostlinkV.ok);
         TEST_ASSERT_EQUAL_UINT8(node, f.node);
         TEST_ASSERT_EQUAL_STRING("RD", f.header_code);
-        TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TEXT), .cap = MMGR_CARCER_MAX), f.text_len);
-        TEST_ASSERT_EQUAL_MEMORY(TEXT, f.text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TEXT), .cap = MMGR_CARCER_MAX));
+        TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TEXT), .cap = MMGR_CARCER_MAX),
+                                 f.text_len);
+        TEST_ASSERT_EQUAL_MEMORY(TEXT, f.text,
+                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TEXT), .cap = MMGR_CARCER_MAX));
     }
     // A node above 99 has no two-digit form.
     char buf[32];

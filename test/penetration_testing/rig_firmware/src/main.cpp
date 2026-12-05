@@ -16,6 +16,9 @@
  * which platformio.ini fills from the RIG_WIFI_SSID / RIG_WIFI_PASS environment variables. See
  * penetration_testing/rig_firmware/README.md for the exact reproducible build + flash + profile recipe.
  */
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/ntp_server/ntp_server.h" // NTP/SNTP server (UDP/123) + ntp_server_build_response bench
 #include "network_drivers/application/nts/nts.h"       // NTS (RFC 8915) framing codecs - nts_ke_parse device bench
 #include "network_drivers/application/webdav/webdav.h" // webdav_ms_entry (207 Multi-Status hot op)
@@ -25,11 +28,8 @@
 #include "network_drivers/presentation/codec/inflate/inflate.h"         // inflate_raw (permessage-deflate RX hot op)
 #include "network_drivers/presentation/http/sse/sse.h"                  // sse_format (SSE framing hot op)
 #include "network_drivers/transport/client.h" // protocore_client_* (device-as-Redis-client probe)
-#include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
+#include "protocore.h"
 #include "services/energy/dnp3/dnp3.h"         // DNP3 (IEEE 1815) data-link codec: the dnp3_parse_frame device bench.
 #include "services/energy/iec60870/iec60870.h" // IEC 60870-5-104 SCADA codec: the iec104_parse bench and fuzz.
 #include "services/energy/openadr/openadr.h"   // OpenADR 3.0 JSON codec: the device-as-VEN event/report interop.
@@ -66,12 +66,11 @@
 #include "services/net/syslog/syslog.h"              // RFC 5424 syslog client (UDP): the syslog client probe.
 #include "services/net/ws_client/ws_client.h" // Outbound WebSocket client codec: the WAMP transport of the probe.
 
-#include "services/security/jwt/jwt.h"                        // JWT HS256 bearer-auth verify: the /jwt/verify route.
 #include "server/clock/time_source/time_source.h" // The protocore_time_now registry, the NTP wall clock.
-#include "shared/hex/hex.h"                                   // `protocore_hex_encode`/decode (ETag / digest).
+#include "services/security/jwt/jwt.h"            // JWT HS256 bearer-auth verify: the /jwt/verify route.
+#include "shared/hex/hex.h"                       // `protocore_hex_encode`/decode (ETag / digest).
 #include <Arduino.h>
-#include <LittleFS.h> // The store of the WebDAV share (internal flash, no SD card).
-#include <WiFi.h>
+#include <LittleFS.h>   // The store of the WebDAV share (internal flash, no SD card).
 #include <esp_random.h> // esp_random() - WAMP WebSocket client key + per-frame mask
 
 #ifndef WIFI_SSID
@@ -100,7 +99,15 @@ static void h_root(uint8_t id, HttpReq *)
 static void h_health(uint8_t id, HttpReq *)
 {
     char b[48];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"heap\":") - 1u), "{\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"heap\":") - 1u), "{\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 1u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -228,7 +235,52 @@ static void h_bench_reqparse(uint8_t id, HttpReq *)
     (void)sink;
 
     char b[288];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"n\":") - 1u), ",\"n\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"httpreq_bytes\":") - 1u), ",\"httpreq_bytes\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"reset\":{\"cyc\":") - 1u), ",\"reset\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"get6hdr\":{\"cyc\":") - 1u), "},\"get6hdr\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bytes\":") - 1u), ",\"bytes\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"post_json\":{\"cyc\":") - 1u), "},\"post_json\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bytes\":") - 1u), ",\"bytes\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}}") - 1u), "}}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(mhz)), MMGR_VI64((int64_t)(N)), MMGR_VU64((uint64_t)((unsigned)sizeof(HttpReq))), MMGR_VU64((uint64_t)(resetcyc)), MMGR_VU64((uint64_t)(resetcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(getcyc)), MMGR_VU64((uint64_t)(getcyc * 1000 / mhz)), MMGR_VU64((uint64_t)((unsigned)glen)), MMGR_VU64((uint64_t)(getcyc > resetcyc ? getcyc - resetcyc : 0)), MMGR_VU64((uint64_t)(postcyc)), MMGR_VU64((uint64_t)(postcyc * 1000 / mhz)), MMGR_VU64((uint64_t)((unsigned)plen)), MMGR_VU64((uint64_t)(postcyc > resetcyc ? postcyc - resetcyc : 0))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 13u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"n\":") - 1u), ",\"n\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"httpreq_bytes\":") - 1u), ",\"httpreq_bytes\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"reset\":{\"cyc\":") - 1u), ",\"reset\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"get6hdr\":{\"cyc\":") - 1u), "},\"get6hdr\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bytes\":") - 1u), ",\"bytes\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"post_json\":{\"cyc\":") - 1u), "},\"post_json\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bytes\":") - 1u), ",\"bytes\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}}") - 1u), "}}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(mhz)),
+                                    MMGR_VI64((int64_t)(N)),
+                                    MMGR_VU64((uint64_t)((unsigned)sizeof(HttpReq))),
+                                    MMGR_VU64((uint64_t)(resetcyc)),
+                                    MMGR_VU64((uint64_t)(resetcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(getcyc)),
+                                    MMGR_VU64((uint64_t)(getcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)((unsigned)glen)),
+                                    MMGR_VU64((uint64_t)(getcyc > resetcyc ? getcyc - resetcyc : 0)),
+                                    MMGR_VU64((uint64_t)(postcyc)),
+                                    MMGR_VU64((uint64_t)(postcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)((unsigned)plen)),
+                                    MMGR_VU64((uint64_t)(postcyc > resetcyc ? postcyc - resetcyc : 0))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 13u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -688,7 +740,167 @@ static void h_bench(uint8_t id, HttpReq *)
     (void)iecn;
 
     char b[1728];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"n\":") - 1u), ",\"n\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"hex_encode16\":{\"cyc\":") - 1u), ",\"hex_encode16\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"hex_decode16\":{\"cyc\":") - 1u), "},\"hex_decode16\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"base64_decode11\":{\"cyc\":") - 1u), "},\"base64_decode11\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"mime_type\":{\"cyc\":") - 1u), "},\"mime_type\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"sse_format\":{\"cyc\":") - 1u), "},\"sse_format\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"webdav_ms_entry\":{\"cyc\":") - 1u), "},\"webdav_ms_entry\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"coap_process\":{\"cyc\":") - 1u), "},\"coap_process\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"snmp_process\":{\"cyc\":") - 1u), "},\"snmp_process\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"opcua_handshake\":{\"cyc\":") - 1u), "},\"opcua_handshake\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"modbus_process\":{\"cyc\":") - 1u), "},\"modbus_process\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ws_inflate\":{\"cyc\":") - 1u), "},\"ws_inflate\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"mqtt_publish\":{\"cyc\":") - 1u), "},\"mqtt_publish\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"resp_parse\":{\"cyc\":") - 1u), "},\"resp_parse\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ftp_parse_reply\":{\"cyc\":") - 1u), "},\"ftp_parse_reply\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"smtp_run\":{\"cyc\":") - 1u), "},\"smtp_run\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"syslog_format\":{\"cyc\":") - 1u), "},\"syslog_format\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ntp_build_response\":{\"cyc\":") - 1u), "},\"ntp_build_response\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"dns_build_response\":{\"cyc\":") - 1u), "},\"dns_build_response\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"nats_parse\":{\"cyc\":") - 1u), "},\"nats_parse\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"stomp_parse_frame\":{\"cyc\":") - 1u), "},\"stomp_parse_frame\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"statsd_format\":{\"cyc\":") - 1u), "},\"statsd_format\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"nts_ke_parse\":{\"cyc\":") - 1u), "},\"nts_ke_parse\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"dnp3_parse_frame\":{\"cyc\":") - 1u), "},\"dnp3_parse_frame\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"bacnet_npdu_parse\":{\"cyc\":") - 1u), "},\"bacnet_npdu_parse\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"s7_parse_header\":{\"cyc\":") - 1u), "},\"s7_parse_header\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"iec104_parse\":{\"cyc\":") - 1u), "},\"iec104_parse\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"jwt_verify_hs256\":{\"cyc\":") - 1u), "},\"jwt_verify_hs256\":{\"cyc\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}}") - 1u), "}}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(mhz)), MMGR_VI64((int64_t)(N)), MMGR_VU64((uint64_t)(hexenc)), MMGR_VU64((uint64_t)(hexenc * 1000 / mhz)), MMGR_VU64((uint64_t)(hexdec)), MMGR_VU64((uint64_t)(hexdec * 1000 / mhz)), MMGR_VU64((uint64_t)(b64dec)), MMGR_VU64((uint64_t)(b64dec * 1000 / mhz)), MMGR_VU64((uint64_t)(mimecyc)), MMGR_VU64((uint64_t)(mimecyc * 1000 / mhz)), MMGR_VU64((uint64_t)(ssecyc)), MMGR_VU64((uint64_t)(ssecyc * 1000 / mhz)), MMGR_VU64((uint64_t)(davcyc)), MMGR_VU64((uint64_t)(davcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(coapcyc)), MMGR_VU64((uint64_t)(coapcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(snmpcyc)), MMGR_VU64((uint64_t)(snmpcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(opcuacyc)), MMGR_VU64((uint64_t)(opcuacyc * 1000 / mhz)), MMGR_VU64((uint64_t)(modbuscyc)), MMGR_VU64((uint64_t)(modbuscyc * 1000 / mhz)), MMGR_VU64((uint64_t)(inflcyc)), MMGR_VU64((uint64_t)(inflcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(mqttcyc)), MMGR_VU64((uint64_t)(mqttcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(rediscyc)), MMGR_VU64((uint64_t)(rediscyc * 1000 / mhz)), MMGR_VU64((uint64_t)(ftpcyc)), MMGR_VU64((uint64_t)(ftpcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(smtpcyc)), MMGR_VU64((uint64_t)(smtpcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(syslogcyc)), MMGR_VU64((uint64_t)(syslogcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(ntpcyc)), MMGR_VU64((uint64_t)(ntpcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(dnscyc)), MMGR_VU64((uint64_t)(dnscyc * 1000 / mhz)), MMGR_VU64((uint64_t)(natscyc)), MMGR_VU64((uint64_t)(natscyc * 1000 / mhz)), MMGR_VU64((uint64_t)(stompcyc)), MMGR_VU64((uint64_t)(stompcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(statsdcyc)), MMGR_VU64((uint64_t)(statsdcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(ntscyc)), MMGR_VU64((uint64_t)(ntscyc * 1000 / mhz)), MMGR_VU64((uint64_t)(dnp3cyc)), MMGR_VU64((uint64_t)(dnp3cyc * 1000 / mhz)), MMGR_VU64((uint64_t)(bacnetcyc)), MMGR_VU64((uint64_t)(bacnetcyc * 1000 / mhz)), MMGR_VU64((uint64_t)(s7cyc)), MMGR_VU64((uint64_t)(s7cyc * 1000 / mhz)), MMGR_VU64((uint64_t)(iec104cyc)), MMGR_VU64((uint64_t)(iec104cyc * 1000 / mhz)), MMGR_VU64((uint64_t)(jwtcyc)), MMGR_VU64((uint64_t)(jwtcyc * 1000 / mhz))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 56u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"n\":") - 1u), ",\"n\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"hex_encode16\":{\"cyc\":") - 1u), ",\"hex_encode16\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"hex_decode16\":{\"cyc\":") - 1u), "},\"hex_decode16\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"base64_decode11\":{\"cyc\":") - 1u),
+             "},\"base64_decode11\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"mime_type\":{\"cyc\":") - 1u), "},\"mime_type\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"sse_format\":{\"cyc\":") - 1u), "},\"sse_format\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"webdav_ms_entry\":{\"cyc\":") - 1u),
+             "},\"webdav_ms_entry\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"coap_process\":{\"cyc\":") - 1u), "},\"coap_process\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"snmp_process\":{\"cyc\":") - 1u), "},\"snmp_process\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"opcua_handshake\":{\"cyc\":") - 1u),
+             "},\"opcua_handshake\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"modbus_process\":{\"cyc\":") - 1u),
+             "},\"modbus_process\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ws_inflate\":{\"cyc\":") - 1u), "},\"ws_inflate\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"mqtt_publish\":{\"cyc\":") - 1u), "},\"mqtt_publish\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"resp_parse\":{\"cyc\":") - 1u), "},\"resp_parse\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ftp_parse_reply\":{\"cyc\":") - 1u),
+             "},\"ftp_parse_reply\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"smtp_run\":{\"cyc\":") - 1u), "},\"smtp_run\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"syslog_format\":{\"cyc\":") - 1u),
+             "},\"syslog_format\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ntp_build_response\":{\"cyc\":") - 1u),
+             "},\"ntp_build_response\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"dns_build_response\":{\"cyc\":") - 1u),
+             "},\"dns_build_response\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"nats_parse\":{\"cyc\":") - 1u), "},\"nats_parse\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"stomp_parse_frame\":{\"cyc\":") - 1u),
+             "},\"stomp_parse_frame\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"statsd_format\":{\"cyc\":") - 1u),
+             "},\"statsd_format\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"nts_ke_parse\":{\"cyc\":") - 1u), "},\"nts_ke_parse\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"dnp3_parse_frame\":{\"cyc\":") - 1u),
+             "},\"dnp3_parse_frame\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"bacnet_npdu_parse\":{\"cyc\":") - 1u),
+             "},\"bacnet_npdu_parse\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"s7_parse_header\":{\"cyc\":") - 1u),
+             "},\"s7_parse_header\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"iec104_parse\":{\"cyc\":") - 1u), "},\"iec104_parse\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"jwt_verify_hs256\":{\"cyc\":") - 1u),
+             "},\"jwt_verify_hs256\":{\"cyc\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}}") - 1u), "}}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(mhz)),       MMGR_VI64((int64_t)(N)),
+                                    MMGR_VU64((uint64_t)(hexenc)),    MMGR_VU64((uint64_t)(hexenc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(hexdec)),    MMGR_VU64((uint64_t)(hexdec * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(b64dec)),    MMGR_VU64((uint64_t)(b64dec * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(mimecyc)),   MMGR_VU64((uint64_t)(mimecyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(ssecyc)),    MMGR_VU64((uint64_t)(ssecyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(davcyc)),    MMGR_VU64((uint64_t)(davcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(coapcyc)),   MMGR_VU64((uint64_t)(coapcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(snmpcyc)),   MMGR_VU64((uint64_t)(snmpcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(opcuacyc)),  MMGR_VU64((uint64_t)(opcuacyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(modbuscyc)), MMGR_VU64((uint64_t)(modbuscyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(inflcyc)),   MMGR_VU64((uint64_t)(inflcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(mqttcyc)),   MMGR_VU64((uint64_t)(mqttcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(rediscyc)),  MMGR_VU64((uint64_t)(rediscyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(ftpcyc)),    MMGR_VU64((uint64_t)(ftpcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(smtpcyc)),   MMGR_VU64((uint64_t)(smtpcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(syslogcyc)), MMGR_VU64((uint64_t)(syslogcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(ntpcyc)),    MMGR_VU64((uint64_t)(ntpcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(dnscyc)),    MMGR_VU64((uint64_t)(dnscyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(natscyc)),   MMGR_VU64((uint64_t)(natscyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(stompcyc)),  MMGR_VU64((uint64_t)(stompcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(statsdcyc)), MMGR_VU64((uint64_t)(statsdcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(ntscyc)),    MMGR_VU64((uint64_t)(ntscyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(dnp3cyc)),   MMGR_VU64((uint64_t)(dnp3cyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(bacnetcyc)), MMGR_VU64((uint64_t)(bacnetcyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(s7cyc)),     MMGR_VU64((uint64_t)(s7cyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(iec104cyc)), MMGR_VU64((uint64_t)(iec104cyc * 1000 / mhz)),
+                                    MMGR_VU64((uint64_t)(jwtcyc)),    MMGR_VU64((uint64_t)(jwtcyc * 1000 / mhz))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 56u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -714,7 +926,19 @@ static void sse_open(uint8_t sse_id)
 // CoAP resources (RFC 7252) on UDP/5683 - a live interop + attack surface for pc_pentest.py.
 static void coap_info(const CoapRequest *, CoapResponse *resp)
 {
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (size_t)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
+    int n = ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload),
+                               .cap = (size_t)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u);
+    }());
     resp->payload_len = (n < 0) ? 0 : (size_t)n;
     resp->content_format = CoapContentFormat::COAP_CF_JSON;
     resp->code = (uint8_t)CoapResponseCode::COAP_RSP_CONTENT;
@@ -866,7 +1090,26 @@ static void h_mqtt_probe(uint8_t id, HttpReq *r)
         mqtt_disconnect();
     }
     char b[112];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":") - 1u), "{\"connected\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sub\":") - 1u), ",\"sub\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pub\":") - 1u), ",\"pub\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rx\":") - 1u), ",\"rx\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(conn)), MMGR_VI64((int64_t)(sub)), MMGR_VI64((int64_t)(pub)), MMGR_VI64((int64_t)(g_mqtt_rx)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 5u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":") - 1u), "{\"connected\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pub\":") - 1u), ",\"pub\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rx\":") - 1u), ",\"rx\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(conn)), MMGR_VI64((int64_t)(sub)), MMGR_VI64((int64_t)(pub)),
+                                    MMGR_VI64((int64_t)(g_mqtt_rx)),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 5u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -934,7 +1177,26 @@ static void h_sparkplug_probe(uint8_t id, HttpReq *r)
         mqtt_disconnect();
     }
     char b[208];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":") - 1u), "{\"connected\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"published\":") - 1u), ",\"published\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"topic\":\"") - 1u), ",\"topic\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"len\":") - 1u), "\",\"len\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"metrics\":3,\"heap\":") - 1u), ",\"metrics\":3,\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(conn)), MMGR_VI64((int64_t)(pub)), MMGR_VSTR((const char *)(topic)), MMGR_VU64((uint64_t)((unsigned)plen)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 5u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":") - 1u), "{\"connected\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"published\":") - 1u), ",\"published\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"topic\":\"") - 1u), ",\"topic\":\""},
+            MMGR_STR,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"len\":") - 1u), "\",\"len\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"metrics\":3,\"heap\":") - 1u), ",\"metrics\":3,\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(conn)), MMGR_VI64((int64_t)(pub)),
+                                    MMGR_VSTR((const char *)(topic)), MMGR_VU64((uint64_t)((unsigned)plen)),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 5u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 #endif
@@ -1037,7 +1299,26 @@ static void h_redis_parse(uint8_t id, HttpReq *r)
         values++;
     }
     char b[112];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"values\":") - 1u), "{\"values\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"consumed\":") - 1u), ",\"consumed\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"clean\":") - 1u), ",\"clean\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(values)), MMGR_VU64((uint64_t)((unsigned)off)), MMGR_VU64((uint64_t)((unsigned)blen)), MMGR_VI64((int64_t)(clean ? 1 : 0)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 5u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"values\":") - 1u), "{\"values\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"consumed\":") - 1u), ",\"consumed\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"clean\":") - 1u), ",\"clean\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(values)), MMGR_VU64((uint64_t)((unsigned)off)),
+                                    MMGR_VU64((uint64_t)((unsigned)blen)), MMGR_VI64((int64_t)(clean ? 1 : 0)),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 5u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1053,7 +1334,24 @@ static void h_dnp3_parse(uint8_t id, HttpReq *r)
     size_t ul = 0;
     bool ok = dnp3_parse_frame(r->body, r->body_len, &f, out, sizeof(out), &ul);
     char b[128];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"user_len\":") - 1u), ",\"user_len\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(ok ? 1 : 0)), MMGR_VU64((uint64_t)((unsigned)ul)), MMGR_VU64((uint64_t)((unsigned)r->body_len)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"user_len\":") - 1u), ",\"user_len\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(ok ? 1 : 0)), MMGR_VU64((uint64_t)((unsigned)ul)),
+                                    MMGR_VU64((uint64_t)((unsigned)r->body_len)),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 4u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1069,7 +1367,27 @@ static void h_bacnet_parse(uint8_t id, HttpReq *r)
     NpduInfo info;
     bool npdu = bvlc && npdu_parse(np, nl, &info);
     char b[128];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"bvlc\":") - 1u), "{\"bvlc\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"npdu\":") - 1u), ",\"npdu\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"apdu_len\":") - 1u), ",\"apdu_len\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(bvlc ? 1 : 0)), MMGR_VI64((int64_t)(npdu ? 1 : 0)), MMGR_VU64((uint64_t)(npdu ? (unsigned)info.apdu_len : 0)), MMGR_VU64((uint64_t)((unsigned)r->body_len)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 5u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"bvlc\":") - 1u), "{\"bvlc\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"npdu\":") - 1u), ",\"npdu\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"apdu_len\":") - 1u), ",\"apdu_len\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(bvlc ? 1 : 0)), MMGR_VI64((int64_t)(npdu ? 1 : 0)),
+                                    MMGR_VU64((uint64_t)(npdu ? (unsigned)info.apdu_len : 0)),
+                                    MMGR_VU64((uint64_t)((unsigned)r->body_len)),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 5u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1081,7 +1399,27 @@ static void h_s7_parse(uint8_t id, HttpReq *r)
     S7Header h;
     bool ok = s7_parse_header(r->body, r->body_len, &h);
     char b[128];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"header_len\":") - 1u), ",\"header_len\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rosctr\":") - 1u), ",\"rosctr\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(ok ? 1 : 0)), MMGR_VU64((uint64_t)(ok ? (unsigned)h.header_len : 0)), MMGR_VU64((uint64_t)(ok ? (unsigned)h.rosctr : 0)), MMGR_VU64((uint64_t)((unsigned)r->body_len)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 5u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"header_len\":") - 1u), ",\"header_len\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rosctr\":") - 1u), ",\"rosctr\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {
+            MMGR_VI64((int64_t)(ok ? 1 : 0)), MMGR_VU64((uint64_t)(ok ? (unsigned)h.header_len : 0)),
+            MMGR_VU64((uint64_t)(ok ? (unsigned)h.rosctr : 0)), MMGR_VU64((uint64_t)((unsigned)r->body_len)),
+            MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 5u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1098,7 +1436,30 @@ static void h_iec104_parse(uint8_t id, HttpReq *r)
     bool asdu =
         ok && a.format == Iec104Format::IEC104_I && a.asdu && iec_asdu_parse_header(a.asdu, a.asdu_len, &h, &hused);
     char b[160];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"format\":") - 1u), ",\"format\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"asdu\":") - 1u), ",\"asdu\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"type\":") - 1u), ",\"type\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(ok ? 1 : 0)), MMGR_VU64((uint64_t)(ok ? (unsigned)a.format : 0)), MMGR_VI64((int64_t)(asdu ? 1 : 0)), MMGR_VU64((uint64_t)(asdu ? (unsigned)h.type_id : 0)), MMGR_VU64((uint64_t)((unsigned)r->body_len)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 6u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"format\":") - 1u), ",\"format\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"asdu\":") - 1u), ",\"asdu\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"type\":") - 1u), ",\"type\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(ok ? 1 : 0)),
+                                    MMGR_VU64((uint64_t)(ok ? (unsigned)a.format : 0)),
+                                    MMGR_VI64((int64_t)(asdu ? 1 : 0)),
+                                    MMGR_VU64((uint64_t)(asdu ? (unsigned)h.type_id : 0)),
+                                    MMGR_VU64((uint64_t)((unsigned)r->body_len)),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 6u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1108,31 +1469,36 @@ static void h_iec104_parse(uint8_t id, HttpReq *r)
 // `id` argument. Thus the peer can assert that it went through (`sensor(id: 2) { value }` -> 21).
 static bool rig_gql_resolver(const char *path, const protocore_gql_args *args, protocore_gql_value *out)
 {
-    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("device.name"), .ci = EMBED_FALSE)))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("device.name"),
+                      .ci = EMBED_FALSE)))
     {
         out->type = protocore_gql_type::PROTOCORE_GQL_STR;
         out->s = "esp32-pc";
         return true;
     }
-    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("device.uptime"), .ci = EMBED_FALSE)))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("device.uptime"),
+                      .ci = EMBED_FALSE)))
     {
         out->type = protocore_gql_type::PROTOCORE_GQL_INT;
         out->i = (long long)(millis() / 1000);
         return true;
     }
-    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("device.heap"), .ci = EMBED_FALSE)))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("device.heap"),
+                      .ci = EMBED_FALSE)))
     {
         out->type = protocore_gql_type::PROTOCORE_GQL_INT;
         out->i = (long long)ESP.getFreeHeap();
         return true;
     }
-    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("device.online"), .ci = EMBED_FALSE)))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("device.online"),
+                      .ci = EMBED_FALSE)))
     {
         out->type = protocore_gql_type::PROTOCORE_GQL_BOOL;
         out->b = true;
         return true;
     }
-    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("sensor.id"), .ci = EMBED_FALSE)))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("sensor.id"),
+                      .ci = EMBED_FALSE)))
     {
         long long sid = 0;
         protocore_gql_arg_int(args, "id", &sid);
@@ -1140,7 +1506,8 @@ static bool rig_gql_resolver(const char *path, const protocore_gql_args *args, p
         out->i = sid;
         return true;
     }
-    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("sensor.value"), .ci = EMBED_FALSE)))
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("sensor.value"),
+                      .ci = EMBED_FALSE)))
     {
         long long sid = 0;
         out->type = protocore_gql_type::PROTOCORE_GQL_INT;
@@ -1193,7 +1560,13 @@ static void h_grpc(uint8_t id, HttpReq *r)
     }
 
     char msg[96];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hello, ") - 1u), "hello, "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(name))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hello, ") - 1u), "hello, "}, MMGR_STR, MMGR_END};
+        const mmgr_fval values[] = {MMGR_VSTR((const char *)(name))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)),
+                               .spec = spec, .vals = values, .nvals = 1u);
+    }());
     uint8_t pbbody[128];
     PbWriter w;
     pb_writer_init(&w, pbbody, sizeof(pbbody));
@@ -1270,7 +1643,23 @@ static void h_redis_probe(uint8_t id, HttpReq *r)
     protocore_client_close(cid);
 
     char b[128];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"ping\":") - 1u), "{\"connected\":1,\"ping\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"set\":") - 1u), ",\"set\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"get\":") - 1u), ",\"get\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(pong)), MMGR_VI64((int64_t)(setok)), MMGR_VI64((int64_t)(getok)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"ping\":") - 1u), "{\"connected\":1,\"ping\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"set\":") - 1u), ",\"set\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"get\":") - 1u), ",\"get\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(pong)), MMGR_VI64((int64_t)(setok)),
+                                    MMGR_VI64((int64_t)(getok)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 4u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1387,7 +1776,16 @@ static void h_ftp_probe(uint8_t id, HttpReq *r)
     if (pasvok)
     {
         char dipstr[16];
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(dip[0])), MMGR_VU64((uint64_t)(dip[1])), MMGR_VU64((uint64_t)(dip[2])), MMGR_VU64((uint64_t)(dip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(dipstr), .cap = (size_t)(sizeof(dipstr)), .spec = spec, .vals = values, .nvals = 4u); }());
+        ([&]() -> int {
+            static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."},
+                                              MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."},
+                                              MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."},
+                                              MMGR_U64, MMGR_END};
+            const mmgr_fval values[] = {MMGR_VU64((uint64_t)(dip[0])), MMGR_VU64((uint64_t)(dip[1])),
+                                        MMGR_VU64((uint64_t)(dip[2])), MMGR_VU64((uint64_t)(dip[3]))};
+            return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(dipstr), .cap = (size_t)(sizeof(dipstr)),
+                                   .spec = spec, .vals = values, .nvals = 4u);
+        }());
         int dc = protocore_client_open(dipstr, dport, 4000);
         if (dc >= 0)
         {
@@ -1409,7 +1807,40 @@ static void h_ftp_probe(uint8_t id, HttpReq *r)
     protocore_client_close(cc);
 
     char b[192];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"greet\":") - 1u), "{\"connected\":1,\"greet\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"user\":") - 1u), ",\"user\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pass\":") - 1u), ",\"pass\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"type\":") - 1u), ",\"type\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pasv\":") - 1u), ",\"pasv\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stor\":") - 1u), ",\"stor\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sent\":") - 1u), ",\"sent\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"size\":") - 1u), ",\"size\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(greet)), MMGR_VI64((int64_t)(userok)), MMGR_VI64((int64_t)(passok)), MMGR_VI64((int64_t)(typeok)), MMGR_VI64((int64_t)(pasvok)), MMGR_VI64((int64_t)(storok)), MMGR_VI64((int64_t)(sent)), MMGR_VI64((int64_t)(sizeok)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 9u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"greet\":") - 1u), "{\"connected\":1,\"greet\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"user\":") - 1u), ",\"user\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pass\":") - 1u), ",\"pass\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"type\":") - 1u), ",\"type\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pasv\":") - 1u), ",\"pasv\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stor\":") - 1u), ",\"stor\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sent\":") - 1u), ",\"sent\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"size\":") - 1u), ",\"size\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(greet)),
+                                    MMGR_VI64((int64_t)(userok)),
+                                    MMGR_VI64((int64_t)(passok)),
+                                    MMGR_VI64((int64_t)(typeok)),
+                                    MMGR_VI64((int64_t)(pasvok)),
+                                    MMGR_VI64((int64_t)(storok)),
+                                    MMGR_VI64((int64_t)(sent)),
+                                    MMGR_VI64((int64_t)(sizeok)),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 9u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1445,7 +1876,21 @@ static void h_smtp_probe(uint8_t id, HttpReq *r)
     SmtpResult rc = smtp_send(&cfg, &msg);
 
     char b[96];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"result\":") - 1u), "{\"result\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ok\":") - 1u), ",\"ok\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)rc)), MMGR_VI64((int64_t)(rc == SmtpResult::SMTP_OK ? 1 : 0)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 3u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"result\":") - 1u), "{\"result\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ok\":") - 1u), ",\"ok\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)rc)),
+                                    MMGR_VI64((int64_t)(rc == SmtpResult::SMTP_OK ? 1 : 0)),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 3u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1518,7 +1963,22 @@ static void h_syslog_probe(uint8_t id, HttpReq *r)
     bool sent = syslog_log((SyslogSeverity)sev, msg);
 
     char b[96];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sent\":") - 1u), "{\"sent\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"msglen\":") - 1u), ",\"msglen\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sent ? 1 : 0)), MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 3u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sent\":") - 1u), "{\"sent\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"msglen\":") - 1u), ",\"msglen\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(sent ? 1 : 0)),
+                                    MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg),
+                                                                              .cap = MMGR_CARCER_MAX))),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 3u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1600,12 +2060,35 @@ static void h_nats_probe(uint8_t id, HttpReq *r)
 
     // The server routes our PUB back to our own SUB as a MSG; verify the payload round-trips.
     bool got_msg = read_msg(&m) && m.type == NatsMsgType::NATS_MSG;
-    bool payload_ok =
-        got_msg && m.payload_len == sizeof(payload) - 1 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (m.payload), .other = (payload), .bytes = (sizeof(payload) - 1))) == 0;
+    bool payload_ok = got_msg && m.payload_len == sizeof(payload) - 1 &&
+                      ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (m.payload), .other = (payload),
+                                       .bytes = (sizeof(payload) - 1))) == 0;
     protocore_client_close(cid);
 
     char b[160];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"info\":") - 1u), "{\"connected\":1,\"info\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"connect\":") - 1u), ",\"connect\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sub\":") - 1u), ",\"sub\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pub\":") - 1u), ",\"pub\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"msg\":") - 1u), ",\"msg\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(info)), MMGR_VI64((int64_t)(sent_connect && subd)), MMGR_VI64((int64_t)(subd)), MMGR_VI64((int64_t)(pubd)), MMGR_VI64((int64_t)(payload_ok)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 6u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"info\":") - 1u), "{\"connected\":1,\"info\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"connect\":") - 1u), ",\"connect\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pub\":") - 1u), ",\"pub\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"msg\":") - 1u), ",\"msg\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {
+            MMGR_VI64((int64_t)(info)),       MMGR_VI64((int64_t)(sent_connect && subd)),
+            MMGR_VI64((int64_t)(subd)),       MMGR_VI64((int64_t)(pubd)),
+            MMGR_VI64((int64_t)(payload_ok)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 6u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1676,7 +2159,9 @@ static void h_stomp_probe(uint8_t id, HttpReq *r)
     const char *cv[] = {"1.2,1.1,1.0", host, "0,0"};
     bool sent_connect = send_frame("CONNECT", ck, cv, 3, nullptr, 0);
     StompFrame fr;
-    bool connected = sent_connect && read_frame(&fr) && fr.command_len == 9 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fr.command), .other = ("CONNECTED"), .bytes = (9))) == 0;
+    bool connected =
+        sent_connect && read_frame(&fr) && fr.command_len == 9 &&
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fr.command), .other = ("CONNECTED"), .bytes = (9))) == 0;
 
     const char *sk[] = {"destination", "id", "ack"};
     const char *sv[] = {dest, "0", "auto"};
@@ -1695,16 +2180,38 @@ static void h_stomp_probe(uint8_t id, HttpReq *r)
         {
             break;
         }
-        if (fr.command_len == 7 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fr.command), .other = ("MESSAGE"), .bytes = (7))) == 0)
+        if (fr.command_len == 7 &&
+            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fr.command), .other = ("MESSAGE"), .bytes = (7))) == 0)
         {
-            got_msg = fr.body_len == sizeof(payload) - 1 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fr.body), .other = (payload), .bytes = (sizeof(payload) - 1))) == 0;
+            got_msg = fr.body_len == sizeof(payload) - 1 &&
+                      ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fr.body), .other = (payload),
+                                       .bytes = (sizeof(payload) - 1))) == 0;
         }
     }
     send_frame("DISCONNECT", nullptr, nullptr, 0, nullptr, 0);
     protocore_client_close(cid);
 
     char b[176];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"stomp\":") - 1u), "{\"connected\":1,\"stomp\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sub\":") - 1u), ",\"sub\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"send\":") - 1u), ",\"send\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"msg\":") - 1u), ",\"msg\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(connected)), MMGR_VI64((int64_t)(subd)), MMGR_VI64((int64_t)(sent)), MMGR_VI64((int64_t)(got_msg)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 5u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"stomp\":") - 1u), "{\"connected\":1,\"stomp\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"send\":") - 1u), ",\"send\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"msg\":") - 1u), ",\"msg\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(connected)), MMGR_VI64((int64_t)(subd)),
+                                    MMGR_VI64((int64_t)(sent)), MMGR_VI64((int64_t)(got_msg)),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 5u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -1769,7 +2276,8 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
                 if (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (rx + i), .other = (marker), .bytes = (ml))) == 0)
                 {
                     size_t consumed = i + ml;
-                    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + consumed), .bytes = (rxlen - consumed));
+                    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + consumed),
+                               .bytes = (rxlen - consumed));
                     rxlen -= consumed;
                     return true;
                 }
@@ -1782,7 +2290,8 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
             }
             if (rxlen >= sizeof(rx) - 1) // keep the newest half; thus a marker across the cut survives
             {
-                EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + rxlen / 2), .bytes = (rxlen - rxlen / 2));
+                EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + rxlen / 2),
+                           .bytes = (rxlen - rxlen / 2));
                 rxlen -= rxlen / 2;
             }
         }
@@ -1791,7 +2300,13 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
 
     char bufo[512];
     char jid[128];
-    ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("@") - 1u), "@"}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(user)), MMGR_VSTR((const char *)(domain))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(jid), .cap = (size_t)(sizeof(jid)), .spec = spec, .vals = values, .nvals = 2u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("@") - 1u), "@"}, MMGR_STR, MMGR_END};
+        const mmgr_fval values[] = {MMGR_VSTR((const char *)(user)), MMGR_VSTR((const char *)(domain))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(jid), .cap = (size_t)(sizeof(jid)),
+                               .spec = spec, .vals = values, .nvals = 2u);
+    }());
 
     // 1. open the stream (to=domain) and read the server's features (SASL mechanisms).
     size_t n = protocore_xmpp_stream_open(jid, domain, bufo, sizeof(bufo));
@@ -1813,8 +2328,18 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
     }
     char b64[264];
     base64_encode(plain, pl, b64);
-    int an =
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>") - 1u), "<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("</auth>") - 1u), "</auth>"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(b64))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(bufo), .cap = (size_t)(sizeof(bufo)), .spec = spec, .vals = values, .nvals = 1u); }());
+    int an = ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u,
+             (uint16_t)(sizeof("<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>") - 1u),
+             "<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>"},
+            MMGR_STR,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("</auth>") - 1u), "</auth>"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VSTR((const char *)(b64))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(bufo), .cap = (size_t)(sizeof(bufo)),
+                               .spec = spec, .vals = values, .nvals = 1u);
+    }());
     protocore_client_send(cid, bufo, an);
     bool auth = read_until("<success");
 
@@ -1839,7 +2364,28 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
     protocore_client_close(cid);
 
     char b[192];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"features\":") - 1u), "{\"connected\":1,\"features\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"auth\":") - 1u), ",\"auth\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"restart\":") - 1u), ",\"restart\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bind\":") - 1u), ",\"bind\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"message\":") - 1u), ",\"message\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(features)), MMGR_VI64((int64_t)(auth)), MMGR_VI64((int64_t)(restart)), MMGR_VI64((int64_t)(bind)), MMGR_VI64((int64_t)(message)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 6u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"features\":") - 1u),
+                                           "{\"connected\":1,\"features\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"auth\":") - 1u), ",\"auth\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"restart\":") - 1u), ",\"restart\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bind\":") - 1u), ",\"bind\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"message\":") - 1u), ",\"message\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(features)), MMGR_VI64((int64_t)(auth)),
+                                    MMGR_VI64((int64_t)(restart)),  MMGR_VI64((int64_t)(bind)),
+                                    MMGR_VI64((int64_t)(message)),  MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 6u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 #endif // PROTOCORE_ENABLE_XMPP
@@ -1939,7 +2485,8 @@ static void h_amqp_probe(uint8_t id, HttpReq *r)
                     size_t al = 0;
                     ok = amqp_parse_method(f.payload, f.payload_len, cls, mth, &a, &al);
                 }
-                EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + consumed), .bytes = (rxlen - consumed));
+                EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + consumed),
+                           .bytes = (rxlen - consumed));
                 rxlen -= consumed;
                 return ok;
             }
@@ -2023,7 +2570,29 @@ static void h_amqp_probe(uint8_t id, HttpReq *r)
     protocore_client_close(cid);
 
     char b[176];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"start\":") - 1u), "{\"connected\":1,\"start\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"tune\":") - 1u), ",\"tune\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"openok\":") - 1u), ",\"openok\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"chanok\":") - 1u), ",\"chanok\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"published\":") - 1u), ",\"published\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(start)), MMGR_VI64((int64_t)(tune)), MMGR_VI64((int64_t)(openok)), MMGR_VI64((int64_t)(chanok)), MMGR_VI64((int64_t)(published)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 6u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"start\":") - 1u), "{\"connected\":1,\"start\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"tune\":") - 1u), ",\"tune\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"openok\":") - 1u), ",\"openok\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"chanok\":") - 1u), ",\"chanok\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"published\":") - 1u), ",\"published\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {
+            MMGR_VI64((int64_t)(start)),     MMGR_VI64((int64_t)(tune)),
+            MMGR_VI64((int64_t)(openok)),    MMGR_VI64((int64_t)(chanok)),
+            MMGR_VI64((int64_t)(published)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 6u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 #endif // PROTOCORE_ENABLE_AMQP
@@ -2084,7 +2653,8 @@ static void h_wamp_probe(uint8_t id, HttpReq *r)
                     msgbuf[plen] = '\0';
                     got = true;
                 }
-                EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + consumed), .bytes = (rxlen - consumed));
+                EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + consumed),
+                           .bytes = (rxlen - consumed));
                 rxlen -= consumed;
                 if (got)
                 {
@@ -2144,7 +2714,8 @@ static void h_wamp_probe(uint8_t id, HttpReq *r)
         if (hdr_end >= 0)
         {
             upgraded = ws_client_check_response(rx, (size_t)hdr_end, expect);
-            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + hdr_end), .bytes = (rxlen - hdr_end)); // keep any pipelined WS frame bytes
+            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + hdr_end),
+                       .bytes = (rxlen - hdr_end)); // keep any pipelined WS frame bytes
             rxlen -= hdr_end;
             break;
         }
@@ -2191,7 +2762,9 @@ static void h_wamp_probe(uint8_t id, HttpReq *r)
         }
         else if (ty == WAMP_EVENT)
         {
-            event = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (msgbuf), .cap = MMGR_CARCER_MAX, .other = ("hello-from-pc-rig"), .other_cap = MMGR_CARCER_MAX)) != nullptr;
+            event =
+                ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (msgbuf), .cap = MMGR_CARCER_MAX,
+                                            .other = ("hello-from-pc-rig"), .other_cap = MMGR_CARCER_MAX)) != nullptr;
         }
     }
 
@@ -2205,7 +2778,30 @@ static void h_wamp_probe(uint8_t id, HttpReq *r)
     protocore_client_close(cid);
 
     char b[176];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"welcome\":") - 1u), "{\"connected\":1,\"welcome\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"subscribed\":") - 1u), ",\"subscribed\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"published\":") - 1u), ",\"published\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"event\":") - 1u), ",\"event\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"result\":") - 1u), ",\"result\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(welcome)), MMGR_VI64((int64_t)(subscribed)), MMGR_VI64((int64_t)(published)), MMGR_VI64((int64_t)(event)), MMGR_VI64((int64_t)(result)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 6u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"welcome\":") - 1u),
+             "{\"connected\":1,\"welcome\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"subscribed\":") - 1u), ",\"subscribed\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"published\":") - 1u), ",\"published\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"event\":") - 1u), ",\"event\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"result\":") - 1u), ",\"result\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            MMGR_END};
+        const mmgr_fval values[] = {
+            MMGR_VI64((int64_t)(welcome)),   MMGR_VI64((int64_t)(subscribed)),
+            MMGR_VI64((int64_t)(published)), MMGR_VI64((int64_t)(event)),
+            MMGR_VI64((int64_t)(result)),    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 6u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 #endif // PROTOCORE_ENABLE_WAMP && PROTOCORE_ENABLE_WS_CLIENT
@@ -2336,7 +2932,24 @@ static void h_statsd_probe(uint8_t id, HttpReq *r)
     }
 
     char b[112];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sent\":") - 1u), "{\"sent\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"linelen\":") - 1u), ",\"linelen\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"namelen\":") - 1u), ",\"namelen\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(plen > 0 ? 1 : 0)), MMGR_VU64((uint64_t)((unsigned)plen)), MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sent\":") - 1u), "{\"sent\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"linelen\":") - 1u), ",\"linelen\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"namelen\":") - 1u), ",\"namelen\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(plen > 0 ? 1 : 0)), MMGR_VU64((uint64_t)((unsigned)plen)),
+                                    MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                                                              .src = (name), .cap = MMGR_CARCER_MAX))),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 4u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -2361,7 +2974,26 @@ static void h_jwt_verify(uint8_t id, HttpReq *r)
     bool valid = jwt_bearer_valid_at(auth, JWT_RIG_SECRET, sizeof(JWT_RIG_SECRET) - 1, now, 60);
 
     char b[128];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sig\":") - 1u), "{\"sig\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"valid\":") - 1u), ",\"valid\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"now\":") - 1u), ",\"now\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"tlen\":") - 1u), ",\"tlen\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sig)), MMGR_VI64((int64_t)(valid)), MMGR_VI64((int64_t)(now)), MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (auth), .cap = MMGR_CARCER_MAX))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 5u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sig\":") - 1u), "{\"sig\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"valid\":") - 1u), ",\"valid\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"now\":") - 1u), ",\"now\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"tlen\":") - 1u), ",\"tlen\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          MMGR_END};
+        const mmgr_fval values[] = {MMGR_VI64((int64_t)(sig)), MMGR_VI64((int64_t)(valid)), MMGR_VI64((int64_t)(now)),
+                                    MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                                                              .src = (auth), .cap = MMGR_CARCER_MAX))),
+                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec,
+                               .vals = values, .nvals = 5u);
+    }());
     server.send(id, 200, "application/json", b);
 }
 
@@ -2378,14 +3010,16 @@ void setup()
 {
     Serial.begin(115200);
     delay(300);
-    Physical.wifi->init(SSID, PASSWORD);
-    uint32_t t0 = millis();
-    while (!Physical.wifi->ready() && millis() - t0 < 30000)
+    PhysicalV.wifi.ssid = SSID;
+    PhysicalV.wifi.password = PASSWORD;
+    Physical.wifi_init(protocore_physical_span());
+    const uint32_t t0 = millis();
+    while (!protocore_physical_wifi_up() && millis() - t0 < 30000)
     {
         delay(200);
     }
-    Serial.print("RIG_IP=");
-    Serial.println(WiFi.localIP());
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("RIG_IP=%u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // WebDAV share (RFC 4918) backed by LittleFS on internal flash - a live attack + interop surface.
     // Seed a small tree so PROPFIND has children and COPY/MOVE/DELETE have something to act on.

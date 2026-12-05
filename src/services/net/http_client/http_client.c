@@ -111,7 +111,7 @@ typedef struct
 static HttpClientOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(http_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CLIENT_BORROW));
+PROTOCORE_POOL_STORAGE(http_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CLIENT_BORROW));
 LocusCarcerum(http_client_span_site, MMGR_MAXIMUM_SECURITY(http_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -730,7 +730,7 @@ void protocore_http_client_post(uint8_t *work)
 
 #else // no network stack: the exchange refuses and the pure calls stand alone
 
-void protocore_http_client_get(uint8_t *work)
+void protocore_http_client_get(uint8_t *work) // NOSONAR(c:S995): the HttpClientNs table fixes it
 {
     (void)work;
     HttpClientV.status = (int32_t)HTTP_CLIENT_ERR_CONNECT;
@@ -738,7 +738,7 @@ void protocore_http_client_get(uint8_t *work)
     HttpClientV.body_len = 0;
 }
 
-void protocore_http_client_post(uint8_t *work)
+void protocore_http_client_post(uint8_t *work) // NOSONAR(c:S995): the HttpClientNs table fixes it
 {
     (void)work;
     HttpClientV.status = (int32_t)HTTP_CLIENT_ERR_CONNECT;

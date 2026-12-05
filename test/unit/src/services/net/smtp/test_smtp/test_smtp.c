@@ -1,11 +1,11 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "services/net/smtp/smtp.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -55,7 +55,8 @@ static int mock_send(void *c, const uint8_t *d, size_t n)
     if (m->fail_send_prefix)
     {
         size_t pn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (m->fail_send_prefix), .cap = MMGR_CARCER_MAX);
-        if (n >= pn && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d), .other = (m->fail_send_prefix), .bytes = (pn))) == 0)
+        if (n >= pn &&
+            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d), .other = (m->fail_send_prefix), .bytes = (pn))) == 0)
         {
             return (int)n - 1;
         }
@@ -88,7 +89,8 @@ static int mock_recv(void *c, uint8_t *b, size_t cap)
             }
         }
         b[0] = (uint8_t)m->replies[m->idx][m->dribble_pos++];
-        if (m->dribble_pos >= EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (m->replies[m->idx]), .cap = MMGR_CARCER_MAX))
+        if (m->dribble_pos >=
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (m->replies[m->idx]), .cap = MMGR_CARCER_MAX))
         {
             m->idx++;
             m->dribble_pos = 0;
@@ -201,7 +203,9 @@ static SmtpMessage base_msg(void)
     return m;
 }
 
-#define SENT(m, s) (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((m).sent), .cap = MMGR_CARCER_MAX, .other = ((s)), .other_cap = MMGR_CARCER_MAX)) != NULL)
+#define SENT(m, s)                                                                                                     \
+    (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((m).sent), .cap = MMGR_CARCER_MAX,              \
+                                 .other = ((s)), .other_cap = MMGR_CARCER_MAX)) != NULL)
 
 void setUp(void)
 {
@@ -549,11 +553,18 @@ void test_starttls_upgrades_and_reissues_ehlo(void)
     TEST_ASSERT_EQUAL_INT(1, m.upgrades);
     TEST_ASSERT_TRUE(SENT(m, "STARTTLS\r\n"));
 
-    const char *first = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (m.sent), .cap = MMGR_CARCER_MAX, .other = ("EHLO"), .other_cap = MMGR_CARCER_MAX));
+    const char *first =
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (m.sent), .cap = MMGR_CARCER_MAX,
+                                    .other = ("EHLO"), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(first);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (first + 1), .cap = MMGR_CARCER_MAX, .other = ("EHLO"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (first + 1), .cap = MMGR_CARCER_MAX,
+                                    .other = ("EHLO"), .other_cap = MMGR_CARCER_MAX)));
 
-    TEST_ASSERT_TRUE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (m.sent), .cap = MMGR_CARCER_MAX, .other = ("STARTTLS\r\n"), .other_cap = MMGR_CARCER_MAX)) < ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (m.sent), .cap = MMGR_CARCER_MAX, .other = ("MAIL FROM"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_TRUE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (m.sent), .cap = MMGR_CARCER_MAX,
+                                                 .other = ("STARTTLS\r\n"), .other_cap = MMGR_CARCER_MAX)) <
+                     ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (m.sent), .cap = MMGR_CARCER_MAX,
+                                                 .other = ("MAIL FROM"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_starttls_not_advertised_fails_before_auth(void)
@@ -671,7 +682,13 @@ void test_reply_parser_skips_malformed_lines(void)
     for (unsigned i = 0; i < sizeof junk / sizeof junk[0]; i++)
     {
         static char greeting[64];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(greeting), .cap = (size_t)(sizeof greeting), .spec = (const mmgr_field[]){MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("220 mail.example.net ESMTP\r\n") - 1u), "220 mail.example.net ESMTP\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(junk[i]))}, .nvals = 1u));
+        ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(greeting), .cap = (size_t)(sizeof greeting),
+            .spec = (const mmgr_field[]){MMGR_STR,
+                                         {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("220 mail.example.net ESMTP\r\n") - 1u),
+                                          "220 mail.example.net ESMTP\r\n"},
+                                         MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(junk[i]))}, .nvals = 1u));
         Mock m;
         mock_happy(&m);
         m.replies[0] = greeting;

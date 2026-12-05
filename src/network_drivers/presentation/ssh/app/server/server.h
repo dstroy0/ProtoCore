@@ -5,11 +5,10 @@
  * @file server.h
  * @brief The file-transfer services RFC 4254 sec 6.5 carries, server side.
  *
- * SFTP (draft-ietf-secsh-filexfer) and SCP (rcp) are not components of SSH; they are programs the
- * connection protocol starts through a "subsystem" or "exec" request. The classifier that decides a
- * request names one of them is declared by the connection layer it hooks into
- * (ssh_classify_file_transfer_request, connection.h) and implemented here. Thus the dependency runs
- * upward only.
+ * SFTP (draft-ietf-secsh-filexfer) and SCP (rcp) are not components of SSH. They are programs that the
+ * connection protocol starts through a "subsystem" or "exec" request. The classifier decides if a
+ * request names one of them. The connection layer declares it (ssh_classify_file_transfer_request,
+ * connection.h), and this module defines it. Thus the dependency goes upward only.
  */
 
 #ifndef PROTOCORE_APP_SERVER_H
@@ -26,7 +25,7 @@ typedef struct
     uint32_t rtype_len;     ///< its length
     const uint8_t *payload; ///< the request body
     size_t len;             ///< how many bytes it has
-    size_t off;             ///< in/out: the request-specific argument, advanced past what was read
+    size_t off;             ///< in/out: the request-specific argument, moved past what the call read
 } SshChanReqArgs;
 
 /**
@@ -36,7 +35,7 @@ typedef struct
  * off the same handle.
  *
  * @var SshAppServerVars::slot
- *                                   the SSH slot the request arrived on
+ *                                   the SSH connection of the request
  * @var SshAppServerVars::channel
  *                                   the channel it names
  * @var SshAppServerVars::req
@@ -48,7 +47,7 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t slot;       ///< the SSH slot the request arrived on
+    uint8_t slot;       ///< the SSH connection of the request
     uint32_t channel;   ///< the channel it names
     embed_bool accept;  ///< in/out: set when an accepted SFTP subsystem flips acceptance
     SshChanReqArgs req; ///< what one channel request names and carries

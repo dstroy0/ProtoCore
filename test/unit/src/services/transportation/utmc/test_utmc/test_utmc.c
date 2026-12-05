@@ -12,9 +12,9 @@
 // value and `'` need not be. A detector id or a sign message carrying an ampersand would otherwise
 // produce a document no XML parser will accept, which is the whole reason the escaper exists.
 
-#include "services/transportation/utmc/utmc.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/transportation/utmc/utmc.h"
 
 #include <unity.h>
 
@@ -76,7 +76,10 @@ void test_quality_flag_renders_as_a_decimal(void)
     for (size_t i = 0; i < 3; i++)
     {
         TEST_ASSERT_TRUE(protocore_utmc_response("o", "v", Q[i], "t", out, sizeof(out)) > 0);
-        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = (WANT[i]), .other_cap = MMGR_CARCER_MAX)), WANT[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                        .other = (WANT[i]), .other_cap = MMGR_CARCER_MAX)),
+            WANT[i]);
     }
     TEST_ASSERT_NOT_EQUAL(UTMC_QUALITY_GOOD, UTMC_QUALITY_SUSPECT);
     TEST_ASSERT_NOT_EQUAL(UTMC_QUALITY_SUSPECT, UTMC_QUALITY_ABSENT);
@@ -93,7 +96,8 @@ void test_request_round_trip(void)
     {
         size_t n = protocore_utmc_request(IDS[i], doc, sizeof(doc));
         TEST_ASSERT_TRUE(n > 0);
-        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (IDS[i]), .cap = MMGR_CARCER_MAX), protocore_utmc_parse_request(doc, n, id, sizeof(id)));
+        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (IDS[i]), .cap = MMGR_CARCER_MAX),
+                               protocore_utmc_parse_request(doc, n, id, sizeof(id)));
         TEST_ASSERT_EQUAL_STRING(IDS[i], id);
     }
 }

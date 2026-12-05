@@ -1,13 +1,13 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "services/net/snmp/snmp_agent/snmp_agent.h"
 #include "services/net/snmp/snmp_ber/snmp_ber.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -285,7 +285,8 @@ static size_t build_req(uint8_t *buf, size_t cap, long version, const char *comm
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = version;
     SnmpBer.put_integer(snmp_ber_work);
-    ber_put_octet_string(&e, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)comm, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (comm), .cap = MMGR_CARCER_MAX));
+    ber_put_octet_string(&e, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)comm,
+                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (comm), .cap = MMGR_CARCER_MAX));
     size_t pdus = ber_seq_begin(&e, pdu);
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = reqid;

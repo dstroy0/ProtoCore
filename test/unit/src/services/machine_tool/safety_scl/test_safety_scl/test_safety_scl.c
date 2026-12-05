@@ -16,8 +16,8 @@
 // in turn, and requires the right diagnosis of each. A safety layer that catches four of the five is not four fifths as
 // safe; it is unsafe.
 
-#include "services/machine_tool/safety_scl/safety_scl.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/machine_tool/safety_scl/safety_scl.h"
 
 #include <unity.h>
 

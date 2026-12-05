@@ -48,7 +48,7 @@ on_http("/", HTTP_GET, handle_root);
 ```
 
 **Check `begin_http()`.** It returns `PROTOCORE_OK` on success, and a negative error code on
-failure (the listener pool is full, or an lwIP error). `-1` is "true" in C. Thus test `result < 0`, and
+failure (the listener pool is full, or a listen error). `-1` is "true" in C. Thus test `result < 0`, and
 not `!result`:
 
 ```cpp
@@ -56,8 +56,8 @@ int32_t result = begin_http(80, NULL);
 if (result < 0) { Serial.printf("begin() failed (error %d)\n", result); return; }
 ```
 
-**Get the address of the device.** Use the access function of the library,
-`protocore_physical_egress_ipv4()`. It returns the egress IP in network byte order. This library and its
+**Get the address of the device.** Call `Physical.egress_ip`, then read each octet, from
+`PhysicalV.ip[0]` to `PhysicalV.ip[3]`, in the order of `a.b.c.d`. This library and its
 examples never use the Arduino `WiFi` classes. All network traffic goes through the library transport.
 Thus the same sketch works on each interface that carries the traffic.
 
@@ -165,14 +165,13 @@ void setup()
         delay(250);
     }
 
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET, handle_root);
 
     // begin() returns 1 on success and a negative value on failure (listener
-    // pool full or lwIP error). -1 is truthy. Thus test for "< 0", not "!result".
+    // pool full or a listen error). -1 is truthy. Thus test for "< 0", not "!result".
     int32_t result = begin_http(80, NULL);
     if (result < 0)
     {

@@ -10,10 +10,11 @@ EMBED_BEGIN_DECLS
 
 /**
  * @file ssh.h
- * @brief Every byte the connections use, one span per slot.
+ * @brief Every byte that the connections use, one span for each connection.
  *
- * @c work is PROTOCORE_SSH_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
- * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
+ * @c work is PROTOCORE_SSH_BORROW bytes that the CALLER took, at an address it knows. No call keeps it after it
+ * returns. Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names
+ * it.
  */
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
@@ -24,7 +25,7 @@ typedef struct
 PROTOCORE_NS_LAYOUT(SshNs, conn_slot);
 
 /**
- * @brief The base of slot i's span, or NULL when i is out of range. Every .
+ * @brief The base of the span of connection i, or NULL when i is out of range.
  * @param work PROTOCORE_SSH_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @return The uint8_t *.

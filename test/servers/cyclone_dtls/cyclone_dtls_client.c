@@ -12,10 +12,10 @@
 //
 // --rpk registers a RawPublicKey verify callback, which makes CycloneSSL advertise the
 // server_certificate_type = RawPublicKey extension (RFC 7250) in the ClientHello.
-#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -76,7 +76,14 @@ static error_t cert_verify_cb(TlsContext *context, const X509CertInfo *certInfo,
     (void)certInfo;
     (void)pathLen;
     (void)param;
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] server presented an X.509 certificate (verify bypassed)\n") - 1u), "[client] server presented an X.509 certificate (verify bypassed)\n"}, MMGR_END}, NULL, 0u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_ERR,
+        (const mmgr_field[]){
+            {MMGR_FK_LIT, 0u,
+             (uint16_t)(sizeof("[client] server presented an X.509 certificate (verify bypassed)\n") - 1u),
+             "[client] server presented an X.509 certificate (verify bypassed)\n"},
+            MMGR_END},
+        NULL, 0u);
     return NO_ERROR;
 }
 
@@ -86,7 +93,15 @@ static error_t rpk_verify_cb(TlsContext *context, const uint8_t *rawPublicKey, s
 {
     (void)context;
     (void)rawPublicKey;
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] server presented a RawPublicKey (RFC 7250), ") - 1u), "[client] server presented a RawPublicKey (RFC 7250), "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes SPKI\n") - 1u), " bytes SPKI\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VU64((uint64_t)(rawPublicKeyLen))}, 1u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_ERR,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                              (uint16_t)(sizeof("[client] server presented a RawPublicKey (RFC 7250), ") - 1u),
+                              "[client] server presented a RawPublicKey (RFC 7250), "},
+                             MMGR_U64,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes SPKI\n") - 1u), " bytes SPKI\n"},
+                             MMGR_END},
+        (const mmgr_fval[]){MMGR_VU64((uint64_t)(rawPublicKeyLen))}, 1u);
     return NO_ERROR;
 }
 
@@ -96,13 +111,22 @@ static void seed_prng(HmacDrbgContext *drbg)
     const intptr_t f = protocore_platform_file_open("/dev/urandom", PROTOCORE_FILE_READ);
     if (f == -1 || protocore_platform_file_read(f, seed, sizeof seed) != (int32_t)sizeof seed)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot read /dev/urandom\n") - 1u), "cannot read /dev/urandom\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot read /dev/urandom\n") - 1u), "cannot read /dev/urandom\n"},
+                MMGR_END},
+            NULL, 0u);
         protocore_platform_exit(2);
     }
     protocore_platform_file_close(f);
     if (hmacDrbgInit(drbg, SHA256_HASH_ALGO) != NO_ERROR || hmacDrbgSeed(drbg, seed, sizeof seed) != NO_ERROR)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("PRNG seed failed\n") - 1u), "PRNG seed failed\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("PRNG seed failed\n") - 1u), "PRNG seed failed\n"},
+                                 MMGR_END},
+            NULL, 0u);
         protocore_platform_exit(2);
     }
 }
@@ -111,12 +135,20 @@ int main(int argc, char **argv)
 {
     if (argc < 3)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("usage: ") - 1u), "usage: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" <host> <port> [--rpk]\n") - 1u), " <host> <port> [--rpk]\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[0]))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("usage: ") - 1u), "usage: "},
+                MMGR_STR,
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" <host> <port> [--rpk]\n") - 1u), " <host> <port> [--rpk]\n"},
+                MMGR_END},
+            (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[0]))}, 1u);
         return 2;
     }
     const char *host = argv[1];
     int port = ((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (argv[2])));
-    int want_rpk = (argc > 3 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (argv[3]), .other = ("--rpk"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0);
+    int want_rpk = (argc > 3 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (argv[3]), .other = ("--rpk"),
+                                             .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0);
 
     // --- connected UDP socket ---
     g_sock = socket(AF_INET, SOCK_DGRAM, 0);
@@ -131,7 +163,12 @@ int main(int argc, char **argv)
     sa.sin_port = htons((uint16_t)port);
     if (inet_pton(AF_INET, host, &sa.sin_addr) != 1)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("bad host ") - 1u), "bad host "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(host))}, 1u);
+        protocore_console_put(PROTOCORE_CONSOLE_ERR,
+                              (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("bad host ") - 1u), "bad host "},
+                                                   MMGR_STR,
+                                                   {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                                   MMGR_END},
+                              (const mmgr_fval[]){MMGR_VSTR((const char *)(host))}, 1u);
         return 2;
     }
     if (connect(g_sock, (struct sockaddr *)&sa, sizeof sa) < 0)
@@ -151,7 +188,11 @@ int main(int argc, char **argv)
     TlsContext *tls = tlsInit();
     if (tls == NULL)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsInit failed\n") - 1u), "tlsInit failed\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsInit failed\n") - 1u), "tlsInit failed\n"},
+                                 MMGR_END},
+            NULL, 0u);
         return 2;
     }
 
@@ -159,14 +200,27 @@ int main(int argc, char **argv)
     e = tlsSetSocketCallbacks(tls, socket_send_cb, socket_recv_cb, (TlsSocketHandle)(intptr_t)g_sock);
     if (e)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetSocketCallbacks: ") - 1u), "tlsSetSocketCallbacks: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
+        protocore_console_put(PROTOCORE_CONSOLE_ERR,
+                              (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetSocketCallbacks: ") - 1u),
+                                                    "tlsSetSocketCallbacks: "},
+                                                   MMGR_I64,
+                                                   {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                                   MMGR_END},
+                              (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
         return 2;
     }
 
     e = tlsSetTransportProtocol(tls, TLS_TRANSPORT_PROTOCOL_DATAGRAM);
     if (e)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetTransportProtocol: ") - 1u), "tlsSetTransportProtocol: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetTransportProtocol: ") - 1u), "tlsSetTransportProtocol: "},
+                MMGR_I64,
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
         return 2;
     }
 
@@ -174,14 +228,26 @@ int main(int argc, char **argv)
     e = tlsSetVersion(tls, TLS_VERSION_1_3, TLS_VERSION_1_3);
     if (e)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetVersion: ") - 1u), "tlsSetVersion: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetVersion: ") - 1u), "tlsSetVersion: "},
+                                 MMGR_I64,
+                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
         return 2;
     }
 
     e = tlsSetPrng(tls, HMAC_DRBG_PRNG_ALGO, &drbg);
     if (e)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetPrng: ") - 1u), "tlsSetPrng: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetPrng: ") - 1u), "tlsSetPrng: "},
+                                 MMGR_I64,
+                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
         return 2;
     }
 
@@ -192,7 +258,14 @@ int main(int argc, char **argv)
     e = tlsSetCertificateVerifyCallback(tls, cert_verify_cb, NULL);
     if (e)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetCertificateVerifyCallback: ") - 1u), "tlsSetCertificateVerifyCallback: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetCertificateVerifyCallback: ") - 1u),
+                                  "tlsSetCertificateVerifyCallback: "},
+                                 MMGR_I64,
+                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
         return 2;
     }
 
@@ -201,22 +274,58 @@ int main(int argc, char **argv)
         e = tlsSetRpkVerifyCallback(tls, rpk_verify_cb);
         if (e)
         {
-            protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetRpkVerifyCallback: ") - 1u), "tlsSetRpkVerifyCallback: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
+            protocore_console_put(
+                PROTOCORE_CONSOLE_ERR,
+                (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsSetRpkVerifyCallback: ") - 1u),
+                                      "tlsSetRpkVerifyCallback: "},
+                                     MMGR_I64,
+                                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                     MMGR_END},
+                (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
             return 2;
         }
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] requesting RawPublicKey server certificate (RFC 7250)\n") - 1u), "[client] requesting RawPublicKey server certificate (RFC 7250)\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u,
+                 (uint16_t)(sizeof("[client] requesting RawPublicKey server certificate (RFC 7250)\n") - 1u),
+                 "[client] requesting RawPublicKey server certificate (RFC 7250)\n"},
+                MMGR_END},
+            NULL, 0u);
     }
 
     // --- handshake ---
     e = tlsConnect(tls);
     if (e)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsConnect FAILED: error=") - 1u), "tlsConnect FAILED: error="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsConnect FAILED: error=") - 1u), "tlsConnect FAILED: error="},
+                MMGR_I64,
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
         return 1;
     }
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] DTLS 1.3 handshake OK\n") - 1u), "[client] DTLS 1.3 handshake OK\n"}, MMGR_END}, NULL, 0u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_ERR,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] DTLS 1.3 handshake OK\n") - 1u),
+                              "[client] DTLS 1.3 handshake OK\n"},
+                             MMGR_END},
+        NULL, 0u);
 #if (TLS_RAW_PUBLIC_KEY_SUPPORT == ENABLED)
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] negotiated peer cert format = ") - 1u), "[client] negotiated peer cert format = "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(tls->peerCertFormat == TLS_CERT_FORMAT_RAW_PUBLIC_KEY ? "RawPublicKey (RFC 7250)" : "X.509"))}, 1u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_ERR,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] negotiated peer cert format = ") - 1u),
+                              "[client] negotiated peer cert format = "},
+                             MMGR_STR,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                             MMGR_END},
+        (const mmgr_fval[]){
+            MMGR_VSTR((const char *)(tls->peerCertFormat == TLS_CERT_FORMAT_RAW_PUBLIC_KEY ? "RawPublicKey (RFC 7250)"
+                                                                                           : "X.509"))},
+        1u);
 #endif
 
     // --- application-data round trip ---
@@ -225,7 +334,13 @@ int main(int argc, char **argv)
     e = tlsWrite(tls, msg, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX), &written, 0);
     if (e)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsWrite FAILED: error=") - 1u), "tlsWrite FAILED: error="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
+        protocore_console_put(PROTOCORE_CONSOLE_ERR,
+                              (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsWrite FAILED: error=") - 1u),
+                                                    "tlsWrite FAILED: error="},
+                                                   MMGR_I64,
+                                                   {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                                   MMGR_END},
+                              (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
         return 1;
     }
 
@@ -234,13 +349,26 @@ int main(int argc, char **argv)
     e = tlsRead(tls, buf, sizeof buf - 1, &received, 0);
     if (e)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsRead FAILED: error=") - 1u), "tlsRead FAILED: error="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
+        protocore_console_put(PROTOCORE_CONSOLE_ERR,
+                              (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("tlsRead FAILED: error=") - 1u),
+                                                    "tlsRead FAILED: error="},
+                                                   MMGR_I64,
+                                                   {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                                   MMGR_END},
+                              (const mmgr_fval[]){MMGR_VI64((int64_t)(e))}, 1u);
         return 1;
     }
     buf[received] = '\0';
-    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("ECHO(") - 1u), "ECHO("}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("): ") - 1u), "): "}, MMGR_STR, MMGR_END}, (const mmgr_fval[]){MMGR_VU64((uint64_t)(received)), MMGR_VSTR((const char *)(buf))}, 2u);
+    protocore_console_put(PROTOCORE_CONSOLE_OUT,
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("ECHO(") - 1u), "ECHO("},
+                                               MMGR_U64,
+                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("): ") - 1u), "): "},
+                                               MMGR_STR,
+                                               MMGR_END},
+                          (const mmgr_fval[]){MMGR_VU64((uint64_t)(received)), MMGR_VSTR((const char *)(buf))}, 2u);
 
-    int ok = (received == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX) && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (msg), .bytes = (received))) == 0);
+    int ok = (received == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX) &&
+              ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (msg), .bytes = (received))) == 0);
 
     tlsShutdown(tls);
     tlsFree(tls);
@@ -248,9 +376,19 @@ int main(int argc, char **argv)
 
     if (!ok)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] echo MISMATCH\n") - 1u), "[client] echo MISMATCH\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] echo MISMATCH\n") - 1u), "[client] echo MISMATCH\n"},
+                MMGR_END},
+            NULL, 0u);
         return 1;
     }
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] byte-exact echo OK\n") - 1u), "[client] byte-exact echo OK\n"}, MMGR_END}, NULL, 0u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_ERR,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] byte-exact echo OK\n") - 1u),
+                              "[client] byte-exact echo OK\n"},
+                             MMGR_END},
+        NULL, 0u);
     return 0;
 }

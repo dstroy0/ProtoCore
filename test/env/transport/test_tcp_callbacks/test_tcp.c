@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The transport over the stack of idemIP. The peer at the far end of the host link opens each connection with a real
-// three-way handshake. Thus the accept of the stack calls the callback of the listener, and each callback of the
+// three-way handshake. Thus the accept of the stack calls the callback of the listener. Each callback of the
 // transport runs from the segment that the peer sent.
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"

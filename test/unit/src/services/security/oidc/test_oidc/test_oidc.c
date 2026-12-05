@@ -10,9 +10,9 @@
 // Core 1.0 sec 3.1.3.7 - step 7 `alg`, step 2 `iss`, step 3 `aud`, step 9 `exp` - and RFC 7517 sec 5
 // for the JWK Set scan.
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "services/security/oidc/oidc.h"
 
 #include <unity.h>
@@ -196,12 +196,17 @@ void test_alg_must_be_rs256(void)
         "eyJhbGciOiJSUzUxMiJ9", // {"alg":"RS512"}
         "eyJ0eXAiOiJKV1QifQ",   // {"typ":"JWT"}, no alg at all
     };
-    const char *rest = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
+    const char *rest = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A2),
+                                                   .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
     for (size_t i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
     {
         char token[640];
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token), .src = (HEADERS[i]), .cap = MMGR_CARCER_MAX);
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)), .src = (rest), .cap = sizeof(token) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg,
+                   .dst = (token) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)),
+                   .src = (rest),
+                   .cap =
+                       sizeof(token) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)));
         TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_OIDC_ERR_ALG, verify_a2(token, "joe", NULL, BEFORE_EXP), HEADERS[i]);
     }
 }

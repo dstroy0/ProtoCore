@@ -9,8 +9,8 @@
 // the check byte is the longitudinal XOR parity of the four octets before it. The derivation is
 // written out below. Thus a codec that checksummed the wrong span cannot reproduce it by accident.
 
-#include "services/fieldbus/hart/hart.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/hart/hart.h"
 
 #include <unity.h>
 

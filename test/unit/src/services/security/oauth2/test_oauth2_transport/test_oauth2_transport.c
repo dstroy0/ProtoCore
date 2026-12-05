@@ -17,8 +17,8 @@
 
 #include "network_drivers/transport/tcp/client/client.h"
 
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 
 #include <unity.h>
 
@@ -27,7 +27,24 @@ static char g_reply[1024];
 
 static void arm_reply(int status, const char *reason, const char *json)
 {
-    const int n = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(g_reply), .cap = (size_t)(sizeof(g_reply)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Type: application/json\r\nContent-Length: ") - 1u), "\r\nContent-Type: application/json\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(status)), MMGR_VSTR((const char *)(reason)), MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX))), MMGR_VSTR((const char *)(json))}, .nvals = 4u));
+    const int n = ((int)EMBED_CALL(
+        numer.build, NumerosCfg, .out = (char *)(g_reply), .cap = (size_t)(sizeof(g_reply)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
+                                     MMGR_I64,
+                                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
+                                     MMGR_STR,
+                                     {MMGR_FK_LIT, 0u,
+                                      (uint16_t)(sizeof("\r\nContent-Type: application/json\r\nContent-Length: ") - 1u),
+                                      "\r\nContent-Type: application/json\r\nContent-Length: "},
+                                     MMGR_U64,
+                                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                     MMGR_STR,
+                                     MMGR_END},
+        .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(status)), MMGR_VSTR((const char *)(reason)),
+                                    MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                                                              .src = (json), .cap = MMGR_CARCER_MAX))),
+                                    MMGR_VSTR((const char *)(json))},
+        .nvals = 4u));
     TEST_ASSERT_TRUE(n > 0 && (size_t)n < sizeof(g_reply));
     protocore_net_host_arm_reply(g_reply, (size_t)n);
 }
@@ -99,10 +116,18 @@ void test_the_exchange_posts_the_sec413_body_to_the_endpoint(void)
     arm_reply(200, "OK", "{\"access_token\":\"x\",\"token_type\":\"Bearer\"}");
     Oauth2.exchange_code(protocore_oauth2_span());
 
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("POST /token HTTP/1.1\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("Host: 10.0.0.5:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("Content-Type: application/x-www-form-urlencoded\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = (WANT), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                    .other = ("POST /token HTTP/1.1\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                    .other = ("Host: 10.0.0.5:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+        .other = ("Content-Type: application/x-www-form-urlencoded\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                    .other = (WANT), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6749 sec 6 presents the refresh token to the same endpoint.
@@ -116,8 +141,11 @@ void test_the_refresh_posts_the_sec6_body(void)
     arm_reply(200, "OK", "{\"access_token\":\"x\",\"token_type\":\"Bearer\"}");
     Oauth2.refresh(protocore_oauth2_span());
 
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX, .other = ("grant_type=refresh_token&refresh_token=tGzv3JOkF0XG5Qx2TlKWIA"
-                                        "&client_id=s6BhdRkqt3"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                    .other = ("grant_type=refresh_token&refresh_token=tGzv3JOkF0XG5Qx2TlKWIA"
+                                              "&client_id=s6BhdRkqt3"),
+                                    .other_cap = MMGR_CARCER_MAX)));
 }
 
 // ---------------------------------------------------------------------------

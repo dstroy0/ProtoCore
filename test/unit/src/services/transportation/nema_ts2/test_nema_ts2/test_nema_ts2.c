@@ -19,9 +19,9 @@
 // as the relation the module documents (a status frame is its command frame plus 128), not against a
 // published table.
 
+#include "memoria_operor/memoria_operor.h"
 #include "services/transportation/nema_ts2/nema_ts2.h"
 #include "shared/crc/crc.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

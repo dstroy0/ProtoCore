@@ -12,10 +12,10 @@
 // test_rfc1035_worked_message, which builds it again byte for byte. A decoder that passes it cannot read OFFSET from
 // the wrong bits, or continue the walk at the wrong position.
 
-#include "network_drivers/application/dns/dns_wire/dns_wire.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "network_drivers/application/dns/dns_wire/dns_wire.h"
 
 #include <unity.h>
 

@@ -14,8 +14,8 @@
 //
 // then capture the "CB " lines (open the port with RTS/DTR de-asserted so the JTAG side is not wedged;
 // pulse RTS once to reset and re-run the one-shot bench under capture).
-#include <Arduino.h>
 #include "memoria_operor/memoria_operor.h"
+#include <Arduino.h>
 #include <Preferences.h>
 
 // --- self-implemented crypto (no PROTOCORE_ENABLE_* guard: part of src/) ---
@@ -339,10 +339,12 @@ static void crypto_bench_task(void *)
             // Gate PASS on validity (verify the sig we just made); report the deterministic byte-match separately
             // (it holds only on the RFC-6979 MODMULT path - the S3).
             bool ksok = ks && haspub && protocore_ecdsa_p256_verify(katpub, tw, (const uint8_t *)"sample", 6, katsig);
-            bool det = ks && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (katsig), .other = (KAT_SIG), .bytes = (64))) == 0;
+            bool det =
+                ks && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (katsig), .other = (KAT_SIG), .bytes = (64))) == 0;
             bool kpok = haspub && protocore_ecdsa_p256_verify(katpub, tw, (const uint8_t *)"sample", 6, KAT_SIG);
             bool keok = protocore_ecdsa_p256_ecdh(katshared, ECDH_R_PUB, ECDH_I_PRIV) &&
-                        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (katshared), .other = (ECDH_SHARED), .bytes = (32))) == 0;
+                        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (katshared), .other = (ECDH_SHARED),
+                                         .bytes = (32))) == 0;
             Serial.printf("CB ecdsa_p256 KAT: sign_valid=%d rfc6979_exact=%d verify=%d ecdh=%d %s\n", (int)ksok,
                           (int)det, (int)kpok, (int)keok, (ksok && kpok && keok) ? "PASS" : "*** FAIL ***");
         }

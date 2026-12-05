@@ -33,8 +33,11 @@ listen	KEYWORD2
 restart	KEYWORD2
 on_request_log	KEYWORD2
 stats	KEYWORD2
-http_get_header	KEYWORD2
-http_get_query	KEYWORD2
+get_header	KEYWORD2
+get_query	KEYWORD2
+get_form	KEYWORD2
+get_param	KEYWORD2
+get_cookie	KEYWORD2
 init_wifi_physical	KEYWORD2
 wifi_ready	KEYWORD2
 protocore_mdns_begin	KEYWORD2

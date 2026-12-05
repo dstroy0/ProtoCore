@@ -10,8 +10,8 @@
 // load-bearing case: conditional integration is the one part of the law whose behavior cannot be
 // read off the parallel form, and it is what keeps a saturated actuator from winding up.
 
-#include "services/system/control/control.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/system/control/control.h"
 
 #include <unity.h>
 

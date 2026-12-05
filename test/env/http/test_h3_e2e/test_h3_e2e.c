@@ -1,8 +1,11 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/hash/sha256/sha256.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/h3_conn/h3_conn.h"
 #include "network_drivers/presentation/http/http3/h3_frame/h3_frame.h"
 #include "network_drivers/presentation/http/http3/qpack/qpack.h"
@@ -12,11 +15,8 @@
 #include "network_drivers/presentation/http/http3/quic_packet/quic_packet.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
-#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 
 #include <unity.h>
 
@@ -192,7 +192,8 @@ static size_t extract_crypto(const uint8_t *p, size_t len, uint8_t *out)
         off += n;
         if (f.type == QUIC_FT_CRYPTO)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data), .bytes = ((size_t)f.crypto.length));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data),
+                       .bytes = ((size_t)f.crypto.length));
             got += (size_t)f.crypto.length;
         }
     }
@@ -498,14 +499,17 @@ void test_http3_get_end_to_end()
                         }
                         else if (hf.type == H3_DATA)
                         {
-                            if (hf.length == 8 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (hp), .other = ("hello h3"), .bytes = (8))) == 0)
+                            if (hf.length == 8 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (hp),
+                                                                   .other = ("hello h3"), .bytes = (8))) == 0)
                             {
                                 data_ok = EMBED_TRUE;
                             }
                         }
                         so += hf.header_len + (size_t)hf.length;
                     }
-                    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (status), .other = ("200"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 && data_ok)
+                    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (status), .other = ("200"),
+                                     .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 &&
+                        data_ok)
                     {
                         got = EMBED_TRUE;
                     }

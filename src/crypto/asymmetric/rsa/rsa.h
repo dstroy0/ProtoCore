@@ -114,8 +114,8 @@ typedef struct
  *                          hash the message, recover the signature block, compare the two in constant
  *                          time
  * @var RsaNs::sign
- *                          hash the message, PKCS#1 v1.5 encode it, raise it to d mod n; NOT
- *                          constant-time - see SECURITY.md, timing
+ *                          hash the message, PKCS#1 v1.5 encode it, raise it to d mod n over all
+ *                          2048 bits of d, in constant time - see SECURITY.md, timing
  *
  * @c work is PROTOCORE_RSA_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the call,
  * so nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes it,

@@ -15,8 +15,8 @@
 // in full. Thus the telegram cases are category-3 properties: field ORDER, big-endian word encoding (Siemens words are
 // big-endian), build-parse round trip, and fail-closed refusals. A note marks each one where it appears.
 
-#include "services/fieldbus/simatic/simatic.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/simatic/simatic.h"
 
 #include <unity.h>
 

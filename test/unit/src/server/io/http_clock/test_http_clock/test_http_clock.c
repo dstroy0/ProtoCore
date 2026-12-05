@@ -17,8 +17,8 @@
 // the entry renders into a region of the borrow it is handed - and the formatter's own refusal to
 // write a partial date is test_http_date's test_short_buffer_yields_empty_not_partial.
 
-#include "server/io/http_clock/http_clock.h"
 #include "server/clock/time_source/time_source.h"
+#include "server/io/http_clock/http_clock.h"
 #include "shared/http_date/http_date.h"
 #include <unity.h>
 

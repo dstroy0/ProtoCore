@@ -91,7 +91,7 @@ typedef struct
 static ModbusOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(modbus_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MODBUS_BORROW));
+PROTOCORE_POOL_STORAGE(modbus_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MODBUS_BORROW));
 LocusCarcerum(modbus_span_site, MMGR_MINIMUM_SECURITY(modbus_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -670,6 +670,28 @@ static void close_conn(uint8_t slot)
     ConnPool.close(protocore_conn_pool_span()); // transport owns detach + slot reset + close
 }
 
+// The ADU length that mbap_frame_total gives for a header that is not one of Modbus TCP.
+#define MODBUS_FRAME_BAD ((size_t)~(size_t)0u)
+
+// The length of the ADU at the front of the rx ring, from its MBAP header. It is 0 while the header and a function
+// code are not in the ring yet. It is MODBUS_FRAME_BAD when the header is not one of Modbus TCP.
+static size_t mbap_frame_total(const TcpConn *conn, size_t avail)
+{
+    if (avail < 8) // MBAP (7) + at least a function code
+    {
+        return 0;
+    }
+    uint8_t hdr[6];
+    ring_peek(conn, 0, hdr, 6);
+    const uint16_t pid = (uint16_t)((hdr[2] << 8) | hdr[3]);
+    const uint16_t len = (uint16_t)((hdr[4] << 8) | hdr[5]);
+    if (pid != 0 || len < 2 || len > (MODBUS_ADU_MAX - 6))
+    {
+        return MODBUS_FRAME_BAD;
+    }
+    return (size_t)6 + len;
+}
+
 void protocore_modbus_rx(uint8_t *work)
 {
     uint8_t slot = ModbusV.rx_args.slot;
@@ -679,23 +701,14 @@ void protocore_modbus_rx(uint8_t *work)
     // Frame complete ADUs out of the rx ring; a partial frame stays buffered.
     for (;;)
     {
-        size_t avail = ring_avail(conn);
-        if (avail < 8) // MBAP (7) + at least a function code
-        {
-            break;
-        }
-
-        uint8_t hdr[6];
-        ring_peek(conn, 0, hdr, 6);
-        uint16_t pid = (uint16_t)((hdr[2] << 8) | hdr[3]);
-        uint16_t len = (uint16_t)((hdr[4] << 8) | hdr[5]);
-        if (pid != 0 || len < 2 || len > (MODBUS_ADU_MAX - 6))
+        const size_t avail = ring_avail(conn);
+        const size_t frame_total = mbap_frame_total(conn, avail);
+        if (frame_total == MODBUS_FRAME_BAD)
         {
             close_conn(slot); // not a Modbus TCP frame - drop the connection
             return;
         }
-        size_t frame_total = (size_t)6 + len;
-        if (avail < frame_total)
+        if (frame_total == 0 || avail < frame_total)
         {
             break; // wait for the rest of the frame
         }

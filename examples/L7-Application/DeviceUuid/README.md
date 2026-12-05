@@ -54,6 +54,7 @@ The complete sketch ([`DeviceUuid.ino`](DeviceUuid.ino)), the same as the file:
 #define PROTOCORE_ENABLE_DEVICE_ID 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/signaling/device_id/device_id.h"
 
@@ -76,9 +77,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     DeviceIdV.args.out = g_uuid; // stable per-chip UUID
     DeviceId.uuid(device_id_work);
@@ -86,7 +86,7 @@ void setup()
 
     on_http("/id", HTTP_GET, [](uint8_t id, HttpReq *) {
         char body[64];
-        snprintf(body, sizeof(body), "{\"uuid\":\"%s\"}", g_uuid);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uuid\":\"") - 1u), "{\"uuid\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(g_uuid))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "application/json", body);
     });
     begin_http(80, NULL);

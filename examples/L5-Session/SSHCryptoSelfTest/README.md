@@ -77,6 +77,7 @@ The complete sketch ([`SSHCryptoSelfTest.ino`](SSHCryptoSelfTest.ino)), the same
  */
 
 #include "protocore.h" // discovers the library (adds src/ to the include path) - MUST come first
+#include "memoria_operor/memoria_operor.h"
 
 #include "crypto/cipher/aes256ctr/aes256ctr.h"
 #include "crypto/hash/sha256/sha256.h"
@@ -85,7 +86,7 @@ The complete sketch ([`SSHCryptoSelfTest.ino`](SSHCryptoSelfTest.ino)), the same
 
 static bool eq(const uint8_t *a, const uint8_t *b, size_t n)
 {
-    return memcmp(a, b, n) == 0;
+    return ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (n))) == 0;
 }
 
 static void report(const char *name, bool ok, bool &all_ok)
@@ -127,7 +128,7 @@ void setup()
     // --- HMAC-SHA-256 RFC 4231 test case 1 ---
     {
         uint8_t key[20];
-        memset(key, 0x0b, sizeof(key));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .bytes = (sizeof(key)), .val = (uint8_t)(0x0b));
         static const uint8_t want[32] = {0xb0, 0x34, 0x4c, 0x61, 0xd8, 0xdb, 0x38, 0x53, 0x5c, 0xa8, 0xaf,
                                          0xce, 0xaf, 0x0b, 0xf1, 0x2b, 0x88, 0x1d, 0xc2, 0x00, 0xc9, 0x83,
                                          0x3d, 0xa7, 0x26, 0xe9, 0x37, 0x6c, 0x2e, 0x32, 0xcf, 0xf7};
@@ -149,7 +150,7 @@ void setup()
         static const uint8_t want[16] = {0x60, 0x1e, 0xc3, 0x13, 0x77, 0x57, 0x89, 0xa5,
                                          0xb7, 0xa7, 0xf5, 0x04, 0xbb, 0xf3, 0xd2, 0x28};
         uint8_t counter[16]; // stateless API advances the counter in place. Thus copy the IV out of const storage
-        memcpy(counter, iv, sizeof(counter));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (counter), .src = (iv), .bytes = (sizeof(counter)));
         uint8_t out[16];
         // Key schedule and keystream ride the wiped crypto scratch; no cipher state persists on the stack.
         uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_AES256CTR_BORROW, protocore_secure_owner());

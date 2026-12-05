@@ -83,7 +83,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     it.msg.len = ev->bytes;
     uint16_t n = (ev->bytes < sizeof(it.msg.bytes)) ? ev->bytes : sizeof(it.msg.bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (it.msg.bytes), .src = (ev->data), .bytes = (n));
-    PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
+    PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
     PreemptQueueV.post_args.item = &it;
     PreemptQueue.post_from_isr(protocore_preempt_queue_span());
 }
@@ -99,7 +99,7 @@ void setup()
     fwd.priority = 0; // 0 -> the FORWARD lane default (above the user lane)
     fwd.core = 1;
     fwd.name = "forward";
-    PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
+    PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
     PreemptQueueV.cfg = &fwd;
     PreemptQueue.start(protocore_preempt_queue_span());
 
@@ -127,7 +127,7 @@ void setup()
     ForwardV.src_if = IF_A;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = bad_pat;
-    ForwardV.match.mask = bad_mask;
+    ForwardV.match.pattern_mask = bad_mask;
     ForwardV.match.patlen = 1;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());

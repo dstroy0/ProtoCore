@@ -16,10 +16,10 @@
 // print (`com.example.someevent`, `/mycontext`, `A234-1234-1234`, `application/json`) and the
 // specversion the core specification fixes at `1.0`.
 
-#include "services/iot/cloudevents/cloudevents.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/iot/cloudevents/cloudevents.h"
 
 #include <unity.h>
 
@@ -171,7 +171,8 @@ void test_structured_mode_required_attributes(void)
                              "\"source\":\"/mycontext\","
                              "\"type\":\"com.example.someevent\"}",
                              g_out);
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), CloudEventsV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX),
+                           CloudEventsV.n);
     TEST_ASSERT_EQUAL_STRING("1.0", PROTOCORE_CLOUDEVENTS_SPECVERSION);
 }
 
@@ -259,15 +260,19 @@ void test_structured_mode_optional_attributes(void)
     CloudEventsV.attr.subject = "";
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_TRUE(CloudEventsV.ok);
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("subject"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                                 .other = ("subject"), .other_cap = MMGR_CARCER_MAX)));
 
     // a datacontenttype with no data at all still describes the (absent) payload
     CloudEventsV.attr.subject = NULL;
     CloudEventsV.attr.datacontenttype = "text/plain";
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_TRUE(CloudEventsV.ok);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"datacontenttype\":\"text/plain\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("\"data\":"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\"datacontenttype\":\"text/plain\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                                 .other = ("\"data\":"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // A build with a REQUIRED attribute absent or empty reports 0 and writes no object: half an

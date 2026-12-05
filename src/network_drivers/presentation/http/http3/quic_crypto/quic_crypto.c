@@ -61,7 +61,7 @@ void protocore_quic_crypto_keys_from_secret(const uint8_t *work, uint8_t *keys_w
     Hkdf.expand_label(keys_work, secret, "quic hp", hpk, PROTOCORE_AES128GCM_KEY_LEN, PROTOCORE_HKDF_LABEL_PREFIX);
     Aes128GcmV.block_key_args.key = hpk;
     Aes128Gcm.block_init(out->gcm);
-    mmgr_zero_buf(k, 2 * PROTOCORE_AES128GCM_KEY_LEN);
+    mmgr_buf_zero(k, 2 * PROTOCORE_AES128GCM_KEY_LEN);
 }
 
 void protocore_quic_crypto_derive_initial_secrets(const uint8_t *work, uint8_t *keys_work, const uint8_t *dcid,
@@ -116,15 +116,15 @@ size_t protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, s
     // The header-protection context is already keyed and lives in the key material; rebuilding it here
     // costs ~556 cycles per packet plus a pool borrow and wipe. (The ECB block itself is ~7,842 - a
     // single HW-AES operation is expensive on this die, and that is the bigger target.)
-    uint8_t mask[16];
+    uint8_t protection_mask[16];
     Aes128GcmV.block_args.in = pkt + pn_offset + 4;
-    Aes128GcmV.block_args.out = mask;
+    Aes128GcmV.block_args.out = protection_mask;
     Aes128Gcm.block_encrypt(keys->gcm);
 
-    pkt[0] ^= mask[0] & (is_long ? 0x0f : 0x1f);
+    pkt[0] ^= protection_mask[0] & (is_long ? 0x0f : 0x1f);
     for (uint8_t i = 0; i < pn_len; i++)
     {
-        pkt[pn_offset + i] ^= mask[1 + i];
+        pkt[pn_offset + i] ^= protection_mask[1 + i];
     }
 
     return total;
@@ -143,18 +143,18 @@ size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt,
 
     // The header-protection context is already keyed and lives in the key material; building one here
     // would cost ~8,400 cycles to encrypt sixteen bytes.
-    uint8_t mask[16];
+    uint8_t protection_mask[16];
     Aes128GcmV.block_args.in = pkt + pn_offset + 4;
-    Aes128GcmV.block_args.out = mask;
+    Aes128GcmV.block_args.out = protection_mask;
     Aes128Gcm.block_encrypt(keys->gcm);
 
-    pkt[0] ^= mask[0] & (is_long ? 0x0f : 0x1f);
+    pkt[0] ^= protection_mask[0] & (is_long ? 0x0f : 0x1f);
     uint8_t pn_len = (uint8_t)((pkt[0] & 0x03) + 1);
 
     uint64_t truncated_pn = 0;
     for (uint8_t i = 0; i < pn_len; i++)
     {
-        pkt[pn_offset + i] ^= mask[1 + i];
+        pkt[pn_offset + i] ^= protection_mask[1 + i];
         truncated_pn = (truncated_pn << 8) | pkt[pn_offset + i];
     }
     uint64_t quic_packet_u64 = QuicPacket.pn_decode(work, largest_pn, truncated_pn, (uint8_t)(pn_len * 8));
@@ -231,7 +231,7 @@ void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_
         Aes128GcmV.seal_args.tag_out = tag;
         Aes128Gcm.seal(rk);
         Aes128Gcm.key_wipe(rk);
-        protocore_secure_guard()->persistent_buf_release(rk, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(rk, protocore_secure_owner());
     }
 }
 

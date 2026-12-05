@@ -127,7 +127,7 @@ typedef struct
 static Ld2410OwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ld2410_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LD2410_BORROW));
+PROTOCORE_POOL_STORAGE(ld2410_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LD2410_BORROW));
 LocusCarcerum(ld2410_span_site, MMGR_MINIMUM_SECURITY(ld2410_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

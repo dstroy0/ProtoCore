@@ -28,9 +28,9 @@ EMBED_BEGIN_DECLS
 
 // This file owns the connection; handshake/ drives it and record/ frames for it.
 
-#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/record/record.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 
 /** @brief Handshake progress. A client and a server walk the same phases from opposite ends. */
 EMBED_ENUM_BYTE(TlsConnState,
@@ -125,8 +125,9 @@ typedef struct
 /**
  * @brief One TLS 1.3 handshake: the session state, and the three regions of one secure-pool borrow.
  *
- * @ref TlsConnNs::init takes the borrow one time, from the persistent end of the pool. It splits the borrow by offset:
- * TX at 0, RX at PROTOCORE_TLS_CONN_MSG_CAP, and TERMS after it. This header declares no storage.
+ * @ref TlsConnNs::init takes the borrow from the persistent end of the pool, and @ref TlsConnNs::release gives it back.
+ * The init splits the borrow by offset: TX at 0, RX at PROTOCORE_TLS_CONN_MSG_CAP, and TERMS after it. This header
+ * declares no storage.
  *
  * The code builds a
  * message in TX, and gives it to the record layer. It opens a record into RX. The four handshake terms, with a stride
@@ -160,7 +161,7 @@ typedef struct
     uint8_t
         *terms; ///< PROTOCORE_TLS_CONN_TERMS_CAP: the five terms, one TLS13_SECRET_MAX part each, at TLS_TERM_* offsets
     uint8_t *hash_work;      ///< PROTOCORE_TLS13_TRANSCRIPT_BORROW: the bytes @ref transcript works out of
-    uint8_t *sign_work;      ///< PROTOCORE_SHA512_BORROW: the bytes the CertificateVerify signature works out of
+    uint8_t *sign_work;      ///< the wider of the Ed25519 and X25519 borrows: the signature and each key share
     uint8_t *ks_work;        ///< PROTOCORE_TLS13_KS_BORROW: the bytes the key schedule works out of
     Tls13ClientHello *hello; ///< the peer's parsed ClientHello
     const char *alpn;        ///< the protocol selected from TlsConnConfig::alpn, or NULL when none was
@@ -219,8 +220,11 @@ typedef struct
  *                              the alert a lookup reports
  * @var TlsConnNs::init
  *                              bind a connection to its role and configuration. It takes the borrow
- *                              on first use, and keeps it. Thus a second init of a connection uses the
- *                              bytes that it already holds
+ *                              when the connection holds none, and keeps it until the release. Thus a
+ *                              second init of a connection uses the bytes that it already holds
+ * @var TlsConnNs::release
+ *                              give the borrow of the connection back to the secure pool, wiped, and
+ *                              clear each pointer into it. The next init takes a borrow again
  * @var TlsConnNs::start
  *                              client only: write the ClientHello; bytes written, or 0
  * @var TlsConnNs::process
@@ -257,6 +261,7 @@ extern TlsConnectionVars TlsConnectionV;
 typedef struct
 {
     void (*const init)(uint8_t *work);
+    void (*const release)(const uint8_t *work);
     void (*const start)(uint8_t *work);
     void (*const process)(uint8_t *work);
     void (*const established)(const uint8_t *work);
@@ -268,6 +273,7 @@ typedef struct
 // What the table binds, defined one time in the .c, with one parameter each. All other data of an entry is an operand
 // in TlsConnectionV, or a region of the borrow at a fixed offset.
 void protocore_tls_connection_init(uint8_t *work);
+void protocore_tls_connection_release(const uint8_t *work);
 void protocore_tls_connection_start(uint8_t *work);
 void protocore_tls_connection_process(uint8_t *work);
 void protocore_tls_connection_established(const uint8_t *work);
@@ -281,6 +287,7 @@ void protocore_tls_connection_open_app(uint8_t *work);
 // -flto included.
 static const TlsConnNs TlsConnection __attribute__((unused)) = {
     .init = protocore_tls_connection_init,
+    .release = protocore_tls_connection_release,
     .start = protocore_tls_connection_start,
     .process = protocore_tls_connection_process,
     .established = protocore_tls_connection_established,

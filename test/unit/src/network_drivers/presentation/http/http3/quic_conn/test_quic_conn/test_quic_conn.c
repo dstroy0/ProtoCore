@@ -7,15 +7,15 @@
 // Probe Timeout - which the golden shape keeps private to quic_conn.c. It compiles that translation
 // unit into itself and not widening the header. Thus quic_conn.h stays the public contract and
 // every assertion below reads the real thing. The env's src list drops quic_conn.c to match.
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_conn/quic_conn.c"
 #include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
 #include "network_drivers/presentation/http/http3/quic_frame/quic_frame.h"
 #include "network_drivers/presentation/http/http3/quic_packet/quic_packet.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
-#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
-#include "memoria_operor/memoria_operor.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 
 #include <unity.h>
 
@@ -287,7 +287,8 @@ static size_t extract_crypto(const uint8_t *p, size_t len, uint8_t *out)
         off += n;
         if (f.type == QUIC_FT_CRYPTO)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data), .bytes = ((size_t)f.crypto.length));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data),
+                       .bytes = ((size_t)f.crypto.length));
             got += (size_t)f.crypto.length;
         }
     }

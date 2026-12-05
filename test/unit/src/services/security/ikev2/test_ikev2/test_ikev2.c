@@ -10,8 +10,8 @@
 // come from sec 3.3 through 3.15 the same way, and the Curve25519 key exchange (Diffie-Hellman Group
 // Num 31, RFC 8031 sec 3) is checked against RFC 7748 sec 6.1's published X25519 test vector.
 
-#include "services/security/ikev2/ikev2/ikev2.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/security/ikev2/ikev2/ikev2.h"
 
 #include <unity.h>
 
@@ -989,8 +989,10 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(short_out, long_out, 32); // T1 is the same block either way
 
     // The blocks after T1 are not repeats of it: Ti feeds Ti+1.
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out), .other = (long_out + 32), .bytes = (32))) != 0);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out + 32), .other = (long_out + 64), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out), .other = (long_out + 32), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out + 32), .other = (long_out + 64), .bytes = (32))) != 0);
 
     // A different key or a different seed is a different stream.
     uint8_t other[32];
@@ -1000,14 +1002,16 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     IkeV.keymat.seed = SEED2;
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) !=
+                     0);
 
     IkeV.keymat.seed = SEED;
     static const uint8_t KEY2[32] = {0x0c};
     IkeV.keymat.prf_key = KEY2;
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) !=
+                     0);
 
     // Nothing to expand into, no key and no seed are each refused.
     IkeV.keymat.prf_key = KEY;

@@ -24,9 +24,9 @@
 // The .c. Thus the Read and Browse resolvers are reachable: they answer the OPC UA server's
 // handler contract (Part 4 sec 5.9.2 / sec 5.11.2). So they are internal to the module and the
 // env does not build this .c itself.
+#include "memoria_operor/memoria_operor.h"
 #include "services/opcua/models/umati/umati.c"
 #include "services/opcua/opcua.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

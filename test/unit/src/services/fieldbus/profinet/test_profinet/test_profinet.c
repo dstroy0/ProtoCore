@@ -10,8 +10,8 @@
 // pf_dcp_header_t struct, both implementations of IEC 61158-6-10. Writing DCPDataLength one field
 // early makes a device read the block data as its own length, which is what this case pins down.
 
-#include "services/fieldbus/profinet/profinet.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/profinet/profinet.h"
 
 #include <unity.h>
 

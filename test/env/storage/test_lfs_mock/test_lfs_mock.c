@@ -1,10 +1,10 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "lfs_mock.h"
 #include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -34,16 +34,20 @@ void test_write_then_read_round_trips()
     const char *body = "hello littlefs";
     int h = b->open("/a.txt", PROTOCORE_MNT_WRITE);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
-    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX), b->write(h, body, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_EQUAL_INT(
+        (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX),
+        b->write(h, body, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX)));
     b->close(h);
 
     TEST_ASSERT_TRUE(b->exists("/a.txt"));
-    TEST_ASSERT_EQUAL_INT((long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX), b->size("/a.txt"));
+    TEST_ASSERT_EQUAL_INT((long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX),
+                          b->size("/a.txt"));
 
     char back[64] = {0};
     h = b->open("/a.txt", PROTOCORE_MNT_READ);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
-    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX), b->read(h, back, sizeof(back)));
+    TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX),
+                          b->read(h, back, sizeof(back)));
     b->close(h);
     TEST_ASSERT_EQUAL_STRING(body, back);
 }
@@ -76,8 +80,10 @@ void test_directory_lists_its_children_only()
     while (b->readdir(d, &st, name, sizeof(name)))
     {
 
-        TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("."), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
-        TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = (".."), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
+        TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("."),
+                                              .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
+        TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = (".."),
+                                              .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
         if (st.is_dir)
         {
             dirs++;

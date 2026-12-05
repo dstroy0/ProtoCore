@@ -3,15 +3,14 @@
 //
 // Slim SSH server rig (builds main_ssh.cpp only): an Ed25519 host key set directly from an embedded
 // throwaway seed (no NVS provisioning), password auth admin/s3cret, and a channel that echoes bytes.
-// Exists to exercise the SSH transport/KEX on the stock espressif32@6.13.0 (arduino 2.x, mailbox lwIP)
+// Exists to exercise the SSH transport/KEX on the stock espressif32@6.13.0 (arduino 2.x)
 // toolchain, alongside the arduino-cli / IDF-5.5 (core-locking) path. WiFi creds come from the env.
 // Connect:  ssh -p 22 admin@<ip>   (password s3cret); the server echoes each line back.
 #include <Arduino.h>
 
-#include "protocore.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/scp/ssh_scp/ssh_scp.h"
 #include "network_drivers/application/sftp/ssh_sftp/ssh_sftp.h"
 #include "network_drivers/application/ssh_forward/ssh_forward.h"
@@ -19,11 +18,16 @@
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "ports/esp/esp_mnt_fs.h" // protocore_mnt_fs: the mount over an Arduino fs::FS
+#include "protocore.h"
 #include "server/storage/filesystem/filesystem.h"
-#include "server/storage/mnt_block/mnt_block.h" // the RAM block buffer between the mount and the flash
-#include "test/core_setup/hal/esp/esp_mnt_fs.h" // protocore_mnt_fs: the mount over an Arduino fs::FS
-#include <LittleFS.h>                           // the store of SFTP and SCP, on the internal flash
-#include <WiFi.h> // the station status and the scan that the bring-up loop prints
+#include <LittleFS.h> // the store of SFTP and SCP, on the internal flash
+extern "C"
+{
+#include "ports/esp/esp_wifi_link.h" // the radio alone for the scan, and the join of the station
+}
+#include <esp_event.h> // esp_event_handler_register: the reason of each drop of the station
+#include <esp_wifi.h>  // esp_wifi_scan_start, esp_wifi_scan_get_ap_records: the scan before the join
 
 #ifdef PROTOCORE_SSH_BENCH
 #include "crypto/asymmetric/curve25519/curve25519.h"
@@ -545,9 +549,12 @@ static void ssh_bench_task(void *)
                   (unsigned)Xb[1], (unsigned)RSA_REG(RSA_QUERY_CLEAN_REG));
     uint32_t mz[8];
     mpi_modmul256(mz, MOD_X, MOD_Y, MOD_P, MOD_R2, MOD_MPRIME); // warm
-    const char *which = (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mz), .other = (MOD_ZPLAIN), .bytes = (32))) == 0)  ? "PLAIN(XY mod p)"
-                        : (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mz), .other = (MOD_ZMONT), .bytes = (32))) == 0) ? "MONT(XY*Rinv)"
-                                                           : "NEITHER";
+    const char *which =
+        (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mz), .other = (MOD_ZPLAIN), .bytes = (32))) == 0)
+            ? "PLAIN(XY mod p)"
+        : (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mz), .other = (MOD_ZMONT), .bytes = (32))) == 0)
+            ? "MONT(XY*Rinv)"
+            : "NEITHER";
     uint32_t m0 = ESP.getCycleCount();
     for (int i = 0; i < 2000; i++)
     {
@@ -695,9 +702,13 @@ static void ssh_bench_task(void *)
         uint8_t kfe[32], klib[32];
         fe_x25519(kfe, ksc, kus);
         protocore_x25519(klib, ksc, kus);
-        Serial.printf("SSHBENCH fe_kat fe=%s lib=%s  fe=%02x%02x%02x exp=%02x%02x%02x\n",
-                      ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (kfe), .other = (kexp), .bytes = (32))) == 0 ? "MATCH" : "WRONG", ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (klib), .other = (kexp), .bytes = (32))) == 0 ? "MATCH" : "WRONG",
-                      kfe[0], kfe[1], kfe[31], kexp[0], kexp[1], kexp[31]);
+        Serial.printf(
+            "SSHBENCH fe_kat fe=%s lib=%s  fe=%02x%02x%02x exp=%02x%02x%02x\n",
+            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (kfe), .other = (kexp), .bytes = (32))) == 0 ? "MATCH"
+                                                                                                        : "WRONG",
+            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (klib), .other = (kexp), .bytes = (32))) == 0 ? "MATCH"
+                                                                                                         : "WRONG",
+            kfe[0], kfe[1], kfe[31], kexp[0], kexp[1], kexp[31]);
     }
 
     // THE FULL REWRITE: fe25519 X25519 ladder (uint32[8] throughout) vs the library protocore_x25519_base, byte-exact
@@ -749,7 +760,10 @@ static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static bool ssh_password_auth(const char *user, const char *pass)
 {
-    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) == 0 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("s3cret"), .ci = EMBED_FALSE)) == 0;
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX, .other = ("admin"),
+                        .ci = EMBED_FALSE)) == 0 &&
+           (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("s3cret"),
+                        .ci = EMBED_FALSE)) == 0;
 }
 
 // Echo each byte of a shell channel back on the same channel.
@@ -762,27 +776,43 @@ static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, siz
     SshConnection.channel_send_data(protocore_ssh_connection_span());
 }
 
+// The networks that one scan reports, at most.
+#define RIG_SCAN_RECORDS 16u
+
+// The record of each network that the scan found. The scan runs once, at the start. No other code holds the records.
+static wifi_ap_record_t s_scan_records[RIG_SCAN_RECORDS];
+
+// The reason of each drop of the station (IEEE 802.11 reason code).
+static void rig_station_drop(void *handler_arg, esp_event_base_t base, int32_t id, void *event_data)
+{
+    (void)handler_arg;
+    (void)base;
+    (void)id;
+    const wifi_event_sta_disconnected_t *const drop = (const wifi_event_sta_disconnected_t *)event_data;
+    Serial.printf("WIFI DROP reason=%d\n", drop != NULL ? (int)drop->reason : -1);
+}
+
 void setup()
 {
     Serial.begin(115200);
-    Serial.printf("RIG BOOT ssid_len=%u\n", (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SSID), .cap = MMGR_CARCER_MAX));
+    Serial.printf("RIG BOOT ssid_len=%u\n",
+                  (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SSID), .cap = MMGR_CARCER_MAX));
 
     // Print one scan of the networks before the join, and the reason of each drop of the station.
-    WiFi.mode(WIFI_STA);
-    const int16_t found = WiFi.scanNetworks();
-    for (int16_t i = 0; i < found; i++)
+    uint16_t found = RIG_SCAN_RECORDS;
+    if (!protocore_esp_wifi_radio_start(0u) || esp_wifi_scan_start(NULL, true) != ESP_OK ||
+        esp_wifi_scan_get_ap_records(&found, s_scan_records) != ESP_OK)
     {
-        Serial.printf("WIFI SCAN %s ch=%d rssi=%d auth=%d\n", WiFi.SSID(i).c_str(), (int)WiFi.channel(i),
-                      (int)WiFi.RSSI(i), (int)WiFi.encryptionType(i));
+        found = 0u;
+    }
+    for (uint16_t index = 0u; index < found; index++)
+    {
+        const wifi_ap_record_t *const record = &s_scan_records[index];
+        Serial.printf("WIFI SCAN %s ch=%d rssi=%d auth=%d\n", (const char *)record->ssid, (int)record->primary,
+                      (int)record->rssi, (int)record->authmode);
     }
     Serial.printf("WIFI SCAN done=%d\n", (int)found);
-    WiFi.onEvent(
-        [](WiFiEvent_t event, WiFiEventInfo_t info)
-        {
-            (void)event;
-            Serial.printf("WIFI DROP reason=%d\n", (int)info.wifi_sta_disconnected.reason);
-        },
-        ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+    (void)esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, rig_station_drop, NULL);
 
     PhysicalV.wifi.ssid = SSID;
     PhysicalV.wifi.password = PASSWORD;
@@ -796,12 +826,11 @@ void setup()
         waited++;
         if (waited % 4u == 0u)
         {
-            Serial.printf("WIFI WAIT s=%u status=%d\n", (unsigned)(waited / 4u), (int)WiFi.status());
+            Serial.printf("WIFI WAIT s=%u joined=%d\n", (unsigned)(waited / 4u), (int)protocore_esp_wifi_link_up());
         }
     }
-    const uint32_t ip = protocore_physical_egress_ipv4(); // network byte order
-    Serial.printf("RIG_IP=%u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("RIG_IP=%u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     protocore_ssh_hostkey_ed25519_set(SSH_HOST_SEED);
     SshAuthV.cbs.password_cb = ssh_password_auth;
@@ -813,19 +842,13 @@ void setup()
     const int32_t rc = proto_begin(NULL);
     Serial.printf("SSH BEGIN=%ld  (port 22, admin/s3cret)\n", (long)rc);
 
-    // SFTP and SCP serve LittleFS on the internal flash, formatted on the first run. The RAM block buffer of the mount
-    // is between them and the flash. Thus the flash takes whole blocks. The forward takes every target: the rig is for
-    // interop, on a bench LAN.
+    // SFTP and SCP serve LittleFS on the internal flash, formatted on the first run. The forward takes every target:
+    // the rig is for interop, on a bench LAN.
     if (!LittleFS.begin(true))
     {
         Serial.println("LittleFS did not mount");
     }
     MntV.args.backend = protocore_mnt_fs(&LittleFS);
-    MntV.args.backend = MntBlock.over(protocore_mnt_block_span());
-    if (MntV.args.backend == NULL)
-    {
-        Serial.println("MNT BLOCK did not take its RAM");
-    }
     Mnt.mount(mnt_work);
     SshSftp.begin(protocore_ssh_sftp_span());
     SshScp.begin(protocore_ssh_scp_span());

@@ -5,8 +5,8 @@
  * @file host_link.h
  * @brief The host answer to the link of interface 0: a wire that a suite drives.
  *
- * A suite puts each frame that the peer sends with ::protocore_host_link_put, and takes each frame that the stack
- * sent with ::protocore_host_link_take. ::protocore_net_pass then runs the stack over what arrived.
+ * A suite puts each frame that the peer sends with ::protocore_host_link_put. It takes each frame that the stack sent
+ * with ::protocore_host_link_take. ::protocore_net_pass then runs the stack over what arrived.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026

@@ -12,8 +12,8 @@
 // `(field_number << 3) | wire_type`, the Base 128 varint, and the LEN length prefix. They also exercise one message
 // inside another. That is every mechanism of the format.
 
-#include "services/iot/protobuf/protobuf.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/iot/protobuf/protobuf.h"
 
 #include <unity.h>
 

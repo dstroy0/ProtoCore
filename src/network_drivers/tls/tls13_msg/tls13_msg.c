@@ -48,8 +48,8 @@ typedef struct
 
 static void w_u8(Writer *w, uint8_t v)
 {
-    // pos <= cap is an invariant (every write advances pos by exactly the checked amount). Thus the
-    // comparison is written to avoid a size_t addition that could wrap (cpp:S3519).
+    // pos <= cap is an invariant, because every write moves pos by exactly the checked amount. Thus
+    // the comparison has no size_t addition that can wrap (cpp:S3519).
     if (w->pos >= w->cap)
     {
         w->ok = EMBED_FALSE;
@@ -74,11 +74,11 @@ static void w_bytes(Writer *w, const uint8_t *b, size_t n)
     {
         return;
     }
-    // Direct pre-copy bound: pos must be within cap AND n must fit in the remaining cap - pos. Written as
-    // two explicit guards (no intermediate) so the copy runs only when pos + n <= cap - no underflow of
-    // cap - pos (guarded by pos <= cap) and no pos + n wrap (never formed).
+    // Direct pre-copy bound: pos must be within cap, AND n must fit in the rest of cap - pos. The
+    // test has two explicit guards and no intermediate. Thus the copy runs only when pos + n <= cap.
+    // The first guard keeps cap - pos from an underflow. The code never forms pos + n, which cannot wrap.
     if (w->pos > w->cap || n > w->cap - w->pos)
-    { // is an invariant and the first arm can never be taken
+    { // pos <= cap is an invariant. Thus the first arm is never true.
         w->ok = EMBED_FALSE;
         return;
     }
@@ -251,7 +251,7 @@ static void parse_alpn(const uint8_t *body, size_t blen, Tls13ClientHello *out)
         {
             out->offers_h3_alpn = EMBED_TRUE;
         }
-        // The whole ProtocolNameList, kept so a server can select from it (RFC 7301 sec 3.1).
+        // The whole ProtocolNameList. The parse keeps it, and a server selects from it (RFC 7301 sec 3.1).
         out->alpn_list = body;
         out->alpn_list_len = end;
         i += nl;
@@ -394,9 +394,9 @@ static void parse_extension(uint16_t type, const uint8_t *body, size_t blen, Tls
         parse_alpn(body, blen, out);
         break;
     case TLS_EXT_SERVER_CERTIFICATE_TYPE: {
-        // server_certificate_type (RFC 7250 sec 4.2): a 1-byte list length then 1-byte CertificateType
-        // values. The list is read whatever this build can answer with, because sec 4.2 outcome 2
-        // turns on which types the client named, not on which of them we support.
+        // server_certificate_type (RFC 7250 sec 4.2): a 1-byte list length, then 1-byte CertificateType
+        // values. The parse reads the whole list for each build. Sec 4.2 outcome 2 depends on the types
+        // that the client named, and not on the types that this end supports.
         if (blen < 1)
         {
             return;
@@ -442,8 +442,8 @@ static void parse_extension(uint16_t type, const uint8_t *body, size_t blen, Tls
         break;
     }
     case TLS_EXT_CONNECTION_ID: {
-        // ConnectionId { opaque cid<0..2^8-1> } (RFC 9146 §3): a 1-byte length then the CID the client
-        // wants the server to place in records it sends to the client (an empty CID is legal).
+        // ConnectionId { opaque cid<0..2^8-1> } (RFC 9146 §3): a 1-byte length, then a CID. The server
+        // puts that CID in the records that it sends to the client. An empty CID is legal.
         if (blen < 1)
         {
             return;
@@ -509,7 +509,7 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
-    // The handshake body must fit; trailing bytes past it are not part of this message.
+    // The handshake body must fit. Bytes after it are not part of this message.
     if (r.pos + body_len > len)
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -551,7 +551,7 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
         }
         // sec 5.3: "A DTLS 1.3-only client MUST set the legacy_cookie field to zero length. If a
         // DTLS 1.3 ClientHello is received with any other value in this field, the server MUST
-        // abort the handshake with an illegal_parameter alert." The cookie rides the extension.
+        // abort the handshake with an illegal_parameter alert." The cookie goes in the extension.
         if (cookie_len != 0)
         {
             Tls13MsgV.ok = EMBED_FALSE;
@@ -566,8 +566,8 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
-    // RFC 8446 sec 4.1.3: the server selects its suite "from the list in ClientHello.cipher_suites",
-    // so what the client offered has to reach the caller and not being read past.
+    // RFC 8446 sec 4.1.3: the server selects its suite "from the list in ClientHello.cipher_suites".
+    // Thus the offer of the client must get to the caller. The parse must not step over it.
     out->offers_aes128gcm_sha256 = list16_contains(cs, cs_len, cs_len, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
     out->offers_aes256gcm_sha384 = list16_contains(cs, cs_len, cs_len, PROTOCORE_TLS_SUITE_AES_256_GCM_SHA384);
 
@@ -659,8 +659,19 @@ void protocore_tls13_msg_build_server_hello(const uint8_t *work)
     w_u8(&w, 0x00); // legacy_compression_method
 
     size_t ext_len = w_mark(&w, 2);
-    // key_share -> server KeyShareEntry { group, key_exchange }. (Ordered key_share then
-    // supported_versions to match the RFC 8448 sec 3 ServerHello; extension order is not significant.)
+    // RFC 8446 sec 4.2 permits any order of ServerHello extensions. This order is the order of the RFC 8448
+    // ServerHello dumps: pre_shared_key (sec 4 only), then key_share, then supported_versions.
+#if PROTOCORE_ENABLE_TLS_RESUMPTION
+    // pre_shared_key in a ServerHello (RFC 8446 sec 4.2.11): the 2-byte selected_identity.
+    if (Tls13MsgV.build_server_hello_args.psk_selected)
+    {
+        w_u16(&w, PROTOCORE_TLS_EXT_PSK);
+        w_u16(&w, 2u);
+        w_u16(&w, Tls13MsgV.build_server_hello_args.psk_selected_identity);
+    }
+    Tls13MsgV.build_server_hello_args.psk_selected = EMBED_FALSE;
+#endif
+    // key_share -> server KeyShareEntry { group, key_exchange }.
     w_u16(&w, TLS_EXT_KEY_SHARE);
     w_u16(&w, (uint16_t)(4 + share_len));
     w_u16(&w, group);
@@ -679,16 +690,6 @@ void protocore_tls13_msg_build_server_hello(const uint8_t *work)
         w_u8(&w, (uint8_t)conn_id_len);
         w_bytes(&w, conn_id, conn_id_len);
     }
-#if PROTOCORE_ENABLE_TLS_RESUMPTION
-    // pre_shared_key in a ServerHello (RFC 8446 sec 4.2.11): the 2-byte selected_identity.
-    if (Tls13MsgV.build_server_hello_args.psk_selected)
-    {
-        w_u16(&w, PROTOCORE_TLS_EXT_PSK);
-        w_u16(&w, 2u);
-        w_u16(&w, Tls13MsgV.build_server_hello_args.psk_selected_identity);
-    }
-    Tls13MsgV.build_server_hello_args.psk_selected = EMBED_FALSE;
-#endif
     w_patch16(&w, ext_len);
 
     w_patch24(&w, hs_len);
@@ -718,7 +719,7 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
     w_u8(&w, TLS_HS_CLIENT_HELLO);
     size_t hs_len = w_mark(&w, 3);
 
-    // sec 4.1.2: legacy_version "MUST be set to 0x0303"; DTLS spells the same field 0xFEFD (RFC 9147 §5.3).
+    // sec 4.1.2: legacy_version "MUST be set to 0x0303"; DTLS writes the same field as 0xFEFD (RFC 9147 §5.3).
     w_u16(&w, dtls ? PROTOCORE_TLS_LEGACY_VERSION_DTLS : (uint16_t)0x0303);
     w_bytes(&w, random, 32);
     w_u8(&w, session_id_len);
@@ -831,7 +832,7 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
 }
 
 // The handshake header of a message of the expected type, with the body framed exactly. Every
-// parser below starts here. Thus a length that does not frame its own message is refused once.
+// parser below starts here. Thus one place refuses a length that does not frame its own message.
 static embed_bool hs_body(const uint8_t *msg, size_t len, uint8_t want, Reader *r)
 {
     uint8_t type = 0;
@@ -969,7 +970,7 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
-    // sec 4.1.3: a ServerHello carrying this Random is a HelloRetryRequest, not a real one.
+    // Sec 4.1.3: a ServerHello with this Random is a HelloRetryRequest, and not a real ServerHello.
     out->is_hrr =
         EMBED_CALL(memor.cmp, MemoriaCfg, .src = out->random, .other = protocore_tls13_hrr_random, .bytes = 32) == 0;
 
@@ -1024,14 +1025,14 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
             break;
         case TLS_EXT_KEY_SHARE:
             out->has_key_share = EMBED_TRUE;
+            // KeyShareHelloRetryRequest is the selected_group alone (sec 4.2.8).
+            if (out->is_hrr && blen != 2)
+            {
+                Tls13MsgV.ok = EMBED_FALSE;
+                return;
+            }
             if (out->is_hrr)
             {
-                // KeyShareHelloRetryRequest is the selected_group alone (sec 4.2.8).
-                if (blen != 2)
-                {
-                    Tls13MsgV.ok = EMBED_FALSE;
-                    return;
-                }
                 out->group = (uint16_t)((body[0] << 8) | body[1]);
                 break;
             }
@@ -1087,7 +1088,7 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
             break;
 #endif
         default:
-            break; // unknown extensions are read past
+            break; // the parse steps over an unknown extension
         }
     }
     Tls13MsgV.ok = EMBED_TRUE;
@@ -1174,9 +1175,9 @@ void protocore_tls13_msg_build_encrypted_extensions_empty(const uint8_t *work)
     Writer w = {out, cap, 0, EMBED_TRUE};
     w_u8(&w, TLS_HS_ENCRYPTED_EXTENSIONS);
     size_t hs_len = w_mark(&w, 3);
-    // No transport params here; the extensions this can carry are the negotiated
-    // server_certificate_type (RFC 7250) when RawPublicKey was selected, and the one selected ALPN
-    // protocol (RFC 7301 sec 3.2 - the list MUST hold exactly one name).
+    // No transport params here. This message can carry two extensions. The first is the
+    // server_certificate_type (RFC 7250), when the handshake selected RawPublicKey. The second is a
+    // single selected ALPN protocol (RFC 7301 sec 3.2: the list MUST hold exactly one name).
     size_t ext_len = w_mark(&w, 2);
     if (alpn)
     {

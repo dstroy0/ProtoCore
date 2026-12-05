@@ -1,11 +1,11 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "network_drivers/presentation/http/sse/sse.h"
 #include "network_drivers/presentation/presentation.h"
 #include "network_drivers/transport/tcp/common/common.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include <unity.h>
@@ -144,7 +144,8 @@ void test_sse_alloc_path_truncated_to_max()
 
     SseConn *sse = sse_alloc(0, long_path);
     TEST_ASSERT_NOT_NULL(sse);
-    TEST_ASSERT_EQUAL(MAX_PATH_LEN - 1, (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (sse->path), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL(MAX_PATH_LEN - 1,
+                      (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (sse->path), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL('\0', sse->path[MAX_PATH_LEN - 1]);
 }
 
@@ -337,7 +338,8 @@ void test_sse_format_data_only()
     char buf[64];
     int n = sse_format(buf, sizeof(buf), "hello", NULL, NULL);
     TEST_ASSERT_EQUAL_STRING("data: hello\n\n", buf);
-    TEST_ASSERT_EQUAL((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("data: hello\n\n"), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("data: hello\n\n"), .cap = MMGR_CARCER_MAX),
+                      n);
 }
 
 void test_sse_format_event_and_data()
@@ -345,7 +347,9 @@ void test_sse_format_event_and_data()
     char buf[64];
     int n = sse_format(buf, sizeof(buf), "payload", "update", NULL);
     TEST_ASSERT_EQUAL_STRING("event: update\ndata: payload\n\n", buf);
-    TEST_ASSERT_EQUAL((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("event: update\ndata: payload\n\n"), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("event: update\ndata: payload\n\n"),
+                                      .cap = MMGR_CARCER_MAX),
+                      n);
 }
 
 void test_sse_format_id_and_data()
@@ -353,7 +357,8 @@ void test_sse_format_id_and_data()
     char buf[64];
     int n = sse_format(buf, sizeof(buf), "payload", NULL, "42");
     TEST_ASSERT_EQUAL_STRING("id: 42\ndata: payload\n\n", buf);
-    TEST_ASSERT_EQUAL((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("id: 42\ndata: payload\n\n"), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL(
+        (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("id: 42\ndata: payload\n\n"), .cap = MMGR_CARCER_MAX), n);
 }
 
 void test_sse_format_all_fields_ordering()
@@ -362,7 +367,9 @@ void test_sse_format_all_fields_ordering()
     char buf[64];
     int n = sse_format(buf, sizeof(buf), "body", "status", "1");
     TEST_ASSERT_EQUAL_STRING("event: status\nid: 1\ndata: body\n\n", buf);
-    TEST_ASSERT_EQUAL((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("event: status\nid: 1\ndata: body\n\n"), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("event: status\nid: 1\ndata: body\n\n"),
+                                      .cap = MMGR_CARCER_MAX),
+                      n);
 }
 
 void test_sse_format_null_data_returns_zero()

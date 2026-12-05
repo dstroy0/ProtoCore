@@ -10,10 +10,10 @@
 // client sends `LLEN mylist` as `*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n` "as a whole". An encoder that gets a single
 // length prefix wrong sends a command that the server cannot parse at all.
 
-#include "services/iot/redis_resp/redis_resp.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/iot/redis_resp/redis_resp.h"
 
 #include <unity.h>
 
@@ -144,7 +144,8 @@ void test_integers(void)
         TEST_ASSERT_TRUE_MESSAGE(parse_z(CASES[i].wire), CASES[i].wire);
         TEST_ASSERT_EQUAL_INT(RESP_INTEGER, RespV.reply.type);
         TEST_ASSERT_EQUAL_INT64_MESSAGE(CASES[i].value, RespV.reply.ival, CASES[i].wire);
-        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].wire), .cap = MMGR_CARCER_MAX), RespV.n);
+        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].wire), .cap = MMGR_CARCER_MAX),
+                               RespV.n);
     }
     // The parser refuses a value that is not a base-10 run, and does not read it as zero.
     TEST_ASSERT_FALSE(parse_z(":12x\r\n"));
@@ -506,8 +507,10 @@ void test_multi_argument_command(void)
     {
         TEST_ASSERT_TRUE(parse(g_out + off, sizeof(WANT) - 1 - off));
         TEST_ASSERT_EQUAL_INT(RESP_BULK_STRING, RespV.reply.type);
-        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ARGV[i]), .cap = MMGR_CARCER_MAX), RespV.reply.str_len);
-        TEST_ASSERT_EQUAL_MEMORY(ARGV[i], RespV.reply.str, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ARGV[i]), .cap = MMGR_CARCER_MAX));
+        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ARGV[i]), .cap = MMGR_CARCER_MAX),
+                               RespV.reply.str_len);
+        TEST_ASSERT_EQUAL_MEMORY(ARGV[i], RespV.reply.str,
+                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ARGV[i]), .cap = MMGR_CARCER_MAX));
         off += RespV.n;
     }
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, off);

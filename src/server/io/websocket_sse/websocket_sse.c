@@ -87,7 +87,7 @@ static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, cha
         return EMBED_FALSE;
     }
     Sha1.hash(w.buf, (const uint8_t *)concat, key_len + magic_len, digest);
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     Base64V.encode_args.src = digest;
     Base64V.encode_args.src_len = PROTOCORE_SHA1_DIGEST_LEN;
     Base64V.encode_args.dst = out;
@@ -133,7 +133,7 @@ void ws_send_version_required(uint8_t slot_id)
  * Does NOT close the TCP connection: the slot moves from HTTP parse ownership to WS frame parse
  * ownership.
  */
-embed_bool ws_do_upgrade(uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
+embed_bool ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
 {
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Sec-WebSocket-Key");
     const char *client_key = http_parser_text;
@@ -231,8 +231,9 @@ embed_bool ws_do_upgrade(uint8_t *work, uint8_t slot_id, const HttpReq *req, uin
 /**
  * @brief Send the HTTP 200 + SSE headers and promote the slot to SSE mode.
  */
-embed_bool protocore_sse_do_upgrade(uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
+embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
 {
+    (void)work;
     ConnPoolV.slot = slot_id;
     ConnPool.active(protocore_conn_pool_span());
     if (!ConnPoolV.ok)

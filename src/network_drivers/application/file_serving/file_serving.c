@@ -30,9 +30,8 @@
 #include "server/storage/filesystem/filesystem.h" // The protocore_fs_* accessor owns the root, the join and the .. guard.
 #include "shared/http_date/http_date.h"           // HttpDate.format: the IMF-fixdate of a file.
 #include "shared/mime/mime.h"                     // The mime_type call, and PROTOCORE_MIME_*.
-#include "shared/time_compat/time_compat.h"       // The portable reentrant UTC call protocore_gmtime_r.
+#include "shared/time_compat/time_compat.h"       // TimeCompat.gmtime: the UTC fields of the date of a file.
 #include "verba_scribo/verba_scribo.h"            // The verba_scribo frame builder.
-#include <time.h>                                 // The time_t and struct tm: the dates of a file.
 
 // ---------------------------------------------------------------------------
 // File service
@@ -44,10 +43,10 @@ EMBED_BEGIN_DECLS
 // File-send state - owned here
 // ---------------------------------------------------------------------------
 //
-// A file larger than the TCP send window cannot go out in one dispatch. The call tcp_write returns ERR_MEM when the
-// window fills, and the rest of the bytes do not go out. The function serve_file_internal sends the headers, opens the
-// file, and gives it to this per-connection state. The pump file_send_pump pages out at most ConnPool.sndbuf() bytes
-// per worker loop, and continues as the window drains.
+// A file larger than the TCP send window cannot go out in one dispatch. The call protocore_net_write returns ERR_MEM
+// when the window fills, and the rest of the bytes do not go out. The function serve_file_internal sends the headers,
+// opens the file, and gives it to this per-connection state. The pump file_send_pump pages out at most
+// ConnPool.sndbuf() bytes per worker loop, and continues as the window drains.
 //
 // One transfer for each connection. Nothing outside this file can name the state. The poll asks
 // protocore_file_holds_slot().
@@ -94,7 +93,7 @@ typedef struct
 static FileServingOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(file_serving_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FILE_SERVING_BORROW));
+PROTOCORE_POOL_STORAGE(file_serving_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FILE_SERVING_BORROW));
 LocusCarcerum(file_serving_span_site, MMGR_MINIMUM_SECURITY(file_serving_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -144,7 +143,7 @@ void protocore_file_serving_holds_slot(const uint8_t *work)
 
 // HTTP-date helpers (shared by file serving's Last-Modified / If-Modified-Since and
 // WebDAV's getlastmodified / creationdate). WEBDAV requires FILE_SERVING. Thus this is
-// the single home for both. Format a time_t as an RFC 1123 GMT date; leaves @p out
+// the single home for both. Format an epoch as an RFC 1123 GMT date; leaves @p out
 // empty when the timestamp is zero/unavailable.
 void protocore_file_serving_http_rfc1123(const uint8_t *work)
 {
@@ -159,7 +158,7 @@ void protocore_file_serving_http_rfc1123(const uint8_t *work)
         return;
     }
     // HttpDate writes the IMF-fixdate of RFC 9110 sec 5.6.7, and it writes nothing when the date does not fit.
-    HttpDateV.args.epoch = (time_t)epoch;
+    HttpDateV.args.epoch = epoch;
     HttpDateV.args.out = out;
     // Explicit cast narrows the room of the caller, which an HTTP date never reaches past 32 bits
     HttpDateV.args.out_cap = (uint32_t)cap;
@@ -253,7 +252,7 @@ static embed_bool http_date_clock(const char **text, int *hour, int *minute, int
 // 1123 form). Then a conditional GET answers 304. Parses the date by hand (sscanf, no stdlib), and compares the two
 // broken-down times field by field. Thus it needs no timegm()/epoch round-trip. Returns false (serve 200) when there is
 // no usable date. That is: mtime is 0 (no clock), @p ims is absent, or it does not parse.
-static embed_bool http_not_modified_since(time_t mtime, const char *ims)
+static embed_bool http_not_modified_since(int64_t mtime, const char *ims)
 {
     if (mtime <= 0 || !ims)
     {
@@ -281,39 +280,39 @@ static embed_bool http_not_modified_since(time_t mtime, const char *ims)
     {
         return EMBED_FALSE;
     }
-    int imon = (int)(mp - MONTHS) / 3; // 0-based, matches struct tm tm_mon
+    int imon = (int)(mp - MONTHS) / 3; // 0-based, as TimeCompatCivil counts the month
 
-    struct tm tf;
+    TimeCompatCivil tf;
     TimeCompatV.args.epoch = (uint32_t)mtime;
     TimeCompatV.args.out = &tf;
     TimeCompat.gmtime(protocore_file_serving_span()); // reentrant: never the shared static buffer (worker-safe)
-    if (!TimeCompatV.tm_out)
+    if (!TimeCompatV.civil_out)
     {
         return EMBED_FALSE;
     }
     // Compare file (tf) vs If-Modified-Since fields, most significant first.
-    int fy = tf.tm_year + 1900;
+    const int32_t fy = tf.year;
     if (fy != year)
     {
         return fy < year;
     }
-    if (tf.tm_mon != imon)
+    if (tf.month != imon)
     {
-        return tf.tm_mon < imon;
+        return tf.month < imon;
     }
-    if (tf.tm_mday != day)
+    if (tf.mday != day)
     {
-        return tf.tm_mday < day;
+        return tf.mday < day;
     }
-    if (tf.tm_hour != hh)
+    if (tf.hour != hh)
     {
-        return tf.tm_hour < hh;
+        return tf.hour < hh;
     }
-    if (tf.tm_min != mm)
+    if (tf.minute != mm)
     {
-        return tf.tm_min < mm;
+        return tf.minute < mm;
     }
-    return tf.tm_sec <= ss;
+    return tf.second <= ss;
 }
 
 // RFC 9110 13.1.2: If-None-Match comparison. Supports three forms. "*" matches each current representation. A
@@ -339,10 +338,7 @@ static embed_bool inm_matches(const char *inm, const char *etag)
         {
             p++;
         }
-        if (!*p)
-        {
-            break;
-        }
+        // At the end of the text the tag is empty and matches nothing. The comma search then finds no comma and stops.
         const char *tag = p;
         if (tag[0] == 'W' && tag[1] == '/') // weak validator: ignore the W/ prefix
         {
@@ -447,7 +443,7 @@ void protocore_file_serving_serve_file_internal(uint8_t *work)
     // Conditional GET. A strong validator (ETag) from size + mtime, plus a Last-Modified date validator. A conditional
     // request answers 304 when the If-None-Match of the client matches the ETag. It also answers 304 when its
     // If-Modified-Since is not older than the file. Per RFC 9110, the second rule applies only with no If-None-Match.
-    time_t mtime = (time_t)(st.mtime);
+    const int64_t mtime = (int64_t)(st.mtime);
     char etag[40];
     size_t sb_etag = 0;
     sb_etag =

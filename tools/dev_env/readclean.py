@@ -245,7 +245,7 @@ ROLE_SUFFIX = ("Vars", "Args", "Ctx", "Ns", "V")
 # The single member whose type IS the shape: an entry takes only the borrow.
 ENTRY_MEMBER = re.compile(r"\(\s*\*\s*const\s+(\w+)\s*\)\s*\(\s*uint8_t\s*\*\s*restrict\s+work\s*\)")
 # A function-like macro and its body: the cast that reads a region off the borrow.
-REGION_MACRO = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\([^)]*\)[ \t]*(.*)$", re.M)
+REGION_MACRO = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\([^)]*\)(.*)$", re.M)
 
 
 def paths(rel):

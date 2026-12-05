@@ -12,8 +12,8 @@
 // stretched past them - *.com, bar.*.example.net, and a wildcard asked to span a dot.
 
 #include "crypto/x509/x509/x509.h"
-#include "x509_fixture.h"
 #include "memoria_operor/memoria_operor.h"
+#include "x509_fixture.h"
 
 #include <unity.h>
 
@@ -132,7 +132,8 @@ void test_the_leaf_issuer_is_the_ca_subject_byte_for_byte(void)
 
     TEST_ASSERT_TRUE(parse(X509_CA_DER, sizeof(X509_CA_DER)));
     TEST_ASSERT_EQUAL_UINT(issuer_len, X509V.cert.subject.len);
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (issuer), .other = (X509V.cert.subject.p), .bytes = (issuer_len))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (issuer), .other = (X509V.cert.subject.p),
+                                              .bytes = (issuer_len))));
 }
 
 // ---------------------------------------------------------------------------

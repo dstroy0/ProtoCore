@@ -3,14 +3,14 @@
 //
 // On-device CCOUNT microbenchmark for the SMTP client (services/net/smtp): the full smtp_run() dialogue
 // end to end (greeting / EHLO / MAIL FROM / RCPT TO / DATA / message-build+dot-stuff / QUIT), driven
-// over a scripted in-memory transport (canned server replies, sink send). Pure - no lwIP, no TLS;
+// over a scripted in-memory transport (canned server replies, sink send). Pure - no network, no TLS;
 // this exercises the reply parser plus the message builder together.
 //
 // Build/flash:  idf.py -C test/performance_benching/smtp -t upload --upload-port COM7
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "services/net/smtp/smtp.h"
 
 #include <stdbool.h>

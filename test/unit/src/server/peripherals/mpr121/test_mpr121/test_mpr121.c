@@ -126,26 +126,26 @@ void test_is_touched_is_bounded_to_twelve_electrodes(void)
     const uint16_t all = Mpr121V.value;
     for (uint8_t e = 0; e < MPR121_ELECTRODES; e++)
     {
-        Mpr121V.is_touched_args.mask = all;
+        Mpr121V.is_touched_args.electrode_bits = all;
         Mpr121V.is_touched_args.e = e;
         Mpr121.is_touched(protocore_mpr121_span());
         TEST_ASSERT_TRUE(Mpr121V.ok);
-        Mpr121V.is_touched_args.mask = 0x0000;
+        Mpr121V.is_touched_args.electrode_bits = 0x0000;
         Mpr121V.is_touched_args.e = e;
         Mpr121.is_touched(protocore_mpr121_span());
         TEST_ASSERT_FALSE(Mpr121V.ok);
     }
     // 12 and 15 are the proximity and over-current bit positions of the raw status word: not
     // electrodes, and refused and not answered from whatever the mask happens to hold.
-    Mpr121V.is_touched_args.mask = 0xFFFF;
+    Mpr121V.is_touched_args.electrode_bits = 0xFFFF;
     Mpr121V.is_touched_args.e = 12;
     Mpr121.is_touched(protocore_mpr121_span());
     TEST_ASSERT_FALSE(Mpr121V.ok);
-    Mpr121V.is_touched_args.mask = 0xFFFF;
+    Mpr121V.is_touched_args.electrode_bits = 0xFFFF;
     Mpr121V.is_touched_args.e = 15;
     Mpr121.is_touched(protocore_mpr121_span());
     TEST_ASSERT_FALSE(Mpr121V.ok);
-    Mpr121V.is_touched_args.mask = 0xFFFF;
+    Mpr121V.is_touched_args.electrode_bits = 0xFFFF;
     Mpr121V.is_touched_args.e = 255;
     Mpr121.is_touched(protocore_mpr121_span());
     TEST_ASSERT_FALSE(Mpr121V.ok);

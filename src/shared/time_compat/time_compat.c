@@ -12,9 +12,9 @@
 #include "shared/time_compat/time_compat.h"
 
 #define TIME_COMPAT_DAY_S 86400
-#define TIME_COMPAT_ERA_DAYS 146097 // the days of 400 Gregorian years
+#define TIME_COMPAT_ERA_DAYS 146097    // the days of 400 Gregorian years
 #define TIME_COMPAT_EPOCH_SHIFT 719468 // the days from 0000-03-01 to 1970-01-01
-#define TIME_COMPAT_EPOCH_WDAY 4 // 1970-01-01 is a Thursday, and Sunday is 0
+#define TIME_COMPAT_EPOCH_WDAY 4       // 1970-01-01 is a Thursday, and Sunday is 0
 
 // The quotient of @p num by a positive @p den, rounded toward minus infinity.
 static int64_t time_compat_floor_div(int64_t num, int64_t den)
@@ -24,23 +24,24 @@ static int64_t time_compat_floor_div(int64_t num, int64_t den)
 }
 
 // The day of the year from 1 January, 0 for that day, in the Gregorian calendar.
-static int time_compat_yday(int64_t year, unsigned month, unsigned mday)
+static uint16_t time_compat_yday(int64_t year, unsigned month, unsigned mday)
 {
-    static const int before[12] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+    static const uint16_t before[12] = {0u, 31u, 59u, 90u, 120u, 151u, 181u, 212u, 243u, 273u, 304u, 334u};
     const embed_bool leap = (embed_bool)((year % 4 == 0 && year % 100 != 0) || year % 400 == 0);
-    return before[month - 1u] + (int)mday - 1 + ((leap && month > 2u) ? 1 : 0);
+    // Explicit cast narrows the sum, which is at most 365
+    return (uint16_t)(before[month - 1u] + mday - 1u + ((leap && month > 2u) ? 1u : 0u));
 }
 
 void protocore_time_compat_gmtime(const uint8_t *work)
 {
     (void)work;
-    struct tm *const out = TimeCompatV.args.out;
-    TimeCompatV.tm_out = NULL;
+    TimeCompatCivil *const out = TimeCompatV.args.out;
+    TimeCompatV.civil_out = NULL;
     if (out == NULL)
     {
         return;
     }
-    const int64_t epoch = (int64_t)TimeCompatV.args.epoch;
+    const int64_t epoch = TimeCompatV.args.epoch;
     const int64_t days = time_compat_floor_div(epoch, TIME_COMPAT_DAY_S);
     const int64_t secs = epoch - days * TIME_COMPAT_DAY_S;
 
@@ -56,23 +57,22 @@ void protocore_time_compat_gmtime(const uint8_t *work)
     const unsigned mday = (unsigned)(doy - (153 * mp + 2) / 5 + 1);
     const unsigned month = (unsigned)(mp < 10 ? mp + 3 : mp - 9);
     const int64_t year = yoe + era * 400 + (month <= 2u ? 1 : 0);
-    if (year - 1900 > INT32_MAX || year - 1900 < INT32_MIN)
+    if (year > INT32_MAX || year < INT32_MIN)
     {
         return;
     }
 
-    // Explicit casts narrow each field to int, and each is inside its struct tm range
-    out->tm_year = (int)(year - 1900);
-    out->tm_mon = (int)month - 1;
-    out->tm_mday = (int)mday;
-    out->tm_hour = (int)(secs / 3600);
-    out->tm_min = (int)((secs % 3600) / 60);
-    out->tm_sec = (int)(secs % 60);
+    // Explicit casts narrow each field to its member, and each value is inside the range of that member
+    out->year = (int32_t)year;
+    out->month = (uint8_t)(month - 1u);
+    out->mday = (uint8_t)mday;
+    out->hour = (uint8_t)(secs / 3600);
+    out->minute = (uint8_t)((secs % 3600) / 60);
+    out->second = (uint8_t)(secs % 60);
     const int64_t wday = (days + TIME_COMPAT_EPOCH_WDAY) % 7;
-    out->tm_wday = (int)(wday < 0 ? wday + 7 : wday);
-    out->tm_yday = time_compat_yday(year, month, mday);
-    out->tm_isdst = 0;
-    TimeCompatV.tm_out = out;
+    out->wday = (uint8_t)(wday < 0 ? wday + 7 : wday);
+    out->yday = time_compat_yday(year, month, mday);
+    TimeCompatV.civil_out = out;
 }
 
 /** @brief The operands and the outcome. */

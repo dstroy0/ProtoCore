@@ -53,9 +53,9 @@ static void phase_set(uint8_t i, SshPhase p)
 // Advances
 // ---------------------------------------------------------------------------
 
-// A re-exchange interrupts an established connection and must hand it back unchanged (sec 9). Only
-// the phases that outlive an exchange are worth remembering. During the first one the phase is part
-// of the handshake itself, and the connection resumes at the sec 10 service request instead.
+// A re-exchange interrupts an established connection and must give it back with no change (sec 9).
+// Only the phases that live past an exchange need a record. During the first exchange the phase is
+// part of the handshake, and the connection resumes at the sec 10 service request.
 static void remember_phase(uint8_t i)
 {
     if (i >= MAX_SSH_CONNS)
@@ -90,8 +90,8 @@ void protocore_phase_machine_ident_done(const uint8_t *work)
     phase_set(i, SSH_PHASE_KEXINIT);
 }
 
-// Reached from an established connection when the peer opens the re-exchange. Thus this is the other
-// place a phase worth resuming can still be current.
+// An established connection comes here when the peer opens the re-exchange. Thus this is the other
+// place where the current phase can be one that the connection resumes.
 void protocore_phase_machine_kexinit_done(const uint8_t *work)
 {
     (void)work;
@@ -109,10 +109,9 @@ void protocore_phase_machine_kex_done(const uint8_t *work)
     phase_set(i, SSH_PHASE_NEWKEYS);
 }
 
-// sec 9: "the state of the higher-level protocols is not affected by the key exchange." The
-// connection resumes exactly where the exchange interrupted it - which for the first exchange is
-// the sec 10 service request, and for a re-exchange is whatever was running, including an RFC 4252
-// authentication still in flight.
+// sec 9: "the state of the higher-level protocols is not affected by the key exchange." The connection
+// resumes where the exchange interrupted it. For the first exchange, that is the sec 10 service
+// request. For a re-exchange, it is the phase that ran before, an RFC 4252 authentication too.
 void protocore_phase_machine_newkeys_done(const uint8_t *work)
 {
     (void)work;
@@ -133,8 +132,8 @@ void protocore_phase_machine_service_done(const uint8_t *work)
     phase_set(i, SSH_PHASE_AUTH);
 }
 
-// Authentication succeeding is one event: the connection is authenticated and the channel protocol
-// may start. Thus both are recorded here and not at each call site.
+// A successful authentication is one event. The connection has its authentication, and the channel
+// protocol can start. Thus this function records both, and the call sites do not.
 void protocore_phase_machine_auth_done(const uint8_t *work)
 {
     (void)work;
@@ -171,12 +170,12 @@ void protocore_phase_machine_admits_ident(const uint8_t *work)
     protocore_phase_machine_is(work);
 }
 
-// An exchange is in flight from the KEXINIT that starts it to the NEWKEYS that ends it, and before
-// the identification strings none can run at all.
+// An exchange runs from the KEXINIT that starts it to the NEWKEYS that ends it. No exchange can run
+// before the identification strings.
 //
 // RFC 4253 sec 7.1: "a party MUST respond with its own SSH_MSG_KEXINIT message, except when the
-// received SSH_MSG_KEXINIT already was a reply." Whether it is a reply is exactly whether this end
-// has already sent its own, which kexinit_sent records; the phase alone cannot tell the two apart.
+// received SSH_MSG_KEXINIT already was a reply." The KEXINIT is a reply only when this end sent its own first. The flag
+// kexinit_sent records that. The phase alone cannot tell the two cases apart.
 void protocore_phase_machine_admits_kexinit(const uint8_t *work)
 {
     uint8_t i = PhaseMachineV.admits_kexinit_args.i;
@@ -231,9 +230,9 @@ void protocore_phase_machine_admits_userauth(const uint8_t *work)
     protocore_phase_machine_is(work);
 }
 
-// RFC 4252 sec 5.1 asks whether SUCCESS has been sent, which is what authed records. The phase does
-// not answer it: a re-exchange walks an authenticated connection back through KEXINIT and NEWKEYS
-// (RFC 4253 sec 9) while it stays authenticated the whole way.
+// RFC 4252 sec 5.1 asks if the server sent SUCCESS. The flag authed records that. The phase does
+// not tell it. A re-exchange walks an authenticated connection back through KEXINIT and NEWKEYS
+// (RFC 4253 sec 9), and the connection keeps its authentication all the time.
 void protocore_phase_machine_auth_complete(const uint8_t *work)
 {
     (void)work;

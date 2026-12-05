@@ -39,7 +39,7 @@
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/wal/wal_fs/wal_fs.h"
 #include "services/storage/wal/wal_store/wal_store.h"
-#include "test/core_setup/hal/esp/esp_mnt_fs.h"
+#include "ports/esp/esp_mnt_fs.h"
 #include <SD.h>
 #endif
 
@@ -122,9 +122,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Cache everything under /cdn/ from the origin, then enable the cache on the server.
     EdgeProxy.map(protocore_edge_cache_proxy_span(), "/cdn/", ORIGIN);
@@ -137,8 +136,8 @@ void setup()
     begin_http(80, NULL); // serve HTTP on port 80 (begin() with no port opens no listener)
 
     Serial.printf("edge cache in front of %s\n", ORIGIN);
-    Serial.printf("GET http://%u.%u.%u.%u/cdn/<path> - X-Cache: MISS then HIT\n", (unsigned)(ip & 0xFF),
-                  (unsigned)((ip >> 8) & 0xFF), (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Serial.printf("GET http://%u.%u.%u.%u/cdn/<path> - X-Cache: MISS then HIT\n", PhysicalV.ip[0], PhysicalV.ip[1],
+                  PhysicalV.ip[2], PhysicalV.ip[3]);
     Serial.println("GET /cache/stats for counters; POST /cache/purge to invalidate /cdn/");
 }
 

@@ -12,10 +12,10 @@
 // the numeric anchors quoted below are the published constants: TCP port 48898, command ids 1..9,
 // state flags 0x0004 request / 0x0005 response, and the well-known symbol index groups 0xF003/0xF005.
 
-#include "services/fieldbus/ads/ads.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/ads/ads.h"
 
 #include <unity.h>
 
@@ -415,7 +415,8 @@ void test_parse_device_info_terminates_a_full_name(void)
     TEST_ASSERT_EQUAL_UINT8(1u, info.version_minor);
     TEST_ASSERT_EQUAL_UINT16(4111u, info.version_build);
     TEST_ASSERT_EQUAL_STRING("TwinCAT3PlcRuntm", info.device_name);
-    TEST_ASSERT_EQUAL_size_t(16u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (info.device_name), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_size_t(
+        16u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (info.device_name), .cap = MMGR_CARCER_MAX));
 
     AdsV.parse_read_device_info_args.data = RESP;
     AdsV.parse_read_device_info_args.data_len = 23;

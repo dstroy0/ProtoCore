@@ -966,7 +966,7 @@ description and the specification reference of each codec, see [FEATURES.md](FEA
 
 <!-- prettier-ignore-start -->
 
-**76 modules** attach to something physical. Each one takes its connections **through the
+**74 modules** attach to something physical. Each one takes its connections **through the
 API**: an I2C address, explicit pins, or a bus structure that the caller gives. Thus the library never
 sets a pin map, and this document gives none. A pure codec has no start call at all, and you own the
 link.
@@ -976,7 +976,6 @@ link.
 | Module | Attaches via | Bring-up call | Feature flag |
 | ------ | ------------ | ------------- | ------------ |
 | `rtc` | caller-supplied link | `protocore_rtc_begin(const uint8_t *work)` | `PROTOCORE_ENABLE_RTC` |
-| `time_source` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_TIME_SOURCE` |
 
 ### Physical & Data Link (L1-L2)
 
@@ -996,10 +995,9 @@ link.
 | `ble_gatt` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_BLE_GATT` |
 | `cc1101` | SPI (caller-supplied bus) | `protocore_cc1101_init(const uint8_t *work, const protocore_cc1101_bus *bus, const protocore_cc1101_config *cfg)` | `PROTOCORE_ENABLE_CC1101` |
 | `enocean` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_ENOCEAN` |
-| `espnow` | caller-supplied link | `protocore_espnow_begin(uint8_t *work)` | `PROTOCORE_ENABLE_ESPNOW` |
+| `espnow` | caller-supplied link | `protocore_espnow_begin(const uint8_t *work)` | `PROTOCORE_ENABLE_ESPNOW` |
 | `lora` | SPI (caller-supplied bus) | `protocore_lora_init(const uint8_t *work, const protocore_lora_bus *bus, const protocore_lora_config *cfg)` | `PROTOCORE_ENABLE_LORA` |
 | `nrf24` | SPI (caller-supplied bus) | `protocore_nrf24_init(const uint8_t *work, const nrf_bus *bus, const nrf_config *cfg)` | `PROTOCORE_ENABLE_NRF24` |
-| `promisc` | caller-supplied link | `protocore_promisc_begin(uint8_t *work, uint8_t channel, protocore_promisc_sink_fn sink)` | `PROTOCORE_ENABLE_PROMISC` |
 | `radio_sniff` | CAN | _none (pure codec)_ | `PROTOCORE_ENABLE_RADIO_SNIFF` |
 | `sigfox` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_SIGFOX` |
 | `thread` | caller-supplied link | `protocore_thread_spinel_reader_init(const uint8_t *work, SpinelReader *r, const uint8_t *value, uint16_t len)` | `PROTOCORE_ENABLE_THREAD` |

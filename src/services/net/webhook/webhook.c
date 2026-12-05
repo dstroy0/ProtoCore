@@ -136,14 +136,17 @@ void protocore_webhook_ifttt_payload(const uint8_t *work)
     size_t pos = 0;
     embed_bool ok = json_append(out, cap, &pos, "{");
     embed_bool first = EMBED_TRUE;
-    for (int i = 0; i < 3 && ok; i++)
+    for (int i = 0; i < 3; i++)
     {
+        if (!ok)
+        {
+            break;
+        }
         if (!vals[i])
         {
             continue;
         }
-        // ok is always true on entry here: the loop condition (`&& ok`) was just re-checked to
-        // reach this iteration, and nothing between loop entry and this statement can clear it.
+        // The test above stops the loop when ok is false. Thus ok is true at this point.
         if (!first)
         {
             ok = ok && json_append(out, cap, &pos, ",");

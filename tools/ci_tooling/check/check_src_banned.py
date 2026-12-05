@@ -138,9 +138,25 @@ _MIDINC_MSG = "#include after the first function; hoist it above them"
 # prototypes. Thus a guarded `#if ... #include ... #endif`, and a forward declaration that a later include needs, both
 # pass. A signature ends in `)`, with an optional `{` after it (Allman puts the brace on the next line). `=` means an
 # initializer, and `;` means a prototype. Neither defines a function.
-_FUNC_SIG = re.compile(
-    r"^\s*(?!#)(?!typedef\b)(?!return\b)[A-Za-z_][\w\s\*&,<>:\[\]]*\([^;=]*\)\s*(?:const)?\s*\{?\s*$"
-)
+_FUNC_HEAD = re.compile(r"\s*(?!#)(?!typedef\b)(?!return\b)[A-Za-z_][\w\s*&,<>:\[\]]*\(")
+
+
+def _func_sig(line):
+    """True when line reads as the signature of a function definition.
+
+    The head runs to the first `(`. The rest holds no `;` and no `=`, and its last `)` has nothing after it but
+    `const`, `{` and space.
+    """
+    head = _FUNC_HEAD.match(line)
+    if not head:
+        return False
+    rest = line[head.end() :]
+    close = rest.rfind(")")
+    if close < 0 or ";" in rest or "=" in rest:
+        return False
+    return rest[close + 1 :].strip().removesuffix("{").rstrip() in ("", "const")
+
+
 _ALLOW_LATE = "PROTOCORE_ALLOW_LATE_INCLUDE"
 _LINKAGE = re.compile(r"^\s*PROTO_(?:BEGIN|END)_DECLS\s*$")
 
@@ -288,7 +304,7 @@ def scan_file(path):
         if not seen_code and not is_pp and not agg_pending and not ns_pending and prev_brace == 0:
             if func_pending and "{" in line:
                 seen_code = True
-            func_pending = bool(_FUNC_SIG.match(line))
+            func_pending = _func_sig(line)
             if func_pending and "{" in line:
                 seen_code = True
         pp_cont = is_pp and stripped.endswith("\\")
@@ -321,7 +337,27 @@ BASELINED = {19, 24, 25}
 BASELINE = bl.path_for(__file__, "sweep_baseline")
 
 
-_DECL = re.compile(r"\bconstexpr\b[\w:<>*&\s]*?(\w+)\s*[=({\[]")
+_CONSTEXPR = re.compile(r"\bconstexpr\b")
+_CONSTEXPR_RUN = re.compile(r"[\w:<>*&\s]*")
+
+
+def _constexpr_name(line):
+    """The name that a constexpr on line declares, or None.
+
+    The name is the word just before the first `=`, `(`, `{` or `[` after the keyword, with only space between. Each
+    character from the keyword to that mark is a word character, `:`, `<`, `>`, `*`, `&` or space.
+    """
+    for kw in _CONSTEXPR.finditer(line):
+        end = _CONSTEXPR_RUN.match(line, kw.end()).end()
+        if end == len(line) or line[end] not in "=({[":
+            continue
+        head = line[kw.end() : end].rstrip()
+        start = len(head)
+        while start > 0 and (head[start - 1].isalnum() or head[start - 1] == "_"):
+            start -= 1
+        if start < len(head):
+            return head[start:]
+    return None
 
 
 def _key(v):
@@ -341,9 +377,13 @@ def _key(v):
         try:
             raw = pathlib.Path(raw_path).read_text(encoding="utf-8", errors="replace").splitlines()
             src_line = raw[line_no - 1]
-            m = _DECL.search(src_line) if ban_no == 18 else _STACK_ARRAY.match(src_line)
-            if m:
-                return f"{path}|{ban_no}|{m.group(1)}"
+            if ban_no == 18:
+                name = _constexpr_name(src_line)
+            else:
+                m = _STACK_ARRAY.match(src_line)
+                name = m.group(1) if m else None
+            if name:
+                return f"{path}|{ban_no}|{name}"
         except (OSError, IndexError):
             pass
         # no parseable name (a continuation line): fall back to the line's own text

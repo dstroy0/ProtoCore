@@ -382,9 +382,8 @@ It also reads such a blob back into the store, for a restore or a bulk template.
 
 A typed NVS configuration store (WiFi credentials, IP configuration and others, as blobs). When set,
 `src/server/storage/config_store/config_store.h` gives a typed key/value API (string / u32 / blob). It
-puts the core settings into the native NVS partition of the ESP32 (through `Preferences`), and not into
-a JSON file on the file system. NVS stays correct when the file system has damage, and thus it is the
-safe store for credentials. On host builds, a fixed table in memory takes its place, and thus a unit test
+puts the core settings into the native NVS partition of the ESP32 through the `nvs_*` calls of ESP-IDF, and not
+into a JSON file. NVS stays correct when the file system has damage; thus it is the safe store for credentials. On host builds, a fixed table in memory takes its place, and thus a unit test
 can cover the typed contract. Default off.
 
 ## Control
@@ -594,9 +593,11 @@ Named code points exist: `PROTOCORE_DSCP_EF` 46 for expedited forwarding, `PROTO
 network control, and `PROTOCORE_DSCP_AF41`/`AF31`. The code accepts each value from 0 to 63, and 0 is
 best-effort.
 
-The code writes the DSCP to the TOS field of the pcb on `tcpip_thread`. That occurs at the accept or the connect of the connection, or for each outbound UDP datagram. Thus the hot send path gets no new work. The mark applies from the first data segment of the connection.
+The code writes the DSCP to the TOS field of the pcb on the stack task. That occurs at the accept or the connect of
+the connection, or for each outbound UDP datagram. Thus the hot send path gets no new work. The mark applies from the
+first data segment of the connection.
 
-The SYN-ACK stays best-effort, because lwIP sends it before each callback of the application. Also, the lwIP of the ESP32 does not copy the TOS of the listen pcb. A hardware test marked the listen pcb, and the SYN-ACK still had tos 0x0.
+The SYN-ACK stays best-effort, because the stack sends it before each callback of the application.
 
 Host test: `native_diffserv`. **Verified on ESP32-P4 hardware**, read directly off the wire with tcpdump. The server default marked the HTTP response of `:80` as Expedited Forwarding (tos 0xb8). A listener value on `:8080` marked its responses AF41 (tos 0x88). A connection value marked its flow as Class Selector 6 (tos 0xc0).
 
@@ -639,7 +640,7 @@ server on the same core was under stress load at the same time, and the heap did
 
 The DMX512 + RDM (ANSI E1.20) light control codec. Default off. `server/peripherals/dmx` covers stage lights and the
 lights of a structure over RS-485. `protocore_dmx_build` and `protocore_dmx_get_channel` make and read the DMX512
-packet, which works by position. It is a start code (0x00 for dimmer data) and up to 512 channel octets, with no
+packet, which works by position. It is a start code (0x00 for dimmer data) and up to 512 channel bytes, with no
 checksum and no address in the frame.
 
 The RDM (Remote Device Management) functions build and read the management packet with an address,
@@ -761,7 +762,9 @@ position or the setpoint of a control loop. It is a pure codec, and a host test 
 
 `PROTOCORE_ENABLE_DNS_RESOLVER`
 
-An optional DNS resolver that checks each answer. Default off. `network_drivers/application/dns/dns_resolver` resolves a host name to an IPv4 address, through the `dns_gethostbyname` of lwIP. That call goes to `tcpip_thread` as the `http_client` calls do. The resolver can reject a suspicious answer: 0.0.0.0, a broadcast, a loopback or a multicast address.
+An optional DNS resolver that checks each answer. Default off. `network_drivers/application/dns/dns_resolver`
+resolves a host name to an IPv4 address with its own DNS query over UDP. The resolver can reject a suspicious answer:
+0.0.0.0, a broadcast, a loopback or a multicast address.
 
 Each of those is an indicator of spoofing or DNS rebinding for a remote host. The address classifier and verifier are pure, and a host test covers them. The resolve is for the ESP32 only, and it blocks. Thus call it off the hot path of a request.
 
@@ -938,7 +941,7 @@ An optional mesh of sibling cache nodes for the edge cache. It needs Edge Cache.
 
 On a full local miss, a node queries its configured sibling peers before it goes to the origin. It uses a plaintext `ProtoConn::PROTO_MESH` TCP link. It pulls a fresh copy from the peer that has it. Thus the group gets the origin once, and not once for each node.
 
-It only pulls, on a read. It has no push and no invalidation protocol. It also has no window of consistency across
+It only pulls, on a read. It has no push and no invalidation protocol, and no window of consistency across
 nodes. An old copy on a sibling ends at its own TTL, and the requester checks the freshness again when the copy arrives.
 The transfer carries the object and its freshness and age (the age propagation of RFC 9111 §4.2.3). It uses the same
 `edge_current_age()` math as the serve of a single node. An object that is fresh on a sibling serves for the rest of its
@@ -1021,7 +1024,7 @@ asset again.
 `PROTOCORE_ENABLE_ETHERNET`
 
 The start of wired Ethernet. Default off, and the ETH library does not link. When set, the physical layer
-gets `Physical.eth->init()` / `Physical.eth->ready()` beside `Physical.wifi->init()`. That is a thin
+gets `Physical.eth_init` / `Physical.eth_ready` beside `Physical.wifi_init`. That is a thin
 wrapper over the Arduino ETH library for an RMII PHY (LAN8720 / TLK110 / RTL8201 / DP83848). Thus the
 server runs over a wired uplink (PoE, a panel mount, a site with RF noise), in place of Wi-Fi or with it.
 The standard `ETH_PHY_*` build flags of your board give the PHY pins, address, type and clock.
@@ -1791,16 +1794,14 @@ These are the indication points that a control center sends as MMS Reads, on `se
 
 ## idemIP
 
-`PROTOCORE_ENABLE_IDEMIP`
-
-The idemIP stack in place of lwIP, under the same transport. Default off. `src/network_drivers/network/stack`
+The idemIP stack, under the transport. `ports/idemip`
 runs the units of idemIP over each interface. It holds each TCP connection with the timer of RFC 6298 and
 the fast retransmission of RFC 5681. It answers each `protocore_net_*` call of the transport: TCP listen,
 accept, connect, write and close, UDP bind, receive and send, and IGMP join and leave.
 
-`protocore_stack_net_start()` starts the task that runs the stack, when the interface is up. The counts
-that idemIP reads are in `vendor/board_profiles/stack_profile.h`. See
-`src/network_drivers/network/stack/stack_net/stack_net.h`.
+The first call that needs the stack starts the task that runs it. The counts
+that idemIP reads are in `ports/board_profiles/stack_profile.h`. See
+`ports/idemip/idemip_answers.h`.
 
 ## IEC 60870
 
@@ -2043,9 +2044,12 @@ and the filters of the network layer.
 
 `PROTOCORE_ENABLE_IPV6`
 
-Dual stack IPv6. Default off. The TCP and UDP listener ports already bind `IPADDR_TYPE_ANY`. Thus the server answers over IPv6 at the moment that the interface has a v6 address.
+Dual stack IPv6. Default off. The TCP and UDP listener ports already bind the address of any. Thus the server answers
+over IPv6 at the moment that the interface has a v6 address.
 
-`PROTOCORE_ENABLE_IPV6` turns IPv6 on for the Wi-Fi `netif`. `Physical.ip6->init()` starts SLAAC: a `fe80::` link-local address, and a global address if a router offers a prefix. `Physical.ip6->global_addr()` reads the global address from lwIP.
+`PROTOCORE_ENABLE_IPV6` turns IPv6 on for the Wi-Fi `netif`. `Physical.ip6->init()` starts SLAAC: a `fe80::`
+link-local address, and a global address if a router offers a prefix. `Physical.ip6->global_addr()` reads the global
+address from idemIP.
 
 The `protocore_ip` address core (`shared/ip/ip.h`) is one type, with a family tag, for both v4 and v6. It
 reads text as RFC 4291 gives it: the `::` zero compression, and the `::ffff:a.b.c.d` form with an IPv4
@@ -2053,7 +2057,7 @@ address in it. It writes the canonical form of RFC 5952. It puts each address in
 link-local, private ULA, multicast or global.
 
 The address core is pure, with the host test `native_ip`. The start of the `netif` is for the ESP32 only.
-Example: IPv6. It needs an lwIP built with `LWIP_IPV6=1`, and the standard Arduino-ESP32 core ships it.
+Example: IPv6.
 
 **Verified on ESP32-S3 hardware** (2026-07-19). SLAAC made a link-local address, a ULA address and a global
 address from a router. The dual stack `:80` listener answered real HTTP `GET` requests over IPv6 from a host
@@ -2536,7 +2540,7 @@ This flag builds a backend to put behind it: a RAM disk with no heap. It is a fi
 deterministic and the same as on the host. It is for temporary files and for tests, and it lets the file
 transfer servers run under a native test.
 
-The other backend of this library is the Arduino FS backend (the board layer, `test/core_setup/hal/esp`).
+The other backend of this library is the Arduino FS backend (the board layer, `ports/esp`).
 It holds a real `fs::FS` (LittleFS / SD / SPIFFS) for persistence, and it needs no flag here. Mount one at
 the start. For the RAM disk, that is
 `MntRam.backend(w); MntV.args.backend = MntRamV.backend; Mnt.mount(w);`. If there is no mount, the API
@@ -2612,7 +2616,8 @@ example Mpr121 writes the pad that you touch to the serial port. See `src/server
 
 `PROTOCORE_ENABLE_MQTT`
 
-An MQTT 3.1.1 client for publish and subscribe (raw lwIP, plaintext only). Default off. When set, `src/services/iot/mqtt/mqtt/mqtt.h` gives a persistent outbound client. It connects to a broker.
+An MQTT 3.1.1 client for publish and subscribe (TCP, plaintext only). Default off. When set,
+`src/services/iot/mqtt/mqtt/mqtt.h` gives a persistent outbound client. It connects to a broker.
 
 It sends a PUBLISH (QoS 0/1/2), and it does a SUBSCRIBE to topics. It gets the messages that come in through a callback, and it sends a keep-alive ping at an interval. This is the most common IoT message pattern, for a telemetry push and for remote commands.
 
@@ -2621,7 +2626,7 @@ Nothing blocks. `protocore_mqtt_connect()` returns at once, when the connect sta
 CONNACK), against `PROTOCORE_MQTT_CONNECT_MS`. Thus the caller does a poll of `protocore_mqtt_connected()`.
 
 The codec puts a packet in the wire buffer of the client, and sets a flag. The worker moves the bytes. A
-host test can cover the packet codec. The transport (DNS and raw lwIP TCP) is for the ESP32 only. `mqtts://` is
+host test can cover the packet codec. The transport (DNS and TCP) is for the ESP32 only. `mqtts://` is
 not available, because the library ships no TLS engine for the client side, and the client refuses it.
 
 It supports the full QoS 0/1/2 and the Last Will. For QoS on the outbound side, a DUP retransmission marks
@@ -2702,7 +2707,8 @@ codec, and the synchronous serial PHY and the BIU time sequence need hardware. D
 
 Optional decisions that adapt the network settings. When set, `server/net/netadapt` gives two pure decisions. `protocore_netadapt_window()` sets the size of the TCP receive window from the free heap. The window is larger when there is much RAM, and smaller when there is little.
 
-`protocore_netadapt_dhcp_fallback()` decides when to stop DHCP and use a static IP. The application applies the results (the lwIP window and the `netif` configuration). Default off.
+`protocore_netadapt_dhcp_fallback()` decides when to stop DHCP and use a static IP. The application applies the
+results (the TCP window and the `netif` configuration). Default off.
 
 ## NMEA 0183
 
@@ -3406,7 +3412,7 @@ argument drives it. The internal DMA / FORWARD / DEVICE lane is each for the rea
 itself.
 
 Each internal lane runs above the user lane (base PROTOCORE_PQ_INTERNAL_PRIORITY, with DMA the highest).
-They run below the lwIP `tcpip` and WiFi tasks. Thus internal input can always preempt user work, and
+They run below the stack task of idemIP and the WiFi tasks. Thus internal input can always preempt user work, and
 the network tasks still get time. `protocore_preempt_queue_priority()` reports the order.
 
 It uses no heap. Each lane has static FreeRTOS queue storage, with the compile time values
@@ -4214,7 +4220,7 @@ SmtpAlert ships a guide for a new user, from the start, with the setup of a Post
 
 `PROTOCORE_ENABLE_SNMP`
 
-The SNMP agent (v1/v2c, and v3 USM with SNMP_V3), over lwIP UDP. It has an ASN.1 BER codec with no heap,
+The SNMP agent (v1/v2c, and v3 USM with SNMP_V3), over UDP. It has an ASN.1 BER codec with no heap,
 and a fixed MIB table on UDP/161. Default off. This flag controls the BER codec. Its own unit test runs it
 separately (`env:native_snmp`).
 
@@ -4817,6 +4823,15 @@ The server credential is an Ed25519 raw public key (RFC 7250): a 32-byte public 
 that matches it. `tls_cert()` gives them to the engine. The engine uses no heap, and its state comes from the
 secure pool and the plaintext pool. Host tests cover the record layer, the connection and the key schedule (`native_tls_record`,
 `native_tls_conn`, `native_tls13_kdf`).
+
+## TLS Client
+
+`PROTOCORE_ENABLE_TLS_CLIENT`
+
+The client role of the TLS 1.3 engine. Default off. It needs `PROTOCORE_ENABLE_TLS`. When set, the engine
+sends a ClientHello, and reads the ServerHello and the flight of the server. It checks the CertificateVerify
+against the key of the server: RSA-2048, P-256 or Ed25519. A build without it refuses a connection in the
+client role, and holds no key of a peer.
 
 ## TLS Policy
 

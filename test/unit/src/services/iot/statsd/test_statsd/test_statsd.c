@@ -1,9 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "services/iot/statsd/statsd.h"
-#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 static const uint8_t *udp_cap(void)

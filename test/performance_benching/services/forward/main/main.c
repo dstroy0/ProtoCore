@@ -29,8 +29,8 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/network/forward/forward.h"
 
 #include <stdbool.h>
@@ -52,7 +52,8 @@ static uint8_t g_stage[1600];
 // Accepts and stages the frame (stand-in for handing bytes to an egress DMA descriptor).
 static bool stage_send(uint8_t, const uint8_t *d, uint16_t len, void *)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_stage), .src = (d), .bytes = ((len > sizeof(g_stage)) ? sizeof(g_stage) : len));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_stage), .src = (d),
+               .bytes = ((len > sizeof(g_stage)) ? sizeof(g_stage) : len));
     return true;
 }
 
@@ -97,7 +98,8 @@ static void add_ifaces(uint8_t n_if, protocore_if_send_fn send)
 
 void dbench_run(void)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame1500), .src = (frame64), .bytes = (14)); // L2 header, then a deterministic payload
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame1500), .src = (frame64),
+               .bytes = (14)); // L2 header, then a deterministic payload
     for (size_t i = 14; i < sizeof(frame1500); i++)
     {
         frame1500[i] = (uint8_t)(i * 31u);

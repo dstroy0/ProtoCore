@@ -182,10 +182,8 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
                                          .other = "Content-Disposition:", .cap = 20, .ci = EMBED_TRUE))
             {
                 const char *v = pos + 20;
-                while (*v == ' ')
-                {
-                    v++;
-                }
+                v += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = v, .cap = hlen - 20u, .other = " ",
+                                .other_cap = sizeof(" "), .ci = EMBED_FALSE);
                 // Extract filename before name: filename= appears after name= in the
                 // header. Thus extracting it first avoids corrupting name='s search
                 // when extract_quoted_param null-terminates the value in-place.
@@ -196,10 +194,8 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
                                               .other = "Content-Type:", .cap = 13, .ci = EMBED_TRUE))
             {
                 const char *v = pos + 13;
-                while (*v == ' ')
-                {
-                    v++;
-                }
+                v += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = v, .cap = hlen - 13u, .other = " ",
+                                .other_cap = sizeof(" "), .ci = EMBED_FALSE);
                 part->type = v;
             }
 

@@ -24,7 +24,7 @@ char buf[PROTOCORE_UDP_TELEMETRY_BUF];
 protocore_line line;
 protocore_line_init(&line, buf, sizeof(buf), "esp32");        // measurement name
 protocore_line_add_uint(&line, "heap", ESP.getFreeHeap());
-protocore_line_add_int(&line, "rssi", Physical.wifi->rssi());
+protocore_line_add_int(&line, "rssi", protocore_physical_rssi());
 protocore_line_add_float(&line, "temp", temperatureRead(), 1); // 1 decimal place
 protocore_udp_telemetry_cast(&line);                           // -> "esp32 heap=...i,rssi=...i,temp=..."
 ```
@@ -92,9 +92,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     UdpTelemetryV.collector.addr = COLLECTOR_IP;
     UdpTelemetryV.collector.port = COLLECTOR_PORT;

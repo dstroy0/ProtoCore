@@ -14,8 +14,8 @@
 // octets of the published big-endian length field, and an implementation that writes it in any other
 // width or order desynchronizes the stream on the very first frame.
 
-#include "services/iot/grpcweb/grpcweb.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/iot/grpcweb/grpcweb.h"
 
 #include <unity.h>
 

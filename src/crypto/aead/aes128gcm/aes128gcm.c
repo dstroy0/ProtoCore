@@ -7,7 +7,7 @@
  *
  * Two keyed concerns and one set of entries.
  *
- * HW path: the AES-128 block runs on the part's AES accelerator (test/core_setup/hal/esp/esp_aes_hal.h).
+ * HW path: the AES-128 block runs on the part's AES accelerator (ports/esp/esp_aes_hal.h).
  * SW path: the shared table-free software AES-128 (crypto/cipher/aes_block.h). The GCM construction
  * (GCTR, the 4-bit-table GHASH, the length block and the tag mask) is identical on both.
  *
@@ -22,7 +22,7 @@
 
 #if PROTOCORE_ENABLE_AES128GCM
 
-#include "server/core/worker/worker.h" // mmgr_zero_buf: a schedule that is done is zeroed
+#include "server/core/worker/worker.h" // mmgr_buf_zero: a schedule that is done is zeroed
 
 #if PROTOCORE_HAS_HW_AESGCM
 #endif
@@ -62,7 +62,7 @@ static inline void blk_free(Aes128Blk *b)
     // The accelerator's key bank is reloaded per block and holds nothing between them, but this
     // copy of the key does. It outlives the caller whenever the context is not a scratch borrow -
     // a TLS connection's keys live as long as the connection - so the bytes go here.
-    mmgr_zero_buf(b->key, sizeof(b->key));
+    mmgr_buf_zero(b->key, sizeof(b->key));
 }
 
 #endif
@@ -86,7 +86,7 @@ static inline void blk_free(Aes128Blk *b)
     // No vendor allocation to release, but the expanded schedule IS the key: every round key is
     // derived from it and the original is recoverable from the last one. It outlives the caller
     // whenever the context is not a scratch borrow. Thus the bytes go here.
-    mmgr_zero_buf(b->rk, sizeof(b->rk));
+    mmgr_buf_zero(b->rk, sizeof(b->rk));
 }
 
 #endif // !PROTOCORE_HAS_HW_AESGCM (SW path)
@@ -271,8 +271,8 @@ static void aes128gcm_key_release(uint8_t *work)
     blk_free(&w->blk);
     // H = E(K, 0^128) is derived from the key and forges a tag on its own. Thus it goes with it. The
     // rest of the context is per-record scratch over bytes the caller already holds.
-    mmgr_zero_buf(w->h, sizeof(w->h));
-    mmgr_zero_buf(w->ej0, sizeof(w->ej0));
+    mmgr_buf_zero(w->h, sizeof(w->h));
+    mmgr_buf_zero(w->ej0, sizeof(w->ej0));
 }
 
 static embed_bool aes128gcm_seal_record(uint8_t *work)

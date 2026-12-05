@@ -146,7 +146,7 @@ static H2Stream *alloc_stream(uint8_t *work, uint32_t id)
     return NULL; // at MAX_CONCURRENT_STREAMS
 }
 
-static void send_our_settings(uint8_t *work)
+static void send_our_settings(const uint8_t *work)
 {
     static const uint16_t ids[4] = {H2_SETTINGS_ENABLE_PUSH, H2_SETTINGS_MAX_CONCURRENT_STREAMS,
                                     H2_SETTINGS_INITIAL_WINDOW_SIZE, H2_SETTINGS_MAX_FRAME_SIZE};
@@ -626,18 +626,13 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
                 return EMBED_FALSE;
             }
             H2Stream *s = find_stream(work, h.stream_id);
+            if (s && (inc == 0 || s->send_window > (int32_t)(0x7FFFFFFFu - inc)))
+            {
+                send_rst(work, h.stream_id, inc == 0 ? H2_PROTOCOL_ERROR : H2_FLOW_CONTROL_ERROR);
+                return EMBED_TRUE; // the stream dies, the connection lives
+            }
             if (s)
             {
-                if (inc == 0 || s->send_window > (int32_t)(0x7FFFFFFFu - inc))
-                {
-                    uint32_t err = H2_FLOW_CONTROL_ERROR;
-                    if (inc == 0)
-                    {
-                        err = H2_PROTOCOL_ERROR;
-                    }
-                    send_rst(work, h.stream_id, err);
-                    return EMBED_TRUE; // the stream dies, the connection lives
-                }
                 s->send_window += (int32_t)inc;
             }
         }

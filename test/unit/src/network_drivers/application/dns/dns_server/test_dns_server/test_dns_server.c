@@ -1,15 +1,15 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-#include "numeros_scribo/numeros_scribo.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/dns/dns_server/dns_server.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "protocore_config.h"
 #include <stdint.h>
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -29,8 +29,10 @@ static size_t make_query(uint8_t *buf, uint16_t id, const char *name, uint16_t q
     const char *p = name;
     while (*p)
     {
-        const char *dot = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
-        size_t label = dot ? (size_t)(dot - p) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX);
+        const char *dot = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
+                                                      .byte = (uint8_t)('.')));
+        size_t label =
+            dot ? (size_t)(dot - p) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX);
         buf[n++] = (uint8_t)label;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf + n), .src = (p), .bytes = (label));
         n += label;
@@ -50,7 +52,10 @@ static size_t make_query(uint8_t *buf, uint16_t id, const char *name, uint16_t q
 
 static uint32_t resolve_foo(const char *name)
 {
-    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("foo.lan"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 ? 0xC0A80105u : 0;
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("foo.lan"), .cap = MMGR_CARCER_MAX,
+                        .ci = EMBED_FALSE)) == 0
+               ? 0xC0A80105u
+               : 0;
 }
 static uint32_t resolve_none(const char *name)
 {
@@ -429,7 +434,12 @@ void test_dns_add_and_lookup_guards()
     char nm[16];
     for (int i = 0; i < PROTOCORE_DNS_SERVER_MAX_RECORDS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (size_t)(sizeof(nm)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("h") - 1u), "h"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".lan") - 1u), ".lan"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (size_t)(sizeof(nm)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("h") - 1u), "h"},
+                                                      MMGR_I64,
+                                                      {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".lan") - 1u), ".lan"},
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         DnsServerV.rec.name = nm;
         DnsServerV.rec.a = 10;
         DnsServerV.rec.b = 0;

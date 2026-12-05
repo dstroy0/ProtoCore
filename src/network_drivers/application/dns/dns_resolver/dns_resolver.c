@@ -38,7 +38,7 @@ typedef struct
 static ResolverOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(dns_resolver_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_RESOLVER_BORROW));
+PROTOCORE_POOL_STORAGE(dns_resolver_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_RESOLVER_BORROW));
 LocusCarcerum(dns_resolver_span_site, MMGR_MAXIMUM_SECURITY(dns_resolver_span_cells));
 
 // The texts of the resolver: the owner name, and on the portable arm the query.
@@ -49,7 +49,7 @@ LocusCarcerum(dns_resolver_span_site, MMGR_MAXIMUM_SECURITY(dns_resolver_span_ce
     (PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX) + PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX + 32))
 #endif
 // The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(dns_resolver_text_cells, DNS_RESOLVER_TEXT_BYTES);
+PROTOCORE_POOL_STORAGE(dns_resolver_text_cells, DNS_RESOLVER_TEXT_BYTES);
 LocusCarcerum(dns_resolver_text_site, MMGR_MAXIMUM_SECURITY(dns_resolver_text_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -76,7 +76,7 @@ uint8_t *protocore_dns_resolver_span(void)
 #define PROTOCORE_DNS_RCODE_MASK 0x000Fu ///< RCODE: 0 is no error (RFC 1035 sec 4.1.1)
 #define PROTOCORE_DNS_RR_FIXED 10u       ///< TYPE, CLASS, TTL, RDLENGTH ahead of RDATA (RFC 1035 sec 4.1.3)
 #define PROTOCORE_DNS_A_RDLEN 4u         ///< the A RDATA is four octets (RFC 1035 sec 3.4.1)
-#define PROTOCORE_DNS_PORT 53u           ///< the server port a query is sent to (RFC 1035 sec 4.2.1)
+#define PROTOCORE_DNS_PORT 53u           ///< the server port of a query (RFC 1035 sec 4.2.1)
 
 // ---------------------------------------------------------------------------
 // The resolver's state, and the handle that reaches it
@@ -85,8 +85,8 @@ uint8_t *protocore_dns_resolver_span(void)
 /**
  * @brief The resolver's compile-time storage: the borrowed spans, the query in flight, its timer.
  *
- * The spans are borrowed once from the secure pool, whose release wipes and whose region is disjoint
- * from plaintext, and held for the life of the program.
+ * The spans come one time from the secure pool. Its release wipes, and its region does not overlap
+ * plaintext. The module keeps the spans for the life of the program.
  */
 struct ResolverStorage
 {
@@ -96,10 +96,10 @@ struct ResolverStorage
     embed_atomic_u32 done; ///< the callback ran
     embed_atomic_u32 ok;   ///< and it carried an address
 #else
-    mmgr_span tx;     ///< the query message in flight
-    uint16_t id;      ///< the ID of the query in flight (RFC 1035 sec 4.1.1)
-    uint32_t answer;  ///< host order, 0 until a response parses
-    embed_bool done;  ///< a response parsed
+    mmgr_span tx;    ///< the query message in flight
+    uint16_t id;     ///< the ID of the query in flight (RFC 1035 sec 4.1.1)
+    uint32_t answer; ///< host order, 0 until a response parses
+    embed_bool done; ///< a response parsed
 #endif
     uint32_t timer;  ///< the millisecond the query in flight left at
     embed_bool busy; ///< a query is out; a second host waits for it
@@ -170,7 +170,7 @@ static embed_bool ip_plausible(uint32_t ip)
     {
     case PROTOCORE_IP_UNSPECIFIED: // 0.0.0.0 - blocked / no answer
     case PROTOCORE_IP_BROADCAST:   // 255.255.255.255 - never a host
-    case PROTOCORE_IP_LOOPBACK:    // 127.x - a name resolving back to this host
+    case PROTOCORE_IP_LOOPBACK:    // 127.x - a name that resolves back to this host
     case PROTOCORE_IP_MULTICAST:   // 224-239 - never an A record host
         return EMBED_FALSE;
     default:
@@ -182,7 +182,7 @@ static embed_bool ip_plausible(uint32_t ip)
 // The wire: one question out, one address back
 // ---------------------------------------------------------------------------
 
-// Write a header carrying @p id with RD set and QDCOUNT 1, then the name, QTYPE A, QCLASS IN.
+// Write a header with @p id, RD set and QDCOUNT 1, then the name, QTYPE A, QCLASS IN.
 // Returns the octets written, or 0 when the name does not encode or does not fit @p cap.
 static size_t question_build(uint8_t *out, size_t cap, uint16_t id, const char *host)
 {
@@ -240,8 +240,8 @@ static embed_bool name_bind(uint8_t *work)
     return EMBED_CALL(spat.has_storage, SpatiumCfg, .span = DNS_RESOLVER_CTX(work)->name);
 }
 
-// Read the first A record out of @p pkt into @p out_ip, host order. Accepts the message only when
-// its ID is @p id, QR is set, and RCODE is 0 (RFC 1035 sec 4.1.1, RFC 5452 sec 9.1).
+// Read the first A record out of @p pkt into @p out_ip, host order. Accept the message only when
+// its ID is @p id, its QR bit is 1, and its RCODE is 0 (RFC 1035 sec 4.1.1, RFC 5452 sec 9.1).
 static embed_bool answer_read(uint8_t *work, const uint8_t *pkt, size_t len, uint16_t id, uint32_t *out_ip)
 {
     if (pkt == NULL || out_ip == NULL || len < PROTOCORE_DNS_HDR_LEN || !name_bind(work))
@@ -262,7 +262,7 @@ static embed_bool answer_read(uint8_t *work, const uint8_t *pkt, size_t len, uin
     }
 
     // Step over the question section: each entry is a QNAME then QTYPE + QCLASS. The name goes into
-    // the borrow and is discarded; what the walk wants from the decode is where the fields begin.
+    // the borrow, and the walk drops it. The walk needs only the start of the fields from the decode.
     size_t off = PROTOCORE_DNS_HDR_LEN;
     char *name = (char *)DNS_RESOLVER_CTX(work)->name.buf;
     for (uint16_t q = 0; q < qd; q++)
@@ -286,8 +286,8 @@ static embed_bool answer_read(uint8_t *work, const uint8_t *pkt, size_t len, uin
         off += 4;
     }
 
-    // The first A record wins. A name that CNAMEs somewhere else answers with both records, and the
-    // address is the one this resolver was asked for. Thus any other TYPE is stepped over.
+    // The first A record wins. A name with a CNAME to another name answers with both records, and the
+    // address is the answer to the question of this resolver. Thus the walk steps over any other TYPE.
     for (uint16_t r = 0; r < an; r++)
     {
         DnsWireV.msg.pkt = pkt;
@@ -338,6 +338,17 @@ static uint32_t dns_now(void)
     return Clock.ms;
 }
 
+// Write the reported address: the host-order word, and its four octets in wire order (RFC 791 app. B).
+// Every report goes through here. Thus ResolverV.u32 and ResolverV.ip always name one address.
+static void resolved_store(uint32_t host_order)
+{
+    ResolverV.u32 = host_order;
+    ResolverV.ip[0] = (uint8_t)(host_order >> 24); // narrow: the top octet, the first on the wire
+    ResolverV.ip[1] = (uint8_t)(host_order >> 16); // narrow: the second octet
+    ResolverV.ip[2] = (uint8_t)(host_order >> 8);  // narrow: the third octet
+    ResolverV.ip[3] = (uint8_t)host_order;         // narrow: the low octet, the last on the wire
+}
+
 #if PROTOCORE_HAS_VENDOR_DNS_RESOLVER
 
 // The marshal record: the name to resolve and the borrow its outcome lands in, carried onto the
@@ -368,8 +379,8 @@ static uint32_t addr_host_order(const protocore_net_ip *a)
     return ((uint32_t)b[0] << 24) | ((uint32_t)b[1] << 16) | ((uint32_t)b[2] << 8) | (uint32_t)b[3];
 }
 
-// The stack's completion, on its own thread: lands the address, then the flags the caller's tick
-// reads. The flags are atomic. Thus the address write is ordered ahead of them across that seam.
+// The completion of the stack, on its own thread: it writes the address, then the flags that the tick
+// of the caller reads. The flags are atomic. Thus the address write comes before them across that seam.
 static void dns_found(const char *name, const protocore_net_ip *addr, void *arg)
 {
     (void)name;
@@ -388,7 +399,7 @@ static protocore_net_err dns_ask(protocore_net_call *c)
 {
     DnsMarshal *m = (DnsMarshal *)c;
     protocore_net_err e = protocore_net_dns_resolve(m->host, &DNS_RESOLVER_CTX(m->work)->addr, dns_found, m->work);
-    if (e == PROTOCORE_NET_OK) // already held
+    if (e == PROTOCORE_NET_OK) // the cache of the stack has it
     {
         flag_set(&DNS_RESOLVER_CTX(m->work)->ok, 1u);
         flag_set(&DNS_RESOLVER_CTX(m->work)->done, 1u);
@@ -402,7 +413,7 @@ static protocore_net_err dns_ask(protocore_net_call *c)
 
 void protocore_resolver_resolve(uint8_t *work)
 {
-    ResolverV.u32 = 0;
+    resolved_store(0u);
     ResolverV.state = PROTOCORE_DNS_FAILED;
     const char *host = ResolverV.query.host;
     if (host == NULL)
@@ -413,7 +424,7 @@ void protocore_resolver_resolve(uint8_t *work)
     protocore_net_ip literal;
     if (protocore_net_ip_parse(host, &literal)) // dotted-quad fast path, no query
     {
-        ResolverV.u32 = addr_host_order(&literal);
+        resolved_store(addr_host_order(&literal));
         ResolverV.state = PROTOCORE_DNS_READY;
         return;
     }
@@ -428,7 +439,7 @@ void protocore_resolver_resolve(uint8_t *work)
             {
                 return;
             }
-            ResolverV.u32 = addr_host_order(&DNS_RESOLVER_CTX(work)->addr);
+            resolved_store(addr_host_order(&DNS_RESOLVER_CTX(work)->addr));
             ResolverV.state = PROTOCORE_DNS_READY;
             return;
         }
@@ -449,14 +460,14 @@ void protocore_resolver_resolve(uint8_t *work)
     m.host = host;
     (void)protocore_net_call_marshal(dns_ask, &m.base);
 
-    // Already held. Thus the callback ran inside the marshal and there is nothing to wait for.
+    // The cache of the stack had it. Thus the callback ran inside the marshal, and there is nothing to wait for.
     if (flag_is_set(&DNS_RESOLVER_CTX(work)->done))
     {
         if (!flag_is_set(&DNS_RESOLVER_CTX(work)->ok))
         {
             return;
         }
-        ResolverV.u32 = addr_host_order(&DNS_RESOLVER_CTX(work)->addr);
+        resolved_store(addr_host_order(&DNS_RESOLVER_CTX(work)->addr));
         ResolverV.state = PROTOCORE_DNS_READY;
         return;
     }
@@ -466,7 +477,7 @@ void protocore_resolver_resolve(uint8_t *work)
 }
 
 // Reports false and changes nothing. The nameserver list is the stack's, learned from DHCP.
-void protocore_resolver_set_server(uint8_t *work)
+void protocore_resolver_set_server(const uint8_t *work)
 {
     (void)work;
     ResolverV.ok = EMBED_FALSE;
@@ -495,7 +506,7 @@ static embed_bool client_bind(uint8_t *work)
 
 // The nameserver to ask: the one that the stack holds, from a DHCPACK or from set_server. Where the stack holds none,
 // PROTOCORE_DNS_SERVER. False where neither gives an address.
-static embed_bool server_find(uint8_t *work, protocore_ip *server)
+static embed_bool server_find(const uint8_t *work, protocore_ip *server)
 {
     if (protocore_net_dns_server_get(server))
     {
@@ -507,14 +518,14 @@ static embed_bool server_find(uint8_t *work, protocore_ip *server)
     return IpV.ok;
 }
 
-// Take a response, on the listener's drain. Always armed: busy is the sending side. Thus this runs
-// whether or not a query is out. Anything that does not parse as an answer to the query in flight is
-// ignored, and that query keeps waiting and not failing on it.
+// Take a response, on the drain of the listener. It is always armed, because busy applies only to the
+// send side. Thus this runs with or without a query out. It ignores anything that does not parse as an
+// answer to the query in flight. That query then continues to wait, and does not fail on it.
 static void dns_reply(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *arg)
 {
     (void)peer;
-    // UdpListener fixes this signature and hands back whatever listen was given, which is the
-    // borrow the query in flight lives in.
+    // UdpListener sets this signature, and gives back the context of the listen. That context is
+    // the borrow of the query in flight.
     uint8_t *work = (uint8_t *)arg;
     uint32_t ip = 0;
     if (answer_read(work, data, len, DNS_RESOLVER_CTX(work)->id, &ip))
@@ -524,9 +535,9 @@ static void dns_reply(const uint8_t *data, size_t len, const struct protocore_ud
     }
 }
 
-// The stack holds the nameserver, as the server table of lwIP does. Thus the first server of the next DHCPACK takes its
+// The stack holds the nameserver. Thus the first server of the next DHCPACK takes its
 // place again (RFC 2132 sec 3.8).
-void protocore_resolver_set_server(uint8_t *work)
+void protocore_resolver_set_server(const uint8_t *work)
 {
     ResolverV.ok = EMBED_FALSE;
     const char *ip = ResolverV.server.ip;
@@ -547,7 +558,7 @@ void protocore_resolver_set_server(uint8_t *work)
 
 void protocore_resolver_resolve(uint8_t *work)
 {
-    ResolverV.u32 = 0;
+    resolved_store(0u);
     ResolverV.state = PROTOCORE_DNS_FAILED;
     const char *host = ResolverV.query.host;
     if (host == NULL)
@@ -561,8 +572,8 @@ void protocore_resolver_resolve(uint8_t *work)
     Ip.parse(work);
     if (IpV.ok) // a dotted quad answers itself, no query
     {
-        ResolverV.u32 = ((uint32_t)literal.bytes[0] << 24) | ((uint32_t)literal.bytes[1] << 16) |
-                        ((uint32_t)literal.bytes[2] << 8) | (uint32_t)literal.bytes[3];
+        resolved_store(((uint32_t)literal.bytes[0] << 24) | ((uint32_t)literal.bytes[1] << 16) |
+                       ((uint32_t)literal.bytes[2] << 8) | (uint32_t)literal.bytes[3]);
         ResolverV.state = PROTOCORE_DNS_READY;
         return;
     }
@@ -573,7 +584,7 @@ void protocore_resolver_resolve(uint8_t *work)
         if (DNS_RESOLVER_CTX(work)->done)
         {
             DNS_RESOLVER_CTX(work)->busy = EMBED_FALSE;
-            ResolverV.u32 = DNS_RESOLVER_CTX(work)->answer;
+            resolved_store(DNS_RESOLVER_CTX(work)->answer);
             ResolverV.state = PROTOCORE_DNS_READY;
             return;
         }
@@ -592,7 +603,7 @@ void protocore_resolver_resolve(uint8_t *work)
         return;
     }
 
-    // The handler is given these bytes back. Thus the drain reaches the query it is answering.
+    // The handler gets these bytes back. Thus the drain gets to the query of its answer.
     UdpListenerV.port = PROTOCORE_DNS_CLIENT_PORT;
     UdpListenerV.bind.handler = dns_reply;
     UdpListenerV.bind.handler_ctx = work;
@@ -654,8 +665,9 @@ void protocore_resolver_query_build(const uint8_t *work)
 
 void protocore_resolver_answer_parse(uint8_t *work)
 {
-    ResolverV.u32 = 0;
-    ResolverV.ok = answer_read(work, ResolverV.answer.pkt, ResolverV.answer.len, ResolverV.query.id, &ResolverV.u32);
+    uint32_t host_order = 0u;
+    ResolverV.ok = answer_read(work, ResolverV.answer.pkt, ResolverV.answer.len, ResolverV.query.id, &host_order);
+    resolved_store(host_order);
 }
 
 void protocore_resolver_resolve_verified(uint8_t *work)
@@ -667,7 +679,7 @@ void protocore_resolver_resolve_verified(uint8_t *work)
     }
     if (!ip_plausible(ResolverV.u32))
     {
-        ResolverV.u32 = 0;
+        resolved_store(0u);
         ResolverV.state = PROTOCORE_DNS_FAILED;
     }
 }

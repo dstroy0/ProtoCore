@@ -5,7 +5,7 @@
 ## What this example teaches
 
 In the other examples the device is a server. Here it is a **client**. `http_get(url, &r)` does a blocking
-GET over raw lwIP, for a webhook, a telemetry push, or a REST call to a remote service. DNS gives the address
+GET over TCP, for a webhook, a telemetry push, or a REST call to a remote service. DNS gives the address
 of the host, or the client uses the host directly when it is an IPv4 address. The response status and body
 go into a fixed static buffer (no heap).
 
@@ -27,7 +27,7 @@ and `r.body`/`r.body_len` hold the body, which has a bound.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1" \
   --lib="." examples/L7-Application/HttpClient/HttpClient.ino
 ```
 
@@ -46,7 +46,7 @@ The complete sketch ([`HttpClient.ino`](HttpClient.ino)), the same as the file:
  * @file HttpClient.ino
  * @brief Outbound HTTP client: the device sends requests to a remote server.
  *
- * A blocking GET/POST over raw lwIP, for a webhook, a telemetry push, or a REST
+ * A blocking GET/POST over TCP, for a webhook, a telemetry push, or a REST
  * call from the device. DNS gives the address of the host, or the client uses the host
  * directly when it is an IPv4 address. The response status and body go into a
  * fixed static buffer (no heap).
@@ -89,9 +89,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     HttpClientV.target.url = URL;
     HttpClient.get(protocore_http_client_span());

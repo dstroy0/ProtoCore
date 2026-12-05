@@ -3,7 +3,7 @@
 //
 // Host-side microbenchmark for the SMTP client (RFC 5321): the full smtp_run() dialogue end to end -
 // greeting/EHLO/MAIL FROM/RCPT TO/DATA/message-build (CRLF-normalize + dot-stuff)/QUIT - driven over a
-// scripted in-memory transport (canned server replies, sink send). Thus it is pure (no lwIP, no TLS). This
+// scripted in-memory transport (canned server replies, sink send). Thus it is pure (no network, no TLS). This
 // exercises the reply parser (reply_complete, the untrusted-input hot op) + the message builder together.
 // The device number comes from the rig /bench smtp_run op; this host ns/op is a relative baseline. Build:
 //
@@ -86,7 +86,8 @@ int main(void)
                 sink += (int)smtp_run(&cfg, &msg, scr_send, scr_recv, NULL, &sc);
             },
             ns);
-        hbench_row("smtp", "smtp_run full dialogue", ns, (double)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX));
+        hbench_row("smtp", "smtp_run full dialogue", ns,
+                   (double)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX));
         (void)sink;
     }
 

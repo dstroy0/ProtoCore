@@ -5,8 +5,8 @@
  * @file udp.c
  * @brief The two sides of UDP, joined. See udp.h.
  *
- * Nothing runs here. The file exists to hold the one table that names the listener and the client,
- * so a caller reaches both through @ref Udp and neither half has to know the other exists.
+ * Nothing runs here. The file holds only the table that names the listener and the client. Thus a
+ * caller gets to both through @ref Udp, and neither half needs to know the other.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -20,9 +20,9 @@
 
 EMBED_BEGIN_DECLS
 
-// RFC 768 gives the datagram a source port and a destination port; a bound port that receives is
-// the listener, and sending to a destination is the client. Designated. Thus a member's position in
-// the struct does not decide what it binds to.
+// RFC 768 gives the datagram a source port and a destination port. A bound port that receives is
+// the listener, and a send to a destination is the client. The initializer names each member. Thus
+// the position of a member in the struct does not decide what it binds to.
 UdpNs Udp = {.listener = &UdpListener, .client = &UdpClient};
 
 EMBED_END_DECLS

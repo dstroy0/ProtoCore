@@ -311,14 +311,14 @@ typedef struct
     void (*const parse_ack)(const uint8_t *work);
     void (*const parse_connack)(const uint8_t *work);
     void (*const parse_suback)(const uint8_t *work);
-    void (*const on_message)(const uint8_t *work);
-    void (*const connect)(const uint8_t *work);
-    void (*const publish)(const uint8_t *work);
-    void (*const subscribe)(const uint8_t *work);
-    void (*const unsubscribe)(const uint8_t *work);
-    void (*const loop)(const uint8_t *work);
+    void (*const on_message)(uint8_t *work);
+    void (*const connect)(uint8_t *work);
+    void (*const publish)(uint8_t *work);
+    void (*const subscribe)(uint8_t *work);
+    void (*const unsubscribe)(uint8_t *work);
+    void (*const loop)(uint8_t *work);
     void (*const connected)(const uint8_t *work);
-    void (*const disconnect)(const uint8_t *work);
+    void (*const disconnect)(uint8_t *work);
 } MqttNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs is an
@@ -337,14 +337,14 @@ void protocore_mqtt_parse_publish(const uint8_t *work);
 void protocore_mqtt_parse_ack(const uint8_t *work);
 void protocore_mqtt_parse_connack(const uint8_t *work);
 void protocore_mqtt_parse_suback(const uint8_t *work);
-void protocore_mqtt_on_message(const uint8_t *work);
-void protocore_mqtt_connect(const uint8_t *work);
-void protocore_mqtt_publish(const uint8_t *work);
-void protocore_mqtt_subscribe(const uint8_t *work);
-void protocore_mqtt_unsubscribe(const uint8_t *work);
-void protocore_mqtt_loop(const uint8_t *work);
+void protocore_mqtt_on_message(uint8_t *work);
+void protocore_mqtt_connect(uint8_t *work);
+void protocore_mqtt_publish(uint8_t *work);
+void protocore_mqtt_subscribe(uint8_t *work);
+void protocore_mqtt_unsubscribe(uint8_t *work);
+void protocore_mqtt_loop(uint8_t *work);
 void protocore_mqtt_connected(const uint8_t *work);
-void protocore_mqtt_disconnect(const uint8_t *work);
+void protocore_mqtt_disconnect(uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Mqtt.encode_remaining_length(work)` resolves to a

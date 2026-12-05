@@ -30,7 +30,7 @@
 #include "server/core/worker/worker.h"                   // Workers.wake() wakes the worker task that owns it.
 
 // Listener pool - all storage in BSS.
-Listener listener_pool[MAX_LISTENERS];
+Listener listener_pool[MAX_LISTENERS] PROTOCORE_POOL_PLACEMENT;
 
 // Per-connection callbacks defined in tcp.c.
 extern protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbuf *p, protocore_net_err err);
@@ -48,7 +48,7 @@ typedef struct
 static TcpListenerOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(tcp_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_LISTENER_BORROW));
+PROTOCORE_POOL_STORAGE(tcp_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_LISTENER_BORROW));
 LocusCarcerum(tcp_listener_span_site, MMGR_MINIMUM_SECURITY(tcp_listener_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -390,7 +390,7 @@ static embed_bool allowlist_admits(const uint8_t *work, const protocore_ip *addr
     return EMBED_FALSE;
 }
 
-void protocore_tcp_listener_ip_allowed(uint8_t *work)
+void protocore_tcp_listener_ip_allowed(const uint8_t *work)
 {
     TcpListenerV.ok = allowlist_admits(work, TcpListenerV.gate.addr);
 }
@@ -449,9 +449,9 @@ void protocore_tcp_listener_listener_queue(const uint8_t *work)
 #endif // PROTOCORE_WORKER_COUNT > 1
 
 // Posts @p evt to the queue that drains its connection: the queue of the owner worker, or with one worker the queue of
-// listener @p listener_idx. The stack task posts from its callbacks, while the worker writes the members of TcpListenerV
-// for its own calls. Thus this call takes its operands as parameters, and reads and writes no member of TcpListenerV.
-// EMBED_TRUE where the queue took the event.
+// listener @p listener_idx. The stack task posts from its callbacks, while the worker writes the members of
+// TcpListenerV for its own calls. Thus this call takes its operands as parameters, and reads and writes no member of
+// TcpListenerV. EMBED_TRUE where the queue took the event.
 embed_bool protocore_tcp_listener_post(uint8_t listener_idx, const TcpEvt *evt)
 {
     if (evt == NULL || evt->slot_id >= CONN_POOL_SLOTS)
@@ -640,12 +640,9 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
 #endif
 
 #if PROTOCORE_ENABLE_TLS
-    // TLS listeners begin a handshake immediately; the session loop pumps it.
+    // The worker begins the handshake of a TLS connection at its first record. The begin writes the operands that the
+    // worker writes for its own calls, and this accept runs in the stack task. Thus the accept only marks the entry.
     slot->tls = lst->tls ? 1 : 0;
-    if (lst->tls && protocore_tcp_secure_layer != NULL)
-    {
-        (void)protocore_tcp_secure_layer->conn_begin(free_slot);
-    }
 #else
     slot->tls = 0;
 #endif
@@ -666,7 +663,7 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
 
 static protocore_net_err listener_pcb_marshal(uint8_t idx, uint16_t port, embed_bool create);
 
-void protocore_tcp_listener_add(uint8_t *work)
+void protocore_tcp_listener_add(uint8_t *work) // NOSONAR(c:S995): the TcpListenerNs table fixes it
 {
     if (TcpListenerV.idx >= MAX_LISTENERS)
     {
@@ -855,7 +852,7 @@ void protocore_tcp_listener_set_idle(const uint8_t *work)
     TcpListenerV.ok = EMBED_FALSE;
 }
 
-void protocore_tcp_listener_add_dynamic(uint8_t *work)
+void protocore_tcp_listener_add_dynamic(uint8_t *work) // NOSONAR(c:S995): the TcpListenerNs table fixes it
 {
     if (TcpListenerV.idx >= MAX_LISTENERS)
     {

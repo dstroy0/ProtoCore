@@ -59,15 +59,30 @@ def wrap_all_between(content, heading_regex, next_heading_regex, summary_text_bu
 #
 # Doxygen ends a details element at a markdown heading, and then the close tag has no open tag. An HTML
 # heading does not end it, and GitHub renders the two the same.
-def html_headings_in_details(content):
-    def body(match):
-        return re.sub(
-            r"(?m)^(#{1,6}) (.+?)\s*$",
-            lambda h: "<h%d>%s</h%d>" % (len(h.group(1)), h.group(2), len(h.group(1))),
-            match.group(0),
-        )
+HEADING = re.compile(r"(?m)^(#{1,6}) (.*\S)")
+SPACE_RUN = re.compile(r"\s*")
 
-    return re.sub(r"<details>.*?</details>", body, content, flags=re.S)
+
+def headings_to_html(text):
+    """Each Markdown heading line of text as an HTML heading.
+
+    The space after the heading text goes too, and so do the blank lines after it, up to the newline that ends the
+    last of them. At the end of the text, all of the space goes.
+    """
+    out, at = [], 0
+    for h in HEADING.finditer(text, at):
+        if h.start() < at:
+            continue
+        out.append(text[at : h.start()])
+        out.append("<h%d>%s</h%d>" % (len(h.group(1)), h.group(2), len(h.group(1))))
+        end = SPACE_RUN.match(text, h.end()).end()
+        at = end if end == len(text) else text.rfind("\n", h.end(), end)
+    out.append(text[at:])
+    return "".join(out)
+
+
+def html_headings_in_details(content):
+    return re.sub(r"<details>.*?</details>", lambda m: headings_to_html(m.group(0)), content, flags=re.S)
 
 
 if __name__ == "__main__":
@@ -87,7 +102,7 @@ if __name__ == "__main__":
     )
     updated = html_headings_in_details(updated)
 
-    # `--check` is the one convention across tools/ci_tooling/ (see tools/ci_tooling/README.md).
+    # `--check` is the single convention across tools/ci_tooling/ (see tools/ci_tooling/README.md).
     if "--check" in sys.argv[1:]:
         if updated != content:
             print(f"STALE: {changelog_path} is not decorated; rerun decorate_changelog.py", file=sys.stderr)

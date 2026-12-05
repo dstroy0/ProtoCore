@@ -7,7 +7,7 @@
 //   - http_client_parse_response() : locate the status code and body, bounded by Content-Length /
 //                                    connection-close, or decoded from chunked transfer-encoding.
 // These are pure string functions (no sockets, no heap) - the same code the host suite unit-tests in
-// test/test_http_client. The lwIP/mbedTLS transport (http_get/http_post, protocore_client_*, the TLS BIO)
+// test/test_http_client. The TCP/TLS transport (http_get/http_post, TcpClient, the TLS seam)
 // is ESP32-only and deliberately OUT OF SCOPE: this rig has no network up. Thus no real DNS/TCP/TLS
 // transaction is ever issued - only the CPU-side codec is timed. (Enabling PROTOCORE_ENABLE_HTTP_CLIENT
 // still compiles + links that transport TU via the Library Dependency Finder. We simply never call
@@ -25,8 +25,8 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "services/net/http_client/http_client.h"
 
 #include <stdbool.h>

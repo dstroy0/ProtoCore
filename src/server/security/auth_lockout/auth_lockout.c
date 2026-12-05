@@ -24,7 +24,7 @@ EMBED_BEGIN_DECLS
 
 typedef struct
 {
-    protocore_ip addr;      ///< source address (family protocore_ip_family::PROTOCORE_IP_NONE marks an empty bucket).
+    protocore_ip addr;      ///< source address (family IpFamily::PROTOCORE_IP_NONE marks an empty bucket).
     uint32_t lock_start_ms; ///< millis() when the current lockout began.
     uint32_t lock_ms;       ///< current lockout duration (0 = not locked).
     uint32_t last_ms;       ///< millis() of the last recorded failure (LRU eviction).
@@ -104,7 +104,7 @@ typedef struct
 static LockoutOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(auth_lockout_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_AUTH_LOCKOUT_BORROW));
+PROTOCORE_POOL_STORAGE(auth_lockout_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_AUTH_LOCKOUT_BORROW));
 LocusCarcerum(auth_lockout_span_site, MMGR_MAXIMUM_SECURITY(auth_lockout_span_cells));
 
 uint8_t *protocore_auth_lockout_span(void)

@@ -21,9 +21,9 @@
 #ifndef PROTOCORE_MNT_MOCK_H
 #define PROTOCORE_MNT_MOCK_H
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "server/storage/mnt/mnt.h"
 
 #define MOCK_MNT_FILES 16
@@ -85,7 +85,8 @@ static inline int mock_mnt_find(const char *path)
 {
     for (int i = 0; i < g_mock_mnt.count; i++)
     {
-        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_mock_mnt.files[i].path), .other = (path), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_mock_mnt.files[i].path), .other = (path),
+                         .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             return i;
         }
@@ -107,7 +108,8 @@ static inline void mock_mnt_add(const char *path, const uint8_t *data, size_t si
 
 static inline void mock_mnt_add_text(const char *path, const char *text, uint32_t mtime)
 {
-    mock_mnt_add(path, (const uint8_t *)text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), mtime);
+    mock_mnt_add(path, (const uint8_t *)text,
+                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), mtime);
 }
 
 static inline void mock_mnt_set(const uint8_t *data, size_t size)
@@ -156,7 +158,9 @@ static inline void mock_mnt_fail_open(const char *path)
 
 static inline int mock_mnt_open(const char *path, int mode)
 {
-    if (g_mock_mnt.open_fail_path && g_mock_mnt.open_fail_path[0] && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = (g_mock_mnt.open_fail_path), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if (g_mock_mnt.open_fail_path && g_mock_mnt.open_fail_path[0] &&
+        (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = (g_mock_mnt.open_fail_path),
+                     .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         return -1;
     }

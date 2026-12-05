@@ -15,6 +15,7 @@ protocore_add_module(network_drivers/presentation/ssh/connection
     network_drivers/presentation/ssh/server
     network_drivers/presentation/ssh/transport/transport
     network_drivers/transport/tcp
+    network_drivers/transport/tcp/protocol
     shared/ip
     shared/log
 )

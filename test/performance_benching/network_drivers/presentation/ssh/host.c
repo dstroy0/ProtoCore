@@ -4,7 +4,7 @@
 // Host-side microbenchmark for the SSH server's hot cryptographic ops. The first is the curve25519 KEX (x25519
 // ephemeral gen + shared secret). The second is the ssh-ed25519 host-key signature over the exchange hash: the
 // one-time-per-connection handshake cost. The third is the chacha20-poly1305@openssh.com record layer: the per-packet,
-// steady-state throughput op. Pure (no socket / no lwIP), but it pulls in the field arithmetic + SHA-512 + ChaCha20 +
+// steady-state throughput op. Pure (no socket), but it pulls in the field arithmetic + SHA-512 + ChaCha20 +
 // Poly1305. Thus link those.
 //
 // NOTE: on host, curve25519/ed25519 field inversion runs in software (Fermat a^(p-2)). On the ESP32, the MPI/RSA

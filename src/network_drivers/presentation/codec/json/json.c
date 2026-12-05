@@ -429,6 +429,37 @@ static const char *skip_string(const char *p)
     return p;
 }
 
+// Skip one JSON object or array at p to the bracket that closes it. A string inside it may hold brackets. Returns the
+// pointer just past the close, or the terminator of an unterminated container.
+static const char *skip_container(const char *p)
+{
+    const char open = *p;
+    const char close = (open == '{') ? '}' : ']';
+    int depth = 0;
+    while (*p)
+    {
+        if (*p == '"')
+        {
+            p = skip_string(p);
+            continue;
+        }
+        if (*p == open)
+        {
+            depth++;
+        }
+        else if (*p == close)
+        {
+            depth--;
+            if (depth == 0)
+            {
+                return p + 1;
+            }
+        }
+        p++;
+    }
+    return p;
+}
+
 // Skip one JSON value starting at p (ws already consumed). Returns the pointer
 // just past the value.
 static const char *skip_value(const char *p)
@@ -439,31 +470,7 @@ static const char *skip_value(const char *p)
     }
     if (*p == '{' || *p == '[')
     {
-        char open = *p;
-        char close = (open == '{') ? '}' : ']';
-        int depth = 0;
-        while (*p)
-        {
-            if (*p == '"')
-            {
-                p = skip_string(p);
-                continue;
-            }
-            if (*p == open)
-            {
-                depth++;
-            }
-            else if (*p == close)
-            {
-                depth--;
-                if (depth == 0)
-                {
-                    return p + 1;
-                }
-            }
-            p++;
-        }
-        return p;
+        return skip_container(p);
     }
     // primitive: number / true / false / null
     while (*p && *p != ',' && *p != '}' && *p != ']' && !is_ws(*p))

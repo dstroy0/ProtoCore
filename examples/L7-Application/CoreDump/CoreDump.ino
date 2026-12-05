@@ -36,7 +36,7 @@
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/application/file_serving/file_serving.h"
-#include "test/core_setup/hal/esp/esp_mnt_fs.h"
+#include "ports/esp/esp_mnt_fs.h"
 #include "services/file_transfer/ftp/ftp_session/ftp_session.h"
 #include "server/core/exc_decoder/exc_decoder.h"
 #include "shared/log/log.h"
@@ -191,10 +191,9 @@ void setup()
     }
     begin_http(80, NULL);
 
-    uint32_t ip = protocore_physical_egress_ipv4();
-    Serial.printf("http://%u.%u.%u.%u/exception  (sd=%s ftp=%s)\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF), g_saved ? "yes" : "no",
-                  g_uploaded ? "yes" : "no");
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("http://%u.%u.%u.%u/exception  (sd=%s ftp=%s)\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2],
+                  PhysicalV.ip[3], g_saved ? "yes" : "no", g_uploaded ? "yes" : "no");
 }
 
 void loop()

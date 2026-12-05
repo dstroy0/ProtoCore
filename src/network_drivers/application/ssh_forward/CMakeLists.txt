@@ -11,4 +11,5 @@ protocore_add_module(network_drivers/application/ssh_forward
     network_drivers/presentation/ssh/network
     network_drivers/transport/tcp/client
     server/clock
+    server/core/worker
 )

@@ -28,7 +28,7 @@
 
 static_assert(MMGR_RING_POW2(RX_BUF_SIZE), "RX_BUF_SIZE must be a power of two: a ring index wraps with a mask");
 
-TcpConn conn_pool[CONN_POOL_SLOTS];
+TcpConn conn_pool[CONN_POOL_SLOTS] PROTOCORE_POOL_PLACEMENT;
 const TcpSecureLayer *protocore_tcp_secure_layer;
 mmgr_ring protocore_conn_slots;
 static uint8_t s_conn_slots_bytes[1]; // the entry ring moves no bytes; it exists only for its loculi
@@ -78,7 +78,7 @@ typedef struct
 static ConnPoolOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(conn_pool_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_CONN_POOL_BORROW));
+PROTOCORE_POOL_STORAGE(conn_pool_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_CONN_POOL_BORROW));
 LocusCarcerum(conn_pool_span_site, MMGR_MINIMUM_SECURITY(conn_pool_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -220,15 +220,13 @@ static void conn_state_store(uint8_t slot, ConnState st)
     // carry state, but no bitmask bit.
     if (slot >= MAX_CONNS)
     {
-        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[slot].state,
-                   .value = st);
+        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[slot].state, .value = st);
         return;
     }
 #endif
     if (st == CONN_FREE)
     {
-        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[slot].state,
-                   .value = st);
+        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[slot].state, .value = st);
         EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &protocore_conn_slots, .index = slot);
     }
     else
@@ -236,8 +234,7 @@ static void conn_state_store(uint8_t slot, ConnState st)
         // A connection that moves between two live states already holds its loculus, and this refusal tells that.
         (void)EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &protocore_conn_slots, .index = slot,
                          .src = conn_pool[slot].rx_buffer, .bytes = RX_BUF_SIZE);
-        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[slot].state,
-                   .value = st);
+        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[slot].state, .value = st);
     }
 }
 
@@ -254,9 +251,9 @@ static void protocore_conn_set_state(uint8_t slot, ConnState st)
     conn_state_store(slot, st);
 }
 
-// Free entry @p slot, unless the last event of its connection waits in the queue of the worker. The worker frees it then,
-// when it consumes that event (protocore_conn_pool_end). The caller detached the block first. Thus no task posts another
-// event for the connection.
+// Free entry @p slot, unless the last event of its connection waits in the queue of the worker. The worker frees it
+// then, when it consumes that event (protocore_conn_pool_end). The caller detached the block first. Thus no task posts
+// another event for the connection.
 static void conn_free_unless_end_queued(uint8_t slot)
 {
     if (!conn_pool[slot].end_queued)
@@ -468,7 +465,7 @@ void protocore_conn_pool_close(const uint8_t *work)
     PROTOCORE_OBS_TRANSITION(ConnPoolV.slot, was, CONN_FREE, PROTOCORE_CONN_R_CLOSE_LOCAL);
 #endif
     // Detach the block before the close. Thus a late callback for this block finds a null arg, and the stack task posts
-    // no other event for the connection. The entry stays held through the close, and goes free after it. Thus no new
+    // no other event for the connection. The entry stays taken through the close, and goes free after it. Thus no new
     // connection takes the entry while the close runs on it. The close targets the captured block.
     const uint8_t slot = ConnPoolV.slot;
     TcpLowerV.pcb = pcb;
@@ -488,8 +485,8 @@ void protocore_conn_pool_close(const uint8_t *work)
 void protocore_conn_pool_end(const uint8_t *work)
 {
     // The worker consumed EVT_DISCONNECT or EVT_ERROR, the last event of the connection. No event of it waits now. Thus
-    // the entry goes free: after the close of a block that is still attached (the FIN of the peer), or at once where
-    // the block is gone.
+    // the entry goes free. Where the block is still attached (the FIN of the peer), it goes free after the close. Where
+    // the pool has no block, it goes free at once.
     TcpConn *c = &conn_pool[ConnPoolV.slot];
     c->end_queued = EMBED_FALSE;
     if (c->pcb != NULL)
@@ -647,16 +644,17 @@ void protocore_conn_pool_enqueue(const uint8_t *work)
 }
 
 // Posts @p evt for connection @p slot. The stack task calls this from its callbacks, while the worker writes ConnPoolV
-// and TcpListenerV for its own calls. A member written by both carries the operands of the other task at random, and
-// the event then goes to the wrong listener or to none, and is lost. Thus this call passes its operands as parameters.
+// and TcpListenerV for its own calls. A member that both write can hold the operands of the other task at random. The
+// event then goes to the wrong listener or to none, and the worker never gets it. Thus this call passes its operands
+// as parameters.
 static embed_bool protocore_conn_enqueue(const TcpConn *slot, const TcpEvt *evt)
 {
     const embed_bool posted = protocore_tcp_listener_post(slot->listener_id, evt);
     if (!posted)
     {
-        PROTOCORE_OBS_NOTICE(
-            slot->id, EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &slot->state),
-            PROTOCORE_CONN_R_DEFER_DROP);
+        PROTOCORE_OBS_NOTICE(slot->id,
+                             EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &slot->state),
+                             PROTOCORE_CONN_R_DEFER_DROP);
     }
     return posted;
 }
@@ -938,8 +936,8 @@ void protocore_conn_pool_check_timeouts(uint8_t *work)
             continue;
         }
 
-        // The detach comes BEFORE the abort. Thus a stack callback that fires on the same connection during or after the
-        // abort finds a null arg. It then exits, and does not touch freed memory. After the detach, the stack task
+        // The detach comes BEFORE the abort. Thus a stack callback that fires on the same connection during or after
+        // the abort finds a null arg. It then exits, and does not touch freed memory. After the detach, the stack task
         // posts no other event for the connection.
         protocore_pcb *pcb = slot->pcb;
         if (pcb != NULL)
@@ -953,9 +951,9 @@ void protocore_conn_pool_check_timeouts(uint8_t *work)
         }
         slot->pcb = NULL;
         PROTOCORE_OBS_TRANSITION((uint8_t)i, CONN_ACTIVE, CONN_FREE, PROTOCORE_CONN_R_TIMEOUT);
-        // The stack task can have posted the last event of the connection before the detach. The worker then frees the
-        // entry when it consumes that event. If not, EVT_ERROR is the last event, and the worker frees the entry when it
-        // consumes it. A post that fails frees the entry now.
+        // The stack task can post the last event of the connection before the detach. The worker then frees the
+        // entry when it consumes that event. If not, EVT_ERROR is the last event, and the worker frees the entry when
+        // it consumes it. A post that fails frees the entry now.
         if (slot->end_queued)
         {
             continue;
@@ -981,9 +979,9 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
     TcpConn *slot = (TcpConn *)arg;
     if (slot == NULL)
     {
-        // The pool detached the block, and no entry reads it. This is tcp_recv_null of lwIP: data is taken and
-        // dropped, and the FIN of the peer closes the block (RFC 9293 sec 3.10.4 CLOSE in CLOSE-WAIT). If not, a peer
-        // that closed first leaves the TCB in CLOSE-WAIT with no owner to close it, and the TCB stays taken.
+        // The pool detached the block, and no entry reads it. The callback takes data and drops it. The FIN of the peer
+        // closes the block (RFC 9293 sec 3.10.4 CLOSE in CLOSE-WAIT). If not, a peer that closed first leaves the TCB
+        // in CLOSE-WAIT with no owner to close it, and the TCB stays taken.
         if (p == NULL)
         {
             if (protocore_net_close(tpcb) != PROTOCORE_NET_OK)
@@ -1036,9 +1034,11 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
     {
         // A null segment is a graceful remote close. The worker consumes the events of the connection in the order
         // that this task posted them, and EVT_DISCONNECT is the last. Thus the entry stays ACTIVE, with its block,
-        // until the worker consumes it and closes the connection. An entry that this task freed here would go to the
-        // next SYN, and the events still queued for the old connection would act on the new one.
-        slot->last_activity_ms = Clock.ms; // the close is progress: the idle sweep does not reap the entry first
+        // until the worker consumes it and closes the connection.
+        //
+        // An entry that this task freed here would go to the next SYN. Then the events that wait for the old
+        // connection would act on the new one.
+        slot->last_activity_ms = Clock.ms; // The close is progress. Thus the idle sweep does not reap the entry first.
         // The counter records the end of the connection, and its cause, where this task sees it.
         PROTOCORE_OBS_TRANSITION(slot->id, CONN_ACTIVE, CONN_FREE, PROTOCORE_CONN_R_CLOSE_REMOTE);
         slot->end_queued = EMBED_TRUE;

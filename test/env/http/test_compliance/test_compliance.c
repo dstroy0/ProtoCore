@@ -1,8 +1,8 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include <unity.h>
 
 #if PROTOCORE_ENFORCE_HOST_HEADER != 1
@@ -68,12 +68,28 @@ void test_host_beyond_max_headers_still_counted()
 {
 
     char req[2048];
-    int n = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET / HTTP/1.1\r\n") - 1u), "GET / HTTP/1.1\r\n"}, MMGR_END}, .vals = NULL, .nvals = 0u));
+    int n =
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET / HTTP/1.1\r\n") - 1u),
+                                                       "GET / HTTP/1.1\r\n"},
+                                                      MMGR_END},
+                         .vals = NULL, .nvals = 0u));
     for (int i = 0; i < MAX_HEADERS; i++)
     {
-        n += ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req + n), .cap = (size_t)(sizeof(req) - (size_t)n), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("X-Filler-") - 1u), "X-Filler-"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(": v\r\n") - 1u), ": v\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+        n += ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(req + n), .cap = (size_t)(sizeof(req) - (size_t)n),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("X-Filler-") - 1u), "X-Filler-"},
+                                         MMGR_I64,
+                                         {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(": v\r\n") - 1u), ": v\r\n"},
+                                         MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
     }
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req + n), .cap = (size_t)(sizeof(req) - (size_t)n), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Host: example.com\r\n\r\n") - 1u), "Host: example.com\r\n\r\n"}, MMGR_END}, .vals = NULL, .nvals = 0u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req + n), .cap = (size_t)(sizeof(req) - (size_t)n),
+                     .spec =
+                         (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Host: example.com\r\n\r\n") - 1u),
+                                               "Host: example.com\r\n\r\n"},
+                                              MMGR_END},
+                     .vals = NULL, .nvals = 0u));
     feed_request(0, req);
     TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
 }
@@ -82,12 +98,27 @@ void test_duplicate_host_with_one_beyond_cap_rejected()
 {
 
     char req[2048];
-    int n = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET / HTTP/1.1\r\nHost: a.com\r\n") - 1u), "GET / HTTP/1.1\r\nHost: a.com\r\n"}, MMGR_END}, .vals = NULL, .nvals = 0u));
+    int n = ((int)EMBED_CALL(
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET / HTTP/1.1\r\nHost: a.com\r\n") - 1u),
+                                      "GET / HTTP/1.1\r\nHost: a.com\r\n"},
+                                     MMGR_END},
+        .vals = NULL, .nvals = 0u));
     for (int i = 0; i < MAX_HEADERS; i++)
     {
-        n += ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req + n), .cap = (size_t)(sizeof(req) - (size_t)n), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("X-Filler-") - 1u), "X-Filler-"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(": v\r\n") - 1u), ": v\r\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+        n += ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(req + n), .cap = (size_t)(sizeof(req) - (size_t)n),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("X-Filler-") - 1u), "X-Filler-"},
+                                         MMGR_I64,
+                                         {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(": v\r\n") - 1u), ": v\r\n"},
+                                         MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
     }
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req + n), .cap = (size_t)(sizeof(req) - (size_t)n), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Host: b.com\r\n\r\n") - 1u), "Host: b.com\r\n\r\n"}, MMGR_END}, .vals = NULL, .nvals = 0u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req + n), .cap = (size_t)(sizeof(req) - (size_t)n),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Host: b.com\r\n\r\n") - 1u),
+                                                   "Host: b.com\r\n\r\n"},
+                                                  MMGR_END},
+                     .vals = NULL, .nvals = 0u));
     feed_request(0, req);
     TEST_ASSERT_EQUAL(PARSE_ERROR, http_pool[0].parse_state);
 }

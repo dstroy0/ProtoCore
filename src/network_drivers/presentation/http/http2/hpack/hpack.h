@@ -103,14 +103,14 @@ typedef struct
 {
     void (*const dyn_init)(uint8_t *work);
     void (*const decode)(uint8_t *work);
-    void (*const encode_header)(uint8_t *work);
+    void (*const encode_header)(const uint8_t *work);
 } HpackNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HpackV, or a region of the borrow at a fixed offset.
 void protocore_hpack_dyn_init(uint8_t *work);
 void protocore_hpack_decode(uint8_t *work);
-void protocore_hpack_encode_header(uint8_t *work);
+void protocore_hpack_encode_header(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Hpack.dyn_init(work)` resolves to a named function

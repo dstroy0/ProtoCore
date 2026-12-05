@@ -16,9 +16,9 @@ EMBED_BEGIN_DECLS
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
-// PROTOCORE_ZLIB_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
+// PROTOCORE_ZLIB_BORROW - the bytes this module runs out of - has its value in protocore_config.h, which
+// adds it to its arena. Its size and its offset are each a static_assert. Thus a feature combination
+// that does not fit fails to compile, and does not overrun at run time.
 
 /** @brief Hash-table buckets for the LZ77 3-byte match search (2^bits). */
 #define SSH_ZLIB_HASH_BITS 13
@@ -31,8 +31,9 @@ EMBED_BEGIN_DECLS
  * @brief Streaming server-to-client DEFLATE compressor (one per SSH connection).
  *
  * The window (history) lives at the front of @ref work; @ref hist bytes are valid. Hash chains
- * (@ref head / @ref prev) are rebuilt over the history each packet. Thus a slid buffer needs no chain
- * fix-up. All pointers are caller-owned; ssh_deflate_init() wires them and seeds the fixed tables.
+ * (@ref head / @ref prev) get a new build over the history for each packet. Thus a slid buffer needs
+ * no chain fix-up. The caller owns all pointers. ssh_deflate_init() wires them and seeds the fixed
+ * tables.
  */
 typedef struct
 {
@@ -44,7 +45,7 @@ typedef struct
     uint16_t *d_code;       ///< fixed distance Huffman codes (bit-reversed), 30 entries.
     uint8_t *d_len;         ///< their bit lengths, 30 entries.
     size_t hist;            ///< bytes of history currently at the front of @ref work.
-    embed_bool header_sent; ///< true once the leading 2-byte zlib header has been emitted.
+    embed_bool header_sent; ///< true after the compressor sends the leading 2-byte zlib header.
 } SshDeflate;
 
 /**
@@ -82,7 +83,7 @@ PROTOCORE_NS_LAYOUT(ZlibNs, init, packet);
 void protocore_zlib_init(uint8_t *work, SshDeflate *z, uint8_t *win, uint16_t *head, uint16_t *prev, uint16_t *ll_code,
                          uint8_t *ll_len, uint16_t *d_code, uint8_t *d_len);
 /**
- * @brief Compress one packet payload, continuing the session's zlib stream. .
+ * @brief Compress one packet payload into the zlib stream of the session.
  * @param work PROTOCORE_ZLIB_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param z the compressor
  * @param src Src

@@ -51,7 +51,7 @@ void dbench_run(void)
         Mpr121V.touched_args.status_lo = status_lo;
         Mpr121V.touched_args.status_hi = status_hi;
         DBENCH_OP("Mpr121.touched decode", 200000, (Mpr121.touched(w), sink16 += Mpr121V.value));
-        Mpr121V.is_touched_args.mask = (uint16_t)(status_lo | (status_hi << 8));
+        Mpr121V.is_touched_args.electrode_bits = (uint16_t)(status_lo | (status_hi << 8));
         Mpr121V.is_touched_args.e = 7;
         DBENCH_OP("Mpr121.is_touched e7", 200000, (Mpr121.is_touched(w), sinkb += Mpr121V.ok ? 1u : 0u));
         // Two entries in one timed expression. Thus this reads as the pair and not as either alone.

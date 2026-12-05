@@ -15,8 +15,8 @@
 // telegram the protocol has. Thus writing all twelve of its octets out pins the magic, the version
 // field, the frame-type number, the big-endian length and the FRAME_DST payload in one assertion.
 
-#include "services/machine_tool/focas/focas.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/machine_tool/focas/focas.h"
 
 #include <unity.h>
 

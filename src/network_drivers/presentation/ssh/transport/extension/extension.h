@@ -16,12 +16,12 @@ EMBED_BEGIN_DECLS
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
-// PROTOCORE_EXTENSION_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
+// PROTOCORE_EXTENSION_BORROW - the bytes this module runs out of - has its value in protocore_config.h, which
+// adds it to its arena. Its size and its offset are each a static_assert. Thus a feature combination
+// that does not fit fails to compile, and does not overrun at run time.
 
 /**
- * @brief Bytes an indicator name takes in a kex_algorithms list, with its separating comma.
+ * @brief Bytes that an indicator name takes in a kex_algorithms list, with its comma separator.
  *
  * Both indicator names are the same length. Thus one bound covers either role.
  */
@@ -36,14 +36,14 @@ typedef struct
 PROTOCORE_NS_LAYOUT(ExtensionNs, info_indicator, build);
 
 /**
- * @brief The RFC 8308 sec 2.2 indicator name belonging to a role. .
+ * @brief The RFC 8308 sec 2.2 indicator name of a role.
  * @param work PROTOCORE_EXTENSION_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param client_role True for the client's indicator, false for the server's
  * @return The const char *.
  */
 const char *protocore_extension_info_indicator(const uint8_t *work, embed_bool client_role);
 /**
- * @brief Build SSH_MSG_EXT_INFO advertising server-sig-algs (RFC 8308). .
+ * @brief Build SSH_MSG_EXT_INFO, which gives server-sig-algs to the peer (RFC 8308).
  * @param work PROTOCORE_EXTENSION_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param len Len

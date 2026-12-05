@@ -3,16 +3,16 @@
 
 /**
  * @file dns.h
- * @brief Layer 7 (Application) - name resolution, both directions: asking and answering.
+ * @brief Layer 7 (Application) - name resolution, in both directions: the query and the answer.
  *
- * RFC 1034 sec 2.4 names two of the DNS's three major components as programs: RESOLVERS, "programs
- * that extract information from name servers in response to client requests", described in sec 5,
- * and NAME SERVERS, "server programs which hold information about the domain tree's structure and
- * set information", described in sec 4. This module holds one of each and nothing else.
+ * RFC 1034 sec 2.4 names two of the three major components of the DNS as programs. RESOLVERS are
+ * "programs that extract information from name servers in response to client requests" (sec 5).
+ * NAME SERVERS are "server programs which hold information about the domain tree's structure and set
+ * information" (sec 4). This module holds one of each, and no other.
  *
- * Each component is reached through its own handle: ::Resolver and ::DnsServer. As members of @ref
- * DnsNs they are pointers and not values, because a table in one translation unit is
- * not a constant expression in another. Thus a by-value member could not be initialized from here.
+ * Each component has its own handle: ::Resolver and ::DnsServer. As members of @ref DnsNs they are
+ * pointers and not values, because a table in one translation unit is not a constant expression in
+ * another. Thus this file cannot initialize a by-value member.
  *
  * A component its feature flag leaves out is not a member at all. Thus dns.c names only what the
  * image already contains.
@@ -51,9 +51,9 @@ EMBED_BEGIN_DECLS
  * @var DnsNs::server
  *                       holds the domain tree's structure and set information (RFC 1034 sec 4)
  *
- * Pointers and not values because a table in one translation unit is not a constant expression
- * in another. Thus a by-value member could not be initialized from dns.c. A struct with no members is
- * not valid C. Thus @c present stands in when both flags are off.
+ * Pointers and not values, because a table in one translation unit is not a constant expression
+ * in another. Thus dns.c cannot initialize a by-value member. A struct with no members is not
+ * valid C. Thus @c present takes their place when both flags are off.
  */
 typedef struct
 {
@@ -64,7 +64,7 @@ typedef struct
     DnsServerNs *const server;
 #endif
 #if !PROTOCORE_ENABLE_DNS_RESOLVER && !PROTOCORE_ENABLE_DNS_SERVER
-    embed_bool present; ///< what the table holds when both components are gated out: nothing
+    embed_bool present; ///< what the table holds when both flags are off: nothing
 #endif
 } DnsNs;
 

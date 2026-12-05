@@ -12,8 +12,8 @@
 // Each field is asserted octet by octet at its own offset and not by memcmp against a blob. Thus
 // a failure names the field that moved.
 
-#include "shared/pcap/pcap.h"
 #include "memoria_operor/memoria_operor.h"
+#include "shared/pcap/pcap.h"
 
 #include <unity.h>
 

@@ -155,24 +155,15 @@ size_t protocore_webdav_xml_escape(const uint8_t *work, char *dst, size_t cap, c
         default:
             break;
         }
-        if (rep)
+        // The piece is the escape of the byte, or the byte itself. The terminator must still fit after it.
+        const char *const piece = rep ? rep : p;
+        const size_t piece_len = rep ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rep, .cap = cap + 1) : 1u;
+        if (o + piece_len + 1 > cap)
         {
-            size_t rn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rep, .cap = cap + 1);
-            if (o + rn + 1 > cap)
-            {
-                break;
-            }
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst + o, .src = rep, .bytes = rn);
-            o += rn;
+            break;
         }
-        else
-        {
-            if (o + 1 + 1 > cap)
-            {
-                break;
-            }
-            dst[o++] = *p;
-        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst + o, .src = piece, .bytes = piece_len);
+        o += piece_len;
     }
     dst[o] = '\0';
     return o;
@@ -362,6 +353,44 @@ static embed_bool name_end_char(char c)
     return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '/' || c == '>';
 }
 
+// Echoes one property element that sits inside a <prop>, self-closed, into buf. It copies the open-tag content: the
+// name, and its own xmlns and attributes. It drops a trailing '/' and the whitespace before it. It refuses a span that
+// holds '<', so that nothing is injected. True when the echo went into buf.
+static embed_bool prop_tag_echo(const char *body, size_t start, size_t end, embed_bool self_closed, char *buf,
+                                size_t cap, size_t *len)
+{
+    const size_t open_end = self_closed ? end - 1 : end;
+    const size_t trail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = &body[start], .cap = open_end - start,
+                                    .other = " \t\r\n", .other_cap = sizeof(" \t\r\n"), .ci = EMBED_FALSE);
+    const size_t tl = open_end - start - trail;
+    char tag[256];
+    if (tl == 0 || tl >= sizeof(tag) ||
+        EMBED_CALL(memor.chr, MemoriaCfg, .src = &body[start], .bytes = tl, .val = '<') != NULL)
+    {
+        return EMBED_FALSE;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tag, .src = &body[start], .bytes = tl);
+    tag[tl] = '\0';
+    return app(buf, cap, len, "        <") && app(buf, cap, len, tag) && app(buf, cap, len, "/>\n");
+}
+
+// Gives the index after a property element: after its close tag, or after the open tag when the element closes
+// itself. The skip expects no element inside the value.
+static size_t prop_value_skip(const char *body, size_t body_len, size_t end, embed_bool self_closed)
+{
+    if (self_closed)
+    {
+        return end + 1;
+    }
+    const size_t from = end + 1;
+    const char *close = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = body + from, .cap = body_len - from,
+                                   .other = "</", .other_cap = sizeof("</"), .ci = EMBED_FALSE);
+    const char *gt = close ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = close,
+                                                      .bytes = body_len - (size_t)(close - body), .val = '>')
+                           : NULL;
+    return gt ? (size_t)(gt - body) + 1 : body_len;
+}
+
 size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap, const char *href, const char *body,
                                      size_t body_len)
 {
@@ -455,52 +484,12 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
         }
         if (in_prop)
         {
-            // Echo this property element self-closed. Copy the open-tag content
-            // (name + its own xmlns/attrs), dropping a trailing '/' and trailing
-            // whitespace; reject a span containing '<' so nothing is injected.
-            size_t copy_end = self_closed ? end - 1 : end;
-            while (copy_end > start && (body[copy_end - 1] == ' ' || body[copy_end - 1] == '\t' ||
-                                        body[copy_end - 1] == '\r' || body[copy_end - 1] == '\n'))
+            // Echo this property element self-closed, then skip its value.
+            if (prop_tag_echo(body, start, end, self_closed, buf, cap, &len))
             {
-                copy_end--;
+                emitted++;
             }
-            embed_bool ok = copy_end > start;
-            for (size_t k = start; k < copy_end && ok; k++)
-            {
-                if (body[k] == '<')
-                {
-                    ok = EMBED_FALSE;
-                }
-            }
-            char tag[256];
-            size_t tl = copy_end - start;
-            if (ok && tl < sizeof(tag))
-            {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tag, .src = &body[start], .bytes = tl);
-                tag[tl] = '\0';
-                if (app(buf, cap, &len, "        <") && app(buf, cap, &len, tag) && app(buf, cap, &len, "/>\n"))
-                {
-                    emitted++;
-                }
-            }
-            if (!self_closed)
-            {
-                // Skip the property's value up to its close tag (no nesting expected).
-                size_t j = end + 1;
-                while (j + 1 < body_len && !(body[j] == '<' && body[j + 1] == '/'))
-                {
-                    j++;
-                }
-                while (j < body_len && body[j] != '>')
-                {
-                    j++;
-                }
-                i = (j < body_len) ? j + 1 : body_len;
-            }
-            else
-            {
-                i = end + 1;
-            }
+            i = prop_value_skip(body, body_len, end, self_closed);
             continue;
         }
         i = end + 1;

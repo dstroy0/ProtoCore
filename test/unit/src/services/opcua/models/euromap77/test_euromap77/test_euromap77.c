@@ -59,9 +59,9 @@
 #include "services/opcua/models/euromap77/euromap77.c"
 #include "services/opcua/opcua.h"
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 void setUp(void)
@@ -124,7 +124,8 @@ static const OpcUaReference *child(const OpcUaReference *refs, int32_t n, const 
 {
     for (int32_t i = 0; i < n; i++)
     {
-        if (refs[i].browse_name && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (refs[i].browse_name), .other = (name), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+        if (refs[i].browse_name && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (refs[i].browse_name),
+                                                .other = (name), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
         {
             return &refs[i];
         }
@@ -239,7 +240,8 @@ void test_the_namespace_uris_are_the_published_model_uris(void)
 // The two URIs name different models. Thus nothing may collapse them into one.
 void test_the_two_namespace_uris_differ(void)
 {
-    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (EUROMAP77_NS_URI), .other = (EUROMAP83_NS_URI), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (EUROMAP77_NS_URI), .other = (EUROMAP83_NS_URI),
+                                  .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
 }
 
 // GeneralTypes MachineModeEnumeration (ns=1;i=3011, gt.xml:1162): the Definition publishes six
@@ -400,7 +402,9 @@ void test_every_value_comes_from_the_bound_model(void)
         TEST_ASSERT_NOT_NULL_MESSAGE(r, STR[i].name);
         OpcUaVariant v;
         TEST_ASSERT_TRUE_MESSAGE(read_value(r->target_id, &v), STR[i].name);
-        TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (STR[i].want), .cap = MMGR_CARCER_MAX), v.str_len, STR[i].name);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE(
+            (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (STR[i].want), .cap = MMGR_CARCER_MAX), v.str_len,
+            STR[i].name);
         TEST_ASSERT_EQUAL_MEMORY_MESSAGE(STR[i].want, v.str, (size_t)v.str_len, STR[i].name);
     }
 

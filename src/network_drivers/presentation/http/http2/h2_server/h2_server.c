@@ -22,13 +22,13 @@ EMBED_BEGIN_DECLS
 
 // The per-slot engines are large (~28 KB each). Thus the pool does not fit internal DRAM alongside
 // TLS - it lives in PSRAM (PROTOCORE_H2_POOL_IN_PSRAM). Same mechanism/caveat as the TLS arena: it
-// needs a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y (the stock
-// arduino-esp32 core ships it OFF. Thus EXT_RAM_BSS_ATTR would no-op); see tools/psram/README.md.
+// needs a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. Without it, EXT_RAM_BSS_ATTR does
+// nothing. See tools/psram/README.md.
 #if PROTOCORE_H2_POOL_IN_PSRAM && PROTOCORE_HAS_PSRAM
 #include <esp_attr.h> // pulls in sdkconfig.h -> CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
 #if !defined(CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY)
 #error                                                                                                                 \
-    "PROTOCORE_H2_POOL_IN_PSRAM needs a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. The stock arduino-esp32 core ships it OFF, so EXT_RAM_BSS_ATTR silently no-ops and the pool would overflow internal DRAM. Rebuild the core (tools/psram/README.md) or unset PROTOCORE_H2_POOL_IN_PSRAM."
+    "PROTOCORE_H2_POOL_IN_PSRAM needs a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. Without it, EXT_RAM_BSS_ATTR does nothing, and the pool would overflow internal DRAM. Rebuild the core (tools/psram/README.md) or unset PROTOCORE_H2_POOL_IN_PSRAM."
 #endif
 #if defined(EXT_RAM_BSS_ATTR)
 #define PROTOCORE_H2_POOL_ATTR EXT_RAM_BSS_ATTR // IDF v5 / arduino-esp32 3.x
@@ -237,16 +237,16 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
     // and not a parameter.
     uint8_t *work = protocore_h2_server_span();
     const uint8_t slot = (uint8_t)(uintptr_t)app;
-    uint8_t *mask = &H2_SERVER_CTX(work)->slot[slot].hmask;
+    uint8_t *header_bits = &H2_SERVER_CTX(work)->slot[slot].hmask;
     HttpReq *r = &http_pool[slot];
 
-    if ((*mask & H2_HDR_BAD) != 0)
+    if ((*header_bits & H2_HDR_BAD) != 0)
     {
         return; // condemned already; cb_headers_end resets the stream
     }
     if (!name_ok(n, nl) || !value_ok(v, vl))
     {
-        *mask |= H2_HDR_BAD;
+        *header_bits |= H2_HDR_BAD;
         return;
     }
 
@@ -255,12 +255,12 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
         const uint8_t bit = pseudo_bit(n, nl);
         // sec 8.3: an undefined pseudo-header, a second copy of one already seen, or one that
         // follows a regular field. One AND covers the repeat and the ordering violation together.
-        if (bit == 0 || (*mask & (bit | H2_HDR_REGULAR)) != 0)
+        if (bit == 0 || (*header_bits & (bit | H2_HDR_REGULAR)) != 0)
         {
-            *mask |= H2_HDR_BAD;
+            *header_bits |= H2_HDR_BAD;
             return;
         }
-        *mask |= bit;
+        *header_bits |= bit;
         if (bit == H2_PH_METHOD)
         {
             set_field(r->method, sizeof r->method, v, vl);
@@ -269,7 +269,7 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
         {
             if (vl == 0)
             {
-                *mask |= H2_HDR_BAD; // sec 8.3.1: ":path" is never empty for an http/https URI
+                *header_bits |= H2_HDR_BAD; // sec 8.3.1: ":path" is never empty for an http/https URI
                 return;
             }
             const char *q = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = v, .bytes = vl, .val = (uint8_t)'?');
@@ -293,17 +293,17 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
         return; // :scheme and :protocol are recorded in the mask, unused by the dispatcher
     }
 
-    *mask |= H2_HDR_REGULAR;
+    *header_bits |= H2_HDR_REGULAR;
     // sec 8.2.2: the connection-specific fields are malformed here, and TE carries only "trailers".
     if (connection_specific(n, nl))
     {
-        *mask |= H2_HDR_BAD;
+        *header_bits |= H2_HDR_BAD;
         return;
     }
     if (nl == 2 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = n, .other = "te", .bytes = 2) == 0 &&
         !(vl == 8 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = v, .other = "trailers", .bytes = 8) == 0))
     {
-        *mask |= H2_HDR_BAD;
+        *header_bits |= H2_HDR_BAD;
         return;
     }
     if (r->header_count < MAX_HEADERS)
@@ -330,12 +330,12 @@ static embed_bool cb_headers_end(void *app, uint32_t sid, embed_bool end_stream)
     // and not a parameter.
     uint8_t *work = protocore_h2_server_span();
     const uint8_t slot = (uint8_t)(uintptr_t)app;
-    const uint8_t mask = H2_SERVER_CTX(work)->slot[slot].hmask;
+    const uint8_t header_bits = H2_SERVER_CTX(work)->slot[slot].hmask;
     H2_SERVER_CTX(work)->slot[slot].hmask = 0; // the block is judged here; the next one starts clean
 
     // sec 8.3.1: ":method", ":scheme" and ":path" are all required. Thus the XOR of what arrived
     // against the required set is zero exactly when none of the three is missing.
-    if (((mask & H2_PH_REQUIRED) ^ H2_PH_REQUIRED) != 0 || (mask & H2_HDR_BAD) != 0)
+    if (((header_bits & H2_PH_REQUIRED) ^ H2_PH_REQUIRED) != 0 || (header_bits & H2_HDR_BAD) != 0)
     {
         HttpParser.reset(protocore_http_parser_span(), &http_pool[slot]); // never dispatch a malformed request
         return EMBED_FALSE;                                               // the engine resets the stream

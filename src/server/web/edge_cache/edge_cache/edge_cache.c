@@ -1079,7 +1079,7 @@ void protocore_edge_cache_build_conditional(const uint8_t *work)
     EdgeCacheV.n = pos;
 }
 
-void protocore_edge_cache_apply_304(uint8_t *work)
+void protocore_edge_cache_apply_304(const uint8_t *work)
 {
     (void)work;
     EdgeEntry *e = EdgeCacheV.apply_304_args.e;

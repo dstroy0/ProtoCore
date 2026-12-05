@@ -10,8 +10,8 @@
 // final XOR cannot pass it. RFC 1662 sec 4.2 supplies the escape table verbatim, and the spinel
 // protocol reference supplies the packed-integer example and the header bit layout.
 
-#include "services/radio/thread/thread.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/radio/thread/thread.h"
 
 #include <unity.h>
 

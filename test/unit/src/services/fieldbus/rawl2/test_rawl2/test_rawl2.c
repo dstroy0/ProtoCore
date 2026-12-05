@@ -10,8 +10,8 @@
 // is the load-bearing case, because an FCS that is off by a reflection or an init value is a frame
 // every switch on the segment drops.
 
-#include "services/fieldbus/rawl2/rawl2.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/rawl2/rawl2.h"
 
 #include <unity.h>
 
@@ -240,7 +240,8 @@ void test_tagged_and_untagged_stay_distinct(void)
         TEST_ASSERT_EQUAL_HEX16(TYPES[i], a.ethertype);
         TEST_ASSERT_EQUAL_HEX16(TYPES[i], b.ethertype);
         TEST_ASSERT_EQUAL_UINT(a.payload_len, b.payload_len);
-        TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a.payload), .other = (b.payload), .bytes = (a.payload_len))));
+        TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a.payload), .other = (b.payload),
+                                                  .bytes = (a.payload_len))));
     }
 }
 

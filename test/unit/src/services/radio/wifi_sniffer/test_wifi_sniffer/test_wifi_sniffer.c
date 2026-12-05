@@ -12,8 +12,8 @@
 // The schedule and survey cases below are properties (wrap safety, ordering, bounds refusal) rather
 // than standard values, since no standard fixes a channel-hop dwell policy.
 
-#include "services/radio/wifi_sniffer/wifi_sniffer.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/radio/wifi_sniffer/wifi_sniffer.h"
 
 #include <unity.h>
 

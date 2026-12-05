@@ -248,12 +248,9 @@ static void parse_backtrace(const char *text, ExcInfo *out)
         p = skip_ws(p);
         uint32_t pc = 0;
         uint32_t sp = 0;
+        // A frame is two hex words with a colon between them. The walk stops at the first text of another form.
         const char *q = parse_hex(p, &pc);
-        if (!q || *q != ':')
-        {
-            break;
-        }
-        const char *r = parse_hex(q + 1, &sp);
+        const char *r = (q && *q == ':') ? parse_hex(q + 1, &sp) : NULL;
         if (!r)
         {
             break;

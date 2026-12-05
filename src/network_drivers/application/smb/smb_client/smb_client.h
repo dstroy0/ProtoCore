@@ -18,7 +18,7 @@ codecs through a real session to open a file on a Windows share.
  * into the actual exchange: NEGOTIATE, the two-round NTLMv2 SESSION_SETUP (SPNEGO-wrapped),
  * TREE_CONNECT to `\\server\share`, and CREATE to open the file - handing back a handle that
  * smb_read / smb_write / smb_close use. Like the SMTP engine it is written against a send/recv seam,
- * so the whole exchange is host-tested with a scripted mock SMB2 server (no lwIP / real share).
+ * so the whole exchange is host-tested with a scripted mock SMB2 server (no real share).
  *
  * Direct-TCP framing (the 4-byte length prefix) is handled here: each request is framed before
  * `send`, each response is de-framed after `recv` (accumulating until a full message arrives).

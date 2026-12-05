@@ -10,9 +10,8 @@
  *
  * **Encode** is a portable software codec on every target (fast; it only handles
  * the public WebSocket-accept digest). **Decode** touches the secret Basic-auth
- * credentials. Thus on the ESP32 it uses mbedTLS's constant-time decoder (side-channel
- * hardened) and on the native test target the portable software decoder. See
- * base64.cpp and docs/FEATURE_PERFORMANCE.md section 2.
+ * credentials. Thus it is one portable constant-time decoder on every target. See
+ * base64.c and docs/FEATURE_PERFORMANCE.md section 2.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026

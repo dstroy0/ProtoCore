@@ -154,9 +154,9 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4();
-    Serial.printf("SIMATIC 3964R/RK512 demo at http://%u.%u.%u.%u/simatic\n", (unsigned)(ip & 0xFF),
-                  (unsigned)((ip >> 8) & 0xFF), (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("SIMATIC 3964R/RK512 demo at http://%u.%u.%u.%u/simatic\n", PhysicalV.ip[0], PhysicalV.ip[1],
+                  PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Both stations run the "R" (BCC) variant; A is high priority, B low (collision arbitration).
     SimaticV.init_3964r_args.ctx = &sta_a;

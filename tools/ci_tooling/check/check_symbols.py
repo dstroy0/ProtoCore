@@ -159,7 +159,7 @@ def check():
 
         # 1 + 2. include guard
         if is_header:
-            g = re.search(r"^\s*#\s*ifndef\s+([A-Za-z_]\w*)\s*\n\s*#\s*define\s+\1\b", text, re.M)
+            g = re.search(r"^[ \t]*#[ \t]*ifndef[ \t]+([A-Za-z_]\w*)[ \t\r]*\n\s*#[ \t]*define[ \t]+\1\b", text, re.M)
             want = guard_for(rel)
             # Truncation can merge two guards. Thus the check of uniqueness uses the FINAL
             # name, and not the file name of its source.

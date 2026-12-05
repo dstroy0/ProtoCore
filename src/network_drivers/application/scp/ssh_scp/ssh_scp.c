@@ -5,15 +5,17 @@
  * @file ssh_scp.c
  * @brief SCP server - the rcp SINK and SOURCE state machines. See ssh_scp.h.
  *
- * Drives the rcp SINK protocol over an SSH `exec "scp -t <path>"` channel: send a ready ack, read the client's
- * `C<mode> <size> <name>` control line, ack it, stream <size> data bytes straight to the file, read the trailing
- * end-of-record byte, and send the final ack. Drives the rcp SOURCE protocol over `exec "scp -f <path>"`: wait for the
- * client's ready ack, send the control line, stream the file as the window of the peer takes it, send the end-of-record
- * byte, and end the channel at the client's last ack. One file per transfer (no -r).
+ * This file drives the rcp SINK protocol over an SSH `exec "scp -t <path>"` channel. It sends a ready ack, and reads
+ * the `C<mode> <size> <name>` control line of the client. It acks that line, and writes the <size> data bytes to the
+ * file as they arrive. It then reads the end-of-record byte, and sends the last ack.
  *
- * The destination reaches storage as the two pieces it already is - the `-t` target and, when that target is a
- * directory, the control line's filename - so the accessor frames the whole path once. Resolving it here would
- * put a root, a path buffer, its capacity, and a copy of the `..` guard into a protocol server.
+ * This file also drives the rcp SOURCE protocol over `exec "scp -f <path>"`. It waits for the ready ack of the client,
+ * and sends the control line. It sends the file as the window of the peer takes it, then the end-of-record byte. The
+ * last ack of the client ends the channel. One file goes in each transfer (no -r).
+ *
+ * The destination goes to storage as two pieces: the `-t` target, and the filename of the control line where that
+ * target is a directory. Thus the accessor frames the whole path one time. A resolution here would put a root, a path
+ * buffer, its capacity and a copy of the `..` guard into a protocol server.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -30,21 +32,21 @@
 #include "network_drivers/session/session.h" // scp_conns: the transfer the connection carries
 #include "server/storage/filesystem/filesystem.h"
 
-// All SCP state in one owner with internal linkage, the work buffer included: a stack array is the
-// one allocation the fixed-footprint accounting cannot see, and the buffer does not outlive the
-// callback that fills it. Thus one serves every slot.
+// One owner with internal linkage holds all SCP state, the work buffer too. The fixed-footprint count cannot see a
+// stack array. The buffer does not live past the callback that fills it. Thus one buffer serves every connection.
 typedef struct
 {
     embed_bool registered;
-    // The root this server works through, bound once in begin(). A handle, not a path: this file
-    // cannot name where storage begins.
+    // The root of this server, which begin() binds one time. It is a handle, and it is not a path. This file cannot
+    // name where storage starts.
     int root;
     char leaf[PROTOCORE_FILESYSTEM_PATH_MAX]; ///< one control line's filename, live only until the open
     uint8_t chunk[PROTOCORE_SSH_SCP_CHUNK];   ///< one send of a download: its control line, or a run of its file
 } SshScpCtx;
 
-static_assert(PROTOCORE_SSH_SCP_CHUNK >= PROTOCORE_FILESYSTEM_PATH_MAX + 32u,
-              "PROTOCORE_SSH_SCP_CHUNK holds the control line of a download: C, the mode, the size and the longest name");
+static_assert(
+    PROTOCORE_SSH_SCP_CHUNK >= PROTOCORE_FILESYSTEM_PATH_MAX + 32u,
+    "PROTOCORE_SSH_SCP_CHUNK holds the control line of a download: C, the mode, the size and the longest name");
 
 // -1 until bound, not the 0 static storage would give: root 0 is a valid root. Thus a zeroed field
 // would resolve against somebody else's storage before protocore_ssh_scp_begin() ran.
@@ -70,13 +72,12 @@ static_assert(SSH_SCP_OFF_CTX % _Alignof(SshScpCtx) == 0,
         const uint8_t *: (const SshScpCtx *)(const void *)((w) + SSH_SCP_OFF_CTX),                                     \
         default: (SshScpCtx *)(void *)((w) + SSH_SCP_OFF_CTX))
 
-// An error ack is a status byte, a message, and a terminator, and all three are fixed - so each one
-// is a single rodata string, sent as it stands. Staging one in a buffer would copy a constant and
-// then scan the copy for a length the compiler already had.
+// An error ack has a status byte, a message and a terminator, and the three do not change. Thus each error ack is one
+// rodata string, and the code sends it as it is. A copy into a buffer would copy a constant, then scan the copy for a
+// length that the compiler knows.
 //
-// The status byte is spelled as its own literal so the concatenation boundary is explicit: written
-// as one string, "\x02c" would be read as the single byte 0x2C, because a hex escape consumes every
-// hex digit that follows it and 'c' is one.
+// The status byte is a literal of its own. Thus the concatenation has a clear end. In one string, the compiler reads
+// "\x02c" as the one byte 0x2C. A hex escape takes each hex digit after it, and 'c' is a hex digit.
 static const char SCP_ERR_NO_FILE[] = "\x02"
                                       "no such file\n";
 static const char SCP_ERR_READ[] = "\x02"
@@ -92,8 +93,8 @@ static const char SCP_ERR_WRITE[] = "\x02"
 
 static void protocore_scp_end(ScpConn *c); // called above its definition; static hides the header's
 
-// A refused send is a peer that is gone, and a gone peer sends nothing back: end the transfer
-// and not writing further records into a channel nobody reads.
+// A refused send means that the peer left, and a peer that left sends nothing back. Thus the transfer ends, and writes
+// no more records into a channel that nobody reads.
 static void ack(ScpConn *c, uint8_t byte)
 {
     SshConnectionV.chan.slot = c->slot;
@@ -146,7 +147,7 @@ static void scp_finish(ScpConn *c, uint32_t status)
     SshConnection.channel_send_close(protocore_ssh_connection_span());
 }
 
-// A transfer that failed, or a peer that is gone, ends with the exit status 1.
+// A transfer that failed, or a peer that left, ends with the exit status 1.
 static void protocore_scp_end(ScpConn *c)
 {
     scp_finish(c, 1u);
@@ -154,9 +155,9 @@ static void protocore_scp_end(ScpConn *c)
 
 // --- the rcp SOURCE: a download -------------------------------------------------------------------
 //
-// The sink sends one 0 when it is ready. The source then sends the control line "C<mode> <size> <name>\n", the sink
-// acks it, the source sends <size> octets of the file and one 0, and the sink acks that. Each ack of the sink is one 0;
-// any other byte opens an error record, and ends the transfer.
+// The sink sends one 0 when it is ready. The source then sends the control line "C<mode> <size> <name>\n", and the
+// sink acks it. The source sends <size> octets of the file and one 0, and the sink acks that. Each ack of the sink is
+// one 0. Any other byte opens an error record, and ends the transfer.
 
 // Open the file that the -f names, and wait for the sink. A file that is not there, or a directory, is an error record.
 static void source_open(ScpConn *c)
@@ -190,8 +191,8 @@ static void source_open(ScpConn *c)
     c->st = SRC_READY;
 }
 
-// The octets that the window of the peer takes now, of the @p want that the transfer has to send. Zero where the window
-// is closed, until the peer opens it with WINDOW_ADJUST.
+// The octets that the window of the peer takes now, of the @p want that the transfer has to send. Zero while the window
+// has no room, until the peer opens it with WINDOW_ADJUST.
 static uint32_t source_budget(const ScpConn *c, uint32_t want)
 {
     SshConnectionV.chan.slot = c->slot;
@@ -240,7 +241,7 @@ static void source_pump(ScpConn *c)
             return;
         }
         // A frame that waits in the wire goes out before the next one. While it cannot, the wire gives no region, and
-        // the next poll tries again. The file is read only for a send that has its region.
+        // the next poll tries again. The code reads the file only for a send that has its region.
         SshNetworkV.ssh_slot = c->slot;
         SshNetwork.payload_region(protocore_ssh_network_span());
         if (SshNetworkV.region == NULL)
@@ -266,7 +267,7 @@ static void source_pump(ScpConn *c)
         SshConnection.channel_send_data(protocore_ssh_connection_span());
         if (SshConnectionV.i32 < 0)
         {
-            // The send was sized to the window. Thus a refusal is a peer that is gone.
+            // The window sized the send. Thus a refusal means that the peer left.
             protocore_scp_end(c);
             return;
         }
@@ -365,14 +366,14 @@ static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cm
     c->err = EMBED_FALSE;
     c->cl_len = 0;
 
-    // Parsed straight into the field that keeps it. Parsing into scratch and copying would move a
-    // whole path twice and then rescan the copy for a length the parse already walked past.
+    // The parse writes into the field that keeps it. A parse into scratch and a copy would move a whole path two times.
+    // Then a second scan of the copy would find a length that the parse knows.
     ScpMode scp_value = Scp.parse_cmd(protocore_ssh_scp_span(), cmd, cmd_len, c->dest, sizeof(c->dest));
     ScpMode mode = scp_value;
     if (mode == SCP_MODE_SINK)
     {
-        // A '/' terminator is what makes the target a directory. It is also the separator the
-        // accessor's join relies on. Thus the flag and the string agree without either being rebuilt.
+        // A '/' at the end makes the target a directory. It is also the separator that the join of the accessor uses.
+        // Thus the flag and the string agree, and neither needs a second build.
         size_t pl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->dest, .cap = sizeof(c->dest));
         c->dest_is_dir = (pl > 0 && c->dest[pl - 1] == '/');
         c->st = WAIT_CLINE;
@@ -414,23 +415,18 @@ static void protocore_scp_on_data(uint8_t slot, uint32_t channel, const uint8_t 
     {
         if (c->st == WAIT_CLINE)
         {
-            embed_bool complete = EMBED_FALSE;
-            while (len > 0)
-            {
-                char ch = (char)data[0];
-                data++;
-                len--;
-                if (ch == '\n')
-                {
-                    complete = EMBED_TRUE;
-                    break;
-                }
-                if (c->cl_len < sizeof(c->cl) - 1)
-                {
-                    c->cl[c->cl_len++] = ch;
-                }
-            }
-            if (!complete)
+            // The control line ends at its LF. The bytes before the LF go into the line while it has room.
+            const uint8_t *lf =
+                (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = data, .bytes = len, .val = '\n');
+            const size_t take = lf ? (size_t)(lf - data) : len;
+            const size_t room = sizeof(c->cl) - 1u - (size_t)c->cl_len;
+            const size_t keep = take < room ? take : room;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->cl + c->cl_len, .src = data, .bytes = keep);
+            c->cl_len += keep;
+            const size_t used = lf ? take + 1u : take;
+            data += used;
+            len -= used;
+            if (!lf)
             {
                 return; // the whole control line has not arrived yet
             }
@@ -517,7 +513,7 @@ typedef struct
 static SshScpOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ssh_scp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SCP_BORROW));
+PROTOCORE_POOL_STORAGE(ssh_scp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SCP_BORROW));
 LocusCarcerum(ssh_scp_span_site, MMGR_MINIMUM_SECURITY(ssh_scp_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -544,8 +540,8 @@ void protocore_ssh_scp_begin(uint8_t *work)
     for (int i = 0; i < MAX_SSH_CONNS; i++)
     {
         scp_conns[i].active = EMBED_FALSE;
-        // BSS zeroes this table, and 0 is a valid handle. Thus the free marker is set and not
-        // assumed - closing handle 0 here would take a file another server had open.
+        // BSS starts this table at zero, and 0 is a valid handle. Thus the code sets the free marker, and does not
+        // assume it. A close of handle 0 here would take a file that another server holds open.
         scp_conns[i].fh = -1;
     }
     if (!SSH_SCP_CTX(work)->registered)

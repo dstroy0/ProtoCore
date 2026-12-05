@@ -9,8 +9,8 @@
 // model. It compares the server's answer octet for octet against the published one. That single table pins bit packing
 // order, big-endian register order, byte counts and the +0x80 exception function code.
 
-#include "services/fieldbus/modbus/modbus/modbus.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/modbus/modbus/modbus.h"
 
 #include <unity.h>
 

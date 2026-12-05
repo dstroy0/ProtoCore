@@ -13,21 +13,22 @@ EMBED_BEGIN_DECLS
  * @brief SFTP v3 server subsystem - the SSH_FXP_* state machine over an SSH session channel
 (PROTOCORE_ENABLE_SSH_SFTP).
  *
- * Drives the pure SFTP v3 codec (network_drivers/application/sftp) over an SSH session channel: when a
- * client requests the "sftp" subsystem, this serves SSH_FXP_* requests (open/read/write/opendir/
- * readdir/stat/mkdir/rmdir/remove/rename/realpath) with a fixed handle table and streamed
- * reads/writes.
+ * This file drives the pure SFTP v3 codec (network_drivers/application/sftp) over an SSH session
+ * channel. When a client requests the "sftp" subsystem, this file serves SSH_FXP_* requests
+ * (open/read/write/opendir/readdir/stat/mkdir/rmdir/remove/rename/realpath). It has a fixed handle
+ * table, and streams the reads and the writes.
  *
- * Storage is reached through the filesystem accessor (server/storage/filesystem.h). Thus this file
- * names no vendor type and holds no mount, no root, and no path buffer: a request path goes to an
- * operation as the bytes the client sent, and the accessor frames it onto the mount root and
- * rejects `..`. Mount the backend and set the root once with protocore_mnt_mount() + protocore_fs_begin().
+ * The filesystem accessor (server/storage/filesystem.h) gives the storage. Thus this file names no
+ * vendor type, and has no mount, root or path buffer. A request path goes to an operation as the
+ * bytes that the client sent. The accessor frames it onto the mount root, and rejects `..`. Mount the backend and set
+the root once with protocore_mnt_mount() + protocore_fs_begin().
  *
  * Call protocore_ssh_sftp_begin() once after protocore_ssh_conn_setup(); it installs the channel subsystem + data
  * callbacks.
  *
- * @c work is PROTOCORE_SSH_SFTP_BORROW bytes the CALLER took, at an address it knows. It is not held past the call.
-Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
+ * @c work is PROTOCORE_SSH_SFTP_BORROW bytes that the CALLER took, at an address it knows. No call keeps it after it
+ * returns. Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names
+it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026

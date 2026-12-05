@@ -81,7 +81,7 @@ typedef struct
 static FilesystemOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(filesystem_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FILESYSTEM_BORROW));
+PROTOCORE_POOL_STORAGE(filesystem_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FILESYSTEM_BORROW));
 LocusCarcerum(filesystem_span_site, MMGR_MINIMUM_SECURITY(filesystem_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -186,13 +186,13 @@ static void fs_present(const uint8_t *work)
     Fs.ok = MntV.backend != NULL;
 }
 
-// A root names a directory of the store. The bind makes that directory on a store that is mounted. Thus a stat or a
+// A root names a directory of the store. The bind makes that directory on a store that has a mount. Thus a stat or a
 // listing of the root finds it, as a request for a path inside the root does. A store with no tree makes it in one
-// step. A store with a tree refuses it while a directory above it is missing, and the bind then makes each directory
-// above it first. A directory that exists already stays as it is.
+// step. A store with a tree refuses it while a directory above it does not exist, and the bind then makes each
+// directory above it first. A directory that exists already stays as it is.
 static void root_directory_make(uint8_t *work, int id)
 {
-    // The mount is asked directly. A bind with no store is not a failed request, and records nothing in the mask.
+    // The bind asks the mount directly. A bind with no store is not a failed request, and records nothing in the mask.
     Mnt.active(work);
     const protocore_mnt_backend *b = MntV.backend;
     if (b == NULL || resolve_into(work, 0, id, "", "") == NULL)
@@ -207,8 +207,8 @@ static void root_directory_make(uint8_t *work, int id)
     }
     // Each separator past the first octet ends the name of a directory above the root. The walk cuts the path there,
     // makes that directory, and puts the separator back.
-    const char *sep = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path + 1, .cap = PROTOCORE_FILESYSTEM_PATH_MAX - 1u,
-                                 .byte = (uint8_t)'/');
+    const char *sep = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path + 1,
+                                 .cap = PROTOCORE_FILESYSTEM_PATH_MAX - 1u, .byte = (uint8_t)'/');
     while (sep != NULL)
     {
         // The place of the separator in the writable path. chr returns an address inside the src that it received.
@@ -236,7 +236,7 @@ static void fs_begin(uint8_t *work)
                        .cap = PROTOCORE_FS_ROOT_NAME_MAX, .ci = EMBED_FALSE))
         {
             // The store can be a new one, or formatted, since the first bind of the name. Thus each bind makes the
-            // directory of the root again where it is missing.
+            // directory of the root again where it does not exist.
             root_directory_make(work, (int)i);
             Fs.i32 = (int)i;
             return;
@@ -255,8 +255,8 @@ static void fs_begin(uint8_t *work)
     // "mnt/sftp" is the directory "/mnt/sftp". A store over a VFS refuses a path that is not absolute.
     const char *const lead = want[0] == '/' ? "" : "/";
     size_t n = EMBED_CALL(numer.build, NumerosCfg, .out = r->path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX - 1,
-                          .spec = FILESYSTEM_JOIN, .vals = (const mmgr_fval[]){MMGR_VSTR(lead), MMGR_VSTR(want), MMGR_VSTR("")},
-                          .nvals = 3);
+                          .spec = FILESYSTEM_JOIN,
+                          .vals = (const mmgr_fval[]){MMGR_VSTR(lead), MMGR_VSTR(want), MMGR_VSTR("")}, .nvals = 3);
     if (n == 0) // a root that does not fit - refused, not truncated into another directory
     {
         Fs.i32 = -1;
@@ -559,17 +559,15 @@ static embed_bool copy_one(uint8_t *work, const protocore_mnt_backend *b, const 
         return EMBED_FALSE;
     }
     embed_bool ok = EMBED_TRUE;
-    for (;;)
+    embed_bool more = EMBED_TRUE;
+    while (more && ok)
     {
-        int n = b->read(in, FILESYSTEM_CTX(work)->block, sizeof(FILESYSTEM_CTX(work)->block));
-        if (n <= 0)
+        const int n = b->read(in, FILESYSTEM_CTX(work)->block, sizeof(FILESYSTEM_CTX(work)->block));
+        more = n > 0;
+        if (more)
         {
-            break;
-        }
-        if (b->write(out, FILESYSTEM_CTX(work)->block, (size_t)(n)) != n)
-        {
-            ok = EMBED_FALSE; // out of space / write fault: reported, not left as a short copy
-            break;
+            // A short write is a full disk or a write fault. The copy reports it, and does not leave it short.
+            ok = b->write(out, FILESYSTEM_CTX(work)->block, (size_t)(n)) == n;
         }
     }
     b->close(in);
@@ -642,17 +640,13 @@ static void fs_copy(uint8_t *work)
         embed_bool sep = !(slen == 1 && FILESYSTEM_CTX(work)->walk[0] == '/');
         size_t at = slen + (sep ? 1 : 0);
         protocore_mnt_stat cst;
-        embed_bool got = EMBED_FALSE;
-        if (at + 1 < PROTOCORE_FILESYSTEM_PATH_MAX)
+        // Read past the entries that the walk already did, and stop at the next one. A path with no room reads nothing.
+        embed_bool got = at + 1 < PROTOCORE_FILESYSTEM_PATH_MAX;
+        uint32_t entry = 0;
+        while (got && entry <= FILESYSTEM_CTX(work)->idx[lvl])
         {
-            for (uint16_t i = 0; i <= FILESYSTEM_CTX(work)->idx[lvl]; i++)
-            {
-                got = b->readdir(d, &cst, FILESYSTEM_CTX(work)->walk + at, PROTOCORE_FILESYSTEM_PATH_MAX - at);
-                if (!got)
-                {
-                    break;
-                }
-            }
+            got = b->readdir(d, &cst, FILESYSTEM_CTX(work)->walk + at, PROTOCORE_FILESYSTEM_PATH_MAX - at);
+            entry++;
         }
         b->close(d);
 

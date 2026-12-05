@@ -123,7 +123,7 @@ typedef struct
 static SnmpAgentOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(snmp_agent_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_AGENT_BORROW));
+PROTOCORE_POOL_STORAGE(snmp_agent_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_AGENT_BORROW));
 LocusCarcerum(snmp_agent_span_site, MMGR_MAXIMUM_SECURITY(snmp_agent_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -757,10 +757,15 @@ static size_t run_bulk(uint8_t *work, size_t nvb, long non_repeaters, long max_r
         SNMP_AGENT_CTX(work)->cur_len[r] = SNMP_AGENT_CTX(work)->in[non_rep + r].oid_len;
         SNMP_AGENT_CTX(work)->ended[r] = EMBED_FALSE;
     }
-    for (long rep = 0; rep < max_rep && nout < SNMP_MAX_VARBINDS; rep++)
+    long rep = 0;
+    while (rep < max_rep && nout < SNMP_MAX_VARBINDS)
     {
-        for (size_t r = 0; r < nrep && nout < SNMP_MAX_VARBINDS; r++)
+        for (size_t r = 0; r < nrep; r++)
         {
+            if (nout >= SNMP_MAX_VARBINDS)
+            {
+                break;
+            }
             if (SNMP_AGENT_CTX(work)->ended[r])
             {
                 SNMP_AGENT_CTX(work)->out[nout].oid = SNMP_AGENT_CTX(work)->cur_oid[r];
@@ -788,6 +793,7 @@ static size_t run_bulk(uint8_t *work, size_t nvb, long non_repeaters, long max_r
             }
             nout++;
         }
+        rep++;
     }
     return nout;
 }

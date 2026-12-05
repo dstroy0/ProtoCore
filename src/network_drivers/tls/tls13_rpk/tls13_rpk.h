@@ -25,9 +25,9 @@ EMBED_BEGIN_DECLS
  * @date    2026
  */
 
-// PROTOCORE_TLS13_RPK_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
+// PROTOCORE_TLS13_RPK_BORROW - the bytes this module runs out of - has its value in protocore_config.h, which
+// adds it to its arena. Its size and its offset are each a static_assert. Thus a feature combination
+// that does not fit fails to compile, and does not overrun at run time.
 
 #define PROTOCORE_TLS13_ED25519_SPKI_LEN 44 ///< DER SubjectPublicKeyInfo for an Ed25519 key (RFC 8410 sec 4)
 
@@ -60,7 +60,7 @@ size_t protocore_tls13_rpk_ed25519_spki(const uint8_t *work, uint8_t *out, size_
 embed_bool protocore_tls13_rpk_ed25519_from_spki(const uint8_t *work, const uint8_t *spki, size_t len,
                                                  const uint8_t **pub);
 /**
- * @brief Build a Certificate message (RFC 8446 sec 4.4.2) carrying an RFC .
+ * @brief Build a Certificate message (RFC 8446 sec 4.4.2) with an RFC 7250 RawPublicKey entry.
  * @param work PROTOCORE_TLS13_RPK_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap

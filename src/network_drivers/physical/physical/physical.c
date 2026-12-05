@@ -95,7 +95,7 @@ typedef struct
 static PhysicalOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(physical_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PHYSICAL_BORROW));
+PROTOCORE_POOL_STORAGE(physical_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PHYSICAL_BORROW));
 LocusCarcerum(physical_span_site, MMGR_MINIMUM_SECURITY(physical_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -319,6 +319,6 @@ void protocore_physical_iface_send(uint8_t *work)
 
 // Designated. Thus a member's position in the struct does not decide what it binds to. The calls name
 // the seam. Thus the handle reaches whichever backend the PROTOCORE_VENDOR_* selector compiled: the
-// no-op definitions above, a part's backend under test/core_setup/physical/, or a suite's mock.
+// no-op definitions above, a part's backend under ports/<port>/, or a suite's mock.
 /** @brief The operands and the outcome. */
 PhysicalVars PhysicalV;

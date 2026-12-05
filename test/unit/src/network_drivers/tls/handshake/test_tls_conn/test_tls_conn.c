@@ -30,12 +30,12 @@
 #include "crypto/asymmetric/ed25519/ed25519.h"
 #include "crypto/hash/sha256/sha256.h"
 #include "crypto/hash/sha512/sha512.h"
-#include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/record/record.h"
 #include "network_drivers/tls/tls.h"
+#include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
 #include "x509_fixture.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -157,7 +157,8 @@ static embed_bool ext_carries(const uint8_t *ext, size_t ext_len, uint16_t type,
         }
         if (t == type)
         {
-            return (embed_bool)(n == body_len && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ext + i + 4), .other = (body), .bytes = (body_len))) == 0);
+            return (embed_bool)(n == body_len && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ext + i + 4),
+                                                                  .other = (body), .bytes = (body_len))) == 0);
         }
         i += 4 + n;
     }
@@ -520,7 +521,8 @@ void test_full_handshake_on_rfc8448_key_material(void)
             static const uint8_t SPKI_PREFIX[12] = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03,
                                                     0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
             TEST_ASSERT_EQUAL_UINT8_ARRAY(SPKI_PREFIX, msg + 11, sizeof(SPKI_PREFIX));
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (peer_pub), .src = (msg + 11 + sizeof(SPKI_PREFIX)), .bytes = (32));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (peer_pub), .src = (msg + 11 + sizeof(SPKI_PREFIX)),
+                       .bytes = (32));
             TEST_ASSERT_EQUAL_UINT8_ARRAY(SERVER_ED_PUB, peer_pub, 32);
         }
         if (msg[0] == TLS_HS_CERTIFICATE_VERIFY)
@@ -1294,7 +1296,8 @@ void test_a_certificate_outside_its_validity_is_refused(void)
 void test_a_certificate_signed_by_the_wrong_key_is_refused(void)
 {
     static uint8_t other_seed[32];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_seed), .src = (X509_ED25519_LEAF_SEED), .bytes = (sizeof(other_seed)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_seed), .src = (X509_ED25519_LEAF_SEED),
+               .bytes = (sizeof(other_seed)));
     other_seed[0] ^= 0x01;
 
     TlsConnConfig cli, srv;

@@ -294,7 +294,7 @@ typedef struct
 static FtpSessionOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ftp_session_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FTP_SESSION_BORROW));
+PROTOCORE_POOL_STORAGE(ftp_session_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FTP_SESSION_BORROW));
 LocusCarcerum(ftp_session_span_site, MMGR_MINIMUM_SECURITY(ftp_session_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -404,12 +404,12 @@ void protocore_ftp_session_store(uint8_t *work)
             {
                 break;
             }
+            if (code == 331 && !ftp_send(work, "PASS", target->pass ? target->pass : ""))
+            {
+                break;
+            }
             if (code == 331)
             {
-                if (!ftp_send(work, "PASS", target->pass ? target->pass : ""))
-                {
-                    break;
-                }
                 FTP_SESSION_CTX(work)->step = (uint8_t)FTP_STEP_PASS;
                 continue;
             }
@@ -478,11 +478,14 @@ void protocore_ftp_session_store(uint8_t *work)
             {
                 // Extended passive mode reuses the network address of the control connection (RFC 2428 sec 3).
                 EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = host, .src = target->host, .cap = sizeof(host));
-                if (!ftp_data_connect(work, host, FTP_SESSION_CTX(work)->ctrl_ipv4, port) ||
-                    !ftp_send(work, "STOR", remote_path))
-                {
-                    break;
-                }
+            }
+            if (FtpV.ok && (!ftp_data_connect(work, host, FTP_SESSION_CTX(work)->ctrl_ipv4, port) ||
+                            !ftp_send(work, "STOR", remote_path)))
+            {
+                break;
+            }
+            if (FtpV.ok)
+            {
                 FTP_SESSION_CTX(work)->step = (uint8_t)FTP_STEP_STOR;
                 continue;
             }
@@ -543,7 +546,7 @@ void protocore_ftp_session_store(uint8_t *work)
 
         case FTP_STEP_STREAM: {
             embed_bool sent = EMBED_TRUE;
-            while (FTP_SESSION_CTX(work)->off < total)
+            while (sent && FTP_SESSION_CTX(work)->off < total)
             {
                 const size_t want = (total - FTP_SESSION_CTX(work)->off < sizeof(FTP_SESSION_CTX(work)->chunk))
                                         ? total - FTP_SESSION_CTX(work)->off
@@ -553,12 +556,9 @@ void protocore_ftp_session_store(uint8_t *work)
                 TcpClientV.io.data = FTP_SESSION_CTX(work)->chunk;
                 TcpClientV.io.len = got;
                 TcpClient.send(protocore_tcp_client_span());
-                if (got != want || !TcpClientV.ok)
-                {
-                    sent = EMBED_FALSE;
-                    break;
-                }
-                FTP_SESSION_CTX(work)->off += got;
+                // A short read or a failed send stops the stream, and the offset stays where it was.
+                sent = got == want && TcpClientV.ok;
+                FTP_SESSION_CTX(work)->off += sent ? got : 0u;
             }
             // Closing the data connection is what marks end-of-file for a STOR. Thus it happens
             // before the completion reply is read - and on failure too. Thus the server stops waiting.

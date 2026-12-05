@@ -31,8 +31,8 @@
 // data frames as HDLC, which has flags, bit stuffing and an FCS and not a station/command/sum
 // layout; that is a secondary source with no field table. Thus nothing here asserts it either.
 
-#include "services/fieldbus/cclink/cclink.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/cclink/cclink.h"
 
 #include <unity.h>
 

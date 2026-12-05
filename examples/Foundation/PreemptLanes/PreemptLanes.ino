@@ -42,7 +42,7 @@ void setup()
     protocore_pq_config dma = {};
     dma.handler = on_critical;
     dma.core = 1;
-    PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
+    PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
     PreemptQueueV.cfg = &dma;
     PreemptQueue.start(protocore_preempt_queue_span());
 
@@ -56,7 +56,7 @@ void setup()
     unsigned priority[PROTOCORE_PQ_LANE_COUNT];
     for (unsigned lane = 0; lane < (unsigned)PROTOCORE_PQ_LANE_COUNT; lane++)
     {
-        PreemptQueueV.lane = (protocore_pq_lane)lane;
+        PreemptQueueV.queue_lane = (protocore_pq_lane)lane;
         PreemptQueue.priority(protocore_preempt_queue_span());
         priority[lane] = PreemptQueueV.u8;
     }
@@ -73,7 +73,7 @@ void loop()
     // before the user-lane task whenever both are runnable.
     pq_item it = {};
     it.seq = g_seq++;
-    PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
+    PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
     PreemptQueueV.post_args.item = &it;
     PreemptQueueV.post_args.timeout_ticks = 0;
     PreemptQueue.post(protocore_preempt_queue_span()); // critical -> internal lane

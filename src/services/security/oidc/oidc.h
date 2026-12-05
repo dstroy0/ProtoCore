@@ -164,7 +164,7 @@ typedef struct
     void (*const token_kid)(const uint8_t *work);
     void (*const jwks_find)(const uint8_t *work);
     void (*const verify_with_key)(const uint8_t *work);
-    void (*const verify)(uint8_t *work);
+    void (*const verify)(const uint8_t *work);
 } OidcNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -172,7 +172,7 @@ typedef struct
 void protocore_oidc_token_kid(const uint8_t *work);
 void protocore_oidc_jwks_find(const uint8_t *work);
 void protocore_oidc_verify_with_key(const uint8_t *work);
-void protocore_oidc_verify(uint8_t *work);
+void protocore_oidc_verify(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Oidc.token_kid(work)` resolves to a named function

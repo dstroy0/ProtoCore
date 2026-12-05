@@ -1,9 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "memoria_operor/memoria_operor.h"
 #include "services/storage/wal/wal/wal.h"
 #include <stdint.h>
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

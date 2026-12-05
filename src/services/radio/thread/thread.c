@@ -890,7 +890,8 @@ int protocore_thread_spinel_frame_decode(const uint8_t *work, const uint8_t *raw
     // Remove the byte-stuffing from raw[0, flag) into a scratch: payload + FCS(2).
     uint8_t un[PROTOCORE_THREAD_MAX_DATA + 2];
     uint16_t n = 0;
-    for (uint16_t i = 0; i < flag; i++)
+    uint16_t i = 0;
+    while (i < flag)
     {
         uint8_t b = raw[i];
         if (b == HDLC_ESCAPE)
@@ -907,6 +908,7 @@ int protocore_thread_spinel_frame_decode(const uint8_t *work, const uint8_t *raw
             return -1;
         }
         un[n++] = b;
+        i++;
     }
     if (n < 2)
     {

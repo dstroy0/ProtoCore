@@ -19,9 +19,9 @@
 // ```
 //
 // then capture the "CB " lines.
-#include <Arduino.h>
-#include "numeros_scribo/numeros_scribo.h"
 #include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include <Arduino.h>
 
 // Both moved under mmgr/ when the memory-management layer was separated out, and strbuf became
 // membuild. This bench is built from the tree. Thus it follows the tree.
@@ -62,7 +62,23 @@ static const protocore_field FRAME_RESP[] = {{PROTOCORE_FK_LIT, 0, 9, "HTTP/1.1 
 
 static void resp_snprintf()
 {
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Type: ") - 1u), "\r\nContent-Type: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(200u)), MMGR_VSTR((const char *)("OK")), MMGR_VSTR((const char *)("text/plain")), MMGR_VU64((uint64_t)(21u))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 4u); }());
+    int n = ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
+            MMGR_STR,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Type: ") - 1u), "\r\nContent-Type: "},
+            MMGR_STR,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(200u)), MMGR_VSTR((const char *)("OK")),
+                                    MMGR_VSTR((const char *)("text/plain")), MMGR_VU64((uint64_t)(21u))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+                               .spec = spec, .vals = values, .nvals = 4u);
+    }());
     g_sink += (uint32_t)n;
 }
 
@@ -99,7 +115,25 @@ static const protocore_field FRAME_JSON[] = {
 
 static void json_snprintf()
 {
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"uptime\":") - 1u), ",\"uptime\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"reqs\":") - 1u), ",\"reqs\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"temp_c\":") - 1u), ",\"temp_c\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(240u)), MMGR_VU64((uint64_t)(198000u)), MMGR_VU64((uint64_t)(123456u)), MMGR_VU64((uint64_t)(4200u)), MMGR_VI64((int64_t)(-7))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 5u); }());
+    int n = ([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"uptime\":") - 1u), ",\"uptime\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"reqs\":") - 1u), ",\"reqs\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"temp_c\":") - 1u), ",\"temp_c\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(240u)), MMGR_VU64((uint64_t)(198000u)),
+                                    MMGR_VU64((uint64_t)(123456u)), MMGR_VU64((uint64_t)(4200u)),
+                                    MMGR_VI64((int64_t)(-7))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+                               .spec = spec, .vals = values, .nvals = 5u);
+    }());
     g_sink += (uint32_t)n;
 }
 
@@ -117,7 +151,12 @@ static void json_frame()
 // ---------------------------------------------------------------------------
 static void u32_snprintf()
 {
-    g_sink += (uint32_t)([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(4294967295u))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+    g_sink += (uint32_t)([&]() -> int {
+        static const mmgr_field spec[] = {MMGR_U64, MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(4294967295u))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+                               .spec = spec, .vals = values, .nvals = 1u);
+    }());
 }
 
 static void u32_sb()
@@ -130,7 +169,12 @@ static void u32_sb()
 // hex is the case the shift/mask split targets: one digit IS four bits, no division needed
 static void hex_snprintf()
 {
-    g_sink += (uint32_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_HEX, 8u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VHEX((uint64_t)(0xdeadbeefu))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+    g_sink += (uint32_t)([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_HEX, 8u, 0u, NULL}, MMGR_END};
+        const mmgr_fval values[] = {MMGR_VHEX((uint64_t)(0xdeadbeefu))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+                               .spec = spec, .vals = values, .nvals = 1u);
+    }());
 }
 
 static void hex_sb()
@@ -144,7 +188,12 @@ static void hex_sb()
 // straight out of the IEEE-754 exponent field instead of converging on it with divides.
 static void g_snprintf()
 {
-    g_sink += (uint32_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_G, 6u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VG((double)(3.14159265358979))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+    g_sink += (uint32_t)([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_G, 6u, 0u, NULL}, MMGR_END};
+        const mmgr_fval values[] = {MMGR_VG((double)(3.14159265358979))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+                               .spec = spec, .vals = values, .nvals = 1u);
+    }());
 }
 
 static void g_sb()
@@ -156,7 +205,12 @@ static void g_sb()
 
 static void fix_snprintf()
 {
-    g_sink += (uint32_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_FIX, 2u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(1234.5678))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+    g_sink += (uint32_t)([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_FIX, 2u, 0u, NULL}, MMGR_END};
+        const mmgr_fval values[] = {MMGR_VFIX((double)(1234.5678))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+                               .spec = spec, .vals = values, .nvals = 1u);
+    }());
 }
 
 static void fix_sb()
@@ -169,7 +223,14 @@ static void fix_sb()
 // A pure literal copy: the floor for both, and the case a format string should lose least on.
 static void lit_snprintf()
 {
-    g_sink += (uint32_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n") - 1u), "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
+    g_sink += (uint32_t)([&]() -> int {
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u,
+                                           (uint16_t)(sizeof("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n") - 1u),
+                                           "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"},
+                                          MMGR_END};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+                               .spec = spec, .vals = nullptr, .nvals = 0u);
+    }());
 }
 
 static const protocore_field FRAME_LIT[] = {{PROTOCORE_FK_LIT, 0, 38, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"},

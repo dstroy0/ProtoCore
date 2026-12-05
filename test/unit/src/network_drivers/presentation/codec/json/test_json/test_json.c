@@ -10,9 +10,9 @@
 // four octets RFC 3629 defines for that code point, and one that treats each half as a code point
 // of its own does not. The writer's anchor is the object printed verbatim in RFC 8259 sec 13.
 
-#include "network_drivers/presentation/codec/json/json.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "network_drivers/presentation/codec/json/json.h"
 
 #include <unity.h>
 
@@ -131,7 +131,9 @@ void test_rfc8259_section_13_example_document(void)
                              "\"Height\":125,\"Width\":100},\"Animated\":false,"
                              "\"IDs\":[116,943,234,38793]}}",
                              protocore_json_c_str(w));
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (protocore_json_c_str(w)), .cap = MMGR_CARCER_MAX), protocore_json_length(w));
+    TEST_ASSERT_EQUAL_UINT(
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (protocore_json_c_str(w)), .cap = MMGR_CARCER_MAX),
+        protocore_json_length(w));
 }
 
 // RFC 8259 sec 7: quotation mark, reverse solidus and U+0000..U+001F MUST be escaped. The grammar
@@ -523,7 +525,8 @@ void test_writer_overflow_latches_and_terminates(void)
     JsonV.end_object_args.w = &w;
     Json.end_object(json_work);
     TEST_ASSERT_FALSE(protocore_json_ok(&w));
-    TEST_ASSERT_EQUAL_UINT(sizeof(small) - 1, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_UINT(sizeof(small) - 1,
+                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_TRUE(protocore_json_length(&w) < sizeof(small));
 }
 

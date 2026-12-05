@@ -65,7 +65,7 @@ typedef struct
 static Oauth2OwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(oauth2_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_OAUTH2_BORROW));
+PROTOCORE_POOL_STORAGE(oauth2_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_OAUTH2_BORROW));
 LocusCarcerum(oauth2_span_site, MMGR_MAXIMUM_SECURITY(oauth2_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -90,7 +90,7 @@ static embed_bool unreserved(char c)
 
 // Append one form value: an unreserved octet passes, every other one becomes "%" HEXDIG HEXDIG in
 // the uppercase digits RFC 3986 sec 2.1 asks a producer for.
-static size_t put_form_value(uint8_t *work, char *out, size_t cap, size_t at, const char *s)
+static size_t put_form_value(const uint8_t *work, char *out, size_t cap, size_t at, const char *s)
 {
     for (; *s; s++)
     {

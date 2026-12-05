@@ -210,7 +210,7 @@ typedef struct
 static Euromap77OwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(euromap77_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EUROMAP77_BORROW));
+PROTOCORE_POOL_STORAGE(euromap77_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EUROMAP77_BORROW));
 LocusCarcerum(euromap77_span_site, MMGR_MINIMUM_SECURITY(euromap77_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

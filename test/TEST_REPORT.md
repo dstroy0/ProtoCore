@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-11-26 23:35:21
-**Command:** `harness.py run` over 387 native envs
-**Result:** ✅ 911 passed, 0 failed - 4365s
+**Generated:** 2026-12-04 20:24:10
+**Command:** `harness.py run` over 390 native envs
+**Result:** ✅ 913 passed, 0 failed - 18419s
 
 ---
 
@@ -26,11 +26,11 @@
 | test_zlib | native_ssh | 1 | ✅ | - |
 | test_inflate | native_ssh | 1 | ✅ | - |
 | test_client | native_ssh | 2 | ✅ | - |
-| test_server | native_ssh | 15 | ✅ | - |
+| test_server | native_ssh | 16 | ✅ | - |
 | test_auth | native_ssh | 46 | ✅ | - |
 | test_client | native_ssh_client | 8 | ✅ | - |
 | test_auth | native_ssh_kbdint | 57 | ✅ | - |
-| test_transport | native_transport | 84 | ✅ | - |
+| test_transport | native_transport | 85 | ✅ | - |
 | test_web_terminal | native_web_terminal | 15 | ✅ | - |
 | test_websocket | native_websocket | 84 | ✅ | - |
 | test_websocket | native_ws_deflate | 96 | ✅ | - |
@@ -134,7 +134,7 @@
 |  88 | `test_send_empty_and_redirect_dead_connection_guards` | ✅ |  |
 |  89 | `test_send_template_placeholder_edges` | ✅ |  |
 |  90 | `test_send_chunked_without_source` | ✅ |  |
-|  91 | `test_chunked_pump_small_window_and_connection_lost` | ✅ |  |
+|  91 | `test_chunked_pump_small_window_and_connection_lost` | ✅ | The head of this response, measured on one whole exchange of it. |
 |  92 | `test_response_header_null_value_empty_attrs_and_overflow` | ✅ |  |
 |  93 | `test_mime_type_extension_edges` | ✅ |  |
 |  94 | `test_ws_upgrade_without_connect_handler` | ✅ |  |
@@ -262,7 +262,7 @@
 | --: | :--- | :----: | :---------- |
 |   1 | `test_response_option_capacity_stop` | ✅ |  |
 |   2 | `test_coap_udp_handler_basic` | ✅ |  |
-|   3 | `test_coap_observe_over_udp` | ✅ |  |
+|   3 | `test_coap_observe_over_udp` | ✅ | The link is down, and the stack refuses the send. |
 |   4 | `test_coap_observe_registry_full` | ✅ |  |
 |   5 | `test_coap_observe_registry_key_fields` | ✅ |  |
 |   6 | `test_coap_observe_zero_length_token` | ✅ |  |
@@ -409,7 +409,7 @@
 |   9 | `test_head_on_post_only_route_405` | ✅ |  |
 |  10 | `test_http_parse_skips_ws_upgraded_slot` | ✅ |  |
 |  11 | `test_correct_method_still_dispatches` | ✅ |  |
-|  12 | `test_slowloris_incomplete_request_reaped_past_deadline` | ✅ |  |
+|  12 | `test_slowloris_incomplete_request_reaped_past_deadline` | ✅ | Only entry 0 takes part. |
 |  13 | `test_incomplete_request_survives_before_deadline` | ✅ |  |
 |  14 | `test_completed_slow_request_not_reaped` | ✅ |  |
 |  15 | `test_streaming_body_upload_not_reaped_past_deadline` | ✅ |  |
@@ -432,7 +432,7 @@
 |   5 | `test_content_length_matches_file_size` | ✅ |  |
 |   6 | `test_file_body_is_sent` | ✅ |  |
 |   7 | `test_empty_file_returns_200_with_zero_length` | ✅ |  |
-|   8 | `test_large_file_body_fully_sent` | ✅ |  |
+|   8 | `test_large_file_body_fully_sent` | ✅ | The body is larger than the send storage of the stack, and goes out over several polls. |
 |   9 | `test_serve_file_does_not_affect_other_routes` | ✅ |  |
 |  10 | `test_multiple_content_types` | ✅ |  |
 |  11 | `test_serve_static_root_join_variants` | ✅ |  |
@@ -441,7 +441,7 @@
 |  14 | `test_serve_static_gzip_negotiation_misses` | ✅ |  |
 |  15 | `test_serve_static_head_and_cors_headers` | ✅ |  |
 |  16 | `test_serve_static_inm_non_matching_forms` | ✅ |  |
-|  17 | `test_file_send_pump_connection_lost_midtransfer` | ✅ |  |
+|  17 | `test_file_send_pump_connection_lost_midtransfer` | ✅ | The body is larger than the send storage of the stack. |
 |  18 | `test_inm_leading_ows_still_matches` | ✅ |  |
 |  19 | `test_inm_list_separators_reach_later_tag` | ✅ |  |
 |  20 | `test_conditional_304_carries_cors_block` | ✅ |  |
@@ -740,7 +740,7 @@
 
 ---
 
-## test_server - native_ssh - ✅ 15 passed
+## test_server - native_ssh - ✅ 16 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -751,17 +751,18 @@
 |   2 | `test_sec4_1_the_handler_covers_accept_data_and_close` | ✅ |  |
 |   3 | `test_sec4_1_the_handler_takes_the_poll` | ✅ |  |
 |   4 | `test_sec4_1_the_handler_is_one_instance` | ✅ |  |
-|   5 | `test_sec6_5_sftp_subsystem_is_accepted_and_bound` | ✅ |  |
-|   6 | `test_sec6_5_unknown_subsystem_is_not_accepted` | ✅ |  |
-|   7 | `test_sec6_5_subsystem_name_must_match_whole` | ✅ |  |
-|   8 | `test_sec6_5_subsystem_without_its_argument_is_not_accepted` | ✅ |  |
-|   9 | `test_sec6_5_scp_exec_binds_and_carries_the_command` | ✅ |  |
-|  10 | `test_sec6_5_other_exec_commands_are_not_scp` | ✅ |  |
-|  11 | `test_sec6_5_scp_must_be_followed_by_a_space` | ✅ |  |
-|  12 | `test_sec6_5_short_exec_command_is_not_scp` | ✅ |  |
-|  13 | `test_sec6_5_shell_binds_no_service` | ✅ |  |
-|  14 | `test_other_request_names_bind_no_service` | ✅ |  |
-|  15 | `test_unknown_channel_binds_nothing` | ✅ |  |
+|   5 | `test_sec4_1_the_close_tells_each_transfer_its_ssh_index` | ✅ |  |
+|   6 | `test_sec6_5_sftp_subsystem_is_accepted_and_bound` | ✅ |  |
+|   7 | `test_sec6_5_unknown_subsystem_is_not_accepted` | ✅ |  |
+|   8 | `test_sec6_5_subsystem_name_must_match_whole` | ✅ |  |
+|   9 | `test_sec6_5_subsystem_without_its_argument_is_not_accepted` | ✅ |  |
+|  10 | `test_sec6_5_scp_exec_binds_and_carries_the_command` | ✅ |  |
+|  11 | `test_sec6_5_other_exec_commands_are_not_scp` | ✅ |  |
+|  12 | `test_sec6_5_scp_must_be_followed_by_a_space` | ✅ |  |
+|  13 | `test_sec6_5_short_exec_command_is_not_scp` | ✅ |  |
+|  14 | `test_sec6_5_shell_binds_no_service` | ✅ |  |
+|  15 | `test_other_request_names_bind_no_service` | ✅ |  |
+|  16 | `test_unknown_channel_binds_nothing` | ✅ |  |
 
 </details>
 
@@ -914,7 +915,7 @@
 
 ---
 
-## test_transport - native_transport - ✅ 84 passed
+## test_transport - native_transport - ✅ 85 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -941,7 +942,7 @@
 |  18 | `test_active_send_not_reaped` | ✅ |  |
 |  19 | `test_pool_init_applies_custom_config` | ✅ |  |
 |  20 | `test_init_succeeds_on_native` | ✅ |  |
-|  21 | `test_listener_add_bounds_and_lwip_failure_paths` | ✅ |  |
+|  21 | `test_listener_add_bounds_and_stack_failure_paths` | ✅ |  |
 |  22 | `test_listener_stop_rejects_out_of_range_idx` | ✅ |  |
 |  23 | `test_listener_stop_and_stop_dynamic_tolerate_a_missing_queue` | ✅ |  |
 |  24 | `test_all_last_activity_ms_zero_after_init` | ✅ |  |
@@ -989,22 +990,23 @@
 |  66 | `test_check_timeouts_reaps_stale_closing_slots` | ✅ |  |
 |  67 | `test_check_timeouts_detaches_and_aborts_a_real_pcb` | ✅ |  |
 |  68 | `test_touch_active_bounds_and_state_guard` | ✅ |  |
-|  69 | `test_recv_cb_null_arg_and_closing_reset` | ✅ |  |
-|  70 | `test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure` | ✅ |  |
-|  71 | `test_recv_cb_fin_close_ordinary_path_does_not_abort` | ✅ |  |
-|  72 | `test_recv_cb_rejects_non_active_slot` | ✅ |  |
-|  73 | `test_recv_cb_refuses_a_segment_that_does_not_fit` | ✅ |  |
-|  74 | `test_recv_cb_accepts_and_copies_a_two_pbuf_segment` | ✅ |  |
-|  75 | `test_recv_cb_zero_clock_and_zero_length_segment_edge_cases` | ✅ |  |
-|  76 | `test_sent_cb_null_active_and_closing` | ✅ |  |
-|  77 | `test_err_cb_null_active_and_closing` | ✅ |  |
-|  78 | `test_accept_cb_rejects_error_and_null_pcb` | ✅ |  |
-|  79 | `test_accept_cb_rejects_out_of_range_listener_idx` | ✅ |  |
-|  80 | `test_accept_cb_rejects_when_pool_full` | ✅ |  |
-|  81 | `test_accept_cb_claims_slot_and_wires_connection` | ✅ |  |
-|  82 | `test_accept_cb_classifies_the_ap_interface` | ✅ |  |
-|  83 | `test_accept_cb_second_accept_claims_a_different_slot` | ✅ |  |
-|  84 | `test_accept_cb_survives_a_failed_enqueue` | ✅ |  |
+|  69 | `test_recv_cb_fin_on_an_unowned_block_closes_it` | ✅ |  |
+|  70 | `test_recv_cb_closing_reset` | ✅ |  |
+|  71 | `test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure` | ✅ |  |
+|  72 | `test_recv_cb_fin_close_ordinary_path_does_not_abort` | ✅ |  |
+|  73 | `test_recv_cb_rejects_non_active_slot` | ✅ |  |
+|  74 | `test_recv_cb_refuses_a_segment_that_does_not_fit` | ✅ |  |
+|  75 | `test_recv_cb_accepts_and_copies_a_two_pbuf_segment` | ✅ |  |
+|  76 | `test_recv_cb_zero_clock_and_zero_length_segment_edge_cases` | ✅ |  |
+|  77 | `test_sent_cb_null_active_and_closing` | ✅ |  |
+|  78 | `test_err_cb_null_active_and_closing` | ✅ |  |
+|  79 | `test_accept_cb_rejects_error_and_null_pcb` | ✅ |  |
+|  80 | `test_accept_cb_rejects_out_of_range_listener_idx` | ✅ |  |
+|  81 | `test_accept_cb_rejects_when_pool_full` | ✅ |  |
+|  82 | `test_accept_cb_claims_slot_and_wires_connection` | ✅ |  |
+|  83 | `test_accept_cb_classifies_the_ap_interface` | ✅ |  |
+|  84 | `test_accept_cb_second_accept_claims_a_different_slot` | ✅ |  |
+|  85 | `test_accept_cb_survives_a_failed_enqueue` | ✅ |  |
 
 </details>
 
@@ -1029,7 +1031,7 @@
 |  10 | `test_close_clears_client` | ✅ |  |
 |  11 | `test_println_appends_newline` | ✅ |  |
 |  12 | `test_print_null_is_ignored` | ✅ |  |
-|  13 | `test_begin_defaults_path_when_missing` | ✅ |  |
+|  13 | `test_begin_defaults_path_when_missing` | ✅ | The reset aborted the connection that the entries share. |
 |  14 | `test_message_without_callback` | ✅ |  |
 |  15 | `test_stale_client_slot_is_skipped` | ✅ |  |
 
@@ -1120,12 +1122,12 @@
 |  74 | `stress_ws_parse_max_payload` | ✅ |  |
 |  75 | `stress_ws_parse_two_consecutive_frames` | ✅ |  |
 |  76 | `test_ws_send_frame_paths_and_parse_guard` | ✅ |  |
-|  77 | `test_ws_send_frame_header_write_failure` | ✅ |  |
-|  78 | `test_ws_send_frame_payload_write_failure` | ✅ |  |
+|  77 | `test_ws_send_frame_header_write_failure` | ✅ | The peer holds its ACKs back, and the stack has no room left: the header does not fit. |
+|  78 | `test_ws_send_frame_payload_write_failure` | ✅ | The peer holds its ACKs back, and the stack has room for the 2-octet header alone: the payload does not fit. |
 |  79 | `test_ws_send_frame_zero_length_payload` | ✅ |  |
 |  80 | `test_ws_send_frame_null_payload_with_nonzero_length` | ✅ |  |
 |  81 | `test_ws_send_frame_fits_within_frag_size_single_frame` | ✅ |  |
-|  82 | `test_ws_send_frame_fragmentation_mid_send_failure` | ✅ |  |
+|  82 | `test_ws_send_frame_fragmentation_mid_send_failure` | ✅ | The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets. |
 |  83 | `test_ws_close_when_conn_inactive_skips_flush` | ✅ |  |
 |  84 | `test_ws_ping_flush_skipped_when_conn_inactive` | ✅ |  |
 
@@ -1228,12 +1230,12 @@
 |  86 | `stress_ws_parse_max_payload` | ✅ |  |
 |  87 | `stress_ws_parse_two_consecutive_frames` | ✅ |  |
 |  88 | `test_ws_send_frame_paths_and_parse_guard` | ✅ |  |
-|  89 | `test_ws_send_frame_header_write_failure` | ✅ |  |
-|  90 | `test_ws_send_frame_payload_write_failure` | ✅ |  |
+|  89 | `test_ws_send_frame_header_write_failure` | ✅ | The peer holds its ACKs back, and the stack has no room left: the header does not fit. |
+|  90 | `test_ws_send_frame_payload_write_failure` | ✅ | The peer holds its ACKs back, and the stack has room for the 2-octet header alone: the payload does not fit. |
 |  91 | `test_ws_send_frame_zero_length_payload` | ✅ |  |
 |  92 | `test_ws_send_frame_null_payload_with_nonzero_length` | ✅ |  |
 |  93 | `test_ws_send_frame_fits_within_frag_size_single_frame` | ✅ |  |
-|  94 | `test_ws_send_frame_fragmentation_mid_send_failure` | ✅ |  |
+|  94 | `test_ws_send_frame_fragmentation_mid_send_failure` | ✅ | The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets. |
 |  95 | `test_ws_close_when_conn_inactive_skips_flush` | ✅ |  |
 |  96 | `test_ws_ping_flush_skipped_when_conn_inactive` | ✅ |  |
 

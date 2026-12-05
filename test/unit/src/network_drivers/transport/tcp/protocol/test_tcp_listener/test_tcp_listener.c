@@ -17,6 +17,7 @@
 // The accept callback is non-static for exactly this reason: on the host there is no real accept
 // event to drive it. Thus a test calls it with a fabricated control block.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/diffserv/diffserv.h" // the DSCP code points the marking tests name
 #include "network_drivers/transport/tcp/common/common.h" // conn_pool, listener_pool, protocore_ap_ip
 #include "network_drivers/transport/tcp/protocol/protocol.h"
@@ -25,7 +26,6 @@
 #include "rx_feed.h"
 #include "server/clock/clock.h" // Clock.millis: what a dispatch pass stamps
 #include "shared/ip/ip.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -845,7 +845,7 @@ void test_add_unwinds_and_releases_its_queue_when_the_bind_fails(void)
     (void)protocore_net_close(holder);
 }
 
-// Each TCB of the stack is taken, so the new call of the add finds none.
+// The test takes each TCB of the stack. Thus the new call of the add finds none.
 void test_add_unwinds_when_the_control_block_pool_is_spent(void)
 {
     TcpListenerV.idx = 1;
@@ -874,8 +874,7 @@ void test_add_unwinds_when_the_control_block_pool_is_spent(void)
     }
 }
 
-// Each listen entry of the stack is taken, so the listen of the add finds none, as a listen of lwIP refuses when its
-// pool of listeners is spent.
+// Other blocks hold each listen entry of the stack. Thus the listen of the add finds none.
 void test_add_unwinds_when_the_listen_call_fails(void)
 {
     TcpListenerV.idx = 1;

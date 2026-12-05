@@ -6,8 +6,8 @@
  * @brief Render a Unix epoch as an RFC 7231 IMF-fixdate.
  *
  * One formatter serves every header that carries a timestamp (`Date`, `Last-Modified`, `Expires`),
- * so the wire rendering is fixed in one place. The break-down is reentrant (`gmtime_r`, never the
- * shared static `tm`), which is what makes it callable from any worker.
+ * so the wire rendering is fixed in one place. The break-down writes into storage of the call, and so a
+ * worker can call it at any time.
  *
  * Every rejection - no epoch, no buffer, a time that will not break down - returns 0 and leaves
  * @p out an empty string. Thus a caller that ignores the length still emits a well-formed header
@@ -20,7 +20,7 @@
 #ifndef PROTOCORE_HTTP_DATE_H
 #define PROTOCORE_HTTP_DATE_H
 
-#include "shared/time_compat/time_compat.h" // ::TimeCompat, time_t, and the entry point behind it
+#include "shared/time_compat/time_compat.h" // ::TimeCompat, ::TimeCompatCivil, and the entry point behind it
 
 /**
  * @brief Smallest buffer that holds an RFC 7231 IMF-fixdate plus its NUL.
@@ -34,7 +34,7 @@
 /** @brief The instant a format renders, and where it lands. */
 typedef struct
 {
-    time_t epoch;     ///< seconds since the Unix epoch; 0 renders empty
+    int64_t epoch;    ///< seconds since the Unix epoch; 0 renders empty
     char *out;        ///< where the date lands
     uint32_t out_cap; ///< how much room it has; ::PROTOCORE_HTTP_DATE_MAX holds the whole form
 } HttpDateArgs;

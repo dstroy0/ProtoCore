@@ -40,8 +40,8 @@ KEEP = {
     "src/config/platform/platform.h",
     "src/config/platform/types.h",
     "src/derived_sizing.h",
-    "vendor/vendor_detect.h",
-    "vendor/vendor_hal.h",
+    "ports/port_detect.h",
+    "ports/port_hal.h",
 }
 
 # Never yanked, whoever includes it. A header gates its own body on PROTOCORE_* - `#if
@@ -65,7 +65,7 @@ def rel(p):
 
 
 def sources(exts=(".c", ".h")):
-    for base in ("src", "test", "vendor", "examples", "include"):
+    for base in ("src", "test", "ports", "examples", "include"):
         d = os.path.join(ROOT, base)
         if not os.path.isdir(d):
             continue

@@ -10,8 +10,8 @@
 // determined by that layout, and each expected octet below is placed from the field table rather
 // than copied out of the builder.
 
-#include "services/fieldbus/enip/enip.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/enip/enip.h"
 
 #include <unity.h>
 

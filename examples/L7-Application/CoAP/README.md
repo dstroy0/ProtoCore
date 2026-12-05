@@ -96,6 +96,8 @@ The complete sketch ([`CoAP.ino`](CoAP.ino)), the same as the file:
 #define PROTOCORE_ENABLE_COAP 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/iot/coap/coap/coap.h"
 
@@ -112,8 +114,7 @@ static int g_led_state = 0;
 static void coap_info(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    int n = snprintf((char *)resp->payload, resp->payload_cap, "{\"uptime_ms\":%lu,\"free_heap\":%u}",
-                     (unsigned long)millis(), (unsigned)ESP.getFreeHeap());
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (size_t)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
     if (n < 0)
     {
         n = 0;
@@ -151,7 +152,7 @@ static void coap_hello(const CoapRequest *req, CoapResponse *resp)
     {
         n = resp->payload_cap;
     }
-    memcpy(resp->payload, msg, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = (msg), .bytes = (n));
     resp->payload_len = n;
     resp->content_format = COAP_CF_TEXT;
     resp->code = (uint8_t)COAP_RSP_CONTENT;
@@ -171,9 +172,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Build the resource table, then bind the server to UDP/5683.
         Coap.reset(protocore_coap_span());
@@ -202,6 +202,6 @@ void setup()
 
 void loop()
 {
-    handle(); // CoAP is serviced by lwIP callbacks; this drives the TCP server.
+    handle(); // UDP callbacks serve CoAP; this drives the TCP server.
 }
 ```

@@ -39,4 +39,6 @@
 #define MMGR_RING_WORDS 106u
 #endif
 
+#include "ports/board_profiles/pool_placement.h" // MMGR_ENABLE_EXTRAM, MMGR_EXTRAM_ATTR: the PSRAM of the board
+
 #endif // PROTOCORE_MMGR_SETTINGS_H

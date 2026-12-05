@@ -19,10 +19,10 @@
 // schoolbook product, native_rsa_kat_hw compiles the accelerator path against the HAL's host arm, and
 // the vectors are the same either way because the arms answer the same contract.
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "crypto/asymmetric/rsa/rsa.h"
 #include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -83,7 +83,8 @@ static void unhex_modulus(const char *h, uint8_t out[PROTOCORE_RSA_KEY_BYTES])
     uint8_t raw[PROTOCORE_RSA_KEY_BYTES + 8];
     size_t n = unhex(h, raw);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(PROTOCORE_RSA_KEY_BYTES, (unsigned)n);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (raw + (n - PROTOCORE_RSA_KEY_BYTES)), .bytes = (PROTOCORE_RSA_KEY_BYTES));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (raw + (n - PROTOCORE_RSA_KEY_BYTES)),
+               .bytes = (PROTOCORE_RSA_KEY_BYTES));
 }
 
 // The public exponent is four big-endian octets here and one to three hex octets in the tables.
@@ -341,7 +342,10 @@ void test_rsa_sign_matches_openssl(void)
         RsaV.sign_args.d = d;
         RsaV.sign_args.msg = msg;
         RsaV.sign_args.msg_len = msg_len;
-        RsaV.sign_args.hash = ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (v->hash), .other = ("SHA-512"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0) ? PROTOCORE_RSA_HASH_SHA512 : PROTOCORE_RSA_HASH_SHA256;
+        RsaV.sign_args.hash = ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (v->hash), .other = ("SHA-512"),
+                                            .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+                                  ? PROTOCORE_RSA_HASH_SHA512
+                                  : PROTOCORE_RSA_HASH_SHA256;
         RsaV.sign_args.sig = got;
         Rsa.sign(g_work);
         TEST_ASSERT_TRUE_MESSAGE(RsaV.ok, v->hash);
@@ -364,8 +368,10 @@ void test_rsa_sign_then_verify_round_trips(void)
         unhex(v->d, d);
         unhex_exponent(v->e, e);
         size_t msg_len = unhex(v->msg, msg);
-        const protocore_rsa_hash alg =
-            ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (v->hash), .other = ("SHA-512"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0) ? PROTOCORE_RSA_HASH_SHA512 : PROTOCORE_RSA_HASH_SHA256;
+        const protocore_rsa_hash alg = ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (v->hash), .other = ("SHA-512"),
+                                                     .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+                                           ? PROTOCORE_RSA_HASH_SHA512
+                                           : PROTOCORE_RSA_HASH_SHA256;
 
         RsaV.sign_args.n = n;
         RsaV.sign_args.d = d;

@@ -14,10 +14,10 @@
 // The Ethernet framing is IEC 61850-8-1's: ethertype 0x88B8 and the 01-0C-CD-01-xx-xx multicast
 // destination range reserved for GOOSE.
 
-#include "services/energy/goose/goose.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/energy/goose/goose.h"
 
 #include <unity.h>
 
@@ -231,11 +231,14 @@ void test_publish_subscribe_round_trip(void)
     TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, n, &rx));
 
     TEST_ASSERT_EQUAL_HEX16(0x1234u, rx.appid);
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g.gocb_ref), .cap = MMGR_CARCER_MAX), rx.gocb_ref_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g.gocb_ref), .cap = MMGR_CARCER_MAX),
+                           rx.gocb_ref_len);
     TEST_ASSERT_EQUAL_MEMORY(g.gocb_ref, rx.gocb_ref, rx.gocb_ref_len);
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g.dat_set), .cap = MMGR_CARCER_MAX), rx.dat_set_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g.dat_set), .cap = MMGR_CARCER_MAX),
+                           rx.dat_set_len);
     TEST_ASSERT_EQUAL_MEMORY(g.dat_set, rx.dat_set, rx.dat_set_len);
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g.go_id), .cap = MMGR_CARCER_MAX), rx.go_id_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g.go_id), .cap = MMGR_CARCER_MAX),
+                           rx.go_id_len);
     TEST_ASSERT_EQUAL_MEMORY(g.go_id, rx.go_id, rx.go_id_len);
     TEST_ASSERT_NOT_NULL(rx.t);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(UTC, rx.t, 8);

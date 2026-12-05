@@ -3,7 +3,7 @@
 
 /**
  * @file dns_server.c
- * @brief The answering side of DNS (RFC 1035) - implementation. See dns_server.h.
+ * @brief The answer side of DNS (RFC 1035) - implementation. See dns_server.h.
  */
 
 #include "network_drivers/application/dns/dns_server/dns_server.h"
@@ -28,7 +28,7 @@ EMBED_BEGIN_DECLS
  *
  * @var DnsServerStorage::names  the owner names, NUL-terminated (RFC 1035 sec 3.4.1)
  * @var DnsServerStorage::ips    their ADDRESS values, host order, index-parallel to names
- * @var DnsServerStorage::count  records held
+ * @var DnsServerStorage::count  the count of records in the table
  * @var DnsServerStorage::tx     header + question + one A answer (RFC 1035 sec 4.1)
  */
 struct DnsServerStorage
@@ -53,10 +53,10 @@ static_assert(DNS_SERVER_OFF_CTX + sizeof(struct DnsServerStorage) <= PROTOCORE_
         const uint8_t *: (const struct DnsServerStorage *)(const void *)((w) + DNS_SERVER_OFF_CTX),                    \
         default: (struct DnsServerStorage *)(void *)((w) + DNS_SERVER_OFF_CTX))
 
-// Parse the first question (RFC 1035 sec 4.1.2): write QNAME into @p name as a dotted string, set
-// *qtype to QTYPE and *qend to the offset just past QTYPE and QCLASS. Returns false on a malformed
-// or over-long question. The name is decoded with pointers refused: a question carries the first
-// name in its message. Thus one has nothing earlier to point at (sec 4.1.4).
+// Parse the first question (RFC 1035 sec 4.1.2). Write QNAME into @p name as a dotted string. Set
+// *qtype to QTYPE, and *qend to the offset just past QTYPE and QCLASS. Return false on a malformed
+// or over-long question. The decode of the name refuses pointers, because a question carries the
+// first name in its message. Thus it has nothing earlier to point at (sec 4.1.4).
 static embed_bool parse_question(const uint8_t *q, size_t qlen, char *name, size_t name_cap, uint16_t *qtype,
                                  size_t *qend)
 {
@@ -85,9 +85,9 @@ static embed_bool parse_question(const uint8_t *q, size_t qlen, char *name, size
     return EMBED_TRUE;
 }
 
-// The ADDRESS recorded for @p name, host order, 0 when absent. Names compare ignoring ASCII case
-// (RFC 1035 sec 2.3.3) through DnsWire.eq. Reads the table and sets no member of DnsServer. Thus it
-// serves both the lookup call and the resolver callback a response is being framed around.
+// The ADDRESS of @p name, host order, 0 when the table has no such name. Names compare with no regard
+// to ASCII case (RFC 1035 sec 2.3.3) through DnsWire.eq. This reads the table, and sets no member of
+// DnsServer. Thus it serves the lookup call, and the resolver callback inside a response build.
 static uint32_t table_find(uint8_t *work, const char *name)
 {
     if (!name)
@@ -121,7 +121,7 @@ typedef struct
 static DnsServerOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(dns_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_SERVER_BORROW));
+PROTOCORE_POOL_STORAGE(dns_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_SERVER_BORROW));
 LocusCarcerum(dns_server_span_site, MMGR_MINIMUM_SECURITY(dns_server_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -230,8 +230,8 @@ void protocore_dns_server_build_response(const uint8_t *work)
     DnsServerV.n = n;
 }
 
-// Record rec.name with the ADDRESS rec.a.rec.b.rec.c.rec.d; ok is false for an empty, absent, or
-// over-long name, or a full table.
+// Record rec.name with the ADDRESS rec.a.rec.b.rec.c.rec.d. The flag `ok` is false for an empty,
+// absent or over-long name, and for a full table.
 void protocore_dns_server_add(uint8_t *work)
 {
     const char *name = DnsServerV.rec.name;
@@ -274,8 +274,8 @@ uint32_t protocore_dns_server_resolve(const char *name)
     return table_find(protocore_dns_server_span(), name);
 }
 
-// One received datagram: build the response on the stage and hand it back to the sender
-// (RFC 1035 sec 4.2.1). A build that reports 0 octets is answered with nothing.
+// One received datagram: build the response on the stage, and give it back to the sender
+// (RFC 1035 sec 4.2.1). A build that reports 0 octets gets no answer.
 static void dns_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *arg)
 {
     (void)arg;
@@ -298,7 +298,7 @@ static void dns_udp_handler(const uint8_t *data, size_t len, const struct protoc
     UdpListener.reply(protocore_udp_listener_span());
 }
 
-// Bind UDP port 53, the port a DNS message is carried to (RFC 1035 sec 4.2.1).
+// Bind UDP port 53, the port of a DNS message (RFC 1035 sec 4.2.1).
 void protocore_dns_server_begin(const uint8_t *work)
 {
     (void)work;

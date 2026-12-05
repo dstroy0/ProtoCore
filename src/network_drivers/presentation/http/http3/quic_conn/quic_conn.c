@@ -1020,9 +1020,11 @@ static size_t quic_conn_build(uint8_t *work, QuicConnCtx *qc, uint8_t *out, size
 static uint32_t pto_period(uint8_t count)
 {
     uint32_t p = PROTOCORE_QUIC_PTO_MS;
-    for (uint8_t i = 0; i < count && p < (1u << 30); i++)
+    uint8_t i = 0;
+    while (i < count && p < (1u << 30))
     {
         p <<= 1;
+        i++;
     }
     return p;
 }

@@ -152,47 +152,29 @@ void protocore_df1_parse_frame(const uint8_t *work)
     size_t i = 2;
     size_t o = 0;
     embed_bool ended = EMBED_FALSE;
-    while (i < len)
+    while (i < len && !ended)
     {
-        if (buf[i] == DF1_DLE)
+        // A DLE starts a pair. DLE DLE is one 0x10 data byte, and DLE ETX ends the data. Any other symbol after a DLE,
+        // or a DLE at the end of the frame, is an error.
+        const embed_bool dle = buf[i] == DF1_DLE;
+        const uint8_t next = (dle && i + 1u < len) ? buf[i + 1u] : 0u;
+        if (dle && next != DF1_DLE && next != DF1_ETX)
         {
-            if (i + 1 >= len)
-            {
-                Df1V.ok = EMBED_FALSE;
-                return;
-            }
-            uint8_t next = buf[i + 1];
-            if (next == DF1_DLE) // doubled DLE -> one 0x10 data byte
-            {
-                if (o >= out_cap)
-                {
-                    Df1V.ok = EMBED_FALSE;
-                    return;
-                }
-                out[o++] = DF1_DLE;
-                i += 2;
-            }
-            else if (next == DF1_ETX) // end of data
-            {
-                i += 2;
-                ended = EMBED_TRUE;
-                break;
-            }
-            else
-            {
-                Df1V.ok = EMBED_FALSE;
-                return; // an unexpected control symbol inside the data
-            }
+            Df1V.ok = EMBED_FALSE;
+            return;
         }
-        else
+        ended = dle && next == DF1_ETX;
+        if (!ended && o >= out_cap)
         {
-            if (o >= out_cap)
-            {
-                Df1V.ok = EMBED_FALSE;
-                return;
-            }
-            out[o++] = buf[i++];
+            Df1V.ok = EMBED_FALSE;
+            return;
         }
+        if (!ended)
+        {
+            out[o] = buf[i];
+            o++;
+        }
+        i += dle ? 2u : 1u;
     }
     if (!ended)
     {

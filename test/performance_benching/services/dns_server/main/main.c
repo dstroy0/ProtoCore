@@ -17,14 +17,13 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "numeros_scribo/numeros_scribo.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/dns/dns_server/dns_server.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "protocore_config.h" // PROTOCORE_DNS_SERVER_MAX_RECORDS
-
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -48,8 +47,10 @@ static size_t make_query(uint8_t *buf, uint16_t id, const char *name, uint16_t q
     const char *p = name;
     while (*p)
     {
-        const char *dot = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
-        size_t label = dot ? (size_t)(dot - p) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX);
+        const char *dot = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
+                                                      .byte = (uint8_t)('.')));
+        size_t label =
+            dot ? (size_t)(dot - p) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX);
         buf[n++] = (uint8_t)label;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf + n), .src = (p), .bytes = (label));
         n += label;
@@ -71,7 +72,10 @@ static size_t make_query(uint8_t *buf, uint16_t id, const char *name, uint16_t q
 // always-miss, used to bench the answer path and the NXDOMAIN path independently of table state.
 static uint32_t resolve_foo(const char *name)
 {
-    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("foo.lan"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 ? 0xC0A80105u : 0; // 192.168.1.5
+    return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("foo.lan"), .cap = MMGR_CARCER_MAX,
+                        .ci = EMBED_FALSE)) == 0
+               ? 0xC0A80105u
+               : 0; // 192.168.1.5
 }
 static uint32_t resolve_none(const char *name)
 {
@@ -105,7 +109,12 @@ void dbench_run(void)
         DnsServer.clear();
         for (int i = 0; i < PROTOCORE_DNS_SERVER_MAX_RECORDS; i++)
         {
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (size_t)(sizeof(nm)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("h") - 1u), "h"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".lan") - 1u), ".lan"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (size_t)(sizeof(nm)),
+                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("h") - 1u), "h"},
+                                                          MMGR_I64,
+                                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".lan") - 1u), ".lan"},
+                                                          MMGR_END},
+                             .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
             DnsServer.add(nm, 10, 0, 0, (uint8_t)i);
         }
 

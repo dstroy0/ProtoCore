@@ -172,8 +172,8 @@
  * origin).
  *
  * Several clients share one body of code. They are the outbound HTTP client (one-shot exchange), the MQTT / WebSocket
- * clients, and the TLS origin fetch of the edge cache (persistent sessions). That is the client mbedTLS code in
- * protocore_tls: the CA/pin trust config, the BIO typedefs, and the session API. This flag gates it.
+ * clients, and the TLS origin fetch of the edge cache (persistent sessions). That is the client code of the TLS of
+ * ProtoCore in protocore_tls: the CA/pin trust config, the BIO typedefs, and the session API. This flag gates it.
  */
 // Derived: each flag below is an expression of the features that use it.
 #ifndef PROTOCORE_ENABLE_AES128GCM

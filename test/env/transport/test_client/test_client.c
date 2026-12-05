@@ -1,13 +1,13 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/application/dns/dns/dns.h"
 #include "network_drivers/application/dns/dns_resolver/dns_resolver.h"
 #include "network_drivers/transport/tcp/client/client.h"
 #include "network_drivers/transport/tcp/tcp.h"
 #include "server/clock/clock.h"
-#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 #define HOST "192.168.1.10"
@@ -180,7 +180,8 @@ void test_send_reaches_the_wire()
     size_t n = 0;
     const uint8_t *sent = protocore_net_host_sent(&n);
     TEST_ASSERT_EQUAL_size_t(16, n);
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("GET / HTTP/1.1\r\n"), .other = (sent), .bytes = (16))));
+    TEST_ASSERT_EQUAL_INT(
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("GET / HTTP/1.1\r\n"), .other = (sent), .bytes = (16))));
 
     TcpClientV.cid = -1;
     TcpClientV.io.data = "x";

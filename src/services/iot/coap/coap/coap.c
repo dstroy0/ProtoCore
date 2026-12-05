@@ -143,7 +143,7 @@ typedef struct
 static CoapOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(coap_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_COAP_BORROW));
+PROTOCORE_POOL_STORAGE(coap_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_COAP_BORROW));
 LocusCarcerum(coap_span_site, MMGR_MINIMUM_SECURITY(coap_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -157,7 +157,7 @@ uint8_t *protocore_coap_span(void)
 }
 
 // ---------------------------------------------------------------------------
-// Pure helpers: they read what they are given and hold nothing
+// Pure helpers: they read their arguments and hold nothing
 // ---------------------------------------------------------------------------
 
 // Two NUL-terminated runs are the same string within nul_cap bytes. The measured length bounds the compare. Thus the
@@ -182,6 +182,45 @@ static uint32_t opt_uint(const uint8_t *v, size_t n)
         r = (r << 8) | v[i];
     }
     return r;
+}
+
+// Extends one Option Delta or Option Length field (RFC 7252 sec 3.1): 13 adds one byte, and 14 adds two. It steps the
+// cursor past the bytes it reads. False when the message ends before them.
+static embed_bool option_field_extend(const uint8_t **cursor, const uint8_t *end, uint32_t *field)
+{
+    const uint8_t *at = *cursor;
+    if (*field == 13)
+    {
+        if (at >= end)
+        {
+            return EMBED_FALSE;
+        }
+        *field = (uint32_t)at[0] + 13;
+        at++;
+    }
+    else if (*field == 14)
+    {
+        if (at + 2 > end)
+        {
+            return EMBED_FALSE;
+        }
+        *field = (uint32_t)((at[0] << 8) | at[1]) + 269;
+        at += 2;
+    }
+    *cursor = at;
+    return EMBED_TRUE;
+}
+
+// Reads the header of one option (RFC 7252 sec 3.1) and steps the cursor to its value. False on a message format
+// error: a field of 15, which belongs to the Payload Marker, or a header or value past the end of the message.
+static embed_bool option_header_read(const uint8_t **cursor, const uint8_t *end, uint32_t *delta, uint32_t *length)
+{
+    const uint8_t first = **cursor;
+    *cursor += 1;
+    *delta = (uint32_t)(first >> 4);
+    *length = (uint32_t)(first & 0x0Fu);
+    return *delta != 15 && *length != 15 && option_field_extend(cursor, end, delta) &&
+           option_field_extend(cursor, end, length) && *cursor + *length <= end;
 }
 
 // Append one Uri-Path or Uri-Query segment behind sep ('\0' for none), and keep the terminator of the buffer. False
@@ -474,62 +513,12 @@ void protocore_coap_process_observe(uint8_t *work)
     int32_t req_block2 = -1; // its Block2 value, or -1 when absent
 #endif
 
-    while (p < end)
+    // The walk stops at the Payload Marker, at the end of the message, or at a format error.
+    while (p < end && *p != COAP_PAYLOAD_MARKER && !format_error)
     {
-        uint8_t b = *p++;
-        if (b == COAP_PAYLOAD_MARKER)
-        {
-            payload = p;
-            payload_len = (size_t)(end - p);
-            break;
-        }
-        uint32_t delta = b >> 4;
-        uint32_t olen = b & 0x0F;
-        if (delta == 15 || olen == 15) // 15 belongs to the Payload Marker (RFC 7252 sec 3.1)
-        {
-            format_error = EMBED_TRUE;
-            break;
-        }
-        // The extended Option Delta and Option Length: 13 adds one byte, 14 adds two (sec 3.1).
-        if (delta == 13)
-        {
-            if (p >= end)
-            {
-                format_error = EMBED_TRUE;
-                break;
-            }
-            delta = (uint32_t)(*p++) + 13;
-        }
-        else if (delta == 14)
-        {
-            if (p + 2 > end)
-            {
-                format_error = EMBED_TRUE;
-                break;
-            }
-            delta = (uint32_t)((p[0] << 8) | p[1]) + 269;
-            p += 2;
-        }
-        if (olen == 13)
-        {
-            if (p >= end)
-            {
-                format_error = EMBED_TRUE;
-                break;
-            }
-            olen = (uint32_t)(*p++) + 13;
-        }
-        else if (olen == 14)
-        {
-            if (p + 2 > end)
-            {
-                format_error = EMBED_TRUE;
-                break;
-            }
-            olen = (uint32_t)((p[0] << 8) | p[1]) + 269;
-            p += 2;
-        }
-        if (p + olen > end)
+        uint32_t delta = 0;
+        uint32_t olen = 0;
+        if (!option_header_read(&p, end, &delta, &olen))
         {
             format_error = EMBED_TRUE;
             break;
@@ -593,10 +582,11 @@ void protocore_coap_process_observe(uint8_t *work)
             }
             break;
         }
-        if (format_error)
-        {
-            break;
-        }
+    }
+    if (!format_error && p < end) // the Payload Marker, and the payload behind it
+    {
+        payload = p + 1;
+        payload_len = (size_t)(end - payload);
     }
 
     if (format_error)
@@ -730,13 +720,11 @@ void protocore_coap_process_observe(uint8_t *work)
             {
                 // RFC 7959 sec 2.5: every success response to a non-final block is 2.31 Continue, and echoes Block1.
                 // The handler runs only on the final block.
-                size_t cn = emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_CONTINUE, mid, token, tkl);
-                if (cn == 0)
-                {
-                    return;
-                }
-                CoapV.n = emit_options_payload(resp, resp_cap, cn, (uint8_t)COAP_RSP_CONTINUE, -1, COAP_CF_NONE, -1,
-                                               (int32_t)((num << 4) | (1u << 3) | szx), NULL, 0);
+                // A header that does not fit leaves the reply empty.
+                const size_t cn = emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_CONTINUE, mid, token, tkl);
+                CoapV.n = cn ? emit_options_payload(resp, resp_cap, cn, (uint8_t)COAP_RSP_CONTINUE, -1, COAP_CF_NONE,
+                                                    -1, (int32_t)((num << 4) | (1u << 3) | szx), NULL, 0)
+                             : 0;
                 return;
             }
             // The final block: the whole reassembled body goes to the handler.
@@ -885,13 +873,10 @@ void protocore_coap_dedup_store(uint8_t *work)
     for (size_t i = 0; i < PROTOCORE_COAP_DEDUP_ENTRIES; i++)
     {
         const CoapDedupEntry *e = &COAP_CTX(work)->dedup[i];
-        if (e->valid && e->mid == CoapV.exchange.mid && e->port == CoapV.exchange.src_port &&
-            text_eq(e->ip, CoapV.exchange.src_ip, sizeof(e->ip)))
-        {
-            victim = i;
-            break;
-        }
-        if (!e->valid || (now - e->stamp_ms) >= PROTOCORE_COAP_DEDUP_LIFETIME_MS)
+        const embed_bool same_key = e->valid && e->mid == CoapV.exchange.mid && e->port == CoapV.exchange.src_port &&
+                                    text_eq(e->ip, CoapV.exchange.src_ip, sizeof(e->ip));
+        const embed_bool reusable = !e->valid || (now - e->stamp_ms) >= PROTOCORE_COAP_DEDUP_LIFETIME_MS;
+        if (same_key || reusable)
         {
             victim = i;
             break;
@@ -1155,26 +1140,20 @@ static void coap_udp_handler(const uint8_t *data, size_t len, const struct proto
     }
     size_t rn = CoapV.n;
 
-    if (COAP_CTX(work)->last_code == (uint8_t)COAP_GET && COAP_CTX(work)->last_observe == 0 && have_peer)
+    // A GET with Observe 0 registers the peer on the resource. Observe 1 deregisters it.
+    const embed_bool registers =
+        COAP_CTX(work)->last_code == (uint8_t)COAP_GET && COAP_CTX(work)->last_observe == 0 && have_peer;
+    const int32_t ridx = registers ? find_resource_index(work, COAP_CTX(work)->path) : -1;
+    const int32_t slot = ridx >= 0 ? obs_register(work, ridx) : -1;
+    if (slot >= 0)
     {
-        int32_t ridx = find_resource_index(work, COAP_CTX(work)->path);
-        if (ridx >= 0)
-        {
-            int32_t slot = obs_register(work, ridx);
-            if (slot >= 0)
-            {
-                // Encode the same response again with the Observe option. That option tells the client that the server
-                // added the entry (sec 3.1).
-                CoapV.observe.seq = (int32_t)COAP_CTX(work)->obs[slot].seq;
-                protocore_coap_process_observe(work);
-                if (CoapV.n)
-                {
-                    rn = CoapV.n;
-                }
-            }
-        }
+        // Encode the same response again with the Observe option. That option tells the client that the server
+        // added the entry (sec 3.1).
+        CoapV.observe.seq = (int32_t)COAP_CTX(work)->obs[slot].seq;
+        protocore_coap_process_observe(work);
+        rn = CoapV.n ? CoapV.n : rn;
     }
-    else if (COAP_CTX(work)->last_observe == 1 && have_peer)
+    if (COAP_CTX(work)->last_observe == 1 && have_peer)
     {
         obs_drop_token(work);
     }
@@ -1252,7 +1231,7 @@ static void coap_udp_handler(const uint8_t *data, size_t len, const struct proto
 }
 
 // Bind ns->bind.port and route its datagrams into the server.
-void protocore_coap_begin(uint8_t *work)
+void protocore_coap_begin(uint8_t *work) // NOSONAR(c:S995): the CoapNs table fixes it
 {
     (void)work;
     UdpListenerV.port = CoapV.bind.port;

@@ -6,8 +6,8 @@
 // address space. Pure model-walk over an in-RAM device system; the OPC UA transport is elsewhere.
 //
 // Build/flash:  idf.py -C test/performance_benching/robotics -t upload --upload-port COM7
-#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "services/opcua/models/robotics/robotics.h"
 #include "services/opcua/opcua.h"
 

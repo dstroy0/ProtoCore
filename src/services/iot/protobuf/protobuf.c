@@ -227,7 +227,7 @@ typedef struct
 static ProtobufOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(protobuf_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PROTOBUF_BORROW));
+PROTOCORE_POOL_STORAGE(protobuf_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PROTOBUF_BORROW));
 LocusCarcerum(protobuf_span_site, MMGR_MINIMUM_SECURITY(protobuf_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

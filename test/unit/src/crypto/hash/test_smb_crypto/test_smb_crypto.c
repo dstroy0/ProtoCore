@@ -10,10 +10,10 @@
 // the ones with an 80-octet key, where RFC 2104 requires the key be hashed down before it is
 // padded - the branch a short key never reaches.
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "crypto/hash/md/md.h"
 #include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -85,7 +85,8 @@ void test_rfc1321_md5_suite(void)
     {
         uint8_t d[16];
         char got[33];
-        md5_of((const uint8_t *)SUITE[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), d);
+        md5_of((const uint8_t *)SUITE[i],
+               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), d);
         tohex(d, got);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(WANT[i], got, SUITE[i]);
     }
@@ -102,7 +103,8 @@ void test_rfc1320_md4_suite(void)
     {
         uint8_t d[16];
         char got[33];
-        md4_of((const uint8_t *)SUITE[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), d);
+        md4_of((const uint8_t *)SUITE[i],
+               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), d);
         tohex(d, got);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(WANT[i], got, SUITE[i]);
     }
@@ -221,9 +223,12 @@ void test_md4_and_md5_are_distinct(void)
     for (int i = 0; i < 7; i++)
     {
         uint8_t a[16], b[16];
-        md5_of((const uint8_t *)SUITE[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), a);
-        md4_of((const uint8_t *)SUITE[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), b);
-        TEST_ASSERT_TRUE_MESSAGE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0, SUITE[i]);
+        md5_of((const uint8_t *)SUITE[i],
+               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), a);
+        md4_of((const uint8_t *)SUITE[i],
+               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SUITE[i]), .cap = MMGR_CARCER_MAX), b);
+        TEST_ASSERT_TRUE_MESSAGE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0,
+                                 SUITE[i]);
     }
 
     uint8_t got[16];

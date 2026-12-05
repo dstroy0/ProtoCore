@@ -22,7 +22,7 @@
 
 #include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/presentation/http/http.h"                    // Http.set_edge_poll
-#include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq, http_get_header, http_pool
+#include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq, HttpParser.get_header, http_pool
 #include "network_drivers/transport/tcp/client/client.h"               // TcpClient: the dialed connection
 #include "network_drivers/transport/tcp/protocol/protocol.h"           // ConnPool: the accepted connection
 #include "network_drivers/transport/tcp/tcp.h"                         // protocore_client_*
@@ -1500,7 +1500,7 @@ typedef struct
 static EdgeProxyOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(edge_proxy_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EDGE_PROXY_BORROW));
+PROTOCORE_POOL_STORAGE(edge_proxy_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EDGE_PROXY_BORROW));
 LocusCarcerum(edge_proxy_span_site, MMGR_MINIMUM_SECURITY(edge_proxy_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

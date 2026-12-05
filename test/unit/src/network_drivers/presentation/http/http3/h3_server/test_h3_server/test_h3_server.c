@@ -1,8 +1,11 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/hash/sha256/sha256.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/h3_frame/h3_frame.h"
 #include "network_drivers/presentation/http/http3/h3_server/h3_server.h"
 #include "network_drivers/presentation/http/http3/qpack/qpack.h"
@@ -12,15 +15,12 @@
 #include "network_drivers/presentation/http/http3/quic_server/quic_server.h"
 #include "network_drivers/presentation/http/http3/quic_tp/quic_tp.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
-#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/session/session.h" // http_h3 / http_resp_sink: HTTP's per-slot state
 #include "network_drivers/tls/key_schedule/key_schedule.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "network_drivers/transport/udp/udp.h"
@@ -224,7 +224,8 @@ static size_t extract_crypto(const uint8_t *p, size_t len, uint8_t *out)
         off += n;
         if (f.type == QUIC_FT_CRYPTO)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data), .bytes = ((size_t)f.crypto.length));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + got), .src = (f.crypto.data),
+                       .bytes = ((size_t)f.crypto.length));
             got += (size_t)f.crypto.length;
         }
     }
@@ -353,14 +354,17 @@ static embed_bool response_ok(QuicPacketKeys *ap_s)
                 }
                 else if (hf.type == H3_DATA)
                 {
-                    if (hf.length == 10 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (hp), .other = ("bridged h3"), .bytes = (10))) == 0)
+                    if (hf.length == 10 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (hp), .other = ("bridged h3"),
+                                                            .bytes = (10))) == 0)
                     {
                         data_ok = EMBED_TRUE;
                     }
                 }
                 so += hf.header_len + (size_t)hf.length;
             }
-            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (status), .other = ("200"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 && data_ok)
+            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (status), .other = ("200"), .cap = MMGR_CARCER_MAX,
+                             .ci = EMBED_FALSE)) == 0 &&
+                data_ok)
             {
                 return EMBED_TRUE;
             }
@@ -547,7 +551,8 @@ void test_h3_dispatch_edges()
     char long_query[256];
     long_query[0] = '/';
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (long_query + 1), .src = ("hello?"), .bytes = (6));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_query + 7), .val = (uint8_t)('q'), .bytes = (sizeof(long_query) - 8));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_query + 7), .val = (uint8_t)('q'),
+               .bytes = (sizeof(long_query) - 8));
     long_query[sizeof(long_query) - 1] = 0;
     protocore_h3_server_request(NULL, CID, 0, "GET", long_query, "h3.test", NULL, 0);
 

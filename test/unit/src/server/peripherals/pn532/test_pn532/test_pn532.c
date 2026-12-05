@@ -12,8 +12,8 @@
 // published verbatim. Thus reproducing them octet for octet - LEN, LCS and DCS included - is what
 // makes this codec trustworthy against a real part and not against itself.
 
-#include "server/peripherals/pn532/pn532.h"
 #include "memoria_operor/memoria_operor.h"
+#include "server/peripherals/pn532/pn532.h"
 
 #include <unity.h>
 

@@ -46,7 +46,7 @@ static_assert(ROUTE_OFF_CTX + sizeof(struct HttpRouteCtx) <= PROTOCORE_HTTP_ROUT
 static uint8_t *s_span;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(http_route_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_ROUTE_BORROW));
+PROTOCORE_POOL_STORAGE(http_route_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_ROUTE_BORROW));
 LocusCarcerum(http_route_span_site, MMGR_MINIMUM_SECURITY(http_route_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow. Every registrar and

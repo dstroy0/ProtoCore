@@ -346,8 +346,8 @@ static void hpack_dyn_init_run(HpackDynTable *t, uint32_t max_bytes)
     }
 }
 
-static embed_bool hpack_decode_run(uint8_t *work, HpackDynTable *t, const uint8_t *block, size_t len, char *scratch,
-                                   size_t scratch_cap, HpackEmitFn emit, void *ctx)
+static embed_bool hpack_decode_run(const uint8_t *work, HpackDynTable *t, const uint8_t *block, size_t len,
+                                   char *scratch, size_t scratch_cap, HpackEmitFn emit, void *ctx)
 {
     size_t pos = 0;
     while (pos < len)
@@ -473,7 +473,7 @@ void protocore_hpack_decode(uint8_t *work)
                                  HpackV.decode_args.ctx);
 }
 
-void protocore_hpack_encode_header(uint8_t *work)
+void protocore_hpack_encode_header(const uint8_t *work)
 {
     (void)work;
     HpackV.n =

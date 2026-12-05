@@ -5,7 +5,7 @@
 // auth_lockout_fail() / auth_lockout_remaining_ms() / auth_lockout_succeed() / auth_lockout_reset()
 // are the exponential-backoff lockout state machine over a fixed 16-slot BSS bucket table, keyed by
 // the full family-tagged protocore_ip - pure (the millisecond clock is passed in by the caller), no heap, no
-// lwIP, no Arduino I/O. Like performance_benching/device/modbus, this is a worked example of a pure protocol/state
+// network, no Arduino I/O. Like performance_benching/device/modbus, this is a worked example of a pure protocol/state
 // codec with no hardware involved. Thus every call here exercises the real production code path
 // (contrast with performance_benching/device/ads1115, a peripheral driver where the bus transaction is stubbed) -
 // there is nothing to stub for this service.

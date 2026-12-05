@@ -11,10 +11,10 @@
 // drained one octet at a time or in one buffer larger than the whole page. A resume that loses or
 // repeats an octet is invisible at any single buffer size and corrupts the page at every other.
 
-#include "server/web/spa_router/spa_router.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "server/web/spa_router/spa_router.h"
 
 #include <unity.h>
 
@@ -271,7 +271,10 @@ void test_stream_output_is_chunk_size_independent(void)
     char whole[512];
     size_t n = drain(PAGE, 4, NULL, 64, whole, sizeof(whole));
     TEST_ASSERT_EQUAL_STRING("<html><body><div id=status>RUN</div></body></html>", whole);
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("<html><body><div id=status>RUN</div></body></html>"), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                      .src = ("<html><body><div id=status>RUN</div></body></html>"),
+                                      .cap = MMGR_CARCER_MAX),
+                           n);
 
     for (size_t cap = 1; cap <= 64; cap++)
     {

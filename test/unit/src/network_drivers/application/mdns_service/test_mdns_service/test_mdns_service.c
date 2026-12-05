@@ -19,10 +19,10 @@
 // The queries here are built and the responses decoded by this file's own label codec. Thus nothing
 // under test is its own oracle.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/mdns_service/mdns_service.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore_net_host.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -234,6 +234,18 @@ void test_a_response_carries_the_rfc6762_header_bits(void)
     TEST_ASSERT_EQUAL_UINT8(251, d->addr[3]);
     TEST_ASSERT_EQUAL_UINT16(MDNS_PORT, d->dst_port);
     TEST_ASSERT_EQUAL_UINT16(MDNS_PORT, d->src_port);
+}
+
+// RFC 6762 sec 11: each response goes out with an IP TTL of 255, and not with the multicast default of 1 that RFC 1112
+// sec 6.1 gives.
+void test_a_response_carries_an_ip_ttl_of_255(void)
+{
+    MdnsServiceV.begin_args.hostname = "myhost";
+    MdnsServiceV.begin_args.http_port = 80;
+    MdnsService.begin(protocore_mdns_service_span());
+    TEST_ASSERT_TRUE(MdnsServiceV.ok);
+    ask("_http._tcp.local", T_PTR);
+    TEST_ASSERT_EQUAL_UINT8(255u, response()->ttl);
 }
 
 // RFC 6762 sec 10.2: a record whose name this host owns uniquely carries the cache-flush bit, the

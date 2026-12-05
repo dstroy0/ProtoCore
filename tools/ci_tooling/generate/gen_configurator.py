@@ -36,13 +36,13 @@ CORE_GROUP = "Core / always-on knobs"
 
 DASH = re.compile(r"^//\s*-{20,}\s*$")
 IFNDEF = re.compile(r"^#ifndef\s+([A-Za-z_]\w*)\s*$")
-DEFINE = re.compile(r"^#define\s+([A-Za-z_]\w*)\s+(.+?)\s*$")
+DEFINE = re.compile(r"^#define\s+([A-Za-z_]\w*)\s+(\S.*)")
 IF_GATE = re.compile(r"^#if\s+PROTOCORE_ENABLE_(\w+)\s*$")
 ANY_IF = re.compile(r"^#\s*(if|ifdef|ifndef)\b")
 ENDIF = re.compile(r"^#\s*endif\b")
 DEP = re.compile(r"#if\s+PROTOCORE_ENABLE_(\w+)\s*&&\s*!\s*PROTOCORE_ENABLE_(\w+)")
 REQ = re.compile(r"requires\s+PROTOCORE_ENABLE_(\w+)")
-TRAILING = re.compile(r"///<\s*(.*)$")
+TRAILING = re.compile(r"///<(.*)")
 
 
 def clean_brief(text):
@@ -58,7 +58,9 @@ def clean_brief(text):
 
 def title_of(line):
     t = line.lstrip("/").strip()
-    t = re.sub(r"\s*\(PROTOCORE_ENABLE_[^)]*\)", "", t)
+    # Each "(PROTOCORE_ENABLE_...)" tag goes, with the space before it.
+    parts = re.split(r"\(PROTOCORE_ENABLE_[^)]*\)", t)
+    t = "".join(p.rstrip() for p in parts[:-1]) + parts[-1]
     t = t.split(" - ")[0].strip() if " - " in t else t
     return t
 
@@ -108,7 +110,7 @@ def parse(path):
             buf = []
             while i < n:
                 s = lines[i].strip()
-                buf.append(re.sub(r"^/\*+|^\*+/?|\*+/$", "", s).strip("* ").strip())
+                buf.append(re.sub(r"^/\*+|^\*+/?|\*/$", "", s).strip("* ").strip())
                 if "*/" in lines[i]:
                     break
                 i += 1
@@ -142,7 +144,7 @@ def parse(path):
                 rhs = md.group(2)
                 tc = TRAILING.search(rhs)
                 trailing = tc.group(1).strip() if tc else ""
-                value = re.sub(r"\s*///<.*$", "", rhs).strip()
+                value = rhs.split("///<", 1)[0].strip()
                 desc = clean_brief(" ".join(doc)) if doc else trailing
                 if not desc:
                     desc = trailing

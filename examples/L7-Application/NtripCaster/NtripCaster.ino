@@ -26,13 +26,14 @@
  * base board's IP (printed by the base at boot). Open Serial @ 115200 to watch each side.
  *
  * NOTE (PlatformIO): the caster is compiled into the *library*. Thus the flag must reach the whole build:
- * `build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_NTRIP_CASTER=1 -DPROTOCORE_ENABLE_NMEA0183=1`. In the Arduino IDE it is set in build_opt.h.
+ * `build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_NTRIP_CASTER=1 -DPROTOCORE_ENABLE_NMEA0183=1`. In the Arduino IDE it is set in build_opt.h.
  */
 
 #define PROTOCORE_ENABLE_NTRIP_CASTER 1
 #define PROTOCORE_ENABLE_NMEA0183 1
 #define PROTOCORE_ENABLE_TCP_CLIENT 1
 #define PROTOCORE_ENABLE_DNS_RESOLVER 1
+#define PROTOCORE_ENABLE_UDP 1
 
 // --- CHANGE ME: 1 = base (survey-in + caster), 0 = rover (NTRIP client) ---
 #define NTRIP_ROLE_BASE 1
@@ -124,10 +125,9 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nBASE IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF),
-                  (unsigned)((ip >> 24) & 0xFF)); // <- set this as BASE_IP on the rover
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nBASE IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2],
+                  PhysicalV.ip[3]); // <- set this as BASE_IP on the rover
 
     NtripMount mount = {};
     mount.mountpoint = MOUNTPOINT;
@@ -144,9 +144,8 @@ void setup()
         Serial.println("caster add_mount failed");
     }
     proto_begin(NULL);
-    Serial.printf("NTRIP caster: %u.%u.%u.%u:%u  mount /%s   (surveying in...)\n", (unsigned)(ip & 0xFF),
-                  (unsigned)((ip >> 8) & 0xFF), (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF),
-                  CASTER_PORT, MOUNTPOINT);
+    Serial.printf("NTRIP caster: %u.%u.%u.%u:%u  mount /%s   (surveying in...)\n", PhysicalV.ip[0], PhysicalV.ip[1],
+                  PhysicalV.ip[2], PhysicalV.ip[3], CASTER_PORT, MOUNTPOINT);
 }
 
 void loop()
@@ -258,9 +257,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nROVER IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nROVER IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
     connect_ntrip();
 }
 
