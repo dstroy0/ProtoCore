@@ -69,7 +69,7 @@ jobs:
 
   driver:
     name: Windows TAP driver
-    runs-on: windows-2025 # the Windows Driver Kit 10.0.26100 and Visual Studio 2022
+    runs-on: windows-2022 # Visual Studio 2022 and the whole Windows Driver Kit, which only this image installs
     steps:
       - uses: actions/checkout@v7
         with:
