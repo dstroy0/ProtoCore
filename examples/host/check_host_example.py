@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Starts one host example on a TAP device and checks each service that it gives.
+
+    python3 examples/host/check_host_example.py minimal build/host/minimal/minimal
+    python3 examples/host/check_host_example.py Industrial build/host/Industrial/Industrial
+
+The TAP device pctap0 must exist, be up, and carry 10.77.0.1/24 on the host side. The example takes 10.77.0.2. The
+stack claims that address with the probes of RFC 5227 first, and so the check waits for the first reply to ping.
+
+Each check of an example sends one request and compares the reply with what the example gives. The exit status is
+0 when each check passes, and 1 when one fails. The output of the example follows the result.
+"""
+
+import socket
+import struct
+import subprocess
+import sys
+import time
+import urllib.request
+
+ADDRESS = "10.77.0.2"
+DEVICE = "pctap0"
+CLAIM_SECONDS = 30
+
+
+def wait_for_address():
+    """Waits for the first reply to ping, for CLAIM_SECONDS at most."""
+    deadline = time.monotonic() + CLAIM_SECONDS
+    while time.monotonic() < deadline:
+        if subprocess.run(["ping", "-c", "1", "-W", "1", ADDRESS], capture_output=True).returncode == 0:
+            return True
+    return False
+
+
+def http_get(path):
+    """The status and the body of GET path on port 80."""
+    with urllib.request.urlopen(f"http://{ADDRESS}{path}", timeout=5) as reply:
+        return reply.status, reply.read().decode("utf-8", "replace")
+
+
+def modbus(function, body):
+    """The PDU of the reply to one Modbus TCP request on port 502, unit 1, transaction 1."""
+    pdu = bytes([function]) + body
+    request = struct.pack(">HHHB", 1, 0, len(pdu) + 1, 1) + pdu
+    with socket.create_connection((ADDRESS, 502), timeout=5) as connection:
+        connection.sendall(request)
+        header = connection.recv(7)
+        transaction, protocol, length, unit = struct.unpack(">HHHB", header)
+        if (transaction, protocol, unit) != (1, 0, 1):
+            raise ValueError(f"MBAP header {header.hex()}")
+        reply = b""
+        while len(reply) < length - 1:
+            reply += connection.recv(length - 1 - len(reply))
+        return reply
+
+
+def ber(tag, content):
+    """One BER TLV with a definite length."""
+    if len(content) < 0x80:
+        return bytes([tag, len(content)]) + content
+    size = len(content).to_bytes((len(content).bit_length() + 7) // 8, "big")
+    return bytes([tag, 0x80 | len(size)]) + size + content
+
+
+def snmp_get_text(community, oid):
+    """The OCTET STRING of one SNMPv2c GetRequest-PDU for oid on UDP port 161."""
+    encoded = bytes([40 * oid[0] + oid[1]])
+    for sub in oid[2:]:
+        part = [sub & 0x7F]
+        sub >>= 7
+        while sub:
+            part.insert(0, 0x80 | (sub & 0x7F))
+            sub >>= 7
+        encoded += bytes(part)
+    binding = ber(0x30, ber(0x06, encoded) + b"\x05\x00")
+    pdu = ber(0xA0, ber(0x02, b"\x01") + ber(0x02, b"\x00") + ber(0x02, b"\x00") + ber(0x30, binding))
+    message = ber(0x30, ber(0x02, b"\x01") + ber(0x04, community.encode()) + pdu)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as endpoint:
+        endpoint.settimeout(5)
+        endpoint.sendto(message, (ADDRESS, 161))
+        reply, _ = endpoint.recvfrom(1500)
+    # The value is the last TLV of the reply: an OCTET STRING whose length fits one octet.
+    at = reply.rfind(b"\x04")
+    while at >= 0:
+        size = reply[at + 1]
+        if at + 2 + size == len(reply):
+            return reply[at + 2 :].decode("utf-8", "replace")
+        at = reply.rfind(b"\x04", 0, at)
+    raise ValueError(f"no OCTET STRING at the end of {reply.hex()}")
+
+
+def check_minimal():
+    status, body = http_get("/")
+    return [
+        ("GET / gives 200", status == 200),
+        ("GET / gives the line of the example", body == "Hello from the host + ProtoCore\n"),
+    ]
+
+
+def check_industrial():
+    results = []
+    status, body = http_get("/")
+    results.append(("GET / gives 200", status == 200))
+    results.append(("GET / gives the dashboard", "Industrial edge gateway" in body))
+    uptime = modbus(0x04, struct.pack(">HH", 0, 1))
+    results.append(("Modbus FC 4 reads one input register", uptime[:2] == b"\x04\x02"))
+    write = modbus(0x06, struct.pack(">HH", 0, 1234))
+    results.append(("Modbus FC 6 writes the setpoint", write == b"\x06" + struct.pack(">HH", 0, 1234)))
+    read = modbus(0x03, struct.pack(">HH", 0, 1))
+    results.append(("Modbus FC 3 reads the setpoint back", read == b"\x03\x02" + struct.pack(">H", 1234)))
+    status, body = http_get("/")
+    results.append(("GET / shows the setpoint", "(holding reg 0): 1234<" in body))
+    description = snmp_get_text("public", [1, 3, 6, 1, 2, 1, 1, 1, 0])
+    results.append(("SNMP GET sysDescr.0 gives the description", description == "ProtoCore industrial gateway"))
+    return results
+
+
+CHECKS = {"minimal": check_minimal, "Industrial": check_industrial}
+
+
+def main():
+    name, program = sys.argv[1], sys.argv[2]
+    example = subprocess.Popen([program, DEVICE], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    failed = True
+    try:
+        if not wait_for_address():
+            print(f"FAIL {ADDRESS} gave no reply to ping in {CLAIM_SECONDS} s")
+        else:
+            results = CHECKS[name]()
+            for label, passed in results:
+                print(f"{'PASS' if passed else 'FAIL'} {label}")
+            failed = not all(passed for _, passed in results)
+    except (OSError, ValueError) as error:
+        print(f"FAIL {type(error).__name__}: {error}")
+    finally:
+        example.terminate()
+        output, _ = example.communicate(timeout=5)
+        print("--- output of the example ---")
+        print(output.decode("utf-8", "replace"), end="")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
