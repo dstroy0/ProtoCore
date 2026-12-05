@@ -35,12 +35,12 @@ This example talks to a plain `ws://` echo endpoint on port 80.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_WS_CLIENT=1 -DPROTOCORE_WS_CLIENT_BUF_SIZE=768 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_WS_CLIENT=1 -DPROTOCORE_WS_CLIENT_BUF_SIZE=512 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1" \
   --lib="." examples/L7-Application/WebSocketClient/WebSocketClient.ino
 ```
 
-`PROTOCORE_WS_CLIENT_BUF_SIZE=768` makes each outbound WS buffer (there are four) smaller than the default
-of 1 KB. 768 B is sufficient for the small text messages of this example. A board with more DRAM can use the
+`PROTOCORE_WS_CLIENT_BUF_SIZE=512` makes each outbound WS buffer (there are four) smaller than the default
+of 1 KB. The size of the receive ring is a power of two, as `ws_client.c` asserts. 512 B is sufficient for the small text messages of this example. A board with more DRAM can use the
 default.
 
 Flash and watch Serial @ 115200: the echo server returns each message the device

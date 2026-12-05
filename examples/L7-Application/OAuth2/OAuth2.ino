@@ -17,12 +17,13 @@
  * Needs the HTTP(S) client (PROTOCORE_ENABLE_HTTP_CLIENT); use https:// token URLs in
  * production and set a CA / pin on the client.
  *
- * NOTE: enable it (and the HTTP client) for the whole build. In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_OAUTH2=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1
+ * NOTE: enable it, the HTTP client and the JSON codec for the whole build. In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_OAUTH2=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_JSON=1
  */
 
 #define PROTOCORE_ENABLE_OAUTH2 1
 #define PROTOCORE_ENABLE_HTTP_CLIENT 1
+#define PROTOCORE_ENABLE_JSON 1
 
 #include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"

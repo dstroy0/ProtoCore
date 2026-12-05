@@ -6,8 +6,8 @@ Three subcommands, used by .github/workflows/esp32-build.yml:
   example_footprints.py matrix
       Print a one-line JSON array of {name, ino, flags, feature, die, board,
       fqbn} for every example .ino, to drive the build matrix. `die`, `board`
-      and `fqbn` name an S3 with PSRAM for an example that turns on a feature the
-      classic die refuses, and the classic die otherwise. `flags` is the first
+      and `fqbn` name the classic die for the basic HTTP server: an example that
+      turns on no feature. They name an S3 with PSRAM for each other example. `flags` is the first
       `build_flags=...` documented in the example's README (empty if none);
       `feature` is the example's PROTOCORE_ENABLE_* signature (e.g. "TLS+MTLS"), or
       "core/<name>" when it enables nothing.
@@ -51,17 +51,16 @@ EX_ROOT = "examples"
 FLASH_CAP = 1310720
 RAM_CAP = 327680
 
-# The classic die refuses these features (src/config/features/feature_en_error.h). An example that turns one of
-# them on builds for an S3 with PSRAM. Each die has a PlatformIO board, an Arduino FQBN and the package of its vendor
-# archives.
-CLASSIC_REFUSED_FEATURES = ("PROTOCORE_ENABLE_TLS", "PROTOCORE_ENABLE_SSH", "PROTOCORE_ENABLE_SSH_CLIENT")
+# The classic die builds only the basic HTTP server: an example that turns on no PROTOCORE_ENABLE_* feature. Each
+# other example builds for an S3 with PSRAM. Each die has a PlatformIO board, an Arduino FQBN and the package of its
+# vendor archives.
 DIE_CLASSIC = {"die": "esp32", "board": "esp32dev", "fqbn": "esp32:esp32:esp32"}
 DIE_S3 = {"die": "esp32s3", "board": "esp32-s3-devkitc1-n8r8", "fqbn": "esp32:esp32:esp32s3:PSRAM=opi"}
 
 
 def die_for_flags(flags):
-    enabled = set(re.findall(r"-D(PROTOCORE_[A-Z0-9_]+)=1\b", flags))
-    return DIE_S3 if enabled.intersection(CLASSIC_REFUSED_FEATURES) else DIE_CLASSIC
+    """The classic die for an example that turns on no feature, and the S3 for each other example."""
+    return DIE_S3 if re.search(r"-DPROTOCORE_ENABLE_[A-Z0-9_]+=1\b", flags) else DIE_CLASSIC
 
 
 def find_flags(readme):
