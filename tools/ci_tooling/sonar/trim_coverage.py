@@ -31,7 +31,8 @@ def trim(report: pathlib.Path) -> tuple[int, int]:
             if int(line.get("lineNumber", "0")) > count:
                 node.remove(line)
                 lines_dropped += 1
-    tree.write(report, encoding="utf-8", xml_declaration=True)
+    # The bytes go out as they are. A write in text mode puts CRLF after the declaration on Windows.
+    report.write_bytes(ET.tostring(coverage, encoding="utf-8", xml_declaration=True))
     return lines_dropped, files_dropped
 
 

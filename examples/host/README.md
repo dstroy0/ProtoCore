@@ -8,6 +8,7 @@ services, with the TAP device in place of Wi-Fi.
 | ---------------------------- | --------------------------------------------------------------------- | -------------------------------------------------- |
 | [`minimal/`](minimal/)       | [`esp-idf/minimal`](../esp-idf/minimal/)                              | HTTP on TCP port 80, one route                     |
 | [`Industrial/`](Industrial/) | [`esp-idf/Industrial_ESPIDF`](../esp-idf/Industrial_ESPIDF/README.md) | HTTP dashboard, Modbus TCP on 502, SNMP on UDP 161 |
+| [`SSHSftp/`](SSHSftp/)       | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)               | SFTP and SCP over SSH on TCP port 22, RAM store    |
 
 The program takes the address 10.77.0.2/24 on the TAP device. The host side of the device has 10.77.0.1/24.
 The stack claims its address with the probes of RFC 5227 first, and so the first reply comes some seconds
@@ -45,6 +46,16 @@ snmpget -v2c -c public 10.77.0.2 1.3.6.1.4.1.49374.10.0
 
 A Modbus TCP client reads the input register 0 (the uptime in seconds) and writes the holding register 0 (the
 setpoint). The dashboard shows the setpoint.
+
+For the SSH example, use `SSHSftp` in place of `minimal`. The program draws a new ssh-ed25519 host key at each start,
+and the password is `s3cret` for the user `admin`. Then:
+
+```sh
+sftp -P 22 -o StrictHostKeyChecking=no admin@10.77.0.2
+scp -O -o StrictHostKeyChecking=no file.bin admin@10.77.0.2:/file.bin
+```
+
+SFTP and SCP each bind a root of their own. Thus a file that `scp` puts is not in the listing of `sftp`.
 
 ## Windows
 
@@ -91,7 +102,9 @@ it runs one pass of the stack (`protocore_net_pass`), and then the server (`hand
 
 The **Host Examples** CI job builds each example, makes the TAP device, and runs
 [`check_host_example.py`](check_host_example.py). The check sends one request to each service and compares
-the reply with what the example gives:
+the reply with what the example gives. For `SSHSftp` it runs the sftp interop peer
+([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the OpenSSH
+clients and compares each byte:
 
 ```sh
 python3 examples/host/check_host_example.py minimal build/host/minimal/minimal
