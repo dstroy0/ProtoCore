@@ -3905,6 +3905,51 @@ protocore_env(native_fins
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# SHA-1 and SHA-512 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds.
+protocore_env(native_fips180_vectors
+  SUITE unit/src/crypto/hash/test_fips180_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The FIPS 180 and RFC 6234 SHA-1 and SHA-512 vectors with the accelerator arm selected, answered by the host SHA HAL.
+protocore_env(native_fips180_vectors_hw
+  SUITE unit/src/crypto/hash/test_fips180_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/ports/host/host_sha_hal.c"
+  DEFINES
+    "PROTOCORE_HAS_HW_SHA=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # Flow-record export codec (services/net/flow_export): NetFlow v5 fixed header/record builders + the NetFlow v9 / IPFIX template-then-data cursor (length/count patches, v9 4-octet padding).
 protocore_env(native_flow_export
   SUITE unit/src/services/net/flow_export/test_flow_export
