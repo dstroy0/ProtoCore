@@ -1268,6 +1268,20 @@
       "tests": ["unit/src/crypto/cipher/test_aes_block"]
     },
 
+    "native_fips180_vectors": {
+      "desc": "SHA-1 and SHA-512 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds.",
+      "flags": [],
+      "src": ["+<crypto/hash/sha1/sha1.c>", "+<crypto/hash/sha512/sha512.c>"],
+      "tests": ["unit/src/crypto/hash/test_fips180_vectors"]
+    },
+
+    "native_fips180_vectors_hw": {
+      "desc": "The FIPS 180 and RFC 6234 SHA-1 and SHA-512 vectors with the accelerator arm selected, answered by the host SHA HAL.",
+      "flags": ["-DPROTOCORE_HAS_HW_SHA=1"],
+      "src": ["+<crypto/hash/sha1/sha1.c>", "+<crypto/hash/sha512/sha512.c>", "+<ports/host/host_sha_hal.c>"],
+      "tests": ["unit/src/crypto/hash/test_fips180_vectors"]
+    },
+
     "native_sp800_vectors": {
       "desc": "AES-256-CTR, AES-CMAC, AES-CCM and the counter-mode KDF against the NIST SP 800-38A, 38B, 38C and 108 vectors.",
       "flags": ["-DPROTOCORE_ENABLE_AESCCM=1"],

@@ -5,6 +5,7 @@
 # list of suites. Thus there is nothing else to keep in step.
 
 add_subdirectory(test_digest_vectors)
+add_subdirectory(test_fips180_vectors)
 add_subdirectory(test_pqc_mlkem)
 add_subdirectory(test_pqc_sha3)
 add_subdirectory(test_sha384)
