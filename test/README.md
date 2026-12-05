@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **404 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **406 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -188,6 +188,8 @@ The native test matrix has **404 environments**, one for each feature. [`harness
 | `native_fdc2214` | `PROTOCORE_ENABLE_FDC2214=1` | `unit/src/server/peripherals/fdc2214/test_fdc2214` | FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence bui... |
 | `native_file_serving` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/network_drivers/application/file_serving/test_file_serving` | test_file_serving against the native_stack_http stack. |
 | `native_fins` | `PROTOCORE_ENABLE_FINS=1` | `unit/src/services/fieldbus/fins/test_fins` | Omron FINS frame codec (services/fieldbus/fins). |
+| `native_fips180_vectors` | default | `unit/src/crypto/hash/test_fips180_vectors` | SHA-1 and SHA-512 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds. |
+| `native_fips180_vectors_hw` | `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/hash/test_fips180_vectors` | The FIPS 180 and RFC 6234 SHA-1 and SHA-512 vectors with the accelerator arm selected, answered by the host SHA HAL. |
 | `native_flow_export` | `PROTOCORE_ENABLE_FLOW_EXPORT=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/flow_export/test_flow_export` | Flow-record export codec (services/net/flow_export): NetFlow v5 fixed header/record builders + the NetFlow v9 / IPFIX template-then-data cursor (length/count patches, v9 4-octet padding). |
 | `native_focas` | `PROTOCORE_ENABLE_FOCAS=1` | `unit/src/services/machine_tool/focas/test_focas` | FANUC FOCAS Ethernet codec (services/machine_tool/focas). |
 | `native_form_params` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_form_params` | test_form_params against the native_stack_http stack. |
@@ -724,7 +726,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5678 test cases**, in **355** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5689 test cases**, in **356** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -17321,6 +17323,75 @@ A full directory of all **5678 test cases**, in **355** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_fips180_vectors (11 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha1_empty_message</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha1_rfc6234_test1</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha1_rfc6234_test2</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha1_rfc6234_test3_one_million_a</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha1_rfc6234_test4</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha512_empty_message</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha512_rfc6234_test1</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha512_rfc6234_test2</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha512_rfc6234_test3_one_million_a</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha512_rfc6234_test4</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha512_rfc6234_streaming_parts</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Sha512.init(g_sha512_work))`
+      * `Assert true (Sha512.update(g_sha512_work, as, 1000u))`
+      * `Assert true (Sha512.final(g_sha512_work, digest))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SHA512_TEST3, digest, sizeof(digest));`
+      * `Assert true (Sha512.init(g_sha512_work))`
+      * `Assert true (Sha512.update(g_sha512_work, (const uint8_t *)TEST4_PART, 64u))`
+      * `Assert true (Sha512.final(g_sha512_work, digest))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SHA512_TEST4, digest, sizeof(digest));`
   </details>
 
 </details>
