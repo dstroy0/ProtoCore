@@ -1846,7 +1846,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `PROMISC+UDP+FORWARD+ETHERNET` | `Peripherals/WifiCapture` | 836,456 | 50,852 |
 | `IKEV2` | `L5-Session/IKEv2` | 840,544 | 47,436 |
 | `STATSD+UDP` | `L7-Application/StatsdMetrics` | 842,316 | 47,828 |
-| `SNMP+SNMP_TRAP+UDP` | `L7-Application/SnmpTrap` | 843,604 | 48,980 |
+| `SNMP+SNMP_TRAP+UDP` | `L7-Application/SnmpTrap` | 843,664 | 49,012 |
 | `UDP_TELEMETRY+UDP` | `L7-Application/UdpTelemetry` | 843,816 | 47,444 |
 | `DNS_SERVER+UDP` | `L7-Application/DnsServer` | 844,920 | 55,412 |
 | `PTP+UDP` | `L7-Application/Ptp` | 847,380 | 54,068 |
@@ -1905,11 +1905,11 @@ workflow makes this table again from `docs/footprints.json`.
 | `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 882,284 | 68,132 |
 | `GPIO_MAP` | `L7-Application/GpioMap` | 882,396 | 67,380 |
 | `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 882,472 | 67,348 |
+| `DIAG` | `L7-Application/Diagnostics` | 882,608 | 73,524 |
 | `POWER_MGMT` | `L7-Application/PowerGovernor` | 882,640 | 67,872 |
 | `TOTP` | `L7-Application/Totp` | 882,980 | 73,820 |
 | `JSON` | `L6-Presentation/Json` | 883,104 | 67,460 |
 | `MSGPACK` | `L6-Presentation/MsgPack` | 883,256 | 67,324 |
-| `DIAG` | `Foundation/Configuration` | 884,228 | 73,524 |
 | `OTA` | `L7-Application/OTA` | 885,168 | 118,796 |
 | `core/Advanced` | `Foundation/Advanced` | 885,688 | 67,380 |
 | `GRAPHQL` | `L7-Application/GraphQL` | 885,904 | 73,004 |
@@ -1920,7 +1920,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `WEBSOCKET` | `L6-Presentation/WebSocket` | 889,092 | 77,116 |
 | `AUDIT_LOG` | `L7-Application/AuditLog` | 889,228 | 79,092 |
 | `NTP+TIME_SOURCE+UDP` | `L7-Application/TimeSourceFallback` | 890,524 | 75,868 |
-| `AUTH` | `L6-Presentation/BasicAuth` | 890,724 | 70,580 |
+| `AUTH` | `L6-Presentation/DigestAuth` | 890,768 | 70,580 |
 | `PROVISIONING+UDP+WEB_ASSETS` | `L7-Application/Provisioning` | 890,976 | 75,188 |
 | `NTP+UDP` | `L7-Application/SNTP` | 891,740 | 75,900 |
 | `DNS_RESOLVER+UDP` | `L7-Application/DnsResolver` | 891,900 | 76,316 |
