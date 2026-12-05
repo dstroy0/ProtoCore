@@ -45,10 +45,10 @@
     "ram_capacity": 327680
   },
   "AUTH": {
-    "example": "L6-Presentation/DigestAuth",
+    "example": "L6-Presentation/BasicAuth",
     "flags": "-DPROTOCORE_ENABLE_AUTH=1",
     "board": "esp32dev",
-    "flash_bytes": 890768,
+    "flash_bytes": 890724,
     "flash_capacity": 1310720,
     "ram_bytes": 70580,
     "ram_capacity": 327680
@@ -1130,10 +1130,10 @@
     "ram_capacity": 327680
   },
   "SSH": {
-    "example": "L5-Session/SSH",
+    "example": "L5-Session/SSHHostKey",
     "flags": "-DPROTOCORE_ENABLE_SSH=1",
     "board": "esp32dev",
-    "flash_bytes": 964604,
+    "flash_bytes": 964704,
     "flash_capacity": 1310720,
     "ram_bytes": 93844,
     "ram_capacity": 327680
