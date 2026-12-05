@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`c36b25e`](https://github.com/dstroy0/ProtoCore/commit/c36b25e8d1aa3034be61225b95a2c17798279edd))
 - update CHANGELOG.md [skip ci] ([`6c7d5f7`](https://github.com/dstroy0/ProtoCore/commit/6c7d5f774cf35e36f538f573c9f622eb2338a7ea))
 - update CHANGELOG.md [skip ci] ([`59bfb0d`](https://github.com/dstroy0/ProtoCore/commit/59bfb0d1770b5cc734690b972103d8a166cbad94))
 - update CHANGELOG.md [skip ci] ([`2559a31`](https://github.com/dstroy0/ProtoCore/commit/2559a3196832eb7a9b37db29e1015f9e1be317e2))
@@ -487,6 +488,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- An ESP-IDF build leaves out `esp_format.c`, and the theme blobs, the change log, the test report and the `cspell` words pass their gates. ([`9edf066`](https://github.com/dstroy0/ProtoCore/commit/9edf066c9b38c8cc3d93be491fcb39979de4069b))
 - ProtoCore takes the idemIP that quotes RFC 4987 Appendix A word for word. ([`713e23a`](https://github.com/dstroy0/ProtoCore/commit/713e23ab7e57e35467ad9f548494894caf656d2e))
 - The footprint table in `docs/README.md` matches the current `footprints.json`. ([`4a45554`](https://github.com/dstroy0/ProtoCore/commit/4a455547757c8e2ffd584aa0bbd4053fde30c9e0))
 - The GraphQL StringValue decoder follows sec 2.9.4. The WAMP reader and the PROPPATCH walk scan through MMgr. The README gives each tunable with its brief. ([`4e01878`](https://github.com/dstroy0/ProtoCore/commit/4e01878230eb9504c1dbe96de216fe7baca31e29))
@@ -939,6 +941,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`b6ade5b`](https://github.com/dstroy0/ProtoCore/commit/b6ade5b7eaae15699c92fb47c5fe29a6df5d279a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`83f3a49`](https://github.com/dstroy0/ProtoCore/commit/83f3a490c669567fcdfe8e2a9aa5fa1c969fa5ae))
 - update the ESP32 build footprint table [skip ci] ([`36e996c`](https://github.com/dstroy0/ProtoCore/commit/36e996c6a5b0bfe7327a7a8275a9805395c25b04))
 - update the ESP32 build footprint table [skip ci] ([`8601fb7`](https://github.com/dstroy0/ProtoCore/commit/8601fb7db68ce0b0f7452e03daf9119e9240b18c))
