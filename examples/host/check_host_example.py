@@ -6,7 +6,8 @@
     python3 examples/host/check_host_example.py minimal build/host/minimal/minimal
     python3 examples/host/check_host_example.py Industrial build/host/Industrial/Industrial
 
-The TAP device pctap0 must exist, be up, and carry 10.77.0.1/24 on the host side. The example takes 10.77.0.2. The
+The TAP device pctap0 must exist and carry 10.77.0.1/24 on the host side. On Linux it must be up. On Windows the
+program brings it up, and the check must run as an administrator. The example takes 10.77.0.2. The
 stack claims that address with the probes of RFC 5227 first, and so the check waits for the first reply to ping.
 
 Each check of an example sends one request and compares the reply with what the example gives. The exit status is
@@ -30,7 +31,12 @@ def wait_for_address():
     """Waits for the first reply to ping, for CLAIM_SECONDS at most."""
     deadline = time.monotonic() + CLAIM_SECONDS
     while time.monotonic() < deadline:
-        if subprocess.run(["ping", "-c", "1", "-W", "1", ADDRESS], capture_output=True).returncode == 0:
+        if sys.platform == "win32":
+            # Windows ping can exit 0 on "Destination host unreachable". Thus only a line with a TTL is a reply.
+            ping = subprocess.run(["ping", "-n", "1", "-w", "1000", ADDRESS], capture_output=True, text=True)
+            if "TTL=" in ping.stdout:
+                return True
+        elif subprocess.run(["ping", "-c", "1", "-W", "1", ADDRESS], capture_output=True).returncode == 0:
             return True
     return False
 
