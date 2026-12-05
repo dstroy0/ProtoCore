@@ -1920,7 +1920,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `WEBSOCKET` | `L6-Presentation/WebSocket` | 889,092 | 77,116 |
 | `AUDIT_LOG` | `L7-Application/AuditLog` | 889,228 | 79,092 |
 | `NTP+TIME_SOURCE+UDP` | `L7-Application/TimeSourceFallback` | 890,524 | 75,868 |
-| `AUTH` | `L6-Presentation/DigestAuth` | 890,768 | 70,580 |
+| `AUTH` | `L6-Presentation/BasicAuth` | 890,724 | 70,580 |
 | `PROVISIONING+UDP+WEB_ASSETS` | `L7-Application/Provisioning` | 890,976 | 75,188 |
 | `NTP+UDP` | `L7-Application/SNTP` | 891,740 | 75,900 |
 | `DNS_RESOLVER+UDP` | `L7-Application/DnsResolver` | 891,900 | 76,316 |
@@ -1969,7 +1969,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `MQTT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/MqttClient` | 956,008 | 112,704 |
 | `RTC+TIME_SOURCE+NTP` | `Drivers/Rtc` | 957,884 | 86,960 |
 | `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 963,340 | 119,240 |
-| `SSH` | `L5-Session/SSH` | 964,604 | 93,844 |
+| `SSH` | `L5-Session/SSHHostKey` | 964,704 | 93,844 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 965,950 | 68,704 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
