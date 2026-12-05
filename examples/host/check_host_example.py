@@ -4,7 +4,10 @@
 """Starts one host example on a TAP device and checks each service that it gives.
 
     python3 examples/host/check_host_example.py minimal build/host/minimal/minimal
+
     python3 examples/host/check_host_example.py Industrial build/host/Industrial/Industrial
+
+    python3 examples/host/check_host_example.py SSHSftp build/host/SSHSftp/SSHSftp
 
 The TAP device pctap0 must exist and carry 10.77.0.1/24 on the host side. On Linux it must be up. On Windows the
 program brings it up, and the check must run as an administrator. The example takes 10.77.0.2. The
@@ -21,6 +24,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from pathlib import Path
 
 ADDRESS = "10.77.0.2"
 DEVICE = "pctap0"
@@ -163,7 +167,20 @@ def check_industrial():
     return results
 
 
-CHECKS = {"minimal": check_minimal, "Industrial": check_industrial}
+def check_sshsftp():
+    """The sftp interop peer: the OpenSSH sftp and scp clients move files to the example and back."""
+    interop = Path(__file__).resolve().parents[2] / "test" / "servers" / "interop.py"
+    run = subprocess.run(
+        [sys.executable, str(interop), "sftp", "--host", ADDRESS], capture_output=True, text=True, timeout=600
+    )
+    # Each check of the peer is one line, "  [PASS] <label>" or "  [FAIL] <label>". The peer writes no color codes into
+    # a pipe.
+    results = [(match.group(2), match.group(1) == "PASS") for match in re.finditer(r"\[(PASS|FAIL)\] (.*)", run.stdout)]
+    results.append(("the sftp interop peer exits with 0", run.returncode == 0))
+    return results
+
+
+CHECKS = {"minimal": check_minimal, "Industrial": check_industrial, "SSHSftp": check_sshsftp}
 
 
 def main():
