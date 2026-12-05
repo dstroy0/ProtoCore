@@ -45,10 +45,10 @@
     "ram_capacity": 327680
   },
   "AUTH": {
-    "example": "L6-Presentation/BasicAuth",
+    "example": "L6-Presentation/DigestAuth",
     "flags": "-DPROTOCORE_ENABLE_AUTH=1",
     "board": "esp32dev",
-    "flash_bytes": 890724,
+    "flash_bytes": 890768,
     "flash_capacity": 1310720,
     "ram_bytes": 70580,
     "ram_capacity": 327680
@@ -171,10 +171,10 @@
     "ram_capacity": 327680
   },
   "DIAG": {
-    "example": "Foundation/Configuration",
+    "example": "L7-Application/Diagnostics",
     "flags": "-DPROTOCORE_ENABLE_DIAG=1",
     "board": "esp32dev",
-    "flash_bytes": 884228,
+    "flash_bytes": 882608,
     "flash_capacity": 1310720,
     "ram_bytes": 73524,
     "ram_capacity": 327680
@@ -1088,9 +1088,9 @@
     "example": "L7-Application/SnmpTrap",
     "flags": "-DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_SNMP_TRAP=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 843604,
+    "flash_bytes": 843664,
     "flash_capacity": 1310720,
-    "ram_bytes": 48980,
+    "ram_bytes": 49012,
     "ram_capacity": 327680
   },
   "SNMP+UDP": {
