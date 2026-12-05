@@ -1905,11 +1905,11 @@ workflow makes this table again from `docs/footprints.json`.
 | `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 882,284 | 68,132 |
 | `GPIO_MAP` | `L7-Application/GpioMap` | 882,396 | 67,380 |
 | `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 882,472 | 67,348 |
-| `DIAG` | `L7-Application/Diagnostics` | 882,608 | 73,524 |
 | `POWER_MGMT` | `L7-Application/PowerGovernor` | 882,640 | 67,872 |
 | `TOTP` | `L7-Application/Totp` | 882,980 | 73,820 |
 | `JSON` | `L6-Presentation/Json` | 883,104 | 67,460 |
 | `MSGPACK` | `L6-Presentation/MsgPack` | 883,256 | 67,324 |
+| `DIAG` | `Foundation/Configuration` | 884,228 | 73,524 |
 | `OTA` | `L7-Application/OTA` | 885,168 | 118,796 |
 | `core/Advanced` | `Foundation/Advanced` | 885,688 | 67,380 |
 | `GRAPHQL` | `L7-Application/GraphQL` | 885,904 | 73,004 |
@@ -1969,7 +1969,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `MQTT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/MqttClient` | 956,008 | 112,704 |
 | `RTC+TIME_SOURCE+NTP` | `Drivers/Rtc` | 957,884 | 86,960 |
 | `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 963,340 | 119,240 |
-| `SSH` | `L5-Session/SSHHostKey` | 964,704 | 93,844 |
+| `SSH` | `L5-Session/SSH` | 964,604 | 93,844 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 965,950 | 68,704 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
