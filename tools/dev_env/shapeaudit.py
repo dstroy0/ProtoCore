@@ -94,13 +94,13 @@ def module_gate(text):
         # `(?:\s|/\*.*?\*/|//[^\n]*)*` is a quantified alternation of quantifiers. On the kilobyte of text after a
         # mid-file `#endif`, it backtracks for so long that it looks like a hang. Then the tree audit does not end.
         rest = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", rest, flags=re.S))
-        # PROTOCORE_END_DECLS is not body. The golden opens DECLS INSIDE the gate, and eleven headers - cbor, protobuf,
-        # x509, tls, telnet, mnt among them - open it outside. Thus their gate closes with `PROTOCORE_END_DECLS` still
+        # EMBED_END_DECLS is not body. The golden opens DECLS INSIDE the gate, and eleven headers - cbor, protobuf,
+        # x509, tls, telnet, mnt among them - open it outside. Thus their gate closes with `EMBED_END_DECLS` still
         # to come. A count of that as body says that those modules have no gate. That is wrong for two reasons. The
         # header gates its declarations, and CMake gates the module, because gen_modules reads the gate from the .c.
         #
         # The DECLS order IS a divergence from the golden, and `decls wrapped` is the check that owns it.
-        rest = re.sub(r"\bPROTOCORE_(?:BEGIN|END)_DECLS\b", "", rest)
+        rest = re.sub(r"\bEMBED_(?:BEGIN|END)_DECLS\b", "", rest)
         if not rest.strip():
             return g.group(1)
     return ""
@@ -159,14 +159,15 @@ def identity(htext, ctext, hpath):
     ident = {"module": mod, "own_flag": own_flag_of(hpath)}
     m = re.search(r"^\s*#\s*ifndef\s+(\w+)", htext, re.M)
     ident["guard"] = m.group(1) if m else ""
-    ident["gate"] = module_gate(htext)
-    # The object that the module publishes. Read the TABLE first. It is a `static const <X>Ns <X>` in the header, and
-    # the only `extern` is the operands. Thus the extern form gives ("Sha256Vars", "Sha256V"). A substitution of that
-    # wrong pair into the golden marks whole files divergent on a name.
+    # A header with no gate of its own leaves the gate to its source. The golden sha256 pair has that shape.
+    ident["gate"] = module_gate(htext) or module_gate(ctext)
+    # The object that the module publishes. Read the TABLE first. It is a `PROTOCORE_NS <X>Ns <X>` or a
+    # `static const <X>Ns <X>` in the header, and the only `extern` is the operands. Thus the extern form gives
+    # ("Sha256Vars", "Sha256V"). A substitution of that wrong pair into the golden marks whole files divergent on a name.
     #
-    # The extern form is still correct for a module that does not have the reshape. Thus the step reads both forms, and
-    # anchors both on `Ns`.
-    m = re.search(r"^\s*static\s+const\s+(\w+Ns)\s+(\w+)\b", htext, re.M) or re.search(
+    # The extern form is still correct for a module that does not have the reshape. Thus the step reads each form, and
+    # anchors each on `Ns`.
+    m = re.search(r"^\s*(?:PROTOCORE_NS|static\s+const)\s+(\w+Ns)\s+(\w+)\b", htext, re.M) or re.search(
         r"^\s*extern\s+(?:const\s+)?(\w+Ns)\s+(\w+)\s*;", htext, re.M
     )
     ident["ns"], ident["object"] = (m.group(1), m.group(2)) if m else ("", "")
@@ -288,7 +289,7 @@ DEEP_NS_ACCESS = re.compile(r"\b(?P<head>\w+V)\s*\.\s*(?P<mid>\w+)(?:\s*->\s*|(?
 
 # The table that the header publishes. Only the head. The step MATCHES the brace, and does not scan to the first `}`. If
 # not, a value with its own braces cuts the initializer short, and every member past it reads as unbound.
-HANDLE_TABLE = re.compile(r"static\s+const\s+(?P<ns>\w+)\s+(?P<obj>\w+)(?:[^\w=;][^=;]*)?=\s*\{")
+HANDLE_TABLE = re.compile(r"(?:PROTOCORE_NS|static\s+const)\s+(?P<ns>\w+)\s+(?P<obj>\w+)(?:[^\w=;][^=;]*)?=\s*\{")
 
 # A call that gives NULL where a borrow goes: `X.entry(NULL)`. The only argument of an entry is the borrow. Thus a null
 # there contradicts the guarantee of the arena.
@@ -451,7 +452,7 @@ def read_design(path):
             take(s, word, expr=rest)
 
     # BEGIN/END_DECLS and the attribute macros are bare identifiers, and not directives.
-    for m in re.finditer(r"^[ \t]*(PROTOCORE_BEGIN_DECLS|PROTOCORE_END_DECLS)[ \t]*$", code, re.M):
+    for m in re.finditer(r"^[ \t]*(EMBED_BEGIN_DECLS|EMBED_END_DECLS)[ \t]*$", code, re.M):
         take(m.start(), "decls_open" if "BEGIN" in m.group(1) else "decls_close")
     for m in re.finditer(r"^[ \t]*(PROTOCORE_\w+_HOT|PROTOCORE_\w+_ATTR)[ \t]*$", code, re.M):
         take(m.start(), "attribute", name=m.group(1))
@@ -1316,7 +1317,7 @@ CHECKS = [
     ),
     (
         "decls wrapped",
-        "are the declarations inside PROTOCORE_BEGIN_DECLS / END_DECLS?",
+        "are the declarations inside EMBED_BEGIN_DECLS / END_DECLS?",
         lambda h, c, gh, gc: h["counts"].get("decls_open", 0) == gh["counts"].get("decls_open", 0)
         and c["counts"].get("decls_open", 0) == gc["counts"].get("decls_open", 0),
         CONVERT_SHAPE,

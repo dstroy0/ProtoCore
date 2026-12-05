@@ -199,8 +199,12 @@ gsrc = io.open(
 ).read()
 
 
+# The probe goes on the line after the gate of the golden source. The .c has no BEGIN_DECLS.
+GOLDEN_GATE = "#if PROTOCORE_ENABLE_SHA256\n"
+
+
 def deep(inject):
-    return S.traits(design(gsrc.replace("PROTOCORE_BEGIN_DECLS", "PROTOCORE_BEGIN_DECLS\n" + inject, 1)), "source")
+    return S.traits(design(gsrc.replace(GOLDEN_GATE, GOLDEN_GATE + inject + "\n", 1)), "source")
 
 
 check("the golden reaches nothing at depth two", deep("")["deep_ns_accesses"] == 0)
@@ -239,8 +243,9 @@ ghsrc = io.open(
     S.__file__.rsplit(SHAPEAUDIT_PY, 1)[0] + "../../src/crypto/hash/sha256/sha256.h", encoding="utf-8"
 ).read()
 check("the golden leaves none unbound", S.traits(design(ghsrc, ".h"), "header")["unbound_entries"] == [])
-victim = re.search(r"\(\*const (\w+)\)", ghsrc).group(1)
-dropped = re.sub(r"\n\s*\.%s\s*=[^,]*,\n" % victim, "\n", ghsrc, count=1)
+victim = re.search(r"\(\*(?:const )?(\w+)\)", ghsrc).group(1)
+# The first binding shares its line with the open brace of the table. Thus the pattern does not anchor on a newline.
+dropped = re.sub(r"\.%s\s*=\s*\w+,\s*" % victim, "", ghsrc, count=1)
 check("dropping one binding is not silent", dropped != ghsrc)
 # `static const` zero-fills what the initializer omits: the miss is a NULL function pointer that
 # compiles, links, and segfaults on the first call. forwarded_trust shipped one.
@@ -309,11 +314,12 @@ typedef int U;
 #endif
 """
 check("an arm that closes mid-file is not a gate", S.module_gate(UNGATED) == "")
+# The golden header has no gate. Its source holds the gate.
 check(
     "the golden's own gate is read",
     S.module_gate(
         io.open(
-            S.__file__.rsplit(SHAPEAUDIT_PY, 1)[0] + "../../src/crypto/hash/sha256/sha256.h", encoding="utf-8"
+            S.__file__.rsplit(SHAPEAUDIT_PY, 1)[0] + "../../src/crypto/hash/sha256/sha256.c", encoding="utf-8"
         ).read()
     )
     == "PROTOCORE_ENABLE_SHA256",
@@ -492,7 +498,8 @@ check(
 # mnt_ram behind PROTOCORE_ENABLE_MNT, tls_record behind PROTOCORE_ENABLE_TLS. It has no own_flag,
 # and a gate. An n/a for it takes a yes away from a module that answers the question correctly.
 check("gated on someone else's flag is a yes, not n/a", ask("guarded", gh, gc, no_flag) is True)
-check("gated in one file only is still a finding", ask("guarded", gh, ngc, no_flag) is False)
+# The golden header has no gate. Thus the probe gives the header a gate, and takes the gate from the source.
+check("gated in one file only is still a finding", ask("guarded", dict(gh, gate_present=True), ngc, no_flag) is False)
 # The other checks do not take the exemption: a module with no flag still answers for its shape.
 check("no flag does not excuse the rest", ask("namespace", gh, gc, no_flag) is True)
 check("nor does it turn a real divergence n/a", ask(INCLUDES_PLACED, gh, gc, no_flag) is True)
