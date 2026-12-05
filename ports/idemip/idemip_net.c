@@ -254,22 +254,55 @@ struct IdemipNetStorage
      NET_UNIT_CELL(IDEMIP_IP6_REASS_BORROW) + NET_UNIT_CELL(IDEMIP_ICMP6_IN_BORROW) +                                  \
      NET_UNIT_CELL(IDEMIP_MLD6_BORROW) + NET_UNIT_CELL(IDEMIP_ND6_BORROW) + NET_UNIT_CELL(IDEMIP_DAD_BORROW) +         \
      NET_UNIT_CELL(IDEMIP_SLAAC_BORROW))
-PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
-LocusCarcerum(net_unit_site, MMGR_MINIMUM_SECURITY(net_unit_cells));
-PROTOCORE_POOL_STORAGE(net_ctx_cells, PROTOCORE_CELLBLOCK_BYTES(sizeof(struct IdemipNetStorage)));
-LocusCarcerum(net_ctx_site, MMGR_MINIMUM_SECURITY(net_ctx_cells));
-PROTOCORE_POOL_STORAGE(net_send_cells, PROTOCORE_CELLBLOCK_BYTES(sizeof(NetSend) * IDEMIP_TCP_PCBS));
-LocusCarcerum(net_send_site, MMGR_MINIMUM_SECURITY(net_send_cells));
-
+#define NET_CTX_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(struct IdemipNetStorage))
+#define NET_SEND_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(NetSend) * IDEMIP_TCP_PCBS)
 // The frame storage of interface 0, apart from each borrow: each pool starts on a cache line (dma.h).
-ParsMemoriaeInternae(net_rx_frames, IDEMIP_RX_DESCRIPTORS *IDEMIP_DMA_BUF_STRIDE);
-ParsMemoriaeInternae(net_tx_frames, IDEMIP_TX_DESCRIPTORS *IDEMIP_DMA_BUF_STRIDE);
+#define NET_RX_FRAMES_BYTES (IDEMIP_RX_DESCRIPTORS * IDEMIP_DMA_BUF_STRIDE)
+#define NET_TX_FRAMES_BYTES (IDEMIP_TX_DESCRIPTORS * IDEMIP_DMA_BUF_STRIDE)
+
+// Where the die has a second segment of DRAM (pool_placement.h), pools of the stack go there.
+// ESP32-S3: the receive frames take the first segment, and the send cells take the second. These are the two
+// largest pools there.
+// Classic ESP32: the five pools take the segment in a row. The two frame pools come first, and each frame pool is a
+// whole number of cache lines. Thus each pool after them starts on a cache line too.
+#if PROTOCORE_HAS_DRAM2 && PROTOCORE_HAS_DRAM3
+PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
+PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
+PROTOCORE_POOL_PLACED(net_send_cells, NET_SEND_CELLS_BYTES, PROTOCORE_DRAM3_BASE, PROTOCORE_DRAM3_END);
+PROTOCORE_POOL_PLACED(net_rx_frames, NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_BASE, PROTOCORE_DRAM2_END);
+ParsMemoriaeInternae(net_tx_frames, NET_TX_FRAMES_BYTES);
+#elif PROTOCORE_HAS_DRAM2
+#define NET_TX_FRAMES_AT (PROTOCORE_DRAM2_BASE + NET_RX_FRAMES_BYTES)
+#define NET_SEND_CELLS_AT (NET_TX_FRAMES_AT + NET_TX_FRAMES_BYTES)
+#define NET_UNIT_CELLS_AT (NET_SEND_CELLS_AT + NET_SEND_CELLS_BYTES)
+#define NET_CTX_CELLS_AT (NET_UNIT_CELLS_AT + NET_UNIT_BYTES)
+PROTOCORE_POOL_PLACED(net_unit_cells, NET_UNIT_BYTES, NET_UNIT_CELLS_AT, PROTOCORE_DRAM2_END);
+PROTOCORE_POOL_PLACED(net_ctx_cells, NET_CTX_CELLS_BYTES, NET_CTX_CELLS_AT, PROTOCORE_DRAM2_END);
+PROTOCORE_POOL_PLACED(net_send_cells, NET_SEND_CELLS_BYTES, NET_SEND_CELLS_AT, PROTOCORE_DRAM2_END);
+PROTOCORE_POOL_PLACED(net_rx_frames, NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_BASE, PROTOCORE_DRAM2_END);
+PROTOCORE_POOL_PLACED(net_tx_frames, NET_TX_FRAMES_BYTES, NET_TX_FRAMES_AT, PROTOCORE_DRAM2_END);
+#else
+PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
+PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
+PROTOCORE_POOL_STORAGE(net_send_cells, NET_SEND_CELLS_BYTES);
+ParsMemoriaeInternae(net_rx_frames, NET_RX_FRAMES_BYTES);
+ParsMemoriaeInternae(net_tx_frames, NET_TX_FRAMES_BYTES);
+#endif
+LocusCarcerum(net_unit_site, MMGR_MINIMUM_SECURITY(net_unit_cells));
+LocusCarcerum(net_ctx_site, MMGR_MINIMUM_SECURITY(net_ctx_cells));
+LocusCarcerum(net_send_site, MMGR_MINIMUM_SECURITY(net_send_cells));
 
 static_assert(MMGR_CARCER_ALIGN >= IDEMIP_ALIGN,
               "a cell of MMgr starts on MMGR_CARCER_ALIGN, and a unit needs IDEMIP_ALIGN");
 
 // The context. The start sets the pointer once, and only the stack task reads through it after that.
 static struct IdemipNetStorage *s_net;
+
+#if PROTOCORE_HAS_DRAM2
+// True after the first start zeroes the pools in the second segment of DRAM. A start that fails comes back with
+// cells out of those pools. Thus the zero runs once.
+static embed_bool s_net_placed_zeroed;
+#endif
 
 // The call ring (embed_ticket_ring.h). Each task that is not the stack task takes a ticket from the grantor. It
 // then grants and pushes the entry of that ticket, each in a pass of the turnstiles. The stack task pops each entry in
@@ -1650,8 +1683,8 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
             (void)p->on_sent(p->arg, p, freed);
         }
     }
-    // RFC 5681 sec 2: an ACK that carries no data and advances nothing while data is outstanding is a duplicate. The
-    // third one retransmits the segment at SND.UNA (RFC 5681 sec 3.2 step 2).
+    // RFC 5681 sec 2: an ACK with no data that moves nothing forward, while sent data waits for its ACK, is a
+    // duplicate. The third one sends the segment at SND.UNA again (RFC 5681 sec 3.2 step 2).
     if ((act & IDEMIP_TCP_IN_ACT_DUPACK) != 0u && text_len == 0u && net_tcb_load(n, tcb) &&
         tp->info.unacked != IDEMIP_TCP_PCB_NONE)
     {
@@ -2755,7 +2788,8 @@ static embed_bool net6_send(struct IdemipNetStorage *n, const uint8_t *src, cons
     {
         return EMBED_FALSE;
     }
-    // RFC 4861 sec 7.2.2: the entry is created INCOMPLETE, and a solicitation goes to the solicited-node group.
+    // RFC 4861 sec 7.2.2: the entry starts in the INCOMPLETE state, and a solicitation goes to the solicited-node
+    // group.
     Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
     nd->neighbor_args = (Nd6NeighborArgs){.addr = hop,
                                           .lladdr = NULL,
@@ -2906,7 +2940,7 @@ static void net6_ns_in(struct IdemipNetStorage *n, const uint8_t *frame, const u
     uint8_t mac[IDEMIP_MAC_LEN];
     if (from_dad)
     {
-        // RFC 4861 sec 7.2.4: a solicitation from the unspecified address is answered to the all-nodes group.
+        // RFC 4861 sec 7.2.4: the answer to a solicitation from the unspecified address goes to the all-nodes group.
         net6_group_mac(n, s_net6_all_nodes, mac);
         net6_na_send(n, own, s_net6_all_nodes, mac, EMBED_FALSE);
         return;
@@ -3155,7 +3189,8 @@ static void net6_pass(struct IdemipNetStorage *n)
         }
         net6_dad_event(n);
     }
-    // RFC 4862 sec 5.5.4: an address past its preferred lifetime is deprecated, and one past its valid lifetime goes.
+    // RFC 4862 sec 5.5.4: an address past its preferred lifetime goes to the deprecated state, and one past its valid
+    // lifetime goes away.
     SlaacIo *const si = IDEMIP_SLAAC_IO(n->u.slaac[0]);
     for (uint8_t guard = 0u; guard < (uint8_t)IDEMIP_IP6_ADDRESSES; guard++)
     {
@@ -3244,7 +3279,7 @@ static void net6_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *ip6)
     {
         return;
     }
-    // The invoking packet lies in the receive buffer, and the message goes into the transmit buffer.
+    // The packet that caused the error lies in the receive buffer, and the message goes into the transmit buffer.
     const size_t len = idemip_icmp6_dest_unreach_build(msg, IDEMIP_ICMP6_DU_PORT_UNREACH, ip6, invoking);
     uint8_t own[IDEMIP_IP6_ADDR_LEN];
     uint8_t to[IDEMIP_IP6_ADDR_LEN];
@@ -3514,6 +3549,26 @@ embed_bool protocore_net_start(void)
     {
         return s_net->started;
     }
+#if PROTOCORE_HAS_DRAM2
+    // The pools in the second segment hold the bytes that the boot left there. This start runs after the scheduler
+    // starts, and so no start stack is in the segment now. A vendor core whose static data reaches the segment
+    // refuses the start.
+    if (!s_net_placed_zeroed)
+    {
+        if (!PROTOCORE_DRAM2_FREE())
+        {
+            return EMBED_FALSE;
+        }
+        mmgr_buf_zero(mmgr_pars_storage_net_rx_frames, net_rx_frames_bytes);
+        mmgr_buf_zero(mmgr_pars_storage_net_send_cells, net_send_cells_bytes);
+#if !PROTOCORE_HAS_DRAM3
+        mmgr_buf_zero(mmgr_pars_storage_net_tx_frames, net_tx_frames_bytes);
+        mmgr_buf_zero(mmgr_pars_storage_net_unit_cells, net_unit_cells_bytes);
+        mmgr_buf_zero(mmgr_pars_storage_net_ctx_cells, net_ctx_cells_bytes);
+#endif
+        s_net_placed_zeroed = EMBED_TRUE;
+    }
+#endif
     struct IdemipNetStorage *const n = (struct IdemipNetStorage *)protocore_plain_persist_from(
         &net_ctx_site.net_ctx_cells, sizeof(struct IdemipNetStorage));
     NetSend *const send =
@@ -4065,8 +4120,8 @@ protocore_net_err protocore_net_connect(protocore_pcb *p, const protocore_net_ip
     // The block is at the place of its TCB already, and the caller keeps it.
     net_pcb_fill(n, p, tcb);
     p->on_connect = fn;
-    // RFC 9293 sec 3.10.2 SEND in SYN-SENT: the data queues for transmission after the connection is established. Its
-    // first octet is the one after the SYN.
+    // RFC 9293 sec 3.10.2 SEND in SYN-SENT: the data waits in the queue until the connection opens. Its first octet
+    // is the octet after the SYN.
     n->send[tcb] = (NetSend){.write_seq = isn->isn + 1u};
     (void)net_tcp_send(n, isn->isn, 0u, IDEMIP_TCP_SYN, NULL, 0u, p->tos, p->ttl);
     if (net_tcb_load(n, tcb))

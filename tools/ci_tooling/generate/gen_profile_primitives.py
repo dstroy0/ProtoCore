@@ -97,6 +97,8 @@ def code_text(raw):
         return kept
 
     return LITERAL_OR_COMMENT.sub(blank, raw)
+
+
 GUARD_TERM = re.compile(r"!?\s*defined\s*(?:\(\s*)?(\w+)\s*\)?|(\w+)")
 
 

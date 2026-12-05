@@ -107,7 +107,6 @@ ports/host/host_hw_reg.h	16
 ports/host/host_nvs.c	10
 ports/host/host_sha_hal.c	6
 ports/host/host_sha_hal.h	5
-ports/idemip/idemip_net.c	9
 ports/nvs.h	5
 ports/port_detect.h	7
 ports/port_hal.h	3
@@ -1485,7 +1484,6 @@ tools/ci_tooling/coverage/covrun.py	15
 tools/ci_tooling/coverage/dedupe_sonar_cov.py	5
 tools/ci_tooling/coverage/gen_coverage.sh	2
 tools/ci_tooling/generate/decorate_changelog.py	6
-tools/ci_tooling/generate/example_footprints.py	16
 tools/ci_tooling/generate/feature_budget.py	17
 tools/ci_tooling/generate/gen_api_flow.py	1
 tools/ci_tooling/generate/gen_build_opt.py	9

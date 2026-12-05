@@ -6,32 +6,34 @@ Three subcommands, used by .github/workflows/esp32-build.yml:
   example_footprints.py matrix
       Print a one-line JSON array of {name, ino, flags, feature, die, board,
       fqbn} for every example .ino, to drive the build matrix. `die`, `board`
-      and `fqbn` name the classic die for the basic HTTP server: an example that
-      turns on no feature. They name an S3 with PSRAM for each other example. `flags` is the first
+      and `fqbn` name the classic die for each example. `flags` is the first
       `build_flags=...` documented in the example's README (empty if none);
       `feature` is the example's PROTOCORE_ENABLE_* signature (e.g. "TLS+MTLS"), or
       "core/<name>" when it enables nothing.
 
-      With a newline-separated list of changed paths on stdin, prints only the
-      AFFECTED subset: an example whose own directory changed, or that includes a
-      changed `src/services/<sub>/` feature (matched by the `services/<sub>/`
-      include in its .ino). Any other changed library path - `src/` (protocore,
-      shared primitives, network drivers, a top-level `services/*.h`),
-      `ports/`, or `include/` - is shared code and falls back to the FULL
-      matrix, the safe default. Empty stdin -> FULL. Thus a workflow_dispatch /
-      schedule / first push still rebuilds everything.
+      Stdin can give a list of changed paths, one on each line. The command then
+      prints only the AFFECTED subset. That is an example whose own directory
+      changed, or an example that includes a changed `src/services/<sub>/` feature.
+      The `services/<sub>/` include in its .ino shows the feature.
+
+      Each other changed path of the library is code that all examples share. That is `src/`
+      (protocore, shared primitives, network drivers, a top-level
+      `services/*.h`), `ports/` and `include/`. For such a path the command gives
+      the FULL matrix, the safe default. Empty stdin gives FULL too. Thus a
+      workflow_dispatch, a schedule and a first push each rebuild all examples.
 
   example_footprints.py fragment <build.log> <out.json>
-      Parse the `Flash:`/`RAM:` "used N bytes from M bytes" lines from a `pio ci`
-      build log and write one footprint fragment {feature, example, flags, board,
-      flash_bytes, flash_capacity, ram_bytes, ram_capacity}, taking
-      feature/example/flags/board from the EX_* env vars.
+      Parse the `Flash:`/`RAM:` "used N bytes from M bytes" lines from the log of
+      a `pio ci` build. Write one footprint fragment {feature, example, flags,
+      board, flash_bytes, flash_capacity, ram_bytes, ram_capacity}. The
+      feature, example, flags and board come from the EX_* env vars.
 
   example_footprints.py merge <frag_dir> <out.json>
-      Merge every fragment under <frag_dir> (recursively) into <out.json>, keyed
-      by `feature`, overwriting an existing entry and keeping entries this run did
-      not touch. An entry whose example directory no longer exists leaves the record. The
-      output has a stable sort order for a clean diff.
+      Merge each fragment under <frag_dir>, at each depth, into <out.json>, keyed
+      by `feature`. A fragment replaces the entry of its feature. An entry that
+      this run did not touch stays. An entry whose example directory no longer
+      exists goes out of the record. The output has a stable sort order for a
+      clean diff.
 
   example_footprints.py table <in.json> <out.md>
       Render the per-feature flash/RAM table (docs/FOOTPRINTS.md) from <in.json>.
@@ -51,16 +53,14 @@ EX_ROOT = "examples"
 FLASH_CAP = 1310720
 RAM_CAP = 327680
 
-# The classic die builds only the basic HTTP server: an example that turns on no PROTOCORE_ENABLE_* feature. Each
-# other example builds for an S3 with PSRAM. Each die has a PlatformIO board, an Arduino FQBN and the package of its
-# vendor archives.
+# Each example builds for the classic die. The second segment of DRAM (ports/board_profiles/pool_placement.h) holds the
+# pools of the stack there. The die has a PlatformIO board, an Arduino FQBN and the package of its vendor archives.
 DIE_CLASSIC = {"die": "esp32", "board": "esp32dev", "fqbn": "esp32:esp32:esp32"}
-DIE_S3 = {"die": "esp32s3", "board": "esp32-s3-devkitc1-n8r8", "fqbn": "esp32:esp32:esp32s3:PSRAM=opi"}
 
 
 def die_for_flags(flags):
-    """The classic die for an example that turns on no feature, and the S3 for each other example."""
-    return DIE_S3 if re.search(r"-DPROTOCORE_ENABLE_[A-Z0-9_]+=1\b", flags) else DIE_CLASSIC
+    """The die of an example: the classic die for each one."""
+    return DIE_CLASSIC
 
 
 def find_flags(readme):
@@ -104,10 +104,10 @@ def all_items():
 def affected_items(items, changed, base=None, head=None):
     """The subset of items a changed-file set touches, or the full list on any shared/core change.
 
-    src/protocore_config.h is touched by every feature (a new default-off gate). With a diff base
-    that change is classified by content: an additive gate cannot alter any example that does not
-    opt into the new PROTOCORE_ENABLE_* flag. Thus it is ignored and not forcing a full rebuild; a
-    non-additive protocore_config.h change still falls back to FULL.
+    Each feature changes src/protocore_config.h: it adds a gate that is off by default. With a diff
+    base, the content of that change decides. An additive gate cannot alter an example that does
+    not turn on the new PROTOCORE_ENABLE_* flag. Thus the change gives no full rebuild. A change of
+    protocore_config.h that is not additive still gives FULL.
     """
     features = set()  # src/services/<sub>/... -> feature subdir
     example_hits = []  # changed paths under examples/
@@ -132,7 +132,7 @@ def affected_items(items, changed, base=None, head=None):
         ):
             return items  # matrix generator / the build workflow -> FULL (platformio.ini does not
             # affect example builds: they use `pio ci` / arduino-cli with per-example flags)
-        # else: docs, memory, platformio.ini, unrelated tooling -> not build-affecting, ignore
+        # else: docs, memory, platformio.ini, other tools. None of these changes a build.
 
     sel = []
     for it in items:
@@ -192,7 +192,7 @@ def cmd_merge(frag_dir, out_path):
             data = json.load(open(out_path, encoding="utf-8"))
         except json.JSONDecodeError:
             data = {}
-    # An entry whose example directory is gone describes no build of this tree. Thus it leaves the record.
+    # An entry whose example directory no longer exists describes no build of this tree. Thus it leaves the record.
     data = {
         feat: entry for feat, entry in data.items() if os.path.isdir(os.path.join(EX_ROOT, entry.get("example", "")))
     }

@@ -82,17 +82,6 @@
 #error "ProtoCore: PROTOCORE_THREAD_MAX_DATA must be >= 1"
 #endif
 
-// The classic ESP32 has the smallest ceiling of static data in the ESP family. The core of the vendor keeps DRAM
-// for Bluetooth. A TLS server or an SSH server or client does not fit in the rest. Build those features for another
-// die.
-#if defined(CONFIG_IDF_TARGET_ESP32) && PROTOCORE_ENABLE_TLS
-#error "ProtoCore: the classic ESP32 refuses PROTOCORE_ENABLE_TLS; build it for another die"
-#endif
-#if defined(CONFIG_IDF_TARGET_ESP32) && (PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT)
-#error                                                                                                                 \
-    "ProtoCore: the classic ESP32 refuses PROTOCORE_ENABLE_SSH and PROTOCORE_ENABLE_SSH_CLIENT; build them for another die"
-#endif
-
 // ---------------------------------------------------------------------------
 // Feature flags
 // ---------------------------------------------------------------------------

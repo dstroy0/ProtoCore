@@ -56,4 +56,92 @@
 #define PROTOCORE_POOL_STORAGE(name_, bytes_) ParsMemoriaeInternae(name_, bytes_)
 #endif
 
+// The second segment of internal DRAM on each Xtensa variant. The ROM keeps its data and its stacks at addresses
+// between the static segment and this RAM. Thus the linker places no static data here, and the heap gets it. A pool
+// at a fixed address in a segment adds that segment to the static budget, with no linker script.
+//
+// Classic ESP32: SRAM1 from 0x3FFE8000 to its top. The ROM data and the ROM stacks of the two CPUs stay below
+// 0x3FFE8000. Trace memory and IRAM in SRAM1 each take the top of SRAM1, and so each of them removes the segment.
+//
+// ESP32-S3: two segments. The first starts at the end of the static segment of the linker script, 0x3FCDB700, and
+// stops at the ROM stack. The boot loader uses it during the boot only. The second is the half of SRAM2 that a data
+// cache of 16 KB or 32 KB leaves free, above the data of the ROM.
+#if defined(CONFIG_IDF_TARGET_ESP32) &&                                                                                \
+    (!defined(CONFIG_ESP32_TRACEMEM_RESERVE_DRAM) || (CONFIG_ESP32_TRACEMEM_RESERVE_DRAM == 0)) &&                     \
+    !defined(CONFIG_ESP_SYSTEM_ESP32_SRAM1_REGION_AS_IRAM)
+#define PROTOCORE_HAS_DRAM2 1
+#define PROTOCORE_DRAM2_BASE 0x3FFE8000u
+#define PROTOCORE_DRAM2_END 0x40000000u
+#elif defined(CONFIG_IDF_TARGET_ESP32S3)
+#include "soc/soc.h" // SOC_ROM_STACK_START, SOC_ROM_STACK_SIZE: the ROM stack, which ends the first segment
+#define PROTOCORE_HAS_DRAM2 1
+#define PROTOCORE_DRAM2_BASE 0x3FCDB700u
+#define PROTOCORE_DRAM2_END ((uint32_t)(SOC_ROM_STACK_START - SOC_ROM_STACK_SIZE))
+#else
+#define PROTOCORE_HAS_DRAM2 0
+#endif
+
+#if defined(CONFIG_IDF_TARGET_ESP32S3) &&                                                                              \
+    (defined(CONFIG_ESP32S3_DATA_CACHE_16KB) || defined(CONFIG_ESP32S3_DATA_CACHE_32KB))
+#define PROTOCORE_HAS_DRAM3 1
+#define PROTOCORE_DRAM3_BASE 0x3FCF0000u
+#define PROTOCORE_DRAM3_END 0x3FCF8000u
+#else
+#define PROTOCORE_HAS_DRAM3 0
+#endif
+
+#if PROTOCORE_HAS_DRAM2
+#include "heap_memory_layout.h" // SOC_RESERVE_MEMORY_REGION: the range that the heap does not take
+#include <stdint.h>             // uint8_t, intptr_t, uintptr_t: the bytes of a pool and the addresses of the segments
+
+// MMgr reads this header before it defines MMGR_PARS_DECLARED_ONCE, MMGR_PARS_TOKEN and MMGR_ALIGN_BYTES. Thus the
+// declarator below names them, and the file that declares a pool includes mmgr.h first.
+
+// The end of the static data in the static segment, from the linker script of the vendor.
+extern int _heap_start;
+
+/**
+ * @brief Declares a pool of bytes at a fixed address in a second segment of internal DRAM.
+ *
+ * @param[in] name_    Name of the pool, which is also the array.
+ * @param[in] bytes_   Bytes in it.
+ * @param[in] address_ The first byte of the pool.
+ * @param[in] end_     One past the last byte of its segment.
+ * @note The same declaration as ParsMemoriaeExternum, with a fixed address in place of an attribute. The array is
+ *       a symbol that the assembler sets to the address. Thus a cellblock site reads its size and its address as it
+ *       reads those of each other pool.
+ * @note The heap does not take the bytes of the pool. The vendor reads each SOC_RESERVE_MEMORY_REGION at the start.
+ * @warning The start does not zero the pool. Its owner zeroes it before its first take, after the scheduler starts,
+ *          because the start code keeps stacks in these segments until then.
+ */
+#define PROTOCORE_POOL_PLACED(name_, bytes_, address_, end_)                                                           \
+    MMGR_PARS_DECLARED_ONCE(name_);                                                                                    \
+    MMGR_PARS_TOKEN(name_);                                                                                            \
+    enum                                                                                                               \
+    {                                                                                                                  \
+        name_##_bytes = (bytes_)                                                                                       \
+    };                                                                                                                 \
+    extern EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t mmgr_pars_storage_##name_[bytes_];                                    \
+    __attribute__((used)) static void name_##_placed(void)                                                             \
+    {                                                                                                                  \
+        __asm__(".globl mmgr_pars_storage_" #name_ "\n\t.set mmgr_pars_storage_" #name_                                \
+                ", %0\n\t.type mmgr_pars_storage_" #name_ ", @object\n\t.size mmgr_pars_storage_" #name_ ", %1"        \
+                :                                                                                                      \
+                : "i"(address_), "i"(bytes_));                                                                         \
+    }                                                                                                                  \
+    /* Explicit casts carry each bound as the signed word of the vendor table. Each address is below 0x40000000. */    \
+    SOC_RESERVE_MEMORY_REGION((intptr_t)(address_), (intptr_t)((address_) + (bytes_)), name_)                          \
+    static const uint8_t *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;                                        \
+    EMBED_STATIC_ASSERT(((address_) % MMGR_ALIGN_BYTES) == 0u, #name_ " does not start on MMGR_ALIGN_BYTES");          \
+    EMBED_STATIC_ASSERT(((address_) + (bytes_)) <= (end_), #name_ " does not fit in its segment of DRAM")
+
+/**
+ * @brief True where the static data of the build ends below the first segment.
+ *
+ * @note The linker script of the vendor sets the end of the static segment. A vendor core with a longer static
+ *       segment puts static data at the addresses of the pools. The owner of a pool refuses its start then.
+ */
+#define PROTOCORE_DRAM2_FREE() ((uintptr_t)&_heap_start <= (uintptr_t)PROTOCORE_DRAM2_BASE)
+#endif
+
 #endif // PROTOCORE_POOL_PLACEMENT_H
