@@ -104,18 +104,6 @@ jobs:
             arduino-cli core update-index
             arduino-cli core install "$ESP32_CORE"
           }
-      # The vendor archives of the core call printf, sprintf and the other format names of the C library.
-      # This step renames those references to the definitions in ports/esp/esp_format.c. The job restores
-      # the cache and never saves it, so the cached core stays as the vendor ships it. The step binds the
-      # package of the die that the example builds for. Each die of the matrix is an Xtensa die.
-      - name: Bind the format calls of the vendor archives
-        env:
-          EX_DIE: ${{ matrix.example.die }}
-        run: |
-          TOOLS="$HOME/.arduino15/packages/esp32/tools"
-          LIBS="$(ls -d "$TOOLS/$EX_DIE-libs"/* | sort -V | tail -1)"
-          BIN="$(ls -d "$TOOLS"/esp-x32/*/bin | sort -V | tail -1)"
-          python3 tools/core_package/bind_blob_format_calls.py "$LIBS" "$BIN" xtensa-esp-elf-
       # No ccache here. arduino-esp32 3.x ships the newer
       # xtensa-esp-elf toolchain, whose endianness/ISA is loaded at runtime from a dynamic config
       # found relative to the compiler binary. The ccache masquerade replaces that binary with a
