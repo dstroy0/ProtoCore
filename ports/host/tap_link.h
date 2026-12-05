@@ -3,7 +3,10 @@
 
 /**
  * @file tap_link.h
- * @brief The Linux answer to the link of interface 0: one TAP device, its Ethernet frames given to idemIP.
+ * @brief The host answer to the link of interface 0: one TAP device, its Ethernet frames given to idemIP.
+ *
+ * On Linux the device is a TAP device of the kernel. On Windows it is the control device of the driver in
+ * ports/host/win_tap, and that driver gives Windows one virtual Ethernet adapter.
  *
  * The kernel queues each frame that it sends on the device. The open of each pass reads the frames that wait into the
  * free receive buffers of the stack, and the pass claims those frames. The stack sends a frame with a write to the
@@ -21,8 +24,9 @@
 EMBED_BEGIN_DECLS
 
 /**
- * @brief Attach the TAP device @p name, and start the stack on it. The device must exist or the caller must have
- *        CAP_NET_ADMIN, as TUNSETIFF asks.
+ * @brief Attach the TAP device @p name, and start the stack on it. On Linux the device must exist or the caller must
+ *        have CAP_NET_ADMIN, as TUNSETIFF asks. On Windows the driver must be in place, and the caller must be an
+ *        administrator, as the security of the control device asks.
  *
  * @return EMBED_TRUE when the attach and the start of the stack both succeed
  */
