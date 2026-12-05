@@ -682,12 +682,12 @@ static int plain_recv(void *ctx, uint8_t *buf, size_t cap)
 // the engine never swaps transports mid-session and cannot keep writing cleartext after the switch.
 static int wire_send(void *ctx, const uint8_t *data, size_t len)
 {
-    return plain_send(work, data, len);
+    return plain_send(ctx, data, len);
 }
 
 static int wire_recv(void *ctx, uint8_t *buf, size_t cap)
 {
-    return plain_recv(work, buf, cap);
+    return plain_recv(ctx, buf, cap);
 }
 
 // The in-place upgrade RFC 3207 sec 4 asks for, run after the server's 220.

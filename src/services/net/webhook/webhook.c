@@ -182,10 +182,15 @@ void protocore_webhook_post(const uint8_t *work)
         WebhookV.i32 = (int)HTTP_CLIENT_ERR_URL;
         return;
     }
-    HttpClientResult r;
-    WebhookV.i32 =
-        http_post(target_uri, PROTOCORE_MIME_JSON, (const uint8_t *)content,
-                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = content, .cap = PROTOCORE_HTTP_CLIENT_BUF_SIZE), &r);
+    HttpClientV.target.url = target_uri;
+    HttpClientV.request.content_type = PROTOCORE_MIME_JSON;
+    HttpClientV.request.body = (const uint8_t *)content;
+    HttpClientV.request.body_len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = content, .cap = PROTOCORE_HTTP_CLIENT_BUF_SIZE);
+    // The borrow of the HTTP client, and not the one of this module, as oauth2.c post_and_parse does.
+    HttpClient.post(protocore_http_client_span());
+    // Explicit cast keeps each value, because int has 32 bits on each target that links a network stack
+    WebhookV.i32 = (int)HttpClientV.status;
 }
 
 #else // no outbound HTTP client in this build
