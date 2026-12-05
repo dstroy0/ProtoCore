@@ -91,6 +91,7 @@ CHECK_DEFAULT = [
     "version_sites",
     "version_stamps",
     "test_matrix",
+    "matrix_outputs",
     "module_graph",
 ]
 
@@ -111,6 +112,7 @@ CHECK = {
     "layering": "check.check_layering",
     "module_graph": "check.check_module_graph",
     "test_matrix": "check.check_test_matrix",
+    "matrix_outputs": "check.check_matrix_outputs",
 }
 
 # Flags a guard needs to match how the workflow invokes it.
