@@ -26,6 +26,15 @@
     "ram_bytes": 38540,
     "ram_capacity": 327680
   },
+  "AES256CTR+SHA256+HMAC_SHA256": {
+    "example": "L5-Session/SSHCryptoSelfTest",
+    "flags": "-DPROTOCORE_ENABLE_AES256CTR=1 -DPROTOCORE_ENABLE_SHA256=1 -DPROTOCORE_ENABLE_HMAC_SHA256=1",
+    "board": "esp32dev",
+    "flash_bytes": 322356,
+    "flash_capacity": 1310720,
+    "ram_bytes": 29924,
+    "ram_capacity": 327680
+  },
   "AUDIT_LOG": {
     "example": "L7-Application/AuditLog",
     "flags": "-DPROTOCORE_ENABLE_AUDIT_LOG=1",
@@ -146,10 +155,10 @@
   "DEFLATE_RFC1951+WEBSOCKET+WS_DEFLATE": {
     "example": "L6-Presentation/WebSocketCompression",
     "flags": "-DPROTOCORE_ENABLE_DEFLATE_RFC1951=1 -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_WS_DEFLATE=1",
-    "board": "esp32-s3-devkitc1-n8r8",
-    "flash_bytes": 860118,
-    "flash_capacity": 3342336,
-    "ram_bytes": 279712,
+    "board": "esp32dev",
+    "flash_bytes": 893944,
+    "flash_capacity": 1310720,
+    "ram_bytes": 83420,
     "ram_capacity": 327680
   },
   "DEVICE_ID": {
@@ -395,9 +404,9 @@
     "example": "L7-Application/MeshCache",
     "flags": "-DPROTOCORE_ENABLE_EDGE_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_EDGE_MESH=1 -DPROTOCORE_EDGE_CACHE_SLOTS=2 -DPROTOCORE_EDGE_FETCH_SLOTS=1 -DPROTOCORE_MESH_MAX_PEERS=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 921928,
+    "flash_bytes": 921948,
     "flash_capacity": 1310720,
-    "ram_bytes": 124436,
+    "ram_bytes": 95732,
     "ram_capacity": 327680
   },
   "ENOCEAN+GATEWAY": {
@@ -678,6 +687,15 @@
     "flash_bytes": 930600,
     "flash_capacity": 1310720,
     "ram_bytes": 71356,
+    "ram_capacity": 327680
+  },
+  "MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP": {
+    "example": "L7-Application/EdgeCache",
+    "flags": "-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_DBM=1 -DPROTOCORE_ENABLE_WAL=1 -DPROTOCORE_ENABLE_EDGE_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
+    "board": "esp32dev",
+    "flash_bytes": 993142,
+    "flash_capacity": 1310720,
+    "ram_bytes": 112800,
     "ram_capacity": 327680
   },
   "MNT+RANGE+FILE_SERVING": {
@@ -1115,17 +1133,28 @@
     "example": "L5-Session/SSHHostKey",
     "flags": "-DPROTOCORE_ENABLE_SSH=1",
     "board": "esp32dev",
-    "flash_bytes": 964672,
+    "flash_bytes": 964704,
     "flash_capacity": 1310720,
-    "ram_bytes": 107828,
+    "ram_bytes": 93844,
+    "ram_capacity": 327680
+  },
+  "SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP": {
+    "example": "L5-Session/SSHReverseTunnel",
+    "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
+    "board": "esp32dev",
+    "flash_bytes": 987312,
+    "flash_capacity": 1310720,
+    "ram_bytes": 122668,
     "ram_capacity": 327680
   },
   "SSH+SSH_SFTP+SSH_SCP+MNT": {
     "example": "L5-Session/SSHSftp",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1",
     "board": "esp32dev",
-    "flash_bytes": 1101056,
-    "ram_bytes": 119872
+    "flash_bytes": 1030052,
+    "flash_capacity": 1310720,
+    "ram_bytes": 111732,
+    "ram_capacity": 327680
   },
   "STATS+METRICS+WEB_ASSETS": {
     "example": "L7-Application/PrometheusMetrics",
