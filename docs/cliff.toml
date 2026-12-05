@@ -788,6 +788,7 @@ commit_preprocessors = [
   { pattern = '(^|[\s(])slots([\s,.;:)]|$)', replace = '${1}entries${2}' },
   { pattern = '(^|[\s(])slot([\s,.;:)]|$)', replace = '${1}entry${2}' },
   { pattern = '(^|[\s(])held([\s,.;:)]|$)', replace = '${1}kept${2}' },
+  { pattern = '(\S), so that ', replace = '${1} so that ' },
   { pattern = '(\S), so ', replace = '${1}; thus ' },
   { pattern = 'on the fixes rather than on anything new', replace = 'on the fixes and on nothing new' },
   { pattern = 'read from RFC 5905 rather than copied per role', replace = 'read from RFC 5905 and not copied per role' },
