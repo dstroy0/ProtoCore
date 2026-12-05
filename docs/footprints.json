@@ -1097,9 +1097,9 @@
     "example": "L7-Application/SNMP",
     "flags": "-DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 896904,
+    "flash_bytes": 897172,
     "flash_capacity": 1310720,
-    "ram_bytes": 88676,
+    "ram_bytes": 88700,
     "ram_capacity": 327680
   },
   "SPA_ROUTER": {
