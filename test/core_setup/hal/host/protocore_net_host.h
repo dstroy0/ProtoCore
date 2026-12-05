@@ -1079,8 +1079,8 @@ static inline int protocore_platform_host_task_run_named(const char *name)
     for (int i = 0; i < PROTOCORE_TASK_MAX; i++)
     {
         if (g_protocore_tasks.started[i] && g_protocore_tasks.name[i] &&
-            (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_protocore_tasks.name[i]), .other = (name),
-                         .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+            (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (g_protocore_tasks.name[i]), .cap = MMGR_CARCER_MAX,
+                         .other = (name), .ci = EMBED_FALSE)) == 0)
         {
             return protocore_platform_host_task_run(g_protocore_tasks.handle[i]);
         }
@@ -1105,8 +1105,8 @@ static inline int protocore_platform_host_tasks_run_all(void)
 /** @brief Forget every started task. Thus one case does not inherit another's. */
 static inline void protocore_platform_host_tasks_reset(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_tasks), .val = (uint8_t)(0),
-               .bytes = (sizeof(g_protocore_tasks)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_tasks), .bytes = (sizeof(g_protocore_tasks)),
+               .val = (uint8_t)(0));
     protocore_platform_task_start_fail_once = 0;
 }
 static inline void protocore_platform_task_notify(protocore_platform_task t)

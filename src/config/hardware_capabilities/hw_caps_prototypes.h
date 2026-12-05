@@ -26,6 +26,8 @@
 // than compiling the module out. Plain int and uint32_t only: this header carries <stdint.h> and
 // nothing else, and it is reached before the library's own types exist.
 
+EMBED_BEGIN_DECLS
+
 #if PROTOCORE_HAS_VENDOR_MAC
 /** @brief The part's burned-in station address, six bytes. 0 when there was none to read. */
 int protocore_platform_mac_read(uint8_t mac[6]);
@@ -139,5 +141,7 @@ int protocore_platform_can_recv(protocore_can_frame *out);
 /** @brief Stop the controller and release it. */
 void protocore_platform_can_close(void);
 #endif
+
+EMBED_END_DECLS
 
 #endif // PROTOCORE_HW_CAPS_PROTOTYPES_H

@@ -19,6 +19,8 @@
 
 #include "protocore_config.h" // the entry point: the widths, EMBED_ENUM_BYTE, static_assert
 
+EMBED_BEGIN_DECLS
+
 /**
  * @brief Lifecycle state of a connection pool entry.
  *
@@ -142,5 +144,7 @@ void protocore_obs_notice(uint8_t slot, ConnState st, protocore_conn_reason reas
 #define PROTOCORE_OBS_NOTICE(slot, st, reason) ((void)0)
 
 #endif // PROTOCORE_ENABLE_OBSERVABILITY
+
+EMBED_END_DECLS
 
 #endif // PROTOCORE_TCP_EVT_H

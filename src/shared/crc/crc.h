@@ -39,6 +39,8 @@
 
 #include "protocore_config.h" // the entry point: protocore_types.h for the widths
 
+EMBED_BEGIN_DECLS
+
 /** @brief One CRC's full definition (Rocksoft model). See the file comment. */
 typedef struct
 {
@@ -156,5 +158,7 @@ extern const protocore_crc_params PROTOCORE_CRC24_OPENPGP;
 extern const protocore_crc_params PROTOCORE_CRC32_ISO_HDLC;
 /** @brief CRC-32/BZIP2 (unreflected CRC-32). check = 0xFC891918. */
 extern const protocore_crc_params PROTOCORE_CRC32_BZIP2;
+
+EMBED_END_DECLS
 
 #endif // PROTOCORE_CRC_H

@@ -1,6 +1,6 @@
 # Dashboard - a real-time SVG dashboard with live telemetry and controls
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_DASHBOARD`, `PROTOCORE_ENABLE_SSE`, `PROTOCORE_ENABLE_WEBSOCKET`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_DASHBOARD`, `PROTOCORE_ENABLE_SSE`, `PROTOCORE_ENABLE_WEBSOCKET`, `PROTOCORE_ENABLE_WEB_ASSETS`
 
 ## What this example teaches
 
@@ -50,7 +50,7 @@ protocore_dashboard_publish();
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_DASHBOARD=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_DASHBOARD=1 -DPROTOCORE_ENABLE_WEB_ASSETS=1" \
   --lib="." examples/L7-Application/Dashboard/Dashboard.ino
 ```
 

@@ -15,7 +15,8 @@
  * NOTE: enable the dashboard for the whole build (a .ino #define does not reach
  * the separately compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_DASHBOARD=1
- * (PROTOCORE_ENABLE_SSE is required,
+ *                   -DPROTOCORE_ENABLE_WEB_ASSETS=1
+ * (PROTOCORE_ENABLE_SSE is required, PROTOCORE_ENABLE_WEB_ASSETS holds the page,
  * WebSocket enables the controls. Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it
  * builds as-is.)
  *
@@ -25,6 +26,7 @@
 #define PROTOCORE_ENABLE_DASHBOARD 1
 #define PROTOCORE_ENABLE_SSE 1
 #define PROTOCORE_ENABLE_WEBSOCKET 1
+#define PROTOCORE_ENABLE_WEB_ASSETS 1
 
 #include "protocore.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own

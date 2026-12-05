@@ -59,8 +59,21 @@ extern "C"
 #define PROTOCORE_NET_ADDR_ANY4 protocore_net_any()
 #define PROTOCORE_NET_ADDR_ANY4_P protocore_net_any()
 
-#define protocore_net_ip_is_v4(a) ((a) && (a)->family == PROTOCORE_IP_V4)
-#define protocore_net_ip_is_v6(a) ((a) && (a)->family == PROTOCORE_IP_V6)
+    // Functions, and not macros. Thus the test for NULL applies to a pointer value, and a caller can give the address
+    // of a local.
+
+    /** @brief EMBED_TRUE when @p a is an IPv4 address. A NULL address is not one. */
+    static inline embed_bool protocore_net_ip_is_v4(const protocore_net_ip *a)
+    {
+        return (embed_bool)(a != NULL && a->family == PROTOCORE_IP_V4);
+    }
+
+    /** @brief EMBED_TRUE when @p a is an IPv6 address. A NULL address is not one. */
+    static inline embed_bool protocore_net_ip_is_v6(const protocore_net_ip *a)
+    {
+        return (embed_bool)(a != NULL && a->family == PROTOCORE_IP_V6);
+    }
+
 #define protocore_net_ip_as_v4(a) (a)
 #define protocore_net_ip_as_v6(a) (a)
 #define protocore_net_ip6_bytes(a) ((const uint8_t *)(a)->bytes)

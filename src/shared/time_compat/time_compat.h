@@ -18,6 +18,8 @@
 
 #include "protocore_config.h" // the entry point: protocore_types.h for the widths
 
+EMBED_BEGIN_DECLS
+
 /** @brief One instant in UTC, field by field, in the proleptic Gregorian calendar. */
 typedef struct
 {
@@ -78,5 +80,7 @@ void protocore_time_compat_gmtime(const uint8_t *work);
 static const TimeCompatNs TimeCompat __attribute__((unused)) = {
     .gmtime = protocore_time_compat_gmtime,
 };
+
+EMBED_END_DECLS
 
 #endif // PROTOCORE_TIME_COMPAT_H

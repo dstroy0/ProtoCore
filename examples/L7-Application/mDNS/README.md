@@ -36,7 +36,7 @@ the board at `http://pc-demo.local/`, and see it in each DNS-SD browser (`dns-sd
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_MDNS=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_MDNS=1 -DPROTOCORE_ENABLE_UDP=1" \
   --lib="." examples/L7-Application/mDNS/mDNS.ino
 ```
 

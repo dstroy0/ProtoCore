@@ -807,6 +807,18 @@ void on_http_iface(const char *path, HttpMethod method, Handler callback, protoc
 void on_regex(const char *pattern, HttpMethod method, Handler callback);
 
 /**
+ * @brief Writes the path of one route and the match modes that its shape sets. The regex and the interface filter
+ *        get their inactive defaults.
+ *
+ * Each registration calls it, and file_serving.c and webdav_handler.c call it for the routes they add. The definition
+ * in protocore.c states the full contract.
+ *
+ * @param r    the route to fill
+ * @param path the URL path that the route matches
+ */
+void fill_route_base(HttpRoute *r, const char *path);
+
+/**
  * @brief Tell the server the softAP IPv4 address for STA/AP route filtering.
  *
  * The server tags each accepted connection protocore_if_kind::PROTOCORE_IF_WIFI_AP when its local IP equals @p ap_ip,

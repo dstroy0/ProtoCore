@@ -22,6 +22,8 @@
 
 #include "shared/time_compat/time_compat.h" // ::TimeCompat, ::TimeCompatCivil, and the entry point behind it
 
+EMBED_BEGIN_DECLS
+
 /**
  * @brief Smallest buffer that holds an RFC 7231 IMF-fixdate plus its NUL.
  *
@@ -80,5 +82,7 @@ void protocore_http_date_format(const uint8_t *work);
 static const HttpDateNs HttpDate __attribute__((unused)) = {
     .format = protocore_http_date_format,
 };
+
+EMBED_END_DECLS
 
 #endif // PROTOCORE_HTTP_DATE_H
