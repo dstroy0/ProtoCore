@@ -202,6 +202,11 @@ void test_framing_is_enforced(void)
         DPT, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (DPT), .cap = MMGR_CARCER_MAX), NULL));
     TEST_ASSERT_FALSE(protocore_nmea0183_parse(NULL, 8, &m));
 
+    // A NUL adds nothing to the XOR. Thus the checksum 46 still matches with a NUL in the body. The search for the '*'
+    // stops at the NUL, and the parse refuses the sentence.
+    static const char WITH_NUL[] = "$INDPT,2.3\0,0.0*46";
+    TEST_ASSERT_FALSE(protocore_nmea0183_parse(WITH_NUL, sizeof(WITH_NUL) - 1u, &m));
+
     // '!' is the AIS-encapsulation delimiter and is accepted; the checksum rule is unchanged.
     char ais[32];
     size_t n = protocore_nmea0183_build(ais, sizeof(ais), "INDPT,2.3,0.0");

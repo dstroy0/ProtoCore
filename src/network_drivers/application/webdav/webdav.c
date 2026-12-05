@@ -344,15 +344,6 @@ size_t protocore_webdav_ms_end(const uint8_t *work, char *buf, size_t cap, size_
     return len;
 }
 
-// True for a byte that ends an XML element name (whitespace, '/', '>').
-static embed_bool name_end_char(char c)
-{
-    // The only caller scans a name span bounded by the '>' index (its tag-end loop stops there),
-    // so this helper never sees '>'. That leg is a defensive, host-unreachable arm. gcov attributes
-    // every operand's branch to this one line. Thus BR_LINE also drops the (exercised) ws/'/' arms.
-    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '/' || c == '>';
-}
-
 // Echoes one property element that sits inside a <prop>, self-closed, into buf. It copies the open-tag content: the
 // name, and its own xmlns and attributes. It drops a trailing '/' and the whitespace before it. It refuses a span that
 // holds '<', so that nothing is injected. True when the echo went into buf.
@@ -418,49 +409,40 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
     size_t i = 0;
     while (i < body_len && emitted < PROTOCORE_WEBDAV_MAX_PROPS)
     {
-        if (body[i] != '<')
+        const char *open = EMBED_CALL(memor.chr, MemoriaCfg, .src = body + i, .bytes = body_len - i, .val = '<');
+        if (open == NULL)
         {
-            i++;
-            continue;
+            break;
         }
-        size_t start = i + 1;
-        if (start < body_len && (body[start] == '?' || body[start] == '!'))
-        {
-            while (i < body_len && body[i] != '>') // skip PI / comment / declaration
-            {
-                i++;
-            }
-            i++;
-            continue;
-        }
+        size_t start = (size_t)(open - body) + 1u;
         embed_bool closing = (start < body_len && body[start] == '/');
         if (closing)
         {
             start++;
         }
-        size_t end = start;
-        while (end < body_len && body[end] != '>')
-        {
-            end++;
-        }
-        if (end >= body_len)
+        const char *gt = start < body_len ? EMBED_CALL(memor.chr, MemoriaCfg, .src = body + start,
+                                                       .bytes = body_len - start, .val = '>')
+                                          : NULL;
+        if (gt == NULL)
         {
             break; // unterminated tag
         }
-        embed_bool self_closed = (end > start && body[end - 1] == '/');
-        size_t name_end = start;
-        while (name_end < end && !name_end_char(body[name_end]))
+        const size_t end = (size_t)(gt - body);
+        if (!closing && (body[start] == '?' || body[start] == '!'))
         {
-            name_end++;
+            i = end + 1; // a processing instruction, a comment or a declaration
+            continue;
         }
-        size_t local = start; // local name = after the last ':' in the qualified name
-        for (size_t k = start; k < name_end; k++)
-        {
-            if (body[k] == ':')
-            {
-                local = k + 1;
-            }
-        }
+        const embed_bool self_closed = (end > start && body[end - 1] == '/');
+        // The name ends at white space, at the '/' of a tag that closes itself, or at the '>'.
+        const size_t name_end =
+            start + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = body + start, .cap = end - start,
+                               .other = " \t\r\n/", .other_cap = sizeof(" \t\r\n/"));
+        // The local name comes after the last ':' of the qualified name.
+        const char *colon = name_end > start ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = body + start,
+                                                          .cap = name_end - start, .byte = (uint8_t)':')
+                                             : NULL;
+        const size_t local = colon ? (size_t)(colon - body) + 1u : start;
         embed_bool is_prop = (name_end - local) == 4 && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = &body[local],
                                                                    .other = "prop", .cap = 4, .ci = EMBED_FALSE) == 4;
 

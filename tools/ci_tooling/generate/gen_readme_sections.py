@@ -43,12 +43,16 @@ SKIP_CONSTS = {"PROTOCORE_CONFIG_H"}
 def _doc_brief(cfg, name):
     """First-sentence @brief of the Doxygen comment right before `#ifndef <name>`."""
     m = re.search(r"/\*\*((?:(?!\*/).)*)\*/\s*\n#ifndef " + re.escape(name) + r"\b", cfg, re.S)
-    if not m:
-        return ""
     body = []
-    for ln in m.group(1).splitlines():
-        ln = re.sub(r"^\s*\*\s?", "", ln.strip())
-        body.append(ln)
+    if m:
+        for ln in m.group(1).splitlines():
+            body.append(re.sub(r"^\s*\*\s?", "", ln.strip()))
+    else:
+        # A plain comment: the run of // lines directly above the guard.
+        m = re.search(r"((?:^[ \t]*//[^\n]*\n)+)#ifndef " + re.escape(name) + r"\b", cfg, re.M)
+        if not m:
+            return ""
+        body = [re.sub(r"^\s*//\s?", "", ln) for ln in m.group(1).splitlines()]
     text = " ".join(body).replace("@brief ", "").strip()
     parts = re.split(r"\(PROTOCORE_[A-Z0-9_]+\)", text)  # drop the "(FLAG)" tag, with the space before it
     text = "".join(p.rstrip() for p in parts[:-1]) + parts[-1]
@@ -87,7 +91,13 @@ def parse_config():
         desc = _doc_brief(cfg, name)
         if name.startswith("PROTOCORE_ENABLE_"):
             flags.append((name, val, desc))
-        elif re.fullmatch(r"\d+[uUlL]*", val) or re.fullmatch(r"0x[0-9A-Fa-f]+[uUlL]*", val):
+        # A default is a number, or the name of the tunable whose value it follows, as each *_IN_PSRAM pool flag
+        # follows PROTOCORE_POOLS_IN_PSRAM. An expression is not a default that a reader sets.
+        elif (
+            re.fullmatch(r"\d+[uUlL]*", val)
+            or re.fullmatch(r"0x[0-9A-Fa-f]+[uUlL]*", val)
+            or re.fullmatch(r"PROTOCORE_[A-Z0-9_]+", val)
+        ):
             consts.append((name, val, desc))
     return flags, consts
 

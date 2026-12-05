@@ -81,7 +81,9 @@ embed_bool protocore_nmea0183_parse(const char *s, size_t len, Nmea0183 *out)
         return EMBED_FALSE;
     }
 
-    // Find the '*' that introduces the checksum. The search stops at a CR, a LF or a NUL, which end the sentence.
+    // Find the '*' that introduces the checksum. The search stops at a CR or a LF, which end the sentence. It also
+    // stops at a NUL, which no sentence carries. Thus a NUL before the '*' refuses the sentence. A NUL adds nothing to
+    // the XOR of the checksum, and the checksum alone does not catch it.
     const size_t star = 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + 1, .cap = len - 1u,
                                         .other = "*\r\n", .other_cap = sizeof("*\r\n"), .ci = EMBED_FALSE);
     if (star >= len || s[star] != '*' || star + 2 >= len) // need two checksum hex digits after '*'

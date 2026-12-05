@@ -2046,7 +2046,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_AUTH` | `0` |  |
 | `PROTOCORE_ENABLE_AUTH_LOCKOUT` | `0` |  |
 | `PROTOCORE_ENABLE_BACNET` | `0` |  |
-| `PROTOCORE_ENABLE_BASE64` | `1` |  |
+| `PROTOCORE_ENABLE_BASE64` | `1` | The base64 codec. |
 | `PROTOCORE_ENABLE_BIGNUM` | `1` |  |
 | `PROTOCORE_ENABLE_BLE_GATT` | `0` |  |
 | `PROTOCORE_ENABLE_BUS_CAPTURE` | `0` |  |
@@ -2068,12 +2068,12 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_CONTROL` | `0` |  |
 | `PROTOCORE_ENABLE_COTP` | `0` |  |
 | `PROTOCORE_ENABLE_CSRF` | `0` |  |
-| `PROTOCORE_ENABLE_CT_EQ` | `1` |  |
+| `PROTOCORE_ENABLE_CT_EQ` | `1` | The constant-time compare. |
 | `PROTOCORE_ENABLE_CURVE25519` | `1` |  |
 | `PROTOCORE_ENABLE_DASHBOARD` | `0` |  |
 | `PROTOCORE_ENABLE_DBM` | `0` |  |
 | `PROTOCORE_ENABLE_DDS` | `0` |  |
-| `PROTOCORE_ENABLE_DEFLATE_RFC1951` | `0` |  |
+| `PROTOCORE_ENABLE_DEFLATE_RFC1951` | `0` | The RFC 1951 sec 3.2.5 length and distance tables, read by the DEFLATE encoder and decoder and by the SSH zlib@openssh.com stream codecs. |
 | `PROTOCORE_ENABLE_DEVICENET` | `0` |  |
 | `PROTOCORE_ENABLE_DEVICE_ID` | `0` |  |
 | `PROTOCORE_ENABLE_DF1` | `0` |  |
@@ -2084,7 +2084,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_DMX` | `0` |  |
 | `PROTOCORE_ENABLE_DNC` | `0` |  |
 | `PROTOCORE_ENABLE_DNP3` | `0` |  |
-| `PROTOCORE_ENABLE_DNS` | `0` |  |
+| `PROTOCORE_ENABLE_DNS` | `0` | The DNS query/response codec the resolver and the server both encode through. |
 | `PROTOCORE_ENABLE_DNS_RESOLVER` | `0` |  |
 | `PROTOCORE_ENABLE_DNS_SERVER` | `0` |  |
 | `PROTOCORE_ENABLE_DOCSTORE` | `0` |  |
@@ -2134,8 +2134,8 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_HTTP_CLIENT` | `0` |  |
 | `PROTOCORE_ENABLE_HTTP_CLOCK` | `0` | Auto-inject a `Date` response header (RFC 7231 7.1.1.2) when a wall-clock time is available. |
 | `PROTOCORE_ENABLE_HTTP_DELIVERY` | `0` |  |
-| `PROTOCORE_ENABLE_HTTP_PARSER` | `1` |  |
-| `PROTOCORE_ENABLE_HTTP_ROUTE` | `0` |  |
+| `PROTOCORE_ENABLE_HTTP_PARSER` | `1` | The request parser. |
+| `PROTOCORE_ENABLE_HTTP_ROUTE` | `0` | The HTTP route table: the match, the per-route interface gate and the handler a request reaches. |
 | `PROTOCORE_ENABLE_HW_HEALTH` | `0` |  |
 | `PROTOCORE_ENABLE_ICCP` | `0` |  |
 | `PROTOCORE_ENABLE_IEC60870` | `0` |  |
@@ -2148,7 +2148,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_IP_ALLOWLIST` | `0` |  |
 | `PROTOCORE_ENABLE_J1939` | `0` |  |
 | `PROTOCORE_ENABLE_J2735` | `0` |  |
-| `PROTOCORE_ENABLE_JSON` | `0` |  |
+| `PROTOCORE_ENABLE_JSON` | `0` | The bounded JSON writer and top-level reader (codec/json). |
 | `PROTOCORE_ENABLE_JWT` | `0` |  |
 | `PROTOCORE_ENABLE_KDF` | `1` |  |
 | `PROTOCORE_ENABLE_KEEPALIVE` | `0` |  |
@@ -2219,7 +2219,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_RADIO_SNIFF` | `0` |  |
 | `PROTOCORE_ENABLE_RANGE` | `0` |  |
 | `PROTOCORE_ENABLE_RAWL2` | `0` |  |
-| `PROTOCORE_ENABLE_RAWMEMCPY` | `1` |  |
+| `PROTOCORE_ENABLE_RAWMEMCPY` | `1` | The raw byte mover, under every span copy and every unaligned fill in the tree. |
 | `PROTOCORE_ENABLE_RCWL0516` | `0` |  |
 | `PROTOCORE_ENABLE_REDIS` | `0` |  |
 | `PROTOCORE_ENABLE_RELAY` | `0` |  |
@@ -2257,7 +2257,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_SSH` | `0` |  |
 | `PROTOCORE_ENABLE_SSH_CLIENT` | `0` |  |
 | `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE` | `0` |  |
-| `PROTOCORE_ENABLE_SSH_RSA` | `1` |  |
+| `PROTOCORE_ENABLE_SSH_RSA` | `1` | The RSA host key: DER parsing, the ssh-rsa blob encoding, and signing through Rsa. |
 | `PROTOCORE_ENABLE_SSH_SCP` | `0` |  |
 | `PROTOCORE_ENABLE_SSH_SFTP` | `0` |  |
 | `PROTOCORE_ENABLE_SSH_ZLIB` | `0` |  |
@@ -2266,8 +2266,8 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_STOMP` | `0` |  |
 | `PROTOCORE_ENABLE_SUNSPEC` | `0` |  |
 | `PROTOCORE_ENABLE_SYSLOG` | `0` |  |
-| `PROTOCORE_ENABLE_TCP` | `0` |  |
-| `PROTOCORE_ENABLE_TCP_CLIENT` | `0` |  |
+| `PROTOCORE_ENABLE_TCP` | `0` | The TCP surface: the shared connection state every TCP role reaches through. |
+| `PROTOCORE_ENABLE_TCP_CLIENT` | `0` | The TCP client, the dial side. |
 | `PROTOCORE_ENABLE_TELEMETRY` | `0` |  |
 | `PROTOCORE_ENABLE_TELNET` | `0` |  |
 | `PROTOCORE_ENABLE_THEMES` | `0` |  |
@@ -2281,7 +2281,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_TOTP` | `0` |  |
 | `PROTOCORE_ENABLE_TRACE_CAPTURE` | `0` |  |
 | `PROTOCORE_ENABLE_UBX` | `0` |  |
-| `PROTOCORE_ENABLE_UDP` | `0` |  |
+| `PROTOCORE_ENABLE_UDP` | `0` | The UDP surface: the shared socket state the client and the listener reach through. |
 | `PROTOCORE_ENABLE_UDP_TELEMETRY` | `0` |  |
 | `PROTOCORE_ENABLE_UMATI` | `0` |  |
 | `PROTOCORE_ENABLE_UPLOAD` | `0` |  |
@@ -2295,7 +2295,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_WEBDAV` | `0` |  |
 | `PROTOCORE_ENABLE_WEBHOOK` | `0` |  |
 | `PROTOCORE_ENABLE_WEBSOCKET` | `0` |  |
-| `PROTOCORE_ENABLE_WEB_ASSETS` | `0` |  |
+| `PROTOCORE_ENABLE_WEB_ASSETS` | `0` | The built-in dashboard, provisioning form and captive-portal pages served from flash. |
 | `PROTOCORE_ENABLE_WEB_TERMINAL` | `0` |  |
 | `PROTOCORE_ENABLE_WIFI_SNIFFER` | `0` |  |
 | `PROTOCORE_ENABLE_WISUN` | `0` |  |
@@ -2378,7 +2378,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_BRIDGE_UART_TXN_MS` | `50` | UART TRANSACTION read window (ms): how long a write-then-read waits for the read_len reply. |
 | `PROTOCORE_CLIENT_RX_BUF` | `8192` | Per-connection wire receive ring size (bytes). |
 | `PROTOCORE_CLOSING_TIMEOUT_MS` | `2000` | Upper bound (ms) for a connection in CONN_CLOSING after a graceful close, before the idle sweep aborts it. |
-| `PROTOCORE_COAPS_SERVER_BORROW` | `34816u` |  |
+| `PROTOCORE_COAPS_SERVER_BORROW` | `34816u` | The connection pool and the ingest ring of the DTLS CoAP server, with its Ed25519 seed and cookie key. |
 | `PROTOCORE_COAP_BLOCK1_MAX` | `1024` | Reassembly buffer for a block-wise (Block1) request upload, in bytes. |
 | `PROTOCORE_COAP_BLOCK_SZX_MAX` | `6` | Largest block-size exponent (SZX) the server will use: block size = 2^(SZX+4) bytes, SZX 0..6 (16..1024). |
 | `PROTOCORE_COAP_DEDUP_ENTRIES` | `4` | CoAP message de-duplication cache size (RFC 7252 sec 4.5). |
@@ -2393,6 +2393,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_CONFIG_KEY_MAX` | `16` | Max key length incl. |
 | `PROTOCORE_CONFIG_MAX_ENTRIES` | `16` | Max key/value entries in the host (test) config backend. |
 | `PROTOCORE_CONFIG_VAL_MAX` | `2048` | Max value bytes per entry in the host (test) config backend. |
+| `PROTOCORE_CRYPTO_BORROW_MAX` | `PROTOCORE_HMAC_SHA512_BORROW` | The largest working set any single crypto operation takes. |
 | `PROTOCORE_DASHBOARD_JSON_BUF` | `1024` | Stack buffer for the dashboard layout / values JSON (bytes). |
 | `PROTOCORE_DASHBOARD_MAX_WIDGETS` | `16` | Maximum widgets in the dashboard table (BSS value array). |
 | `PROTOCORE_DAV_MAX_DEPTH` | `8` | Deepest tree that a WebDAV DELETE / COPY walks before it refuses (see PROTOCORE_ENABLE_WEBDAV). |
@@ -2409,7 +2410,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_DNS_NAME_MAX` | `128` | Max length of a queried/stored DNS name (bytes, incl NUL). |
 | `PROTOCORE_DNS_SERVER_MAX_RECORDS` | `8` | Max A records in the DNS server's fixed table. |
 | `PROTOCORE_DNS_SERVER_TTL` | `60` | TTL (seconds) the DNS server puts on its answers. |
-| `PROTOCORE_DNS_TIMEOUT_MS` | `5000` |  |
+| `PROTOCORE_DNS_TIMEOUT_MS` | `5000` | Milliseconds the resolver waits for an answer. |
 | `PROTOCORE_DTLS_PMTU_DEFAULT` | `1232` | Largest datagram a DTLS handshake flight will put on the wire, before a connection overrides it (RFC 9147 sec 4.3). |
 | `PROTOCORE_EDGE_CENC_MAX` | `32` | Stored Content-Encoding to replay (e.g. |
 | `PROTOCORE_EDGE_CTYPE_MAX` | `64` | Stored Content-Type to replay. |
@@ -2418,19 +2419,19 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_EM77_NS` | `1` | NamespaceIndex the EUROMAP 77 IMM_MES_Interface nodes live at (default 1). |
 | `PROTOCORE_ENFORCE_HOST_HEADER` | `1` | Enforce the RFC 7230 §5.4 Host-header requirement (default on). |
 | `PROTOCORE_ENOCEAN_MAX_DATA` | `512` | Reject an ESP3 telegram whose declared data length exceeds this (framing sanity). |
-| `PROTOCORE_ETH_W5500` | `0` |  |
+| `PROTOCORE_ETH_W5500` | `0` | W5500 SPI Ethernet (arduino-esp32 3.x only). |
 | `PROTOCORE_EXC_COREDUMP_CHUNK` | `512` | Chunk size of the core-dump stream out of flash. |
-| `PROTOCORE_FAILSAFE_BORROW` | `256u` |  |
+| `PROTOCORE_FAILSAFE_BORROW` | `256u` | The failsafe's armed state and what it reverts to. |
 | `PROTOCORE_FAILSAFE_MAX_LIFELINES` | `8` | Max monitored lifelines in the fail-safe registry (static, zero-heap). |
 | `PROTOCORE_FDC2214_I2C_ADDR` | `0x2A` | I2C address of the FDC2214, set by the ADDR pin: 0x2A when it is low, 0x2B when it is high. |
-| `PROTOCORE_FILESYSTEM_BORROW` | `3072u` |  |
+| `PROTOCORE_FILESYSTEM_BORROW` | `3072u` | The bound roots of the filesystem, and the two buffers for path resolution. |
 | `PROTOCORE_FILESYSTEM_PATH_MAX` | `256` | Largest absolute path the SFTP/SCP server resolves (mount root + request path). |
-| `PROTOCORE_FILE_SERVING_BORROW` | `16u` |  |
-| `PROTOCORE_FLOW_EXPORT_BORROW` | `64u` |  |
+| `PROTOCORE_FILE_SERVING_BORROW` | `16u` | The bound accessor root of the static file server. |
+| `PROTOCORE_FLOW_EXPORT_BORROW` | `64u` | The cursor of the flow exporter into the datagram that it fills. |
 | `PROTOCORE_FTP_CHUNK` | `512` | Bytes staged per data-channel write when the session driver streams a payload. |
 | `PROTOCORE_FTP_CMD_MAX` | `256` | Suggested FTP control-command buffer size. |
 | `PROTOCORE_FTP_REPLY_BUF` | `512` | Control-reply accumulator for the FTP session driver. |
-| `PROTOCORE_FTP_SESSION_BORROW` | `1536u` |  |
+| `PROTOCORE_FTP_SESSION_BORROW` | `1536u` | The FTP client session: its two socket handles, the step it is on and the reply buffer it reads control lines into. |
 | `PROTOCORE_FTP_TIMEOUT_MS` | `8000` | Per-step timeout for the FTP session driver: connect, and each control reply. |
 | `PROTOCORE_FWD_ACL_PATLEN` | `4` | Bytes an ACL entry can match (its pattern / mask length). |
 | `PROTOCORE_FWD_INSPECT` | `0` | Build-time toggle for the inspection hook of the forward path (default off, for cost + privacy). |
@@ -2439,8 +2440,8 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_FWD_MAX_RULES` | `8` | Max forwarding rules (src -> dst allow/deny + rate cap; static-allocated). |
 | `PROTOCORE_GPIO_JSON_BUF` | `1024` | Stack buffer for the GPIO-map JSON (bytes). |
 | `PROTOCORE_GPIO_MAX` | `40` | Maximum GPIO pins the mapper reports (BSS table). |
-| `PROTOCORE_GRAPHQL_BORROW` | `5120u` |  |
-| `PROTOCORE_GUARDRAILS_BORROW` | `16u` |  |
+| `PROTOCORE_GRAPHQL_BORROW` | `5120u` | One parsed GraphQL document, and the execution that walks it. |
+| `PROTOCORE_GUARDRAILS_BORROW` | `16u` | The guardrail counters one pass trips against. |
 | `PROTOCORE_GUARDRAIL_FRAG_MIN_BLOCK` | `4096` | Largest-free-block floor (bytes); below this trips the fragmentation guardrail. |
 | `PROTOCORE_GUARDRAIL_HEAP_MIN` | `8192` | Free-heap floor (bytes); below this trips the heap guardrail. |
 | `PROTOCORE_GUARDRAIL_STACK_MIN` | `512` | Task remaining-stack floor (bytes); below this trips the stack guardrail. |
@@ -2449,10 +2450,11 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_H2_MAX_CONTINUATION` | `8` | CONTINUATION frames one header block may span (RFC 9113 sec 6.10). |
 | `PROTOCORE_H2_MAX_FRAME` | `16384` | Largest HTTP/2 frame that the server accepts, in bytes (advertised as SETTINGS_MAX_FRAME_SIZE). |
 | `PROTOCORE_H2_MAX_STREAMS` | `8` | Max concurrent HTTP/2 streams per connection (advertised as MAX_CONCURRENT_STREAMS). |
+| `PROTOCORE_H2_POOL_IN_PSRAM` | `PROTOCORE_POOLS_IN_PSRAM` | Place the HTTP/2 connection-engine pool in external PSRAM (ESP32). |
 | `PROTOCORE_H3_CRYPTO_BUF` | `2048` | Maximum bytes of one QUIC/TLS handshake CRYPTO flight (RFC 9001). |
 | `PROTOCORE_H3_MAX_STREAMS` | `8` | Maximum concurrent request streams per HTTP/3 connection. |
-| `PROTOCORE_H3_QPACK_BLOCK` | `256` |  |
-| `PROTOCORE_H3_QPACK_SCRATCH` | `512` |  |
+| `PROTOCORE_H3_QPACK_BLOCK` | `256` | Bytes of the QPACK field section of a response: the prefix, :status, content-type and content-length. |
+| `PROTOCORE_H3_QPACK_SCRATCH` | `512` | The decode buffer of a QPACK field section, and the encode buffer of a response field section. |
 | `PROTOCORE_HMMD_BAUD` | `115200` | HMMD UART baud rate (the module's factory default is 115200). |
 | `PROTOCORE_HMMD_UART` | `2` | UART unit of the HMMD wires. |
 | `PROTOCORE_HOTSWAP_FAIL_THRESHOLD` | `3` | Consecutive I/O failures that declare a removable volume gone. |
@@ -2460,12 +2462,14 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_HPACK_MAX_ENTRIES` | `128` | Max HPACK dynamic-table entries (>= PROTOCORE_HPACK_TABLE_BYTES / 32, the min entry size). |
 | `PROTOCORE_HPACK_TABLE_BYTES` | `4096` | Per-connection HPACK dynamic-table size in bytes (our decoder; advertised to the peer as SETTINGS_HEADER_TABLE_SIZE). |
 | `PROTOCORE_HTTP3_PORT` | `443` | UDP port the HTTP/3 (QUIC) server binds by default (used by protocore_h3_cert). |
-| `PROTOCORE_HTTP_BORROW` | `32u` |  |
-| `PROTOCORE_HTTP_CLIENT_BORROW` | `3584u` |  |
+| `PROTOCORE_HTTP_BORROW` | `32u` | The registered handlers of the HTTP surface: the not-found handler, and the edge-cache fetch pump when the build has that capability. |
+| `PROTOCORE_HTTP_CLIENT_BORROW` | `3584u` | The HTTP client's receive buffer, target and built request. |
 | `PROTOCORE_HTTP_CLIENT_BUF_SIZE` | `2048` | Receive buffer (and max response size) for the outbound HTTP client, bytes. |
 | `PROTOCORE_HTTP_CLIENT_TIMEOUT_MS` | `8000` | Outbound HTTP client connect/response timeout in milliseconds. |
-| `PROTOCORE_HTTP_CLOCK_BORROW` | `32u` |  |
-| `PROTOCORE_HTTP_PARSER_BORROW` | `32u` |  |
+| `PROTOCORE_HTTP_CLOCK_BORROW` | `32u` | The rendered `Date` header value, kept between the render and the read of the caller. |
+| `PROTOCORE_HTTP_PARSER_BORROW` | `32u` | The HTTP request parser's streaming-body hooks: the three callbacks an application installs to take a body as it arrives. |
+| `PROTOCORE_HTTP_ROUTE_BORROW` | `PROTOCORE_WORK_ROUTE_TABLE` | The route table's borrow: every entry plus the count. |
+| `PROTOCORE_IKE_BORROW` | `PROTOCORE_CRYPTO_BORROW_MAX` | One IKE SA's crypto: the cookie hash, the prf+ chain, the AUTH MAC and the ECDSA / RSA signature, which run in sequence. |
 | `PROTOCORE_INA219_CURRENT_LSB_UA` | `100` | Default INA219 current LSB in microamps per bit (calibration input). |
 | `PROTOCORE_INA219_I2C_ADDR` | `0x40` | I2C address of the INA219 (0x40 default; the A0/A1 pins select 0x40..0x4F). |
 | `PROTOCORE_INA219_SHUNT_MOHM` | `100` | Default INA219 shunt resistance in milliohms (calibration input). |
@@ -2475,16 +2479,17 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_LD2410_BAUD` | `256000` | LD2410 UART baud rate (the module's fixed factory default is 256000). |
 | `PROTOCORE_LD2410_UART` | `2` | UART unit of the LD2410 wires. |
 | `PROTOCORE_LDC1614_I2C_ADDR` | `0x2A` | I2C address of the LDC1614, set by the ADDR pin: 0x2A when it is low, 0x2B when it is high. |
-| `PROTOCORE_LOGBUF_BORROW` | `3584u` |  |
+| `PROTOCORE_LOGBUF_BORROW` | `3584u` | The log ring: PROTOCORE_LOG_LINES lines of PROTOCORE_LOG_LINE_LEN, their severities, and the trap. |
+| `PROTOCORE_LOG_LEVEL` | `PROTOCORE_LOG_LEVEL_NONE` | Lowest severity the PROTOCORE_LOG* macros emit code for. |
 | `PROTOCORE_LOG_LINES` | `32` | Number of log lines retained in the ring. |
 | `PROTOCORE_LOG_LINE_LEN` | `96` | Maximum length of one stored log line (bytes, with the null). |
 | `PROTOCORE_LORA_MAX_PAYLOAD` | `251` | Max LoRa payload bytes (SX127x FIFO is 256; RadioHead uses 251 + 4 header). |
-| `PROTOCORE_LWM2M_TLV_BORROW` | `128u` |  |
+| `PROTOCORE_LWM2M_TLV_BORROW` | `128u` | The LwM2M TLV codec's two cursors, one per direction. |
 | `PROTOCORE_MAX_UDP_LISTENERS` | `2` | Maximum simultaneously bound UDP ports (transport-layer UDP service). |
-| `PROTOCORE_MDNS_ADAPTIVE_BORROW` | `96u` |  |
+| `PROTOCORE_MDNS_ADAPTIVE_BORROW` | `96u` | The live state of the adaptive mDNS announcer. |
 | `PROTOCORE_MDNS_LABEL_MAX` | `32` | Longest host label, service type or proto label the responder holds, NUL included. |
 | `PROTOCORE_MDNS_MAX_SERVICES` | `4` | Services the responder advertises at once, `_http._tcp` included. |
-| `PROTOCORE_MDNS_SERVICE_BORROW` | `320u` |  |
+| `PROTOCORE_MDNS_SERVICE_BORROW` | `320u` | The mDNS responder's advertised host name, the services and TXT pairs it answers with, and the UDP binding it answers on. |
 | `PROTOCORE_MDNS_TXT_MAX` | `128` | Bytes of packed `key=value` TXT strings, each with its own length byte ahead of it. |
 | `PROTOCORE_MDNS_TX_MAX` | `512` | Response datagram the responder composes. |
 | `PROTOCORE_MODBUS_COILS` | `64` | Number of Modbus coils (FC 1/5/15), single-bit R/W (BSS, bit-packed). |
@@ -2494,7 +2499,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_MPR121_I2C_ADDR` | `0x5A` | I2C address of the MPR121 (0x5A default; 0x5B/0x5C/0x5D via the ADDR pin). |
 | `PROTOCORE_MPR121_RELEASE_THRESHOLD` | `6` | MPR121 per-electrode release threshold (delta counts; should be below the touch threshold). |
 | `PROTOCORE_MPR121_TOUCH_THRESHOLD` | `12` | MPR121 per-electrode touch threshold (delta counts from baseline; NXP AN3944 suggests ~4..12). |
-| `PROTOCORE_MQTT_BORROW` | `512u` |  |
+| `PROTOCORE_MQTT_BORROW` | `512u` | The MQTT session: its transport connection, keep-alive timers, inflight table and topic. |
 | `PROTOCORE_MQTT_BUF_SIZE` | `1024` | MQTT packet buffer size in bytes (bounds one outbound or inbound packet). |
 | `PROTOCORE_MQTT_CONNECT_MS` | `8000` | The time for the whole MQTT connect, in milliseconds. |
 | `PROTOCORE_MQTT_CT_BUF_SIZE` | `4096` | Ciphertext receive ring size for MQTTS. |
@@ -2506,14 +2511,14 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_MTLS_SUBJECT_MAX` | `128` | Maximum length of a verified mTLS peer subject DN string (incl. |
 | `PROTOCORE_NRF24_PAYLOAD` | `32` | nRF24 fixed payload width in bytes (1..32; the chip's static payload size). |
 | `PROTOCORE_NTP_CLIENT_PORT` | `1123` | Local UDP port the portable SNTP client asks from. |
-| `PROTOCORE_NTP_SERVER_BORROW` | `16u` |  |
+| `PROTOCORE_NTP_SERVER_BORROW` | `16u` | The NTP server's advertised stratum and reference id. |
 | `PROTOCORE_NTP_SERVER_STRATUM` | `3` | Stratum the NTP server advertises (distance from a reference clock; 1-15). |
-| `PROTOCORE_NTP_SERVICE_BORROW` | `64u` |  |
+| `PROTOCORE_NTP_SERVICE_BORROW` | `64u` | The session of the SNTP client. |
 | `PROTOCORE_NTRIP_MAX_MOUNTS` | `2` | Max distinct mountpoints a single caster serves (each = one RTCM stream). |
 | `PROTOCORE_NTRIP_MAX_ROVERS` | `4` | Max concurrent rover connections a caster serves corrections to (services/timing_position/gnss). |
 | `PROTOCORE_NTRIP_MOUNT_MAX` | `32` | Max length (incl. |
 | `PROTOCORE_NTRIP_REQ_MAX` | `512` | Max NTRIP client request size (bytes) the caster buffers while reading the request headers. |
-| `PROTOCORE_OAUTH2_BORROW` | `3072u` |  |
+| `PROTOCORE_OAUTH2_BORROW` | `3072u` | The OAuth 2.0 request body and the token-endpoint reply. |
 | `PROTOCORE_OIDC_MAX_LEN` | `1600` | Max accepted OIDC ID-token length (also sizes the Authorization buffer). |
 | `PROTOCORE_OTA_CONFIRM_WINDOW_MS` | `30000` | Confirm window (ms): a pending image not confirmed within this rolls back. |
 | `PROTOCORE_PARTITION_JSON_BUF` | `1024` | Stack buffer for the partition-map JSON (bytes). |
@@ -2524,10 +2529,10 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_PER_IP_THROTTLE_SLOTS` | `16` | Number of source IPv4 addresses tracked by the per-IP throttle (BSS bucket table). |
 | `PROTOCORE_PER_IP_THROTTLE_WINDOW_MS` | `10000` | Per-IP throttle window length in milliseconds (see PROTOCORE_ENABLE_PER_IP_THROTTLE). |
 | `PROTOCORE_PHY_MAX_IFACES` | `4` | Interfaces layer 1 can carry: wifi station and softAP, ethernet, a bridged bus, a radio. |
-| `PROTOCORE_PLAINTEXT_SCRATCH` | `10240` |  |
+| `PROTOCORE_PLAINTEXT_SCRATCH` | `10240` | The deepest nest is the SSH receive path with compression on. |
 | `PROTOCORE_PN532_MAX_DATA` | `254` | Reject a PN532 normal frame whose declared length exceeds this (framing sanity). |
 | `PROTOCORE_POWER_BUSY_PCT` | `40` | Load percentage at/above which the governor uses the ceiling clock. |
-| `PROTOCORE_POWER_MGMT_BORROW` | `8u` |  |
+| `PROTOCORE_POWER_MGMT_BORROW` | `8u` | The power manager's current mode and the two flags around it. |
 | `PROTOCORE_POWER_MHZ_MAX` | `240` | CPU clock (MHz) when there is work to do. |
 | `PROTOCORE_POWER_MHZ_MIN` | `80` | CPU clock (MHz) when idle, under a thermal throttle, or in recovery from a brownout. |
 | `PROTOCORE_POWER_RECOVER_MS` | `10000` | How long (ms) to keep the floor clock after a brownout reset, before the clock goes back up. |
@@ -2537,13 +2542,13 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_PQ_INTERNAL_PRIORITY` | `8` | Base FreeRTOS priority for the internal preempt lanes (DMA / forward / device access). |
 | `PROTOCORE_PQ_ITEM_SIZE` | `32` | Bytes per preempting-queue item (the posted item must fit). |
 | `PROTOCORE_PQ_STACK` | `4096` | Stack (bytes) for each task of the preempt queue (ESP32). |
-| `PROTOCORE_PROTOBUF_BORROW` | `512u` |  |
+| `PROTOCORE_PROTOBUF_BORROW` | `512u` | The writer and reader rows of the protobuf codec, one pair for each entry. |
 | `PROTOCORE_QUIC_INGEST_RING` | `8` | Datagrams buffered from the stack task until the server poll drains them. |
 | `PROTOCORE_QUIC_MAX_CONNS` | `2` | Simultaneous HTTP/3 connections. |
 | `PROTOCORE_QUIC_MAX_DATAGRAM` | `1350` | Largest UDP payload the QUIC transport sends or accepts (conservative, under a 1500 MTU). |
 | `PROTOCORE_RADIO_MAX_TX_DBM` | `0` | Max TX power cap in dBm (2..20); 0 = leave the platform default. |
 | `PROTOCORE_RADIO_WIFI_PS` | `0` | WiFi modem-sleep mode: 0 = none (max perf), 1 = min modem, 2 = max modem. |
-| `PROTOCORE_RCWL0516_BORROW` | `32u` |  |
+| `PROTOCORE_RCWL0516_BORROW` | `32u` | The RCWL-0516's debounce and hold state and the GPIO pin it samples. |
 | `PROTOCORE_RELAY_BUF` | `2048` | Per-direction buffer size (bytes) of the port forward in `server/net/relay`. |
 | `PROTOCORE_RELAY_CONNECT_MS` | `5000` | Connect timeout (ms) of the blocking dial to the origin, when the forward listener gets a new inbound. |
 | `PROTOCORE_RELAY_DRAIN_MAX` | `8` | Max protocore_relay_step passes on each poll of the forward listener. |
@@ -2556,7 +2561,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_RTC_I2C_ADDR` | `0x68` | I2C address of the RTC (the DS1307/DS3231 address is always 0x68). |
 | `PROTOCORE_SCPI_ERR_QUEUE` | `8` | SCPI error/event queue depth (entries). |
 | `PROTOCORE_SEN0192_ACTIVE_HIGH` | `1` | SEN0192 OUT polarity: 1 = the OUT line reads HIGH on motion, 0 = active-LOW. |
-| `PROTOCORE_SEN0192_BORROW` | `32u` |  |
+| `PROTOCORE_SEN0192_BORROW` | `32u` | The SEN0192's motion state: the debounced level, its event count and when it last went active. |
 | `PROTOCORE_SEN0192_HOLD_MS` | `2000` | Presence stays on for this many ms after the last active (motion) sample, and then clears. |
 | `PROTOCORE_SEN0192_PIN` | `4` | GPIO of the SEN0192 OUT line. |
 | `PROTOCORE_SFTP_MAX_HANDLES` | `4` | Max concurrent open SFTP handles (files + dirs) per SSH connection. |
@@ -2564,24 +2569,24 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SFTP_PKT_BUF` | `2048` | SFTP packet-assembly buffer per SFTP channel (bytes); bounds one non-streamed request/response. |
 | `PROTOCORE_SHT3X_I2C_ADDR` | `0x44` | I2C address of the SHT3x (0x44 with ADDR low; 0x45 with ADDR high). |
 | `PROTOCORE_SIGFOX_MAX_PAYLOAD` | `12` | Maximum Sigfox uplink payload (the network caps a message at 12 bytes). |
-| `PROTOCORE_SIGNALING_BORROW` | `64u` |  |
+| `PROTOCORE_SIGNALING_BORROW` | `64u` | The link state of the signal layer, and the counters around it. |
 | `PROTOCORE_SIMATIC_BLOCK_MAX` | `256` | 3964R block-body buffer size (built/received bytes: DLE-stuffed payload + DLE ETX + BCC). |
 | `PROTOCORE_SIMATIC_QVZ_MS` | `2000` | 3964R QVZ (Quittungsverzugszeit): handshake acknowledge-delay timeout, ms. |
 | `PROTOCORE_SIMATIC_ZVZ_MS` | `220` | 3964R ZVZ (Zeichenverzugszeit): inter-character timeout in the receipt of a block, ms. |
 | `PROTOCORE_SMB_BUF` | `1024` | SMB2 client work-buffer size (bytes) for smb_client's request/response framing. |
-| `PROTOCORE_SMTP_BORROW` | `3584u` |  |
+| `PROTOCORE_SMTP_BORROW` | `3584u` | The SMTP session's command and reply lines, with the base64 AUTH client response (RFC 4954 sec 4). |
 | `PROTOCORE_SMTP_CT_BUF_SIZE` | `4096` | Ciphertext receive ring size for SMTPS, in bytes, only for a TLS message. |
 | `PROTOCORE_SMTP_LINE_MAX` | `256` | Max length of one SMTP command / address line (bytes, incl. |
 | `PROTOCORE_SMTP_MSG_MAX` | `2048` | Max size of the assembled DATA payload (headers + dot-stuffed body), bytes. |
 | `PROTOCORE_SMTP_REPLY_MAX` | `512` | Max size of one server reply, which can have more than one line, during the parse, in bytes. |
 | `PROTOCORE_SMTP_TIMEOUT_MS` | `10000` | SMTP connect / per-reply timeout in milliseconds. |
-| `PROTOCORE_SNMP_AGENT_BORROW` | `13312u` |  |
-| `PROTOCORE_SNMP_NOTIFY_BORROW` | `1536u` |  |
+| `PROTOCORE_SNMP_AGENT_BORROW` | `13312u` | The agent's MIB table, its read and write community strings, and the varbinds one request walks. |
+| `PROTOCORE_SNMP_NOTIFY_BORROW` | `1536u` | The trap sender's request id and the PDU it builds. |
 | `PROTOCORE_SNMP_TRAP_BUF_SIZE` | `1024` | Static datagram buffer for an outbound SNMP notification, bytes. |
 | `PROTOCORE_SNMP_TRAP_MAX_VARBINDS` | `8` | Maximum extra variable-bindings (beyond sysUpTime/snmpTrapOID) in one notification. |
-| `PROTOCORE_SNMP_V3_BORROW` | `9216u` |  |
-| `PROTOCORE_SOUTHBOUND_BORROW` | `128u` |  |
-| `PROTOCORE_SPARKPLUG_BORROW` | `512u` |  |
+| `PROTOCORE_SNMP_V3_BORROW` | `9216u` | The USM engine: its engine id and boots, the user, and the auth and privacy keys derived for it (RFC 3414). |
+| `PROTOCORE_SOUTHBOUND_BORROW` | `128u` | The southbound driver table: each driver's name, its point range and the callbacks that reach it. |
+| `PROTOCORE_SPARKPLUG_BORROW` | `512u` | The one Sparkplug metric in the encode or the decode. |
 | `PROTOCORE_SPB_METRIC_MAX` | `256` | Max serialized size of one Sparkplug B metric submessage (stack temp, bytes). |
 | `PROTOCORE_SSH_ALLOW_PASSWORD` | `1` | Allow SSH password authentication (default on). |
 | `PROTOCORE_SSH_COMP_SLOT_BYTES` | `81000u` | One SSH connection's zlib@openssh.com compressor: both streams and their windows. |
@@ -2592,39 +2597,43 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SSH_IDLE_MS` | `600000u` | Idle limit (ms) of each connection that an SSH port accepts, and of each port that an ssh -R forward opens. |
 | `PROTOCORE_SSH_PORT_FORWARD` | `0` | SSH TCP port forwarding (`direct-tcpip`, i.e. |
 | `PROTOCORE_SSH_PTY_TERM_MAX` | `24` | Max stored TERM value from a pty-req (RFC 4254 sec 6.2). |
-| `PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS` | `60000u` |  |
+| `PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS` | `60000u` | Minimum spacing between password-change attempts (RFC 4252 sec 8). |
 | `PROTOCORE_SSH_RFWD_BRIDGE_MAX` | `2` | Maximum concurrent bridged connections across all remote forwards. |
 | `PROTOCORE_SSH_RFWD_MAX` | `1` | Maximum concurrent remote-forward listeners (`ssh -R` / `tcpip-forward`). |
 | `PROTOCORE_SSH_SCP_CHUNK` | `1024u` | The octets that one send of an SCP download reads from its file: at most one SSH packet of channel data. |
 | `PROTOCORE_SSH_SLOT_BYTES` | `20096u` | The whole span of one connection: the wire, the session, the exchange, the packet and the rx regions, end to end. |
 | `PROTOCORE_SSH_ZLIB_ACK_DRAM` | `0` | Acknowledge that the SSH compressor is in internal DRAM (no PSRAM). |
+| `PROTOCORE_SSH_ZLIB_IN_PSRAM` | `PROTOCORE_POOLS_IN_PSRAM` | Place the per-connection SSH compression state in external PSRAM (ESP32). |
 | `PROTOCORE_SSH_ZLIB_MAX_IN` | `2048` | Largest uncompressed payload that the s2c compressor accepts in one call (bytes). |
 | `PROTOCORE_SSH_ZLIB_WINDOW` | `8192` | SSH s2c DEFLATE sliding-window size in bytes (max back-reference distance). |
-| `PROTOCORE_STATSD_BORROW` | `512u` |  |
+| `PROTOCORE_STATSD_BORROW` | `512u` | The StatsD client's collector address, its tag string, and the one line it formats at a time. |
 | `PROTOCORE_STATSD_LINE_MAX` | `256` | Stack buffer for one StatsD line (bytes; caps metric name + value + tags). |
 | `PROTOCORE_STATSD_PORT` | `8125` | Default StatsD collector UDP port (StatsD/Graphite standard). |
 | `PROTOCORE_STOMP_MAX_HEADERS` | `16` | Max header lines parsed for each STOMP frame. |
-| `PROTOCORE_SYSLOG_BORROW` | `512u` |  |
+| `PROTOCORE_SYSLOG_BORROW` | `512u` | The syslog sender's collector address, facility and the one line it formats. |
 | `PROTOCORE_SYSLOG_DEFAULT_PORT` | `514` | Default syslog collector UDP port (RFC 5426 well-known 514; overridable at runtime via Syslog.collector.port + Syslog.init and here for a non-standard collector). |
 | `PROTOCORE_SYSLOG_FIELD_MAX` | `32` | Maximum syslog HOSTNAME / APP-NAME field length (with the NUL). |
 | `PROTOCORE_SYSLOG_MSG_MAX` | `256` | Maximum formatted syslog datagram length in bytes (RFC 5424 line). |
+| `PROTOCORE_TCP_CLIENT_IN_PSRAM` | `PROTOCORE_POOLS_IN_PSRAM` | Place the span of the outbound TCP client pool in external PSRAM (ESP32). |
 | `PROTOCORE_TCP_NODELAY` | `1` | Disable Nagle's algorithm (set TCP_NODELAY) on every accepted connection. |
 | `PROTOCORE_TC_MAX_WINDOW_SAMPLES` | `4096` | Max samples a window may hold (pretrigger_samples + posttrigger_samples), static-allocated. |
 | `PROTOCORE_THEMES_INCLUDE_TRADEMARKED` | `1` | Include the trademark-named themes in the embedded set (default on / open-source). |
 | `PROTOCORE_THREAD_MAX_DATA` | `256` | Max spinel payload bytes carried in one HDLC-lite frame. |
 | `PROTOCORE_TIME_SOURCE_MAX` | `4` | Maximum registered time sources. |
 | `PROTOCORE_TLS_ACK_MULTI_CONN_DRAM` | `0` | Acknowledge that a MAX_TLS_CONNS > 1 build has a size that fits. |
+| `PROTOCORE_TLS_ARENA_IN_PSRAM` | `PROTOCORE_POOLS_IN_PSRAM` | Place the arena of @ref PROTOCORE_TLS_ARENA_SIZE in external PSRAM instead of internal DRAM (ESP32). |
+| `PROTOCORE_TLS_ECDHE_PREFER_P256` | `PROTOCORE_HW_ECC` | Lead the ECDHE curve/group preference with secp256r1 (P-256) instead of x25519. |
 | `PROTOCORE_TLS_MAX_FRAG_LEN` | `0` | Cap TLS records via the Maximum Fragment Length extension (RFC 6066). |
 | `PROTOCORE_TLS_TICKET_LIFETIME_S` | `86400u` | The ticket_lifetime of a session ticket in seconds, and the time between two ticket keys. |
 | `PROTOCORE_TLS_TICKET_MAX` | `256u` | The largest session ticket that a client keeps, in bytes (RFC 8446 sec 4.6.1). |
-| `PROTOCORE_TRACE_CAPTURE_BORROW` | `256u` |  |
+| `PROTOCORE_TRACE_CAPTURE_BORROW` | `256u` | The trace ring one capture fills. |
 | `PROTOCORE_TRUSTED_PROXY_MAX` | `2` | Number of trusted-upstream CIDR rules the forwarded-client resolver holds (BSS table). |
 | `PROTOCORE_UDP_RX_BUF_SIZE` | `1472` | Largest UDP datagram a bound port accepts, in bytes. |
 | `PROTOCORE_UDP_RX_RING` | `2048` | UDP receive ring of each port, in bytes. |
-| `PROTOCORE_UDP_TELEMETRY_BORROW` | `128u` |  |
+| `PROTOCORE_UDP_TELEMETRY_BORROW` | `128u` | The collector address of the UDP telemetry sender, and the line that it builds. |
 | `PROTOCORE_UDP_TELEMETRY_BUF` | `256` | Stack buffer for one telemetry line (bytes). |
 | `PROTOCORE_UMATI_NS` | `1` | NamespaceIndex the umati MachineTool nodes live at (default 1). |
-| `PROTOCORE_UPLOAD_SERVICE_BORROW` | `48u` |  |
+| `PROTOCORE_UPLOAD_SERVICE_BORROW` | `48u` | The in-flight transfer of the upload service: the sink that gets the streamed body, and the byte count of the last chunk. |
 | `PROTOCORE_VL53L0X_I2C_ADDR` | `0x29` | I2C address of the VL53L0X. |
 | `PROTOCORE_WEBDAV_BUF_SIZE` | `2048` | Buffer (BSS) for a WebDAV 207 Multi-Status response, in bytes (see PROTOCORE_ENABLE_WEBDAV). |
 | `PROTOCORE_WEBDAV_MAX_ENTRIES` | `32` | Maximum children listed in a WebDAV Depth-1 PROPFIND (bounds the response). |
@@ -2636,7 +2645,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_WORKER_STACK_CURVE_MIN` | `12288` | Minimum worker-task stack (bytes) for a build with SSH. |
 | `PROTOCORE_WORKER_STACK_RSA_MIN` | `8192` | Minimum worker-task stack (bytes) for a build with an RSA-2048 verifier (OIDC / SSH). |
 | `PROTOCORE_WORKER_TASK_PRIORITY` | `5` | FreeRTOS priority for each server worker task (ESP32). |
-| `PROTOCORE_WS_CLIENT_BORROW` | `4608u` |  |
+| `PROTOCORE_WS_CLIENT_BORROW` | `4608u` | The three rings of the WebSocket client: received octets, the assembled packet, and the queue to send. |
 | `PROTOCORE_WS_CLIENT_BUF_SIZE` | `1024` | WebSocket client send/receive buffer size in bytes (bounds one frame). |
 | `PROTOCORE_WS_CLIENT_CT_BUF_SIZE` | `4096` | Ciphertext receive ring size for wss://. |
 | `PROTOCORE_WS_FRAG_SIZE` | `0` | WebSocket outbound fragmentation size (RFC 6455 sec 5.4), in payload bytes. |

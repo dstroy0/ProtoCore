@@ -381,6 +381,55 @@ void test_string_values_are_json_escaped(void)
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aString\":\"he said \\\"hi\\\"\\tand\\\\left\\n\"}}", run("{ aString }"));
 }
 
+// Execute @p doc with the probe resolver, and give the "label" String that it read. NULL when the request fails or the
+// argument is absent.
+static const char *label_of(const char *doc)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (uint8_t)(0), .bytes = (sizeof(g_probe)));
+    GraphQLV.request.document = doc;
+    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX);
+    GraphQLV.request.resolver = probe_resolver;
+    GraphQLV.response.out = g_out;
+    GraphQLV.response.cap = sizeof(g_out);
+    GraphQL.execute(protocore_graphql_span());
+    return GraphQLV.ok && g_probe.str_ok ? g_probe.s : NULL;
+}
+
+// Sec 2.9.4 gives each EscapedCharacter its code point in the table of the Semantics. An EscapedUnicode gives the
+// code point of its four HexDigits, and the String holds it as UTF-8. The two units of a UTF-16 pair are one code
+// point.
+void test_string_escapes_decode_by_the_sec_2_9_4_table(void)
+{
+    TEST_ASSERT_EQUAL_STRING("\"\\/\b\f\n\r\t", label_of("{ probe(label: \"\\\"\\\\\\/\\b\\f\\n\\r\\t\") }"));
+    TEST_ASSERT_EQUAL_STRING("A", label_of("{ probe(label: \"\\u0041\") }"));
+    TEST_ASSERT_EQUAL_STRING("\xC3\xA9", label_of("{ probe(label: \"\\u00e9\") }"));
+    TEST_ASSERT_EQUAL_STRING("\xE2\x82\xAC", label_of("{ probe(label: \"\\u20AC\") }"));
+    TEST_ASSERT_EQUAL_STRING("\xF0\x9F\x98\x80", label_of("{ probe(label: \"\\uD83D\\uDE00\") }"));
+    TEST_ASSERT_EQUAL_STRING("a\tb\xC3\xA9", label_of("{ probe(label: \"a\tb\xC3\xA9\") }"));
+    TEST_ASSERT_EQUAL_STRING("", label_of("{ probe(label: \"\") }"));
+}
+
+// Sec 2.9.4: an escape that the EscapedCharacter set does not hold does not parse, and neither does an EscapedUnicode
+// with fewer than four HexDigits. A LineTerminator is not a StringCharacter, and a control other than the tab is not a
+// SourceCharacter (sec 2.1). UTF-8 has no form for a lone surrogate (RFC 3629 sec 3), and a NUL would end the String.
+void test_string_values_that_do_not_parse_are_request_errors(void)
+{
+    static const char *const BAD[] = {
+        "{ probe(label: \"\\q\") }",     "{ probe(label: \"\\u12G4\") }",
+        "{ probe(label: \"\\u12\") }",   "{ probe(label: \"a\nb\") }",
+        "{ probe(label: \"a\rb\") }",    "{ probe(label: \"a\x01z\") }",
+        "{ probe(label: \"\\uD800\") }", "{ probe(label: \"\\uD800\\u0041\") }",
+        "{ probe(label: \"\\uDC00\") }", "{ probe(label: \"\\u0000\") }",
+        "{ probe(label: \"open) }",      "{ probe(label: \"\"\"block\"\"\") }",
+        "{ probe(label: \"\\",
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_NULL_MESSAGE(label_of(BAD[i]), BAD[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, BAD[i]);
+    }
+}
+
 // Sec 7.1.2 "Request errors": they come before execution begins. Thus the `data` entry must not be present, and the
 // `errors` entry must hold at least one error map with a `message`.
 void test_request_error_carries_errors_and_no_data(void)
