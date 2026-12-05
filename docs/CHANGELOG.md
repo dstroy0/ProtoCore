@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`6c7d5f7`](https://github.com/dstroy0/ProtoCore/commit/6c7d5f774cf35e36f538f573c9f622eb2338a7ea))
 - update CHANGELOG.md [skip ci] ([`59bfb0d`](https://github.com/dstroy0/ProtoCore/commit/59bfb0d1770b5cc734690b972103d8a166cbad94))
 - update CHANGELOG.md [skip ci] ([`2559a31`](https://github.com/dstroy0/ProtoCore/commit/2559a3196832eb7a9b37db29e1015f9e1be317e2))
 - update CHANGELOG.md [skip ci] ([`c1f74db`](https://github.com/dstroy0/ProtoCore/commit/c1f74dba176007d1ddd5250da6b518d1150ee17e))
@@ -486,6 +487,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- ProtoCore takes the idemIP that quotes RFC 4987 Appendix A word for word. ([`713e23a`](https://github.com/dstroy0/ProtoCore/commit/713e23ab7e57e35467ad9f548494894caf656d2e))
 - The footprint table in docs/README.md matches the current footprints.json. ([`4a45554`](https://github.com/dstroy0/ProtoCore/commit/4a455547757c8e2ffd584aa0bbd4053fde30c9e0))
 - The GraphQL StringValue decoder follows sec 2.9.4, wamp and the PROPPATCH walk scan through MMgr, and the overrides table lists every tunable with its brief. ([`4e01878`](https://github.com/dstroy0/ProtoCore/commit/4e01878230eb9504c1dbe96de216fe7baca31e29))
 - The pools go in PSRAM on an ESP32 that has it, the SonarCloud issues are fixed, and CI passes with the RFC text as published. ([`ca0aed0`](https://github.com/dstroy0/ProtoCore/commit/ca0aed051dcd9d30866267a31f247fd34d3403d6))
@@ -937,6 +939,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`83f3a49`](https://github.com/dstroy0/ProtoCore/commit/83f3a490c669567fcdfe8e2a9aa5fa1c969fa5ae))
 - update the ESP32 build footprint table [skip ci] ([`36e996c`](https://github.com/dstroy0/ProtoCore/commit/36e996c6a5b0bfe7327a7a8275a9805395c25b04))
 - update the ESP32 build footprint table [skip ci] ([`8601fb7`](https://github.com/dstroy0/ProtoCore/commit/8601fb7db68ce0b0f7452e03daf9119e9240b18c))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`c1589de`](https://github.com/dstroy0/ProtoCore/commit/c1589deffab896f59a296e97d331dac31d9b5413))
