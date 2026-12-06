@@ -253,6 +253,13 @@ src/
 │   │   │   └── poly1305.h
 │   │   └── CMakeLists.txt
 │   ├── pqc/
+│   │   ├── hbs_hash/
+│   │   │   ├── CMakeLists.txt
+│   │   │   └── hbs_hash.h
+│   │   ├── lms/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── lms.c
+│   │   │   └── lms.h
 │   │   ├── mlkem/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── mlkem.c
@@ -261,6 +268,10 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── sntrup761.c
 │   │   │   └── sntrup761.h
+│   │   ├── xmss/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── xmss.c
+│   │   │   └── xmss.h
 │   │   └── CMakeLists.txt
 │   ├── rng/
 │   │   ├── CMakeLists.txt
@@ -2242,6 +2253,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_POWERLINK` | `0` |  |
 | `PROTOCORE_ENABLE_POWER_MGMT` | `0` |  |
 | `PROTOCORE_ENABLE_PQC_KEX` | `0` |  |
+| `PROTOCORE_ENABLE_PQC_SIG` | `0` |  |
 | `PROTOCORE_ENABLE_PREEMPT_QUEUE` | `0` |  |
 | `PROTOCORE_ENABLE_PROFIBUS` | `0` |  |
 | `PROTOCORE_ENABLE_PROFINET` | `0` |  |
