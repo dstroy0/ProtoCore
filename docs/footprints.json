@@ -171,10 +171,10 @@
     "ram_capacity": 327680
   },
   "DIAG": {
-    "example": "Foundation/Configuration",
+    "example": "L7-Application/Diagnostics",
     "flags": "-DPROTOCORE_ENABLE_DIAG=1",
     "board": "esp32dev",
-    "flash_bytes": 885164,
+    "flash_bytes": 883560,
     "flash_capacity": 1310720,
     "ram_bytes": 73524,
     "ram_capacity": 327680
@@ -553,9 +553,9 @@
     "example": "L7-Application/InterfaceBridge",
     "flags": "-DPROTOCORE_ENABLE_IFACE_BRIDGE=1",
     "board": "esp32dev",
-    "flash_bytes": 920058,
+    "flash_bytes": 920014,
     "flash_capacity": 1310720,
-    "ram_bytes": 73280,
+    "ram_bytes": 73792,
     "ram_capacity": 327680
   },
   "IKEV2": {
@@ -711,9 +711,9 @@
     "example": "L7-Application/ModbusTcp",
     "flags": "-DPROTOCORE_ENABLE_MODBUS=1",
     "board": "esp32dev",
-    "flash_bytes": 882400,
+    "flash_bytes": 882348,
     "flash_capacity": 1310720,
-    "ram_bytes": 68116,
+    "ram_bytes": 68660,
     "ram_capacity": 327680
   },
   "MODBUS+MODBUS_MASTER": {
