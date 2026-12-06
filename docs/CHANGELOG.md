@@ -120,6 +120,9 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- bump `github/codeql-action` from `4.39.3` to `4.39.5` ([`d91c2b4`](https://github.com/dstroy0/ProtoCore/commit/d91c2b40e737c5aa34b6f0ccab679de09dcdfc83))
+- bump `cspell` from `10.5.1` to `10.6.0` ([`9392a3e`](https://github.com/dstroy0/ProtoCore/commit/9392a3ed3d24ed9db75311ba5a36dcbda2010276))
+- update CHANGELOG.md [skip ci] ([`25b9155`](https://github.com/dstroy0/ProtoCore/commit/25b91559a9cb9b955de4cf02369214014b0cdc76))
 - update CHANGELOG.md [skip ci] ([`1cfd107`](https://github.com/dstroy0/ProtoCore/commit/1cfd107dea56148a1ebbf2008b19eb9044a37c3d))
 - update CHANGELOG.md [skip ci] ([`6aae97b`](https://github.com/dstroy0/ProtoCore/commit/6aae97bc50d8d5660aecdb6b0c838f2914064005))
 - update CHANGELOG.md [skip ci] ([`24e75dd`](https://github.com/dstroy0/ProtoCore/commit/24e75dd1481ff154dda230e349a5e96535ab70c3))
@@ -538,6 +541,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The captive portal answers each DNS query with one answer and drops a bad query, and the suite drives the form and the save route. ([`1b12083`](https://github.com/dstroy0/ProtoCore/commit/1b120832b1302399ca2adfef615c22b7bb425045))
+- The crash image module holds its chunk in a context, and the host example and its workflow pass the format check. ([`c663a69`](https://github.com/dstroy0/ProtoCore/commit/c663a698ffdd2cb04fb80dd6eb8c504144c0724a))
+- The commit hook writes every file of the matrix again and stops a commit whose generated files still do not match it. ([`d29e35a`](https://github.com/dstroy0/ProtoCore/commit/d29e35a1cbdf7ba1f7bc17d1b28a29566bc0e033))
 - The PlatformIO file counts the native test environments of the matrix again. ([`b334221`](https://github.com/dstroy0/ProtoCore/commit/b33422194ea14e4fc073f215f0c514e454f2da1d))
 - The LDC1614 suite drives the I2C binding against a model of the part, and the start sequence is a static table. ([`882a6b5`](https://github.com/dstroy0/ProtoCore/commit/882a6b5895643072a0613f6af82e98762e8a3f5f))
 - The MessagePack suite drives the 32 bit forms and each bad input of the readers, and the encoder has no hand byte loop. ([`a8c7a26`](https://github.com/dstroy0/ProtoCore/commit/a8c7a26af477eb61d16f97236d1478c0108bdd33))
@@ -1047,6 +1053,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`e9529bd`](https://github.com/dstroy0/ProtoCore/commit/e9529bd3c4b65186c1799035cf3e0b8c768f596f))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`bbad8b0`](https://github.com/dstroy0/ProtoCore/commit/bbad8b02b2dbe4f4aa133a9ba9108c5c1faa9b23))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e4e25fb`](https://github.com/dstroy0/ProtoCore/commit/e4e25fba081c233041962b2e477d1e454f954c75))
 - update the ESP32 build footprint table [skip ci] ([`460ce25`](https://github.com/dstroy0/ProtoCore/commit/460ce25807397643cb481008dcfb46b087e08bf2))
