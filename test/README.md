@@ -366,7 +366,7 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_redis_resp` | `PROTOCORE_ENABLE_REDIS=1` | `unit/src/services/iot/redis_resp/test_redis_resp` | RESP codec (services/iot/redis_resp), Redis serialization protocol specification. |
 | `native_regex` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/regex/test_regex` | test_regex against the native_stack_http stack. |
 | `native_relay` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/relay/test_relay` | TCP port-forward / DNAT byte pump (`server/net/relay`): the bidirectional engine that publishes an internal host:port through the server. |
-| `native_relay_listener` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/test_relay_listener` | Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds, the bridge allocator, the host-length and table-full refusals, and a live relay between two connection... |
+| `native_relay_listener` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/test_relay_listener` | Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator. |
 | `native_response_headers` | `PROTOCORE_ENABLE_NTP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `env/application/test_response_headers` | test_response_headers against the native_stack_http stack. |
 | `native_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c. |
 | `native_roaming` | `PROTOCORE_ENABLE_ROAMING=1` | `unit/src/network_drivers/datalink/roaming/test_roaming` | Wi-Fi roaming decision layer (network_drivers/network/roaming). |
@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5899 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5905 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -42613,7 +42613,7 @@ A full directory of all **5899 test cases**, in **366** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_provisioning (17 tests)</b></summary>
+<summary><b>test_provisioning (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_specs_own_worked_escapes</b></summary>
@@ -42779,6 +42779,80 @@ A full directory of all **5899 test cases**, in **366** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT16(53, UdpListenerV.port);`
       * `Assert not null (UdpListenerV.bind.handler)`
       * `Assert null (UdpListenerV.bind.group_ip)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_catch_all_dns_answers_every_name_with_the_softap_address</b> &mdash; <i>RFC 1035 sec 4.1.1: the response copies RD.</i></summary>
+
+    * **Objective**: RFC 1035 sec 4.1.1: the response copies RD.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn));`
+      * `TEST_ASSERT_EQUAL_UINT16(PROV_CLIENT_PORT, d->dst_port);`
+      * `TEST_ASSERT_EQUAL_UINT16(53u, d->src_port);`
+      * `TEST_ASSERT_EQUAL_size_t(qn + 16u, d->len);`
+      * `TEST_ASSERT_EQUAL_HEX8(0xBE, d->data[0]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0xEF, d->data[1]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x81, d->data[2]); // QR, opcode 0, RD`
+      * `TEST_ASSERT_EQUAL_HEX8(0x80, d->data[3]); // RA, RCODE 0`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(COUNTS, d->data + 4, sizeof(COUNTS));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(q + 12, d->data + 12, qn - 12u);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ANSWER, d->data + qn, sizeof(ANSWER));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ap, d->data + qn + 12u, 4u);`
+      * `TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn2));`
+      * `TEST_ASSERT_EQUAL_HEX8(0x80, protocore_net_host_udp_at(0)->data[2]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_unstamped_portal_answers_with_the_softap_default</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(DEFAULT_AP, protocore_net_host_udp_at(0)->data + qn + 12u, 4u);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_query_the_portal_cannot_answer_gets_no_reply</b> &mdash; <i>A question of five labels of 55 octets has 285 octets.</i></summary>
+
+    * **Objective**: A question of five labels of 55 octets has 285 octets.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, 11u));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, short_n));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, cut_n - 8u));`
+      * `TEST_ASSERT_EQUAL_size_t(297u, long_n);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, long_n));`
+      * `TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, dns_query(q, 1u, fit_name, EMBED_TRUE)));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_any_path_gets_the_form</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (found(r, "200 OK"))`
+      * `Assert not null (found(r, "text/html"))`
+      * `Assert not null (found(r, "action=\"/save\""))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_save_stores_the_credentials_and_restarts</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (found(r, "200 OK"))`
+      * `Assert not null (found(r, "Saved."))`
+      * `TEST_ASSERT_EQUAL_UINT32(restarts + 1u, protocore_host_restart_count());`
+      * `Assert true (Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), psk, sizeof(psk)))`
+      * `Assert equal string ("Home Net", ssid)`
+      * `Assert equal string ("p@ss w0r", psk)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_save_without_an_ssid_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (found(r, "400"))`
+      * `Assert not null (found(r, "SSID required"))`
+      * `Assert not null (found(r, "400"))`
+      * `TEST_ASSERT_EQUAL_UINT32(restarts, protocore_host_restart_count());`
+      * `Assert false (Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), NULL, 0))`
   </details>
 
 </details>
@@ -46614,9 +46688,9 @@ A full directory of all **5899 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_dial_with_no_free_client_entry_closes_the_connection</b> &mdash; <i>Data for a slot with no bridge does nothing.</i></summary>
+    <summary><b>test_a_dial_with_no_free_client_entry_closes_the_connection</b> &mdash; <i>Data for a connection with no bridge does nothing.</i></summary>
 
-    * **Objective**: Data for a slot with no bridge does nothing.
+    * **Objective**: Data for a connection with no bridge does nothing.
     * **Assertions**:
       * `Assert true (TcpClientV.i32 >= 0)`
       * `Assert true (RelayListener.publish(work, 0, ORIGIN_HOST, ORIGIN_PORT))`

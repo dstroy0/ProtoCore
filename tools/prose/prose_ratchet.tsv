@@ -306,7 +306,6 @@ src/server/core/power_mgmt/power_mgmt.c	5
 src/server/core/preempt_queue/preempt_queue.c	10
 src/server/core/preempt_queue/preempt_queue.h	15
 src/server/core/proto_handler/proto_handler.h	16
-src/server/core/provisioning_service/provisioning_service.c	3
 src/server/core/provisioning_service/provisioning_service.h	6
 src/server/core/sleep_sched/sleep_sched.c	3
 src/server/core/sleep_sched/sleep_sched.h	8
@@ -1324,7 +1323,6 @@ test/unit/src/server/io/http_clock/test_http_clock/test_http_clock.c	16
 test/unit/src/server/net/iface_bridge/test_iface_bridge_hw/test_iface_bridge_hw.c	15
 test/unit/src/server/net/netadapt/test_netadapt/test_netadapt.c	6
 test/unit/src/server/net/relay/relay/test_relay/test_relay.c	1
-test/unit/src/server/net/relay/test_relay_listener/test_relay_listener.c	27
 test/unit/src/server/peripherals/dshot/test_dshot/test_dshot.c	14
 test/unit/src/server/peripherals/fdc2214/test_fdc2214/test_fdc2214.c	28
 test/unit/src/server/peripherals/hmmd/test_hmmd/test_hmmd.c	19

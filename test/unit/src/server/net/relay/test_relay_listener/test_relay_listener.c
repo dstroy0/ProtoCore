@@ -1,26 +1,24 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the relay / DNAT listener (server/net/relay/relay_listener.h): the bind table, and a live relay
-// between two connections of the host peer. The live cases send bytes both ways, close each end, and refuse an accept
-// that has no origin, no free bridge or no free client connection.
+// Host tests for the DNAT listener (relay_listener.h). The suite tests the bind table, and a live forward between two
+// connections of the host peer. The live cases send bytes in the two directions and close each end. They also check
+// that the listener closes an accept with no origin, no free bridge or no free client connection.
 //
-// No standard governs a DNAT bind table. Thus every expectation here comes from exactly two places:
-// the contract relay_listener.h publishes for RelayListener.publish - "false if the origin host is
-// null/too long or the bind table is full (PROTOCORE_RELAY_MAX_PUBLISH)" - and the bounds
-// protocore_config.h states (PROTOCORE_RELAY_MAX_PUBLISH, PROTOCORE_RELAY_MAX_CONNS,
-// PROTOCORE_RELAY_HOST_MAX). Everything else asserted below is a property that holds whatever the
-// implementation: the table never exceeds its bound, a refused publish consumes no slot, and reset
-// returns the table to empty.
+// No standard governs a DNAT bind table. Thus each expectation here comes from two sources. The first is the contract
+// of RelayListener.publish in relay_listener.h: "false if the origin host is null/too long or the bind table is full
+// (PROTOCORE_RELAY_MAX_PUBLISH)". The second is the bounds in protocore_config.h: PROTOCORE_RELAY_MAX_PUBLISH,
+// PROTOCORE_RELAY_MAX_CONNS and PROTOCORE_RELAY_HOST_MAX. Each other assertion is true for any implementation. The
+// table never goes past its bound, a publish that fails takes no entry, and reset makes the table empty.
 //
-// The module source is included and not linked so the bind lookup and the bridge allocator -
-// both file-static, and both the part a caller cannot reach - are testable directly. The env
-// therefore must not also build relay_listener.c.
+// The suite includes the module source, and does not link it. Thus the test can call the bind lookup and the bridge
+// allocator directly. They are file-static, and a caller cannot get to them. Thus the environment must not also build
+// relay_listener.c.
 //
-// test_the_borrow_covers_the_context is the load-bearing case: every entry and every helper reads
-// its state through RELAY_LISTENER_CTX(work). Thus a PROTOCORE_RELAY_LISTENER_BORROW short of
-// sizeof(RelayListenerCtx) would corrupt whatever the arena placed after it. The static_assert in
-// relay_listener.c proves the size at compile time; this proves the span is actually handed out.
+// test_the_borrow_covers_the_context is the most important case. Each entry and each helper reads its state through
+// RELAY_LISTENER_CTX(work). A PROTOCORE_RELAY_LISTENER_BORROW smaller than sizeof(RelayListenerCtx) would corrupt the
+// next span of the arena. The static_assert in relay_listener.c proves the size at compile time. This case proves that
+// the accessor gives the span.
 
 #include "server/net/relay/relay_listener/relay_listener.c"
 
@@ -65,16 +63,16 @@ void test_publish_binds_a_listener_to_an_origin(void)
     TEST_ASSERT_EQUAL_STRING("192.168.1.60", b->host);
 }
 
-// A listener id with no bind has no entry: the lookup fails closed and not returning slot 0.
+// A listener id with no bind has no entry. The lookup fails closed, and does not give entry 0.
 void test_lookup_of_an_unpublished_listener_finds_nothing(void)
 {
     TEST_ASSERT_NULL(bind_by_listener(work, 7));
     RelayListener.publish(work, 3, "10.0.0.1", 8080);
     TEST_ASSERT_NOT_NULL(bind_by_listener(work, 3));
-    TEST_ASSERT_NULL(bind_by_listener(work, 4)); // a neighbouring id is still unbound
+    TEST_ASSERT_NULL(bind_by_listener(work, 4)); // the next id has no bind
 }
 
-// Header: "false if the origin host is null/too long". Both refusals, and neither takes a slot.
+// Header: "false if the origin host is null/too long". The call gives false for each, and none takes an entry.
 void test_a_bad_origin_host_is_refused_and_takes_no_slot(void)
 {
     char toolong[PROTOCORE_RELAY_HOST_MAX + 8];
@@ -93,7 +91,7 @@ void test_a_bad_origin_host_is_refused_and_takes_no_slot(void)
     embed_bool relay_listener_ok3 = RelayListener.publish(work, 1, toolong, 80);
     TEST_ASSERT_FALSE(relay_listener_ok3);
 
-    TEST_ASSERT_NULL(bind_by_listener(work, 1)); // none of the three consumed a slot
+    TEST_ASSERT_NULL(bind_by_listener(work, 1)); // none of the three took an entry
 }
 
 // Header: PROTOCORE_RELAY_HOST_MAX is the length "incl. NUL". Thus HOST_MAX-1 characters is the
@@ -156,8 +154,8 @@ void test_reset_returns_the_table_to_empty(void)
     TEST_ASSERT_EQUAL_INT(0, bridge_find_free(work)); // the whole bridge table is free again
 }
 
-// The bridge allocator hands out each free slot once and reports -1 when there are none. Thus two
-// inbound connections never land on one bridge.
+// The bridge allocator gives each free bridge once, and gives -1 when none is free. Thus two inbound connections never
+// get the same bridge.
 void test_the_bridge_allocator_hands_out_each_slot_once(void)
 {
     for (int i = 0; i < PROTOCORE_RELAY_MAX_CONNS; i++)
@@ -169,11 +167,11 @@ void test_the_bridge_allocator_hands_out_each_slot_once(void)
     TEST_ASSERT_EQUAL_INT(-1, bridge_find_free(work)); // full
 
     RELAY_LISTENER_CTX(work)->bridges[2].active = EMBED_FALSE;
-    TEST_ASSERT_EQUAL_INT(2, bridge_find_free(work)); // the freed slot is the next one out
+    TEST_ASSERT_EQUAL_INT(2, bridge_find_free(work)); // the bridge that the case frees is the next one out
 }
 
-// A bridge is found by the inbound connection slot it was opened for, not by its index. Thus the
-// close and poll callbacks reach the right one.
+// The lookup finds a bridge by the index of its inbound connection, and not by the index of the bridge. Thus the close
+// and poll callbacks get the correct bridge.
 void test_a_bridge_is_found_by_its_connection_slot(void)
 {
     TEST_ASSERT_NULL(bridge_by_conn(work, 5));
@@ -188,8 +186,8 @@ void test_a_bridge_is_found_by_its_connection_slot(void)
     TEST_ASSERT_NULL(bridge_by_conn(work, 5)); // an inactive bridge is not a match
 }
 
-// Two listener ids may forward to the same origin, and one id is bound once: publishing the same
-// id twice takes a second slot and not overwriting, which is what the table's fill order says.
+// Two listener ids can forward to the same origin. A second publish of the same id takes a second entry, and does not
+// write over the first. The fill order of the table gives this result.
 void test_each_publish_takes_its_own_slot(void)
 {
     embed_bool relay_listener_ok = RelayListener.publish(work, 2, "10.0.0.1", 80);
@@ -203,7 +201,7 @@ void test_each_publish_takes_its_own_slot(void)
     TEST_ASSERT_EQUAL_PTR(&RELAY_LISTENER_CTX(work)->binds[0], bind_by_listener(work, 2));
 }
 
-// ---- a live relay, between two connections of the host peer ------------------------------------------------------
+// ---- a live forward, between two connections of the host peer ----------------------------------------------------
 // The peer at HOST_PEER_IP plays both ends. It opens the client connection to the front port of the stack, and it
 // accepts the origin connection that the stack dials to ORIGIN_PORT. Session.tick gives the accept, the data and the
 // close of the client connection to the handler. A case calls the poll of the handler, as the server loop does.
@@ -212,7 +210,7 @@ void test_each_publish_takes_its_own_slot(void)
 #define ORIGIN_PORT 8080u
 #define ORIGIN_HOST "192.0.2.2"
 
-// The accepted client connection takes the lowest free slot of the pool.
+// The accepted client connection takes the lowest free entry of the pool.
 #define CLIENT_SLOT 0u
 
 static void live_tick(void)
@@ -224,7 +222,7 @@ static void live_tick(void)
     host_peer_pump();
 }
 
-// A stack with a relay listener on FRONT_PORT at listener index 0, and a peer that holds no connection.
+// A stack with a DNAT listener on FRONT_PORT at listener index 0, and a peer that holds no connection.
 static void live_begin(void)
 {
     set_millis(0);
@@ -385,7 +383,7 @@ void test_a_dial_with_no_free_client_entry_closes_the_connection(void)
     TEST_ASSERT_NULL(bridge_by_conn(work, CLIENT_SLOT));
     TEST_ASSERT_EQUAL_INT(-1, host_peer_conn_to(ORIGIN_PORT));
     TEST_ASSERT_TRUE(host_peer_fin_seen(client));
-    // Data for a slot with no bridge does nothing.
+    // Data for a connection with no bridge does nothing.
     relay_on_data(CLIENT_SLOT);
     TEST_ASSERT_NULL(bridge_by_conn(work, CLIENT_SLOT));
     live_end();
