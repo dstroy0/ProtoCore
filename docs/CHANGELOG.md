@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`0ac36a4`](https://github.com/dstroy0/ProtoCore/commit/0ac36a49cd98b5c04afe17a03419bf427fe7830d))
 - update CHANGELOG.md [skip ci] ([`beb346a`](https://github.com/dstroy0/ProtoCore/commit/beb346a37e8e74bce5feb2211795679700d07660))
 - update CHANGELOG.md [skip ci] ([`d0c5e56`](https://github.com/dstroy0/ProtoCore/commit/d0c5e56e44ffd2e465ea50c6a1bc548175a123c8))
 - update CHANGELOG.md [skip ci] ([`2fecdb0`](https://github.com/dstroy0/ProtoCore/commit/2fecdb0e93a74b1bd6c9d658e75ae964c26f3e75))
@@ -527,6 +528,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The relay suite drives a live relay between two connections of the host peer, and the relay listener uses no conditional operator. ([`ce6119b`](https://github.com/dstroy0/ProtoCore/commit/ce6119b3a0922280b877bb06344cfade82355de8))
 - The PMBus suite drives each bus entry against the SMBus slave model, and the decoder extends each sign with no conditional operator. ([`a1d7c89`](https://github.com/dstroy0/ProtoCore/commit/a1d7c897a17259bca1a3c4c55ad79cbbb873637a))
 - The crash image suite reads, saves and removes the stored image, and exc_coredump.c streams it through one static chunk. ([`bd782a3`](https://github.com/dstroy0/ProtoCore/commit/bd782a303812f90f7cf93c1264d426f20a441ec3))
 - A new suite holds each Fe25519 entry to the field identities of RFC 8032, and the header example sets its values on Fe25519V. ([`9a188d1`](https://github.com/dstroy0/ProtoCore/commit/9a188d13e45b770880f2ed1a9ef791543e4e9df6))
@@ -1025,6 +1027,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`4801e04`](https://github.com/dstroy0/ProtoCore/commit/4801e049480815050a3c1e2ebdcfb0ca582b043a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`fd083db`](https://github.com/dstroy0/ProtoCore/commit/fd083db204372dbcdc2b486c092541171cff84ae))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`bfce6b1`](https://github.com/dstroy0/ProtoCore/commit/bfce6b1e69dc3bd8ad61b29c8e52547887382fed))
 - update the ESP32 build footprint table [skip ci] ([`4c4c6f8`](https://github.com/dstroy0/ProtoCore/commit/4c4c6f89c8464586efcaee981f770a9d3631d192))
