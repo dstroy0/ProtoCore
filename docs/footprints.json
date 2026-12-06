@@ -625,7 +625,7 @@
     "example": "Drivers/Ld2410",
     "flags": "-DPROTOCORE_ENABLE_LD2410=1",
     "board": "esp32dev",
-    "flash_bytes": 322120,
+    "flash_bytes": 322140,
     "flash_capacity": 1310720,
     "ram_bytes": 24684,
     "ram_capacity": 327680
