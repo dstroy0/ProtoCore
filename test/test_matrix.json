@@ -6740,6 +6740,25 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
 
+    "native_ssh_rsa": {
+      "desc": "The RSA host key of SSH (ssh_rsa.h) over the host NVS table. The suite loads an RSA-2048 key in its PKCS#1\nand PKCS#8 shapes, as OpenSSL encodes it, and holds the ssh-rsa blob to the one of ssh-keygen (RFC 4253 sec\n6.6) and the rsa-sha2-256 and rsa-sha2-512 signatures to those of openssl (RFC 8332). Each malformed DER header\nand each short PrivateKeyInfo refuses the key.",
+      "flags": [],
+      "src": [
+        "+<server/core/worker/worker.c>",
+        "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
+        "+<crypto/asymmetric/rsa/rsa.c>",
+        "+<crypto/asymmetric/bignum/bignum.c>",
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/ct_eq/ct_eq.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<ports/portable/portable_bignum.c>",
+        "+<ports/host/host_nvs.c>"
+      ],
+      "tests": ["unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa"],
+      "extra_scripts": ["pre:test/gen_test_runners.py"]
+    },
+
     "native_ssh_ecdsa_hw": {
       "desc": "RFC 6979 and RFC 5903 a second time with the accelerated curve backend selected (PROTOCORE_HAS_HW_ECC + the MODMULT field layer). The host RSA/MPI HAL answers it. Thus both arms run natively.",
       "flags": ["-DPROTOCORE_HAS_HW_ECC=1", "-DPROTOCORE_RSA_MODMUL_HW=1"],

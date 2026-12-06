@@ -151,11 +151,9 @@ static embed_bool der_int(const uint8_t *der, size_t len, size_t *off, uint8_t *
     {
         return EMBED_FALSE;
     }
-    while (val_len != 0 && der[val] == 0)
-    {
-        val += 1;
-        val_len -= 1;
-    }
+    const size_t zeros = EMBED_CALL(memor.run, MemoriaCfg, .src = der + val, .bytes = val_len, .val = 0u);
+    val += zeros;
+    val_len -= zeros;
     if (val_len > width)
     {
         return EMBED_FALSE;
@@ -308,11 +306,7 @@ static uint8_t *put_u32(uint8_t *p, uint32_t v)
 // Write an SSH mpint (4-byte length + optional 0x00 prefix + data). data is big-endian, data_len bytes.
 static uint8_t *put_mpint(uint8_t *p, const uint8_t *data, size_t data_len)
 {
-    size_t off = 0;
-    while (off < data_len && data[off] == 0)
-    {
-        off++;
-    }
+    const size_t off = EMBED_CALL(memor.run, MemoriaCfg, .src = data, .bytes = data_len, .val = 0u);
     const uint8_t *src = data + off;
     size_t src_len = data_len - off;
     embed_bool need_pad = (src_len > 0) && (src[0] & 0x80u);
@@ -359,8 +353,6 @@ void protocore_ssh_rsa_encode_pubkey(const uint8_t *work)
 }
 /** @brief The operands and the outcome. */
 SshRsaVars SshRsaV;
-
-EMBED_END_DECLS
 
 EMBED_END_DECLS
 
