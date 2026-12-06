@@ -1906,11 +1906,30 @@ def owed_includes(srcs):
     return out
 
 
-def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
+def _compile_each(cmds, jobs):
+    """Run each compile of @p cmds, at most @p jobs at a time. The first failure as (src, stderr), or None.
+
+    The objects of one env are independent of each other. Thus they compile in any order, and the link waits for all.
+    """
+    if not cmds:
+        return None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        done = list(pool.map(lambda sc: (sc[0], subprocess.run(sc[1], capture_output=True, text=True, cwd=ROOT)), cmds))
+    for src, p in done:
+        if p.returncode != 0:
+            return src, p.stderr.strip()
+    return None
+
+
+def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, runners=None):
     """Compile an env's sources + its suite into one binary and run it. Returns (rc, output).
 
     Under coverage, each translation unit compiles to its own object under .pio_cov/<env>/. Thus gcovr can find the
-    .gcno files, and the .gcda files of the run go beside them. The plain path stays one compile-and-link command.
+    .gcno files, and the .gcda files of the run go beside them. The objects compile @p jobs at a time. The plain path
+    stays one compile-and-link command.
+
+    @p runners maps a suite directory to its generated runner, or to None where the suite has its own main(). Where the
+    caller gives it, this call does not write a runner. Thus envs that share a suite can build at the same time.
     """
     # The ccache masquerade dir first: it keys on the preprocessed source and flags. Thus the library
     # and Unity compiles repeated across envs hit the cache instead of running the compiler again.
@@ -1951,19 +1970,22 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
             if reached & set(heads):
                 srcs += [os.path.relpath(s, ROOT).replace("\\", "/") for s in lib_srcs]
         # The generator of Unity registers a suite with no main() of its own, as the PlatformIO hook does.
-        has_main = any("int main(" in open(os.path.join(sd, f), encoding="utf-8").read() for f in cases)
-        if not has_main:
-            gen = generate_runner(sd)
-            if gen:
-                srcs.append(os.path.relpath(gen, ROOT).replace("\\", "/"))
+        if runners is not None:
+            gen = runners.get(sd)
+        else:
+            has_main = any("int main(" in open(os.path.join(sd, f), encoding="utf-8").read() for f in cases)
+            gen = None if has_main else generate_runner(sd)
+        if gen:
+            srcs.append(os.path.relpath(gen, ROOT).replace("\\", "/"))
         exe = os.path.join(ROOT, ".pio", "native", name + ".exe")
         os.makedirs(os.path.dirname(exe), exist_ok=True)
         opt = ["-g", "-O0"] if debug else ["-O1"]
         # The coverage counters are the measurement. Thus the optimizer stays out of the way. The worker tests run
         # threads, and a plain counter update from two threads loses counts. gcovr then reads negative hits and ignores
-        # the lines. An atomic update keeps every count.
+        # the lines. An atomic update keeps every count. The .gcno files keep the absolute path of each source. Thus gcov
+        # finds the sources from the object directory of the env, where cov_one runs it.
         if coverage:
-            opt = ["-g", "-O0", "--coverage", "-fprofile-update=atomic"]
+            opt = ["-g", "-O0", "--coverage", "-fprofile-update=atomic", "-fprofile-abs-path"]
         # -O0 writes the unused static dispatch table of each header. A table names the entries of its module, whether
         # the env gates that module in or not. Section GC drops the unreferenced tables at link, the way -O1 drops them
         # at compile. Thus their relocations are never resolved.
@@ -1984,20 +2006,18 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
             objdir = os.path.join(ROOT, COV_BUILD, name)
             os.makedirs(objdir, exist_ok=True)
             objs = []
-            failed = None
+            compiles = []
             for src in srcs:
                 obj = _obj_for(objdir, src)
                 skipped = src in COV_SKIP.get(name, ())
                 c = [flag for flag in base if not (skipped and flag == "--coverage")] + ["-c", src, "-o", obj]
                 if verbose:
                     out_lines.append(" ".join(c))
-                p = subprocess.run(c, capture_output=True, text=True, cwd=ROOT)
-                if p.returncode != 0:
-                    failed = "BUILD FAILED %s (%s)\n%s" % (name, src, p.stderr.strip())
-                    break
+                compiles.append((src, c))
                 objs.append(obj)
+            failed = _compile_each(compiles, jobs)
             if failed:
-                out_lines.append(failed)
+                out_lines.append("BUILD FAILED %s (%s)\n%s" % (name, failed[0], failed[1]))
                 rc_total = 1
                 continue
             cmd = [cc, "--coverage"] + gc + objs + ["-o", exe] + MMGR_HOST_LIBS
@@ -2118,9 +2138,13 @@ def cov_one(gc, name):
     JSON, and not the SonarQube format, because that format keeps only a per-line (branchesToCover, coveredBranches)
     aggregate. Thus the step cannot union two envs that cover different branches of one condition. The JSON of gcovr
     keeps the per-branch counts that --add-tracefile needs.
+
+    gcov writes a .gcov file for each source into its working directory, with a name that the path of the source sets.
+    Envs that measure in parallel thus write the same names. Thus each env runs gcov in its own object directory.
     """
     os.makedirs(os.path.join(ROOT, COV_REPORTS), exist_ok=True)
     js = "%s/%s.json" % (COV_REPORTS, name)
+    objdir = "%s/%s" % (COV_BUILD, name)
     p = subprocess.run(
         gc
         + [
@@ -2129,9 +2153,11 @@ def cov_one(gc, name):
             "--filter",
             "src/.*",
             "--gcov-ignore-parse-errors",
+            "--gcov-object-directory",
+            objdir,
             "--json",
             js,
-            "%s/%s" % (COV_BUILD, name),
+            objdir,
         ],
         capture_output=True,
         text=True,
@@ -2412,22 +2438,61 @@ def cmd_run(a):
     n_pass = n_fail = 0
     t0 = time.time()
     total = len(names)
-    for i, name in enumerate(names, 1):
-        e = envs.get(name)
-        if not e:
-            print("unknown env: %s" % name)
-            failed.append(name)
-            continue
-        rc, out = build_and_run(name, e, a.jobs, a.keep or a.debug, a.verbose, a.debug, a.coverage)
-        status = "PASS" if rc == 0 else "FAIL"
-        print("[%d/%d] %-34s %s" % (i, total, name, status))
-        if rc != 0 or a.verbose:
-            print(out)
+    unknown = [name for name in names if name not in envs]
+    for name in unknown:
+        print("unknown env: %s" % name)
+        failed.append(name)
+    known = [name for name in names if name in envs]
+    # Each runner is written once, before any env builds. Envs share suites, and a runner that one env rewrites while
+    # another compiles it is a torn file.
+    # Each suite directory has its own runner. Thus the runners are written in parallel.
+    dirs = []
+    for name in known:
+        for sd in suite_dirs(envs[name]):
+            if sd not in dirs and os.path.isdir(sd):
+                dirs.append(sd)
+
+    def runner_of(sd):
+        cases = [f for f in sorted(os.listdir(sd)) if f.endswith(".c") and f != GENERATED_RUNNER]
+        has_main = any("int main(" in open(os.path.join(sd, f), encoding="utf-8").read() for f in cases)
+        return None if has_main else generate_runner(sd)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
+        runners = dict(zip(dirs, pool.map(runner_of, dirs)))
+    # The envs build, run and measure in parallel, as ctest runs the CMake build. Each env has its own objects, .gcda
+    # files, binary and tracefile. The workers share the -j count. Thus a run of few envs compiles each env wide.
+    workers = max(1, min(a.jobs, len(known)))
+    per_env = max(1, a.jobs // workers)
+
+    def one(name):
+        rc, out = build_and_run(name, envs[name], per_env, a.keep or a.debug, a.verbose, a.debug, a.coverage, runners)
+        built = "BUILD FAILED" not in out
+        # An env that did not build measured nothing. That is the same as no tracefile from gcovr, for each message
+        # that gcovr gives for an empty build.
+        measured = not a.coverage or (built and cov_one(gc, name))
+        return rc, out, built, measured
+
+    outcome = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(one, name): name for name in known}
+        for i, fut in enumerate(concurrent.futures.as_completed(futures), 1):
+            name = futures[fut]
+            rc, out, built, measured = fut.result()
+            outcome[name] = (rc, out, built, measured)
+            print("[%d/%d] %-34s %s" % (i, len(known), name, "PASS" if rc == 0 else "FAIL"), flush=True)
+            if rc != 0 or a.verbose:
+                print(out, flush=True)
+            if not measured:
+                print("  ERROR: gcovr produced no coverage report for %s" % name, file=sys.stderr)
+    # The record keeps the order of the matrix, whatever order the envs finished in.
+    for name in known:
+        rc, out, built, measured = outcome[name]
         if rc != 0:
             failed.append(name)
-        built = "BUILD FAILED" not in out
         if not built:
             unbuilt.append(name)
+        if not measured:
+            cov_failed.append(name)
         if a.report_out:
             by_suite = {}
             for suite, test, st in parse_unity(out):
@@ -2436,11 +2501,6 @@ def cmd_run(a):
                 n_fail += st == "FAIL"
             for suite, cases in by_suite.items():
                 results.append((name, suite, cases))
-        # An env that did not build measured nothing. That is the same as no tracefile from gcovr, for each message that
-        # gcovr gives for an empty build.
-        if a.coverage and (not built or not cov_one(gc, name)):
-            print("  ERROR: gcovr produced no coverage report for %s" % name, file=sys.stderr)
-            cov_failed.append(name)
     print("\n%d/%d envs passed" % (total - len(failed), total))
     if failed:
         print("failed: " + " ".join(failed))
