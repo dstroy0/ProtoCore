@@ -3873,7 +3873,7 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_msgpack_wire": {
-      "desc": "MessagePack codec (network_drivers/presentation/codec/msgpack). The suite covers every family's first byte taken from the specification's own format overview table (positive/negative fixint, uint/int 8-64, fixstr and str 8/16/32, bin 8/16, fixarray/array 16, fixmap/map 16, nil, false, true, float 32) at each range boundary the table states, the IEEE 754 single and double bit patterns behind 0xca / 0xcb, peek's first-byte-to-type mapping including the never-used 0xc1 and the ext family, decode of every integer width, str/bin views that alias the input, map and array round trips, truncation and sticky-error refusals, and the overflow counter that reports the capacity a buffer should have had.",
+      "desc": "MessagePack codec (network_drivers/presentation/codec/msgpack). The suite covers every family's first byte taken from the specification's own format overview table (positive/negative fixint, uint/int 8-64, fixstr and str 8/16/32, bin 8/16/32, fixarray/array 16/32, fixmap/map 16/32, nil, false, true, float 32) at each range boundary the table states, the IEEE 754 single and double bit patterns behind 0xca / 0xcb, peek's first-byte-to-type mapping including the never-used 0xc1 and the ext family, decode of every integer width, str/bin views that alias the input, map and array round trips, each refusal of each reader, truncation and sticky-error refusals, and the overflow counter that reports the capacity a buffer should have had.",
       "flags": ["-DPROTOCORE_ENABLE_MSGPACK=1"],
       "src": [
         "+<network_drivers/presentation/codec/msgpack/msgpack.c>"
