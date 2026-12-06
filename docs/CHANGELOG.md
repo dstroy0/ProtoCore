@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`22fb2a5`](https://github.com/dstroy0/ProtoCore/commit/22fb2a532597e4724b76bd798111469e212b2c64))
 - update CHANGELOG.md [skip ci] ([`acdea74`](https://github.com/dstroy0/ProtoCore/commit/acdea74d1d58aca3046dbb8fd9040dded43875b4))
 - update test report + coverage [skip ci] ([`7cd6a89`](https://github.com/dstroy0/ProtoCore/commit/7cd6a8920ff267dd5982ce2d06d64b1671bd3d24))
 - update CHANGELOG.md [skip ci] ([`3cab1ea`](https://github.com/dstroy0/ProtoCore/commit/3cab1eacdcbc6df996e52bd09a184c1eb50a2976))
@@ -513,6 +514,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- XMSS signs through a hardware module and checks each signature, and the format job gets the host libraries that the CMake check reads. ([`2ccf3d6`](https://github.com/dstroy0/ProtoCore/commit/2ccf3d65cd20df2a828188a05294cda4dc6019ae))
 - The SHA-3 and hash-based signature macros take the PROTOCORE_ prefix, FEATURES.md states the signature flag, and clang-format formats the FIPS 180 suite. ([`bf710d6`](https://github.com/dstroy0/ProtoCore/commit/bf710d61856eddef83e8ca7af5fb3ec9929d8991))
 - LMS, HSS, XMSS and XMSS^MT signatures verify against the RFC and NIST vectors, and SHA-2 and SHA-3 add their other digests and a stream. ([`b0cd6e9`](https://github.com/dstroy0/ProtoCore/commit/b0cd6e98150c316c8f4c4a37f10cc7056ce39f93))
 - The check of the repo fails when the ini or the test CMake does not match the test matrix, and the ini matches it again. ([`8a65ffe`](https://github.com/dstroy0/ProtoCore/commit/8a65ffe09c160230e385a185e030f628e66bcf6b))
@@ -991,6 +993,9 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`d8d2f5f`](https://github.com/dstroy0/ProtoCore/commit/d8d2f5f2d0da534f6e93b41648346415c1033632))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5a88114`](https://github.com/dstroy0/ProtoCore/commit/5a881149a706b887d57227428a499a3e852526b2))
+- update the ESP32 build footprint table [skip ci] ([`b5943ee`](https://github.com/dstroy0/ProtoCore/commit/b5943ee2566c293d2523e11dc72d11f180b8d6d9))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`6586131`](https://github.com/dstroy0/ProtoCore/commit/6586131fe177e95976e4fc6f686b54324a020b7e))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`bdd81a9`](https://github.com/dstroy0/ProtoCore/commit/bdd81a9c6c34546439bf4d410d31c13179ccee03))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e6451e3`](https://github.com/dstroy0/ProtoCore/commit/e6451e3a2ea0c10fd7ff85936d729864020b0853))
