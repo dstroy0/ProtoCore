@@ -5,9 +5,9 @@
 //
 // The MessagePack specification (github.com/msgpack/msgpack spec.md) publishes one table that fixes
 // this whole format: "format name | first byte (in binary) | first byte (in hex)". Every expected
-// byte below is read off that table and the per-family diagrams beside it, never off this encoder.
+// byte below comes from that table and the diagram of each family beside it, never from this encoder.
 //
-// test_spec_first_byte_table is the load-bearing case: it walks each family across the exact value
+// test_spec_first_byte_table is the most important case. It moves each family across the exact value
 // where the spec's range ends. Thus a boundary written one off - 0x7f/0x80 for fixint, 31/32 for
 // fixstr, 15/16 for fixarray - changes the first byte and the case fails.
 
@@ -39,13 +39,15 @@ static uint8_t g_buf[128];
 // Bind a reader over a literal byte string, whose length is its size minus the C terminator.
 #define RD(lit) EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = (const uint8_t *)(lit), .cap = sizeof(lit) - 1)
 
-// The spec's overview table, family by family, at each range boundary it states.
+// The overview table of the spec, family by family, at each range boundary that it states.
 //
+// ```
 //   positive fixint 0x00-0x7f        uint 8 0xcc   uint 16 0xcd   uint 32 0xce   uint 64 0xcf
 //   negative fixint 0xe0-0xff        int 8  0xd0   int 16  0xd1   int 32  0xd2   int 64  0xd3
 //   fixstr 0xa0-0xbf                 str 8  0xd9   str 16  0xda   str 32  0xdb
 //   bin 8 0xc4   bin 16 0xc5         fixarray 0x90-0x9f   array 16 0xdc
 //   fixmap 0x80-0x8f                 map 16 0xde          nil 0xc0   false 0xc2   true 0xc3
+// ```
 void test_spec_first_byte_table(void)
 {
     // positive fixint stores a 7-bit unsigned integer. Thus 0x7f is its last value
@@ -112,8 +114,8 @@ void test_spec_float32(void)
     ENC(MsgPack.put_float(&w_, 0.0f), "\xca\x00\x00\x00\x00");
 }
 
-// put_label is the encoding's choice of spelling for a map key. The binary packs carry the numeric
-// form. Thus it lands as an int and the name is not written.
+// put_label is the form that the encoding gives to a map key. The binary packs carry the numeric
+// form. Thus it lands as an int, and the encoder does not write the name.
 void test_label_is_the_numeric_spelling(void)
 {
     ENC(MsgPack.put_label(&w_, "bn", -2), "\xfe"); // -2 as a negative fixint is 0x100 - 2
@@ -147,8 +149,8 @@ void test_peek_maps_first_byte_to_type(void)
     }
 }
 
-// 0xc1 is listed "(never used)" and 0xc7-0xc9 / 0xd4-0xd8 are the ext family this codec does not
-// carry. All of them report INVALID and not being read as something else.
+// The spec gives 0xc1 as "(never used)", and 0xc7-0xc9 / 0xd4-0xd8 are the ext family that this codec does not
+// carry. Each of them reports INVALID, and the decoder does not read it as a different item.
 void test_never_used_and_ext_are_invalid(void)
 {
     static const uint8_t BAD[] = {0xc1, 0xc7, 0xc8, 0xc9, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8};
@@ -210,7 +212,7 @@ void test_decode_int_widths(void)
     TEST_ASSERT_EQUAL_INT64(256, s);
 }
 
-// str and bin decode to a view into the source region: the pointer is inside the input, not a copy.
+// str and bin decode to a view into the source region. The pointer is inside the input, and is not a copy.
 void test_decode_str_and_bin_alias_the_input(void)
 {
     static const uint8_t IN[] = {0xa3, 'a', 'b', 'c', 0xc4, 0x02, 0xde, 0xad};
@@ -229,7 +231,7 @@ void test_decode_str_and_bin_alias_the_input(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(IN), r.pos);
 }
 
-// str and bin are separate families: a str header is not read as bin, and the other way round.
+// str and bin are separate families. The decoder does not read a str header as bin, or a bin header as str.
 void test_str_and_bin_families_do_not_cross(void)
 {
     const uint8_t *b = NULL;
@@ -326,7 +328,7 @@ void test_array_16_round_trip(void)
     }
 }
 
-// A header whose payload runs past the end of the region is refused, not read out of bounds.
+// The decoder stops a header whose payload runs past the end of the region, and does not read out of bounds.
 void test_truncated_input_fails_closed(void)
 {
     const char *s = NULL;
@@ -342,18 +344,18 @@ void test_truncated_input_fails_closed(void)
     r = RD("\xc4\x04\x00"); // bin 8 of 4 with 1 byte present
     TEST_ASSERT_FALSE(MsgPack.get_bytes(&r, &b, &n));
 
-    r = RD("\xcd\x01"); // uint 16 missing its second argument byte
+    r = RD("\xcd\x01"); // uint 16 without its second argument byte
     TEST_ASSERT_FALSE(MsgPack.get_uint(&r, &u));
 
-    r = RD("\xdc\x00"); // array 16 missing a count byte
+    r = RD("\xdc\x00"); // array 16 without a count byte
     TEST_ASSERT_FALSE(MsgPack.get_array(&r, &count));
 
     r = RD("\xd9"); // str 8 with no length byte
     TEST_ASSERT_FALSE(MsgPack.get_str(&r, &s, &n));
 }
 
-// The error is sticky: once a read has run off the end, later reads report failure instead of
-// resuming somewhere in the middle of an item.
+// The error is sticky. After a read runs off the end, later reads report failure. They do not start again
+// in the middle of an item.
 void test_error_is_sticky(void)
 {
     static const uint8_t IN[] = {0xcd, 0x01, 0x00}; // a valid uint 16 follows nothing
@@ -496,8 +498,8 @@ void test_decode_int_takes_every_width(void)
     TEST_ASSERT_EQUAL_INT64(-1, s);
 }
 
-// An empty region, a format byte of another family, and a head that runs past the region are each refused, and the
-// error of the region is set.
+// The decoder stops an empty region, a format byte of another family, and a head that runs past the region. Each of
+// them sets the error of the region.
 void test_each_reader_refuses_what_it_does_not_hold(void)
 {
     uint64_t u = 0;

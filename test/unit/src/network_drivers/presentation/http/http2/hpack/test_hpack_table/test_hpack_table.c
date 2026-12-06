@@ -8,8 +8,8 @@
 // of three in order. After each block, the case reads the dynamic table back through indexes 62 and on, and compares
 // it with the table that the RFC prints. The index past the last entry is a decoding error.
 //
-// Around them are the sec 6.3 size update, the sec 4.4 entry that is bigger than the table, a ring that wraps, each
-// refusal of a malformed block, and the encoder of the server.
+// Other cases test the sec 6.3 size update, the sec 4.4 entry that is bigger than the table, and a ring that wraps.
+// They also test each malformed block that the decoder stops, and the encoder of the server.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -238,7 +238,8 @@ static const char RESP1[] = ":status: 302\ncache-control: private\ndate: Mon, 21
 static const char RESP2[] = ":status: 307\ncache-control: private\ndate: Mon, 21 Oct 2013 20:13:21 GMT\n"
                             "location: https://www.example.com\n";
 static const char RESP3[] = ":status: 200\ncache-control: private\ndate: Mon, 21 Oct 2013 20:13:22 GMT\n"
-                            "location: https://www.example.com\ncontent-encoding: gzip\n"
+                            "location: https://www.example.com\n"
+                            "content-encoding: gzip\n"
                             "set-cookie: foo=ASDJKHQKBZXOQWEOPIUAXQWEOIU; max-age=3600; version=1\n";
 static const char RESP_T1[] = "location: https://www.example.com\ndate: Mon, 21 Oct 2013 20:13:21 GMT\n"
                               "cache-control: private\n:status: 302\n";
@@ -377,7 +378,7 @@ void test_a_malformed_block_is_a_decoding_error(void)
     static const uint8_t VALUE_PAST_BLOCK[] = {0x41, 0x05, 'a'};
     static const uint8_t PLAIN_CUT[] = {0x0F};
 
-    TEST_ASSERT_FALSE(decode(INDEX_0, sizeof(INDEX_0))); // sec 6.1: index 0 is not used
+    TEST_ASSERT_FALSE(decode(INDEX_0, sizeof(INDEX_0))); // sec 6.1: no entry has index 0
     TEST_ASSERT_FALSE(decode(INDEX_PAST, sizeof(INDEX_PAST)));
     TEST_ASSERT_FALSE(decode(INDEX_CUT, sizeof(INDEX_CUT)));
     TEST_ASSERT_FALSE(decode(NAME_INDEX_CUT, sizeof(NAME_INDEX_CUT)));

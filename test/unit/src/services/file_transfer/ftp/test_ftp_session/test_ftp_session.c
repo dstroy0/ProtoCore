@@ -3,13 +3,13 @@
 //
 // The FTP client session (services/file_transfer/ftp/ftp_session.c) over a real TCP client.
 //
-// RFC 959 sec 5.4 prints the minimum command sequence a STOR needs; this drives it a step at a
-// time, the way the caller does. The session is non-blocking: each call answers BUSY until the
-// server's reply is in. Thus the loop below delivers a reply through the connected pcb and calls
-// again. The host pcb model captures what goes out. Thus the commands are read off the wire.
+// RFC 959 sec 5.4 prints the minimum command sequence that a STOR needs. This suite runs it one step at a time, as
+// the caller does. The session does not block, and each call answers BUSY until the reply of the server arrives. Thus
+// the loop below gives a reply through the connected pcb and calls again. The host pcb model keeps what goes out. Thus
+// the suite reads the commands off the wire.
 //
-// test_ftp covers the wire codec these steps build and parse. This covers the state machine that
-// orders them, its refusals, and what it does with a connection that never comes up.
+// test_ftp tests the wire codec that these steps build and parse. This suite tests the state machine that puts them
+// in order. It also tests the requests that the session stops, and a connection that never comes up.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/file_transfer/ftp/ftp_session/ftp_session.c"
@@ -41,7 +41,7 @@ void setUp(void)
         TcpClientV.cid = i;
         TcpClient.close(protocore_tcp_client_span());
     }
-    // A stack that holds no connection, and a peer that holds none and has captured nothing.
+    // A stack that holds no connection, and a peer that holds none and keeps no capture.
     host_peer_begin();
     uint8_t *work = protocore_ftp_session_span();
     if (work)
@@ -130,10 +130,10 @@ void test_both_handles_are_seated_closed(void)
 }
 
 // ---------------------------------------------------------------------------
-// What it refuses before dialing
+// What it stops before it connects
 // ---------------------------------------------------------------------------
 
-// A transfer with no host, no path or no source has nothing to send. Thus no connection is opened.
+// A transfer with no host, no path or no source has nothing to send. Thus the session opens no connection.
 void test_an_incomplete_request_opens_nothing(void)
 {
     uint8_t *work = protocore_ftp_session_span();
@@ -164,7 +164,7 @@ void test_an_incomplete_request_opens_nothing(void)
 // RFC 959 sec 5.4: the command sequence
 // ---------------------------------------------------------------------------
 
-// The first call dials and waits for the greeting: the client sends nothing until the server speaks first
+// The first call connects and waits for the first reply. The client sends nothing until the server speaks first
 // (RFC 959 sec 5.4 - the server-PI sends 220 on connect).
 void test_the_session_waits_for_the_greeting_before_sending(void)
 {
@@ -204,7 +204,7 @@ void test_the_login_sequence_is_user_pass_type_epsv(void)
                                     .other = ("EPSV\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// A login the server refuses ends the transfer and not sending the next command.
+// A login that the server does not accept ends the transfer, and the session sends no next command.
 void test_a_refused_login_ends_the_transfer(void)
 {
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
@@ -237,7 +237,7 @@ void test_epsv_opens_the_data_connection_and_sends_stor(void)
                                     .other = ("STOR /upload/O1234.nc\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// A server that answers 500 to EPSV gets PASV instead, which is why the fallback is there.
+// A server that answers 500 to EPSV gets PASV instead. The fallback exists for this server.
 void test_a_refused_epsv_falls_back_to_pasv(void)
 {
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
@@ -285,7 +285,7 @@ static const char *find_sent(const char *text)
                                             .other = text, .other_cap = MMGR_CARCER_MAX);
 }
 
-// The greeting, the login and TYPE I, up to the point where the session waits for the answer to EPSV.
+// The first reply, the login and TYPE I, up to the point where the session waits for the answer to EPSV.
 static void login_to_epsv(void)
 {
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
@@ -299,7 +299,7 @@ static void login_to_epsv(void)
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
 }
 
-// After the 1xx to STOR, the payload goes out on the data connection, and the session closes that connection to mark
+// After the 1xx to STOR, the payload goes out on the data connection. The session closes that connection to mark
 // the end of the file (RFC 959 sec 3.4). The 226 that follows ends the transfer, and the session sends QUIT.
 static void stream_and_finish(uint16_t data_port)
 {
@@ -493,8 +493,8 @@ static void reset_after(const char *const *replies, size_t count)
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
 }
 
-// A command that the control connection does not take ends the transfer: USER, PASS, TYPE I after a 230 to PASS or
-// to USER, and PASV after a refused EPSV.
+// A command that the control connection does not take ends the transfer. These commands are USER, PASS, TYPE I after
+// a 230 to PASS or to USER, and PASV after an EPSV that the server does not accept.
 void test_a_command_the_connection_does_not_take_fails_the_transfer(void)
 {
     static const char *const USER[] = {"220 ready\r\n"};

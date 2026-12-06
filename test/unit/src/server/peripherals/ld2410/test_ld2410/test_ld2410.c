@@ -3,15 +3,14 @@
 //
 // Host tests for the HLK-LD2410 mmWave radar codec (server/peripherals/ld2410/ld2410.h).
 //
-// The governing document is Hi-Link's "HLK-LD2410 Human presence sensing module - Serial
-// communication protocol", V1.02. It prints whole frames in hex: sec 2.2.1 the enable-configuration
-// command and its ACK, 2.2.2 end configuration, 2.2.5 / 2.2.6 engineering mode on and off, 2.2.11
-// restart, and sec 2.3.2 one normal-mode and one engineering-mode report frame.
+// The source document is the "HLK-LD2410 Human presence sensing module - Serial communication protocol" of Hi-Link,
+// V1.02. It prints whole frames in hex. Sec 2.2.1 has the enable-configuration command and its ACK, and 2.2.2 has
+// end configuration. Sec 2.2.5 and 2.2.6 have engineering mode on and off, and 2.2.11 has restart. Sec 2.3.2 has one
+// normal-mode report frame and one engineering-mode report frame.
 //
-// test_v102_published_report_frames is the load-bearing case: those two report frames are the only
-// published octets that exercise every field of the payload at once. Thus decoding them field by
-// field is what proves the offsets, the little-endian distances, and the engineering block are
-// where the document puts them and not where the parser happens to look.
+// test_v102_published_report_frames is the most important case. Those two report frames are the only published
+// octets that put a value in each field of the payload at once. The case decodes them field by field. Thus it proves
+// that the offsets, the little-endian distances and the engineering block are where the document puts them.
 
 #include "memoria_operor/memoria_operor.h"
 #include "server/peripherals/ld2410/ld2410.h"
@@ -31,9 +30,9 @@ void tearDown(void)
 //   F4 F3 F2 F1 | 0D 00 | 02 AA 02 51 00 00 00 00 3B 00 00 55 00 | F8 F7 F6 F5
 // ```
 //
-// Payload per Table 9 / Table 11: data type 0x02, head 0xAA, target state, 2-octet moving distance,
-// moving energy, 2-octet stationary distance, stationary energy, 2-octet detection distance, tail
-// 0x55, check 0x00. Distances are little-endian. Thus 51 00 is 0x0051 = 81 cm.
+// The payload follows Table 9 and Table 11. It has data type 0x02, head 0xAA, the target state, the 2-octet moving
+// distance and the moving energy. Then it has the 2-octet stationary distance, the stationary energy, and the 2-octet
+// detection distance. Then it has tail 0x55 and check 0x00. Distances are little-endian. Thus 51 00 is 0x0051 = 81 cm.
 static const uint8_t BASIC[23] = {0xF4, 0xF3, 0xF2, 0xF1, 0x0D, 0x00, 0x02, 0xAA, 0x02, 0x51, 0x00, 0x00,
                                   0x00, 0x00, 0x3B, 0x00, 0x00, 0x55, 0x00, 0xF8, 0xF7, 0xF6, 0xF5};
 
@@ -164,8 +163,8 @@ void test_v102_target_state_drives_presence_and_distance(void)
     TEST_ASSERT_EQUAL_UINT16(0u, Ld2410.cm);
 }
 
-// Every guard sec 2.3.1 states: the frame header, the length agreeing with the buffer, the footer,
-// the data-type octet, the 0xAA head and the 0x55 tail.
+// Each guard of sec 2.3.1: the frame header, a length equal to the buffer, the footer, the data-type octet,
+// the 0xAA head and the 0x55 tail.
 void test_malformed_report_frames_are_refused(void)
 {
     Ld2410Report r;
@@ -307,7 +306,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
     TEST_ASSERT_EQUAL_UINT16(81u, r.moving_cm);
     TEST_ASSERT_EQUAL_UINT8(LD2410_STATE_STATIC, r.state);
 
-    // The stream is back in sync for the next frame, including a different frame kind.
+    // The stream is back in sync for the next frame, also for a different frame kind.
     feed_noise(&s, &r);
     for (size_t i = 0; i + 1u < sizeof(ENGINEERING); i++)
     {
@@ -360,8 +359,8 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
     TEST_ASSERT_EQUAL_UINT16(81u, r.moving_cm);
 }
 
-// A length field larger than the reassembler's buffer is dropped and not overrunning it, and
-// the stream recovers to decode the next real frame.
+// The reassembler drops a length field larger than its buffer, and does not write past the buffer. The stream then
+// decodes the next real frame.
 void test_stream_drops_an_absurd_length_and_recovers(void)
 {
     Ld2410Stream s;
@@ -396,8 +395,8 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
     TEST_ASSERT_TRUE(Ld2410.ok);
 }
 
-// A frame whose body fails the parser is dropped, and the reassembler resyncs and not staying
-// wedged on it.
+// The reassembler drops a frame whose body fails the parser. It then finds the next frame, and does not stop on the
+// bad one.
 void test_stream_drops_a_bad_frame_and_keeps_going(void)
 {
     Ld2410Stream s;
@@ -578,8 +577,8 @@ void test_command_encoders_fail_closed(void)
     TEST_ASSERT_EQUAL_size_t(0u, Ld2410.n);
 }
 
-// V1.02 Table 5: an ACK's command word is the request's with 0x0100 set, followed by a 2-octet
-// status. Both published ACKs are decoded here.
+// V1.02 Table 5: the command word of an ACK is the command word of the request with 0x0100 set. A 2-octet status
+// follows it. The case decodes the two published ACKs.
 void test_v102_published_ack_frames(void)
 {
     // 2.2.1 enable-configuration ACK: status 0, protocol version 0x0001, buffer size 0x0040
@@ -772,10 +771,9 @@ void test_malformed_ack_frames_are_refused(void)
     TEST_ASSERT_FALSE(Ld2410.ok);
 }
 
-// ---- the UART binding: begin, poll, last, set_engineering and restart
-// ------------------------------------------------ native_ld2410 builds the bus arm, and the host UART seam records
-// each write and gives the preload queue to each read. native_ld2410_nobus builds the arm with no bus, where each entry
-// reports that nothing is there.
+// ---- the UART binding: begin, poll, last, set_engineering and restart ----------------------------------------------
+// native_ld2410 builds the bus arm. The host UART seam records each write, and gives the preload queue to each read.
+// The environment native_ld2410_nobus builds the arm with no bus, where each entry reports that nothing is there.
 
 static const Ld2410Report *uart_last(void)
 {
@@ -816,7 +814,7 @@ void test_poll_takes_report_frames_off_the_uart(void)
     TEST_ASSERT_EQUAL_UINT8(1u, uart_last()->engineering);
     protocore_bus_host_reset();
 #else
-    TEST_ASSERT_FALSE(Ld2410.ok); // no UART was opened
+    TEST_ASSERT_FALSE(Ld2410.ok); // the call opened no UART
     TEST_ASSERT_FALSE(uart_poll());
     TEST_ASSERT_NULL(uart_last());
 #endif

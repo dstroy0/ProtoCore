@@ -1,16 +1,15 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the IKEv2 message and payload codec (services/security/ikev2/ikev2.h), the exchange of its two
-// roles, the key schedules of RFC 7296 sec 2.14, 2.17 and 2.18, the fragments of RFC 7383, and the signature AUTH
-// methods against signatures that OpenSSL made.
+// Host tests for the IKEv2 message and payload codec (ikev2.h). The suite also tests the exchange of its two roles,
+// and the key schedules of RFC 7296 sec 2.14, 2.17 and 2.18. It tests the fragments of RFC 7383, and the signature
+// AUTH methods against signatures that OpenSSL made.
 //
-// RFC 7296 sec 3.1 Figure 4 fixes the 28-octet IKE header field by field, and sec 3.2 fixes the
-// generic payload header that every payload begins with. test_rfc7296_ike_header_layout is the
-// load-bearing case: every expected octet in it is read straight off that figure and the field list
-// beneath it. Thus a wrong offset or a little-endian integer cannot pass. The typed payloads below
-// come from sec 3.3 through 3.15 the same way, and the Curve25519 key exchange (Diffie-Hellman Group
-// Num 31, RFC 8031 sec 3) is checked against RFC 7748 sec 6.1's published X25519 test vector.
+// RFC 7296 sec 3.1 Figure 4 sets the 28-octet IKE header field by field. Sec 3.2 sets the generic payload header
+// that each payload starts with. test_rfc7296_ike_header_layout is the most important case. Each expected octet in
+// it comes from that figure and the field list below it. Thus a wrong offset or a little-endian integer cannot pass.
+// The typed payloads below come from sec 3.3 through 3.15 in the same way. The case compares the Curve25519 key
+// exchange (Diffie-Hellman Group Num 31, RFC 8031 sec 3) with the published X25519 test vector of RFC 7748 sec 6.1.
 
 #include "crypto/mac/hmac_sha256/hmac_sha256.h" // the PRF of the key schedule, recomputed here apart from the module
 #include "memoria_operor/memoria_operor.h"
@@ -106,7 +105,7 @@ void test_rfc7296_ike_header_layout(void)
     }
 }
 
-// The Length is stamped last, once the payloads are laid down. Thus it is patched at octets 24..27.
+// The encoder writes the Length last, after the payloads. Thus it writes the Length at octets 24..27.
 void test_length_is_patched_in_place(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (32));
@@ -119,7 +118,7 @@ void test_length_is_patched_in_place(void)
     TEST_ASSERT_EQUAL_HEX8(0xAD, g_out[25]);
     TEST_ASSERT_EQUAL_HEX8(0xBE, g_out[26]);
     TEST_ASSERT_EQUAL_HEX8(0xEF, g_out[27]);
-    TEST_ASSERT_EQUAL_HEX8(0x00, g_out[23]); // nothing before the field is touched
+    TEST_ASSERT_EQUAL_HEX8(0x00, g_out[23]); // the encoder changes nothing before the field
     TEST_ASSERT_EQUAL_HEX8(0x00, g_out[28]); // nor after it
 
     IkeV.out.cap = 27;
@@ -131,8 +130,8 @@ void test_length_is_patched_in_place(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// RFC 7296 sec 3.2: Next Payload, the Critical bit at 0x80 of the second octet with RESERVED clear,
-// then a Payload Length that counts the generic header itself.
+// RFC 7296 sec 3.2: Next Payload, then the Critical bit at 0x80 of the second octet with RESERVED clear. Then a
+// Payload Length that counts the generic header itself.
 void test_rfc7296_generic_payload_header(void)
 {
     TEST_ASSERT_EQUAL_INT(4, PROTOCORE_IKE_PAYLOAD_HDR_LEN);
@@ -182,8 +181,8 @@ void test_rfc7296_generic_payload_header(void)
     TEST_ASSERT_EQUAL_size_t(0, IkeV.n);
 }
 
-// RFC 7296 sec 3.1: payloads are identified by the header's Next Payload and then by each payload's
-// own, until a Next Payload of zero says none follow.
+// RFC 7296 sec 3.1: the Next Payload of the header names the first payload. The Next Payload of each payload names
+// the next, until a Next Payload of zero says that none follow.
 void test_payload_chain_is_walked_forward(void)
 {
     // Three payloads: Nonce(8) -> Notify(12) -> Delete(8), chained by their Next Payload fields.
@@ -222,8 +221,8 @@ void test_payload_chain_is_walked_forward(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// A Payload Length below the generic header, or one that runs past the payload area, is malformed:
-// the walk stops and not reading outside the message.
+// A Payload Length below the generic header, or one that runs past the payload area, is malformed. The walk stops,
+// and does not read outside the message.
 void test_payload_chain_rejects_bad_lengths(void)
 {
     IkePayloadIter it;
@@ -260,10 +259,10 @@ void test_payload_chain_rejects_bad_lengths(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// RFC 7296 sec 3.3 the SA payload, sec 3.3.1 the Proposal Substructure (Last Substruc, RESERVED,
-// Proposal Length, Proposal Num, Protocol ID, SPI Size, Num Transforms), sec 3.3.2 the Transform
-// Substructure (Last Substruc, RESERVED, Transform Length, Transform Type, RESERVED, Transform ID),
-// and sec 3.3.5 the Key Length attribute in TV form: the Attribute Format bit set with type 14.
+// RFC 7296 sec 3.3 gives the SA payload. Sec 3.3.1 gives the Proposal Substructure: Last Substruc, RESERVED,
+// Proposal Length, Proposal Num, Protocol ID, SPI Size and Num Transforms. Sec 3.3.2 gives the Transform
+// Substructure: Last Substruc, RESERVED, Transform Length, Transform Type, RESERVED and Transform ID. Sec 3.3.5
+// gives the Key Length attribute in TV form: the Attribute Format bit set with type 14.
 void test_rfc7296_sa_proposal_transform_tree(void)
 {
     static const IkeTransform TRANSFORMS[3] = {
@@ -284,13 +283,13 @@ void test_rfc7296_sa_proposal_transform_tree(void)
 
     //  4 generic header + 8 proposal header + 12 (ENCR with attribute) + 8 (PRF) + 8 (DH) = 40
     static const uint8_t WANT[40] = {
-        34,   0x00, 0x00, 0x28,                 // SA payload: next = KE, Payload Length 40
-        0x00, 0x00, 0x00, 0x24,                 // Last Substruc 0, RESERVED, Proposal Length 36
-        1,    1,    0,    3,                    // Proposal Num 1, Protocol IKE, SPI Size 0, 3 transforms
-        3,    0x00, 0x00, 0x0C, 1, 0x00, 0, 20, // more follow, len 12, ENCR, id 20 (AES-GCM 16)
-        0x80, 0x0E, 0x01, 0x00,                 // AF|Key Length(14), 256 bits
-        3,    0x00, 0x00, 0x08, 2, 0x00, 0, 5,  // more follow, len 8, PRF, id 5
-        0,    0x00, 0x00, 0x08, 4, 0x00, 0, 31, // last, len 8, DH, Group Num 31
+        34,   0x00, 0x00, 0x28,                 // SA payload: next = KE, Payload Length 40.
+        0x00, 0x00, 0x00, 0x24,                 // Last Substruc 0, RESERVED, Proposal Length 36.
+        1,    1,    0,    3,                    // Proposal Num 1, Protocol IKE, SPI Size 0, 3 transforms.
+        3,    0x00, 0x00, 0x0C, 1, 0x00, 0, 20, // more follow, len 12, ENCR, id 20 (AES-GCM 16).
+        0x80, 0x0E, 0x01, 0x00,                 // AF|Key Length(14), 256 bits.
+        3,    0x00, 0x00, 0x08, 2, 0x00, 0, 5,  // more follow, len 8, PRF, id 5.
+        0,    0x00, 0x00, 0x08, 4, 0x00, 0, 31, // last, len 8, DH, Group Num 31.
     };
     TEST_ASSERT_EQUAL_size_t(40, IkeV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_out, 40);
@@ -522,7 +521,7 @@ void test_rfc7296_notify_payload(void)
     TEST_ASSERT_EQUAL_size_t(3, IkeV.notify_ref.data_len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, IkeV.notify_ref.data, 3);
 
-    // A Notify concerning no existing SA carries Protocol ID and SPI Size zero and no SPI.
+    // A Notify about no SA carries Protocol ID and SPI Size zero, and no SPI.
     IkeV.prop.protocol_id = IKE_PROTO_NONE;
     IkeV.prop.spi = NULL;
     IkeV.prop.spi_size = 0;
@@ -574,7 +573,7 @@ void test_rfc7296_delete_payload(void)
     TEST_ASSERT_EQUAL_UINT16(2, IkeV.delete_ref.num_spis);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SPIS, IkeV.delete_ref.spis, 8);
 
-    // Deleting the IKE SA itself names no SPI (sec 3.11).
+    // A delete of the IKE SA itself names no SPI (sec 3.11).
     IkeV.prop.protocol_id = IKE_PROTO_IKE;
     IkeV.prop.spi_size = 0;
     IkeV.prop.num_spis = 0;
@@ -595,7 +594,7 @@ void test_rfc7296_delete_payload(void)
 }
 
 // RFC 7296 sec 3.13: Number of TSs then three RESERVED octets. Sec 3.13.1: each selector is TS Type,
-// IP Protocol ID, Selector Length, Start Port, End Port, Starting Address, Ending Address. TS Type 7
+// IP Protocol ID, Selector Length, Start Port, End Port, the start address and the end address. TS Type 7
 // is TS_IPV4_ADDR_RANGE. Thus its addresses are 4 octets and the selector is 16 octets long.
 void test_rfc7296_traffic_selectors(void)
 {
@@ -735,7 +734,7 @@ void test_rfc7296_configuration_payload(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// RFC 7296 sec 3.14 as RFC 5282 sec 3 rewrites it: the Encrypted payload carries the Initialization
+// RFC 7296 sec 3.14, as RFC 5282 sec 3 changes it. The Encrypted payload carries the Initialization
 // Vector, the Ciphertext and the Integrity Checksum Data end to end behind the generic header. RFC
 // 5282 sec 3.1 gives AES-GCM an 8-octet IV and sec 3.2 a 16-octet ICV.
 void test_rfc5282_sk_payload_envelope(void)
@@ -849,8 +848,8 @@ void test_rfc7748_curve25519_key_exchange(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K, secret, 32);
 }
 
-// Only Group Num 31 is implemented, and its values are 32 octets. Anything else produces nothing
-// and not a shorter or a wrong-group key.
+// The code has only Group Num 31, and its values are 32 octets. Each other group gives nothing, and does not give
+// a shorter key or a key of the wrong group.
 void test_dh_refuses_other_groups_and_lengths(void)
 {
     static const uint8_t PRIV[32] = {1};
@@ -940,8 +939,8 @@ void test_rfc7296_suite_key_lengths(void)
     TEST_ASSERT_TRUE(IkeV.ok);
     TEST_ASSERT_EQUAL_size_t(20, lens.sk_e);
 
-    // A PRF this schedule does not implement, an unknown integrity transform, and a key length that
-    // is not a whole number of octets, are each refused and not guessed at.
+    // The schedule stops an unknown PRF, an unknown integrity transform, and a key length that is not
+    // a whole number of octets. It does not make a guess for them.
     suite.prf = 2;
     Ike.suite_keylengths(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -1035,8 +1034,8 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// RFC 7296 sec 2.6: a stateless COOKIE is a version identifier for the secret it was made with,
-// followed by a hash over Ni, IPi, SPIi and that secret. The responder recomputes it and compares.
+// RFC 7296 sec 2.6: a stateless COOKIE is a version identifier for the secret that made it. A hash over Ni, IPi,
+// SPIi and that secret follows it. The responder calculates it again and compares.
 void test_rfc7296_stateless_cookie(void)
 {
     TEST_ASSERT_EQUAL_INT(33, PROTOCORE_IKE_COOKIE_LEN); // one version octet plus a SHA-256 hash
@@ -1061,7 +1060,7 @@ void test_rfc7296_stateless_cookie(void)
     IkeV.out.cap = sizeof(cookie);
     Ike.cookie_compute(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(33, IkeV.n);
-    TEST_ASSERT_EQUAL_HEX8(7, cookie[0]); // VersionIDofSecret leads. Thus the secret can be rotated
+    TEST_ASSERT_EQUAL_HEX8(7, cookie[0]); // VersionIDofSecret is first. Thus the responder can change the secret
 
     IkeV.notify.cookie = cookie;
     IkeV.notify.cookie_len = sizeof(cookie);
@@ -1083,8 +1082,8 @@ void test_rfc7296_stateless_cookie(void)
 
     // sec 2.6 writes the cookie as <VersionIDofSecret> | Hash(Ni | IPi | SPIi | <secret>). Thus the
     // version octet sits outside the hash. It names which secret to recompute with, and a verify
-    // takes it from the cookie itself. Changing it therefore changes which secret the caller looks
-    // up, not whether the hash agrees.
+    // takes it from the cookie itself. Thus a change to it changes the secret that the caller looks up. It does not
+    // change the result of the hash compare.
     uint8_t reversioned[PROTOCORE_IKE_COOKIE_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (reversioned), .src = (cookie), .bytes = (sizeof(reversioned)));
     reversioned[0] = (uint8_t)(reversioned[0] ^ 0x01);
@@ -1507,8 +1506,8 @@ void test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction(void)
     TEST_ASSERT_EQUAL_size_t(0u, ex_len2);
 }
 
-// Each step runs only in its own state. IKE_AUTH before IKE_SA_INIT ends builds nothing, and a second IKE_SA_INIT
-// response to an initiator that has moved on is refused.
+// Each step runs only in its own state. IKE_AUTH before the end of IKE_SA_INIT builds nothing. The initiator stops
+// a second IKE_SA_INIT response after it goes to the next state.
 void test_rfc7296_a_step_out_of_order_does_nothing(void)
 {
     ex_initiator_start();
@@ -1576,8 +1575,8 @@ void test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// RFC 7296 sec 2.18: the new IKE SA takes SKEYSEED = prf(SK_d (old), g^ir (new) | Ni | Nr), and then the keys of sec
-// 2.14 with the new SPIs. This test recomputes both steps with HMAC-SHA-256.
+// RFC 7296 sec 2.18: the new IKE SA takes SKEYSEED = prf(SK_d (old), g^ir (new) | Ni | Nr). Then it takes the keys of
+// sec 2.14 with the new SPIs. This test calculates the two steps again with HMAC-SHA-256.
 void test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d(void)
 {
     ex_sa_init();
@@ -1625,7 +1624,8 @@ void test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d(void)
     // The new SK_d is not the old one.
     TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = keys.sk_d, .other = old_sk_d, .bytes = 32u) != 0);
 
-    // Sec 2.18 requires a new key exchange. A rekey without g^ir, or with a secret too long for Group 31, is refused.
+    // Sec 2.18 requires a new key exchange. The call stops a rekey without g^ir, or with a secret too long for
+    // Group 31.
     IkeV.keymat.dh_secret = NULL;
     Ike.rekey_derive_keys(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -1643,8 +1643,9 @@ void test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d(void)
 // Message fragmentation (RFC 7383)
 // ---------------------------------------------------------------------------
 
-// RFC 7383 sec 2.5: the Encrypted Fragment payload is the generic payload header, then Fragment Number and Total
-// Fragments as two 16-bit fields, then the IV, the ciphertext and the ICV. A parse of the body gives each part back.
+// RFC 7383 sec 2.5: the Encrypted Fragment payload starts with the generic payload header. Then come Fragment Number
+// and Total Fragments as two 16-bit fields, then the IV, the ciphertext and the ICV. A parse of the body gives each
+// part back.
 void test_rfc7383_encrypted_fragment_payload_layout(void)
 {
     static const uint8_t IV[8] = {0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7};
@@ -1733,9 +1734,8 @@ void test_rfc7383_fragment_counters_are_checked(void)
     TEST_ASSERT_TRUE(IkeV.ok);
 }
 
-// RFC 7383 sec 2.6: the receiver keeps the fragments in any order of arrival, and merges them in the order of their
-// numbers when each one has come. A second copy of a fragment, and a fragment with another Total Fragments, are
-// refused.
+// RFC 7383 sec 2.6: the receiver keeps the fragments in any order of arrival. When each one arrives, it merges them
+// in the order of their numbers. It stops a second copy of a fragment, and a fragment with another Total Fragments.
 void test_rfc7383_fragments_reassemble_in_number_order(void)
 {
     static IkeFragReasm reasm;
@@ -1761,7 +1761,7 @@ void test_rfc7383_fragments_reassemble_in_number_order(void)
         TEST_ASSERT_TRUE(IkeV.ok);
         if (i == 0u)
         {
-            // A copy of fragment 3, and a fragment that names 4 as the total, are refused.
+            // The receiver stops a copy of fragment 3, and a fragment that names 4 as the total.
             Ike.frag_reasm_add(ikev2_work);
             TEST_ASSERT_FALSE(IkeV.ok);
             IkeV.frag.frag_num = 1u;
@@ -1786,8 +1786,8 @@ void test_rfc7383_fragments_reassemble_in_number_order(void)
     TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
 }
 
-// A reassembly that is not whole gives nothing. A fragment past PROTOCORE_IKE_FRAG_MAX, and one past the room of the
-// pool, are refused.
+// A reassembly that is not whole gives nothing. The receiver stops a fragment past PROTOCORE_IKE_FRAG_MAX, and a
+// fragment past the room of the pool.
 void test_rfc7383_reassembly_refuses_what_it_cannot_hold(void)
 {
     static IkeFragReasm reasm;
@@ -1990,7 +1990,7 @@ void test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies(void)
     Ike.auth_verify_ecdsa_p256(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 
-    // A signature buffer shorter than r | s, and no private key, are refused.
+    // The call stops a signature buffer shorter than r | s, and a call with no private key.
     sig_inputs(NULL, 0u);
     IkeV.auth.priv = SIG_P256_PRIV;
     IkeV.out.buf = sig;

@@ -10,7 +10,7 @@
 // order, big-endian register order, byte counts and the +0x80 exception function code.
 
 #include "memoria_operor/memoria_operor.h"
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the pool of the accepted connection
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the pool of the accepted connection.
 #include "network_drivers/transport/tcp/server/server.h"     // TcpListener: port 502 of the live cases
 #include "server/clock/clock.h"                              // Clock.millis: what a dispatch pass stamps
 #include "server/core/proto_handler/proto_handler.h"         // ProtoHandler: the handler that Modbus.handler gives
@@ -900,7 +900,7 @@ void test_a_response_that_does_not_fit_changes_no_state(void)
 // event to the handler of Modbus.handler, as the session does.
 
 #define MODBUS_TCP_PORT 502u
-#define MODBUS_SLOT 0u // the accepted connection takes the lowest free slot of the pool
+#define MODBUS_SLOT 0u // the accepted connection takes the lowest free entry of the pool
 
 static uint8_t g_wire[2u * MODBUS_ADU_MAX];
 
@@ -930,7 +930,7 @@ static void tcp_end(void)
     TcpListener.stop(protocore_tcp_listener_span());
 }
 
-// Gives the data event of the slot to the handler of Modbus, and lets the response reach the peer.
+// Gives the data event of the connection to the handler of Modbus, and lets the response reach the peer.
 static void tcp_data(void)
 {
     host_peer_pump();

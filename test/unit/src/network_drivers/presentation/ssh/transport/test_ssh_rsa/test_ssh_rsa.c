@@ -6,9 +6,9 @@
  * @brief The RSA host key of SSH: the load from NVS, the "ssh-rsa" blob, and the signature of the host.
  *
  * The key is the RSA-2048 key of test/vectors/openssl_rsa_2048_sign.json. OpenSSL encodes it as PKCS#1 (RFC 8017
- * appendix A.1.2) and as PKCS#8 (RFC 5208 sec 5). ssh-keygen gives its "ssh-rsa" blob (RFC 4253 sec 6.6), and openssl
- * gives its signatures (RFC 8332). tools/crypto/gen_ssh_rsa_vectors.py writes them into ssh_rsa_data.inc. Thus each
- * expected byte comes from a tool other than the code under test.
+ * appendix A.1.2). It also encodes it as PKCS#8 (RFC 5208 sec 5). The tool ssh-keygen gives its "ssh-rsa" blob
+ * (RFC 4253 sec 6.6), and openssl gives its signatures (RFC 8332). The script tools/crypto/gen_ssh_rsa_vectors.py
+ * writes them into ssh_rsa_data.inc. Thus each expected byte comes from a tool other than the code under test.
  */
 
 #include "memoria_operor/memoria_operor.h"
@@ -96,8 +96,8 @@ void test_a_pkcs1_key_gives_the_same_key(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_MODULUS, ssh_host_pubkey.n, PROTOCORE_RSA_KEY_BYTES);
 }
 
-// RFC 4253 sec 6.6: string "ssh-rsa", mpint e, mpint n. The top bit of n is set, and so its mpint has a 0x00 octet
-// first (RFC 4251 sec 5). The blob is the one that ssh-keygen gives for the same key.
+// RFC 4253 sec 6.6: string "ssh-rsa", mpint e, mpint n. The top bit of n is 1, and so its mpint has a 0x00 octet
+// first (RFC 4251 sec 5). The blob is equal to the blob that ssh-keygen gives for the same key.
 void test_the_public_key_blob_is_the_blob_of_ssh_keygen(void)
 {
     uint8_t blob[SSH_RSA_PUBKEY_BLOB_MAX];
