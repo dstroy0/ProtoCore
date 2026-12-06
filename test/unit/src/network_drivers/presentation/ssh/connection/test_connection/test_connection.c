@@ -1,9 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// connection/connection.c (RFC 4254 sec 5.2, sec 5.3, sec 6.2, sec 6.4, sec 6.5, sec 6.7, sec 8):
-// the channel multiplexer - its window arithmetic, closing, the channel requests and the
-// pseudo-terminal one of them allocates.
+// connection/connection.c is the channel multiplexer of RFC 4254 (sec 5.2, 5.3, 6.2, 6.4, 6.5, 6.7, 7.2 and 8).
+// These cases test its window arithmetic, the close, the channel requests, the forward opens, and the
+// pseudo-terminal that one request allocates.
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len - the bounded length, since the library carries no strlen
 #include "config/mmgr_config.h"                  // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -364,7 +364,7 @@ void test_sec5_2_window_of_2_pow_32_minus_1_is_handled(void)
     TEST_ASSERT_TRUE(flow_send_allows(&f, 32768u));
     TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_MAX_PACKET, flow_send_cap(&f, 0xFFFFFFFFu));
 
-    // Spending against it decrements exactly, with no borrow off the top of the field.
+    // A send against it decrements the window exactly, with no borrow off the top of the field.
     flow_send_take(&f, 32768u);
     TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu - 32768u, f.peer_window);
 }
@@ -531,7 +531,7 @@ void test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent()
 }
 
 // "The channel is considered closed for a party when it has both sent and received
-// SSH_MSG_CHANNEL_CLOSE, and the party may then reuse the channel number." Sending is one half. Thus
+// SSH_MSG_CHANNEL_CLOSE, and the party may then reuse the channel number." A sent CLOSE is one half. Thus
 // the number stays taken until the peer's CLOSE answers ours.
 void test_s5_3_sending_close_alone_does_not_free_the_channel_number()
 {
@@ -547,7 +547,7 @@ void test_s5_3_sending_close_alone_does_not_free_the_channel_number()
     TEST_ASSERT_TRUE(ssh_chan[0][id].open);
 }
 
-// Both halves in: closed for this party, and the number may be reused.
+// Both halves are in. This party has closed the channel, and it can use the number again.
 void test_s5_3_both_closes_free_the_channel_number()
 {
     uint32_t id = open_session(5, 1000);
@@ -942,6 +942,139 @@ void test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails(void)
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip("10.0.0.5", 8080));
     SshConnectionV.forward_policy_cb = NULL;
     SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+#if PROTOCORE_SSH_PORT_FORWARD
+// What the forwarded-tcpip hook saw at its last call, and what it answers.
+static char forwarded_addr[32];
+static size_t forwarded_addr_len;
+static uint16_t forwarded_port;
+static int forwarded_answer;
+
+static int forwarded_open_hook(uint8_t slot, uint32_t channel, const char *addr, size_t addr_len, uint16_t port)
+{
+    (void)slot;
+    (void)channel;
+    forwarded_addr_len = addr_len;
+    if (addr_len < sizeof(forwarded_addr))
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = forwarded_addr, .src = addr, .bytes = addr_len);
+    }
+    forwarded_port = port;
+    return forwarded_answer;
+}
+
+static void forwarded_hook_install(SshForwardOpenCb hook)
+{
+    SshConnectionV.forwarded_open_cb = hook;
+    SshConnection.set_forwarded_open_cb(protocore_ssh_connection_span());
+}
+
+// RFC 4254 sec 7.2 gives the fields of the open. The first are byte SSH_MSG_CHANNEL_OPEN, string "forwarded-tcpip",
+// uint32 sender channel, uint32 initial window size and uint32 maximum packet size. Then come the address and the
+// port that the peer connected to, and the address and the port of the originator. The reply is in @p out.
+static void open_forwarded_tcpip(const char *addr, uint16_t port, uint8_t *out, size_t cap)
+{
+    uint8_t pkt[128];
+    size_t n = 0;
+    pkt[n++] = SSH_MSG_CHANNEL_OPEN;
+    n += put_string(pkt + n, "forwarded-tcpip");
+    wr_u32(pkt + n, 11u);
+    wr_u32(pkt + n + 4, 65536u);
+    wr_u32(pkt + n + 8, 32768u);
+    n += 12;
+    n += put_string(pkt + n, addr);
+    wr_u32(pkt + n, port);
+    n += 4;
+    n += put_string(pkt + n, "127.0.0.1");
+    wr_u32(pkt + n, 45676u);
+    n += 4;
+    size_t olen = 0;
+    (void)channel_handle_open(0, pkt, n, out, &olen, cap);
+}
+#endif
+
+// RFC 4254 sec 7.2: the end that asked for the remote forward gets the open. With no hook installed it has nowhere to
+// put the channel, and refuses it as administratively prohibited (sec 5.1, reason 1).
+void test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    ssh_pkt_init(0);
+    ssh_pkt_set_client(0);
+    forwarded_hook_install(NULL);
+    uint8_t out[64] = {0};
+    open_forwarded_tcpip("localhost", 8022u, out, sizeof(out));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(11u, rd_u32(out + 1));
+    TEST_ASSERT_EQUAL_UINT32(1u, rd_u32(out + 5));
+    ssh_pkt_init(0);
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// The hook gets the address and the port that the peer connected to. A hook that binds the channel confirms it, with
+// the window and the packet size of sec 5.1.
+void test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    ssh_pkt_init(0);
+    ssh_pkt_set_client(0);
+    forwarded_answer = 0;
+    forwarded_hook_install(forwarded_open_hook);
+    uint8_t out[64] = {0};
+    open_forwarded_tcpip("localhost", 8022u, out, sizeof(out));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(11u, rd_u32(out + 1));
+    TEST_ASSERT_EQUAL_size_t(9u, forwarded_addr_len);
+    TEST_ASSERT_EQUAL_MEMORY("localhost", forwarded_addr, 9u);
+    TEST_ASSERT_EQUAL_UINT16(8022u, forwarded_port);
+    forwarded_hook_install(NULL);
+    ssh_pkt_init(0);
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// A hook that cannot bind the channel refuses it as a connect failure (sec 5.1, reason 2). An example is a port that
+// this end did not ask for.
+void test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    ssh_pkt_init(0);
+    ssh_pkt_set_client(0);
+    forwarded_answer = -1;
+    forwarded_hook_install(forwarded_open_hook);
+    uint8_t out[64] = {0};
+    open_forwarded_tcpip("localhost", 9999u, out, sizeof(out));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(2u, rd_u32(out + 5));
+    TEST_ASSERT_EQUAL_UINT16(9999u, forwarded_port);
+    forwarded_hook_install(NULL);
+    ssh_pkt_init(0);
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// The listen end of a remote forward sends forwarded-tcpip opens, and does not take them. Thus a server connection
+// refuses one as an unknown channel type (sec 5.1, reason 3), also with a hook installed.
+void test_sec7_2_a_server_refuses_a_forwarded_tcpip_open(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    ssh_pkt_init(0);
+    forwarded_answer = 0;
+    forwarded_hook_install(forwarded_open_hook);
+    forwarded_port = 0u;
+    uint8_t out[64] = {0};
+    open_forwarded_tcpip("localhost", 8022u, out, sizeof(out));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(3u, rd_u32(out + 5));
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(0u, forwarded_port, "a server gave a forwarded-tcpip open to the hook");
+    forwarded_hook_install(NULL);
 #else
     TEST_IGNORE_MESSAGE("the build has no port forward");
 #endif

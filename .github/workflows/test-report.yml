@@ -146,36 +146,38 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           echo "envs=$ENVS" >> "$GITHUB_OUTPUT"
 
+      # The real peers of coverage: the OpenSSH ssh, sftp and scp clients run against the SSH host examples, and the
+      # OpenSSH server is the relay of the reverse tunnel example. Each example is built for gcov, on the TAP device of
+      # examples/host/README.md. Only a full run writes coverage. Thus only a full run measures them. Exit 3 means no
+      # tracefile. A failed check fails the job at the gate, and the report still goes in.
+      - name: Measure the SSH host examples against OpenSSH
+        id: host_cov
+        if: ${{ steps.sel.outputs.mode == 'full' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ninja-build sshpass openssh-server
+          sudo ip tuntap add dev pctap0 mode tap user "$(id -un)"
+          sudo ip addr add 10.77.0.1/24 dev pctap0
+          sudo ip link set pctap0 up
+          rc=0
+          python3 test/harness.py host-coverage SSH SSHSftp SSHReverseTunnel || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          [ "$rc" = "3" ] && { echo "::error::host example coverage could not be produced - not committing"; exit 1; }
+          exit 0
+
       # Failing TESTS must not fail this job - the report exists to document them. A failure to
       # PRODUCE coverage (exit 3) is different: committing then would publish a coverage report the
       # run could not measure. So tolerate every code but 3.
       # FULL: regenerate test/TEST_REPORT.md + test/coverage.xml from the whole matrix.
       # The exit code is captured rather than discarded: the report + coverage commit below must still
       # run on a red matrix, but the job has to fail afterwards. See "Gate on test results".
-      # The real peers of coverage: the OpenSSH ssh, sftp and scp clients run against the SSH host examples, built for
-      # gcov, on the TAP device of examples/host/README.md. Only a full run writes coverage. Thus only a full run
-      # measures them. Exit 3 means no tracefile. A failed check fails the job at the gate, and the report still goes in.
-      - name: Measure the SSH host examples against OpenSSH
-        id: host_cov
-        if: ${{ steps.sel.outputs.mode == 'full' }}
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y ninja-build sshpass
-          sudo ip tuntap add dev pctap0 mode tap user "$(id -un)"
-          sudo ip addr add 10.77.0.1/24 dev pctap0
-          sudo ip link set pctap0 up
-          rc=0
-          python3 test/harness.py host-coverage SSH SSHSftp || rc=$?
-          echo "rc=$rc" >> "$GITHUB_OUTPUT"
-          [ "$rc" = "3" ] && { echo "::error::host example coverage could not be produced - not committing"; exit 1; }
-          exit 0
-
       - name: Run the whole suite (report + coverage)
         id: run_full
         if: ${{ steps.sel.outputs.mode == 'full' }}
         run: |
           rc=0
           python3 test/harness.py run --coverage --report-out test/TEST_REPORT.md \
-            --add-tracefile build/host_cov/SSH.json --add-tracefile build/host_cov/SSHSftp.json || rc=$?
+            --add-tracefile build/host_cov/SSH.json --add-tracefile build/host_cov/SSHSftp.json \
+            --add-tracefile build/host_cov/SSHReverseTunnel.json || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           # rc 3 is specifically "coverage could not be produced" (a per-env gcovr failure), as
           # opposed to failing tests, which the gate step below reports without losing the report.

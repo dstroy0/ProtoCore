@@ -121,6 +121,25 @@ EMBED_BEGIN_DECLS
 /** @brief RFC 792: the Type of a Destination Unreachable message. */
 #define NET_ICMP_DEST_UNREACHABLE 3u
 
+/**
+ * @brief The loopback interface: interface 1, and its IPv4 address 127.0.0.1 in host order (RFC 1122 sec 3.2.1.3 case
+ *        (g)). The loopif unit of idemIP is its link.
+ */
+#define NET_LOOP_IF 1u
+#define NET_LOOP_ADDR4 0x7F000001u
+/** @brief The most frames that one pass takes from the loopback interface. A reply of a frame can add a frame. */
+#define NET_LOOP_TURNS (4u * IDEMIP_LOOPIF_FRAMES)
+static_assert(NET_LOOP_IF < IDEMIP_NETIF_COUNT, "the loopback interface needs a second entry of the interface table");
+
+// The hardware address of the loopback interface. No wire reaches it. Thus each frame on it carries this address in
+// both places of its Ethernet header, and Dispatch reads the frame as one to this interface.
+static const uint8_t s_net_loop_mac[IDEMIP_MAC_LEN] = {0u};
+#if IDEMIP_ENABLE_IPV6
+// RFC 4291 sec 2.5.3: the loopback address ::1, which the loopif owns.
+static const uint8_t s_net_loop6[IDEMIP_IP6_ADDR_LEN] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
+                                                         0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u};
+#endif
+
 static_assert(PROTOCORE_NET_SND_BYTES <= 0xFFFFu, "a send storage offset is 16 bits");
 static_assert(PROTOCORE_NET_RCV_WND <= 0xFFFFu, "the window of a connection fits the 16-bit Window field");
 static_assert(PROTOCORE_NET_CALL_SHIFT <= EMBED_TICKET_RING_SHIFT_MAX,
@@ -254,7 +273,7 @@ struct IdemipNetStorage
      NET_UNIT_CELL(IDEMIP_ETHIP6_BORROW) + NET_UNIT_CELL(IDEMIP_IP6_ADDR_BORROW) +                                     \
      NET_UNIT_CELL(IDEMIP_IP6_REASS_BORROW) + NET_UNIT_CELL(IDEMIP_ICMP6_IN_BORROW) +                                  \
      NET_UNIT_CELL(IDEMIP_MLD6_BORROW) + NET_UNIT_CELL(IDEMIP_ND6_BORROW) + NET_UNIT_CELL(IDEMIP_DAD_BORROW) +         \
-     NET_UNIT_CELL(IDEMIP_SLAAC_BORROW))
+     NET_UNIT_CELL(IDEMIP_SLAAC_BORROW) + NET_UNIT_CELL(IDEMIP_LOOPIF_BORROW))
 #define NET_CTX_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(struct IdemipNetStorage))
 #define NET_SEND_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(NetSend) * IDEMIP_TCP_PCBS)
 // The frame storage of interface 0, apart from each borrow: each pool starts on a cache line (dma.h).
@@ -376,10 +395,11 @@ static embed_bool net_take_all(NetUnits *u)
     u->nd6[0] = net_take(IDEMIP_ND6_BORROW, idemip_owner_nd6);
     u->dad[0] = net_take(IDEMIP_DAD_BORROW, idemip_owner_dad);
     u->slaac[0] = net_take(IDEMIP_SLAAC_BORROW, idemip_owner_slaac);
+    u->loopif = net_take(IDEMIP_LOOPIF_BORROW, idemip_owner_loopif);
     return u->netif && u->arp && u->vlan && u->ip4_reass && u->igmp && u->icmp_in && u->ip4_addr && u->udp_pcb &&
            u->tcp_pcb && u->tcp_in && u->tcp_out && u->tcp_isn && u->timeouts && u->tick && u->dispatch && u->stats &&
            u->phy[0] && u->dma[0] && u->dhcp4[0] && u->acd[0] && u->ip4_route && u->pmtu4 && u->ethip6 && u->ip6_addr &&
-           u->ip6_reass && u->icmp6_in && u->mld6 && u->nd6[0] && u->dad[0] && u->slaac[0];
+           u->ip6_reass && u->icmp6_in && u->mld6 && u->nd6[0] && u->dad[0] && u->slaac[0] && u->loopif;
 }
 
 // Clears each unit. Each entry of a unit refuses a borrow that its clear did not run on. The PHY unit has no
@@ -513,6 +533,49 @@ static embed_bool net_bind_link(const NetUnits *u, const IdemIpPhyDriver *driver
     ti->if_args.index = 0u;
     Tick.if_bind(u->tick);
     return di->status == IDEMIP_OK && ti->status == IDEMIP_OK;
+}
+
+// RFC 1122 sec 3.2.1.3 case (g): this binds the loopback interface. The send in net_ip4_send puts each datagram to
+// 127/8 in a region of the loopif. The drain in net_loop_drain gives each region to Dispatch as a frame of this
+// interface. No wire reaches it, and so Dispatch accepts 127/8 on it and drops 127/8 on interface 0.
+//
+// The interface table keeps the loopif borrow as the mark of a bound link, and does not call it. The interface has no
+// DMA ring, and so Dispatch pins none of its frames.
+static embed_bool net_bind_loopback(const NetUnits *u)
+{
+    LoopifIo *const li = IDEMIP_LOOPIF_IO(u->loopif);
+    li->bind_args.addr4 = NET_LOOP_ADDR4;
+#if IDEMIP_ENABLE_IPV6
+    li->bind_args.addr6 = s_net_loop6;
+#endif
+    li->bind_args.mtu = IDEMIP_ETH_MAX_PAYLOAD;
+    li->bind_args.index = NET_LOOP_IF;
+    Loopif.bind(u->loopif);
+    NetifIo *const ni = IDEMIP_NETIF_IO(u->netif);
+    ni->bind_args.index = NET_LOOP_IF;
+    ni->bind_args.phy = u->loopif;
+    ni->bind_args.hwaddr = s_net_loop_mac;
+    ni->bind_args.mtu = IDEMIP_ETH_MAX_PAYLOAD;
+    Netif.bind(u->netif);
+    if (li->status != IDEMIP_OK || ni->status != IDEMIP_OK)
+    {
+        return EMBED_FALSE;
+    }
+    ni->if_args.index = NET_LOOP_IF;
+    ni->if_args.set = (uint16_t)(IDEMIP_NETIF_FLAG_UP | IDEMIP_NETIF_FLAG_LINK_UP | IDEMIP_NETIF_FLAG_LOOPBACK);
+    ni->if_args.clear = 0u;
+    Netif.set_flags(u->netif);
+    if (ni->status != IDEMIP_OK)
+    {
+        return EMBED_FALSE;
+    }
+    DispatchIo *const di = IDEMIP_DISPATCH_IO(u->dispatch);
+    di->if_args.dma = NULL;
+    di->if_args.vid = 1u;
+    di->if_args.tagged = EMBED_FALSE;
+    di->if_args.index = NET_LOOP_IF;
+    Dispatch.if_bind(u->dispatch);
+    return di->status == IDEMIP_OK;
 }
 
 // ---------------------------------------------------------------------------
@@ -795,8 +858,21 @@ static void net_ip4_fragment_fields(struct IdemipNetStorage *n, uint8_t proto, I
     n->ip4_id = (uint16_t)(n->ip4_id + 1u);
 }
 
+// Puts the frame of @p len octets in the kept transmit buffer into a region of the loopback interface. The loopif keeps
+// a copy. Thus the buffer stays held for the next frame. False where each region is full, as for a full ring.
+static embed_bool net_loop_post(struct IdemipNetStorage *n, size_t len)
+{
+    LoopifIo *const li = IDEMIP_LOOPIF_IO(n->u.loopif);
+    li->output_args.frame = n->transmit;
+    li->output_args.len = len;
+    Loopif.output(n->u.loopif);
+    return (embed_bool)(li->status == IDEMIP_OK);
+}
+
 // Puts the IPv4 header and the Ethernet header in front of the @p upper_len octets at NET_IP4_OFF of the kept
-// transmit buffer, and sends the frame. False where the next hop has no address yet, or the ring takes no frame.
+// transmit buffer, and sends the frame. False where the next hop has no address yet, or the ring takes no frame. RFC
+// 1122 sec 3.2.1.3 case (g): a datagram to 127/8 does not leave the host. It goes to the loopback interface, which has
+// no next hop.
 static embed_bool net_ip4_send(struct IdemipNetStorage *n, uint32_t src, uint32_t dst, uint8_t proto, uint8_t tos,
                                uint8_t ttl, size_t upper_len)
 {
@@ -805,10 +881,15 @@ static embed_bool net_ip4_send(struct IdemipNetStorage *n, uint32_t src, uint32_
     {
         return EMBED_FALSE;
     }
+    const embed_bool loopback = (embed_bool)(idemip_ip4_addr_type(dst) == IDEMIP_IP4_TYPE_LOOPBACK);
     uint8_t mac[IDEMIP_MAC_LEN] = {0};
     uint32_t hop = 0u;
     embed_bool ask = EMBED_FALSE;
-    const embed_bool resolved = net_next_hop(n, ni, dst, mac, &hop, &ask);
+    embed_bool resolved = loopback;
+    if (!loopback)
+    {
+        resolved = net_next_hop(n, ni, dst, mac, &hop, &ask);
+    }
     if (!resolved && hop == 0u)
     {
         return EMBED_FALSE;
@@ -824,6 +905,11 @@ static embed_bool net_ip4_send(struct IdemipNetStorage *n, uint32_t src, uint32_
     fields.src = src;
     fields.dst = dst;
     idemip_ip4_build(frame + IDEMIP_ETH_HDR_LEN, &fields);
+    if (loopback)
+    {
+        idemip_eth_build(frame, s_net_loop_mac, s_net_loop_mac, IDEMIP_ETHERTYPE_IPV4);
+        return net_loop_post(n, IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, IDEMIP_IPV4_HDR_LEN + upper_len));
+    }
     idemip_eth_build(frame, mac, ni->hwaddr, IDEMIP_ETHERTYPE_IPV4);
     const size_t frame_len = IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, IDEMIP_IPV4_HDR_LEN + upper_len);
     if (!resolved)
@@ -3296,12 +3382,37 @@ static void net6_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *ip6)
 // The pass
 // ---------------------------------------------------------------------------
 
+// Gives one received frame of interface @p netif to Dispatch, and acts on what it decided. The descriptor @p desc
+// holds the frame. It is IDEMIP_DISPATCH_DESC_NONE where no unit can pin the frame.
+static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, size_t request_len, uint16_t desc,
+                         uint8_t netif)
+{
+    DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
+    // Without a transmit buffer, Dispatch has nowhere to build a reply and reports the frame BUSY.
+    const embed_bool held = net_tx_hold(n);
+    di->input_args.frame = request;
+    di->input_args.len = request_len;
+    di->input_args.out = held ? n->transmit : NULL;
+    di->input_args.out_cap = held ? (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP4_OFF) : 0u;
+    di->input_args.now_ms = n->now_ms;
+    di->input_args.rand = protocore_platform_rand_u32();
+    di->input_args.desc = desc;
+    di->input_args.netif = netif;
+    Dispatch.input(n->u.dispatch);
+    net_answer(n, request);
+    net6_nd_act(n, request);
+    net_tcp_act(n, request);
+    net_pmtu4_act(n, request);
+    net_udp_act(n, request);
+    net_udp_unreachable(n, request);
+    net_acd_arp(n, request, request_len);
+}
+
 // Drains the receive ring of interface 0. Each frame goes through Dispatch, and this file acts on what it decided
 // before the descriptor goes back. A unit that pinned the frame keeps it past the post.
 static void net_drain(struct IdemipNetStorage *n)
 {
     DmaIo *const mi = IDEMIP_DMA_IO(n->u.dma[0]);
-    DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
     for (uint16_t guard = 0u; guard < IDEMIP_RX_DESCRIPTORS; guard++)
     {
         Dma.rx_take(n->u.dma[0]);
@@ -3309,30 +3420,32 @@ static void net_drain(struct IdemipNetStorage *n)
         {
             return;
         }
-        // The take of a transmit buffer below writes the same operand block. Thus the loop reads the request first.
+        // The take of a transmit buffer in net_frame_in writes the same operand block. Thus the loop reads the
+        // request first.
         const uint8_t descriptor = mi->index;
-        const uint8_t *const request = mi->buf;
-        const size_t request_len = mi->len;
-        // Without a transmit buffer, Dispatch has nowhere to build a reply and reports the frame BUSY.
-        const embed_bool held = net_tx_hold(n);
-        di->input_args.frame = request;
-        di->input_args.len = request_len;
-        di->input_args.out = held ? n->transmit : NULL;
-        di->input_args.out_cap = held ? (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP4_OFF) : 0u;
-        di->input_args.now_ms = n->now_ms;
-        di->input_args.rand = protocore_platform_rand_u32();
-        di->input_args.desc = descriptor;
-        di->input_args.netif = 0u;
-        Dispatch.input(n->u.dispatch);
-        net_answer(n, request);
-        net6_nd_act(n, request);
-        net_tcp_act(n, request);
-        net_pmtu4_act(n, request);
-        net_udp_act(n, request);
-        net_udp_unreachable(n, request);
-        net_acd_arp(n, request, request_len);
+        net_frame_in(n, mi->buf, mi->len, descriptor, 0u);
         mi->desc_args.index = descriptor;
         Dma.rx_post(n->u.dma[0]);
+    }
+}
+
+// Drains the regions of the loopback interface. Each frame goes through Dispatch as a frame of NET_LOOP_IF, with no
+// descriptor. A reply to a frame can take a region, and a later turn or the next pass takes it.
+static void net_loop_drain(struct IdemipNetStorage *n)
+{
+    LoopifIo *const li = IDEMIP_LOOPIF_IO(n->u.loopif);
+    for (uint16_t turn = 0u; turn < NET_LOOP_TURNS; turn++)
+    {
+        Loopif.claim(n->u.loopif);
+        if (li->status != IDEMIP_OK)
+        {
+            return;
+        }
+        // A send in net_frame_in writes the same operand block. Thus the loop reads the frame first.
+        const uint8_t *const frame = li->frame;
+        const size_t len = li->len;
+        net_frame_in(n, frame, len, IDEMIP_DISPATCH_DESC_NONE, NET_LOOP_IF);
+        Loopif.release(n->u.loopif);
     }
 }
 
@@ -3397,6 +3510,7 @@ void protocore_net_pass(void)
     // pass, whose notify the driver already gave.
     n->driver->rx_open();
     net_drain(n);
+    net_loop_drain(n);
     // The drain took each frame of the pass. Thus the first drain step of the scheduler takes no frame, and moves the
     // phase on to the services.
     Tick.drain(n->u.tick);
@@ -3533,7 +3647,8 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     isn->seed_args.base = 0u;
     TcpIsn.seed(n->u.tcp_isn);
     mmgr_buf_zero(secret, sizeof(secret));
-    return isn->status == IDEMIP_OK && net_bind_shared(&n->u) && net_bind_link(&n->u, n->driver);
+    return isn->status == IDEMIP_OK && net_bind_shared(&n->u) && net_bind_link(&n->u, n->driver) &&
+           net_bind_loopback(&n->u);
 }
 
 embed_bool protocore_net_reset(void)
@@ -4077,6 +4192,12 @@ protocore_net_err protocore_net_connect(protocore_pcb *p, const protocore_net_ip
             return PROTOCORE_NET_ERR_CONN;
         }
         net_ip4_octets(ni->addr, local);
+        // RFC 1122 sec 3.2.1.3 case (g): a connection to 127/8 stays on the loopback interface. Thus its source is the
+        // address of that interface, and the replies to it also stay in the host.
+        if (idemip_ip4_addr_type(net_ip4_word(a->bytes)) == IDEMIP_IP4_TYPE_LOOPBACK)
+        {
+            net_ip4_octets(NET_LOOP_ADDR4, local);
+        }
     }
     TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     // The new call took the TCB of the block. A refused connect leaves the block and its TCB, and the close of the

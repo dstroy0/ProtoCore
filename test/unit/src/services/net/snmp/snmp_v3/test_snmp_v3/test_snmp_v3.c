@@ -873,13 +873,15 @@ static embed_bool find_inform_with_reqid(const uint8_t *d, size_t n, uint32_t re
     return EMBED_FALSE;
 }
 
+// The case reads the InformRequest from the frames that went onto the link. Thus its manager is on the link. RFC 1122
+// sec 3.2.1.3 keeps a datagram to 127/8 in the host, on the loopback interface.
 void test_inform_v3_builds_informrequest()
 {
     snmp_v3_set_user("myuser", "authpass12", "");
     protocore_net_host_udp_reset();
 
     const uint32_t reqid = 0x4321;
-    embed_bool ok = snmp_inform_v3("127.0.0.1", 162, reqid, OID_SYSDESCR, 9, NULL, 0);
+    embed_bool ok = snmp_inform_v3("192.168.1.1", 162, reqid, OID_SYSDESCR, 9, NULL, 0);
     TEST_ASSERT_TRUE(ok);
 
     const uint8_t *d = udp_cap();

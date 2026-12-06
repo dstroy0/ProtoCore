@@ -50,6 +50,7 @@ typedef struct
 {
     SshChannelDataCb data_cb;
     SshForwardOpenCb forward_open_cb;
+    SshForwardOpenCb forwarded_open_cb;
     SshForwardDataCb forward_data_cb;
     SshRemoteForwardOpenCb rfwd_open_cb;
     SshRemoteForwardCancelCb rfwd_cancel_cb;
@@ -951,13 +952,21 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
         return; // unknown channel type
     }
 
-    // direct-tcpip data: host(string) port(u32) orig_host(string) orig_port(u32).
+    // direct-tcpip data: host(string) port(u32) orig_host(string) orig_port(u32). The data of forwarded-tcpip has the
+    // same layout: the address and the port that the peer connected to, then the originator (RFC 4254 sec 7.2). Each
+    // goes to its own hook.
+    SshForwardOpenCb open_cb = SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.forward_open_cb;
+    if (is_fwd_tcpip)
+    {
+        open_cb = SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.forwarded_open_cb;
+    }
+    const embed_bool is_bridge = (embed_bool)(is_dtcpip || is_fwd_tcpip);
     const uint8_t *fhost = NULL;
     uint32_t fhost_len = 0;
     uint16_t fport = 0;
-    if (is_dtcpip)
+    if (is_bridge)
     {
-        if (!SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.forward_open_cb)
+        if (!open_cb)
         {
             SshConnectionV.i32 = build_open_failure(out, cap, sender, 1u, out_len);
             return; // forwarding off: prohibited
@@ -990,8 +999,7 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
     SshConnectionV.flow.peer_max_pkt = max_pkt;
     protocore_ssh_connection_flow_init(work);
 
-    if (is_dtcpip && SSH_CONNECTION_CTX(protocore_ssh_connection_span())
-                             ->handlers.forward_open_cb(i, c->local_id, (const char *)fhost, fhost_len, fport) < 0)
+    if (is_bridge && open_cb(i, c->local_id, (const char *)fhost, fhost_len, fport) < 0)
     {
         // The owner does the actual TCP connect (no I/O in this codec); on refusal
         // free the channel and fail closed.
@@ -2278,6 +2286,20 @@ SshForwardPolicyCb protocore_ssh_channel_forward_policy_cb(void)
 }
 #endif
 
+// RFC 4254 sec 7.2: the end that asked for a remote forward gets a forwarded-tcpip open for each connection on the
+// bound port. The hook binds a dialed connection to the channel. Thus the bytes of the channel take the direct-tcpip
+// path, and this setter also installs that path.
+void protocore_ssh_connection_set_forwarded_open_cb(const uint8_t *work)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.forwarded_open_cb = SshConnectionV.forwarded_open_cb;
+    SshConnectionV.forward_data_cb = on_forward_data;
+    protocore_ssh_connection_set_forward_data_cb(work);
+#else
+    (void)work;
+#endif
+}
+
 void protocore_ssh_connection_forward_begin(const uint8_t *work)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
@@ -2321,8 +2343,12 @@ void protocore_ssh_connection_forward_pump(const uint8_t *work)
     for (uint32_t ch = 0; ch < PROTOCORE_SSH_MAX_CHANNELS; ch++)
     {
         SshChannel *c = &ssh_chan[ssh_slot][ch];
-        // A forwarded-tcpip channel bridges an accepted socket. Its bridge pumps it (rfwd_bridge_*).
-        if (c->type != SSH_CHAN_DIRECT_TCPIP)
+        // A dialed connection bridges a direct-tcpip channel, and a forwarded-tcpip channel at the end that asked for
+        // the forward. At the listen end, a forwarded-tcpip channel bridges an accepted socket, and its bridge pumps it
+        // (rfwd_bridge_*).
+        const embed_bool dialed = (embed_bool)(c->type == SSH_CHAN_DIRECT_TCPIP ||
+                                               (c->type == SSH_CHAN_FORWARDED_TCPIP && ssh_pkt[ssh_slot].is_client));
+        if (!dialed)
         {
             continue;
         }
