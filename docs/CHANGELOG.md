@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`bc8e802`](https://github.com/dstroy0/ProtoCore/commit/bc8e8022b139b28aa20d202d84eaf80837ac682b))
 - update CHANGELOG.md [skip ci] ([`5920769`](https://github.com/dstroy0/ProtoCore/commit/59207699dbd653aad5b1f50d864d38dd447a7fda))
 - update CHANGELOG.md [skip ci] ([`d0b6fab`](https://github.com/dstroy0/ProtoCore/commit/d0b6fab72c2d96a62ade27fa01b1720ce36d93d0))
 - update CHANGELOG.md [skip ci] ([`eee8ba2`](https://github.com/dstroy0/ProtoCore/commit/eee8ba2b3bdb08fb6a21b176f0f4231d177271c0))
@@ -531,6 +532,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The adaptive mDNS suite drives begin, tick and end over the mock radio, which a case can now take off its channel. ([`eae1b76`](https://github.com/dstroy0/ProtoCore/commit/eae1b767465cd390b849606075a4e61871d3d79c))
 - The Modbus suite drives the TCP receive path over a peer connection, and a response that does not fit changes no state. ([`7a65001`](https://github.com/dstroy0/ProtoCore/commit/7a65001b37a7abb54eb8454b78c838d750d5d257))
 - The sniffer suite drives begin, tick and end in both capture arms, and the survey code uses no conditional operator. ([`aa41fbf`](https://github.com/dstroy0/ProtoCore/commit/aa41fbf3cb41c343a4f8afa36e53712fc0f6bb27))
 - The bridge suite drives live frames from a peer connection to the host bus seams, and the bridge glue holds its frame in the borrow. ([`4974995`](https://github.com/dstroy0/ProtoCore/commit/497499507d65c5317b8454e82eb6ce959fc05371))
@@ -1033,6 +1035,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`526e49f`](https://github.com/dstroy0/ProtoCore/commit/526e49fe3562940af28993da9e310e80eb444c54))
 - update the ESP32 build footprint table [skip ci] ([`6b7f25f`](https://github.com/dstroy0/ProtoCore/commit/6b7f25f6503af843dbbbab39ab90bd6f6de64a38))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`11d132b`](https://github.com/dstroy0/ProtoCore/commit/11d132ba537b1ff37668e921a07d315e6503a666))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5a54dbd`](https://github.com/dstroy0/ProtoCore/commit/5a54dbd73b329a03c66d1b77c9911904583ef4ab))
