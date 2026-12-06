@@ -3905,11 +3905,12 @@ protocore_env(native_fins
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# SHA-1 and SHA-512 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds.
+# SHA-1, SHA-224, SHA-512, SHA-512/224 and SHA-512/256 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds.
 protocore_env(native_fips180_vectors
   SUITE unit/src/crypto/hash/test_fips180_vectors
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
   LIBS
     pc_idemip
@@ -3926,11 +3927,12 @@ protocore_env(native_fips180_vectors
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# The FIPS 180 and RFC 6234 SHA-1 and SHA-512 vectors with the accelerator arm selected, answered by the host SHA HAL.
+# The FIPS 180 and RFC 6234 vectors of SHA-1 and the SHA-256 and SHA-512 families with the accelerator arm selected, answered by the host SHA HAL.
 protocore_env(native_fips180_vectors_hw
   SUITE unit/src/crypto/hash/test_fips180_vectors
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/ports/host/host_sha_hal.c"
   DEFINES
@@ -6368,6 +6370,30 @@ protocore_env(native_link_manager
     "${PROTOCORE_ROOT}/src/server/signaling/link_manager/link_manager.c"
   DEFINES
     "PROTOCORE_ENABLE_LINK_MANAGER=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# LMS and HSS verification against the RFC 8554 Appendix F and RFC 9858 Appendix A test cases.
+protocore_env(native_lms_vectors
+  SUITE unit/src/crypto/pqc/test_lms_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/lms/lms.c"
+  DEFINES
+    "PROTOCORE_ENABLE_LMS=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -15394,6 +15420,30 @@ protocore_env(native_xmpp
     "${PROTOCORE_ROOT}/src/services/iot/xmpp/xmpp.c"
   DEFINES
     "PROTOCORE_ENABLE_XMPP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# XMSS and XMSS^MT verification against the XMSS sigVer KAT files and signatures of the RFC 8391 reference implementation, with changed fields that must fail.
+protocore_env(native_xmss_vectors
+  SUITE unit/src/crypto/pqc/test_xmss_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/xmss/xmss.c"
+  DEFINES
+    "PROTOCORE_ENABLE_XMSS=1"
   LIBS
     pc_idemip
   INCLUDES

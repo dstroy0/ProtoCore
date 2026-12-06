@@ -207,6 +207,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_LD2410:=1 \
                          PROTOCORE_ENABLE_LDC1614:=1 \
                          PROTOCORE_ENABLE_LINK_MANAGER:=1 \
+                         PROTOCORE_ENABLE_LMS:=1 \
                          PROTOCORE_ENABLE_LOGBUF:=1 \
                          PROTOCORE_ENABLE_LONWORKS:=1 \
                          PROTOCORE_ENABLE_LORA:=1 \
@@ -261,6 +262,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_POWERLINK:=1 \
                          PROTOCORE_ENABLE_POWER_MGMT:=1 \
                          PROTOCORE_ENABLE_PQC_KEX:=1 \
+                         PROTOCORE_ENABLE_PQC_SIG:=1 \
                          PROTOCORE_ENABLE_PREEMPT_QUEUE:=1 \
                          PROTOCORE_ENABLE_PROFIBUS:=1 \
                          PROTOCORE_ENABLE_PROFINET:=1 \
@@ -364,6 +366,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_WS_DEFLATE:=1 \
                          PROTOCORE_ENABLE_X509:=1 \
                          PROTOCORE_ENABLE_XMPP:=1 \
+                         PROTOCORE_ENABLE_XMSS:=1 \
                          PROTOCORE_ENABLE_ZIGBEE:=1 \
                          PROTOCORE_ENABLE_ZWAVE:=1
 # END GENERATED doxygen_features

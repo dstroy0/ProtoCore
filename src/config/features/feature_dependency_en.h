@@ -200,8 +200,29 @@
 #ifndef PROTOCORE_ENABLE_HKDF_SHA384
 #define PROTOCORE_ENABLE_HKDF_SHA384 (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_TLS)
 #endif
+/**
+ * @brief The post-quantum signature modules (default: each follows ::PROTOCORE_ENABLE_PQC_SIG).
+ *
+ * LMS and HSS (RFC 8554, RFC 9858) and XMSS and XMSS^MT (RFC 8391) verify only. SP 800-208 sec 8.1 puts the signer of
+ * a stateful scheme in a hardware cryptographic module. ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) generate keys, sign
+ * and verify. A build can take one of them and leave the others out.
+ */
+#ifndef PROTOCORE_ENABLE_LMS
+#define PROTOCORE_ENABLE_LMS PROTOCORE_ENABLE_PQC_SIG
+#endif
+#ifndef PROTOCORE_ENABLE_XMSS
+#define PROTOCORE_ENABLE_XMSS PROTOCORE_ENABLE_PQC_SIG
+#endif
+#ifndef PROTOCORE_ENABLE_MLDSA
+#define PROTOCORE_ENABLE_MLDSA PROTOCORE_ENABLE_PQC_SIG
+#endif
+#ifndef PROTOCORE_ENABLE_SLHDSA
+#define PROTOCORE_ENABLE_SLHDSA PROTOCORE_ENABLE_PQC_SIG
+#endif
 #ifndef PROTOCORE_ENABLE_SHA3
-#define PROTOCORE_ENABLE_SHA3 PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_ENABLE_SHA3                                                                                          \
+    (PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_LMS || PROTOCORE_ENABLE_XMSS || PROTOCORE_ENABLE_MLDSA ||            \
+     PROTOCORE_ENABLE_SLHDSA)
 #endif
 #ifndef PROTOCORE_ENABLE_MLKEM
 #define PROTOCORE_ENABLE_MLKEM PROTOCORE_ENABLE_PQC_KEX

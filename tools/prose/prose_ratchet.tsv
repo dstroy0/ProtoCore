@@ -150,7 +150,7 @@ src/crypto/hash/sha1/sha1.c	4
 src/crypto/hash/sha1/sha1.h	4
 src/crypto/hash/sha256/sha256.c	21
 src/crypto/hash/sha256/sha256.h	7
-src/crypto/hash/sha3/sha3.c	8
+src/crypto/hash/sha3/sha3.c	4
 src/crypto/hash/sha3/sha3.h	13
 src/crypto/hash/sha384/sha384.c	19
 src/crypto/hash/sha384/sha384.h	7
@@ -1240,7 +1240,7 @@ test/unit/src/crypto/cipher/test_ssh_chachapoly/test_ssh_chachapoly.c	22
 test/unit/src/crypto/hash/test_digest_vectors/test_digest_vectors.c	18
 test/unit/src/crypto/hash/test_pqc_mlkem/mlkem_acvp_kat.h	1
 test/unit/src/crypto/hash/test_pqc_mlkem/test_pqc_mlkem.c	14
-test/unit/src/crypto/hash/test_pqc_sha3/test_pqc_sha3.c	17
+test/unit/src/crypto/hash/test_pqc_sha3/test_pqc_sha3.c	10
 test/unit/src/crypto/hash/test_sha384/test_sha384.c	14
 test/unit/src/crypto/hash/test_smb_crypto/test_smb_crypto.c	14
 test/unit/src/crypto/kdf/test_hkdf_sha384/test_hkdf_sha384.c	8

@@ -11,17 +11,23 @@
 #if PROTOCORE_ENABLE_SHA3
 
 #include "crypto/hash/sha3/sha3.h"
+#include "memoria_operor/memoria_operor.h"
 
 EMBED_BEGIN_DECLS
 
 // The one definition of KeccakCtx - private to this TU. It sits at SHA3_OFF_CTX in the caller's
-// borrow. Thus its size never leaves this file and no consumer can name it. `out_pos` is how many
-// octets of the current block are spent; `absorbed` says the sponge has been padded and can squeeze.
+// borrow. Thus its size never leaves this file and no consumer can name it.
+//
+// `in_pos` counts the octets of the current block that a stream absorbs. `out_pos` counts the
+// octets of the current block that the squeeze uses. `domain` is the separation byte that the pad
+// writes. `absorbed` says that the pad is in the sponge and the sponge can squeeze.
 typedef struct KeccakCtx
 {
     uint64_t st[25];
     uint32_t rate;
+    uint32_t in_pos;
     uint32_t out_pos;
+    uint8_t domain;
     uint8_t absorbed;
 } KeccakCtx;
 
@@ -122,34 +128,56 @@ static inline uint8_t st_get_byte(const uint64_t st[25], size_t p)
     return (uint8_t)(st[p >> 3] >> (8 * (p & 7)));
 }
 
-// Absorb the whole message with domain-separation byte @p domain (0x06 SHA3, 0x1F SHAKE) and pad,
-// leaving @p c ready to squeeze. Handles any input length (multi-block).
+// Empty the sponge, and set the rate and the domain-separation byte (0x06 SHA3, 0x1F SHAKE) of the pad.
+static void protocore_keccak_begin(KeccakCtx *c, uint32_t rate, uint8_t domain)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = c->st, .val = 0, .bytes = sizeof(c->st));
+    c->rate = rate;
+    c->domain = domain;
+    c->in_pos = 0u;
+    c->absorbed = 0u;
+}
+
+// Absorb a part of the message. A block permutes when it is full. Thus the parts can be of any length.
+static void protocore_keccak_feed(KeccakCtx *c, const uint8_t *in, size_t inlen)
+{
+    while (inlen > 0u)
+    {
+        uint32_t take = c->rate - c->in_pos;
+        if (inlen < take)
+        {
+            take = (uint32_t)inlen;
+        }
+        for (uint32_t p = 0u; p < take; p++)
+        {
+            st_xor_byte(c->st, c->in_pos + p, in[p]);
+        }
+        c->in_pos += take;
+        in += take;
+        inlen -= take;
+        if (c->in_pos == c->rate)
+        {
+            keccakf(c->st);
+            c->in_pos = 0u;
+        }
+    }
+}
+
+// Pad10*1 with the domain-separation byte, and the high bit of the last rate octet. Then the sponge can squeeze.
+static void protocore_keccak_close(KeccakCtx *c)
+{
+    st_xor_byte(c->st, c->in_pos, c->domain);
+    st_xor_byte(c->st, c->rate - 1u, 0x80);
+    c->out_pos = c->rate; // force a permutation on the first squeeze
+    c->absorbed = 1u;
+}
+
+// Absorb the whole message with domain-separation byte @p domain and pad. Then @p c can squeeze.
 static void protocore_keccak_absorb(KeccakCtx *c, uint32_t rate, const uint8_t *in, size_t inlen, uint8_t domain)
 {
-    for (int i = 0; i < 25; i++)
-    {
-        c->st[i] = 0;
-    }
-    c->rate = rate;
-
-    while (inlen >= rate)
-    {
-        for (uint32_t p = 0; p < rate; p++)
-        {
-            st_xor_byte(c->st, p, in[p]);
-        }
-        keccakf(c->st);
-        in += rate;
-        inlen -= rate;
-    }
-    for (size_t p = 0; p < inlen; p++)
-    {
-        st_xor_byte(c->st, p, in[p]);
-    }
-    // Pad10*1 with the domain-separation byte, and the high bit of the last rate octet.
-    st_xor_byte(c->st, inlen, domain);
-    st_xor_byte(c->st, rate - 1, 0x80);
-    c->out_pos = rate; // force a permutation on the first squeeze
+    protocore_keccak_begin(c, rate, domain);
+    protocore_keccak_feed(c, in, inlen);
+    protocore_keccak_close(c);
 }
 
 // Squeeze @p outlen octets, permuting between blocks. May be called repeatedly for XOF use.
@@ -181,7 +209,42 @@ void protocore_sha3_absorb(uint8_t *work)
 {
     protocore_keccak_absorb(SHA3_SPONGE(work), Sha3V.absorb_args.rate, Sha3V.absorb_args.in, Sha3V.absorb_args.inlen,
                             Sha3V.absorb_args.domain);
-    SHA3_SPONGE(work)->absorbed = 1;
+    Sha3V.ok = EMBED_TRUE;
+}
+
+void protocore_sha3_stream_begin(uint8_t *work)
+{
+    const uint32_t rate = Sha3V.stream_args.rate;
+    if (rate == 0u || rate >= sizeof(SHA3_SPONGE(work)->st) || (rate % 8u) != 0u)
+    {
+        Sha3V.ok = EMBED_FALSE;
+        return;
+    }
+    protocore_keccak_begin(SHA3_SPONGE(work), rate, Sha3V.stream_args.domain);
+    Sha3V.ok = EMBED_TRUE;
+}
+
+void protocore_sha3_stream_feed(uint8_t *work)
+{
+    KeccakCtx *const c = SHA3_SPONGE(work);
+    if (c->absorbed || (!Sha3V.feed_args.in && Sha3V.feed_args.inlen > 0u))
+    {
+        Sha3V.ok = EMBED_FALSE;
+        return;
+    }
+    protocore_keccak_feed(c, Sha3V.feed_args.in, Sha3V.feed_args.inlen);
+    Sha3V.ok = EMBED_TRUE;
+}
+
+void protocore_sha3_stream_close(uint8_t *work)
+{
+    KeccakCtx *const c = SHA3_SPONGE(work);
+    if (c->absorbed)
+    {
+        Sha3V.ok = EMBED_FALSE;
+        return;
+    }
+    protocore_keccak_close(c);
     Sha3V.ok = EMBED_TRUE;
 }
 
@@ -207,13 +270,22 @@ static void sha3_digest(uint8_t *work, uint32_t rate, size_t outlen)
     KeccakCtx *c = SHA3_SPONGE(work);
     protocore_keccak_absorb(c, rate, Sha3V.digest_args.in, Sha3V.digest_args.inlen, 0x06);
     protocore_keccak_squeeze(c, Sha3V.digest_args.out, outlen);
-    c->absorbed = 1;
     Sha3V.ok = EMBED_TRUE;
+}
+
+void protocore_sha3_sha3_224(uint8_t *work)
+{
+    sha3_digest(work, KECCAK_RATE_SHA3_224, 28);
 }
 
 void protocore_sha3_sha3_256(uint8_t *work)
 {
     sha3_digest(work, KECCAK_RATE_SHA3_256, 32);
+}
+
+void protocore_sha3_sha3_384(uint8_t *work)
+{
+    sha3_digest(work, KECCAK_RATE_SHA3_384, 48);
 }
 
 void protocore_sha3_sha3_512(uint8_t *work)
@@ -232,7 +304,6 @@ static void sha3_xof(uint8_t *work, uint32_t rate)
     KeccakCtx *c = SHA3_SPONGE(work);
     protocore_keccak_absorb(c, rate, Sha3V.xof_args.in, Sha3V.xof_args.inlen, 0x1F);
     protocore_keccak_squeeze(c, Sha3V.xof_args.out, Sha3V.xof_args.outlen);
-    c->absorbed = 1;
     Sha3V.ok = EMBED_TRUE;
 }
 
@@ -250,7 +321,6 @@ void protocore_sha3_shake128_absorb(uint8_t *work)
 {
     protocore_keccak_absorb(SHA3_SPONGE(work), KECCAK_RATE_SHAKE128, Sha3V.shake128_absorb_args.in,
                             Sha3V.shake128_absorb_args.inlen, 0x1F);
-    SHA3_SPONGE(work)->absorbed = 1;
     Sha3V.ok = EMBED_TRUE;
 }
 
