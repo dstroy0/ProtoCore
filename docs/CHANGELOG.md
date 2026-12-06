@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`e24f6c0`](https://github.com/dstroy0/ProtoCore/commit/e24f6c017c66f0861bc7073dc14bc66df2d366c5))
+- update CHANGELOG.md [skip ci] ([`605619a`](https://github.com/dstroy0/ProtoCore/commit/605619a56ceb41bfbb7083c13e9b49f3f729f42b))
 - update CHANGELOG.md [skip ci] ([`5692ff5`](https://github.com/dstroy0/ProtoCore/commit/5692ff5089e80fd0211ab3254520156153ad3fa6))
 - update CHANGELOG.md [skip ci] ([`286fd56`](https://github.com/dstroy0/ProtoCore/commit/286fd56a142da17679a89c3ba77eac50916436e4))
 - bump `github/codeql-action` from `4.39.3` to `4.39.5` ([`d91c2b4`](https://github.com/dstroy0/ProtoCore/commit/d91c2b40e737c5aa34b6f0ccab679de09dcdfc83))
@@ -543,6 +545,11 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The Thread codec scans through MMgr with its frame in a temporary cell, and the suite covers each bound of each reader and writer. ([`a378871`](https://github.com/dstroy0/ProtoCore/commit/a3788711e990a1d89c4c63d2229d7dac3140d677))
+- The dashboard scans through MMgr with its text in temporary cells, and the suite drives each route through the host server. ([`27b1fbc`](https://github.com/dstroy0/ProtoCore/commit/27b1fbcae6626d2275c864e9ea73f9253146ffba))
+- The OIDC module scans through MMgr with its text in temporary cells, and the suite verifies tokens that OpenSSL signed with the key of RFC 7515. ([`f644004`](https://github.com/dstroy0/ProtoCore/commit/f644004762c85b1e0891fa9c1e6dbaf529700229))
+- The GraphQL module scans through MMgr with its text in the context, and the suite covers each number, limit and escape of the module. ([`17ca8e7`](https://github.com/dstroy0/ProtoCore/commit/17ca8e7b38d1b1055962708e8e913fa474537c7f))
+- Test and Analyze runs the whole matrix while a source file differs from the last coverage report, also after a push cancels a run. ([`ee3e8ab`](https://github.com/dstroy0/ProtoCore/commit/ee3e8ab776f4f643972dbd2d45e12687348013d5))
 - The comments of thirteen test files pass the prose gate. ([`b9ad9af`](https://github.com/dstroy0/ProtoCore/commit/b9ad9afcf0c1d317e557d8fecbea616c3b611110))
 - The tunnel example, the changelog and four source comments name the OpenSSH server and the DNAT listener in words that the prose gate accepts. ([`f25e5ba`](https://github.com/dstroy0/ProtoCore/commit/f25e5ba20c4d1a9e5a8ca2d01497304f72e05a3f))
 - The captive portal answers each DNS query with one answer and drops a bad query, and the suite drives the form and the save route. ([`1b12083`](https://github.com/dstroy0/ProtoCore/commit/1b120832b1302399ca2adfef615c22b7bb425045))
@@ -1057,6 +1064,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`700bfbf`](https://github.com/dstroy0/ProtoCore/commit/700bfbfb49a6e905bc058780a3a1ac1f4b56cf7e))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5d32cf4`](https://github.com/dstroy0/ProtoCore/commit/5d32cf4840f84bd334724d055b283d87b9ab2558))
 - update the ESP32 build footprint table [skip ci] ([`f7f98ee`](https://github.com/dstroy0/ProtoCore/commit/f7f98eeee28a906174a95c611acdbb908655018a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`3fad714`](https://github.com/dstroy0/ProtoCore/commit/3fad714c5057c42c801992481e567cbe49bfed31))
 - update the ESP32 build footprint table [skip ci] ([`e9529bd`](https://github.com/dstroy0/ProtoCore/commit/e9529bd3c4b65186c1799035cf3e0b8c768f596f))
