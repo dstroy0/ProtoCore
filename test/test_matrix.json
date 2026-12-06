@@ -2434,7 +2434,7 @@
     },
     
     "native_ftp_session": {
-      "desc": "The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client. RFC 959 sec 5.4's minimum command sequence for a STOR, with the RFC 2428 sec 3 EPSV reply and the RFC 959 sec 4.1.2 PASV fallback under it. Nothing in the matrix compiled this file before.",
+      "desc": "The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client. RFC 959 sec 5.4's minimum command sequence for a STOR, with the RFC 2428 sec 3 EPSV reply and the RFC 959 sec 4.1.2 PASV fallback under it. A whole STOR runs over each of the two, and the suite ends a transfer at each refusal of the server, a short source, a closed or reset control connection, a reply too big for its buffer, and the reply deadline.",
       "flags": [
         "-DPROTOCORE_ENABLE_HTTP_CLIENT=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
