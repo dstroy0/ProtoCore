@@ -10,7 +10,12 @@
 // order, big-endian register order, byte counts and the +0x80 exception function code.
 
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the pool of the accepted connection
+#include "network_drivers/transport/tcp/server/server.h"     // TcpListener: port 502 of the live cases
+#include "server/clock/clock.h"                              // Clock.millis: what a dispatch pass stamps
+#include "server/core/proto_handler/proto_handler.h"         // ProtoHandler: the handler that Modbus.handler gives
 #include "services/fieldbus/modbus/modbus/modbus.h"
+#include "test/core_setup/hal/host/host_peer.h" // the peer that plays the Modbus TCP client
 
 #include <unity.h>
 
@@ -628,4 +633,374 @@ void test_rtu_crc_address_and_broadcast(void)
     Modbus.get_holding_reg(protocore_modbus_span());
     TEST_ASSERT_EQUAL_HEX16(0xABCD, ModbusV.value); // executed all the same
 }
+
+// An RTU frame shorter than an address, a function code and a CRC gets no reply. A response buffer too small for the
+// response gets none, and the request changes no state.
+void test_rtu_refuses_a_short_frame_or_a_short_buffer(void)
+{
+    uint8_t resp[MODBUS_ADU_MAX];
+    uint8_t req[8] = {0x11, 0x06, 0x00, 0x04, 0x56, 0x78};
+    uint16_t crc = rtu_crc(req, 6);
+    req[6] = (uint8_t)(crc & 0xFF);
+    req[7] = (uint8_t)(crc >> 8);
+
+    ModbusV.rtu_process_adu_args.req = req;
+    ModbusV.rtu_process_adu_args.req_len = 3u;
+    ModbusV.rtu_process_adu_args.resp = resp;
+    ModbusV.rtu_process_adu_args.protocore_resp_cap = sizeof(resp);
+    ModbusV.rtu_process_adu_args.my_addr = 0x11;
+    Modbus.rtu_process_adu(protocore_modbus_span());
+    TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
+
+    ModbusV.rtu_process_adu_args.req_len = sizeof(req);
+    ModbusV.rtu_process_adu_args.protocore_resp_cap = 3u;
+    Modbus.rtu_process_adu(protocore_modbus_span());
+    TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
+
+    // An echo of FC6 needs 5 bytes, and a buffer of 7 leaves 4 after the address and the CRC.
+    ModbusV.rtu_process_adu_args.protocore_resp_cap = 7u;
+    Modbus.rtu_process_adu(protocore_modbus_span());
+    TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
+    ModbusV.get_holding_reg_args.addr = 4;
+    Modbus.get_holding_reg(protocore_modbus_span());
+    TEST_ASSERT_EQUAL_HEX16(0x0000, ModbusV.value);
+
+    ModbusV.rtu_process_adu_args.protocore_resp_cap = 8u;
+    Modbus.rtu_process_adu(protocore_modbus_span());
+    TEST_ASSERT_EQUAL_UINT(8u, ModbusV.n);
+    Modbus.get_holding_reg(protocore_modbus_span());
+    TEST_ASSERT_EQUAL_HEX16(0x5678, ModbusV.value);
+}
 #endif // PROTOCORE_ENABLE_MODBUS_RTU
+
+// Modbus Application Protocol V1.1b3 sec 7: a request too short for its function code is an ILLEGAL DATA VALUE (03).
+void test_a_short_pdu_is_an_illegal_data_value(void)
+{
+    static const struct
+    {
+        uint8_t fc;
+        uint8_t min_len; // the function code and the fixed fields of the request
+    } CASES[] = {
+        {MODBUS_FC_READ_COILS, 5u},           {MODBUS_FC_READ_DISCRETE_INPUTS, 5u},
+        {MODBUS_FC_READ_HOLDING_REGS, 5u},    {MODBUS_FC_READ_INPUT_REGS, 5u},
+        {MODBUS_FC_WRITE_SINGLE_COIL, 5u},    {MODBUS_FC_WRITE_SINGLE_REG, 5u},
+        {MODBUS_FC_WRITE_MULTIPLE_COILS, 6u}, {MODBUS_FC_WRITE_MULTIPLE_REGS, 6u},
+        {MODBUS_FC_MASK_WRITE_REG, 7u},       {MODBUS_FC_READ_WRITE_MULTIPLE_REGS, 10u},
+    };
+    static uint8_t pdu[16];
+    const uint8_t *rsp = NULL;
+    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = pdu, .val = 0, .bytes = sizeof(pdu));
+        pdu[0] = CASES[i].fc;
+        TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, (size_t)CASES[i].min_len - 1u, &rsp));
+        TEST_ASSERT_EQUAL_HEX8((uint8_t)(CASES[i].fc | 0x80u), rsp[0]);
+        TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
+    }
+}
+
+// A single write to an address past the table is an ILLEGAL DATA ADDRESS (02), and it changes nothing.
+void test_a_single_write_past_the_table_is_an_illegal_address(void)
+{
+    const uint8_t *rsp = NULL;
+    const uint8_t COIL[5] = {MODBUS_FC_WRITE_SINGLE_COIL, (uint8_t)(PROTOCORE_MODBUS_COILS >> 8),
+                             (uint8_t)PROTOCORE_MODBUS_COILS, 0xFF, 0x00};
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(COIL, sizeof(COIL), &rsp));
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
+
+    const uint8_t REG[5] = {MODBUS_FC_WRITE_SINGLE_REG, (uint8_t)(PROTOCORE_MODBUS_HOLDING_REGS >> 8),
+                            (uint8_t)PROTOCORE_MODBUS_HOLDING_REGS, 0x12, 0x34};
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REG, sizeof(REG), &rsp));
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
+
+    const uint8_t MASK[7] = {MODBUS_FC_MASK_WRITE_REG,
+                             (uint8_t)(PROTOCORE_MODBUS_HOLDING_REGS >> 8),
+                             (uint8_t)PROTOCORE_MODBUS_HOLDING_REGS,
+                             0x00,
+                             0xF2,
+                             0x00,
+                             0x25};
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(MASK, sizeof(MASK), &rsp));
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
+}
+
+// A multiple write that runs past the table is an ILLEGAL DATA ADDRESS (02). FC23 refuses a bad write count with 03,
+// and a span past the table with 02.
+void test_a_multiple_write_past_the_table_is_an_illegal_address(void)
+{
+    const uint8_t *rsp = NULL;
+    const uint16_t last_coil = (uint16_t)(PROTOCORE_MODBUS_COILS - 1u);
+    const uint8_t COILS[7] = {
+        MODBUS_FC_WRITE_MULTIPLE_COILS, (uint8_t)(last_coil >> 8), (uint8_t)last_coil, 0x00, 0x02, 0x01, 0x03};
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(COILS, sizeof(COILS), &rsp));
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
+
+    const uint16_t last_reg = (uint16_t)(PROTOCORE_MODBUS_HOLDING_REGS - 1u);
+    const uint8_t REGS[10] = {MODBUS_FC_WRITE_MULTIPLE_REGS,
+                              (uint8_t)(last_reg >> 8),
+                              (uint8_t)last_reg,
+                              0x00,
+                              0x02,
+                              0x04,
+                              0x00,
+                              0x01,
+                              0x00,
+                              0x02};
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REGS, sizeof(REGS), &rsp));
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
+
+    uint8_t rw[12] = {
+        MODBUS_FC_READ_WRITE_MULTIPLE_REGS, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x03, 0x00, 0x01};
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(rw, sizeof(rw), &rsp)); // a write count of 3 for one register
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
+
+    rw[9] = 0x02;
+    rw[5] = (uint8_t)(PROTOCORE_MODBUS_HOLDING_REGS >> 8); // the write span starts past the table
+    rw[6] = (uint8_t)PROTOCORE_MODBUS_HOLDING_REGS;
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(rw, sizeof(rw), &rsp));
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
+}
+
+// The getters of discrete inputs and input registers read what the setters wrote, inside the table.
+void test_the_input_getters_read_the_table(void)
+{
+    ModbusV.set_discrete_input_args.addr = 9;
+    ModbusV.set_discrete_input_args.on = EMBED_TRUE;
+    Modbus.set_discrete_input(protocore_modbus_span());
+    ModbusV.get_discrete_input_args.addr = 9;
+    Modbus.get_discrete_input(protocore_modbus_span());
+    TEST_ASSERT_TRUE(ModbusV.ok);
+
+    ModbusV.set_input_reg_args.addr = 11;
+    ModbusV.set_input_reg_args.value = 0x4321;
+    Modbus.set_input_reg(protocore_modbus_span());
+    ModbusV.get_input_reg_args.addr = 11;
+    Modbus.get_input_reg(protocore_modbus_span());
+    TEST_ASSERT_EQUAL_HEX16(0x4321, ModbusV.value);
+}
+
+// The write callback reports FC6, FC15, FC22 and FC23 with the function code, the first address and the count.
+void test_write_callback_reports_the_other_writes(void)
+{
+    ModbusV.on_write_args.cb = write_cb;
+    Modbus.on_write(protocore_modbus_span());
+    g_cb_hits = 0;
+
+    static const uint8_t REG[5] = {0x06, 0x00, 0x07, 0x12, 0x34};
+    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(REG, sizeof(REG), NULL));
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_WRITE_SINGLE_REG, g_cb_fc);
+    TEST_ASSERT_EQUAL_UINT16(7, g_cb_start);
+    TEST_ASSERT_EQUAL_UINT16(1, g_cb_count);
+
+    static const uint8_t COILS[8] = {0x0F, 0x00, 0x10, 0x00, 0x0A, 0x02, 0xCD, 0x01};
+    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(COILS, sizeof(COILS), NULL));
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_WRITE_MULTIPLE_COILS, g_cb_fc);
+    TEST_ASSERT_EQUAL_UINT16(16, g_cb_start);
+    TEST_ASSERT_EQUAL_UINT16(10, g_cb_count);
+
+    static const uint8_t MASK[7] = {0x16, 0x00, 0x04, 0x00, 0xF2, 0x00, 0x25};
+    TEST_ASSERT_EQUAL_UINT(7u, run_pdu(MASK, sizeof(MASK), NULL));
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_MASK_WRITE_REG, g_cb_fc);
+    TEST_ASSERT_EQUAL_UINT16(4, g_cb_start);
+    TEST_ASSERT_EQUAL_UINT16(1, g_cb_count);
+
+    static const uint8_t RW[13] = {0x17, 0x00, 0x03, 0x00, 0x01, 0x00, 0x0E, 0x00, 0x01, 0x02, 0x00, 0xFF};
+    TEST_ASSERT_EQUAL_UINT(4u, run_pdu(RW, 12u, NULL));
+    TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_READ_WRITE_MULTIPLE_REGS, g_cb_fc);
+    TEST_ASSERT_EQUAL_UINT16(14, g_cb_start);
+    TEST_ASSERT_EQUAL_UINT16(1, g_cb_count);
+    TEST_ASSERT_EQUAL_INT(4, g_cb_hits);
+
+    ModbusV.on_write_args.cb = NULL;
+    Modbus.on_write(protocore_modbus_span());
+}
+
+// One request through process_adu with a response buffer of @p cap bytes. Gives the length of the response.
+static size_t run_cap(const uint8_t *pdu, size_t pdu_len, size_t cap)
+{
+    static uint8_t adu[MODBUS_ADU_MAX];
+    adu[0] = 0x00;
+    adu[1] = 0x01;
+    adu[2] = 0x00;
+    adu[3] = 0x00;
+    adu[4] = (uint8_t)((1 + pdu_len) >> 8);
+    adu[5] = (uint8_t)((1 + pdu_len) & 0xFF);
+    adu[6] = 0x01;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = adu + 7, .src = pdu, .bytes = pdu_len);
+    ModbusV.process_adu_args.req = adu;
+    ModbusV.process_adu_args.req_len = 7 + pdu_len;
+    ModbusV.process_adu_args.resp = g_resp;
+    ModbusV.process_adu_args.protocore_resp_cap = cap;
+    Modbus.process_adu(protocore_modbus_span());
+    return ModbusV.n;
+}
+
+static uint16_t holding_at(uint16_t addr)
+{
+    ModbusV.get_holding_reg_args.addr = addr;
+    Modbus.get_holding_reg(protocore_modbus_span());
+    return ModbusV.value;
+}
+
+// A response that does not fit the buffer of the caller goes out as nothing. The request changes no state, and the
+// response does not run past the buffer. The MBAP header takes 7 bytes of each buffer.
+void test_a_response_that_does_not_fit_changes_no_state(void)
+{
+    ModbusV.on_write_args.cb = write_cb;
+    Modbus.on_write(protocore_modbus_span());
+    g_cb_hits = 0;
+
+    // 1 byte for the PDU holds not even an exception. The byte past the buffer stays as it was.
+    static const uint8_t BAD_FC[1] = {0x63};
+    g_resp[8] = 0xA5;
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(BAD_FC, sizeof(BAD_FC), 8u));
+    TEST_ASSERT_EQUAL_HEX8(0xA5, g_resp[8]);
+    TEST_ASSERT_EQUAL_UINT(9u, run_cap(BAD_FC, sizeof(BAD_FC), 9u)); // 2 bytes hold the exception
+
+    static const uint8_t READ_COIL[5] = {0x01, 0x00, 0x00, 0x00, 0x01};
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(READ_COIL, sizeof(READ_COIL), 9u));
+    static const uint8_t READ_REG[5] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(READ_REG, sizeof(READ_REG), 10u));
+
+    static const uint8_t COIL[5] = {0x05, 0x00, 0x03, 0xFF, 0x00};
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(COIL, sizeof(COIL), 11u));
+    ModbusV.get_coil_args.addr = 3;
+    Modbus.get_coil(protocore_modbus_span());
+    TEST_ASSERT_FALSE(ModbusV.ok);
+
+    static const uint8_t REG[5] = {0x06, 0x00, 0x05, 0x12, 0x34};
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(REG, sizeof(REG), 11u));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(5));
+
+    static const uint8_t COILS[7] = {0x0F, 0x00, 0x00, 0x00, 0x08, 0x01, 0xFF};
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(COILS, sizeof(COILS), 11u));
+    ModbusV.get_coil_args.addr = 0;
+    Modbus.get_coil(protocore_modbus_span());
+    TEST_ASSERT_FALSE(ModbusV.ok);
+
+    static const uint8_t REGS[8] = {0x10, 0x00, 0x06, 0x00, 0x01, 0x02, 0xBE, 0xEF};
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(REGS, sizeof(REGS), 11u));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(6));
+
+    static const uint8_t MASK[7] = {0x16, 0x00, 0x08, 0x00, 0x00, 0xFF, 0xFF};
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(MASK, sizeof(MASK), 13u));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(8));
+
+    static const uint8_t RW[12] = {0x17, 0x00, 0x00, 0x00, 0x02, 0x00, 0x09, 0x00, 0x01, 0x02, 0x55, 0xAA};
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(RW, sizeof(RW), 12u));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(9));
+
+    TEST_ASSERT_EQUAL_INT(0, g_cb_hits);
+    ModbusV.on_write_args.cb = NULL;
+    Modbus.on_write(protocore_modbus_span());
+}
+
+// ---- Modbus TCP over a connection of the host peer ------------------------------------------------------------------
+// The peer opens a connection to port 502 of the stack. The env builds no session layer. Thus a case gives the data
+// event to the handler of Modbus.handler, as the session does.
+
+#define MODBUS_TCP_PORT 502u
+#define MODBUS_SLOT 0u // the accepted connection takes the lowest free slot of the pool
+
+static uint8_t g_wire[2u * MODBUS_ADU_MAX];
+
+static int tcp_begin(void)
+{
+    set_millis(0);
+    Clock.millis(Clock.internal);
+    host_peer_begin();
+    queue_stage_reset();
+    ConnPoolV.life.conn_timeout_ms = 60000u;
+    ConnPool.init(protocore_conn_pool_span());
+    TcpListenerV.idx = 0;
+    TcpListenerV.bind.port = MODBUS_TCP_PORT;
+    TcpListenerV.bind.proto = PROTO_MODBUS;
+    TcpListenerV.bind.tls = EMBED_FALSE;
+    TcpListener.add(protocore_tcp_listener_span());
+    const int conn = host_peer_connect(MODBUS_TCP_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, conn);
+    host_peer_pump();
+    tcp_capture_reset();
+    return conn;
+}
+
+static void tcp_end(void)
+{
+    TcpListenerV.idx = 0;
+    TcpListener.stop(protocore_tcp_listener_span());
+}
+
+// Gives the data event of the slot to the handler of Modbus, and lets the response reach the peer.
+static void tcp_data(void)
+{
+    host_peer_pump();
+    Modbus.handler(protocore_modbus_span());
+    TEST_ASSERT_NOT_NULL(ModbusV.ptr);
+    TEST_ASSERT_NOT_NULL(ModbusV.ptr->on_data);
+    ModbusV.ptr->on_data(MODBUS_SLOT);
+    host_peer_pump();
+}
+
+// Puts a read of one holding register at @p addr, transaction @p tid, at @p at in g_wire. Gives the offset after it.
+static size_t wire_read_reg(size_t at, uint16_t tid, uint16_t addr)
+{
+    const uint8_t adu[12] = {(uint8_t)(tid >> 8),  (uint8_t)tid,  0x00, 0x00, 0x00, 0x06, 0x01, 0x03,
+                             (uint8_t)(addr >> 8), (uint8_t)addr, 0x00, 0x01};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &g_wire[at], .src = adu, .bytes = sizeof(adu));
+    return at + sizeof(adu);
+}
+
+// Two requests in one segment get two responses, in order, each with its transaction id.
+void test_modbus_tcp_answers_each_request_of_a_segment(void)
+{
+    const int conn = tcp_begin();
+    ModbusV.set_holding_reg_args.addr = 1;
+    ModbusV.set_holding_reg_args.value = 0x1234;
+    Modbus.set_holding_reg(protocore_modbus_span());
+    ModbusV.set_holding_reg_args.addr = 2;
+    ModbusV.set_holding_reg_args.value = 0xABCD;
+    Modbus.set_holding_reg(protocore_modbus_span());
+
+    size_t n = wire_read_reg(0u, 0x0101u, 1u);
+    n = wire_read_reg(n, 0x0202u, 2u);
+    TEST_ASSERT_EQUAL_size_t(n, host_peer_send(conn, g_wire, n));
+    tcp_data();
+
+    static const uint8_t WANT[22] = {0x01, 0x01, 0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0x02, 0x12, 0x34,
+                                     0x02, 0x02, 0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0x02, 0xAB, 0xCD};
+    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, protocore_net_host_tx, sizeof(WANT));
+    tcp_end();
+}
+
+// A request waits in the receive ring until each of its bytes is there. Then the handler answers it.
+void test_modbus_tcp_waits_for_the_rest_of_a_request(void)
+{
+    const int conn = tcp_begin();
+    const size_t n = wire_read_reg(0u, 0x0303u, 0u);
+    TEST_ASSERT_EQUAL_size_t(5u, host_peer_send(conn, g_wire, 5u)); // less than the MBAP header
+    tcp_data();
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+    TEST_ASSERT_EQUAL_size_t(4u, host_peer_send(conn, &g_wire[5], 4u)); // the header, but not the whole PDU
+    tcp_data();
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+    TEST_ASSERT_EQUAL_size_t(n - 9u, host_peer_send(conn, &g_wire[9], n - 9u));
+    tcp_data();
+    TEST_ASSERT_EQUAL_size_t(11u, tcp_captured_len());
+    TEST_ASSERT_EQUAL_HEX8(0x03, protocore_net_host_tx[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x03, protocore_net_host_tx[1]);
+    tcp_end();
+}
+
+// A request that gets no response, here an MBAP Length below a unit id and a function code, leaves the connection up.
+// A header with a Protocol Identifier other than 0 is not Modbus TCP, and the handler closes the connection.
+void test_modbus_tcp_closes_a_connection_that_is_not_modbus(void)
+{
+    const int conn = tcp_begin();
+    static const uint8_t NOT_MODBUS[8] = {0x00, 0x01, 0x00, 0x07, 0x00, 0x02, 0x01, 0x03};
+    TEST_ASSERT_EQUAL_size_t(sizeof(NOT_MODBUS), host_peer_send(conn, NOT_MODBUS, sizeof(NOT_MODBUS)));
+    tcp_data();
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+    TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
+    tcp_end();
+}

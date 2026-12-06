@@ -323,12 +323,13 @@
 #endif
 
 // The Modbus data model: one bit for each coil and each discrete input, and one 16-bit word for each holding register
-// and each input register. Also the write callback, and the alignment between them. Scales with the four table sizes
-// above. No key material. Thus the plaintext end. Proved against sizeof(ModbusCtx) by a static_assert in modbus.c.
+// and each input register. Also the write callback, the alignment between them, and the request and the response of
+// one Modbus TCP ADU, 260 bytes each. Scales with the four table sizes above. No key material. Thus the plaintext end.
+// A static_assert in modbus.c proves this size against sizeof(ModbusCtx).
 #ifndef PROTOCORE_MODBUS_BORROW
 #define PROTOCORE_MODBUS_BORROW                                                                                        \
     ((size_t)((PROTOCORE_MODBUS_COILS + 7) / 8) + (size_t)((PROTOCORE_MODBUS_DISCRETE_INPUTS + 7) / 8) +               \
-     (size_t)PROTOCORE_MODBUS_HOLDING_REGS * 2u + (size_t)PROTOCORE_MODBUS_INPUT_REGS * 2u + 32u)
+     (size_t)PROTOCORE_MODBUS_HOLDING_REGS * 2u + (size_t)PROTOCORE_MODBUS_INPUT_REGS * 2u + 2u * 260u + 32u)
 #endif
 
 // The ESP-NOW peer registry: a MAC and a used flag for each peer. On the vendor arm, also the receive callback, and the
