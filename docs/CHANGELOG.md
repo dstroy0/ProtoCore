@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`7fcc906`](https://github.com/dstroy0/ProtoCore/commit/7fcc90695b5e9759f8214cb97321fbed48fda1c9))
 - update test report + coverage [skip ci] ([`70b2bdf`](https://github.com/dstroy0/ProtoCore/commit/70b2bdf113b997742af5c614b4e4f5fae177cb1c))
 - update CHANGELOG.md [skip ci] ([`7915d46`](https://github.com/dstroy0/ProtoCore/commit/7915d469d7a3968d079083538ae9e4f4d086fb02))
 - update CHANGELOG.md [skip ci] ([`af1ffac`](https://github.com/dstroy0/ProtoCore/commit/af1ffacf15c346454e6adb780f1987a707ae4679))
@@ -517,6 +518,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- ML-DSA takes its key seed and signature randomness from an SP 800-90A HMAC_DRBG that an SP 800-90B entropy source seeds, as SP 800-90C requires. ([`47c3efa`](https://github.com/dstroy0/ProtoCore/commit/47c3efaa96ff814547c4d114782ad92daa21cbcb))
 - ML-DSA makes keys, signs and verifies against each NIST ACVP and RFC 9881 case, and HashML-DSA refuses a hash below the strength of its set. ([`5a7e99c`](https://github.com/dstroy0/ProtoCore/commit/5a7e99c10b5db0c2c2476408aa53cccc1098c294))
 - The clang-format list of the format job removes each submodule, as the local format step does. ([`d7f7cb5`](https://github.com/dstroy0/ProtoCore/commit/d7f7cb5c068e1ee97eb08419b1506bebe13232d3))
 - XMSS signs through a hardware module and checks each signature, and the format job gets the host libraries that the CMake check reads. ([`2ccf3d6`](https://github.com/dstroy0/ProtoCore/commit/2ccf3d65cd20df2a828188a05294cda4dc6019ae))
@@ -998,6 +1000,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`adb9cba`](https://github.com/dstroy0/ProtoCore/commit/adb9cba9c73c1892ad9c7c0ddb0afba3f4921933))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`8e22c3f`](https://github.com/dstroy0/ProtoCore/commit/8e22c3f83d3e071720bc42939e712ee40d227701))
 - update the ESP32 build footprint table [skip ci] ([`b378c04`](https://github.com/dstroy0/ProtoCore/commit/b378c04b781c10f3023897144b72ecafd14e2cd0))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`6c7478a`](https://github.com/dstroy0/ProtoCore/commit/6c7478ae0969906589b56f0d64c3d879f649bec8))
 - update the ESP32 build footprint table [skip ci] ([`d8d2f5f`](https://github.com/dstroy0/ProtoCore/commit/d8d2f5f2d0da534f6e93b41648346415c1033632))
