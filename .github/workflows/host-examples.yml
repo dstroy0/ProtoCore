@@ -46,7 +46,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [minimal, Industrial, SSH, SSHSftp, SSHReverseTunnel, EdgeCache]
+        example:
+          [minimal, Industrial, SSH, SSHSftp, SSHReverseTunnel, EdgeCache]
     steps:
       - uses: actions/checkout@v7
         with:
