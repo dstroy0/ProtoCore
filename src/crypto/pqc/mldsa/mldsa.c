@@ -18,6 +18,7 @@
 #if PROTOCORE_ENABLE_MLDSA
 
 #include "crypto/hash/sha3/sha3.h"
+#include "crypto/hmac_drbg/hmac_drbg.h"
 #include "crypto/pqc/mldsa/mldsa.h"
 #include "crypto/pqc/pqc_prehash/pqc_prehash.h"
 #include "endian/endian.h"
@@ -87,6 +88,10 @@ static_assert(MLDSA_OFF_SPONGE % 8u == 0u && MLDSA_OFF_HASH % 8u == 0u && MLDSA_
 #define MLDSA_PREHASH(w) ((w) + MLDSA_OFF_PREHASH)
 #define MLDSA_BYTES(w) ((w) + MLDSA_OFF_BYTES)
 #define MLDSA_POLY_AREA(w) ((w) + MLDSA_OFF_POLY)
+// The drawn xi of a key generation sits in the place of c~, which a key generation does not use. The drawn rnd of a
+// signature sits in the place of the seeds, which a signature does not use.
+#define MLDSA_XI(w) MLDSA_CTILDE(w)
+#define MLDSA_RND(w) MLDSA_SEEDS(w)
 #define MLDSA_POLY(w, index) ((int32_t *)(void *)((w) + MLDSA_OFF_POLY + (size_t)(index) * MLDSA_POLY_BYTES))
 
 // One parameter set of FIPS 204 Table 1, with the bit widths of its encodings.
@@ -645,7 +650,7 @@ static void mldsa_t_row(uint8_t *work, const MlDsaParam *param, const uint8_t *r
     }
 }
 
-embed_bool protocore_mldsa_keygen(uint8_t *work, uint8_t set, const uint8_t *seed, uint8_t *pk, uint8_t *sk)
+embed_bool protocore_mldsa_keygen_internal(uint8_t *work, uint8_t set, const uint8_t *seed, uint8_t *pk, uint8_t *sk)
 {
     if (!work || !seed || !pk || !sk || set > PROTOCORE_MLDSA_87)
     {
@@ -695,6 +700,24 @@ embed_bool protocore_mldsa_keygen(uint8_t *work, uint8_t set, const uint8_t *see
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sk + MLDSA_RHO_LEN + MLDSA_KEY_LEN, .src = MLDSA_TR(work),
                .bytes = MLDSA_TR_LEN);
     return EMBED_TRUE;
+}
+
+embed_bool protocore_mldsa_keygen(uint8_t *work, uint8_t set, uint8_t *pk, uint8_t *sk, uint8_t *seed_out)
+{
+    if (!work || !pk || !sk || set > PROTOCORE_MLDSA_87)
+    {
+        return EMBED_FALSE;
+    }
+    uint8_t *const seed = MLDSA_XI(work);
+    if (!HmacDrbg.draw(protocore_hmac_drbg_span(), seed, PROTOCORE_MLDSA_SEED_BYTES))
+    {
+        return EMBED_FALSE;
+    }
+    if (seed_out)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed_out, .src = seed, .bytes = PROTOCORE_MLDSA_SEED_BYTES);
+    }
+    return protocore_mldsa_keygen_internal(work, set, seed, pk, sk);
 }
 
 // Unpack one polynomial of s1 or s2 from @p packed. EMBED_FALSE when a coefficient is outside [-eta, eta].
@@ -879,8 +902,8 @@ static embed_bool mldsa_sign_attempt(uint8_t *work, const MlDsaParam *param, con
     return EMBED_TRUE;
 }
 
-embed_bool protocore_mldsa_sign(uint8_t *work, uint8_t set, const uint8_t *sk, const MlDsaMessage *message,
-                                const uint8_t *rnd, uint8_t *sig)
+embed_bool protocore_mldsa_sign_internal(uint8_t *work, uint8_t set, const uint8_t *sk, const MlDsaMessage *message,
+                                         const uint8_t *rnd, uint8_t *sig)
 {
     if (!work || !sk || !message || !sig || set > PROTOCORE_MLDSA_87)
     {
@@ -916,6 +939,21 @@ embed_bool protocore_mldsa_sign(uint8_t *work, uint8_t set, const uint8_t *sk, c
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sig, .val = 0, .bytes = param->sig_len);
     return EMBED_FALSE;
+}
+
+embed_bool protocore_mldsa_sign(uint8_t *work, uint8_t set, const uint8_t *sk, const MlDsaMessage *message,
+                                uint8_t *sig)
+{
+    if (!work || !sk || !message || !sig || set > PROTOCORE_MLDSA_87)
+    {
+        return EMBED_FALSE;
+    }
+    uint8_t *const rnd = MLDSA_RND(work);
+    if (!HmacDrbg.draw(protocore_hmac_drbg_span(), rnd, PROTOCORE_MLDSA_RND_BYTES))
+    {
+        return EMBED_FALSE;
+    }
+    return protocore_mldsa_sign_internal(work, set, sk, message, rnd, sig);
 }
 
 // --- verification ------------------------------------------------------------------------------------

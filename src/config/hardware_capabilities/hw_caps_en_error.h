@@ -225,4 +225,23 @@
     "ProtoCore: this vendor must state PROTOCORE_HAS_VENDOR_XMSS_SIGN (1 = a hardware module that holds the XMSS key and state, 0 = none, and the XMSS sign entry refuses). Choosing none is fine; defaulting into it is not."
 #endif
 
+// Noise source. 1 = the seam gives the raw octet samples of a physical noise source (NIST SP 800-90B sec 2.2), and the
+// vendor states their assessed min-entropy. 0 = there is none, and the entropy source refuses. Then the approved
+// generator of hmac_drbg.h has no seed, and each entry that draws from it refuses.
+#ifndef PROTOCORE_HAS_VENDOR_NOISE_SOURCE
+#error                                                                                                                 \
+    "ProtoCore: this vendor must state PROTOCORE_HAS_VENDOR_NOISE_SOURCE (1 = a seam that gives raw noise samples, 0 = none, and the approved generator refuses). Choosing none is fine; defaulting into it is not."
+#endif
+// The assessed min-entropy of one octet sample, in eighths of a bit: 1 to 64 (SP 800-90B sec 3.1). The cutoffs of
+// the health tests and the count of samples that one entropy request takes both come from it.
+#if PROTOCORE_HAS_VENDOR_NOISE_SOURCE
+#ifndef PROTOCORE_NOISE_SOURCE_MIN_ENTROPY
+#error                                                                                                                 \
+    "ProtoCore: a vendor with a noise source must state PROTOCORE_NOISE_SOURCE_MIN_ENTROPY, the assessed min-entropy of one octet sample in eighths of a bit (SP 800-90B)"
+#endif
+#if PROTOCORE_NOISE_SOURCE_MIN_ENTROPY < 1 || PROTOCORE_NOISE_SOURCE_MIN_ENTROPY > 64
+#error "ProtoCore: PROTOCORE_NOISE_SOURCE_MIN_ENTROPY must be in [1, 64] eighths of a bit per octet sample"
+#endif
+#endif
+
 #endif // PROTOCORE_HW_CAPS_EN_ERROR_H

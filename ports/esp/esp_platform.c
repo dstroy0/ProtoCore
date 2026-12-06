@@ -78,6 +78,17 @@ int protocore_platform_mac_read(uint8_t mac[6])
 }
 #endif // PROTOCORE_HAS_VENDOR_MAC
 
+#if PROTOCORE_HAS_VENDOR_NOISE_SOURCE
+#include "esp_random.h"
+
+// The samples of the hardware RNG. A board states this seam only with a 90B assessment of these octets.
+embed_bool protocore_platform_noise_fill(uint8_t *samples, size_t count)
+{
+    esp_fill_random(samples, count);
+    return EMBED_TRUE;
+}
+#endif // PROTOCORE_HAS_VENDOR_NOISE_SOURCE
+
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
 #include "esp_heap_caps.h"
 #include "esp_system.h"

@@ -20,8 +20,9 @@
 #define ACVP_KIND_SIGGEN 2u
 #define ACVP_KIND_SIGVER 3u
 #define ACVP_KIND_KEYCHECK 4u
+#define ACVP_KIND_DRBG 5u
 
-// The fields of a record, in the order of the file.
+// The fields of an ML-DSA record, in the order of the file.
 #define ACVP_SEED 0u
 #define ACVP_PK 1u
 #define ACVP_SK 2u
@@ -30,7 +31,9 @@
 #define ACVP_MU 5u
 #define ACVP_RND 6u
 #define ACVP_SIG 7u
-#define ACVP_FIELDS 8u
+
+// The most fields of one record. An HMAC_DRBG record has ten. A field past the end of its record has length 0.
+#define ACVP_FIELDS 10u
 
 // The longest record. An SLH-DSA signature of 49,856 octets and a message of 65,536 octets fit in it.
 #define ACVP_RECORD_MAX 131072u
@@ -77,7 +80,7 @@ static inline const char *acvp_open(const char *path)
     g_acvp_file.done = 0u;
     if (!g_acvp_file.file)
     {
-        return "the vector file is missing - run: python -I tools/crypto/acvp_vectors.py";
+        return "the vector file is missing - run: python test/harness.py vectors";
     }
     uint8_t head[12] = {0};
     if (fread(head, 1u, sizeof(head), g_acvp_file.file) != sizeof(head) ||
@@ -123,6 +126,12 @@ static inline const char *acvp_next(AcvpRecord *record)
     size_t at = ACVP_HEAD_LEN;
     for (uint32_t index = 0u; index < ACVP_FIELDS; index++)
     {
+        record->field[index] = body + body_len;
+        record->len[index] = 0u;
+        if (at == body_len)
+        {
+            continue;
+        }
         if (at + 4u > body_len)
         {
             return "a record ends inside a field length";
@@ -136,6 +145,10 @@ static inline const char *acvp_next(AcvpRecord *record)
         record->field[index] = body + at;
         record->len[index] = field_len;
         at += field_len;
+    }
+    if (at != body_len)
+    {
+        return "a record has more than ACVP_FIELDS fields";
     }
     g_acvp_file.done++;
     return NULL;

@@ -24,8 +24,11 @@ EMBED_BEGIN_DECLS
  *   @ref MlDsaNs::mu makes mu from the public key and a pure or a pre-hash message, as Compute-mu of RFC 9881
  *   Appendix D does. Thus a caller can hash the message apart from the signer.
  *
- * @ref MlDsaNs::sign takes the randomness rnd of 32 octets from the caller. The hedged variant gives fresh random
- * octets. A NULL rnd selects the deterministic variant, in which rnd is 32 zero octets.
+ * @ref MlDsaNs::keygen and @ref MlDsaNs::sign take xi and rnd from the approved generator of hmac_drbg.h, as FIPS 204
+ * sec 3.6.1 requires. Thus a signature of @ref MlDsaNs::sign is the hedged variant. @ref MlDsaNs::keygen_internal and
+ * @ref MlDsaNs::sign_internal take xi and rnd from the caller. They are ML-DSA.KeyGen_internal and the signature
+ * with a given rnd, for the NIST vectors and for a key from a stored seed. A NULL rnd selects the deterministic
+ * variant, in which rnd is 32 zero octets.
  *
  * A context string is at most 255 octets. Each entry refuses a longer one.
  *
@@ -79,14 +82,29 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*keygen)(uint8_t *, uint8_t, const uint8_t *, uint8_t *, uint8_t *);
-    embed_bool (*sign)(uint8_t *, uint8_t, const uint8_t *, const MlDsaMessage *, const uint8_t *, uint8_t *);
+    embed_bool (*keygen)(uint8_t *, uint8_t, uint8_t *, uint8_t *, uint8_t *);
+    embed_bool (*keygen_internal)(uint8_t *, uint8_t, const uint8_t *, uint8_t *, uint8_t *);
+    embed_bool (*sign)(uint8_t *, uint8_t, const uint8_t *, const MlDsaMessage *, uint8_t *);
+    embed_bool (*sign_internal)(uint8_t *, uint8_t, const uint8_t *, const MlDsaMessage *, const uint8_t *, uint8_t *);
     embed_bool (*verify)(uint8_t *, uint8_t, const uint8_t *, size_t, const MlDsaMessage *, const uint8_t *, size_t);
     embed_bool (*mu)(uint8_t *, uint8_t, const uint8_t *, size_t, const MlDsaMessage *, uint8_t *);
     embed_bool (*key_check)(uint8_t *, uint8_t, const uint8_t *, uint8_t *);
     embed_bool (*sizes)(uint8_t, size_t *, size_t *, size_t *);
 } MlDsaNs;
-PROTOCORE_NS_LAYOUT(MlDsaNs, keygen, sign, verify, mu, key_check, sizes);
+PROTOCORE_NS_LAYOUT(MlDsaNs, keygen, keygen_internal, sign, sign_internal, verify, mu, key_check, sizes);
+
+/**
+ * @brief A key pair from a seed that the approved generator gives (FIPS 204 Algorithm 1).
+ * @param work      PROTOCORE_MLDSA_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param set       PROTOCORE_MLDSA_44, _65 or _87
+ * @param pk        the public key out
+ * @param sk        the private key out
+ * @param seed_out  PROTOCORE_MLDSA_SEED_BYTES octets out: the seed xi of the key, the private key form of RFC 9881
+ *                  sec 6. NULL when the caller does not keep the seed.
+ * @return EMBED_FALSE for an unknown set or a NULL pointer. It is also EMBED_FALSE when the approved generator gives
+ *         no seed: no noise source, a failed health test, or the error state of the generator.
+ */
+embed_bool protocore_mldsa_keygen(uint8_t *work, uint8_t set, uint8_t *pk, uint8_t *sk, uint8_t *seed_out);
 
 /**
  * @brief A key pair from @p seed (FIPS 204 Algorithm 6).
@@ -97,10 +115,23 @@ PROTOCORE_NS_LAYOUT(MlDsaNs, keygen, sign, verify, mu, key_check, sizes);
  * @param sk    the private key out
  * @return EMBED_FALSE for an unknown set or a NULL pointer.
  */
-embed_bool protocore_mldsa_keygen(uint8_t *work, uint8_t set, const uint8_t *seed, uint8_t *pk, uint8_t *sk);
+embed_bool protocore_mldsa_keygen_internal(uint8_t *work, uint8_t set, const uint8_t *seed, uint8_t *pk, uint8_t *sk);
 
 /**
- * @brief Sign @p message with @p sk (FIPS 204 Algorithms 2, 4 and 7).
+ * @brief Sign @p message with @p sk and an rnd that the approved generator gives (FIPS 204 Algorithms 2 and 4).
+ * @param work     PROTOCORE_MLDSA_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param set      PROTOCORE_MLDSA_44, _65 or _87
+ * @param sk       the private key
+ * @param message  the message and its form
+ * @param sig      the signature out, of the size of the set
+ * @return EMBED_FALSE for an unknown set or form, a long context, a weak hash, a bad mu length or a NULL pointer. It
+ *         is also EMBED_FALSE when the approved generator gives no rnd.
+ */
+embed_bool protocore_mldsa_sign(uint8_t *work, uint8_t set, const uint8_t *sk, const MlDsaMessage *message,
+                                uint8_t *sig);
+
+/**
+ * @brief Sign @p message with @p sk and the given @p rnd (FIPS 204 Algorithms 2, 4 and 7).
  * @param work     PROTOCORE_MLDSA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param set      PROTOCORE_MLDSA_44, _65 or _87
  * @param sk       the private key
@@ -109,8 +140,8 @@ embed_bool protocore_mldsa_keygen(uint8_t *work, uint8_t set, const uint8_t *see
  * @param sig      the signature out, of the size of the set
  * @return EMBED_FALSE for an unknown set or form, a long context, a weak hash, a bad mu length or a NULL pointer.
  */
-embed_bool protocore_mldsa_sign(uint8_t *work, uint8_t set, const uint8_t *sk, const MlDsaMessage *message,
-                                const uint8_t *rnd, uint8_t *sig);
+embed_bool protocore_mldsa_sign_internal(uint8_t *work, uint8_t set, const uint8_t *sk, const MlDsaMessage *message,
+                                         const uint8_t *rnd, uint8_t *sig);
 
 /**
  * @brief Verify @p sig on @p message under @p pk (FIPS 204 Algorithms 3, 5 and 8).
@@ -161,7 +192,9 @@ embed_bool protocore_mldsa_sizes(uint8_t set, size_t *pk_len, size_t *sk_len, si
 
 /** @brief Module namespace. */
 PROTOCORE_NS MlDsaNs MlDsa PROTOCORE_UNUSED = {.keygen = protocore_mldsa_keygen,
+                                               .keygen_internal = protocore_mldsa_keygen_internal,
                                                .sign = protocore_mldsa_sign,
+                                               .sign_internal = protocore_mldsa_sign_internal,
                                                .verify = protocore_mldsa_verify,
                                                .mu = protocore_mldsa_mu,
                                                .key_check = protocore_mldsa_key_check,

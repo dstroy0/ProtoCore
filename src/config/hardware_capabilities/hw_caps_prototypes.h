@@ -162,6 +162,16 @@ embed_word protocore_platform_xmss_sign(uint32_t key, const uint8_t *msg, embed_
 /** @brief The signatures that key @p key can still make: 0 for a key that the module does not hold. */
 uint64_t protocore_platform_xmss_remaining(uint32_t key);
 #endif
+#if PROTOCORE_HAS_VENDOR_NOISE_SOURCE
+/**
+ * @brief @p count raw samples of the physical noise source, one octet each, before any conditioning.
+ *
+ * The entropy source of crypto/entropy_source runs the health tests of SP 800-90B sec 4.4 on these samples. Thus the
+ * seam must not whiten, hash or mix them.
+ * @return EMBED_FALSE when the source cannot give the samples now. The octets of @p samples are then not samples.
+ */
+embed_bool protocore_platform_noise_fill(uint8_t *samples, size_t count);
+#endif
 
 EMBED_END_DECLS
 

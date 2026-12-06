@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Fetch the NIST ACVP vectors and the RFC 9881 examples of ML-DSA, pinned, and convert them for the C suites.
+"""Fetch the NIST vectors of ML-DSA and HMAC_DRBG and the RFC 9881 examples, pinned, and convert them for the C suites.
 
 Each ACVP file comes from usnistgov/ACVP-Server at PIN. The SHA-256 of each file must equal its entry in FILES, or
-the tool stops. RFC 9881 must equal RFC9881_SHA256. Thus a vector changes only when a pin changes in one commit.
+the tool stops. RFC 9881 and the CAVP DRBG archive have a SHA-256 each too. Thus a vector changes only with a pin.
 
-The output is build/acvp/mldsa.bin and build/acvp/mldsa_rfc9881.bin. The C suite reads a file one record at a time.
-Each number is little-endian. A file holds the magic "PCACVP01", a u32 count of records, and the records.
+The output is build/acvp/mldsa.bin, build/acvp/mldsa_rfc9881.bin and build/acvp/hmac_drbg.bin. A C suite reads a
+file one record at a time. Each number is little-endian. A file holds the magic "PCACVP01", a u32 count of records,
+and the records.
 
-A record holds a u32 length of the rest of the record, then a head of 16 octets, then eight fields. The head holds u8
+A record holds a u32 length of the rest of the record, then a head of 16 octets, then its fields. The head holds u8
 kind, u8 set, u8 form, u8 hash, u8 expect, u8 deterministic, a u16 zero, u32 tgId and u32 tcId. The kinds are 1
-keyGen, 2 sigGen, 3 sigVer and 4 key check. Each field is a u32 length, then its octets. The order of the fields
-starts with seed, pk and sk, then msg, ctx, mu and rnd, and ends with sig.
+keyGen, 2 sigGen, 3 sigVer, 4 key check and 5 HMAC_DRBG. Each field is a u32 length, then its octets. FIELDS gives
+the eight fields of ML-DSA in their order, and DRBG_FIELDS gives the ten of HMAC_DRBG.
+
+An HMAC_DRBG record puts its source in the set octet: 0 for ACVP and 1 for CAVP. Its form octet is 1 with
+prediction resistance.
 
 The form and hash numbers are those of mldsa.h and pqc_prehash.h. A key check with a seed compares the expanded key
 of the seed with sk. A key check with no seed checks the parts of sk, and gives pk when they agree.
@@ -24,12 +28,14 @@ This tool uses the standard library alone. Run it with -I. Then no file of the d
 
 import argparse
 import base64
+import io
 import hashlib
 import json
 import os
 import struct
 import sys
 import urllib.request
+import zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.path.join(ROOT, "build", "acvp")
@@ -39,7 +45,15 @@ FILES = {
     "ML-DSA-keyGen-FIPS204": "d4f2771fcb883f8cb77503b6e10416b0e2d4f7c20f5cd4998fa387a3b8ac9c8c",
     "ML-DSA-sigGen-FIPS204": "ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6",
     "ML-DSA-sigVer-FIPS204": "4854f7925098fab1a5d934ad9d18c7173588257fded326749977630d5fe9173a",
+    "hmacDRBG-1.0": "90cfa4ae600b3ea803348851638002f301a58a8ae983dd16ab9e0183b1e74e94",
 }
+# The CAVP DRBG vectors of SP 800-90A. ACVP gives each input at full length only. These also give an empty
+# personalization string and an empty additional input, and a run with no reseed.
+CAVP_DRBG_URL = (
+    "https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents/drbg/"
+    "drbgtestvectors.zip"
+)
+CAVP_DRBG_SHA256 = "5f7e5658ebd5b4e6785a7b12fa32333511d2acc2f2d9c5ae1ffa16b699377769"
 
 RFC9881_URL = "https://www.rfc-editor.org/rfc/rfc9881.txt"
 RFC9881_SHA256 = "20ae3b519bc69e32989fa6e625ab8746453eddf457e20ddbfd79d841a44237a2"
@@ -73,33 +87,55 @@ HASHES = {
     "SHAKE-256": 12,
 }
 FIELDS = ("seed", "pk", "sk", "msg", "ctx", "mu", "rnd", "sig")
+KIND_DRBG = 5
+# One HMAC_DRBG case: instantiate, an optional reseed, then two generates. With prediction resistance, each generate
+# reseeds first from its own entropy input and its additional input. The second output must equal the returned bits.
+DRBG_FIELDS = (
+    "entropy",
+    "nonce",
+    "personalization",
+    "reseed_entropy",
+    "reseed_additional",
+    "first_additional",
+    "first_entropy",
+    "second_additional",
+    "second_entropy",
+    "returned",
+)
+DRBG_SOURCE_ACVP = 0
+DRBG_SOURCE_CAVP = 1
 
 
-def fetch(name, offline):
-    """The octets of one pinned file. A local copy with the right SHA-256 stands for the download."""
-    path = os.path.join(OUT, "json", name + ".json")
+def pinned(url, digest, path, offline):
+    """The octets at @p url, which must have the SHA-256 @p digest. A local copy at @p path with that SHA-256 stands
+    for the download."""
     if os.path.isfile(path):
         with open(path, "rb") as handle:
             data = handle.read()
-        if hashlib.sha256(data).hexdigest() == FILES[name]:
+        if hashlib.sha256(data).hexdigest() == digest:
             return data
     if offline:
         sys.exit(f"acvp_vectors: {path} is missing or wrong, and --offline forbids the download")
-    with urllib.request.urlopen(URL.format(pin=PIN, name=name), timeout=120) as response:
+    with urllib.request.urlopen(url, timeout=120) as response:
         data = response.read()
-    digest = hashlib.sha256(data).hexdigest()
-    if digest != FILES[name]:
-        sys.exit(f"acvp_vectors: {name} at {PIN} has SHA-256 {digest}, and FILES pins {FILES[name]}")
+    found = hashlib.sha256(data).hexdigest()
+    if found != digest:
+        sys.exit(f"acvp_vectors: {url} has SHA-256 {found}, and this tool pins {digest}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as handle:
         handle.write(data)
     return data
 
 
-def record(kind, head, fields):
-    """One record: the head octets, then each field with its length."""
+def fetch(name, offline):
+    """The octets of one ACVP file at PIN."""
+    return pinned(URL.format(pin=PIN, name=name), FILES[name], os.path.join(OUT, "json", name + ".json"), offline)
+
+
+def record(kind, head, fields, names=FIELDS):
+    """One record: the head octets, then each field of @p names with its length."""
     parts = [struct.pack("<BBBBBBHII", kind, *head)]
-    for key in FIELDS:
+    for key in names:
         value = bytes.fromhex(fields.get(key, ""))
         parts.append(struct.pack("<I", len(value)) + value)
     body = b"".join(parts)
@@ -158,22 +194,7 @@ def mldsa_records(keygen, siggen, sigver):
 def rfc_text(offline):
     """The octets of RFC 9881. A local copy with the right SHA-256 stands for the download."""
     path = os.path.join(OUT, "rfc", "rfc9881.txt")
-    if os.path.isfile(path):
-        with open(path, "rb") as handle:
-            data = handle.read()
-        if hashlib.sha256(data).hexdigest() == RFC9881_SHA256:
-            return data.decode("utf-8-sig")
-    if offline:
-        sys.exit(f"acvp_vectors: {path} is missing or wrong, and --offline forbids the download")
-    with urllib.request.urlopen(RFC9881_URL, timeout=120) as response:
-        data = response.read()
-    digest = hashlib.sha256(data).hexdigest()
-    if digest != RFC9881_SHA256:
-        sys.exit(f"acvp_vectors: RFC 9881 has SHA-256 {digest}, and RFC9881_SHA256 pins {RFC9881_SHA256}")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as handle:
-        handle.write(data)
-    return data.decode("utf-8-sig")
+    return pinned(RFC9881_URL, RFC9881_SHA256, path, offline).decode("utf-8-sig")
 
 
 def pem_blocks(text):
@@ -302,6 +323,98 @@ def rfc9881_records(text):
     return out
 
 
+def drbg_acvp_records(data):
+    """The SHA2-512 cases of the ACVP HMAC_DRBG file, as records."""
+    out = []
+    for group in data["testGroups"]:
+        if group["mode"] != "SHA2-512":
+            continue
+        resistance = 1 if group["predResistance"] else 0
+        for case in group["tests"]:
+            fields = {
+                "entropy": case["entropyInput"],
+                "nonce": case["nonce"],
+                "personalization": case["persoString"],
+                "returned": case["returnedBits"],
+            }
+            steps = case["otherInput"]
+            uses = [step["intendedUse"] for step in steps]
+            if uses == ["reSeed", "generate", "generate"]:
+                fields["reseed_entropy"] = steps[0]["entropyInput"]
+                fields["reseed_additional"] = steps[0]["additionalInput"]
+                steps = steps[1:]
+            elif uses != ["generate", "generate"]:
+                sys.exit(
+                    f"acvp_vectors: HMAC_DRBG tcId {case['tcId']} has the steps {uses}, which this tool cannot run"
+                )
+            for name, step in zip(("first", "second"), steps):
+                if not resistance and step["entropyInput"]:
+                    sys.exit(f"acvp_vectors: HMAC_DRBG tcId {case['tcId']} gives entropy to a generate step")
+                fields[name + "_additional"] = step["additionalInput"]
+                fields[name + "_entropy"] = step["entropyInput"]
+            head = (DRBG_SOURCE_ACVP, resistance, HASHES["SHA2-512"], 1, 0, 0, group["tgId"], case["tcId"])
+            out.append(record(KIND_DRBG, head, fields, DRBG_FIELDS))
+    return out
+
+
+def cavp_cases(text):
+    """Each case of one CAVP response file: its section number, its section parameters, and its values by key."""
+    section, params, case = 0, {}, None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            if case:
+                yield case
+                case = None
+            body = line[1:-1]
+            if "=" in body:
+                key, value = (part.strip() for part in body.split("=", 1))
+                params[key] = value
+            else:
+                section += 1
+                params = {"mode": body}
+        elif "=" in line:
+            key, value = (part.strip() for part in line.split("=", 1))
+            if key == "COUNT":
+                if case:
+                    yield case
+                case = (section, dict(params), {"COUNT": [value]})
+            elif case:
+                case[2].setdefault(key, []).append(value)
+    if case:
+        yield case
+
+
+def drbg_cavp_records(archive):
+    """The SHA-512 cases of HMAC_DRBG.rsp in the three CAVP archives, as records."""
+    out = []
+    outer = zipfile.ZipFile(io.BytesIO(archive))
+    for index, name in enumerate(sorted(outer.namelist())):
+        inner = zipfile.ZipFile(io.BytesIO(outer.read(name)))
+        member = next(item for item in inner.namelist() if item.endswith("HMAC_DRBG.rsp"))
+        for section, params, values in cavp_cases(inner.read(member).decode("ascii")):
+            if params["mode"] != "SHA-512":
+                continue
+            resistance = 1 if params["PredictionResistance"] == "True" else 0
+            additional = values["AdditionalInput"]
+            entropy = values.get("EntropyInputPR", ["", ""])
+            fields = {
+                "entropy": values["EntropyInput"][0],
+                "nonce": values["Nonce"][0],
+                "personalization": values["PersonalizationString"][0],
+                "reseed_entropy": values.get("EntropyInputReseed", [""])[0],
+                "reseed_additional": values.get("AdditionalInputReseed", [""])[0],
+                "first_additional": additional[0],
+                "first_entropy": entropy[0],
+                "second_additional": additional[1],
+                "second_entropy": entropy[1],
+                "returned": values["ReturnedBits"][0],
+            }
+            head = (DRBG_SOURCE_CAVP, resistance, HASHES["SHA2-512"], 1, 0, 0, index * 100 + section)
+            out.append(record(KIND_DRBG, head + (int(values["COUNT"][0]),), fields, DRBG_FIELDS))
+    return out
+
+
 def write(name, records):
     path = os.path.join(OUT, name)
     with open(path, "wb") as handle:
@@ -321,6 +434,8 @@ def main():
         mldsa_records(files["ML-DSA-keyGen-FIPS204"], files["ML-DSA-sigGen-FIPS204"], files["ML-DSA-sigVer-FIPS204"]),
     )
     write("mldsa_rfc9881.bin", rfc9881_records(rfc_text(args.offline)))
+    archive = pinned(CAVP_DRBG_URL, CAVP_DRBG_SHA256, os.path.join(OUT, "cavp", "drbgtestvectors.zip"), args.offline)
+    write("hmac_drbg.bin", drbg_acvp_records(files["hmacDRBG-1.0"]) + drbg_cavp_records(archive))
     return 0
 
 

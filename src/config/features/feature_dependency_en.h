@@ -224,6 +224,14 @@
 #ifndef PROTOCORE_ENABLE_PQC_PREHASH
 #define PROTOCORE_ENABLE_PQC_PREHASH (PROTOCORE_ENABLE_MLDSA || PROTOCORE_ENABLE_SLHDSA)
 #endif
+// The approved generator of SP 800-90A. ML-DSA and SLH-DSA draw their key seeds and their signature randomness from it.
+#ifndef PROTOCORE_ENABLE_HMAC_DRBG
+#define PROTOCORE_ENABLE_HMAC_DRBG (PROTOCORE_ENABLE_MLDSA || PROTOCORE_ENABLE_SLHDSA)
+#endif
+// The entropy source of SP 800-90B. It seeds and reseeds the approved generator (SP 800-90C sec 5).
+#ifndef PROTOCORE_ENABLE_ENTROPY_SOURCE
+#define PROTOCORE_ENABLE_ENTROPY_SOURCE PROTOCORE_ENABLE_HMAC_DRBG
+#endif
 #ifndef PROTOCORE_ENABLE_SHA3
 #define PROTOCORE_ENABLE_SHA3                                                                                          \
     (PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_LMS || PROTOCORE_ENABLE_XMSS || PROTOCORE_ENABLE_MLDSA ||            \

@@ -3499,6 +3499,16 @@
 #define PROTOCORE_RAND_RESEED_BYTES (1u << 20)
 #endif
 
+/**
+ * @brief The requests of HMAC_DRBG between two reseeds (SP 800-90A sec 10.1.2.5, reseed_interval).
+ *
+ * The generate algorithm refuses a request after this many. The draw over the platform then takes new entropy input.
+ * SP 800-90A Table 2 allows at most 2^48. A static_assert in hmac_drbg.c holds the value in [1, 2^48].
+ */
+#ifndef PROTOCORE_HMAC_DRBG_RESEED_INTERVAL
+#define PROTOCORE_HMAC_DRBG_RESEED_INTERVAL (UINT64_C(1) << 16)
+#endif
+
 // ---------------------------------------------------------------------------
 // One gate per crypto primitive
 // ---------------------------------------------------------------------------

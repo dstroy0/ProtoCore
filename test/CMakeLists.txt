@@ -3645,6 +3645,32 @@ protocore_env(native_enocean_esp3
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The SP 800-90B entropy source over the host noise model.
+protocore_env(native_entropy_source
+  SUITE unit/src/crypto/test_entropy_source
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_ENTROPY_SOURCE=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # ESP-NOW typed envelope and peer registry (services/radio/espnow/espnow.c).
 protocore_env(native_espnow_envelope
   SUITE unit/src/services/radio/espnow/test_espnow
@@ -4963,6 +4989,36 @@ protocore_env(native_hkdf_sha384_kat
     "PROTOCORE_ENABLE_SHA384=1"
     "PROTOCORE_ENABLE_HMAC_SHA384=1"
     "PROTOCORE_ENABLE_HKDF_SHA384=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# HMAC_DRBG with SHA-512 (SP 800-90A) against each SHA-512 case of the NIST ACVP hmacDRBG vectors at a pinned commit and of the CAVP DRBG vectors.
+protocore_env(native_hmac_drbg_vectors
+  SUITE unit/src/crypto/test_hmac_drbg_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_HMAC_DRBG=1"
+    "PROTOCORE_HMAC_DRBG_RESEED_INTERVAL=4"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -6851,8 +6907,15 @@ protocore_env(native_mldsa_vectors
     "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
     "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
     "${PROTOCORE_ROOT}/src/crypto/pqc/mldsa/mldsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
   DEFINES
     "PROTOCORE_ENABLE_MLDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
   LIBS
     pc_idemip
   INCLUDES

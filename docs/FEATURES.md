@@ -3366,13 +3366,40 @@ must give at least lambda bits of strength: 128, 192 or 256 for the three sets. 
 caller can make mu from the public key alone, as RFC 9881 Appendix D does. A key check makes the public key from an
 expanded private key, and refuses a key whose parts disagree (RFC 9881 sec 8.2).
 
+The key generation and the signature take their seed and randomness from an approved generator (FIPS 204 sec 3.6.1).
+That generator is `PROTOCORE_ENABLE_HMAC_DRBG`, HMAC_DRBG with SHA-512 of SP 800-90A at a strength of 256 bits. Its
+flag follows ML-DSA and SLH-DSA. Thus each signature takes new randomness.
+
+The generator and its entropy source make the RBG2(P) construction of SP 800-90C sec 5:
+
+- Before the first output, the generator runs the test of SP 800-90A sec 11.3, which compares its output with a known
+  answer. A wrong answer puts it in the error state of sec 11.4.2, and it gives no more output.
+- It takes 384 bits of min-entropy to seed, and 256 bits for each new seed after that.
+- It takes a new seed after `PROTOCORE_HMAC_DRBG_RESEED_INTERVAL` requests, and after 2^17 bits of output.
+- The entropy source, `PROTOCORE_ENABLE_ENTROPY_SOURCE`, runs the Repetition Count Test and the Adaptive Proportion Test
+  of SP 800-90B sec 4.4 on each raw sample. Each test has a false positive rate of 2^-40. The source runs a startup
+  test over 1024 samples before its first output. After a failed test it gives no output until its on-demand test
+  passes.
+
+The raw samples come from the platform function `protocore_platform_noise_fill`. A port states `PROTOCORE_HAS_VENDOR_NOISE_SOURCE`
+and the assessed min-entropy of one sample, `PROTOCORE_NOISE_SOURCE_MIN_ENTROPY`, in eighths of a bit. A port with no
+noise source states 0. Then key generation and signature refuse. The ESP port states 0, because the IDF gives no raw
+samples and the RNG has no SP 800-90B assessment.
+
+The internal forms take the seed and the randomness from the caller, for a key from a stored seed and for the NIST
+vectors.
+
 ML-DSA uses no heap. A key generation or a signature takes a borrow of `PROTOCORE_MLDSA_BORROW` (12,832 bytes). A
 verification takes `PROTOCORE_MLDSA_VERIFY_BORROW` (5,664 bytes). The module holds no matrix, and samples each entry
 of A when a product needs it.
 
 The ML-DSA tests run every case of the NIST ACVP `keyGen`, `sigGen` and `sigVer` vectors at a fixed commit: 615 cases.
 `test/harness.py vectors` gets them, and stops when a SHA-256 differs. The tests also use the examples of RFC 9881
-Appendix C: the keys of one seed, three self-signed certificates and three bad private keys.
+Appendix C: the keys of one seed, three self-signed certificates and three bad private keys. The HMAC_DRBG tests run
+each SHA-512 case of the ACVP `hmacDRBG` vectors and of the CAVP DRBG vectors: 750 cases, with and without prediction
+resistance. The entropy source tests compute each cutoff again from the binomial distribution, and check that
+computation against SP 800-90B Table 2. A host model of the noise source then gives a stuck, a biased and a silent
+source, and each must fail.
 
 `PROTOCORE_ENABLE_LMS` verifies LMS and HSS signatures (RFC 8554, RFC 9858). It knows each LMS and LM-OTS type of
 SHA-256, SHA-256/192, SHAKE256/256 and SHAKE256/192. An HSS key has one to eight levels.

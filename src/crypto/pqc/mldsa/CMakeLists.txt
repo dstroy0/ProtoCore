@@ -7,6 +7,7 @@ protocore_add_module(crypto/pqc/mldsa
   SOURCES mldsa.c
   PRIVATE_DEPS
     crypto/hash/sha3
+    crypto/hmac_drbg
     crypto/pqc/pqc_prehash
     mmgr
 )
