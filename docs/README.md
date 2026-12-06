@@ -280,6 +280,10 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── pqc_prehash.c
 │   │   │   └── pqc_prehash.h
+│   │   ├── slhdsa/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── slhdsa.c
+│   │   │   └── slhdsa.h
 │   │   ├── sntrup761/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── sntrup761.c
