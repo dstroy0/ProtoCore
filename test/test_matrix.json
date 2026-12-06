@@ -1332,6 +1332,246 @@
       ],
       "tests": ["unit/src/crypto/pqc/test_mldsa_vectors"]
     },
+    "native_slhdsa_sha2_128s": {
+      "desc": "SLH-DSA-SHA2-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=0u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_sha2_128f": {
+      "desc": "SLH-DSA-SHA2-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=1u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_sha2_192s": {
+      "desc": "SLH-DSA-SHA2-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=2u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_sha2_192f": {
+      "desc": "SLH-DSA-SHA2-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=3u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_sha2_256s": {
+      "desc": "SLH-DSA-SHA2-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=4u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_sha2_256f": {
+      "desc": "SLH-DSA-SHA2-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=5u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_shake_128s": {
+      "desc": "SLH-DSA-SHAKE-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=6u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_shake_128f": {
+      "desc": "SLH-DSA-SHAKE-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=7u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_shake_192s": {
+      "desc": "SLH-DSA-SHAKE-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=8u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_shake_192f": {
+      "desc": "SLH-DSA-SHAKE-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=9u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_shake_256s": {
+      "desc": "SLH-DSA-SHAKE-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=10u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
+    "native_slhdsa_shake_256f": {
+      "desc": "SLH-DSA-SHAKE-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=11u"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/slhdsa/slhdsa.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
+    },
     "native_entropy_source": {
       "desc": "The SP 800-90B entropy source over the host noise model. The cutoffs of the Adaptive Proportion Test match a binomial computation checked against Table 2. A stuck, a biased and a silent source must each fail, and the on-demand test must give the source back.",
       "flags": ["-DPROTOCORE_ENABLE_ENTROPY_SOURCE=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"],

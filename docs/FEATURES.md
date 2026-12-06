@@ -3366,6 +3366,12 @@ must give at least lambda bits of strength: 128, 192 or 256 for the three sets. 
 caller can make mu from the public key alone, as RFC 9881 Appendix D does. A key check makes the public key from an
 expanded private key, and refuses a key whose parts disagree (RFC 9881 sec 8.2).
 
+`PROTOCORE_ENABLE_SLHDSA` makes keys, signs and verifies with the 12 sets of SLH-DSA (FIPS 205). The sets are SHA2 and
+SHAKE at 128, 192 and 256 bits, each in the small form and the fast form. It takes the message in the pure form, the form of
+HashSLH-DSA, or the internal form. The hash of HashSLH-DSA must give at least 8n bits of strength, and each entry refuses
+a weaker hash. The deterministic variant of the internal form signs with PK.seed in place of the randomness (FIPS 205
+sec 9.2).
+
 The key generation and the signature take their seed and randomness from an approved generator (FIPS 204 sec 3.6.1).
 That generator is `PROTOCORE_ENABLE_HMAC_DRBG`, HMAC_DRBG with SHA-512 of SP 800-90A at a strength of 256 bits. Its
 flag follows ML-DSA and SLH-DSA. Thus each signature takes new randomness.
@@ -3393,9 +3399,17 @@ ML-DSA uses no heap. A key generation or a signature takes a borrow of `PROTOCOR
 verification takes `PROTOCORE_MLDSA_VERIFY_BORROW` (5,664 bytes). The module holds no matrix, and samples each entry
 of A when a product needs it.
 
+SLH-DSA uses no heap. A key generation, a signature or a verification takes a borrow of `PROTOCORE_SLHDSA_BORROW`
+(4,544 bytes on the host). The module holds no tree. A root comes from one stack of nodes.
+
 The ML-DSA tests run every case of the NIST ACVP `keyGen`, `sigGen` and `sigVer` vectors at a fixed commit: 615 cases.
 `test/harness.py vectors` gets them, and stops when a SHA-256 differs. The tests also use the examples of RFC 9881
-Appendix C: the keys of one seed, three self-signed certificates and three bad private keys. The HMAC_DRBG tests run
+Appendix C: the keys of one seed, three self-signed certificates and three bad private keys.
+
+The SLH-DSA tests run every case of the ACVP `keyGen`, `sigGen` and `sigVer` vectors of FIPS 205 at a fixed commit:
+1,248 cases. One test environment runs the cases of one set, and the 12 environments run in parallel.
+
+The HMAC_DRBG tests run
 each SHA-512 case of the ACVP `hmacDRBG` vectors and of the CAVP DRBG vectors: 750 cases, with and without prediction
 resistance. The entropy source tests compute each cutoff again from the binomial distribution, and check that
 computation against SP 800-90B Table 2. A host model of the noise source then gives a stuck, a biased and a silent

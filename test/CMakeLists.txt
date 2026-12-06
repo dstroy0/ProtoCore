@@ -10782,6 +10782,438 @@ protocore_env(native_sleep_sched
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# SLH-DSA-SHA2-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_128f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=1u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHA2-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_128s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=0u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHA2-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_192f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=3u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHA2-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_192s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=2u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHA2-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_256f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=5u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHA2-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_256s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=4u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_128f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=7u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_128s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=6u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_192f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=9u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_192s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=8u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_256f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=11u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_256s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=10u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # SMB2 client (network_drivers/application/smb, MS-SMB2 / MS-NLMP).
 protocore_env(native_smb__test_smb2
   SUITE unit/src/network_drivers/application/smb/test_smb2
