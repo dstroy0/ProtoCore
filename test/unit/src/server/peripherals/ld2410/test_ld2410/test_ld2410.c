@@ -771,3 +771,104 @@ void test_malformed_ack_frames_are_refused(void)
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 }
+
+// ---- the UART binding: begin, poll, last, set_engineering and restart
+// ------------------------------------------------ native_ld2410 builds the bus arm, and the host UART seam records
+// each write and gives the preload queue to each read. native_ld2410_nobus builds the arm with no bus, where each entry
+// reports that nothing is there.
+
+static const Ld2410Report *uart_last(void)
+{
+    Ld2410.last(protocore_ld2410_span());
+    return Ld2410.report;
+}
+
+static embed_bool uart_poll(void)
+{
+    Ld2410.poll(protocore_ld2410_span());
+    return Ld2410.ok;
+}
+
+// Begin opens the UART. Each poll takes the bytes that arrived, and a whole report frame becomes the last report. A
+// frame split over two reads is one report.
+void test_poll_takes_report_frames_off_the_uart(void)
+{
+    Ld2410.begin_args.rx_pin = -1;
+    Ld2410.begin_args.tx_pin = -1;
+    Ld2410.begin(protocore_ld2410_span());
+#if PROTOCORE_HAS_BUS
+    protocore_bus_host_reset();
+    TEST_ASSERT_TRUE(Ld2410.ok);
+    TEST_ASSERT_NULL(uart_last());
+    TEST_ASSERT_FALSE(uart_poll()); // nothing arrived
+
+    protocore_bus_host_preload(BASIC, sizeof(BASIC));
+    TEST_ASSERT_TRUE(uart_poll());
+    TEST_ASSERT_NOT_NULL(uart_last());
+    TEST_ASSERT_EQUAL_UINT8(0u, uart_last()->engineering);
+    TEST_ASSERT_EQUAL_UINT16(81u, uart_last()->moving_cm); // 51 00 in the published frame
+
+    protocore_bus_host_preload(ENGINEERING, 20u);
+    TEST_ASSERT_FALSE(uart_poll());
+    TEST_ASSERT_EQUAL_UINT8(0u, uart_last()->engineering); // the earlier report stands
+    protocore_bus_host_preload(ENGINEERING + 20, sizeof(ENGINEERING) - 20u);
+    TEST_ASSERT_TRUE(uart_poll());
+    TEST_ASSERT_EQUAL_UINT8(1u, uart_last()->engineering);
+    protocore_bus_host_reset();
+#else
+    TEST_ASSERT_FALSE(Ld2410.ok); // no UART was opened
+    TEST_ASSERT_FALSE(uart_poll());
+    TEST_ASSERT_NULL(uart_last());
+#endif
+}
+
+// V1.02 sec 2.2: a change of configuration is three frames on the wire. The enable frame opens the window, the frame of
+// the change follows, and the end frame closes the window.
+void test_set_engineering_and_restart_send_three_frames(void)
+{
+    static const uint8_t ENABLE[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xFF,
+                                       0x00, 0x01, 0x00, 0x04, 0x03, 0x02, 0x01};
+    static const uint8_t ENGINEERING_ON[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x62, 0x00, 0x04, 0x03, 0x02, 0x01};
+    static const uint8_t RESTART[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0xA3, 0x00, 0x04, 0x03, 0x02, 0x01};
+    static const uint8_t END[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0xFE, 0x00, 0x04, 0x03, 0x02, 0x01};
+
+    Ld2410.begin_args.rx_pin = -1;
+    Ld2410.begin_args.tx_pin = -1;
+    Ld2410.begin(protocore_ld2410_span());
+#if PROTOCORE_HAS_BUS
+    protocore_bus_host_reset();
+    Ld2410.set_engineering_args.on = EMBED_TRUE;
+    Ld2410.set_engineering(protocore_ld2410_span());
+    TEST_ASSERT_TRUE(Ld2410.ok);
+    TEST_ASSERT_EQUAL_UINT32(3u, protocore_bus_host_count());
+    uint32_t len = 0u;
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ENABLE, protocore_bus_host_txn_bytes(0u, &len), sizeof(ENABLE));
+    TEST_ASSERT_EQUAL_UINT32(sizeof(ENABLE), len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ENGINEERING_ON, protocore_bus_host_txn_bytes(1u, &len), sizeof(ENGINEERING_ON));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(END, protocore_bus_host_txn_bytes(2u, &len), sizeof(END));
+    TEST_ASSERT_EQUAL_UINT16(PROTOCORE_LD2410_UART, protocore_bus_host_txn_at(0u)->target);
+
+    protocore_bus_host_reset();
+    Ld2410.restart(protocore_ld2410_span());
+    TEST_ASSERT_TRUE(Ld2410.ok);
+    TEST_ASSERT_EQUAL_UINT32(3u, protocore_bus_host_count());
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RESTART, protocore_bus_host_txn_bytes(1u, &len), sizeof(RESTART));
+
+    // A write that the UART does not take fails the change.
+    protocore_bus_host_reset();
+    protocore_bus_host_fail_next(1u);
+    Ld2410.set_engineering(protocore_ld2410_span());
+    TEST_ASSERT_FALSE(Ld2410.ok);
+    protocore_bus_host_reset();
+#else
+    (void)ENABLE;
+    (void)ENGINEERING_ON;
+    (void)RESTART;
+    (void)END;
+    Ld2410.set_engineering_args.on = EMBED_TRUE;
+    Ld2410.set_engineering(protocore_ld2410_span());
+    TEST_ASSERT_FALSE(Ld2410.ok); // there is nowhere to send the frames
+    Ld2410.restart(protocore_ld2410_span());
+    TEST_ASSERT_FALSE(Ld2410.ok);
+#endif
+}
