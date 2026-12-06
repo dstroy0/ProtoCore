@@ -41,11 +41,12 @@ digraph flag_deps {
   SNMP_TRAP [label="SNMP_TRAP", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#snmp-trap", target="_blank", tooltip="PROTOCORE_ENABLE_SNMP_TRAP - needs UDP"];
   SNMP_V3 [label="SNMP_V3", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#snmp-v3", target="_blank", tooltip="PROTOCORE_ENABLE_SNMP_V3 - needs UDP"];
   SSH [label="SSH", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ssh", target="_blank", tooltip="PROTOCORE_ENABLE_SSH - enables 1"];
-  SSH_CLIENT [label="SSH_CLIENT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ssh-client", target="_blank", tooltip="PROTOCORE_ENABLE_SSH_CLIENT - needs TCP_CLIENT"];
+  SSH_CLIENT [label="SSH_CLIENT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ssh-client", target="_blank", tooltip="PROTOCORE_ENABLE_SSH_CLIENT - needs SSH_PORT_FORWARD"];
+  SSH_PORT_FORWARD [label="SSH_PORT_FORWARD", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ssh-port-forward", target="_blank", tooltip="PROTOCORE_ENABLE_SSH_PORT_FORWARD - enables 1"];
   SSH_SNTRUP761 [label="SSH_SNTRUP761", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ssh-sntrup761", target="_blank", tooltip="PROTOCORE_ENABLE_SSH_SNTRUP761 - enables 1"];
   STATSD [label="STATSD", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#statsd", target="_blank", tooltip="PROTOCORE_ENABLE_STATSD - needs UDP"];
   SYSLOG [label="SYSLOG", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#syslog", target="_blank", tooltip="PROTOCORE_ENABLE_SYSLOG - needs UDP"];
-  TCP_CLIENT [label="TCP_CLIENT", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tcp-client", target="_blank", tooltip="PROTOCORE_ENABLE_TCP_CLIENT - needs DNS_RESOLVER - enables 9"];
+  TCP_CLIENT [label="TCP_CLIENT", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tcp-client", target="_blank", tooltip="PROTOCORE_ENABLE_TCP_CLIENT - needs DNS_RESOLVER - enables 8"];
   TLS [label="TLS", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tls", target="_blank", tooltip="PROTOCORE_ENABLE_TLS"];
   TLS_CLIENT [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e6edf3">TLS_CLIENT  </FONT></TD><TD BGCOLOR="#238636"><FONT COLOR="#eaffef" POINT-SIZE="8.5">TLS</FONT></TD></TR></TABLE>>, fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tls-client", target="_blank", tooltip="PROTOCORE_ENABLE_TLS_CLIENT"];
   UDP [label="UDP", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#udp", target="_blank", tooltip="PROTOCORE_ENABLE_UDP - enables 15"];
@@ -63,6 +64,7 @@ digraph flag_deps {
   FILE_SERVING -> WEBDAV;
   NMEA0183 -> NTRIP_CASTER;
   SSH -> OIDC;
+  SSH_PORT_FORWARD -> SSH_CLIENT;
   SSH_SNTRUP761 -> PQC_KEX;
   TCP_CLIENT -> DNC;
   TCP_CLIENT -> FTP_SESSION;
@@ -71,7 +73,6 @@ digraph flag_deps {
   TCP_CLIENT -> RELAY;
   TCP_CLIENT -> SMB;
   TCP_CLIENT -> SMTP;
-  TCP_CLIENT -> SSH_CLIENT;
   TCP_CLIENT -> WS_CLIENT;
   UDP -> COAP;
   UDP -> DNS_RESOLVER;
